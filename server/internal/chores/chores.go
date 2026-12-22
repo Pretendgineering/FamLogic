@@ -19,6 +19,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/ids"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/rewards"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
 
@@ -87,6 +88,10 @@ type Settings struct {
 	// FallbackAfterMin hands an unclaimed open chore to the next person in the
 	// order after this long (0 never).
 	FallbackAfterMin int
+	// Stars each performer earns for a completion (0 none). RequiresApproval holds
+	// them until an adult with the approve grant verifies the chore.
+	Stars            int  `json:"stars"`
+	RequiresApproval bool `json:"requiresApproval"`
 }
 
 // Completion is one counted (or undone) completion.
@@ -101,6 +106,11 @@ type Completion struct {
 	// BonusStars is the bonus this completion earned (open chores), not yet paid:
 	// paying it is an adult's approval in the rewards ledger.
 	BonusStars int `json:"bonusStars,omitempty"`
+	// Stars each performer earns, and where the pay stands (none, pending, paid,
+	// declined) for the stars and for the bonus.
+	Stars      int    `json:"stars,omitempty"`
+	StarsState string `json:"starsState,omitempty"`
+	BonusState string `json:"bonusState,omitempty"`
 }
 
 // Entry is one line of an occurrence's history.
@@ -138,7 +148,9 @@ type Service struct {
 	Tasks *tasks.Service
 	Jobs  *jobs.Engine
 	Allow records.Authorize
-	Now   func() time.Time
+	// Rewards pays stars for completions. Nil turns paying off.
+	Rewards *rewards.Service
+	Now     func() time.Time
 }
 
 // Actor is who is acting, in one group.
@@ -194,6 +206,9 @@ func (in Settings) check() error {
 	}
 	if in.Mode == ModeIndividual && len(in.Members) == 0 {
 		return fmt.Errorf("%w: choose who does their own copy", ErrBad)
+	}
+	if in.Stars < 0 || in.Stars > 1000 {
+		return fmt.Errorf("%w: a chore pays 0 to 1000 stars", ErrBad)
 	}
 	for _, v := range []int{in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax} {
 		if v < 0 || v > 10000 {
@@ -285,13 +300,13 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 		skip = 1
 	}
 	now := ts(s.now())
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (chore_id) DO UPDATE SET mode = excluded.mode, members = excluded.members, zone = excluded.zone, start = excluded.start,
 		  rule = excluded.rule, opens_before_min = excluded.opens_before_min, due_after_min = excluded.due_after_min, weights = excluded.weights,
 		  advance = excluded.advance, skip_unavailable = excluded.skip_unavailable, bonus_base = excluded.bonus_base, bonus_step = excluded.bonus_step,
-		  bonus_every_min = excluded.bonus_every_min, bonus_max = excluded.bonus_max, fallback_after_min = excluded.fallback_after_min, retired_at = NULL, updated_at = excluded.updated_at`,
-		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax, in.FallbackAfterMin, me, now, now)
+		  bonus_every_min = excluded.bonus_every_min, bonus_max = excluded.bonus_max, fallback_after_min = excluded.fallback_after_min, stars = excluded.stars, requires_approval = excluded.requires_approval, retired_at = NULL, updated_at = excluded.updated_at`,
+		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax, in.FallbackAfterMin, in.Stars, boolInt(in.RequiresApproval), me, now, now)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -301,6 +316,13 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 		return Settings{}, fmt.Errorf("%w: %v", ErrBad, err)
 	}
 	return s.Settings(ctx, a, taskID)
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func nonNilW(in map[string]int) map[string]int {
@@ -333,9 +355,9 @@ func (s *Service) load(ctx context.Context, q queryer, taskID string) (Settings,
 	var in Settings
 	var members, weights string
 	var retired sql.NullString
-	var skip int
-	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min FROM chore_settings WHERE chore_id = ?`, taskID).
-		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip, &in.BonusBase, &in.BonusStep, &in.BonusEveryMin, &in.BonusMax, &in.FallbackAfterMin)
+	var skip, reqApproval int
+	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval FROM chore_settings WHERE chore_id = ?`, taskID).
+		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip, &in.BonusBase, &in.BonusStep, &in.BonusEveryMin, &in.BonusMax, &in.FallbackAfterMin, &in.Stars, &reqApproval)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, ErrNotFound
 	}
@@ -346,6 +368,7 @@ func (s *Service) load(ctx context.Context, q queryer, taskID string) (Settings,
 	in.Members = nonNil(in.Members)
 	_ = json.Unmarshal([]byte(weights), &in.Weights)
 	in.SkipUnavailable = skip == 1
+	in.RequiresApproval = reqApproval == 1
 	in.Retired = retired.Valid
 	return in, nil
 }

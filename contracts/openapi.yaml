@@ -4447,6 +4447,752 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/catalog:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listRewardCatalog
+      summary: List the rewards on offer
+      description: Rewards anyone with the view grant can ask for. Retired rewards only with retired=true.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: retired
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardCatalog'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addReward
+      summary: Add a reward
+      description: Needs the manage_catalog grant. Approval is required (an adult decides) or none (spent at once).
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddRewardRequest'
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardItem'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/catalog/{itemId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: retireReward
+      summary: Retire a reward
+      description: Needs the manage_catalog grant. Requests already made stay as they were.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Retired.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/balance:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getStarBalance
+      summary: Read a star balance
+      description: Mine by default. Someone else's needs the view_all grant.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: member
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardBalance'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/ledger:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getStarLedger
+      summary: Read the star ledger
+      description: Newest first. Mine by default. Someone else's needs the view_all grant. Every entry has its reason, who made it and any correction that reverses it.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: member
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardLedger'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/adjust:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: adjustStars
+      summary: Add or remove stars with a reason
+      description: Needs the adjust grant. A reason and a change id are required, and a balance never goes below zero this way.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdjustStarsRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not enough stars, or already decided.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/ledger/{entryId}/reverse:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: reverseStarEntry
+      summary: Correct an entry
+      description: Needs the adjust grant. Adds a linked entry that restores the exact amount, with a visible reason. An entry is reversed once, and a reversal is not reversed.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReverseEntryRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/requests:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listRewardRequests
+      summary: List reward requests
+      description: Approvers see everyone's; everyone else sees their own.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRequestList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: requestReward
+      summary: Ask for a reward
+      description: Spent at once for someone who can approve or for a reward needing no approval. Otherwise it waits for an adult. The change id makes a retry the same request.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestRewardRequest'
+      responses:
+        '201':
+          description: The request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRequest'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not enough stars, or already decided.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/requests/{requestId}/approve:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: approveRewardRequest
+      summary: Approve a reward request
+      description: Needs the approve grant. The stars are spent once however often it is repeated. If the balance fell short it stays pending (409).
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRequest'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not enough stars, or already decided.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/requests/{requestId}/decline:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: declineRewardRequest
+      summary: Decline a reward request
+      description: Needs the approve grant and a reason.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclineRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRequest'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not enough stars, or already decided.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/rewards/requests/{requestId}/cancel:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: cancelRewardRequest
+      summary: Cancel my reward request
+      description: Only the person who asked, while it is pending.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RewardRequest'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not enough stars, or already decided.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/pending:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPendingChoreCredits
+      summary: Chores waiting for an adult
+      description: Completions whose stars wait for verification, or whose bonus waits to be paid. Needs the approve grant.
+      tags: [rewards]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PendingChoreCreditList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/approve:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: approveChoreCredit
+      summary: Verify a chore and pay what is waiting
+      description: Needs the approve grant. Pays the stars and any bonus once each.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/decline:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: occurrenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: declineChoreCredit
+      summary: Decline what is waiting on a chore
+      description: Needs the approve grant and a reason. The chore stays done and nothing is paid.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclineRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChoreOccurrence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -5920,6 +6666,14 @@ components:
           type: integer
           minimum: 0
           description: Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never.
+        stars:
+          type: integer
+          minimum: 0
+          maximum: 1000
+          description: Stars each performer earns for a completion. 0 pays nothing.
+        requiresApproval:
+          type: boolean
+          description: Hold the stars until an adult with the approve grant verifies the chore. Default false.
     ChoreBonus:
       type: object
       description: Optional extra stars on an open chore. It starts at base, grows by step every everyMinutes after the start up to max, and is locked in by a claim. Paying it out needs an adult's approval.
@@ -5956,7 +6710,15 @@ components:
           type: string
         bonusStars:
           type: integer
-          description: The bonus this completion earned, not yet paid.
+          description: The bonus this completion earned. It is paid when an adult approves it.
+        stars:
+          type: integer
+        starsState:
+          type: string
+          enum: [none, pending, paid, declined]
+        bonusState:
+          type: string
+          enum: [none, pending, paid, declined]
     ChoreEntry:
       type: object
       required: [at, by, action]
@@ -6099,3 +6861,126 @@ components:
           type: string
         reason:
           type: string
+    RewardItem:
+      type: object
+      required: [id, title, cost, approval, retired]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        cost: {type: integer, minimum: 1}
+        approval: {type: string, enum: [required, none]}
+        retired: {type: boolean}
+    RewardCatalog:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RewardItem'
+    AddRewardRequest:
+      type: object
+      required: [title, cost]
+      properties:
+        title: {type: string, maxLength: 80}
+        cost: {type: integer, minimum: 1}
+        approval: {type: string, enum: [required, none], description: Default required.}
+    RewardBalance:
+      type: object
+      required: [memberId, balance]
+      properties:
+        memberId: {type: string}
+        balance: {type: integer, description: Stars. It can read below zero only after a correction.}
+    RewardEntry:
+      type: object
+      required: [id, memberId, amount, kind, actor, at]
+      properties:
+        id: {type: string}
+        memberId: {type: string}
+        amount: {type: integer}
+        kind: {type: string, enum: [earn, bonus, redeem, adjust, reversal]}
+        reason: {type: string}
+        actor: {type: string, description: The member who made it or system}
+        reversesId: {type: string}
+        reversedBy: {type: string}
+        at: {type: string}
+    RewardLedger:
+      type: object
+      required: [memberId, balance, entries]
+      properties:
+        memberId: {type: string}
+        balance: {type: integer}
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/RewardEntry'
+    AdjustStarsRequest:
+      type: object
+      required: [memberId, amount, reason, changeId]
+      properties:
+        memberId: {type: string}
+        amount: {type: integer}
+        reason: {type: string, maxLength: 300}
+        changeId: {type: string}
+    ReverseEntryRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, maxLength: 300}
+    DeclineRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, maxLength: 300}
+    RequestRewardRequest:
+      type: object
+      required: [itemId, changeId]
+      properties:
+        itemId: {type: string}
+        changeId: {type: string}
+    RewardRequest:
+      type: object
+      required: [id, memberId, itemId, title, cost, status, at]
+      properties:
+        id: {type: string}
+        memberId: {type: string}
+        itemId: {type: string}
+        title: {type: string}
+        cost: {type: integer}
+        status: {type: string, enum: [pending, approved, declined, cancelled]}
+        decidedBy: {type: string}
+        decidedAt: {type: string}
+        note: {type: string}
+        at: {type: string}
+    RewardRequestList:
+      type: object
+      required: [requests]
+      properties:
+        requests:
+          type: array
+          items:
+            $ref: '#/components/schemas/RewardRequest'
+    PendingChoreCredit:
+      type: object
+      required: [occurrenceId, choreId, title, completionId, performers, starsPending, bonusPending, at]
+      properties:
+        occurrenceId: {type: string}
+        choreId: {type: string}
+        title: {type: string}
+        completionId: {type: string}
+        performers:
+          type: array
+          items: {type: string}
+        stars: {type: integer}
+        starsPending: {type: boolean}
+        bonus: {type: integer}
+        bonusPending: {type: boolean}
+        at: {type: string}
+    PendingChoreCreditList:
+      type: object
+      required: [credits]
+      properties:
+        credits:
+          type: array
+          items:
+            $ref: '#/components/schemas/PendingChoreCredit'
