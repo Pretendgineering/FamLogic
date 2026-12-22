@@ -1171,6 +1171,168 @@ func (e RewardRequestStatus) Valid() bool {
 	}
 }
 
+// Defines values for RoutineKind.
+const (
+	RoutineKindReference RoutineKind = "reference"
+	RoutineKindRoutine   RoutineKind = "routine"
+)
+
+// Valid indicates whether the value is a known member of the RoutineKind enum.
+func (e RoutineKind) Valid() bool {
+	switch e {
+	case RoutineKindReference:
+		return true
+	case RoutineKindRoutine:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutineHelpKind.
+const (
+	RoutineHelpKindHelp     RoutineHelpKind = "help"
+	RoutineHelpKindMoreTime RoutineHelpKind = "more_time"
+)
+
+// Valid indicates whether the value is a known member of the RoutineHelpKind enum.
+func (e RoutineHelpKind) Valid() bool {
+	switch e {
+	case RoutineHelpKindHelp:
+		return true
+	case RoutineHelpKindMoreTime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutineHelpRequestKind.
+const (
+	RoutineHelpRequestKindHelp     RoutineHelpRequestKind = "help"
+	RoutineHelpRequestKindMoreTime RoutineHelpRequestKind = "more_time"
+)
+
+// Valid indicates whether the value is a known member of the RoutineHelpRequestKind enum.
+func (e RoutineHelpRequestKind) Valid() bool {
+	switch e {
+	case RoutineHelpRequestKindHelp:
+		return true
+	case RoutineHelpRequestKindMoreTime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutineInputKind.
+const (
+	RoutineInputKindReference RoutineInputKind = "reference"
+	RoutineInputKindRoutine   RoutineInputKind = "routine"
+)
+
+// Valid indicates whether the value is a known member of the RoutineInputKind enum.
+func (e RoutineInputKind) Valid() bool {
+	switch e {
+	case RoutineInputKindReference:
+		return true
+	case RoutineInputKindRoutine:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutineRunCloseReason.
+const (
+	RoutineRunCloseReasonAllDone      RoutineRunCloseReason = "all_done"
+	RoutineRunCloseReasonLeftPlace    RoutineRunCloseReason = "left_place"
+	RoutineRunCloseReasonManual       RoutineRunCloseReason = "manual"
+	RoutineRunCloseReasonNextStart    RoutineRunCloseReason = "next_start"
+	RoutineRunCloseReasonScheduledEnd RoutineRunCloseReason = "scheduled_end"
+)
+
+// Valid indicates whether the value is a known member of the RoutineRunCloseReason enum.
+func (e RoutineRunCloseReason) Valid() bool {
+	switch e {
+	case RoutineRunCloseReasonAllDone:
+		return true
+	case RoutineRunCloseReasonLeftPlace:
+		return true
+	case RoutineRunCloseReasonManual:
+		return true
+	case RoutineRunCloseReasonNextStart:
+		return true
+	case RoutineRunCloseReasonScheduledEnd:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutineRunSource.
+const (
+	RoutineRunSourceManual    RoutineRunSource = "manual"
+	RoutineRunSourceOnce      RoutineRunSource = "once"
+	RoutineRunSourceScheduled RoutineRunSource = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the RoutineRunSource enum.
+func (e RoutineRunSource) Valid() bool {
+	switch e {
+	case RoutineRunSourceManual:
+		return true
+	case RoutineRunSourceOnce:
+		return true
+	case RoutineRunSourceScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutineRunStepDurationKind.
+const (
+	RoutineRunStepDurationKindMinimum   RoutineRunStepDurationKind = "minimum"
+	RoutineRunStepDurationKindNone      RoutineRunStepDurationKind = "none"
+	RoutineRunStepDurationKindSuggested RoutineRunStepDurationKind = "suggested"
+)
+
+// Valid indicates whether the value is a known member of the RoutineRunStepDurationKind enum.
+func (e RoutineRunStepDurationKind) Valid() bool {
+	switch e {
+	case RoutineRunStepDurationKindMinimum:
+		return true
+	case RoutineRunStepDurationKindNone:
+		return true
+	case RoutineRunStepDurationKindSuggested:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RoutineStepDurationKind.
+const (
+	RoutineStepDurationKindMinimum   RoutineStepDurationKind = "minimum"
+	RoutineStepDurationKindNone      RoutineStepDurationKind = "none"
+	RoutineStepDurationKindSuggested RoutineStepDurationKind = "suggested"
+)
+
+// Valid indicates whether the value is a known member of the RoutineStepDurationKind enum.
+func (e RoutineStepDurationKind) Valid() bool {
+	switch e {
+	case RoutineStepDurationKindMinimum:
+		return true
+	case RoutineStepDurationKindNone:
+		return true
+	case RoutineStepDurationKindSuggested:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetOverrideRequestState.
 const (
 	OverrideAllow   SetOverrideRequestState = "allow"
@@ -1450,6 +1612,11 @@ type AdjustStarsRequest struct {
 	ChangeId string `json:"changeId"`
 	MemberId string `json:"memberId"`
 	Reason   string `json:"reason"`
+}
+
+// AnswerRoutineHelpRequest defines model for AnswerRoutineHelpRequest.
+type AnswerRoutineHelpRequest struct {
+	ExtraSecs *int `json:"extraSecs,omitempty"`
 }
 
 // AppPassword defines model for AppPassword.
@@ -2934,6 +3101,150 @@ type RewardRequestList struct {
 	Requests []RewardRequest `json:"requests"`
 }
 
+// Routine defines model for Routine.
+type Routine struct {
+	Carryover    bool          `json:"carryover"`
+	Emoji        *string       `json:"emoji,omitempty"`
+	EndWhenDone  bool          `json:"endWhenDone"`
+	EndsAfterMin int           `json:"endsAfterMin"`
+	Guided       bool          `json:"guided"`
+	Id           string        `json:"id"`
+	Kind         RoutineKind   `json:"kind"`
+	Members      []string      `json:"members"`
+	Retired      bool          `json:"retired"`
+	Rule         *string       `json:"rule,omitempty"`
+	Start        *string       `json:"start,omitempty"`
+	Steps        []RoutineStep `json:"steps"`
+	Title        string        `json:"title"`
+	Zone         *string       `json:"zone,omitempty"`
+}
+
+// RoutineKind defines model for Routine.Kind.
+type RoutineKind string
+
+// RoutineHelp defines model for RoutineHelp.
+type RoutineHelp struct {
+	AnsweredAt *string         `json:"answeredAt,omitempty"`
+	AnsweredBy *string         `json:"answeredBy,omitempty"`
+	CreatedAt  string          `json:"createdAt"`
+	ExtraSecs  *int            `json:"extraSecs,omitempty"`
+	Id         string          `json:"id"`
+	Kind       RoutineHelpKind `json:"kind"`
+	MemberId   string          `json:"memberId"`
+	Position   int             `json:"position"`
+	RunId      string          `json:"runId"`
+}
+
+// RoutineHelpKind defines model for RoutineHelp.Kind.
+type RoutineHelpKind string
+
+// RoutineHelpList defines model for RoutineHelpList.
+type RoutineHelpList struct {
+	Help []RoutineHelp `json:"help"`
+}
+
+// RoutineHelpRequest defines model for RoutineHelpRequest.
+type RoutineHelpRequest struct {
+	Kind RoutineHelpRequestKind `json:"kind"`
+}
+
+// RoutineHelpRequestKind defines model for RoutineHelpRequest.Kind.
+type RoutineHelpRequestKind string
+
+// RoutineInput defines model for RoutineInput.
+type RoutineInput struct {
+	Carryover   *bool   `json:"carryover,omitempty"`
+	Emoji       *string `json:"emoji,omitempty"`
+	EndWhenDone *bool   `json:"endWhenDone,omitempty"`
+
+	// EndsAfterMin 0 means until the next start or closed by hand.
+	EndsAfterMin *int  `json:"endsAfterMin,omitempty"`
+	Guided       *bool `json:"guided,omitempty"`
+
+	// Id Leave out to create.
+	Id      *string          `json:"id,omitempty"`
+	Kind    RoutineInputKind `json:"kind"`
+	Members *[]string        `json:"members,omitempty"`
+
+	// Rule Repeat rule. Empty for a single start.
+	Rule *string `json:"rule,omitempty"`
+
+	// Start Local date and time of the first start. Empty for a routine started by hand only.
+	Start *string       `json:"start,omitempty"`
+	Steps []RoutineStep `json:"steps"`
+	Title string        `json:"title"`
+	Zone  *string       `json:"zone,omitempty"`
+}
+
+// RoutineInputKind defines model for RoutineInput.Kind.
+type RoutineInputKind string
+
+// RoutineList defines model for RoutineList.
+type RoutineList struct {
+	Routines []Routine `json:"routines"`
+}
+
+// RoutineRun defines model for RoutineRun.
+type RoutineRun struct {
+	CloseReason *RoutineRunCloseReason `json:"closeReason,omitempty"`
+	ClosedAt    *string                `json:"closedAt,omitempty"`
+
+	// Complete Every step is ticked.
+	Complete  bool             `json:"complete"`
+	Emoji     *string          `json:"emoji,omitempty"`
+	EndsAt    *string          `json:"endsAt,omitempty"`
+	Help      *[]RoutineHelp   `json:"help,omitempty"`
+	Id        string           `json:"id"`
+	MemberId  string           `json:"memberId"`
+	RoutineId string           `json:"routineId"`
+	Source    RoutineRunSource `json:"source"`
+	StartedAt string           `json:"startedAt"`
+	Steps     []RoutineRunStep `json:"steps"`
+	Title     string           `json:"title"`
+}
+
+// RoutineRunCloseReason defines model for RoutineRun.CloseReason.
+type RoutineRunCloseReason string
+
+// RoutineRunSource defines model for RoutineRun.Source.
+type RoutineRunSource string
+
+// RoutineRunList defines model for RoutineRunList.
+type RoutineRunList struct {
+	Runs []RoutineRun `json:"runs"`
+}
+
+// RoutineRunStep defines model for RoutineRunStep.
+type RoutineRunStep struct {
+	Carried      bool                       `json:"carried"`
+	DoneAt       *string                    `json:"doneAt,omitempty"`
+	DoneBy       *string                    `json:"doneBy,omitempty"`
+	DurationKind RoutineRunStepDurationKind `json:"durationKind"`
+	DurationSecs int                        `json:"durationSecs"`
+	ExtraSecs    int                        `json:"extraSecs"`
+	MissedBefore bool                       `json:"missedBefore"`
+	Picture      *string                    `json:"picture,omitempty"`
+	Position     int                        `json:"position"`
+	Text         string                     `json:"text"`
+}
+
+// RoutineRunStepDurationKind defines model for RoutineRunStep.DurationKind.
+type RoutineRunStepDurationKind string
+
+// RoutineStep defines model for RoutineStep.
+type RoutineStep struct {
+	DurationKind *RoutineStepDurationKind `json:"durationKind,omitempty"`
+	DurationSecs *int                     `json:"durationSecs,omitempty"`
+	Id           *string                  `json:"id,omitempty"`
+
+	// Picture An emoji. Left empty it is picked from the words.
+	Picture *string `json:"picture,omitempty"`
+	Text    string  `json:"text"`
+}
+
+// RoutineStepDurationKind defines model for RoutineStep.DurationKind.
+type RoutineStepDurationKind string
+
 // SaveHomeRequest defines model for SaveHomeRequest.
 type SaveHomeRequest struct {
 	BaseVersion int64      `json:"baseVersion"`
@@ -3043,6 +3354,13 @@ type SetupStatus struct {
 // SkipChoreRequest defines model for SkipChoreRequest.
 type SkipChoreRequest struct {
 	Reason *string `json:"reason,omitempty"`
+}
+
+// StartRoutineRequest defines model for StartRoutineRequest.
+type StartRoutineRequest struct {
+	// MemberId Default is you.
+	MemberId *string `json:"memberId,omitempty"`
+	Once     *bool   `json:"once,omitempty"`
 }
 
 // Task defines model for Task.
@@ -3277,6 +3595,21 @@ type ListRewardRequestsParams struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
 }
 
+// ListRoutinesParams defines parameters for ListRoutines.
+type ListRoutinesParams struct {
+	// Retired Include banked routines.
+	Retired *bool `form:"retired,omitempty" json:"retired,omitempty"`
+}
+
+// ListRoutineRunsParams defines parameters for ListRoutineRuns.
+type ListRoutineRunsParams struct {
+	// All Everyone in the group.
+	All *bool `form:"all,omitempty" json:"all,omitempty"`
+
+	// Open Only runs still going.
+	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	Tab ListTasksParamsTab `form:"tab" json:"tab"`
@@ -3445,6 +3778,21 @@ type RequestRewardJSONRequestBody = RequestRewardRequest
 
 // DeclineRewardRequestJSONRequestBody defines body for DeclineRewardRequest for application/json ContentType.
 type DeclineRewardRequestJSONRequestBody = DeclineRequest
+
+// CreateRoutineJSONRequestBody defines body for CreateRoutine for application/json ContentType.
+type CreateRoutineJSONRequestBody = RoutineInput
+
+// AnswerRoutineHelpJSONRequestBody defines body for AnswerRoutineHelp for application/json ContentType.
+type AnswerRoutineHelpJSONRequestBody = AnswerRoutineHelpRequest
+
+// RequestRoutineHelpJSONRequestBody defines body for RequestRoutineHelp for application/json ContentType.
+type RequestRoutineHelpJSONRequestBody = RoutineHelpRequest
+
+// UpdateRoutineJSONRequestBody defines body for UpdateRoutine for application/json ContentType.
+type UpdateRoutineJSONRequestBody = RoutineInput
+
+// StartRoutineJSONRequestBody defines body for StartRoutine for application/json ContentType.
+type StartRoutineJSONRequestBody = StartRoutineRequest
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest
