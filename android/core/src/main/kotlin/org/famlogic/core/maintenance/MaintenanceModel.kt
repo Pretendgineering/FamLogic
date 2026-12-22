@@ -1,0 +1,234 @@
+package org.famlogic.core.maintenance
+
+import java.io.IOException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import okhttp3.Call
+import org.famlogic.core.api.apis.MaintenanceApi
+import org.famlogic.core.api.infrastructure.ApiClient
+import org.famlogic.core.api.infrastructure.ClientException
+import org.famlogic.core.api.models.AddMaintenanceReadingRequest
+import org.famlogic.core.api.models.CreateMaintenanceAssetRequest
+import org.famlogic.core.api.models.CreateMaintenanceRuleRequest
+import org.famlogic.core.api.models.LogMaintenanceServiceRequest
+import org.famlogic.core.api.models.MaintenanceAsset
+import org.famlogic.core.api.models.MaintenanceAssetDetail
+import org.famlogic.core.api.models.MaintenanceCostInput
+import org.famlogic.core.api.models.MaintenanceDue
+import org.famlogic.core.api.models.MaintenanceMeter
+import org.famlogic.core.api.models.MaintenanceMeterInput
+import org.famlogic.core.session.ApiProblem
+import org.famlogic.core.session.ShellProblem
+import org.famlogic.core.tasks.newChangeId
+
+/** The same words as web/src/maintenance/Maintenance.svelte. */
+object MaintenanceWords {
+    fun kind(k: MaintenanceAsset.Kind) = when (k) {
+        MaintenanceAsset.Kind.home -> "Home"
+        MaintenanceAsset.Kind.vehicle -> "Vehicle"
+        MaintenanceAsset.Kind.appliance -> "Appliance"
+        MaintenanceAsset.Kind.other -> "Other"
+    }
+
+    fun unitLabel(u: MaintenanceMeterInput.Unit) = when (u) {
+        MaintenanceMeterInput.Unit.km -> "Kilometres"
+        MaintenanceMeterInput.Unit.mi -> "Miles"
+        MaintenanceMeterInput.Unit.h -> "Hours"
+    }
+
+    fun assetLine(a: MaintenanceAsset) = kind(a.kind) + if (a.location.isNotEmpty()) " \u00b7 ${a.location}" else ""
+
+    fun money(cents: Long, currency: String): String = String.format(java.util.Locale.US, "%.2f %s", cents / 100.0, currency)
+
+    private fun number(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
+
+    private fun unitOf(meters: List<MaintenanceMeter>, id: String) = meters.firstOrNull { it.id == id }?.unit?.value ?: ""
+
+    fun dueLine(d: MaintenanceDue, meters: List<MaintenanceMeter>): String {
+        val parts = mutableListOf<String>()
+        d.dueOn?.let { parts += (if (d.overdue) "was due " else "due ") + it }
+        d.remaining?.let {
+            val u = unitOf(meters, d.rule.meter)
+            parts += if (it < 0) "${number(-it)} $u over" else "${number(it)} $u left"
+        }
+        return d.rule.title + ": " + parts.joinToString(", ")
+    }
+
+    fun historyLine(e: org.famlogic.core.api.models.MaintenanceEntry): String {
+        var s = "${e.date} \u00b7 ${e.title}"
+        if (e.state == org.famlogic.core.api.models.MaintenanceEntry.State.planned) s += " (planned)"
+        e.cost?.let { s += " \u00b7 " + (if (it.kind == org.famlogic.core.api.models.MaintenanceCost.Kind.estimate) "estimate " else "") + money(it.cents, it.currency) }
+        return s
+    }
+
+    fun spend(d: MaintenanceAssetDetail): String? =
+        if (!d.spend.visible) null else "Spent: " + (d.spend.byCurrency.entries.joinToString(", ") { money(it.value, it.key) }.ifEmpty { "nothing yet" })
+}
+
+interface MaintenanceBackend {
+    suspend fun assets(groupId: String): List<MaintenanceAsset>
+    suspend fun detail(groupId: String, assetId: String): MaintenanceAssetDetail
+    suspend fun addAsset(groupId: String, kind: CreateMaintenanceAssetRequest.Kind, name: String, location: String, meter: MaintenanceMeterInput?): MaintenanceAsset
+    suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest)
+    suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest)
+    suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest)
+}
+
+object NoMaintenanceBackend : MaintenanceBackend {
+    override suspend fun assets(groupId: String): List<MaintenanceAsset> = emptyList()
+    override suspend fun detail(groupId: String, assetId: String): MaintenanceAssetDetail = error("no server")
+    override suspend fun addAsset(groupId: String, kind: CreateMaintenanceAssetRequest.Kind, name: String, location: String, meter: MaintenanceMeterInput?): MaintenanceAsset = error("no server")
+    override suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest) = error("no server")
+    override suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest) = error("no server")
+    override suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest) = error("no server")
+}
+
+class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : MaintenanceBackend {
+    private val api = MaintenanceApi(baseUrl, client)
+    override suspend fun assets(groupId: String) = guarded { api.listMaintenanceAssets(groupId).assets.filter { !it.archived } }
+    override suspend fun detail(groupId: String, assetId: String) = guarded { api.getMaintenanceAsset(groupId, assetId) }
+    override suspend fun addAsset(groupId: String, kind: CreateMaintenanceAssetRequest.Kind, name: String, location: String, meter: MaintenanceMeterInput?) = guarded {
+        api.createMaintenanceAsset(groupId, CreateMaintenanceAssetRequest(kind, name, newChangeId(), location.ifEmpty { null }, null, null, meter?.let { listOf(it) }))
+    }
+    override suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest) { guarded { api.logMaintenanceService(groupId, assetId, request) } }
+    override suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest) { guarded { api.addMaintenanceReading(groupId, assetId, request) } }
+    override suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest) { guarded { api.createMaintenanceRule(groupId, assetId, request) } }
+
+    private suspend fun <T> guarded(block: suspend () -> T): T = try {
+        block()
+    } catch (e: ClientException) {
+        throw if (e.statusCode == 401) ShellProblem("You were signed out. Sign in again.", signedOut = true)
+        else ShellProblem(ApiProblem.message(e), conflict = e.statusCode == 409)
+    } catch (e: IOException) {
+        throw ShellProblem("Cannot reach the server. Check the connection and try again.", offline = true)
+    }
+}
+
+/** What is being filled in: one form at a time, as the web's dialogs. */
+sealed interface MaintenanceForm {
+    data class Asset(val kind: CreateMaintenanceAssetRequest.Kind = CreateMaintenanceAssetRequest.Kind.home, val name: String = "", val location: String = "", val meterName: String = "", val unit: MaintenanceMeterInput.Unit = MaintenanceMeterInput.Unit.km) : MaintenanceForm
+    data class Service(val title: String = "", val date: String = "", val meterId: String = "", val reading: String = "", val cost: String = "", val estimate: Boolean = false, val notes: String = "") : MaintenanceForm
+    data class Reading(val meterId: String = "", val value: String = "", val baseline: Boolean = false) : MaintenanceForm
+    data class Rule(val title: String = "", val everyDays: String = "", val meterId: String = "", val everyMeter: String = "") : MaintenanceForm
+}
+
+data class MaintenanceState(
+    val loading: Boolean = true,
+    val assets: List<MaintenanceAsset> = emptyList(),
+    val detail: MaintenanceAssetDetail? = null,
+    val form: MaintenanceForm? = null,
+    val busy: Boolean = false,
+    val error: String = "",
+)
+
+/** Maintenance: everything the group looks after, with what is due and what was done. */
+class MaintenanceModel(
+    private val backend: () -> MaintenanceBackend?,
+    private val scope: CoroutineScope,
+    private val currency: () -> String = { "USD" },
+    private val onSignedOut: () -> Unit = {},
+) {
+    private val _state = MutableStateFlow(MaintenanceState())
+    val state: StateFlow<MaintenanceState> = _state
+    private var groupId: String? = null
+
+    fun open(groupId: String) {
+        if (this.groupId != groupId) _state.value = MaintenanceState()
+        this.groupId = groupId
+        scope.launch { load() }
+    }
+
+    fun clear() { groupId = null; _state.value = MaintenanceState() }
+
+    private fun problem(e: ShellProblem, fallback: String) {
+        if (e.signedOut) onSignedOut()
+        _state.update { it.copy(error = e.message ?: fallback) }
+    }
+
+    private suspend fun load() {
+        val b = backend() ?: return
+        val g = groupId ?: return
+        try {
+            val list = b.assets(g)
+            val open = _state.value.detail?.asset?.id?.let { b.detail(g, it) }
+            _state.update { it.copy(loading = false, assets = list, detail = open, error = "") }
+        } catch (e: ShellProblem) {
+            _state.update { it.copy(loading = false) }
+            problem(e, "Could not load maintenance.")
+        }
+    }
+
+    fun openAsset(a: MaintenanceAsset) {
+        val g = groupId ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val d = b.detail(g, a.id)
+                _state.update { it.copy(detail = d, error = "") }
+            } catch (e: ShellProblem) { problem(e, "Could not open this.") }
+        }
+    }
+
+    fun allAssets() = _state.update { it.copy(detail = null) }
+
+    fun startAsset() = _state.update { it.copy(form = MaintenanceForm.Asset()) }
+    fun startService() = _state.update { it.copy(form = MaintenanceForm.Service(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
+    fun startReading() = _state.update { it.copy(form = MaintenanceForm.Reading(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
+    fun startRule() = _state.update { it.copy(form = MaintenanceForm.Rule(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
+    fun cancel() = _state.update { it.copy(form = null) }
+    fun edit(form: MaintenanceForm) = _state.update { it.copy(form = form) }
+
+    /** Whether the open form has what the server needs (the same rules as the web's Save and Add buttons). */
+    fun canSave(f: MaintenanceForm?): Boolean = when (f) {
+        is MaintenanceForm.Asset -> f.name.isNotBlank()
+        is MaintenanceForm.Service -> f.title.isNotBlank()
+        is MaintenanceForm.Reading -> f.value.trim().toDoubleOrNull() != null
+        is MaintenanceForm.Rule -> f.title.isNotBlank() && (f.everyDays.trim().toIntOrNull() != null || f.everyMeter.trim().toDoubleOrNull() != null)
+        null -> false
+    }
+
+    fun save() {
+        val g = groupId ?: return
+        val f = _state.value.form ?: return
+        if (!canSave(f)) return
+        val assetId = _state.value.detail?.asset?.id
+        _state.update { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            var failed = false
+            try {
+                when (f) {
+                    is MaintenanceForm.Asset -> {
+                        val meter = f.meterName.trim().takeIf { it.isNotEmpty() }?.let { MaintenanceMeterInput(it, f.unit) }
+                        val a = b.addAsset(g, f.kind, f.name.trim(), f.location.trim(), meter)
+                        _state.update { it.copy(detail = b.detail(g, a.id)) }
+                    }
+                    is MaintenanceForm.Service -> {
+                        val cents = f.cost.trim().toDoubleOrNull()?.let { Math.round(it * 100) }
+                        val reading = f.reading.trim().toDoubleOrNull()
+                        b.logService(g, assetId ?: return@launch, LogMaintenanceServiceRequest(
+                            title = f.title.trim(), changeId = newChangeId(), date = f.date.takeIf { it.isNotBlank() }, notes = f.notes.takeIf { it.isNotBlank() },
+                            meter = if (reading != null) f.meterId else null, reading = reading,
+                            cost = cents?.let { MaintenanceCostInput(it, currency(), if (f.estimate) MaintenanceCostInput.Kind.estimate else MaintenanceCostInput.Kind.actual) },
+                        ))
+                    }
+                    is MaintenanceForm.Reading -> b.addReading(g, assetId ?: return@launch, AddMaintenanceReadingRequest(f.meterId, f.value.trim().toDouble(), newChangeId(), if (f.baseline) true else null))
+                    is MaintenanceForm.Rule -> b.addRule(g, assetId ?: return@launch, CreateMaintenanceRuleRequest(
+                        title = f.title.trim(), changeId = newChangeId(), everyDays = f.everyDays.trim().toIntOrNull(),
+                        meter = if (f.everyMeter.trim().toDoubleOrNull() != null) f.meterId else null, everyMeter = f.everyMeter.trim().toDoubleOrNull(),
+                    ))
+                }
+            } catch (e: ShellProblem) {
+                failed = true
+                problem(e, "Could not save this.")
+            }
+            _state.update { it.copy(busy = false, form = if (failed) it.form else null) }
+            val keep = _state.value.error.takeIf { failed }
+            load()
+            if (keep != null) _state.update { it.copy(error = keep) }
+        }
+    }
+}
