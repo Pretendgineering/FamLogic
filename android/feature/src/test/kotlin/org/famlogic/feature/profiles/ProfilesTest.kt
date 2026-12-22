@@ -53,7 +53,7 @@ import org.robolectric.annotation.GraphicsMode
 private val at = OffsetDateTime.parse("2026-12-22T07:00:00Z")
 
 private fun profile(id: String, name: String, species: String = "", member: String = "", mine: Boolean = false, birthday: String = "", memorial: Boolean = false) =
-    Profile(id, 1, name, "", "", birthday, "", "", member, species, memorial, mine, at, at)
+    Profile(id = id, revision = 1, name = name, preferredName = "", pronouns = "", photo = "", photoRevision = 0, birthday = birthday, emoji = "", color = "", member = member, species = species, memorial = memorial, mine = mine, createdAt = at, updatedAt = at)
 
 class FakeProfiles : ProfilesBackend by NoProfilesBackend {
     var profiles = listOf(profile("p1", "Mira", member = "m-g1", mine = true, birthday = "1988-04-09"), profile("p2", "Ada"), profile("p3", "Biscuit", species = "Dog"))

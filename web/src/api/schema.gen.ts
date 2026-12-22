@@ -1706,6 +1706,29 @@ export interface paths {
         patch: operations["editProfile"];
         trace?: never;
     };
+    "/v1/groups/{groupId}/profiles/{profileId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a card a photo, replace it or take it off
+         * @description Crop the photo to a square on the device first (pan, zoom, rotate), upload it with purpose profile_photo (an image of up to 2 MB), then give its id here. An empty blobId takes the photo off. The replaced file is deleted. Needs the same permission as editing the card. Works for people and pets.
+         */
+        put: operations["setProfilePhoto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/profiles/{profileId}/link": {
         parameters: {
             query?: never;
@@ -6077,6 +6100,10 @@ export interface components {
             name: string;
             preferredName: string;
             pronouns: string;
+            /** @description The stored file id of the cropped square photo, or empty. Fetch it from the blobs endpoint; whoever reads the card reads it. */
+            photo: string;
+            /** @description Goes up with each new photo, so a client fetches it once and keeps it until this changes. */
+            photoRevision: number;
             /** @description 2016-04-09, or --04-09 when the year is not known. Empty when not set. */
             birthday: string;
             emoji: string;
@@ -6093,6 +6120,12 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        SetProfilePhotoRequest: {
+            baseRevision: number;
+            /** @description The uploaded file, or empty to take the photo off. */
+            blobId: string;
+            changeId: string;
         };
         ProfileList: {
             profiles: components["schemas"]["Profile"][];
@@ -13195,6 +13228,69 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["EditProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description The card after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Profile"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setProfilePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetProfilePhotoRequest"];
             };
         };
         responses: {

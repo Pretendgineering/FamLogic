@@ -210,7 +210,7 @@
 <style>
   .board { display: grid; gap: var(--s2); max-width: 40rem; }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
-  .top a { color: var(--c-link); }
+  .top a { color: var(--c-accent); }
   h2 { margin: 0; }
   form { display: grid; gap: var(--s1); }
   textarea, input:not([type='checkbox']), select { font: inherit; width: 100%; box-sizing: border-box; padding: var(--s1); }
@@ -219,11 +219,11 @@
   .check { display: flex; gap: var(--s1); align-items: center; font-weight: 400; }
   .pick { display: grid; gap: var(--s1); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-border); border-radius: var(--radius); }
+  li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); }
   .meta { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: baseline; }
-  .tag { font-size: var(--font-hint); border: 1px solid var(--c-border); border-radius: var(--radius); padding: 0 var(--s1); }
+  .tag { font-size: var(--font-hint); border: 1px solid var(--c-line); border-radius: var(--r-field); padding: 0 var(--s1); }
   .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .quiet { color: var(--c-muted); margin: 0; }
-  .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-link); text-decoration: underline; cursor: pointer; font: inherit; }
-  .newboard { border-top: 1px solid var(--c-border); padding-top: var(--s2); }
+  .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-accent); text-decoration: underline; cursor: pointer; font: inherit; }
+  .newboard { border-top: 1px solid var(--c-line); padding-top: var(--s2); }
 </style>

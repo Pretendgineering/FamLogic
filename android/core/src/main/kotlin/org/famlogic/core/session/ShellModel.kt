@@ -59,6 +59,8 @@ data class ShellState(
     val activeGroupId: String? = null,
     val groupsLoading: Boolean = false,
     val creatingGroup: Boolean = false,
+    /** The permission areas the person may view in the open group; decides which parts Groups lists. */
+    val viewable: Set<String> = emptySet(),
 ) {
     val active: GroupMembership? get() = groups.firstOrNull { it.groupId == activeGroupId }
 }
@@ -109,6 +111,16 @@ class ShellModel(
         onViewChosen = { settings.calendarView = it.id },
         onSignedOut = { signedOutElsewhere() },
     )
+
+    /** Reads what this person may view in the open group, so Groups lists only those parts. Cannot be read means none beyond what everyone sees. */
+    fun loadViewable() {
+        val a = _state.value.active ?: return
+        val b = backend ?: return
+        scope.launch {
+            val areas = try { b.viewableAreas(a.groupId, a.membershipId) } catch (e: Exception) { emptySet() }
+            _state.update { it.copy(viewable = areas) }
+        }
+    }
 
     fun go(section: Section) = _state.update { it.copy(section = section, error = "") }
 

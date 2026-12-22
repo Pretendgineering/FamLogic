@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"path/filepath"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -67,7 +69,8 @@ func TestProfilesAPI(t *testing.T) {
 		return d.Allowed, err
 	}
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Profiles: &profiles.Service{DB: db, Records: rs, Allow: allow}})
+	bs := &blobs.Service{DB: db, Dir: filepath.Join(dir, "blobs"), Seal: kr, Records: rs}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Profiles: &profiles.Service{DB: db, Records: rs, Allow: allow, Files: bs}, Blobs: bs})
 	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
@@ -257,6 +260,44 @@ func TestProfilesAPI(t *testing.T) {
 	}
 	if rec := do(h, "DELETE", base+"/contacts/"+vet.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("delete contact: %d", rec.Code)
+	}
+	// A dog's photo: upload, set, everyone reads it, replace deletes the old one.
+	var dog Profile
+	rec = do(h, "POST", base+"/profiles", jt.Token, map[string]any{"name": "Biscuit", "species": "Dog", "changeId": "ph0"})
+	read(rec.Body.Bytes(), &dog)
+	png := append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0x42}, 3000)...)
+	put := func(extra byte) Blob {
+		var b Blob
+		rec := upload(h, jt.Token, cedar.GroupID, "purpose=profile_photo&name=biscuit.png", append(png, extra))
+		read(rec.Body.Bytes(), &b)
+		if rec.Code != 201 {
+			t.Fatalf("upload: %d %s", rec.Code, rec.Body.String())
+		}
+		return b
+	}
+	first := put(1)
+	rec = do(h, "PUT", base+"/profiles/"+dog.Id+"/photo", jt.Token, map[string]any{"baseRevision": dog.Revision, "blobId": first.Id, "changeId": "ph1"})
+	read(rec.Body.Bytes(), &dog)
+	if rec.Code != 200 || dog.Photo != first.Id || dog.PhotoRevision != 1 {
+		t.Fatalf("set photo: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", base+"/blobs/"+first.Id, ct.Token, nil); rec.Code != 200 {
+		t.Fatalf("a child reads the dog's photo: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/profiles/"+dog.Id+"/photo", ct.Token, map[string]any{"baseRevision": dog.Revision, "blobId": "", "changeId": "ph2"}); rec.Code != 403 {
+		t.Fatalf("a child removes a photo: %d", rec.Code)
+	}
+	second := put(2)
+	rec = do(h, "PUT", base+"/profiles/"+dog.Id+"/photo", jt.Token, map[string]any{"baseRevision": dog.Revision, "blobId": second.Id, "changeId": "ph3"})
+	read(rec.Body.Bytes(), &dog)
+	if rec.Code != 200 || dog.PhotoRevision != 2 {
+		t.Fatalf("replace photo: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", base+"/blobs/"+first.Id, jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("the replaced photo is still there: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", base+"/profiles/"+dog.Id+"/photo", jt.Token, map[string]any{"baseRevision": dog.Revision, "blobId": "blob_NOTREAL0000000000000000", "changeId": "ph4"}); rec.Code != 400 {
+		t.Fatalf("a photo that is not there: %d", rec.Code)
 	}
 }
 

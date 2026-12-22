@@ -6,8 +6,10 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
+  import Avatar from './Avatar.svelte';
+  import PhotoCropper from './PhotoCropper.svelte';
 
-  let { api, groupId, profile, members, taken, onsaved, ondelete, onclose }: {
+  let { api, groupId, profile, members, taken, onsaved, onphoto, ondelete, onclose }: {
     api: Api;
     groupId: string;
     profile: Profile | null;
@@ -15,6 +17,8 @@
     /** Membership ids that already have a card. */
     taken: string[];
     onsaved: (p: Profile) => void;
+    /** The photo changed (it is kept at once, apart from Save). */
+    onphoto: (p: Profile) => void;
     ondelete: (p: Profile) => void;
     onclose: () => void;
   } = $props();
@@ -35,6 +39,23 @@
 
   // A person can pick an account that has no card yet, or the one this card already has.
   const accounts = $derived(members.filter((m) => !taken.includes(m.membershipId) || m.membershipId === init?.member));
+
+  // A photo is cropped, kept and attached at once; the rest of the card waits for Save.
+  let cropping = $state<File | null>(null);
+  async function keepPhoto(photo: Blob | null) {
+    if (!profile) return;
+    busy = true;
+    error = '';
+    try {
+      const stored = photo ? await api.uploadBlob(groupId, 'profile_photo', new File([photo], 'photo.jpg', { type: 'image/jpeg' })) : { id: '' };
+      onphoto(await api.setProfilePhoto(groupId, profile.id, profile.revision, stored.id, newChangeId()));
+      cropping = null;
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not keep this photo.';
+    } finally {
+      busy = false;
+    }
+  }
 
   async function save() {
     error = '';
@@ -78,7 +99,21 @@
 
 <Dialog open={true} title={profile ? 'Change profile' : 'New profile'} {onclose}>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
-  <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
+  {#if cropping}
+    <PhotoCropper file={cropping} onuse={(b) => void keepPhoto(b)} oncancel={() => (cropping = null)} />
+  {/if}
+  <form hidden={!!cropping} onsubmit={(e) => { e.preventDefault(); void save(); }}>
+    {#if profile}
+      <div class="photo">
+        <Avatar {api} {groupId} {profile} size={5} />
+        <div class="photoActions">
+          <label class="pick">{profile.photo ? 'Change photo' : 'Add a photo'}
+            <input type="file" accept="image/*" onchange={(e) => { cropping = e.currentTarget.files?.[0] ?? null; e.currentTarget.value = ''; }} />
+          </label>
+          {#if profile.photo}<Button variant="secondary" busy={busy} onclick={() => void keepPhoto(null)}>Remove photo</Button>{/if}
+        </div>
+      </div>
+    {/if}
     {#if !profile}
       <label class="check"><input type="checkbox" bind:checked={isPet} /> This is a pet</label>
     {/if}
@@ -120,14 +155,21 @@
     {/if}
   </form>
   {#snippet actions()}
-    <Button busy={busy} onclick={() => void save()}>Save</Button>
-    <Button variant="secondary" onclick={onclose}>Cancel</Button>
-    {#if profile}<Button variant="danger" onclick={() => ondelete(profile)}>Delete</Button>{/if}
+    {#if !cropping}
+      <Button busy={busy} onclick={() => void save()}>Save</Button>
+      <Button variant="secondary" onclick={onclose}>Cancel</Button>
+      {#if profile}<Button variant="danger" onclick={() => ondelete(profile)}>Delete</Button>{/if}
+    {/if}
   {/snippet}
 </Dialog>
 
 <style>
+  .photo { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+  .photoActions { display: grid; gap: var(--s2); }
+  .pick { display: inline-flex; align-items: center; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-field); cursor: pointer; }
+  .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
   form { display: grid; gap: var(--s3); }
+  form[hidden] { display: none; }
   .row { display: flex; flex-wrap: wrap; gap: var(--s3); }
   .row .f { flex: 1 1 10rem; }
   .f { display: grid; gap: var(--s1); min-width: 0; }

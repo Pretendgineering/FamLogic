@@ -97,7 +97,7 @@
 
 <style>
   .when {
-    font-size: var(--font-lead, 1.1rem);
+    font-size: var(--font-body);
     margin: 0 0 var(--s3);
   }
   .quiet {
