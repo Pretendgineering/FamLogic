@@ -74,6 +74,8 @@ class ShellModel(
     private val backendFor: (String) -> ShellBackend,
     private val scope: CoroutineScope,
     homeSaveDelayMs: Long = 500,
+    private val outbox: org.famlogic.core.sync.Outbox = org.famlogic.core.sync.Outbox(org.famlogic.core.sync.MemoryOutboxStorage()),
+    cursors: org.famlogic.core.sync.CursorStore = org.famlogic.core.sync.MemoryCursors(),
 ) {
     private val _state = MutableStateFlow(ShellState(prefs = settings.load(), serverUrl = settings.serverUrl))
     val state: StateFlow<ShellState> = _state
@@ -92,6 +94,7 @@ class ShellModel(
     val careCards = org.famlogic.core.profiles.CareCardsModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })
     val timers = org.famlogic.core.timers.TimersModel({ backend?.timers }, scope, onSignedOut = { signedOutElsewhere() })
     val tools = org.famlogic.core.tools.ToolsModel({ backend?.tools }, scope, onSignedOut = { signedOutElsewhere() })
+    val sync = org.famlogic.core.sync.SyncModel({ backend?.sync }, outbox, cursors, scope, onSignedOut = { signedOutElsewhere() })
     val dietary = org.famlogic.core.dietary.DietaryModel({ backend?.dietary }, scope, onSignedOut = { signedOutElsewhere() })
     val meetings = org.famlogic.core.meetings.MeetingsModel({ backend?.meetings }, scope, onSignedOut = { signedOutElsewhere() })
     val timelines = org.famlogic.core.timelines.TimelinesModel({ backend?.timelines }, scope, onSignedOut = { signedOutElsewhere() })
@@ -163,7 +166,7 @@ class ShellModel(
             settings.activeGroupId = null
             backend = null
             home.reset()
-            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); pantry.clear(); timers.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); sync.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); pantry.clear(); timers.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, screen = Screen.NeedsServer) }
         }
     }
@@ -227,7 +230,7 @@ class ShellModel(
             settings.serverUrl = server
             settings.activeGroupId = null
             backend = backendFor(server)
-            home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
+            home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); sync.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = server, screen = Screen.SignIn) }
         }
         if (backend == null) {
@@ -274,7 +277,7 @@ class ShellModel(
 
     private fun joined(j: Joined) {
         settings.activeGroupId = j.membership.groupId
-        home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
+        home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); sync.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
         val waiting = j.membership.suspended
         signedIn(j.me)
         _state.update {
@@ -290,7 +293,7 @@ class ShellModel(
         scope.launch {
             b.signOut()
             home.reset()
-            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); sync.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn) }
         }
     }
@@ -386,7 +389,7 @@ class ShellModel(
 
     private fun signedOutElsewhere() {
         home.reset()
-        tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
+        tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); managedHome.clear(); meetings.clear(); sync.clear(); dietary.clear(); tileData.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
         _state.update {
         ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn, error = "You were signed out. Sign in again.")
         }

@@ -71,11 +71,16 @@ fun ShellRoot(model: ShellModel, systemDark: Boolean = isSystemInDarkTheme()) {
     }
 }
 
+/** How many changes the server has told this device about; screens reload their data when it moves. */
+val LocalChangesSeen = androidx.compose.runtime.compositionLocalOf { 0 }
+
 @Composable
 fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDark: Boolean) {
     var showAppearance by rememberSaveable { mutableStateOf(false) }
     val widthDp = LocalConfiguration.current.screenWidthDp
     val surface = Surface.forWidthDp(widthDp)
+    val sync by model.sync.state.collectAsState()
+    androidx.compose.runtime.CompositionLocalProvider(LocalChangesSeen provides sync.changesSeen) {
     Box(
         Modifier.fillMaxSize().background(Fam.colors.bg).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter,
@@ -89,6 +94,11 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                 FamText("FamLogic", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
                 // Once signed in, Appearance is a part of Groups; before that it is here.
                 if (state.screen !is Screen.Main) FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
+            }
+            if (state.screen is Screen.Main) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+                    if (sync.offline) OfflineBanner(sync.pending) else LiveLine(sync)
+                }
             }
             Column(
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Fam.space(4)),
@@ -124,6 +134,7 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
             }
         }
     }
+    }
 }
 
 private val sectionItems = listOf(
@@ -138,10 +149,14 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
     val me = (state.screen as Screen.Main).me
     val active = state.active
     val mode = state.prefs.mode
+    // Follow the server: the live stream and the open group's change feed run while someone is signed in, and a change seen reloads what is on screen.
+    val sync by model.sync.state.collectAsState()
+    androidx.compose.runtime.DisposableEffect(Unit) { model.sync.start(); onDispose { model.sync.stop() } }
+    LaunchedEffect(state.activeGroupId) { model.sync.setActive(state.activeGroupId); model.sync.catchUpActive() }
     // Load Home again when the group, the kind of screen or the viewing mode changes.
     LaunchedEffect(state.activeGroupId, surface, mode) { if (state.activeGroupId != null) model.loadHome(surface, mode) }
     // Load tasks when they are shown, and again when the group changes.
-    LaunchedEffect(state.activeGroupId, state.section) {
+    LaunchedEffect(state.activeGroupId, state.section, LocalChangesSeen.current) {
         val id = state.activeGroupId
         if (id != null && state.section == Section.Tasks) {
             model.tasks.open(id)
@@ -151,7 +166,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
             model.routines.open(id, state.active?.membershipId.orEmpty())
         }
     }
-    LaunchedEffect(state.activeGroupId, state.section) {
+    LaunchedEffect(state.activeGroupId, state.section, LocalChangesSeen.current) {
         val id = state.activeGroupId
         if (id != null && state.section == Section.Calendar) model.calendar.open(id, state.active?.membershipId.orEmpty())
     }
@@ -192,21 +207,21 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     val board by model.board.state.collectAsState()
     var boardOpen by rememberSaveable { mutableStateOf(false) }
     if (active != null && boardOpen) {
-        LaunchedEffect(active.groupId) { model.board.open(active.groupId) }
+        LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.board.open(active.groupId) }
         org.famlogic.feature.board.BoardScreen(model.board, onBack = { boardOpen = false }, polls = model.boardPolls)
         return
     }
     if (active != null && feedOpen) {
-        LaunchedEffect(active.groupId) { model.feed.open(active.groupId) }
+        LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.feed.open(active.groupId) }
         org.famlogic.feature.feed.FeedScreen(model.feed, onBack = { feedOpen = false }, polls = model.feedPolls)
         return
     }
     if (active != null) {
-        LaunchedEffect(active.groupId) { model.feed.open(active.groupId) }
+        LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.feed.open(active.groupId) }
         // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
-        LaunchedEffect(active.groupId, active.membershipId) { model.tasks.refreshMine(active.groupId, active.membershipId) }
+        LaunchedEffect(active.groupId, active.membershipId, LocalChangesSeen.current) { model.tasks.refreshMine(active.groupId, active.membershipId) }
         val lookAhead = ((home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items?.firstOrNull { it.tile == "calendar" }?.settings ?: emptyMap()).let { org.famlogic.core.home.TileRules.lookAhead(it) }
-        LaunchedEffect(active.groupId, active.membershipId, lookAhead) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead) }
+        LaunchedEffect(active.groupId, active.membershipId, lookAhead, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead) }
         val tiles by model.tileData.state.collectAsState()
         HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
@@ -214,7 +229,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
             var managing by rememberSaveable { mutableStateOf(false) }
             FamButton(if (managing) "Close member Homes" else "Manage member Homes", { managing = !managing }, kind = ButtonKind.Secondary)
             if (managing) {
-                LaunchedEffect(active.groupId) { model.managedHome.open(active.groupId) }
+                LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.managedHome.open(active.groupId) }
                 org.famlogic.feature.home.ManagedHomeCard(model.managedHome)
             }
         }
@@ -305,41 +320,41 @@ private fun NewGroupCard(state: ShellState, model: ShellModel, username: String)
 private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: ShellState, model: ShellModel, systemDark: Boolean) {
     when (feature) {
         GroupFeature.People -> {
-            LaunchedEffect(active.groupId) { model.people.open(active) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.people.open(active) }
             PeopleCard(active, model.people)
         }
         GroupFeature.Tools -> {
-            LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
-            LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
-            LaunchedEffect(active.groupId) { model.timelines.open(active.groupId); model.wake.open(active.groupId); model.meetings.open(active.groupId) }
+            LaunchedEffect(active.groupId, active.isGroupAdmin, LocalChangesSeen.current) { model.tools.open(active.groupId, active.isGroupAdmin) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.timers.open(active.groupId, active.membershipId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.timelines.open(active.groupId); model.wake.open(active.groupId); model.meetings.open(active.groupId) }
             org.famlogic.feature.tools.ToolsCard(model.tools, model.timers, model.timelines, model.wake, model.meetings, active.membershipId)
         }
         GroupFeature.Meals -> {
-            LaunchedEffect(active.groupId) { model.meals.open(active.groupId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.meals.open(active.groupId) }
             org.famlogic.feature.meals.MealsCard(model.meals, model.mealPolls, model.dietary)
         }
         GroupFeature.Pantry -> {
-            LaunchedEffect(active.groupId) { model.pantry.open(active.groupId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.pantry.open(active.groupId) }
             org.famlogic.feature.pantry.PantryCard(model.pantry)
         }
         GroupFeature.Recipes -> {
-            LaunchedEffect(active.groupId) { model.recipes.open(active.groupId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.recipes.open(active.groupId) }
             org.famlogic.feature.recipes.RecipesCard(model.recipes)
         }
         GroupFeature.Profiles -> {
-            LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.profiles.open(active.groupId) }
             org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards, dietary = model.dietary)
         }
         GroupFeature.Contacts -> {
-            LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.contacts.open(active.groupId, active.membershipId) }
             org.famlogic.feature.profiles.ContactsCard(model.contacts)
         }
         GroupFeature.Maintenance -> {
-            LaunchedEffect(active.groupId) { model.maintenance.open(active.groupId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
         GroupFeature.Vault -> {
-            LaunchedEffect(active.groupId, active.isGroupAdmin) { model.vault.open(active.groupId, active.isGroupAdmin) }
+            LaunchedEffect(active.groupId, active.isGroupAdmin, LocalChangesSeen.current) { model.vault.open(active.groupId, active.isGroupAdmin) }
             org.famlogic.feature.vault.VaultCard(model.vault)
         }
         GroupFeature.Appearance -> AppearanceCard(state.prefs, systemDark, model::setPrefs)

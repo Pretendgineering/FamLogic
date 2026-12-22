@@ -448,6 +448,38 @@ class ServerRoundTripTest {
         recipesRoundTrip(b, gid)
         meetingsRoundTrip(b, gid, mine)
         dietaryRoundTrip(b, gid)
+        syncRoundTrip(b, gid)
+    }
+
+    /** The change feed catches up from nothing, a new record moves it on, and the live stream sends a hint for it. */
+    private suspend fun syncRoundTrip(b: ApiBackend, gid: String) {
+        val sync = b.sync
+        val first = sync.changes(gid, 0L)
+        assertTrue("a group with records has changes", first.changes.isNotEmpty())
+        assertEquals(first.changes.last().seq, first.next)
+        assertTrue(sync.changes(gid, first.next).changes.isEmpty())
+        val hints = java.util.concurrent.LinkedBlockingQueue<org.famlogic.core.sync.Hint>()
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO)
+        val stream = org.famlogic.core.sync.LiveStream({ sync.token() }, sync.transport, scope, { hints.add(it) }, {})
+        stream.start()
+        try {
+            Thread.sleep(800)
+            b.profiles.create(gid, org.famlogic.core.profiles.CardForm(name = "Wren"))
+            // The server hints at every group the person is in, so wait for this group's hint to move past where it stood.
+            val deadline = System.nanoTime() + 15_000_000_000L
+            var heard: org.famlogic.core.sync.Hint? = null
+            while (System.nanoTime() < deadline && (heard == null || heard.seq <= first.next)) {
+                val h = hints.poll(1, java.util.concurrent.TimeUnit.SECONDS)
+                if (h != null && h.group == gid) heard = h
+            }
+            assertTrue("the live stream sent a hint for the new record (heard $heard, was ${first.next})", heard != null && heard.seq > first.next)
+        } finally {
+            stream.stop()
+            scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
+        }
+        val next = sync.changes(gid, first.next)
+        assertTrue("the new record shows in the feed", next.changes.isNotEmpty())
+        assertTrue(next.next > first.next)
     }
 
     private suspend fun recipesRoundTrip(b: ApiBackend, gid: String) {
