@@ -47,7 +47,7 @@ import (
 )
 
 func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(string) string) int {
-	if code, ok := backupCommand(ctx, out, errOut, args, getenv); ok {
+	if code, ok := backupCommand(ctx, os.Stdin, out, errOut, args, getenv); ok {
 		return code
 	}
 	check, healthcheck := false, false
@@ -97,7 +97,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
-	_, backupKeyMade, err := crypto.OpenBackupKey(cfg.KeyDir)
+	backupKey, backupKeyMade, err := crypto.OpenBackupKey(cfg.KeyDir)
 	if err != nil {
 		return fail(1, "%s", err)
 	}
@@ -185,6 +185,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
+	if cfg.BackupKeep > 0 {
+		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
+	}
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
 		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Chores: choreSvc, Rewards: rewardSvc, Calendar: calendarSvc, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),

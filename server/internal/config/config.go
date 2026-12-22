@@ -23,7 +23,12 @@ const (
 	EnvSetupPassword = "FAMLOGIC_SETUP_PASSWORD"
 	EnvPort          = "FAMLOGIC_PORT"
 	EnvPublicURL     = "FAMLOGIC_PUBLIC_URL"
+	EnvBackupKeep    = "FAMLOGIC_BACKUP_KEEP"
 )
+
+// DefaultBackupKeep is how many daily backups stay in the data folder's
+// backups folder (Proposed: two weeks). 0 turns the daily backup off.
+const DefaultBackupKeep = 14
 
 // MinSetupPasswordLength is the shortest setup password accepted.
 const MinSetupPasswordLength = 12
@@ -47,13 +52,15 @@ type Config struct {
 	PublicURL string // empty when not set
 	// SetupPassword guards first-run setup. Empty means setup is turned off.
 	SetupPassword Secret
+	// BackupKeep is how many daily backups to keep; 0 means none are taken.
+	BackupKeep int
 }
 
 // Load reads and validates the configuration. getenv is os.Getenv in
 // production. Every problem is reported at once, in plain words.
 func Load(getenv func(string) string) (Config, error) {
 	var problems []string
-	c := Config{Port: DefaultPort}
+	c := Config{Port: DefaultPort, BackupKeep: DefaultBackupKeep}
 
 	c.DataDir = strings.TrimSpace(getenv(EnvDataDir))
 	if c.DataDir == "" {
@@ -83,6 +90,15 @@ func Load(getenv func(string) string) (Config, error) {
 			problems = append(problems, fmt.Sprintf("%s is %q. Use a full address such as https://famlogic.example.test.", EnvPublicURL, raw))
 		} else {
 			c.PublicURL = strings.TrimRight(raw, "/")
+		}
+	}
+
+	if raw := strings.TrimSpace(getenv(EnvBackupKeep)); raw != "" {
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 || n > 3650 {
+			problems = append(problems, fmt.Sprintf("%s is %q. Use a number from 0 (no daily backups) to 3650.", EnvBackupKeep, raw))
+		} else {
+			c.BackupKeep = n
 		}
 	}
 
