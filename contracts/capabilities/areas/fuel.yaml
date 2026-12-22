@@ -1,0 +1,15 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Fuel & Mileage (S27, 06AI): fill-ups with their quantity and price. Preset values are Proposed:
+# adults log and correct fill-ups; teenagers (who may drive) log their own and see the log; older children
+# and grandparents view; younger children and friends see nothing.
+id: fuel
+label: "Fuel and mileage"
+order: 58
+actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, create_shared, edit_own, edit_shared, delete_own, restore]
+  teenager: [view, create_shared, edit_own, delete_own]
+  older_child: [view]
+  grandparent: [view]

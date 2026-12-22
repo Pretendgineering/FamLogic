@@ -1,7 +1,7 @@
 <script lang="ts">
   // Maintenance: everything the group looks after, with what is due and what was done.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type FuelLog, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -22,6 +22,12 @@
   let error = $state('');
   let busy = $state(false);
   let renewals = $state<MaintenanceRenewal[]>([]);
+  let fuel = $state<FuelLog | null>(null);
+  let fillQty = $state('');
+  let fillUnit = $state<'l' | 'gal_us' | 'gal_uk'>('l');
+  let fillReading = $state('');
+  let fillTotal = $state('');
+  let fillFull = $state(true);
   let card = $state<VehicleCard | null>(null);
   let cardLines = $state<VehicleCardField[]>([]);
   let docs = $state<MaintenanceDocument[]>([]);
@@ -32,7 +38,7 @@
   let renewing = $state<MaintenanceRenewal | null>(null);
   let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
-  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | null>(null);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | null>(null);
 
   let name = $state('');
   let kind = $state<Kind>('home');
@@ -83,7 +89,13 @@
   // The card has its own permission: no access simply shows no card.
   async function loadCard(a: MaintenanceAsset) {
     card = null;
+    fuel = null;
     if (a.kind !== 'vehicle') return;
+    try {
+      fuel = await api.fuelLog(group.groupId, a.id);
+    } catch {
+      fuel = null;
+    }
     try {
       card = await api.vehicleCard(group.groupId, a.id);
     } catch {
@@ -94,6 +106,19 @@
     cardLines = (card?.fields ?? []).map((f) => ({ ...f }));
     dialog = 'card';
   }
+  const logFill = () =>
+    run(async () => {
+      const meter = detail!.asset.meters[0];
+      const reading = Number(String(fillReading).trim());
+      const total = Math.round(Number(String(fillTotal).trim() || '0') * 100);
+      await api.logFillUp(group.groupId, detail!.asset.id, {
+        quantity: Number(String(fillQty).trim()), unit: fillUnit, full: fillFull, changeId: newChangeId(),
+        ...(meter && reading > 0 ? { meter: meter.id, reading } : {}),
+        ...(total > 0 ? { totalCents: total, currency: 'USD' } : {}),
+      });
+      fillQty = ''; fillReading = ''; fillTotal = ''; fillFull = true;
+    }, 'Could not log this fill-up.');
+  const perMpg = (rate: number, unit: string) => (unit === 'km' && rate > 0 ? `${(235.215 / rate).toFixed(1)} mpg (US), ` : '');
   const saveCard = () =>
     run(async () => {
       await api.saveVehicleCard(group.groupId, detail!.asset.id, card?.revision ?? 0, cardLines.filter((f) => f.label.trim()), newChangeId());
@@ -239,6 +264,22 @@
       </ul>
     {/if}
     <Button variant="secondary" onclick={() => (dialog = 'renewal')}>Add something that expires</Button>
+    {#if detail.asset.kind === 'vehicle' && fuel}
+      <h4>Fuel and mileage</h4>
+      {#if fuel.intervals.length === 0}
+        <p class="hint">{fuel.note}</p>
+      {:else}
+        <ul>
+          {#each fuel.intervals as iv (iv.to)}
+            <li>{iv.from} to {iv.to}: {perMpg(iv.rate, iv.unit)}{iv.rate.toFixed(1)} L/{iv.unit === 'h' ? 'h' : '100 km'} over {iv.distance.toFixed(0)} {iv.unit} ({iv.fills} fill{iv.fills === 1 ? '' : 's'})</li>
+          {/each}
+        </ul>
+      {/if}
+      {#if fuel.fills.length > 0}
+        <p class="hint">Last fill: {fuel.fills[fuel.fills.length - 1].date}, {fuel.fills[fuel.fills.length - 1].quantity} {fuel.fills[fuel.fills.length - 1].unit === 'l' ? 'L' : fuel.fills[fuel.fills.length - 1].unit === 'gal_us' ? 'US gal' : 'UK gal'}{fuel.fills[fuel.fills.length - 1].full ? '' : ' (partial)'}</p>
+      {/if}
+      <Button variant="secondary" onclick={() => (dialog = 'fill')}>Log a fill-up</Button>
+    {/if}
     {#if detail.asset.kind === 'vehicle' && card}
       <h4>Driver card and glovebox sheet</h4>
       {#if card.fields.length === 0}
@@ -366,6 +407,20 @@
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !title.trim() || !on} onclick={addRenewal}>Add</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'fill'}
+  <Dialog open title="Log a fill-up" onclose={() => (dialog = null)}>
+    <Field label="Quantity" bind:value={fillQty} type="number" required />
+    <label class="f">Unit
+      <select bind:value={fillUnit}><option value="l">Litres</option><option value="gal_us">US gallons</option><option value="gal_uk">UK gallons</option></select>
+    </label>
+    <Field label="Meter reading" bind:value={fillReading} type="number" />
+    <Field label="Price paid" bind:value={fillTotal} type="number" />
+    <label><input type="checkbox" bind:checked={fillFull} /> Filled the tank</label>
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !(Number(String(fillQty)) > 0)} onclick={logFill}>Save</Button>
     {/snippet}
   </Dialog>
 {:else if dialog === 'card'}

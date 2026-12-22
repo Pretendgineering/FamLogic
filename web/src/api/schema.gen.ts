@@ -1471,6 +1471,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/fuel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Fill-ups and fuel economy for a vehicle
+         * @description Needs the fuel permission, separate from maintenance. Economy is worked out only between two full fills with meter readings, counting every fill between them once; with too little history the note says what is missing and no figure is given.
+         */
+        get: operations["getFuelLog"];
+        put?: never;
+        /**
+         * Log a fill-up
+         * @description A reading joins the vehicle's one meter history when the person may add readings. A reading lower than the last is refused. Quantity keeps the unit it was entered in.
+         */
+        post: operations["logFillUp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/maintenance/assets/{assetId}/card": {
         parameters: {
             query?: never;
@@ -5990,6 +6017,66 @@ export interface components {
             baseRevision: number;
             expires: string;
             changeId: string;
+        };
+        FillUp: {
+            id: string;
+            revision: number;
+            asset: string;
+            date: string;
+            meter: string;
+            /** Format: double */
+            reading: number;
+            /** Format: double */
+            quantity: number;
+            /** @enum {string} */
+            unit: "l" | "gal_us" | "gal_uk";
+            /** Format: int64 */
+            totalCents: number;
+            currency: string;
+            full: boolean;
+            notes: string;
+        };
+        LogFillUpRequest: {
+            date?: string;
+            meter?: string;
+            /** Format: double */
+            reading?: number;
+            /** Format: double */
+            quantity: number;
+            /** @enum {string} */
+            unit: "l" | "gal_us" | "gal_uk";
+            /** Format: int64 */
+            totalCents?: number;
+            currency?: string;
+            full: boolean;
+            notes?: string;
+            changeId: string;
+        };
+        FuelInterval: {
+            from: string;
+            to: string;
+            /**
+             * Format: double
+             * @description Kilometres, or hours when the meter counts hours.
+             */
+            distance: number;
+            /** @enum {string} */
+            unit: "km" | "h";
+            /** Format: double */
+            litres: number;
+            /** @description Fills counted, partial ones included. */
+            fills: number;
+            /**
+             * Format: double
+             * @description Litres per 100 km, or litres per hour when the unit is h.
+             */
+            rate: number;
+        };
+        FuelLog: {
+            fills: components["schemas"]["FillUp"][];
+            intervals: components["schemas"]["FuelInterval"][];
+            /** @description Why there is no figure yet, in plain words. Empty when there is one. */
+            note: string;
         };
         VehicleCardField: {
             /** @description Leave empty on a new line; the server numbers it. */
@@ -11750,6 +11837,128 @@ export interface operations {
                 };
             };
             /** @description No such group, asset or renewal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFuelLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log and economy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FuelLog"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or vehicle, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    logFillUp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogFillUpRequest"];
+            };
+        };
+        responses: {
+            /** @description The fill-up. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillUp"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or vehicle, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

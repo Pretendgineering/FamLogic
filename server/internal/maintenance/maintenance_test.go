@@ -439,3 +439,55 @@ func TestVehicleCardIsSeparateSealedAndChosenFieldByField(t *testing.T) {
 		t.Fatalf("replace: %+v %v", c2, err)
 	}
 }
+
+// QA-FUEL (06AI): a partial fill alone gives no figure; two full fills with a
+// partial between them count that partial once, in litres whatever unit it was
+// entered in, and the reading joins the one meter history.
+func TestFuelEconomyFullToFullWithPartialAndMixedUnits(t *testing.T) {
+	f, ctx := newFx(t)
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", Meters: []Meter{{Name: "Odometer", Unit: "km"}}, ChangeID: "fa"})
+	odo := car.Meters[0].ID
+	in := func(date string, reading, qty float64, unit string, full bool, id string) FillInput {
+		return FillInput{Asset: car.ID, Date: date, Meter: odo, Reading: reading, Quantity: qty, Unit: unit, TotalCents: 5600, Currency: "USD", Full: full, ChangeID: id}
+	}
+	if _, err := f.t.LogFill(ctx, f.robin, in("2026-12-01", 10000, 20, "l", false, "p1")); err != nil {
+		t.Fatal(err)
+	}
+	e, err := f.t.FuelEconomy(ctx, f.robin, car.ID)
+	if err != nil || len(e.Intervals) != 0 || e.Note == "" {
+		t.Fatalf("a partial alone: %+v %v", e, err)
+	}
+	for i, x := range []FillInput{in("2026-12-02", 10000, 40, "l", true, "p2"), in("2026-12-09", 10200, 10/3.785411784, "gal_us", false, "p3"), in("2026-12-16", 10500, 30, "l", true, "p4")} {
+		if _, err := f.t.LogFill(ctx, f.robin, x); err != nil {
+			t.Fatalf("fill %d: %v", i, err)
+		}
+	}
+	e, _ = f.t.FuelEconomy(ctx, f.robin, car.ID)
+	if len(e.Intervals) != 1 {
+		t.Fatalf("intervals: %+v", e)
+	}
+	iv := e.Intervals[0]
+	if iv.Distance != 500 || iv.Fills != 2 || iv.Litres < 39.99 || iv.Litres > 40.01 || iv.Rate < 7.99 || iv.Rate > 8.01 {
+		t.Fatalf("interval: %+v", iv)
+	}
+	// One meter history: the odometer already holds 10500, so a lower reading is refused there.
+	if _, err := f.t.AddReading(ctx, f.robin, ReadingInput{Asset: car.ID, Meter: odo, Value: 10400, ChangeID: "r1"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("lower reading after a fill-up: %v", err)
+	}
+	if _, err := f.t.LogFill(ctx, f.robin, in("2026-12-20", 10300, 20, "l", true, "p5")); !errors.Is(err, ErrBad) {
+		t.Fatalf("a fill with a lower reading: %v", err)
+	}
+	// A teen logs a fill (the reading stays in the fuel log); a younger child cannot.
+	if _, err := f.t.LogFill(ctx, f.mo, in("2026-12-21", 10600, 15, "l", false, "p6")); err != nil {
+		t.Fatalf("teen fill: %v", err)
+	}
+	if _, err := f.t.LogFill(ctx, f.casey, in("2026-12-22", 10700, 15, "l", false, "p7")); err == nil {
+		t.Fatal("a younger child logged a fill")
+	}
+	if fs, err := f.t.Fills(ctx, f.casey, car.ID); err != nil || len(fs) != 0 {
+		t.Fatalf("a younger child sees %d fills: %v", len(fs), err)
+	}
+	if _, err := f.t.LogFill(ctx, f.robin, FillInput{Asset: car.ID, Quantity: 5, Unit: "stone", ChangeID: "bad"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad unit: %v", err)
+	}
+}
