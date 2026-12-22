@@ -3,7 +3,7 @@
 # Guardians are whoever holds edit_shared here: they set a managed device's rules and approve requests.
 id: launcher
 label: "Launcher and screen time"
-order: 95
+order: 101
 actions: [view, create_shared, edit_shared, approve, manage_area]
 grants:
   adult: [view, create_shared, edit_shared, approve]
