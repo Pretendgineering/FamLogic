@@ -216,6 +216,7 @@ class ServerRoundTripTest {
         assertTrue(b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Chores).any { it.title == "Water the plants" })
         val mineId = groups.single().membershipId
         fairnessAndHabits(b, gid, mineId)
+        laterPieces(b, gid, mineId)
         val routineBook = b.routines.book(gid, groups.single().membershipId)
         assertTrue(routineBook.runs.isEmpty() && routineBook.bank.isEmpty())
         assertTrue(routineBook.canManage)
@@ -229,11 +230,6 @@ class ServerRoundTripTest {
         assertTrue(pr.logCare(gid, pet.id, org.famlogic.core.api.models.PetCareEntry.Kind.fed, false) is org.famlogic.core.profiles.CareResult.Recent)
         assertEquals(1, pr.care(gid, pet.id).size)
         pr.delete(gid, pet.id)
-        careCardRoundTrip(b, gid)
-        contactsRoundTrip(b, gid, mineId)
-        toolsRoundTrip(b, gid)
-        routineSetupRoundTrip(b, gid, mineId)
-        calendarConnectionsRoundTrip(b, gid)
         assertTrue(pr.list(gid).none { it.id == pet.id })
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
@@ -353,5 +349,37 @@ class ServerRoundTripTest {
         assertTrue(cal.feeds(gid).none { it.name == "Wall tablet" })
         val refused = runCatching { cal.follow(gid, "Nowhere", "https://127.0.0.1:9/none.ics", "", org.famlogic.core.tasks.newChangeId()) }.exceptionOrNull()
         assertTrue(refused is org.famlogic.core.session.ShellProblem)
+    }
+
+    // Timers: with the tool switched on a timer is made, started, paused, and a stopwatch lapped; the server holds the instants.
+    private suspend fun timersRoundTrip(b: ApiBackend, gid: String) {
+        val tm = b.timers
+        b.tools.setEnabled(gid, "timers", true)
+        tm.create(gid, "Pasta", false, 600, false)
+        val pasta = tm.list(gid).single { it.name == "Pasta" }
+        assertEquals(org.famlogic.core.api.models.Timer.State.idle, pasta.state)
+        tm.act(gid, pasta.id, "start")
+        val running = tm.list(gid).single { it.id == pasta.id }
+        assertEquals(org.famlogic.core.api.models.Timer.State.running, running.state)
+        assertTrue(org.famlogic.core.timers.TimerClock.secsLeft(running, java.time.Instant.now()) in 1.0..600.0)
+        tm.act(gid, pasta.id, "pause")
+        assertEquals(org.famlogic.core.api.models.Timer.State.paused, tm.list(gid).single { it.id == pasta.id }.state)
+        tm.create(gid, "Garden lap", true, 0, true)
+        val watch = tm.list(gid).single { it.name == "Garden lap" }
+        tm.act(gid, watch.id, "start")
+        tm.lap(gid, watch.id)
+        assertEquals(1, tm.list(gid).single { it.id == watch.id }.laps?.size)
+        tm.act(gid, pasta.id, "cancel")
+        tm.act(gid, watch.id, "cancel")
+    }
+
+    /** The pieces added after setup, kept in their own function so the main test stays small enough to compile. */
+    private suspend fun laterPieces(b: ApiBackend, gid: String, mine: String) {
+        careCardRoundTrip(b, gid)
+        contactsRoundTrip(b, gid, mine)
+        toolsRoundTrip(b, gid)
+        routineSetupRoundTrip(b, gid, mine)
+        calendarConnectionsRoundTrip(b, gid)
+        timersRoundTrip(b, gid)
     }
 }
