@@ -1,13 +1,14 @@
 # Shared polls (spec XC-POLLS). One poll capability that Chat, boards, the Feed, meetings, event invitations and the dinner poll reuse.
-# Proposed (S35 thread, 22 December 2026): adults and teenagers make polls; everyone who can see a poll may vote, children included, because the
-# dinner poll is for the whole family. A poll follows its host's audience, so these grants never widen who sees it.
+# Proposed (S35 thread, 22 December 2026): adults make polls; everyone who can see a poll may vote, children included, because the dinner poll
+# is for the whole family. Making a poll also needs the posting permission of the place it sits in (board, feed, meals), so a poll is never a way
+# around who may write there (Taylor, 22 December: teens cannot write to the Bulletin Board by default). A poll follows its host's audience.
 id: polls
 label: "Polls"
 order: 22
 actions: [view, interact, create_personal, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
 grants:
   adult: [view, interact, create_personal, create_shared, edit_own, edit_shared, delete_own, restore]
-  teenager: [view, interact, create_personal, create_shared, edit_own, delete_own, restore]
+  teenager: [view, interact]
   older_child: [view, interact]
   younger_child: [view, interact]
   grandparent: [view, interact]

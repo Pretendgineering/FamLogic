@@ -590,12 +590,7 @@
         ],
         "polls": [
           "view",
-          "interact",
-          "create_personal",
-          "create_shared",
-          "edit_own",
-          "delete_own",
-          "restore"
+          "interact"
         ],
         "chores": [
           "view",
