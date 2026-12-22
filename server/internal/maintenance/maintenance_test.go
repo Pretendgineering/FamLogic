@@ -3,11 +3,14 @@ package maintenance
 import (
 	"context"
 	"errors"
-	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"fmt"
+	"strings"
 	"testing"
-
-	"github.com/pretendgineering/famlogic/server/internal/records"
 	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/jobs"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
 
 func fl(v float64) *float64 { return &v }
@@ -489,5 +492,74 @@ func TestFuelEconomyFullToFullWithPartialAndMixedUnits(t *testing.T) {
 	}
 	if _, err := f.t.LogFill(ctx, f.robin, FillInput{Asset: car.ID, Quantity: 5, Unit: "stone", ChangeID: "bad"}); !errors.Is(err, ErrBad) {
 		t.Fatalf("bad unit: %v", err)
+	}
+}
+
+type fakeEvents struct {
+	made    map[string]string // event id -> rule
+	removed []string
+}
+
+func (f *fakeEvents) MakeEvent(_ context.Context, _ records.Actor, cal, title, notes, start, zone, rule string, reminders []int, changeID string) (string, error) {
+	if _, err := jobs.ParseRule(rule); err != nil {
+		return "", err
+	}
+	id := fmt.Sprintf("ev%d", len(f.made)+1)
+	f.made[id] = rule + "|" + start + "|" + title
+	return id, nil
+}
+
+func (f *fakeEvents) RemoveEvent(_ context.Context, _ records.Actor, id string) error {
+	f.removed = append(f.removed, id)
+	delete(f.made, id)
+	return nil
+}
+
+// QA-HOUSE: a fortnightly collection day is a repeating calendar entry on the
+// right fortnight; retiring it takes the entry off and keeps the record.
+func TestBinDaysMakeAndRetireTheCalendarEntry(t *testing.T) {
+	f, ctx := newFx(t)
+	ev := &fakeEvents{made: map[string]string{}}
+	f.t.Events = ev
+	house, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "b0"})
+	car, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "vehicle", Name: "Wagon", ChangeID: "b1"})
+	add := func(asset, name, start string, every int, id string) (BinDay, error) {
+		return f.t.AddBinDay(ctx, f.robin, BinDayInput{Asset: asset, Name: name, Start: start, EveryWeeks: every, Calendar: "cal1", Zone: "Europe/London", ReminderMinutes: 720, ChangeID: id})
+	}
+	trash, err := add(house.ID, "Trash", "2026-12-22", 1, "b2")
+	if err != nil || ev.made[trash.Event] != "FREQ=WEEKLY;BYDAY=TU|2026-12-22|Trash collection" {
+		t.Fatalf("trash: %+v %v %v", trash, err, ev.made)
+	}
+	rec, err := add(house.ID, "Recycling", "2026-12-29", 2, "b3")
+	if err != nil || !strings.HasPrefix(ev.made[rec.Event], "FREQ=WEEKLY;INTERVAL=2;BYDAY=TU|") {
+		t.Fatalf("recycling: %+v %v %v", rec, err, ev.made)
+	}
+	if _, err := add(car.ID, "Trash", "2026-12-22", 1, "b4"); !errors.Is(err, ErrBad) {
+		t.Fatalf("a car has no bin day: %v", err)
+	}
+	if _, err := add(house.ID, "Trash", "not a date", 1, "b5"); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad date: %v", err)
+	}
+	if _, err := f.t.AddBinDay(ctx, f.mo, BinDayInput{Asset: house.ID, Name: "x", Start: "2026-12-22", Calendar: "cal1", Zone: "Europe/London", ChangeID: "b6"}); err == nil {
+		t.Fatal("a teen added a bin day")
+	}
+	if len(ev.made) != 2 {
+		t.Fatalf("a refused request left a calendar entry: %v", ev.made)
+	}
+	days, _ := f.t.BinDays(ctx, f.casey, house.ID)
+	if len(days) != 2 {
+		t.Fatalf("a child sees %d bin days", len(days))
+	}
+	if err := f.t.RetireBinDay(ctx, f.casey, house.ID, trash.ID, trash.Revision, "b7"); err == nil {
+		t.Fatal("a child retired a bin day")
+	}
+	if err := f.t.RetireBinDay(ctx, f.robin, house.ID, trash.ID, trash.Revision, "b8"); err != nil {
+		t.Fatal(err)
+	}
+	if _, still := ev.made[trash.Event]; still || len(ev.removed) != 1 {
+		t.Fatalf("calendar entry kept: %v %v", ev.made, ev.removed)
+	}
+	if days, _ := f.t.BinDays(ctx, f.robin, house.ID); len(days) != 1 || days[0].Name != "Recycling" {
+		t.Fatalf("after retiring: %+v", days)
 	}
 }

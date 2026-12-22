@@ -44,6 +44,7 @@ export type VehicleCard = components['schemas']['VehicleCard'];
 export type VehicleCardField = components['schemas']['VehicleCardField'];
 export type FuelLog = components['schemas']['FuelLog'];
 export type LogFillUpRequest = components['schemas']['LogFillUpRequest'];
+export type BinDay = components['schemas']['BinDay'];
 export type VaultStatus = components['schemas']['VaultStatus'];
 export type VaultReview = components['schemas']['VaultReview'];
 export type Contact = components['schemas']['Contact'];
@@ -316,6 +317,9 @@ export class Api {
   logMaintenanceService = (groupId: string, assetId: string, body: LogMaintenanceServiceRequest) => this.call('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/services`, body);
   homeFeatures = (groupId: string, assetId: string) => this.call<HomeFeatureList>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features`);
   setHomeFeature = (groupId: string, assetId: string, featureId: string, ticked: boolean, changeId: string) => this.call<HomeFeatureList>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/home-features/${encodeURIComponent(featureId)}`, { ticked, changeId });
+  binDays = (groupId: string, assetId: string) => this.call<{ binDays: BinDay[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/bin-days`);
+  addBinDay = (groupId: string, assetId: string, body: { name: string; start: string; everyWeeks: number; calendar: string; zone: string; reminderMinutes: number; changeId: string }) => this.call<BinDay>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/bin-days`, body);
+  retireBinDay = (groupId: string, assetId: string, id: string, baseRevision: number, changeId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/bin-days/${encodeURIComponent(id)}/retire`, { baseRevision, changeId });
   fuelLog = (groupId: string, assetId: string) => this.call<FuelLog>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/fuel`);
   logFillUp = (groupId: string, assetId: string, body: LogFillUpRequest) => this.call<components['schemas']['FillUp']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/fuel`, body);
   vehicleCard = (groupId: string, assetId: string) => this.call<VehicleCard>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/card`);

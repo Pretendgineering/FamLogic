@@ -208,6 +208,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	boardSvc := &board.Service{Records: recordsSvc}
 	pollSvc := &polls.Service{Records: recordsSvc, DB: db}
 	calendarSvc.Dates = birthdayDates{profileSvc}
+	maintSvc.Events = binEvents{calendarSvc}
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
 	if err != nil {
@@ -418,6 +419,19 @@ func purgeLoop(ctx context.Context, g *groups.Service, r *retention.Service, b *
 		case <-t.C:
 		}
 	}
+}
+
+// binEvents lets maintenance put a repeating collection day on a calendar as the
+// person asking, so neither package imports the other.
+type binEvents struct{ c *calendar.Service }
+
+func (b binEvents) MakeEvent(ctx context.Context, a records.Actor, calendarID, title, notes, start, zone, rule string, reminders []int, changeID string) (string, error) {
+	ev, err := b.c.CreateEvent(ctx, a, calendar.EventInput{CalendarID: calendarID, Title: title, Notes: notes, Start: start, Zone: zone, Rule: rule, Reminders: reminders, ChangeID: changeID})
+	return ev.ID, err
+}
+
+func (b binEvents) RemoveEvent(ctx context.Context, a records.Actor, eventID string) error {
+	return b.c.DeleteEvent(ctx, a, eventID)
 }
 
 // birthdayDates adapts the profiles service to the calendar's Birthdays layer,

@@ -32,10 +32,17 @@ type MaintenanceService interface {
 	Documents(ctx context.Context, a records.Actor, asset, query string) ([]maintenance.Document, error)
 	RemoveDocument(ctx context.Context, a records.Actor, docID string) error
 	Card(ctx context.Context, a records.Actor, asset string) (maintenance.Card, error)
+	AddBinDay(ctx context.Context, a records.Actor, in maintenance.BinDayInput) (maintenance.BinDay, error)
+	BinDays(ctx context.Context, a records.Actor, asset string) ([]maintenance.BinDay, error)
+	RetireBinDay(ctx context.Context, a records.Actor, asset, id string, base int, changeID string) error
 	LogFill(ctx context.Context, a records.Actor, in maintenance.FillInput) (maintenance.Fill, error)
 	Fills(ctx context.Context, a records.Actor, asset string) ([]maintenance.Fill, error)
 	FuelEconomy(ctx context.Context, a records.Actor, asset string) (maintenance.Economy, error)
 	SaveCard(ctx context.Context, a records.Actor, asset string, fields []maintenance.CardField, base int, changeID string) (maintenance.Card, error)
+}
+
+func apiBinDay(b maintenance.BinDay) BinDay {
+	return BinDay{Id: b.ID, Revision: b.Revision, Asset: b.Asset, Name: b.Name, Start: b.Start, EveryWeeks: b.EveryWeeks, Calendar: b.Calendar, Event: b.Event, ReminderMinutes: b.Reminder}
 }
 
 func apiFill(f maintenance.Fill) FillUp {
@@ -624,5 +631,59 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiFill(f))
+	}))
+	mux.HandleFunc("GET "+base+"/{assetId}/bin-days", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		bs, err := ms.BinDays(r.Context(), a, r.PathValue("assetId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := BinDayList{BinDays: make([]BinDay, 0, len(bs))}
+		for _, b := range bs {
+			out.BinDays = append(out.BinDays, apiBinDay(b))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST "+base+"/{assetId}/bin-days", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in AddBinDayRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := maintenance.BinDayInput{Asset: r.PathValue("assetId"), Name: in.Name, Start: in.Start, Calendar: in.Calendar, Zone: in.Zone, ChangeID: in.ChangeId}
+		if in.EveryWeeks != nil {
+			c.EveryWeeks = *in.EveryWeeks
+		}
+		if in.ReminderMinutes != nil {
+			c.ReminderMinutes = *in.ReminderMinutes
+		}
+		b, err := ms.AddBinDay(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiBinDay(b))
+	}))
+	mux.HandleFunc("PUT "+base+"/{assetId}/bin-days/{binDayId}/retire", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in RetireBinDayRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := ms.RetireBinDay(r.Context(), a, r.PathValue("assetId"), r.PathValue("binDayId"), in.BaseRevision, in.ChangeId); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 }

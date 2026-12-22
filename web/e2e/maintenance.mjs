@@ -35,6 +35,7 @@ let ticked = false;
 let renewals = [];
 let documents = [];
 let fills = [];
+let binDays = [];
 let cardRev = 0;
 let cardFields = [];
 let assets = [];
@@ -65,6 +66,12 @@ await page.route('**/v1/**', (route) => {
   if (p === base + '/a1' && req.method() === 'GET') {
     return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [] }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
   }
+  if (p === base + '/a2/bin-days') {
+    if (req.method() === 'POST') { calls.push(`binday ${body.name} ${body.start} ${body.everyWeeks} ${body.calendar}`); binDays = [{ id: 'bd1', revision: 1, asset: 'a2', name: body.name, start: body.start, everyWeeks: body.everyWeeks, calendar: body.calendar, event: 'ev1', reminderMinutes: body.reminderMinutes }]; return json(binDays[0], 201); }
+    return json({ binDays });
+  }
+  if (p.endsWith('/bin-days') && req.method() === 'GET') return json({ binDays: [] });
+  if (p === base.replace('/maintenance/assets', '/calendars')) return json({ calendars: [{ id: 'cal1', name: 'Family', color: '#3366cc', icon: '', description: '', audience: { kind: 'everyone' }, revision: 1 }] });
   if (p === base + '/a1/fuel') {
     if (req.method() === 'POST') { calls.push(`fill ${body.quantity} ${body.unit} ${body.full} ${body.reading}`); fills.push({ id: `fl${fills.length}`, revision: 1, asset: 'a1', date: '2026-12-22', meter: body.meter ?? '', reading: body.reading ?? 0, quantity: body.quantity, unit: body.unit, totalCents: body.totalCents ?? 0, currency: body.currency ?? '', full: body.full, notes: '' }); return json(fills[fills.length - 1], 201); }
     return json({ fills, intervals: fills.length > 1 ? [{ from: '2026-12-01', to: '2026-12-22', distance: 500, unit: 'km', litres: 40, fills: 2, rate: 8 }] : [], note: fills.length > 1 ? '' : 'Economy needs two full fills with a meter reading. Add the reading when you fill the tank.' });
@@ -148,6 +155,13 @@ await box.locator('label:has-text("Gutters") input').check();
 await page.waitForFunction(() => true);
 await box.locator('label:has-text("Gutters") input:checked').waitFor();
 check(calls.includes('tick gutters true'), `calls: ${calls}`);
+await box.locator('button:has-text("Add a collection day")').click();
+await dlg.getByLabel('What is collected').fill('Recycling');
+await dlg.getByLabel('Next collection date').fill('2026-12-29');
+await dlg.getByLabel('Repeats').selectOption('2');
+await dlg.locator('button:has-text("Add")').last().click();
+await box.locator('li:has-text("Recycling: every 2 weeks")').waitFor();
+check(calls.includes('binday Recycling 2026-12-29 2 cal1'), `calls: ${calls}`);
 if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-home-phone.png') });
 
 await browser.close();
