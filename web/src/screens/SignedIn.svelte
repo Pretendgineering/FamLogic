@@ -19,6 +19,7 @@
   import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
   import Profiles from '../profiles/Profiles.svelte';
+  import Contacts from '../profiles/Contacts.svelte';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -180,6 +181,7 @@
   {:else}
     {#key active.groupId}<People {api} group={active} refresh={changesSeen} />{/key}
     {#key active.groupId}<Profiles {api} group={active} refresh={changesSeen} />{/key}
+    {#key active.groupId}<Contacts {api} group={active} refresh={changesSeen} />{/key}
   {/if}
 {/if}
 
