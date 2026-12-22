@@ -103,6 +103,13 @@ export type SharedScreen = components['schemas']['Display'];
 export type DisplayPairing = components['schemas']['DisplayPairing'];
 export type DisplayClaim = components['schemas']['DisplayClaim'];
 export type DisplayScreen = components['schemas']['DisplayScreen'];
+export type LauncherDevice = components['schemas']['LauncherDevice'];
+export type SaveLauncherDeviceRequest = components['schemas']['SaveLauncherDeviceRequest'];
+export type LauncherPolicy = components['schemas']['LauncherPolicy'];
+export type LauncherPolicyView = components['schemas']['LauncherPolicyView'];
+export type LauncherAppRule = components['schemas']['LauncherAppRule'];
+export type LauncherRequest = components['schemas']['LauncherRequest'];
+export type LauncherGrantRequest = components['schemas']['LauncherGrantRequest'];
 export type SaveSharedScreenRequest = components['schemas']['SaveDisplayRequest'];
 export type Timeline = components['schemas']['Timeline'];
 export type TimelineBlock = components['schemas']['TimelineBlock'];
@@ -556,6 +563,19 @@ export class Api {
   startDisplayPairing = () => this.call<DisplayPairing>('POST', '/v1/display-pairing');
   claimDisplayPairing = (id: string, secret: string) => this.call<DisplayClaim>('POST', `/v1/display-pairing/${encodeURIComponent(id)}/claim`, { secret });
   displayScreen = () => this.call<DisplayScreen>('GET', '/v1/display/screen');
+  private launcherPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/launcher`;
+  launcherDevices = (groupId: string) => this.call<{ devices: LauncherDevice[] }>('GET', `${this.launcherPath(groupId)}/devices`);
+  saveLauncherDevice = (groupId: string, id: string | null, body: SaveLauncherDeviceRequest) =>
+    id ? this.call<LauncherDevice>('PUT', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}`, body) : this.call<LauncherDevice>('POST', `${this.launcherPath(groupId)}/devices`, body);
+  retireLauncherDevice = (groupId: string, id: string) => this.call<void>('DELETE', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}`);
+  launcherPolicy = (groupId: string, id: string) => this.call<LauncherPolicyView>('GET', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/policy`);
+  saveLauncherPolicy = (groupId: string, id: string, version: number, policy: LauncherPolicy) =>
+    this.call<LauncherPolicyView>('PUT', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/policy`, { version, policy });
+  grantLauncherAccess = (groupId: string, id: string, body: LauncherGrantRequest) => this.call<unknown>('POST', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/grants`, body);
+  revokeLauncherAccess = (groupId: string, id: string, app?: string) =>
+    this.call<void>('DELETE', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/grants${app ? `?app=${encodeURIComponent(app)}` : ''}`);
+  launcherRequests = (groupId: string) => this.call<{ requests: LauncherRequest[] }>('GET', `${this.launcherPath(groupId)}/requests`);
+  answerLauncherRequest = (groupId: string, id: string, approve: boolean) => this.call<void>('POST', `${this.launcherPath(groupId)}/requests/${encodeURIComponent(id)}/answer`, { approve });
   private timelinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timelines`;
   timelines = (groupId: string) => this.call<{ timelines: Timeline[] }>('GET', this.timelinePath(groupId));
   saveTimeline = (groupId: string, id: string | null, body: { name: string; zone: string; shared: boolean; applyNow: boolean; blocks: TimelineBlock[] }) =>
