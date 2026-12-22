@@ -562,3 +562,56 @@ func TestSizeReminders(t *testing.T) {
 		t.Fatalf("after an update: %d", n)
 	}
 }
+
+// IDEA-084: the birthday layer shows what the viewer can already see, once per
+// person, with no year when the card has none, and nothing for a memorial.
+func TestSignificantDates(t *testing.T) {
+	f, ctx := newFx(t)
+	mk := func(a Actor, in CardInput, id string) Person {
+		t.Helper()
+		p, err := f.t.Create(ctx, a, CreateInput{CardInput: in, ChangeID: id})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	mk(f.robin, CardInput{Name: "Robin", Birthday: "1988-05-14"}, "d1")
+	mk(f.robin, CardInput{Name: "Casey", PreferredName: "Case", Birthday: "--04-09"}, "d2")
+	mk(f.robin, CardInput{Name: "Rex", Species: "Dog", Birthday: "2020-02-29"}, "d3")
+	old := mk(f.robin, CardInput{Name: "Goldie", Species: "Fish", Birthday: "2019-07-01"}, "d4")
+	mk(f.robin, CardInput{Name: "No date"}, "d5")
+	if _, err := f.t.SetMemorial(ctx, f.robin, old.ID, old.Revision, true, "d6"); err != nil {
+		t.Fatal(err)
+	}
+	// The same person as a contact appears once; a personal contact is private to its writer.
+	if _, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "robin", Birthday: "1988-05-14", Shared: true, ChangeID: "d7"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Sam the sitter", Birthday: "1999-01-02", ChangeID: "d8"}); err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.t.SignificantDates(ctx, f.group, f.caseyMem)
+	if err != nil {
+		t.Fatal(err)
+	}
+	titles := map[string]SignificantDate{}
+	for _, d := range got {
+		titles[d.Title] = d
+	}
+	if len(got) != 3 || titles["Robin's birthday"].Year == nil || *titles["Robin's birthday"].Year != 1988 {
+		t.Fatalf("Casey sees %+v", got)
+	}
+	if c := titles["Case's birthday"]; c.Year != nil || c.Month != 4 || c.Day != 9 {
+		t.Fatalf("month and day only: %+v", c)
+	}
+	if r := titles["Rex's birthday"]; r.Month != 2 || r.Day != 29 {
+		t.Fatalf("pet: %+v", r)
+	}
+	robin, _ := f.t.SignificantDates(ctx, f.group, f.robinMem)
+	if len(robin) != 4 {
+		t.Fatalf("Robin sees %d, with their own personal contact", len(robin))
+	}
+	if none, _ := f.t.SignificantDates(ctx, f.group, "mem_nobody"); len(none) != 0 {
+		t.Fatalf("a stranger sees %+v", none)
+	}
+}
