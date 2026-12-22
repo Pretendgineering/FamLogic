@@ -1401,6 +1401,8 @@ Acceptance example: a combined Home calendar shows authorized Cedar and Lake eve
 
 **Built in S10 task 16 (Proposed engineering choices):** starters leave out tiles of a tool the group has switched off. A catalog tile can name its `tool` (today the Wake Up Clock tile names `wake`), and a starter asks the group's tool switch before placing it. Tiles of modules a person has no view access to are still placed and show their own refusal; filtering those too is left to a later task.
 
+**Built in S10 task 17 (Proposed engineering choices):** web Home uses a tablet's and a desktop's width, as Android does. Once signed in the page is up to 56rem wide from 600 px and 72rem from 960 px; Home and the calendar use all of it (Home's grid already has 6 columns on a tablet and 8 on a desktop), and other screens such as lists and forms keep a readable 40rem. Setup, sign-in and the recovery kit stay narrow. This is one change to the shared page shell, not a Home-only exception.
+
 
 
 [Decision finder](#decisions)
