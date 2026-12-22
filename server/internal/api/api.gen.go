@@ -1414,6 +1414,24 @@ func (e ProfileKind) Valid() bool {
 	}
 }
 
+// Defines values for RecipeAudience.
+const (
+	RecipeAudienceGroup   RecipeAudience = "group"
+	RecipeAudiencePrivate RecipeAudience = "private"
+)
+
+// Valid indicates whether the value is a known member of the RecipeAudience enum.
+func (e RecipeAudience) Valid() bool {
+	switch e {
+	case RecipeAudienceGroup:
+		return true
+	case RecipeAudiencePrivate:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RedeemPairingCodeRequestDeviceKind.
 const (
 	PairDeviceKindDisplay RedeemPairingCodeRequestDeviceKind = "display"
@@ -4167,6 +4185,40 @@ type ReasonRequest struct {
 	Reason string `json:"reason"`
 }
 
+// Recipe defines model for Recipe.
+type Recipe struct {
+	Audience    RecipeAudience     `json:"audience"`
+	CanEdit     bool               `json:"canEdit"`
+	Id          string             `json:"id"`
+	Ingredients []RecipeIngredient `json:"ingredients"`
+	LatestRev   int                `json:"latestRev"`
+	Notes       *string            `json:"notes,omitempty"`
+	OwnerId     string             `json:"ownerId"`
+	Rev         int                `json:"rev"`
+	Servings    int                `json:"servings"`
+	Source      *string            `json:"source,omitempty"`
+	Steps       []string           `json:"steps"`
+	Title       string             `json:"title"`
+}
+
+// RecipeAudience defines model for Recipe.Audience.
+type RecipeAudience string
+
+// RecipeIngredient defines model for RecipeIngredient.
+type RecipeIngredient struct {
+	Group    *string  `json:"group,omitempty"`
+	Name     string   `json:"name"`
+	Note     *string  `json:"note,omitempty"`
+	Quantity *float64 `json:"quantity,omitempty"`
+	ToTaste  *bool    `json:"toTaste,omitempty"`
+	Unit     *string  `json:"unit,omitempty"`
+}
+
+// RecipeList defines model for RecipeList.
+type RecipeList struct {
+	Recipes []Recipe `json:"recipes"`
+}
+
 // RecordHabitRequest defines model for RecordHabitRequest.
 type RecordHabitRequest struct {
 	ChangeId string `json:"changeId"`
@@ -4459,6 +4511,17 @@ type SaveMemberHomeRequest struct {
 	PageRows    int        `json:"pageRows"`
 }
 
+// SaveRecipeRequest defines model for SaveRecipeRequest.
+type SaveRecipeRequest struct {
+	Ingredients []RecipeIngredient `json:"ingredients"`
+	Notes       *string            `json:"notes,omitempty"`
+	Servings    int                `json:"servings"`
+	Shared      *bool              `json:"shared,omitempty"`
+	Source      *string            `json:"source,omitempty"`
+	Steps       []string           `json:"steps"`
+	Title       string             `json:"title"`
+}
+
 // SaveTimelineRequest defines model for SaveTimelineRequest.
 type SaveTimelineRequest struct {
 	ApplyNow *bool           `json:"applyNow,omitempty"`
@@ -4491,6 +4554,12 @@ type SaveWakeScheduleRequest struct {
 
 	// TravelZone Empty turns travel mode off
 	TravelZone *string `json:"travelZone,omitempty"`
+}
+
+// ScaledIngredients defines model for ScaledIngredients.
+type ScaledIngredients struct {
+	Ingredients []RecipeIngredient `json:"ingredients"`
+	Servings    int                `json:"servings"`
 }
 
 // ServerHealth defines model for ServerHealth.
@@ -5138,6 +5207,21 @@ type PutMemberHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// GetRecipeParams defines parameters for GetRecipe.
+type GetRecipeParams struct {
+	// Rev A revision number. Omit for the latest.
+	Rev *int `form:"rev,omitempty" json:"rev,omitempty"`
+}
+
+// ScaleRecipeParams defines parameters for ScaleRecipe.
+type ScaleRecipeParams struct {
+	// Servings How many servings.
+	Servings *int `form:"servings,omitempty" json:"servings,omitempty"`
+
+	// Rev A revision number. Omit for the latest.
+	Rev *int `form:"rev,omitempty" json:"rev,omitempty"`
+}
+
 // GetStarBalanceParams defines parameters for GetStarBalance.
 type GetStarBalanceParams struct {
 	Member *string `form:"member,omitempty" json:"member,omitempty"`
@@ -5375,6 +5459,12 @@ type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest
+
+// CreateRecipeJSONRequestBody defines body for CreateRecipe for application/json ContentType.
+type CreateRecipeJSONRequestBody = SaveRecipeRequest
+
+// ReviseRecipeJSONRequestBody defines body for ReviseRecipe for application/json ContentType.
+type ReviseRecipeJSONRequestBody = SaveRecipeRequest
 
 // AdjustStarsJSONRequestBody defines body for AdjustStars for application/json ContentType.
 type AdjustStarsJSONRequestBody = AdjustStarsRequest
