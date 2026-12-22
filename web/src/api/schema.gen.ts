@@ -1420,6 +1420,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/renewals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What expires on an asset
+         * @description Soonest first.
+         */
+        get: operations["listMaintenanceRenewals"];
+        put?: never;
+        /**
+         * Record something that expires
+         * @description Registration, insurance, inspection and the like, with a reminder ahead of the date.
+         */
+        post: operations["addMaintenanceRenewal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/maintenance/assets/{assetId}/renewals/{renewalId}/renew": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                renewalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Renew it
+         * @description Moves the expiry later and keeps the old date in its history.
+         */
+        put: operations["renewMaintenanceRenewal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/profiles/{profileId}": {
         parameters: {
             query?: never;
@@ -5685,6 +5736,37 @@ export interface components {
         };
         SetHomeFeatureRequest: {
             ticked: boolean;
+            changeId: string;
+        };
+        MaintenanceRenewal: {
+            id: string;
+            revision: number;
+            asset: string;
+            /** @enum {string} */
+            kind: "registration" | "insurance" | "inspection" | "license" | "permit" | "other";
+            title: string;
+            expires: string;
+            leadDays: number;
+            responsible: string;
+            notes: string;
+            history: string[];
+        };
+        MaintenanceRenewalList: {
+            renewals: components["schemas"]["MaintenanceRenewal"][];
+        };
+        AddMaintenanceRenewalRequest: {
+            /** @enum {string} */
+            kind: "registration" | "insurance" | "inspection" | "license" | "permit" | "other";
+            title: string;
+            expires: string;
+            leadDays?: number;
+            responsible?: string;
+            notes?: string;
+            changeId: string;
+        };
+        RenewMaintenanceRenewalRequest: {
+            baseRevision: number;
+            expires: string;
             changeId: string;
         };
         EditProfileRequest: {
@@ -11149,6 +11231,192 @@ export interface operations {
                 };
             };
             /** @description No such group or asset, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMaintenanceRenewals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The renewals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRenewalList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, asset or renewal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addMaintenanceRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddMaintenanceRenewalRequest"];
+            };
+        };
+        responses: {
+            /** @description The renewal. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRenewal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, asset or renewal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    renewMaintenanceRenewal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                assetId: string;
+                renewalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenewMaintenanceRenewalRequest"];
+            };
+        };
+        responses: {
+            /** @description The renewal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaintenanceRenewal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, asset or renewal, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

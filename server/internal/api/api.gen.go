@@ -25,6 +25,36 @@ func (e AddHabitRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for AddMaintenanceRenewalRequestKind.
+const (
+	AddMaintenanceRenewalRequestKindInspection   AddMaintenanceRenewalRequestKind = "inspection"
+	AddMaintenanceRenewalRequestKindInsurance    AddMaintenanceRenewalRequestKind = "insurance"
+	AddMaintenanceRenewalRequestKindLicense      AddMaintenanceRenewalRequestKind = "license"
+	AddMaintenanceRenewalRequestKindOther        AddMaintenanceRenewalRequestKind = "other"
+	AddMaintenanceRenewalRequestKindPermit       AddMaintenanceRenewalRequestKind = "permit"
+	AddMaintenanceRenewalRequestKindRegistration AddMaintenanceRenewalRequestKind = "registration"
+)
+
+// Valid indicates whether the value is a known member of the AddMaintenanceRenewalRequestKind enum.
+func (e AddMaintenanceRenewalRequestKind) Valid() bool {
+	switch e {
+	case AddMaintenanceRenewalRequestKindInspection:
+		return true
+	case AddMaintenanceRenewalRequestKindInsurance:
+		return true
+	case AddMaintenanceRenewalRequestKindLicense:
+		return true
+	case AddMaintenanceRenewalRequestKindOther:
+		return true
+	case AddMaintenanceRenewalRequestKindPermit:
+		return true
+	case AddMaintenanceRenewalRequestKindRegistration:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddRewardRequestApproval.
 const (
 	AddRewardRequestApprovalNone     AddRewardRequestApproval = "none"
@@ -1318,6 +1348,36 @@ func (e MaintenanceMeterInputUnit) Valid() bool {
 	}
 }
 
+// Defines values for MaintenanceRenewalKind.
+const (
+	MaintenanceRenewalKindInspection   MaintenanceRenewalKind = "inspection"
+	MaintenanceRenewalKindInsurance    MaintenanceRenewalKind = "insurance"
+	MaintenanceRenewalKindLicense      MaintenanceRenewalKind = "license"
+	MaintenanceRenewalKindOther        MaintenanceRenewalKind = "other"
+	MaintenanceRenewalKindPermit       MaintenanceRenewalKind = "permit"
+	MaintenanceRenewalKindRegistration MaintenanceRenewalKind = "registration"
+)
+
+// Valid indicates whether the value is a known member of the MaintenanceRenewalKind enum.
+func (e MaintenanceRenewalKind) Valid() bool {
+	switch e {
+	case MaintenanceRenewalKindInspection:
+		return true
+	case MaintenanceRenewalKindInsurance:
+		return true
+	case MaintenanceRenewalKindLicense:
+		return true
+	case MaintenanceRenewalKindOther:
+		return true
+	case MaintenanceRenewalKindPermit:
+		return true
+	case MaintenanceRenewalKindRegistration:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotReadyStatus.
 const (
 	NotReadyStatusNotReady NotReadyStatus = "not_ready"
@@ -2204,6 +2264,20 @@ type AddMaintenanceReadingRequest struct {
 	Note     *string `json:"note,omitempty"`
 	Value    float64 `json:"value"`
 }
+
+// AddMaintenanceRenewalRequest defines model for AddMaintenanceRenewalRequest.
+type AddMaintenanceRenewalRequest struct {
+	ChangeId    string                           `json:"changeId"`
+	Expires     string                           `json:"expires"`
+	Kind        AddMaintenanceRenewalRequestKind `json:"kind"`
+	LeadDays    *int                             `json:"leadDays,omitempty"`
+	Notes       *string                          `json:"notes,omitempty"`
+	Responsible *string                          `json:"responsible,omitempty"`
+	Title       string                           `json:"title"`
+}
+
+// AddMaintenanceRenewalRequestKind defines model for AddMaintenanceRenewalRequest.Kind.
+type AddMaintenanceRenewalRequestKind string
 
 // AddRewardRequest defines model for AddRewardRequest.
 type AddRewardRequest struct {
@@ -4037,6 +4111,28 @@ type MaintenanceReading struct {
 	Value    float64 `json:"value"`
 }
 
+// MaintenanceRenewal defines model for MaintenanceRenewal.
+type MaintenanceRenewal struct {
+	Asset       string                 `json:"asset"`
+	Expires     string                 `json:"expires"`
+	History     []string               `json:"history"`
+	Id          string                 `json:"id"`
+	Kind        MaintenanceRenewalKind `json:"kind"`
+	LeadDays    int                    `json:"leadDays"`
+	Notes       string                 `json:"notes"`
+	Responsible string                 `json:"responsible"`
+	Revision    int                    `json:"revision"`
+	Title       string                 `json:"title"`
+}
+
+// MaintenanceRenewalKind defines model for MaintenanceRenewal.Kind.
+type MaintenanceRenewalKind string
+
+// MaintenanceRenewalList defines model for MaintenanceRenewalList.
+type MaintenanceRenewalList struct {
+	Renewals []MaintenanceRenewal `json:"renewals"`
+}
+
 // MaintenanceRule defines model for MaintenanceRule.
 type MaintenanceRule struct {
 	Asset      string   `json:"asset"`
@@ -4474,6 +4570,13 @@ type RedeemPairingCodeRequest struct {
 
 // RedeemPairingCodeRequestDeviceKind defines model for RedeemPairingCodeRequest.DeviceKind.
 type RedeemPairingCodeRequestDeviceKind string
+
+// RenewMaintenanceRenewalRequest defines model for RenewMaintenanceRenewalRequest.
+type RenewMaintenanceRenewalRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+	Expires      string `json:"expires"`
+}
 
 // RequestRewardRequest defines model for RequestRewardRequest.
 type RequestRewardRequest struct {
@@ -5655,6 +5758,12 @@ type SetHomeFeatureJSONRequestBody = SetHomeFeatureRequest
 
 // AddMaintenanceReadingJSONRequestBody defines body for AddMaintenanceReading for application/json ContentType.
 type AddMaintenanceReadingJSONRequestBody = AddMaintenanceReadingRequest
+
+// AddMaintenanceRenewalJSONRequestBody defines body for AddMaintenanceRenewal for application/json ContentType.
+type AddMaintenanceRenewalJSONRequestBody = AddMaintenanceRenewalRequest
+
+// RenewMaintenanceRenewalJSONRequestBody defines body for RenewMaintenanceRenewal for application/json ContentType.
+type RenewMaintenanceRenewalJSONRequestBody = RenewMaintenanceRenewalRequest
 
 // CreateMaintenanceRuleJSONRequestBody defines body for CreateMaintenanceRule for application/json ContentType.
 type CreateMaintenanceRuleJSONRequestBody = CreateMaintenanceRuleRequest

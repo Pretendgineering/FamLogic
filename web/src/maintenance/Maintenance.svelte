@@ -1,7 +1,7 @@
 <script lang="ts">
   // Maintenance: everything the group looks after, with what is due and what was done.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -21,8 +21,11 @@
   let loading = $state(true);
   let error = $state('');
   let busy = $state(false);
+  let renewals = $state<MaintenanceRenewal[]>([]);
+  let renewing = $state<MaintenanceRenewal | null>(null);
+  let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
-  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | null>(null);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | null>(null);
 
   let name = $state('');
   let kind = $state<Kind>('home');
@@ -48,7 +51,10 @@
   async function load() {
     try {
       assets = (await api.maintenanceAssets(group.groupId)).assets.filter((a) => !a.archived);
-      if (detail) detail = await api.maintenanceAsset(group.groupId, detail.asset.id);
+      if (detail) {
+        detail = await api.maintenanceAsset(group.groupId, detail.asset.id);
+        renewals = (await api.maintenanceRenewals(group.groupId, detail.asset.id)).renewals;
+      }
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load maintenance.';
@@ -69,6 +75,7 @@
     try {
       detail = await api.maintenanceAsset(group.groupId, a.id);
       meterId = detail.asset.meters[0]?.id ?? '';
+      renewals = (await api.maintenanceRenewals(group.groupId, a.id)).renewals;
       features = detail.asset.kind === 'home' ? (await api.homeFeatures(group.groupId, a.id)).features : [];
       error = '';
     } catch (e) {
@@ -130,6 +137,10 @@
       error = e instanceof ApiError ? e.message : 'Could not change this.';
     }
   }
+  const addRenewal = () =>
+    run(() => api.addMaintenanceRenewal(group.groupId, detail!.asset.id, { kind: renewKind, title: title.trim(), expires: on, changeId: newChangeId() }), 'Could not add this.');
+  const renew = () =>
+    run(() => api.renewMaintenanceRenewal(group.groupId, detail!.asset.id, renewing!.id, renewing!.revision, on, newChangeId()), 'Could not renew this.');
   const money = (cents: number, cur: string) => `${(cents / 100).toFixed(2)} ${cur}`;
 </script>
 
@@ -163,6 +174,17 @@
         {/each}
       </ul>
     {/if}
+    <h4>Expires</h4>
+    {#if renewals.length === 0}
+      <p class="hint">Nothing recorded. Add registration, insurance or an inspection to be reminded before it runs out.</p>
+    {:else}
+      <ul>
+        {#each renewals as r (r.id)}
+          <li>{r.title}: {r.expires} <Button variant="secondary" onclick={() => { renewing = r; on = ''; dialog = 'renew'; }}>Renew</Button></li>
+        {/each}
+      </ul>
+    {/if}
+    <Button variant="secondary" onclick={() => (dialog = 'renewal')}>Add something that expires</Button>
     <h4>History</h4>
     {#if detail.history.length === 0}
       <p class="hint">No service logged yet.</p>
@@ -240,6 +262,26 @@
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !String(reading).trim()} onclick={addReading}>Save</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'renewal'}
+  <Dialog open title="Add something that expires" onclose={() => (dialog = null)}>
+    <label class="f">Kind
+      <select bind:value={renewKind}>{#each ['registration', 'insurance', 'inspection', 'license', 'permit', 'other'] as k (k)}<option value={k}>{k.charAt(0).toUpperCase() + k.slice(1)}</option>{/each}</select>
+    </label>
+    <Field label="Name" bind:value={title} required />
+    <Field label="Expires" bind:value={on} type="date" required />
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !title.trim() || !on} onclick={addRenewal}>Add</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'renew'}
+  <Dialog open title={`Renew ${renewing?.title ?? ''}`} onclose={() => (dialog = null)}>
+    <Field label="New expiry" bind:value={on} type="date" required />
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !on} onclick={renew}>Renew</Button>
     {/snippet}
   </Dialog>
 {:else if dialog === 'rule'}
