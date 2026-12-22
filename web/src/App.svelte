@@ -130,7 +130,11 @@
 
   {#if demo}
     <Banner kind="info">
-      This is a demo: a made-up family on a throwaway server. It starts fresh whenever the server restarts and sends nothing to anyone. Sign in as Jules (an adult), Sam (a teenager), Robin (a young child) or Pat (a grandparent) with the password <code>demo-password-cedar</code>.
+      {#if view.kind === 'login'}
+        This is a demo: a made-up family on a throwaway server. It starts fresh whenever the server restarts and sends nothing to anyone. Sign in as Jules (an adult), Sam (a teenager), Robin (a young child) or Pat (a grandparent) with the password <code>demo-password-cedar</code>.
+      {:else}
+        Demo: a made-up family. It starts fresh when the server restarts and sends nothing to anyone.
+      {/if}
     </Banner>
   {/if}
 
