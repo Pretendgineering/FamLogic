@@ -616,6 +616,30 @@ func (e ChoreTradeStatus) Valid() bool {
 	}
 }
 
+// Defines values for ContactDetailKind.
+const (
+	ContactDetailKindAddress ContactDetailKind = "address"
+	ContactDetailKindEmail   ContactDetailKind = "email"
+	ContactDetailKindOther   ContactDetailKind = "other"
+	ContactDetailKindPhone   ContactDetailKind = "phone"
+)
+
+// Valid indicates whether the value is a known member of the ContactDetailKind enum.
+func (e ContactDetailKind) Valid() bool {
+	switch e {
+	case ContactDetailKindAddress:
+		return true
+	case ContactDetailKindEmail:
+		return true
+	case ContactDetailKindOther:
+		return true
+	case ContactDetailKindPhone:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ConvertTaskRequestTo.
 const (
 	ConvertTaskRequestToChecklist ConvertTaskRequestTo = "checklist"
@@ -2523,6 +2547,113 @@ type ConfirmRequest struct {
 	Confirmed bool `json:"confirmed"`
 }
 
+// Contact defines model for Contact.
+type Contact struct {
+	Audience  TaskAudience    `json:"audience"`
+	Birthday  string          `json:"birthday"`
+	Details   []ContactDetail `json:"details"`
+	Emergency bool            `json:"emergency"`
+	HasNotes  bool            `json:"hasNotes"`
+	Id        string          `json:"id"`
+
+	// Links Profile ids, such as the pet this vet looks after.
+	Links []string `json:"links"`
+
+	// Member A linked account (membership id), or empty.
+	Member   string `json:"member"`
+	Name     string `json:"name"`
+	Nickname string `json:"nickname"`
+
+	// Notes Private to whoever wrote them; never shown to other readers.
+	Notes        string `json:"notes"`
+	Organization string `json:"organization"`
+	Owner        string `json:"owner"`
+
+	// Preferred Call, text or email; empty for no preference.
+	Preferred string `json:"preferred"`
+
+	// Relationship Vet, Plumber, Neighbour.
+	Relationship string `json:"relationship"`
+	Revision     int    `json:"revision"`
+	Shared       bool   `json:"shared"`
+	Title        string `json:"title"`
+}
+
+// ContactDetail defines model for ContactDetail.
+type ContactDetail struct {
+	Id    *string           `json:"id,omitempty"`
+	Kind  ContactDetailKind `json:"kind"`
+	Label *string           `json:"label,omitempty"`
+	Value string            `json:"value"`
+}
+
+// ContactDetailKind defines model for ContactDetail.Kind.
+type ContactDetailKind string
+
+// ContactDuplicate defines model for ContactDuplicate.
+type ContactDuplicate struct {
+	Error   string    `json:"error"`
+	Similar []Contact `json:"similar"`
+}
+
+// ContactImportItem defines model for ContactImportItem.
+type ContactImportItem struct {
+	Contact ContactRequest `json:"contact"`
+	Similar []Contact      `json:"similar"`
+}
+
+// ContactImportPreview defines model for ContactImportPreview.
+type ContactImportPreview struct {
+	Items []ContactImportItem `json:"items"`
+}
+
+// ContactImportResult defines model for ContactImportResult.
+type ContactImportResult struct {
+	Added []Contact `json:"added"`
+
+	// Skipped Names left out because a similar contact exists.
+	Skipped []string `json:"skipped"`
+}
+
+// ContactList defines model for ContactList.
+type ContactList struct {
+	Contacts []Contact `json:"contacts"`
+}
+
+// ContactRequest defines model for ContactRequest.
+type ContactRequest struct {
+	Audience *TaskAudience `json:"audience,omitempty"`
+	Birthday *string       `json:"birthday,omitempty"`
+	ChangeId string        `json:"changeId"`
+
+	// Confirm Add it although a similar contact is visible.
+	Confirm   *bool            `json:"confirm,omitempty"`
+	Details   *[]ContactDetail `json:"details,omitempty"`
+	Emergency *bool            `json:"emergency,omitempty"`
+
+	// Links Profile ids, such as the pet this vet looks after.
+	Links *[]string `json:"links,omitempty"`
+
+	// Member A linked account (membership id), or empty.
+	Member   *string `json:"member,omitempty"`
+	Name     string  `json:"name"`
+	Nickname *string `json:"nickname,omitempty"`
+
+	// Notes Private to whoever wrote them; never shown to other readers.
+	Notes        *string `json:"notes,omitempty"`
+	Organization *string `json:"organization,omitempty"`
+
+	// Preferred Call, text or email; empty for no preference.
+	Preferred *string `json:"preferred,omitempty"`
+
+	// Relationship Vet, Plumber, Neighbour.
+	Relationship *string `json:"relationship,omitempty"`
+
+	// Shared Visible to everyone in the group. Leave off to keep it personal.
+	Shared *bool   `json:"shared,omitempty"`
+	Title  *string `json:"title,omitempty"`
+}
+
 // ConvertPlan defines model for ConvertPlan.
 type ConvertPlan struct {
 	Changes           []string `json:"changes"`
@@ -2763,6 +2894,12 @@ type EditCalendarRequest struct {
 // EditCalendarRequestColor defines model for EditCalendarRequest.Color.
 type EditCalendarRequestColor string
 
+// EditContactRequest defines model for EditContactRequest.
+type EditContactRequest struct {
+	BaseRevision int            `json:"baseRevision"`
+	Contact      ContactRequest `json:"contact"`
+}
+
 // EditProfileRequest defines model for EditProfileRequest.
 type EditProfileRequest struct {
 	BaseRevision  int     `json:"baseRevision"`
@@ -2999,6 +3136,17 @@ type HomeStarterTile struct {
 type HomeStarters struct {
 	Suggested string        `json:"suggested"`
 	Templates []HomeStarter `json:"templates"`
+}
+
+// ImportContactsRequest defines model for ImportContactsRequest.
+type ImportContactsRequest struct {
+	AddDuplicates *bool  `json:"addDuplicates,omitempty"`
+	ChangeId      string `json:"changeId"`
+
+	// Picks Positions in the file, from 0.
+	Picks  []int  `json:"picks"`
+	Shared *bool  `json:"shared,omitempty"`
+	Vcard  string `json:"vcard"`
 }
 
 // Invitation defines model for Invitation.
@@ -4125,6 +4273,12 @@ type UnreadCounts struct {
 	Counts map[string]int `json:"counts"`
 }
 
+// VcardRequest defines model for VcardRequest.
+type VcardRequest struct {
+	// Vcard The text of a .vcf file.
+	Vcard string `json:"vcard"`
+}
+
 // ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
 type ListCalendarOccurrencesParams struct {
 	// From Start of the window, inclusive.
@@ -4160,6 +4314,11 @@ type ListChoreOccurrencesParams struct {
 
 // ListChoreOccurrencesParamsTab defines parameters for ListChoreOccurrences.
 type ListChoreOccurrencesParamsTab string
+
+// ExportContactVcardParams defines parameters for ExportContactVcard.
+type ExportContactVcardParams struct {
+	Notes *bool `form:"notes,omitempty" json:"notes,omitempty"`
+}
 
 // GetHomeParams defines parameters for GetHome.
 type GetHomeParams struct {
@@ -4290,6 +4449,21 @@ type RejectChoreTradeJSONRequestBody = ReasonRequest
 
 // ReverseChoreTradeJSONRequestBody defines body for ReverseChoreTrade for application/json ContentType.
 type ReverseChoreTradeJSONRequestBody = ReasonRequest
+
+// CreateContactJSONRequestBody defines body for CreateContact for application/json ContentType.
+type CreateContactJSONRequestBody = ContactRequest
+
+// ImportContactsJSONRequestBody defines body for ImportContacts for application/json ContentType.
+type ImportContactsJSONRequestBody = ImportContactsRequest
+
+// PreviewContactImportJSONRequestBody defines body for PreviewContactImport for application/json ContentType.
+type PreviewContactImportJSONRequestBody = VcardRequest
+
+// EditContactJSONRequestBody defines body for EditContact for application/json ContentType.
+type EditContactJSONRequestBody = EditContactRequest
+
+// SetContactAudienceJSONRequestBody defines body for SetContactAudience for application/json ContentType.
+type SetContactAudienceJSONRequestBody = ProfileAudienceRequest
 
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest

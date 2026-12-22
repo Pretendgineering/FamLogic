@@ -403,3 +403,99 @@ func TestPets(t *testing.T) {
 		t.Fatalf("details after memorial: %+v", d)
 	}
 }
+
+// QA-CONTACTS: a contact need not be a member, notes stay with their writer,
+// duplicates need a deliberate choice, and links never open a profile.
+func TestContacts(t *testing.T) {
+	f, ctx := newFx(t)
+	rex, _ := f.t.Create(ctx, f.jules, CreateInput{CardInput: CardInput{Name: "Rex", Species: "Dog"}, ChangeID: "c0"})
+	secret, _ := f.t.AddSection(ctx, f.jules, rex.ID, SectionInput{Kind: KindVet, Fields: []FieldInput{{Label: "Insurance", Value: "XJ-1"}}, ChangeID: "s0"})
+	_ = secret
+	vet, _, err := f.t.CreateContact(ctx, f.jules, ContactInput{Name: "Dr Okafor", Organization: "Cedar Vets", Relationship: "Vet", Emergency: true, Preferred: "call",
+		Details: []ContactDetail{{Kind: "phone", Label: "Work", Value: "+1 555 010 0100"}}, Links: []string{rex.ID}, Notes: "owes us a call back", Shared: true, ChangeID: "k1"})
+	if err != nil || !vet.Shared || vet.Notes == "" {
+		t.Fatalf("shared contact: %+v %v", vet, err)
+	}
+	// Robin reads the contact and its phone number, never the notes, and is not told they exist.
+	got, err := f.t.GetContact(ctx, f.robin, vet.ID)
+	if err != nil || got.Notes != "" || got.HasNotes || len(got.Details) != 1 {
+		t.Fatalf("reader sees %+v %v", got, err)
+	}
+	// The link to Rex is followed only because Robin can read Rex's card; a child
+	// who cannot read profiles at all gets no links, and the contact stays readable.
+	if len(got.Links) != 1 {
+		t.Fatalf("links: %+v", got.Links)
+	}
+	// A personal contact is invisible to everyone else.
+	mine, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Sam the sitter", Details: []ContactDetail{{Kind: "phone", Value: "555-0111"}}, ChangeID: "k2"})
+	if err != nil || mine.Shared {
+		t.Fatalf("personal: %+v %v", mine, err)
+	}
+	if _, err := f.t.GetContact(ctx, f.jules, mine.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another reads a personal contact: %v", err)
+	}
+	if l, _ := f.t.Contacts(ctx, f.jules); len(l) != 1 {
+		t.Fatalf("Jules lists %d", len(l))
+	}
+	// Two people share a name or number: a deliberate choice, and notes stay apart.
+	if _, sim, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "dr  okafor", ChangeID: "k3"}); !errors.Is(err, ErrDuplicate) || len(sim) != 1 {
+		t.Fatalf("same name: %v %v", sim, err)
+	}
+	if _, sim, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Another Vet", Details: []ContactDetail{{Kind: "phone", Value: "(555) 010-0100"}}, ChangeID: "k4"}); !errors.Is(err, ErrDuplicate) || len(sim) != 1 {
+		t.Fatalf("same number: %v %v", sim, err)
+	}
+	twin, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Dr Okafor", Notes: "my own note", Confirm: true, ChangeID: "k5"})
+	if err != nil || twin.Notes != "my own note" {
+		t.Fatalf("confirmed: %+v %v", twin, err)
+	}
+	if again, _ := f.t.GetContact(ctx, f.jules, vet.ID); again.Notes != "owes us a call back" {
+		t.Fatalf("writer lost notes: %+v", again)
+	}
+	// Linking an account does not create a second contact; a child cannot edit others'.
+	if _, err := f.t.EditContact(ctx, f.casey, vet.ID, 2, ContactInput{Name: "Dr Okafor", ChangeID: "k6"}); !errors.Is(err, ErrNotAllowed) && !errors.Is(err, ErrNotFound) {
+		t.Fatalf("child edits: %v", err)
+	}
+	// Sharing: personal to chosen people, never private again.
+	shared, err := f.t.ShareContact(ctx, f.robin, mine.ID, policy.Audience{Kind: policy.AudienceSelected, IDs: []string{f.julesMem}})
+	if err != nil || shared.Audience.Kind != policy.AudienceSelected {
+		t.Fatalf("share: %+v %v", shared, err)
+	}
+	if got, err := f.t.GetContact(ctx, f.jules, mine.ID); err != nil || got.Notes != "" {
+		t.Fatalf("chosen reader: %+v %v", got, err)
+	}
+	if _, err := f.t.ShareContact(ctx, f.casey, mine.ID, policy.Audience{Kind: policy.AudienceEveryone}); err == nil {
+		t.Fatal("a non-owner without the share grant shared a contact")
+	}
+}
+
+func TestVCard(t *testing.T) {
+	f, ctx := newFx(t)
+	text := "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Pat Lee\r\nORG:Lake Plumbing;\r\nTEL;TYPE=WORK:555 0142\r\nEMAIL:pat@example.test\r\nBDAY:1980-02-29\r\nNOTE:should be ignored\r\nEND:VCARD\r\n" +
+		"BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Quinn\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nN:;;;;\r\nEND:VCARD\r\n"
+	items, err := f.t.PreviewImport(ctx, f.robin, text)
+	if err != nil || len(items) != 2 || items[0].Contact.Organization != "Lake Plumbing" || items[0].Contact.Details[0].Label != "Work" {
+		t.Fatalf("preview: %+v %v", items, err)
+	}
+	// Only the chosen card is added; a retry adds nothing twice.
+	added, _, err := f.t.ImportContacts(ctx, f.robin, text, []int{0}, false, false, "i1")
+	if err != nil || len(added) != 1 || added[0].Name != "Pat Lee" {
+		t.Fatalf("import: %+v %v", added, err)
+	}
+	if _, _, err := f.t.ImportContacts(ctx, f.robin, text, []int{0}, false, false, "i1"); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.t.Contacts(ctx, f.robin); len(l) != 1 {
+		t.Fatalf("after retry: %d", len(l))
+	}
+	// A different save of the same card is skipped as a duplicate.
+	if a2, skipped, _ := f.t.ImportContacts(ctx, f.robin, text, []int{0}, false, false, "i2"); len(a2) != 0 || len(skipped) != 1 {
+		t.Fatalf("duplicate: %+v %v", a2, skipped)
+	}
+	if _, _, err := f.t.ImportContacts(ctx, f.robin, text, []int{9}, false, false, "i3"); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad pick: %v", err)
+	}
+	out, err := f.t.ExportVCard(ctx, f.robin, added[0].ID, false)
+	if err != nil || !contains([]byte(out), "FN:Pat Lee") || !contains([]byte(out), "TEL;TYPE=WORK:555 0142") || contains([]byte(out), "NOTE") {
+		t.Fatalf("export: %q %v", out, err)
+	}
+}

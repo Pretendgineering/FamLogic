@@ -3423,6 +3423,448 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/PetCareConflict'
+  /v1/groups/{groupId}/contacts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listContacts
+      summary: Contacts I can see
+      description: "Personal contacts of my own and those shared with me. Notes appear only on contacts I wrote."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Name order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createContact
+      summary: Add a contact
+      description: "Personal unless shared. A similar name, phone number or email already visible answers 409 with the matches."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContactRequest'
+      responses:
+        '201':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: A similar contact is already visible; send again with confirm to add it anyway.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactDuplicate'
+  /v1/groups/{groupId}/contacts/{contactId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getContact
+      summary: One contact
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editContact
+      summary: Change a contact
+      description: "Send the whole contact and the revision it was read at."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditContactRequest'
+      responses:
+        '200':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Changed since you read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteContact
+      summary: Delete a contact
+      description: "Only its writer, or someone who may delete any."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts/{contactId}/audience:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setContactAudience
+      summary: Choose who sees a contact
+      description: "Only its writer or someone with the share grant. A contact is never made private again once others could see it."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProfileAudienceRequest'
+      responses:
+        '200':
+          description: The contact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contact'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts/{contactId}/vcard:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: contactId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: exportContactVcard
+      summary: Export a contact as a vCard
+      description: "Notes are left out unless notes=true."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: notes
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: A vCard 3.0.
+          content:
+            text/vcard:
+              schema:
+                type: string
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts-import/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: previewContactImport
+      summary: Read a vCard file
+      description: "Stores nothing. Lists the cards and which look like contacts already visible."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VcardRequest'
+      responses:
+        '200':
+          description: The cards.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactImportPreview'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/contacts-import:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: importContacts
+      summary: Add chosen cards from a vCard file
+      description: "Cards that look like an existing contact are skipped unless addDuplicates. A retry with the same changeId adds each card once."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportContactsRequest'
+      responses:
+        '200':
+          description: What was added and what was skipped.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContactImportResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or contact, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks:
     parameters:
       - name: groupId
@@ -10660,6 +11102,196 @@ components:
           type: boolean
         changeId:
           type: string
+    ContactDetail:
+      type: object
+      required: [kind, value]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+          enum: [phone, email, address, other]
+        label:
+          type: string
+        value:
+          type: string
+    Contact:
+      type: object
+      required: [id, revision, name, nickname, organization, title, relationship, emergency, preferred, birthday, member, details, links, shared, audience, owner, notes, hasNotes]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        nickname:
+          type: string
+        organization:
+          type: string
+        title:
+          type: string
+        relationship:
+          type: string
+          description: Vet, Plumber, Neighbour.
+        emergency:
+          type: boolean
+        preferred:
+          type: string
+          description: Call, text or email; empty for no preference.
+        birthday:
+          type: string
+        member:
+          type: string
+          description: A linked account (membership id), or empty.
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactDetail'
+        links:
+          type: array
+          items:
+            type: string
+          description: Profile ids, such as the pet this vet looks after.
+        notes:
+          type: string
+          description: Private to whoever wrote them; never shown to other readers.
+        shared:
+          type: boolean
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        owner:
+          type: string
+        hasNotes:
+          type: boolean
+    ContactList:
+      type: object
+      required: [contacts]
+      properties:
+        contacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+    ContactRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name:
+          type: string
+        nickname:
+          type: string
+        organization:
+          type: string
+        title:
+          type: string
+        relationship:
+          type: string
+          description: Vet, Plumber, Neighbour.
+        emergency:
+          type: boolean
+        preferred:
+          type: string
+          description: Call, text or email; empty for no preference.
+        birthday:
+          type: string
+        member:
+          type: string
+          description: A linked account (membership id), or empty.
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactDetail'
+        links:
+          type: array
+          items:
+            type: string
+          description: Profile ids, such as the pet this vet looks after.
+        notes:
+          type: string
+          description: Private to whoever wrote them; never shown to other readers.
+        shared:
+          type: boolean
+          description: Visible to everyone in the group. Leave off to keep it personal.
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        confirm:
+          type: boolean
+          description: Add it although a similar contact is visible.
+        changeId:
+          type: string
+    EditContactRequest:
+      type: object
+      required: [baseRevision, contact]
+      properties:
+        baseRevision:
+          type: integer
+        contact:
+          $ref: '#/components/schemas/ContactRequest'
+    ContactDuplicate:
+      type: object
+      required: [error, similar]
+      properties:
+        error:
+          type: string
+        similar:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+    VcardRequest:
+      type: object
+      required: [vcard]
+      properties:
+        vcard:
+          type: string
+          description: The text of a .vcf file.
+    ContactImportItem:
+      type: object
+      required: [contact, similar]
+      properties:
+        contact:
+          $ref: '#/components/schemas/ContactRequest'
+        similar:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+    ContactImportPreview:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContactImportItem'
+    ImportContactsRequest:
+      type: object
+      required: [vcard, picks, changeId]
+      properties:
+        vcard:
+          type: string
+        picks:
+          type: array
+          items:
+            type: integer
+          description: Positions in the file, from 0.
+        shared:
+          type: boolean
+        addDuplicates:
+          type: boolean
+        changeId:
+          type: string
+    ContactImportResult:
+      type: object
+      required: [added, skipped]
+      properties:
+        added:
+          type: array
+          items:
+            $ref: '#/components/schemas/Contact'
+        skipped:
+          type: array
+          items:
+            type: string
+          description: Names left out because a similar contact exists.
     TaskAudience:
       type: object
       required: [kind]
