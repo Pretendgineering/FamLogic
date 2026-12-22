@@ -35,6 +35,9 @@ type Identity interface {
 	SetupNeeded(ctx context.Context) (bool, error)
 	Bootstrap(ctx context.Context, in identity.BootstrapInput) (identity.BootstrapResult, error)
 	JoinWithInvitation(ctx context.Context, in identity.JoinInput) (identity.JoinResult, error)
+	CreateAppPassword(ctx context.Context, accountID, name string) (identity.AppPassword, string, error)
+	AppPasswords(ctx context.Context, accountID string) ([]identity.AppPassword, error)
+	RevokeAppPassword(ctx context.Context, accountID, id string) error
 }
 
 // Groups is the group workspace's server side.
@@ -104,6 +107,8 @@ type Deps struct {
 	Rewards RewardService
 	// Calendar serves calendars and events. Nil leaves them off.
 	Calendar CalendarService
+	// CalDAV is the calendar-app door (/dav/ and /.well-known/caldav). Nil leaves it off.
+	CalDAV interface{ Register(*http.ServeMux) }
 	// Unread serves the group switcher's counters. Nil leaves them off.
 	Unread Unread
 	// RecoveryKit makes the recovery kit. Nil leaves it off.
@@ -180,6 +185,9 @@ func Handler(d Deps) http.Handler {
 		if d.Live != nil {
 			eventRoutes(mux, d.Identity, d.Live, d.StreamTick)
 		}
+	}
+	if d.CalDAV != nil {
+		d.CalDAV.Register(mux)
 	}
 	if d.Web != nil {
 		mux.Handle("GET /", d.Web)
@@ -769,6 +777,47 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 		}
 		w.WriteHeader(http.StatusNoContent)
 	}))
+	mux.HandleFunc("GET /v1/app-passwords", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		list, err := id.AppPasswords(r.Context(), p.AccountID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		out := AppPasswordList{AppPasswords: make([]AppPassword, 0, len(list))}
+		for _, a := range list {
+			out.AppPasswords = append(out.AppPasswords, apiAppPassword(a))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/app-passwords", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var req CreateAppPasswordRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&req); err != nil {
+			writeError(w, http.StatusBadRequest, "name the app")
+			return
+		}
+		ap, secret, err := id.CreateAppPassword(r.Context(), p.AccountID, req.Name)
+		if errors.Is(err, identity.ErrBadAppPassword) {
+			writeError(w, http.StatusBadRequest, strings.TrimPrefix(err.Error(), "that app password cannot be made: "))
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		writeJSON(w, http.StatusCreated, AppPasswordCreated{AppPassword: apiAppPassword(ap), Secret: secret, Username: p.Username, DavPath: "/dav/"})
+	}))
+	mux.HandleFunc("DELETE /v1/app-passwords/{appPasswordId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		err := id.RevokeAppPassword(r.Context(), p.AccountID, r.PathValue("appPasswordId"))
+		if errors.Is(err, identity.ErrNoAppPassword) {
+			writeError(w, http.StatusNotFound, "no such app password")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
 	mux.HandleFunc("GET /v1/me", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID})
 	}))
@@ -960,4 +1009,8 @@ func policyRoutes(mux *http.ServeMux, id Identity, pol Policy) {
 		}
 		fail(w, pol.ResetOverrides(r.Context(), p.AccountID, r.PathValue("groupId"), r.PathValue("membershipId"), only))
 	}))
+}
+
+func apiAppPassword(a identity.AppPassword) AppPassword {
+	return AppPassword{Id: a.ID, Name: a.Name, CreatedAt: a.CreatedAt, LastUsedAt: a.LastUsedAt}
 }

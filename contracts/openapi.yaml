@@ -4254,6 +4254,87 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/app-passwords:
+    get:
+      operationId: listAppPasswords
+      summary: My app passwords
+      description: Long secrets a calendar app uses in place of my own password. Without the secrets, which are shown once when one is made.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My live app passwords.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppPasswordList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createAppPassword
+      summary: Make an app password
+      description: For one calendar app, so it can read and change my calendars through CalDAV without my own password. It opens calendars only. The secret is returned once.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAppPasswordRequest'
+      responses:
+        '201':
+          description: The app password and its secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppPasswordCreated'
+        '400':
+          description: Not valid, or too many.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/app-passwords/{appPasswordId}:
+    parameters:
+      - name: appPasswordId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: revokeAppPassword
+      summary: Stop an app password
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Stopped.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such app password.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/sources:
     parameters:
       - name: groupId
@@ -9022,6 +9103,49 @@ components:
           $ref: '#/components/schemas/Calendar'
         source:
           $ref: '#/components/schemas/CalendarSource'
+    AppPassword:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        lastUsedAt:
+          type: string
+          format: date-time
+    AppPasswordList:
+      type: object
+      required: [appPasswords]
+      properties:
+        appPasswords:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppPassword'
+    CreateAppPasswordRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+          description: The app it is for, such as "Phone calendar".
+    AppPasswordCreated:
+      type: object
+      required: [appPassword, secret, username, davPath]
+      properties:
+        appPassword:
+          $ref: '#/components/schemas/AppPassword'
+        secret:
+          type: string
+          description: Shown once. Use it as the password in the calendar app.
+        username:
+          type: string
+        davPath:
+          type: string
+          description: The calendar address on this server (put the server's own address in front of it).
     CalendarShareRule:
       type: object
       required: [member]
