@@ -38,6 +38,7 @@ A task that hits a product question stops that part, opens an owner question lin
 - **Branch name:** `<agent>/<slice>-<short-topic>`, in lower case: `claude/s03-identity-pairing`, `codex/s08-web-shell`. If a session assigns its own branch name, use that and mention it.
 - **One pull request per task.** Keep it to what the task names. Unrelated fixes get their own issue.
 - **Always from fresh `main`.** If `main` moves, merge it into your branch; don't rewrite history others may have pulled.
+- **Just before you merge, check `main` has not moved** since your last green run (`git fetch origin main && git log HEAD..origin/main`). If it has, merge it in and let checks run again. Two pull requests that each add something numbered (a migration) merge without a git conflict and can still break `main`; `tools/docs/migration-numbers.sh` checks migration numbers against the current `main` in CI. Take migration numbers from `main` at merge time.
 - **The pull request template** must be filled in: what changed, the spec sections and decisions it implements, the review record line, the checks run with results, and anything left undone.
 - **Draft until green.** Don't ask for review while tests fail.
 
