@@ -25,6 +25,39 @@ func (e AddHabitRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for AddMaintenanceDocumentRequestCategory.
+const (
+	AddMaintenanceDocumentRequestCategoryLink     AddMaintenanceDocumentRequestCategory = "link"
+	AddMaintenanceDocumentRequestCategoryManual   AddMaintenanceDocumentRequestCategory = "manual"
+	AddMaintenanceDocumentRequestCategoryOther    AddMaintenanceDocumentRequestCategory = "other"
+	AddMaintenanceDocumentRequestCategoryPhoto    AddMaintenanceDocumentRequestCategory = "photo"
+	AddMaintenanceDocumentRequestCategoryReceipt  AddMaintenanceDocumentRequestCategory = "receipt"
+	AddMaintenanceDocumentRequestCategoryScan     AddMaintenanceDocumentRequestCategory = "scan"
+	AddMaintenanceDocumentRequestCategoryWarranty AddMaintenanceDocumentRequestCategory = "warranty"
+)
+
+// Valid indicates whether the value is a known member of the AddMaintenanceDocumentRequestCategory enum.
+func (e AddMaintenanceDocumentRequestCategory) Valid() bool {
+	switch e {
+	case AddMaintenanceDocumentRequestCategoryLink:
+		return true
+	case AddMaintenanceDocumentRequestCategoryManual:
+		return true
+	case AddMaintenanceDocumentRequestCategoryOther:
+		return true
+	case AddMaintenanceDocumentRequestCategoryPhoto:
+		return true
+	case AddMaintenanceDocumentRequestCategoryReceipt:
+		return true
+	case AddMaintenanceDocumentRequestCategoryScan:
+		return true
+	case AddMaintenanceDocumentRequestCategoryWarranty:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddMaintenanceRenewalRequestKind.
 const (
 	AddMaintenanceRenewalRequestKindInspection   AddMaintenanceRenewalRequestKind = "inspection"
@@ -1246,6 +1279,39 @@ func (e MaintenanceCostInputKind) Valid() bool {
 	}
 }
 
+// Defines values for MaintenanceDocumentCategory.
+const (
+	MaintenanceDocumentCategoryLink     MaintenanceDocumentCategory = "link"
+	MaintenanceDocumentCategoryManual   MaintenanceDocumentCategory = "manual"
+	MaintenanceDocumentCategoryOther    MaintenanceDocumentCategory = "other"
+	MaintenanceDocumentCategoryPhoto    MaintenanceDocumentCategory = "photo"
+	MaintenanceDocumentCategoryReceipt  MaintenanceDocumentCategory = "receipt"
+	MaintenanceDocumentCategoryScan     MaintenanceDocumentCategory = "scan"
+	MaintenanceDocumentCategoryWarranty MaintenanceDocumentCategory = "warranty"
+)
+
+// Valid indicates whether the value is a known member of the MaintenanceDocumentCategory enum.
+func (e MaintenanceDocumentCategory) Valid() bool {
+	switch e {
+	case MaintenanceDocumentCategoryLink:
+		return true
+	case MaintenanceDocumentCategoryManual:
+		return true
+	case MaintenanceDocumentCategoryOther:
+		return true
+	case MaintenanceDocumentCategoryPhoto:
+		return true
+	case MaintenanceDocumentCategoryReceipt:
+		return true
+	case MaintenanceDocumentCategoryScan:
+		return true
+	case MaintenanceDocumentCategoryWarranty:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MaintenanceEntryState.
 const (
 	MaintenanceEntryStateDone    MaintenanceEntryState = "done"
@@ -2212,6 +2278,22 @@ type AddHabitRequest struct {
 
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
+
+// AddMaintenanceDocumentRequest defines model for AddMaintenanceDocumentRequest.
+type AddMaintenanceDocumentRequest struct {
+	// AlsoFor Other assets this document serves.
+	AlsoFor  *[]string                              `json:"alsoFor,omitempty"`
+	BlobId   *string                                `json:"blobId,omitempty"`
+	Category *AddMaintenanceDocumentRequestCategory `json:"category,omitempty"`
+	ChangeId string                                 `json:"changeId"`
+	Notes    *string                                `json:"notes,omitempty"`
+	Tags     *[]string                              `json:"tags,omitempty"`
+	Title    string                                 `json:"title"`
+	Url      *string                                `json:"url,omitempty"`
+}
+
+// AddMaintenanceDocumentRequestCategory defines model for AddMaintenanceDocumentRequest.Category.
+type AddMaintenanceDocumentRequestCategory string
 
 // AddMaintenanceReadingRequest defines model for AddMaintenanceReadingRequest.
 type AddMaintenanceReadingRequest struct {
@@ -3825,6 +3907,12 @@ type JoinWithInvitationResponse struct {
 	Token      string          `json:"token"`
 }
 
+// LinkMaintenanceDocumentRequest defines model for LinkMaintenanceDocumentRequest.
+type LinkMaintenanceDocumentRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+}
+
 // LinkProfileRequest defines model for LinkProfileRequest.
 type LinkProfileRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -3941,6 +4029,28 @@ type MaintenanceCostInput struct {
 
 // MaintenanceCostInputKind defines model for MaintenanceCostInput.Kind.
 type MaintenanceCostInputKind string
+
+// MaintenanceDocument defines model for MaintenanceDocument.
+type MaintenanceDocument struct {
+	Assets   []string                    `json:"assets"`
+	Blob     string                      `json:"blob"`
+	Category MaintenanceDocumentCategory `json:"category"`
+	Id       string                      `json:"id"`
+	Notes    string                      `json:"notes"`
+	Receipt  bool                        `json:"receipt"`
+	Revision int                         `json:"revision"`
+	Tags     []string                    `json:"tags"`
+	Title    string                      `json:"title"`
+	Url      string                      `json:"url"`
+}
+
+// MaintenanceDocumentCategory defines model for MaintenanceDocument.Category.
+type MaintenanceDocumentCategory string
+
+// MaintenanceDocumentList defines model for MaintenanceDocumentList.
+type MaintenanceDocumentList struct {
+	Documents []MaintenanceDocument `json:"documents"`
+}
 
 // MaintenanceDue defines model for MaintenanceDue.
 type MaintenanceDue struct {
@@ -5431,6 +5541,11 @@ type PutHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// ListMaintenanceDocumentsParams defines parameters for ListMaintenanceDocuments.
+type ListMaintenanceDocumentsParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // ListMealsParams defines parameters for ListMeals.
 type ListMealsParams struct {
 	// From First day, 2026-12-21
@@ -5644,6 +5759,12 @@ type CreateMaintenanceAssetJSONRequestBody = CreateMaintenanceAssetRequest
 
 // EditMaintenanceAssetJSONRequestBody defines body for EditMaintenanceAsset for application/json ContentType.
 type EditMaintenanceAssetJSONRequestBody = EditMaintenanceAssetRequest
+
+// AddMaintenanceDocumentJSONRequestBody defines body for AddMaintenanceDocument for application/json ContentType.
+type AddMaintenanceDocumentJSONRequestBody = AddMaintenanceDocumentRequest
+
+// LinkMaintenanceDocumentJSONRequestBody defines body for LinkMaintenanceDocument for application/json ContentType.
+type LinkMaintenanceDocumentJSONRequestBody = LinkMaintenanceDocumentRequest
 
 // SetHomeFeatureJSONRequestBody defines body for SetHomeFeature for application/json ContentType.
 type SetHomeFeatureJSONRequestBody = SetHomeFeatureRequest
