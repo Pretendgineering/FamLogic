@@ -13714,6 +13714,146 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/cooks:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getMealCookChore
+      summary: Which chore rotation picks cooks
+      description: An empty choreId means cooks are set by hand.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealCookChore'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setMealCookChore
+      summary: Choose the chore whose rotation picks cooks
+      description: Needs assign on meals. An empty choreId turns it off. The rotation is edited on the chore, not here.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MealCookChore'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealCookChore'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/cooks/fill:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: fillMealCooks
+      summary: Give meals without a cook the next person in the rotation
+      description: One turn per day. A cook chosen by hand is never changed, and the chore turn does not move. Needs assign on meals.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FillMealCooksRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FillMealCooksResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meals/send-to-checklist:
     parameters:
       - name: groupId
@@ -19465,6 +19605,22 @@ components:
       required: [lines]
       properties:
         lines: {type: array, items: {$ref: '#/components/schemas/MealPreviewLine'}}
+    MealCookChore:
+      type: object
+      required: [choreId]
+      properties:
+        choreId: {type: string}
+    FillMealCooksRequest:
+      type: object
+      required: [from]
+      properties:
+        from: {type: string}
+        days: {type: integer}
+    FillMealCooksResult:
+      type: object
+      required: [set]
+      properties:
+        set: {type: integer}
     PantryItem:
       type: object
       required: [id, name, quantity]

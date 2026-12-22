@@ -78,7 +78,9 @@ type Service struct {
 	// Lists and Stock are optional: without them the handoff to a checklist is off.
 	Lists Checklists
 	Stock Stock
-	Clock func() time.Time
+	// Rotation lets cooks follow a chore's rotation. Without it cooks are set by hand.
+	Rotation Rotations
+	Clock    func() time.Time
 }
 
 func (s *Service) now() time.Time {
@@ -458,6 +460,11 @@ type Checklists interface {
 	Edit(ctx context.Context, a records.Actor, id string, base int, in tasks.EditInput, changeID string) (tasks.Task, error)
 }
 
+// Rotations is the chore rotation the meal plan can share for its cooks.
+type Rotations interface {
+	PreviewTurns(ctx context.Context, a records.Actor, choreID string, dates []string) ([]string, error)
+}
+
 // Stock says what the pantry already covers.
 type Stock interface {
 	Shortages(ctx context.Context, a records.Actor, needs []pantry.Need) ([]pantry.Short, error)
@@ -555,4 +562,101 @@ func (s *Service) SendToChecklist(ctx context.Context, a records.Actor, taskID, 
 		return 0, 0, err
 	}
 	return added, skipped, nil
+}
+
+// CookChore returns the chore whose rotation picks cooks, or "" for by hand.
+func (s *Service) CookChore(ctx context.Context, a records.Actor) (string, error) {
+	if _, err := s.me(ctx, a); err != nil {
+		return "", err
+	}
+	var id string
+	err := s.DB.QueryRowContext(ctx, `SELECT chore_id FROM meal_cook_links WHERE group_id = ?`, a.GroupID).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return id, err
+}
+
+// LinkCookChore chooses the chore whose rotation picks cooks; "" turns it off. Needs
+// assign. It is the chore's own rotation, so there is no second rotation to edit.
+func (s *Service) LinkCookChore(ctx context.Context, a records.Actor, choreID string) error {
+	if _, err := s.me(ctx, a); err != nil {
+		return err
+	}
+	if !s.may(ctx, a, "assign") {
+		return ErrNotAllowed
+	}
+	if choreID != "" {
+		if s.Rotation == nil {
+			return ErrNotFound
+		}
+		if _, err := s.Rotation.PreviewTurns(ctx, a, choreID, nil); err != nil {
+			return err
+		}
+	}
+	if choreID == "" {
+		_, err := s.DB.ExecContext(ctx, `DELETE FROM meal_cook_links WHERE group_id = ?`, a.GroupID)
+		return err
+	}
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO meal_cook_links (group_id, chore_id, updated_at) VALUES (?, ?, ?)
+		ON CONFLICT(group_id) DO UPDATE SET chore_id = excluded.chore_id, updated_at = excluded.updated_at`, a.GroupID, choreID, s.now().Format(time.RFC3339))
+	return err
+}
+
+// FillCooks gives each meal in the range that has no cook the next person in the linked
+// chore's rotation, one turn per day, skipping people who are away when the chore
+// skips them. A cook already chosen by hand is never changed. It returns how many were
+// set. The chore's own turn does not move.
+func (s *Service) FillCooks(ctx context.Context, a records.Actor, from string, days int) (int, error) {
+	if _, err := s.me(ctx, a); err != nil {
+		return 0, err
+	}
+	if !s.may(ctx, a, "assign") {
+		return 0, ErrNotAllowed
+	}
+	chore, err := s.CookChore(ctx, a)
+	if err != nil {
+		return 0, err
+	}
+	if chore == "" || s.Rotation == nil {
+		return 0, fmt.Errorf("%w: link a chore's rotation first", ErrBad)
+	}
+	list, err := s.Week(ctx, a, from, days)
+	if err != nil {
+		return 0, err
+	}
+	var open []Entry
+	dayset := map[string]bool{}
+	var dates []string
+	for _, e := range list {
+		if e.CookID == "" {
+			open = append(open, e)
+			if !dayset[e.Day] {
+				dayset[e.Day] = true
+				dates = append(dates, e.Day)
+			}
+		}
+	}
+	if len(open) == 0 {
+		return 0, nil
+	}
+	sort.Strings(dates)
+	who, err := s.Rotation.PreviewTurns(ctx, a, chore, dates)
+	if err != nil {
+		return 0, err
+	}
+	byDay := map[string]string{}
+	for i, d := range dates {
+		byDay[d] = who[i]
+	}
+	set := 0
+	for _, e := range open {
+		if c := byDay[e.Day]; c != "" {
+			if _, err := s.DB.ExecContext(ctx, `UPDATE meal_entries SET cook_id = ? WHERE id = ? AND cook_id = ''`, c, e.ID); err != nil {
+				return set, err
+			}
+			set++
+		}
+	}
+	return set, nil
 }

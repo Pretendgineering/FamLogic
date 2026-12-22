@@ -307,3 +307,19 @@ func TestRotationSettingsAreChecked(t *testing.T) {
 		}
 	}
 }
+
+func TestPreviewTurnsFollowsTheOrderWithoutMovingTheTurn(t *testing.T) {
+	f, ctx := newFx(t)
+	id := f.rota(t, "Cooking", Settings{Mode: ModeRotating, Members: []string{f.robinMem, f.caseyMem, f.julesMem}, SkipUnavailable: true})
+	got, err := f.c.PreviewTurns(ctx, f.robin, id, []string{"2026-12-22", "2026-12-23", "2026-12-24", "2026-12-25"})
+	if err != nil || !eq(f.names(got), []string{"robin", "casey", "jules", "robin"}) {
+		t.Fatalf("the order for four days: %v %v", f.names(got), err)
+	}
+	again, _ := f.c.PreviewTurns(ctx, f.robin, id, []string{"2026-12-22"})
+	if !eq(f.names(again), []string{"robin"}) {
+		t.Fatalf("a preview does not move the turn: %v", f.names(again))
+	}
+	if _, err := f.c.PreviewTurns(ctx, f.robin, "no-such-chore", nil); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown chore: %v", err)
+	}
+}
