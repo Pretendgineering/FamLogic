@@ -48,7 +48,8 @@ class ProfilesModel(
 ) {
     private val _state = MutableStateFlow(ProfilesState())
     val state: StateFlow<ProfilesState> = _state
-    private var groupId: String? = null
+    var groupId: String? = null
+        private set
 
     fun open(groupId: String) {
         if (this.groupId != groupId) _state.value = ProfilesState()

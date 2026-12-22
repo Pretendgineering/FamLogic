@@ -49,7 +49,17 @@ interface ProfilesBackend {
     suspend fun deleteSection(groupId: String, sectionId: String)
     suspend fun care(groupId: String, profileId: String): List<PetCareEntry>
     suspend fun logCare(groupId: String, profileId: String, kind: PetCareEntry.Kind, confirm: Boolean): CareResult
+    suspend fun careCards(groupId: String, profileId: String): List<org.famlogic.core.api.models.CareCard>
+    suspend fun makeCareCard(groupId: String, profileId: String, recipient: String, template: String, picks: List<org.famlogic.core.api.models.CareCardPick>, days: Int, allowPrint: Boolean): MadeCareCard
+    suspend fun lookAtCareCard(groupId: String, card: org.famlogic.core.api.models.CareCard): CareLook
+    suspend fun stopCareCard(groupId: String, cardId: String)
 }
+
+/** A card just made: [link] is shown once, because the server keeps only a fingerprint of the secret. */
+data class MadeCareCard(val link: String, val recipient: String)
+
+/** What the recipient sees, and when the card was opened. */
+data class CareLook(val card: org.famlogic.core.api.models.CareCard, val view: org.famlogic.core.api.models.CareCardView, val openings: List<java.time.OffsetDateTime>)
 
 object NoProfilesBackend : ProfilesBackend {
     private fun none(): Nothing = error("no server")
@@ -65,9 +75,13 @@ object NoProfilesBackend : ProfilesBackend {
     override suspend fun deleteSection(groupId: String, sectionId: String) = none()
     override suspend fun care(groupId: String, profileId: String): List<PetCareEntry> = emptyList()
     override suspend fun logCare(groupId: String, profileId: String, kind: PetCareEntry.Kind, confirm: Boolean) = none()
+    override suspend fun careCards(groupId: String, profileId: String): List<org.famlogic.core.api.models.CareCard> = emptyList()
+    override suspend fun makeCareCard(groupId: String, profileId: String, recipient: String, template: String, picks: List<org.famlogic.core.api.models.CareCardPick>, days: Int, allowPrint: Boolean) = none()
+    override suspend fun lookAtCareCard(groupId: String, card: org.famlogic.core.api.models.CareCard) = none()
+    override suspend fun stopCareCard(groupId: String, cardId: String) = none()
 }
 
-class ApiProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : ProfilesBackend {
+class ApiProfilesBackend(private val baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : ProfilesBackend {
     private val api = ProfilesApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
     private val conflict = org.famlogic.core.api.infrastructure.Serializer.moshi.adapter(PetCareConflict::class.java)
@@ -115,6 +129,26 @@ class ApiProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.defau
         } catch (e: IOException) {
             throw offline()
         }
+    }
+
+    /** People who may not share just do not get care cards. */
+    override suspend fun careCards(groupId: String, profileId: String) = guarded {
+        try {
+            api.listCareCards(groupId, profileId).cards
+        } catch (e: ClientException) {
+            if (e.statusCode == 403) emptyList() else throw e
+        }
+    }
+    override suspend fun makeCareCard(groupId: String, profileId: String, recipient: String, template: String, picks: List<org.famlogic.core.api.models.CareCardPick>, days: Int, allowPrint: Boolean) = guarded {
+        val r = api.createCareCard(groupId, profileId, org.famlogic.core.api.models.CreateCareCardRequest(recipient, picks, java.time.OffsetDateTime.now().plusDays(days.toLong()), template, allowPrint))
+        // The secret sits after the # so it is never sent in a page request or kept in server logs.
+        MadeCareCard(baseUrl.trimEnd('/') + "/#/care/" + java.net.URLEncoder.encode(r.secret, "UTF-8").replace("+", "%20"), r.card.recipient)
+    }
+    override suspend fun lookAtCareCard(groupId: String, card: org.famlogic.core.api.models.CareCard) = guarded {
+        CareLook(card, api.previewCareCard(groupId, card.id), api.listCareCardAccess(groupId, card.id).openings)
+    }
+    override suspend fun stopCareCard(groupId: String, cardId: String) {
+        guarded { api.revokeCareCard(groupId, cardId) }
     }
 
     private fun problem(e: ClientException) =

@@ -228,6 +228,7 @@ class ServerRoundTripTest {
         assertTrue(pr.logCare(gid, pet.id, org.famlogic.core.api.models.PetCareEntry.Kind.fed, false) is org.famlogic.core.profiles.CareResult.Recent)
         assertEquals(1, pr.care(gid, pet.id).size)
         pr.delete(gid, pet.id)
+        careCardRoundTrip(b, gid)
         assertTrue(pr.list(gid).none { it.id == pet.id })
         // Sharing: everyone can view, Noor can edit; the rules read back the same.
         val ruleSet = listOf(
@@ -258,5 +259,22 @@ class ServerRoundTripTest {
         assertEquals(2, rw.book(gid, mine).balance)
         rw.retireHabit(gid, habit.id)
         assertTrue(rw.book(gid, mine).habits.isEmpty())
+    }
+
+    // Care cards: made from chosen details, the link names this server, the preview shows only what was ticked, and stopping works.
+    private suspend fun careCardRoundTrip(b: ApiBackend, gid: String) {
+        val pr = b.profiles
+        val kid = pr.create(gid, org.famlogic.core.profiles.CardForm(name = "Ada"))
+        val sec = pr.addSection(gid, kid.id, org.famlogic.core.api.models.ProfileKind.health, "", listOf("Allergies" to "Peanuts", "Doctor" to "Dr Lake"))
+        val first = sec.fields.first()
+        val made = pr.makeCareCard(gid, kid.id, "Gran", "relative", listOf(org.famlogic.core.api.models.CareCardPick(sec.id, listOf(first.id))), 7, false)
+        assertTrue(made.link.contains("/#/care/"))
+        val card = pr.careCards(gid, kid.id).single()
+        assertTrue(card.live)
+        val look = pr.lookAtCareCard(gid, card)
+        assertEquals(listOf("Allergies"), look.view.sections.single().fields.map { it.label })
+        pr.stopCareCard(gid, card.id)
+        assertTrue(pr.careCards(gid, kid.id).single().revokedAt.isNotEmpty())
+        pr.delete(gid, kid.id)
     }
 }

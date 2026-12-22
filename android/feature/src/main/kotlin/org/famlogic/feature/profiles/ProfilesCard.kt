@@ -37,17 +37,18 @@ import org.famlogic.core.ui.FamTextStyle
 /** Profiles: a card for each person in the family, with or without an account, and for each pet. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now() }) {
+fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now() }, careCards: org.famlogic.core.profiles.CareCardsModel? = null) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     s.editingCard?.let { CardEditor(it, model); return }
     s.editingSection?.let { SectionEditor(it, model); return }
+    if (careCards != null && CareCardsScreen(careCards)) return
     FamCard(title = "Profiles") {
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         val open = s.open
         when {
             s.loading -> FamSkeleton(lines = 3)
-            open != null -> Detail(open.profile, open.sections, s, model, today())
+            open != null -> Detail(open.profile, open.sections, s, model, today(), careCards)
             s.list.isEmpty() -> {
                 FamText("No profiles yet. Add one for each person, including anyone who does not use the app.", color = c.muted)
                 FamButton("New profile", model::newCard)
@@ -80,7 +81,7 @@ private fun Row(p: Profile, model: ProfilesModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState, model: ProfilesModel, today: LocalDate) {
+private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState, model: ProfilesModel, today: LocalDate, careCards: org.famlogic.core.profiles.CareCardsModel?) {
     val c = Fam.colors
     FamText(
         (p.emoji.takeIf { it.isNotEmpty() }?.let { "$it " } ?: "") + ProfileKinds.shownName(p) + listOfNotNull(p.species.takeIf { it.isNotEmpty() }, "In memory".takeIf { p.memorial }, "You".takeIf { p.mine })
@@ -122,6 +123,7 @@ private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState,
     } else {
         FamButton("Add a section", model::startAddSection)
     }
+    if (careCards != null) CareCardsBlock(careCards, model.groupId, p, sections)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

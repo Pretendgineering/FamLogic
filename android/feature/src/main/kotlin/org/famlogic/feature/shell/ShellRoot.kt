@@ -205,7 +205,7 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         LaunchedEffect(active.groupId) { model.people.open(active) }
         PeopleCard(active, model.people)
         LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
-        org.famlogic.feature.profiles.ProfilesCard(model.profiles)
+        org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
     }
     if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
