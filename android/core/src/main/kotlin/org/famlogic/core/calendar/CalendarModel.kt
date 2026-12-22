@@ -18,6 +18,8 @@ import org.famlogic.core.session.ShellProblem
 /** What the editor is opened on: a date, or an existing event. */
 data class EventTarget(val occurrence: CalendarOccurrence?, val day: LocalDate)
 
+const val BIRTHDAYS = "layer:birthdays"
+
 data class CalendarState(
     val view: CalView = CalView.Month,
     val anchor: LocalDate = LocalDate.now(),
@@ -34,7 +36,9 @@ data class CalendarState(
     val source: Calendar? = null,
     val busy: Boolean = false,
 ) {
-    val colorOf: Map<String, String> get() = calendars.associate { it.id to it.color.value }
+    val colorOf: Map<String, String> get() = calendars.associate { it.id to it.color.value } + (BIRTHDAYS to "pink")
+    /** Birthdays are a derived layer, not a stored calendar: it has its own colour and on/off switch, shown once there are birthdays to show. */
+    val hasBirthdays: Boolean get() = occurrences.any { it.derived == true } || BIRTHDAYS in hidden
     val visible: List<CalendarOccurrence> get() = occurrences.filter { it.calendarId !in hidden }
     val addable: Boolean get() = calendars.any { !it.readOnly && it.can.contains("add_items") }
 }

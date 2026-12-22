@@ -13,7 +13,9 @@ import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.AddMaintenanceReadingRequest
 import org.famlogic.core.api.models.CreateMaintenanceAssetRequest
 import org.famlogic.core.api.models.CreateMaintenanceRuleRequest
+import org.famlogic.core.api.models.HomeFeature
 import org.famlogic.core.api.models.LogMaintenanceServiceRequest
+import org.famlogic.core.api.models.SetHomeFeatureRequest
 import org.famlogic.core.api.models.MaintenanceAsset
 import org.famlogic.core.api.models.MaintenanceAssetDetail
 import org.famlogic.core.api.models.MaintenanceCostInput
@@ -75,6 +77,8 @@ interface MaintenanceBackend {
     suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest)
     suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest)
     suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest)
+    suspend fun homeFeatures(groupId: String, assetId: String): List<HomeFeature> = emptyList()
+    suspend fun setHomeFeature(groupId: String, assetId: String, featureId: String, ticked: Boolean, changeId: String): List<HomeFeature> = error("no server")
 }
 
 object NoMaintenanceBackend : MaintenanceBackend {
@@ -88,6 +92,9 @@ object NoMaintenanceBackend : MaintenanceBackend {
 
 class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : MaintenanceBackend {
     private val api = MaintenanceApi(baseUrl, client)
+    override suspend fun homeFeatures(groupId: String, assetId: String) = guarded { api.listHomeFeatures(groupId, assetId).features }
+    override suspend fun setHomeFeature(groupId: String, assetId: String, featureId: String, ticked: Boolean, changeId: String) =
+        guarded { api.setHomeFeature(groupId, assetId, featureId, SetHomeFeatureRequest(ticked, changeId)).features }
     override suspend fun assets(groupId: String) = guarded { api.listMaintenanceAssets(groupId).assets.filter { !it.archived } }
     override suspend fun detail(groupId: String, assetId: String) = guarded { api.getMaintenanceAsset(groupId, assetId) }
     override suspend fun addAsset(groupId: String, kind: CreateMaintenanceAssetRequest.Kind, name: String, location: String, meter: MaintenanceMeterInput?) = guarded {
@@ -119,6 +126,8 @@ data class MaintenanceState(
     val loading: Boolean = true,
     val assets: List<MaintenanceAsset> = emptyList(),
     val detail: MaintenanceAssetDetail? = null,
+    /** What a home may have, with what this one has ticked. Empty for other kinds of asset. */
+    val features: List<HomeFeature> = emptyList(),
     val form: MaintenanceForm? = null,
     val busy: Boolean = false,
     val error: String = "",
@@ -167,12 +176,31 @@ class MaintenanceModel(
             val b = backend() ?: return@launch
             try {
                 val d = b.detail(g, a.id)
-                _state.update { it.copy(detail = d, error = "") }
+                val f = if (d.asset.kind == MaintenanceAsset.Kind.home) b.homeFeatures(g, a.id) else emptyList()
+                _state.update { it.copy(detail = d, features = f, error = "") }
             } catch (e: ShellProblem) { problem(e, "Could not open this.") }
         }
     }
 
-    fun allAssets() = _state.update { it.copy(detail = null) }
+    fun allAssets() {
+        _state.update { it.copy(detail = null, features = emptyList()) }
+        scope.launch { load() }
+    }
+
+    /** Ticking something plans its upkeep once; unticking stops new reminders and keeps the history. */
+    fun tick(featureId: String, ticked: Boolean) {
+        val g = groupId ?: return
+        val id = _state.value.detail?.asset?.id ?: return
+        _state.update { it.copy(error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val f = b.setHomeFeature(g, id, featureId, ticked, newChangeId())
+                val d = b.detail(g, id)
+                _state.update { it.copy(features = f, detail = d) }
+            } catch (e: ShellProblem) { problem(e, "Could not change this.") }
+        }
+    }
 
     fun startAsset() = _state.update { it.copy(form = MaintenanceForm.Asset()) }
     fun startService() = _state.update { it.copy(form = MaintenanceForm.Service(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }

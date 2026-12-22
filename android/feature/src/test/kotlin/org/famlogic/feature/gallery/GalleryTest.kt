@@ -109,6 +109,17 @@ class GalleryTest {
         gallery("tools") { ToolsCard(m) }
     }
 
+    @Test fun feed() {
+        val m = org.famlogic.core.feed.FeedModel({ org.famlogic.feature.feed.FakeFeed() }, scope).also { it.open("g1") }
+        val day = java.time.LocalDate.of(2026, 12, 22)
+        gallery("feed") { org.famlogic.feature.feed.FeedScreen(m, {}, java.time.ZoneOffset.UTC, { day }) }
+    }
+
+    @Test fun meals() {
+        val m = org.famlogic.core.meals.MealsModel({ org.famlogic.feature.meals.FakeMeals() }, scope, today = { java.time.LocalDate.of(2026, 12, 23) }).also { it.open("g1") }
+        gallery("meals") { org.famlogic.feature.meals.MealsCard(m) }
+    }
+
     @Test fun vault() {
         val b = org.famlogic.feature.vault.FakeVault(editor = "m-g1")
         val m = org.famlogic.core.vault.VaultModel({ b }, scope).also { it.open("g1", true) }

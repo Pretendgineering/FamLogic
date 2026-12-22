@@ -3,6 +3,9 @@ package org.famlogic.feature.maintenance
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -20,6 +23,7 @@ import org.famlogic.core.ui.Fam
 import org.famlogic.core.ui.FamBanner
 import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamCard
+import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamDateTimeField
 import org.famlogic.core.ui.FamField
@@ -45,6 +49,14 @@ fun MaintenanceCard(model: MaintenanceModel) {
                 FamText("Due", weight = FontWeight.SemiBold)
                 if (d.due.isEmpty()) FamText("Nothing planned yet.", style = FamTextStyle.Hint, color = c.muted)
                 for (x in d.due) FamText(MaintenanceWords.dueLine(x, d.asset.meters), weight = if (x.overdue) FontWeight.Bold else FontWeight.Normal)
+                if (s.features.isNotEmpty() || d.asset.kind == org.famlogic.core.api.models.MaintenanceAsset.Kind.home) {
+                    FamText("What the home has", weight = FontWeight.SemiBold)
+                    FamText("Ticking something plans its upkeep once. Unticking stops new reminders and keeps the history.", style = FamTextStyle.Hint, color = c.muted)
+                    for (f in s.features) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                        FamCheckbox(f.ticked, { model.tick(f.id, !f.ticked) }, label = f.label)
+                        FamText(f.label, modifier = Modifier.weight(1f))
+                    }
+                }
                 FamText("History", weight = FontWeight.SemiBold)
                 if (d.history.isEmpty()) FamText("No service logged yet.", style = FamTextStyle.Hint, color = c.muted)
                 for (e in d.history) FamText(MaintenanceWords.historyLine(e))

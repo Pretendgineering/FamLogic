@@ -68,6 +68,8 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -77,6 +79,7 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.delay
 import org.famlogic.core.api.models.GroupMembership
 import org.famlogic.core.home.HomeGrid
+import org.famlogic.core.feed.FeedState
 import org.famlogic.core.home.TileCatalog
 import org.famlogic.core.home.TileItem
 import org.famlogic.core.ui.BannerKind
@@ -98,18 +101,18 @@ private const val HOLD_HINT = "Press and hold a tile, then drag it. With a keybo
  * screen reader actions, add, remove, compact and undo, and the starter picker. The rules live in [HomeEditor].
  */
 @Composable
-fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState()) {
+fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         when (state) {
             HomeState.Loading -> FamSkeleton(lines = 4)
             is HomeState.Failed -> FamBanner(BannerKind.Error, state.message)
-            is HomeState.Ready -> ReadyHome(state, editor, group, unread, mine)
+            is HomeState.Ready -> ReadyHome(state, editor, group, unread, mine, feed, onOpenFeed)
         }
     }
 }
 
 @Composable
-private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState) {
+private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         FamText("Home", style = FamTextStyle.Card, modifier = Modifier.weight(1f).semantics { heading() })
     }
@@ -134,7 +137,7 @@ private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMe
     if (state.shown.items.isEmpty() && !state.choosing) {
         FamText("Your Home is empty on purpose. Choose Arrange to add tiles.", color = Fam.colors.muted)
     } else {
-        TileGrid(state, editor, group, unread, mine)
+        TileGrid(state, editor, group, unread, mine, feed, onOpenFeed)
     }
     // Spoken, not shown: what just happened, for screen readers.
     if (state.announce.isNotEmpty()) {
@@ -156,7 +159,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" }
+private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "feed" }
 
 @Composable
 private fun AddTile(editor: HomeEditor) {
@@ -175,7 +178,7 @@ private fun AddTile(editor: HomeEditor) {
 }
 
 @Composable
-private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState) {
+private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit) {
     val grid = state.shown
     val arranging = state.arranging
     val density = LocalDensity.current
@@ -255,7 +258,7 @@ private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMem
                         .testTag("tile-${item.id}")
                         .then(gesture),
                 ) {
-                    if (isDragged) Placeholder() else Tile(item, group, unread, mine, arranging) { editor.remove(item.id) }
+                    if (isDragged) Placeholder() else Tile(item, group, unread, mine, feed, onOpenFeed, arranging) { editor.remove(item.id) }
                 }
             }
             // The tile being dragged follows the finger on top of everything.
@@ -271,7 +274,7 @@ private fun TileGrid(state: HomeState.Ready, editor: HomeEditor, group: GroupMem
                             .padding(Fam.space(1))
                             .zIndex(1f)
                             .alpha(0.92f),
-                    ) { Tile(item, group, unread, mine, true) {} }
+                    ) { Tile(item, group, unread, mine, feed, onOpenFeed, true) {} }
                 }
             }
         }
@@ -312,7 +315,7 @@ private fun PageBreak(number: Int, modifier: Modifier) {
 }
 
 @Composable
-private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: MineState, arranging: Boolean, onRemove: () -> Unit) {
+private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, arranging: Boolean, onRemove: () -> Unit) {
     val c = Fam.colors
     val shape = RoundedCornerShape(Fam.radius("tile"))
     Box(
@@ -331,6 +334,7 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "clock" -> ClockTile(item)
             "group.summary" -> GroupTile(item, group, unread)
             "tasks.mine" -> MineTile(item, mine, TileCatalog.find(item.tile)?.empty ?: "")
+            "feed" -> FeedTile(item, feed, TileCatalog.find(item.tile)?.empty ?: "", onOpenFeed)
             else -> EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
         }
     }
@@ -363,6 +367,26 @@ private fun GroupTile(item: TileItem, group: GroupMembership, unread: Int) {
 @Composable
 private fun EmptyTile(text: String) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { FamText(text, style = FamTextStyle.Hint, color = Fam.colors.muted) }
+}
+
+/** The newest posts in the Family Feed (two on a wide tile, one otherwise). Tapping the tile opens the feed. */
+@Composable
+private fun FeedTile(item: TileItem, feed: FeedState, empty: String, onOpen: () -> Unit) {
+    val c = Fam.colors
+    Column(
+        Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Open the Family Feed", onClick = onOpen),
+        verticalArrangement = Arrangement.spacedBy(Fam.space(1)),
+    ) {
+        when {
+            !feed.loaded -> FamText("Loading", style = FamTextStyle.Hint, color = c.muted)
+            feed.failed -> FamText("Could not load the feed.", style = FamTextStyle.Hint, color = c.muted)
+            feed.posts.isEmpty() -> FamText(empty, style = FamTextStyle.Hint, color = c.muted)
+            else -> for (p in feed.posts.take(if (item.w >= 4) 2 else 1)) {
+                FamText(feed.nameOf(p.author), weight = FontWeight.Bold, maxLines = 1)
+                FamText(p.text, maxLines = 3)
+            }
+        }
+    }
 }
 
 /** The open tasks that are mine: four titles on a tall tile, a count on a short one, with "more" when there are others. */
