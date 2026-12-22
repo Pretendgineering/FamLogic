@@ -329,6 +329,26 @@ func (s *Service) Open(ctx context.Context, a records.Actor, id string) (Blob, i
 	if !ok || wrapped == nil {
 		return Blob{}, nil, ErrNotFound
 	}
+	return s.open(ctx, b, wrapped)
+}
+
+// OpenAttachedFor opens an attached file for a caller that is not a signed-in
+// person, such as a paired screen. The caller says which record the file must
+// belong to; if the file is not attached to that record in that group, it is
+// "not found". The calling module must already have checked that the caller may
+// read the record.
+func (s *Service) OpenAttachedFor(ctx context.Context, groupID, recordID, id string) (Blob, io.ReadCloser, error) {
+	b, wrapped, err := s.load(ctx, id)
+	if err != nil {
+		return Blob{}, nil, err
+	}
+	if b.GroupID != groupID || b.State != "attached" || b.RecordID != recordID || wrapped == nil {
+		return Blob{}, nil, ErrNotFound
+	}
+	return s.open(ctx, b, wrapped)
+}
+
+func (s *Service) open(ctx context.Context, b Blob, wrapped []byte) (Blob, io.ReadCloser, error) {
 	raw, err := s.Seal.Open(ctx, b.GroupID, keyClass, wrapped, []byte(b.ID))
 	if err != nil || len(raw) != crypto.KeySize {
 		return Blob{}, nil, fmt.Errorf("cannot open this file's key")
