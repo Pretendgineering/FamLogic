@@ -175,6 +175,7 @@
       "label": "Profiles",
       "actions": [
         "view",
+        "create_personal",
         "create_shared",
         "edit_own",
         "edit_shared",
@@ -300,6 +301,7 @@
         ],
         "profiles": [
           "view",
+          "create_personal",
           "create_shared",
           "edit_own",
           "edit_shared",
@@ -381,7 +383,9 @@
         ],
         "profiles": [
           "view",
-          "edit_own"
+          "create_personal",
+          "edit_own",
+          "delete_own"
         ],
         "rewards": [
           "view",
@@ -437,7 +441,9 @@
         ],
         "profiles": [
           "view",
-          "edit_own"
+          "create_personal",
+          "edit_own",
+          "delete_own"
         ],
         "rewards": [
           "view",
@@ -527,7 +533,9 @@
         ],
         "profiles": [
           "view",
-          "edit_own"
+          "create_personal",
+          "edit_own",
+          "delete_own"
         ],
         "rewards": [
           "view",
