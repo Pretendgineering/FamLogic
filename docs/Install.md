@@ -137,6 +137,16 @@ Never forward port 8090 straight from your router without `https`.
 
 Anything that runs Docker Compose can run FamLogic from `deploy/docker-compose.yml`. On TrueNAS SCALE, use its Custom App (YAML) screen with the same service, with these changes: build the image on a computer with Docker (`docker compose -f deploy/docker-compose.yml build`) and push it to your own private registry, or load it with `docker save` and `docker load`, because the Custom App screen cannot build from the repository; replace the two named volumes with host paths on two **separate** datasets (one for `/data`, one for `/keys`), so a snapshot or replication of the data dataset never carries the keys; and make both folders writable by user 65532, which is who the server runs as. Other NAS software with a Compose or container screen works the same way. This has not been tried on a real TrueNAS machine, so treat the steps as a starting point and tell us what differs.
 
+## Trying FamLogic first with the demo
+
+The demo is a made-up family (Jules, Sam, Robin and Pat of Cedar) on a throwaway server, for looking around before you commit, and for screenshots. It uses its own volumes and port 8091, so it cannot touch a real install:
+
+```sh
+docker compose -f deploy/demo/docker-compose.yml up --build
+```
+
+Open `http://localhost:8091`. The page says it is a demo and shows the sign-in names; the password for all four is `demo-password-cedar` (made up, protects nothing). The demo starts from the same four people and a few tasks every time it starts: `docker compose -f deploy/demo/docker-compose.yml restart` puts it back. It sends no notification, reads no outside calendar, takes no backups and cannot be released from its hold. It refuses to start on a data folder that has files in it but is not a demo folder, so setting `FAMLOGIC_DEMO` by mistake on a real install changes nothing. Stop it and remove its volumes with `docker compose -f deploy/demo/docker-compose.yml down -v`.
+
 ## Day to day
 
 | Task | Command (from `FamLogic/deploy`) |

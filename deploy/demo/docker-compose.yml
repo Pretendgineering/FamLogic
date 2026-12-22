@@ -1,0 +1,31 @@
+# FamLogic 1.0 demo: a made-up family on a throwaway server (spec 12.11).
+# Its own project name, its own volumes and port 8091, so it cannot touch a
+# real install. Every start wipes the demo's own folders and rebuilds the same
+# family. It sends no notification and reads no outside calendar, takes no
+# backups and never uploads anything.
+#
+#   docker compose -f deploy/demo/docker-compose.yml up --build
+#   open http://localhost:8091   (sign-in names and password are shown on the page)
+#   docker compose -f deploy/demo/docker-compose.yml restart   # back to the baseline
+name: famlogic-v1-demo
+
+services:
+  server:
+    build:
+      context: ../..
+      dockerfile: server/Dockerfile
+    image: ghcr.io/pretendgineering/famlogic-v1:dev
+    ports:
+      - "${FAMLOGIC_DEMO_PORT:-8091}:8090"
+    environment:
+      FAMLOGIC_DATA_DIR: /data
+      FAMLOGIC_KEY_DIR: /keys
+      FAMLOGIC_PORT: "8090"
+      FAMLOGIC_DEMO: "1"
+    volumes:
+      - famlogic_v1_demo_data:/data
+      - famlogic_v1_demo_keys:/keys
+
+volumes:
+  famlogic_v1_demo_data:
+  famlogic_v1_demo_keys:
