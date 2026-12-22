@@ -1,5 +1,6 @@
 // A thin client over the generated types in schema.gen.ts. Every call returns
 // the typed body, or throws an ApiError whose message is safe to show.
+import { newChangeId } from '../lib/ids';
 import type { components } from './schema.gen';
 
 export type SetupStatus = components['schemas']['SetupStatus'];
@@ -108,6 +109,8 @@ export type FeedActivity = components['schemas']['FeedActivity'];
 export type FeedComment = components['schemas']['FeedComment'];
 export type FeedReactionKind = components['schemas']['FeedReaction']['kind'];
 export type Board = components['schemas']['Board'];
+export type Poll = components['schemas']['Poll'];
+export type PollOption = components['schemas']['PollOption'];
 export type BoardNotice = components['schemas']['BoardNotice'];
 export type CalendarEventEdit = components['schemas']['CalendarEventEdit'];
 export type CreateCalendarEventRequest = components['schemas']['CreateCalendarEventRequest'];
@@ -283,6 +286,14 @@ export class Api {
   createBoardNotice = (groupId: string, boardId: string, body: components['schemas']['CreateBoardNoticeRequest']) =>
     this.call<BoardNotice>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`, body);
   deleteBoardNotice = (groupId: string, noticeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}`);
+  polls = (groupId: string, hostId: string, hostKind?: string) =>
+    this.call<{ polls: Poll[]; canMake: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/polls?hostId=${encodeURIComponent(hostId)}${hostKind ? `&hostKind=${encodeURIComponent(hostKind)}` : ''}`);
+  createPoll = (groupId: string, body: components['schemas']['CreatePollRequest']) => this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls`, body);
+  votePoll = (groupId: string, pollId: string, choices: string[]) => this.call<Poll>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/vote`, { choices });
+  addPollOption = (groupId: string, pollId: string, text: string) =>
+    this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/options`, { text, changeId: newChangeId() });
+  closePoll = (groupId: string, pollId: string) => this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/close`, { changeId: newChangeId() });
+  deletePoll = (groupId: string, pollId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
