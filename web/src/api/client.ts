@@ -76,6 +76,10 @@ export type Tool = components['schemas']['Tool'];
 export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
+export type PantryItem = components['schemas']['PantryItem'];
+export type PantryAdjustment = components['schemas']['PantryAdjustment'];
+export type PantryReason = components['schemas']['AdjustPantryRequest']['reason'];
+export type PurchaseLine = components['schemas']['PurchaseLine'];
 export type Recipe = components['schemas']['Recipe'];
 export type RecipeIngredient = components['schemas']['RecipeIngredient'];
 export type TimerPreset = components['schemas']['TimerPreset'];
@@ -437,6 +441,14 @@ export class Api {
     this.call<Meal>('PATCH', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`, body);
   removeMeal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`);
   mealShopping = (groupId: string, from: string, days: number) => this.call<{ lines: MealPreviewLine[] }>('GET', `${this.mealPath(groupId)}/shopping-preview?from=${from}&days=${days}`);
+  private pantryPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/pantry`;
+  pantry = (groupId: string) => this.call<{ items: PantryItem[] }>('GET', this.pantryPath(groupId));
+  addPantryItem = (groupId: string, body: { name: string; unit?: string; location?: string; category?: string }) => this.call<PantryItem>('POST', this.pantryPath(groupId), body);
+  adjustPantry = (groupId: string, id: string, body: { delta: number; reason: PantryReason; note?: string }) => this.call<PantryItem>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`, body);
+  pantryHistory = (groupId: string, id: string) => this.call<{ adjustments: PantryAdjustment[] }>('GET', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`);
+  retirePantryItem = (groupId: string, id: string) => this.call<void>('DELETE', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}`);
+  confirmPurchase = (groupId: string, lines: PurchaseLine[]) => this.call<{ items: PantryItem[] }>('POST', `${this.pantryPath(groupId)}/purchases`, { lines });
+  sendMealsToChecklist = (groupId: string, body: { taskId: string; from: string; days: number; onlyShort: boolean }) => this.call<{ added: number; skipped: number }>('POST', `${this.mealPath(groupId)}/send-to-checklist`, body);
   private recipePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/recipes`;
   recipes = (groupId: string) => this.call<{ recipes: Recipe[] }>('GET', this.recipePath(groupId));
   saveRecipe = (groupId: string, id: string | null, body: { title: string; servings: number; shared: boolean; ingredients: RecipeIngredient[]; steps: string[]; source?: string; notes?: string }) =>

@@ -2,7 +2,7 @@
   // The meal plan: a week of slots. A meal moves by pressing, holding and
   // dragging it to another day or slot, or with Alt and the arrow keys.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Meal, type MealPreviewLine, type Member, type Recipe } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Meal, type MealPreviewLine, type Member, type Recipe, type Task } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -18,6 +18,10 @@
   let list = $state<Meal[]>([]);
   let preview = $state<MealPreviewLine[]>([]);
   let recipes = $state<Recipe[]>([]);
+  let checklists = $state<Task[]>([]);
+  let sendTo = $state('');
+  let onlyShort = $state(true);
+  let sent = $state('');
   let error = $state('');
   let busy = $state('');
   const days = $derived(weekDays(start));
@@ -46,7 +50,16 @@
     void load();
     api.members(group.groupId).then((r) => (members = r.members)).catch(() => {});
     api.recipes(group.groupId).then((r) => (recipes = r.recipes)).catch(() => {});
+    api.tasks(group.groupId, 'checklists').then((r) => (checklists = r.tasks)).catch(() => {});
   });
+
+  async function send() {
+    sent = '';
+    await act('send', async () => {
+      const r = await api.sendMealsToChecklist(group.groupId, { taskId: sendTo, from: days[0], days: 7, onlyShort });
+      sent = r.added === 0 ? 'Everything was already on that checklist.' : `Added ${r.added} to the checklist${r.skipped ? `, ${r.skipped} were already there` : ''}.`;
+    });
+  }
   $effect(() => {
     void refresh;
     void days;
@@ -210,6 +223,19 @@
           <li>{l.toTaste ? `${l.name}, to taste` : [l.quantity !== undefined ? amount(l.quantity) : '', l.unit ?? '', l.name].filter(Boolean).join(' ')}<span class="quiet"> for {l.meals.join(', ')}</span></li>
         {/each}
       </ul>
+      {#if checklists.length > 0}
+        <div class="send">
+          <label class="f">Send to a checklist
+            <select bind:value={sendTo}>
+              <option value="">Choose a checklist</option>
+              {#each checklists as c (c.id)}<option value={c.id}>{c.title}</option>{/each}
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" bind:checked={onlyShort} /> Only what the pantry does not cover</label>
+          <Button variant="secondary" disabled={!sendTo || busy === 'send'} onclick={() => void send()}>Send the week to the checklist</Button>
+          {#if sent}<p class="quiet" role="status">{sent}</p>{/if}
+        </div>
+      {/if}
     {/if}
   </section>
 </Card>
@@ -273,6 +299,9 @@
   .chip { font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-text); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); touch-action: pan-y; user-select: none; cursor: grab; max-width: 100%; overflow-wrap: anywhere; }
   .chip.lifted { opacity: 0.7; cursor: grabbing; }
   .plain { margin: 0; padding-left: var(--s4); overflow-wrap: anywhere; }
+  .send { display: grid; gap: var(--s2); min-width: 0; }
+  .check input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
+  .check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   input, select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }

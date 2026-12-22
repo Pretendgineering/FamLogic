@@ -47,6 +47,8 @@ const screens = {
   'routine-setup': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Routines")', after: '.routines .run', then: 'button:has-text("New routine")', afterThen: 'dialog[open]' },
   timelines: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', click: 'button:has-text("Open Timelines")', after: '.timelines .card' },
   recipes: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', click: 'button:has-text("Open Pasta")', after: '.recipes .body' },
+  pantry: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', after: '.pantry .row' },
+  'pantry-item': { signedIn: true, hash: '#/groups', wait: 'text=Your groups', click: '.pantry .row', after: 'dialog[open]' },
   meals: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', after: '.meals .cell' },
   timers: { signedIn: true, hash: '#/groups', wait: 'text=Your groups', click: 'button:has-text("Open Timers")', after: '.timers .card' },
   'reward-add': { signedIn: true, hash: '#/tasks', wait: 'nav[aria-label=Main]', click: '[role=tab]:has-text("Chores")', after: '.chores .card', then: 'button:has-text("Stars")', afterThen: '.stars .balance', then2: 'button:has-text("Add a reward")', afterThen2: 'dialog[open]' },
@@ -99,6 +101,8 @@ async function open(name, theme, scheme, mode, width, extra = {}) {
     if (u === '/v1/groups/g1/timelines/now') return json(route, { minute: 450, zone: 'UTC', timelineId: 'tl1', name: 'School day', current: { start: 420, end: 480, label: 'Breakfast' } });
     if (u === '/v1/groups/g1/recipes') return json(route, { recipes: [{ id: 'rc1', ownerId: 'm1', audience: 'group', rev: 1, latestRev: 1, title: 'Pasta', servings: 2, canEdit: true, ingredients: [{ name: 'Pasta', quantity: 200, unit: 'g' }, { name: 'Salt', toTaste: true }], steps: ['Boil the water.', 'Cook the pasta.'] }] });
     if (u === '/v1/groups/g1/meals') return json(route, { meals: [{ id: 'ml1', day: new Date().toISOString().slice(0, 10), slot: 'Dinner', title: 'Pasta', servings: 4, recipeId: 'rc1', recipeRev: 1 }] });
+    if (u === '/v1/groups/g1/pantry') return json(route, { items: [{ id: 'pi1', name: 'Flour', unit: 'g', location: 'Cupboard', quantity: 500 }] });
+    if (u === '/v1/groups/g1/pantry/pi1/adjustments') return json(route, { adjustments: [{ id: 'pa1', itemId: 'pi1', delta: 500, reason: 'purchase', by: 'm1', at: '2026-12-20T10:00:00Z' }] });
     if (u === '/v1/groups/g1/meals/slots') return json(route, { slots: ['Breakfast', 'Lunch', 'Dinner'] });
     if (u === '/v1/groups/g1/meals/shopping-preview') return json(route, { lines: [{ name: 'Pasta', quantity: 400, unit: 'g', meals: ['Pasta'] }, { name: 'Salt', toTaste: true, meals: ['Pasta'] }] });
     if (u === '/v1/groups/g1/timers/presets') return json(route, { presets: [{ id: 'p1', name: 'Teeth', durationSecs: 120 }] });
