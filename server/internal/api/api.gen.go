@@ -874,6 +874,78 @@ func (e CreateCalendarRequestColor) Valid() bool {
 	}
 }
 
+// Defines values for CreateDietaryTagRequestKind.
+const (
+	CreateDietaryTagRequestKindAllergy     CreateDietaryTagRequestKind = "allergy"
+	CreateDietaryTagRequestKindCustom      CreateDietaryTagRequestKind = "custom"
+	CreateDietaryTagRequestKindDislike     CreateDietaryTagRequestKind = "dislike"
+	CreateDietaryTagRequestKindEthical     CreateDietaryTagRequestKind = "ethical"
+	CreateDietaryTagRequestKindIntolerance CreateDietaryTagRequestKind = "intolerance"
+	CreateDietaryTagRequestKindReligious   CreateDietaryTagRequestKind = "religious"
+)
+
+// Valid indicates whether the value is a known member of the CreateDietaryTagRequestKind enum.
+func (e CreateDietaryTagRequestKind) Valid() bool {
+	switch e {
+	case CreateDietaryTagRequestKindAllergy:
+		return true
+	case CreateDietaryTagRequestKindCustom:
+		return true
+	case CreateDietaryTagRequestKindDislike:
+		return true
+	case CreateDietaryTagRequestKindEthical:
+		return true
+	case CreateDietaryTagRequestKindIntolerance:
+		return true
+	case CreateDietaryTagRequestKindReligious:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateDietaryTagRequestLevel.
+const (
+	CreateDietaryTagRequestLevelOrdinary CreateDietaryTagRequestLevel = "ordinary"
+	CreateDietaryTagRequestLevelRequired CreateDietaryTagRequestLevel = "required"
+	CreateDietaryTagRequestLevelStrong   CreateDietaryTagRequestLevel = "strong"
+)
+
+// Valid indicates whether the value is a known member of the CreateDietaryTagRequestLevel enum.
+func (e CreateDietaryTagRequestLevel) Valid() bool {
+	switch e {
+	case CreateDietaryTagRequestLevelOrdinary:
+		return true
+	case CreateDietaryTagRequestLevelRequired:
+		return true
+	case CreateDietaryTagRequestLevelStrong:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateDietaryTagRequestSource.
+const (
+	CreateDietaryTagRequestSourcePlanner CreateDietaryTagRequestSource = "planner"
+	CreateDietaryTagRequestSourceRsvp    CreateDietaryTagRequestSource = "rsvp"
+	CreateDietaryTagRequestSourceSelf    CreateDietaryTagRequestSource = "self"
+)
+
+// Valid indicates whether the value is a known member of the CreateDietaryTagRequestSource enum.
+func (e CreateDietaryTagRequestSource) Valid() bool {
+	switch e {
+	case CreateDietaryTagRequestSourcePlanner:
+		return true
+	case CreateDietaryTagRequestSourceRsvp:
+		return true
+	case CreateDietaryTagRequestSourceSelf:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateMaintenanceAssetRequestKind.
 const (
 	CreateMaintenanceAssetRequestKindAppliance CreateMaintenanceAssetRequestKind = "appliance"
@@ -955,6 +1027,78 @@ func (e CreateTimerRequestKind) Valid() bool {
 	case CreateTimerRequestKindStopwatch:
 		return true
 	case CreateTimerRequestKindTimer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DietaryTagKind.
+const (
+	DietaryTagKindAllergy     DietaryTagKind = "allergy"
+	DietaryTagKindCustom      DietaryTagKind = "custom"
+	DietaryTagKindDislike     DietaryTagKind = "dislike"
+	DietaryTagKindEthical     DietaryTagKind = "ethical"
+	DietaryTagKindIntolerance DietaryTagKind = "intolerance"
+	DietaryTagKindReligious   DietaryTagKind = "religious"
+)
+
+// Valid indicates whether the value is a known member of the DietaryTagKind enum.
+func (e DietaryTagKind) Valid() bool {
+	switch e {
+	case DietaryTagKindAllergy:
+		return true
+	case DietaryTagKindCustom:
+		return true
+	case DietaryTagKindDislike:
+		return true
+	case DietaryTagKindEthical:
+		return true
+	case DietaryTagKindIntolerance:
+		return true
+	case DietaryTagKindReligious:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DietaryTagLevel.
+const (
+	DietaryTagLevelOrdinary DietaryTagLevel = "ordinary"
+	DietaryTagLevelRequired DietaryTagLevel = "required"
+	DietaryTagLevelStrong   DietaryTagLevel = "strong"
+)
+
+// Valid indicates whether the value is a known member of the DietaryTagLevel enum.
+func (e DietaryTagLevel) Valid() bool {
+	switch e {
+	case DietaryTagLevelOrdinary:
+		return true
+	case DietaryTagLevelRequired:
+		return true
+	case DietaryTagLevelStrong:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DietaryTagSource.
+const (
+	DietaryTagSourcePlanner DietaryTagSource = "planner"
+	DietaryTagSourceRsvp    DietaryTagSource = "rsvp"
+	DietaryTagSourceSelf    DietaryTagSource = "self"
+)
+
+// Valid indicates whether the value is a known member of the DietaryTagSource enum.
+func (e DietaryTagSource) Valid() bool {
+	switch e {
+	case DietaryTagSourcePlanner:
+		return true
+	case DietaryTagSourceRsvp:
+		return true
+	case DietaryTagSourceSelf:
 		return true
 	default:
 		return false
@@ -2494,6 +2638,27 @@ func (e TrackerRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for UpdateDietaryTagRequestLevel.
+const (
+	UpdateDietaryTagRequestLevelOrdinary UpdateDietaryTagRequestLevel = "ordinary"
+	UpdateDietaryTagRequestLevelRequired UpdateDietaryTagRequestLevel = "required"
+	UpdateDietaryTagRequestLevelStrong   UpdateDietaryTagRequestLevel = "strong"
+)
+
+// Valid indicates whether the value is a known member of the UpdateDietaryTagRequestLevel enum.
+func (e UpdateDietaryTagRequestLevel) Valid() bool {
+	switch e {
+	case UpdateDietaryTagRequestLevelOrdinary:
+		return true
+	case UpdateDietaryTagRequestLevelRequired:
+		return true
+	case UpdateDietaryTagRequestLevelStrong:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WakeStateState.
 const (
 	WakeStateStateNearly WakeStateState = "nearly"
@@ -3804,6 +3969,26 @@ type CreateCareCardRequest struct {
 	Template   *string        `json:"template,omitempty"`
 }
 
+// CreateDietaryTagRequest defines model for CreateDietaryTagRequest.
+type CreateDietaryTagRequest struct {
+	ChangeId string                         `json:"changeId"`
+	Kind     CreateDietaryTagRequestKind    `json:"kind"`
+	Label    string                         `json:"label"`
+	Level    CreateDietaryTagRequestLevel   `json:"level"`
+	Person   string                         `json:"person"`
+	Source   *CreateDietaryTagRequestSource `json:"source,omitempty"`
+	Until    *string                        `json:"until,omitempty"`
+}
+
+// CreateDietaryTagRequestKind defines model for CreateDietaryTagRequest.Kind.
+type CreateDietaryTagRequestKind string
+
+// CreateDietaryTagRequestLevel defines model for CreateDietaryTagRequest.Level.
+type CreateDietaryTagRequestLevel string
+
+// CreateDietaryTagRequestSource defines model for CreateDietaryTagRequest.Source.
+type CreateDietaryTagRequestSource string
+
 // CreateFeedCommentRequest defines model for CreateFeedCommentRequest.
 type CreateFeedCommentRequest struct {
 	ChangeId string `json:"changeId"`
@@ -3991,6 +4176,61 @@ type CreatedPreset struct {
 // DeclineRequest defines model for DeclineRequest.
 type DeclineRequest struct {
 	Reason string `json:"reason"`
+}
+
+// DietaryCheckRequest defines model for DietaryCheckRequest.
+type DietaryCheckRequest struct {
+	// Diners Profile ids of the people at the table.
+	Diners      []string `json:"diners"`
+	Ingredients []string `json:"ingredients"`
+}
+
+// DietaryCheckResult defines model for DietaryCheckResult.
+type DietaryCheckResult struct {
+	Conflicts []DietaryConflict `json:"conflicts"`
+	Diners    int               `json:"diners"`
+	Note      string            `json:"note"`
+	Unchecked []string          `json:"unchecked"`
+}
+
+// DietaryConflict defines model for DietaryConflict.
+type DietaryConflict struct {
+	Ingredient string `json:"ingredient"`
+	Kind       string `json:"kind"`
+	Label      string `json:"label"`
+	Level      string `json:"level"`
+	Person     string `json:"person"`
+	Tag        string `json:"tag"`
+}
+
+// DietaryTag defines model for DietaryTag.
+type DietaryTag struct {
+	Id    string          `json:"id"`
+	Kind  DietaryTagKind  `json:"kind"`
+	Label string          `json:"label"`
+	Level DietaryTagLevel `json:"level"`
+
+	// Person A profile id.
+	Person   string           `json:"person"`
+	Revision int              `json:"revision"`
+	Source   DietaryTagSource `json:"source"`
+
+	// Until A date for a temporary tag, else empty.
+	Until string `json:"until"`
+}
+
+// DietaryTagKind defines model for DietaryTag.Kind.
+type DietaryTagKind string
+
+// DietaryTagLevel defines model for DietaryTag.Level.
+type DietaryTagLevel string
+
+// DietaryTagSource defines model for DietaryTag.Source.
+type DietaryTagSource string
+
+// DietaryTagList defines model for DietaryTagList.
+type DietaryTagList struct {
+	Tags []DietaryTag `json:"tags"`
 }
 
 // Display defines model for Display.
@@ -6568,6 +6808,18 @@ type UnreadCounts struct {
 	Counts map[string]int `json:"counts"`
 }
 
+// UpdateDietaryTagRequest defines model for UpdateDietaryTagRequest.
+type UpdateDietaryTagRequest struct {
+	BaseRevision int                           `json:"baseRevision"`
+	ChangeId     string                        `json:"changeId"`
+	Label        *string                       `json:"label,omitempty"`
+	Level        *UpdateDietaryTagRequestLevel `json:"level,omitempty"`
+	Until        *string                       `json:"until,omitempty"`
+}
+
+// UpdateDietaryTagRequestLevel defines model for UpdateDietaryTagRequest.Level.
+type UpdateDietaryTagRequestLevel string
+
 // UpdateMeetingRequest defines model for UpdateMeetingRequest.
 type UpdateMeetingRequest struct {
 	BaseRevision int                 `json:"baseRevision"`
@@ -6734,6 +6986,11 @@ type ListChoreOccurrencesParamsTab string
 // ExportContactVcardParams defines parameters for ExportContactVcard.
 type ExportContactVcardParams struct {
 	Notes *bool `form:"notes,omitempty" json:"notes,omitempty"`
+}
+
+// ListDietaryTagsParams defines parameters for ListDietaryTags.
+type ListDietaryTagsParams struct {
+	Person *string `form:"person,omitempty" json:"person,omitempty"`
 }
 
 // PreviewDisplayProfileParams defines parameters for PreviewDisplayProfile.
@@ -6964,6 +7221,15 @@ type ApproveGroupDeletionJSONRequestBody = ConfirmRequest
 
 // CancelGroupDeletionJSONRequestBody defines body for CancelGroupDeletion for application/json ContentType.
 type CancelGroupDeletionJSONRequestBody = ConfirmRequest
+
+// CheckDietaryJSONRequestBody defines body for CheckDietary for application/json ContentType.
+type CheckDietaryJSONRequestBody = DietaryCheckRequest
+
+// CreateDietaryTagJSONRequestBody defines body for CreateDietaryTag for application/json ContentType.
+type CreateDietaryTagJSONRequestBody = CreateDietaryTagRequest
+
+// UpdateDietaryTagJSONRequestBody defines body for UpdateDietaryTag for application/json ContentType.
+type UpdateDietaryTagJSONRequestBody = UpdateDietaryTagRequest
 
 // CreateDisplayProfileJSONRequestBody defines body for CreateDisplayProfile for application/json ContentType.
 type CreateDisplayProfileJSONRequestBody = SaveDisplayProfileRequest

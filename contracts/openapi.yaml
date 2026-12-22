@@ -3055,6 +3055,223 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/dietary-tags:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listDietaryTags
+      summary: List dietary tags
+      description: "The tags I may see, optionally for one person. Expired temporary tags are left out."
+      tags: [dietary]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: person
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The tags.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DietaryTagList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or tag, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createDietaryTag
+      summary: Tag a person
+      description: "Someone who may edit shared tags can tag anyone; anyone else only their own card."
+      tags: [dietary]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDietaryTagRequest'
+      responses:
+        '201':
+          description: The tag.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DietaryTag'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or tag, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/dietary-tags/{tagId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tagId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateDietaryTag
+      summary: Change a tag
+      description: "Name, level or end date."
+      tags: [dietary]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateDietaryTagRequest'
+      responses:
+        '200':
+          description: The tag.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DietaryTag'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or tag, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteDietaryTag
+      summary: Remove a tag
+      tags: [dietary]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Moved to the recycle bin.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or tag, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/dietary-check:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: checkDietary
+      summary: Check ingredients against diners
+      description: "Matches the diners' tags against ingredient names. Never says a meal is safe: ingredients it cannot place come back as unchecked. Needs the right to view dietary tags."
+      tags: [dietary]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DietaryCheckRequest'
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DietaryCheckResult'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or tag, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets:
     parameters:
       - name: groupId
@@ -17116,6 +17333,94 @@ components:
           items:
             $ref: '#/components/schemas/MeetingPlanned'
         minutes: {type: string}
+    DietaryTag:
+      type: object
+      required: [id, revision, person, kind, label, level, until, source]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        person: {type: string, description: "A profile id."}
+        kind:
+          type: string
+          enum: [allergy, intolerance, religious, ethical, dislike, custom]
+        label: {type: string}
+        level:
+          type: string
+          enum: [required, strong, ordinary]
+        until: {type: string, description: "A date for a temporary tag, else empty."}
+        source:
+          type: string
+          enum: [self, planner, rsvp]
+    DietaryTagList:
+      type: object
+      required: [tags]
+      properties:
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/DietaryTag'
+    CreateDietaryTagRequest:
+      type: object
+      required: [person, kind, label, level, changeId]
+      properties:
+        person: {type: string}
+        kind:
+          type: string
+          enum: [allergy, intolerance, religious, ethical, dislike, custom]
+        label: {type: string}
+        level:
+          type: string
+          enum: [required, strong, ordinary]
+        until: {type: string}
+        source:
+          type: string
+          enum: [self, planner, rsvp]
+        changeId: {type: string}
+    UpdateDietaryTagRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision: {type: integer, minimum: 1}
+        label: {type: string}
+        level:
+          type: string
+          enum: [required, strong, ordinary]
+        until: {type: string}
+        changeId: {type: string}
+    DietaryCheckRequest:
+      type: object
+      required: [diners, ingredients]
+      properties:
+        diners:
+          type: array
+          items: {type: string}
+          description: Profile ids of the people at the table.
+        ingredients:
+          type: array
+          items: {type: string}
+    DietaryConflict:
+      type: object
+      required: [ingredient, person, tag, label, kind, level]
+      properties:
+        ingredient: {type: string}
+        person: {type: string}
+        tag: {type: string}
+        label: {type: string}
+        kind: {type: string}
+        level: {type: string}
+    DietaryCheckResult:
+      type: object
+      required: [conflicts, unchecked, diners, note]
+      properties:
+        conflicts:
+          type: array
+          items:
+            $ref: '#/components/schemas/DietaryConflict'
+        unchecked:
+          type: array
+          items: {type: string}
+        diners: {type: integer}
+        note: {type: string}
     MaintenanceRule:
       type: object
       required: [id, revision, asset, title, everyDays, meter, everyMeter, leadDays, leadMeter, enabled, assignees, effectiveFrom, effectiveUntil, replaces]

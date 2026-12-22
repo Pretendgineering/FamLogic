@@ -51,7 +51,10 @@ fun MaintenanceCard(model: MaintenanceModel) {
                 FamText(MaintenanceWords.assetLine(d.asset), style = FamTextStyle.Hint, color = c.muted)
                 FamText("Due", weight = FontWeight.SemiBold)
                 if (d.due.isEmpty()) FamText("Nothing planned yet.", style = FamTextStyle.Hint, color = c.muted)
-                for (x in d.due) FamText(MaintenanceWords.dueLine(x, d.asset.meters), weight = if (x.overdue) FontWeight.Bold else FontWeight.Normal)
+                for (x in d.due) {
+                    FamText(MaintenanceWords.dueLine(x, d.asset.meters), weight = if (x.overdue) FontWeight.Bold else FontWeight.Normal)
+                    if (x.rule.effectiveUntil.isEmpty()) FamButton("Change schedule", { model.startChange(x.rule) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Change schedule of ${x.rule.title}" })
+                }
                 if (s.features.isNotEmpty() || d.asset.kind == org.famlogic.core.api.models.MaintenanceAsset.Kind.home) {
                     FamText("What the home has", weight = FontWeight.SemiBold)
                     FamText("Ticking something plans its upkeep once. Unticking stops new reminders and keeps the history.", style = FamTextStyle.Hint, color = c.muted)
@@ -225,6 +228,14 @@ private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, 
             FamField("Name", form.title, { model.edit(form.copy(title = it.take(200))) })
             FamDateTimeField("Expires", form.expires, { model.edit(form.copy(expires = it)) }, dateOnly = true)
             Buttons(model, "Add", ok, busy)
+        }
+        is MaintenanceForm.Change -> {
+            FamText("Change ${form.rule.title}", style = FamTextStyle.Card)
+            FamText("The new schedule starts on the date you choose and counts from it. Reminders already made, and everything done so far, stay as they are.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            FamField("Every how many days", form.everyDays, { model.edit(form.copy(everyDays = it.filter(Char::isDigit).take(5))) }, keyboardType = KeyboardType.Number)
+            if (form.rule.meter.isNotEmpty()) FamField("Or every how much use", form.everyMeter, { model.edit(form.copy(everyMeter = it)) }, keyboardType = KeyboardType.Decimal)
+            FamDateTimeField("Starts on", form.effectiveFrom, { model.edit(form.copy(effectiveFrom = it)) }, dateOnly = true)
+            Buttons(model, "Change", ok, busy)
         }
         is MaintenanceForm.Renew -> {
             FamText("Renew ${form.renewal.title}", style = FamTextStyle.Card)

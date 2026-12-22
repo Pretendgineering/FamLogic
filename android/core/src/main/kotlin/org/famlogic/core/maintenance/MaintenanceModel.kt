@@ -76,18 +76,22 @@ object MaintenanceWords {
 
     fun money(cents: Long, currency: String): String = String.format(java.util.Locale.US, "%.2f %s", cents / 100.0, currency)
 
-    private fun number(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
+    fun number(v: Double): String = if (v == Math.floor(v)) v.toLong().toString() else v.toString()
 
     private fun unitOf(meters: List<MaintenanceMeter>, id: String) = meters.firstOrNull { it.id == id }?.unit?.value ?: ""
 
-    fun dueLine(d: MaintenanceDue, meters: List<MaintenanceMeter>): String {
+    fun dueLine(d: MaintenanceDue, meters: List<MaintenanceMeter>, today: String = java.time.LocalDate.now().toString()): String {
         val parts = mutableListOf<String>()
         d.dueOn?.let { parts += (if (d.overdue) "was due " else "due ") + it }
         d.remaining?.let {
             val u = unitOf(meters, d.rule.meter)
             parts += if (it < 0) "${number(-it)} $u over" else "${number(it)} $u left"
         }
-        return d.rule.title + ": " + parts.joinToString(", ")
+        // A schedule change from a date shows when it starts, and an old rule when it ends.
+        var line = d.rule.title + ": " + parts.joinToString(", ")
+        if (d.rule.effectiveFrom.isNotEmpty() && d.rule.effectiveFrom > today) line += " (starts ${d.rule.effectiveFrom})"
+        if (d.rule.effectiveUntil.isNotEmpty()) line += " (until ${d.rule.effectiveUntil})"
+        return line
     }
 
     fun historyLine(e: org.famlogic.core.api.models.MaintenanceEntry): String {
@@ -108,6 +112,8 @@ interface MaintenanceBackend {
     suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest)
     suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest)
     suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest)
+    /** Change a rule's schedule from a date: the old rule counts until the day before, a new one takes over on it. */
+    suspend fun changeRule(groupId: String, assetId: String, ruleId: String, request: org.famlogic.core.api.models.ChangeMaintenanceRuleRequest): Unit = error("no server")
     suspend fun renewals(groupId: String, assetId: String): List<MaintenanceRenewal> = emptyList()
     suspend fun addRenewal(groupId: String, assetId: String, request: AddMaintenanceRenewalRequest): Unit = error("no server")
     suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest): Unit = error("no server")
@@ -173,6 +179,7 @@ class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest) { guarded { api.logMaintenanceService(groupId, assetId, request) } }
     override suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest) { guarded { api.addMaintenanceReading(groupId, assetId, request) } }
     override suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest) { guarded { api.createMaintenanceRule(groupId, assetId, request) } }
+    override suspend fun changeRule(groupId: String, assetId: String, ruleId: String, request: org.famlogic.core.api.models.ChangeMaintenanceRuleRequest) { guarded { api.changeMaintenanceRule(groupId, assetId, ruleId, request) } }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -192,6 +199,8 @@ sealed interface MaintenanceForm {
     data class Rule(val title: String = "", val everyDays: String = "", val meterId: String = "", val everyMeter: String = "") : MaintenanceForm
     data class Renewal(val kind: AddMaintenanceRenewalRequest.Kind = AddMaintenanceRenewalRequest.Kind.registration, val title: String = "", val expires: String = "") : MaintenanceForm
     data class Renew(val renewal: MaintenanceRenewal, val expires: String = "") : MaintenanceForm
+    /** A rule's schedule changed from [effectiveFrom] on; blank boxes keep nothing, the rule needs days or use. */
+    data class Change(val rule: org.famlogic.core.api.models.MaintenanceRule, val everyDays: String, val everyMeter: String, val effectiveFrom: String) : MaintenanceForm
     data class Bin(val name: String = "", val start: String = "", val everyWeeks: Int = 1, val calendar: String = "", val reminderMinutes: Int = 360) : MaintenanceForm
     data class Fill(val quantity: String = "", val unit: LogFillUpRequest.Unit = LogFillUpRequest.Unit.l, val reading: String = "", val total: String = "", val full: Boolean = true) : MaintenanceForm
     data class Card(val revision: Int, val lines: List<VehicleCardField>) : MaintenanceForm
@@ -323,6 +332,9 @@ class MaintenanceModel(
     fun startReading() = _state.update { it.copy(form = MaintenanceForm.Reading(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
     fun startRule() = _state.update { it.copy(form = MaintenanceForm.Rule(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
     fun startRenewal() = _state.update { it.copy(form = MaintenanceForm.Renewal()) }
+    fun startChange(r: org.famlogic.core.api.models.MaintenanceRule, today: String = java.time.LocalDate.now().toString()) = _state.update {
+        it.copy(form = MaintenanceForm.Change(r, if (r.everyDays > 0) r.everyDays.toString() else "", if (r.everyMeter > 0) MaintenanceWords.number(r.everyMeter) else "", today))
+    }
     fun startRenew(r: MaintenanceRenewal) = _state.update { it.copy(form = MaintenanceForm.Renew(r)) }
     fun startCard() { val c = _state.value.card ?: return; if (_state.value.cardHeld) return; _state.update { it.copy(form = MaintenanceForm.Card(c.revision, c.fields)) } }
     fun cardLines(f: (List<VehicleCardField>) -> List<VehicleCardField>) = _state.update { s -> val form = s.form; if (form is MaintenanceForm.Card) s.copy(form = form.copy(lines = f(form.lines))) else s }
@@ -372,6 +384,7 @@ class MaintenanceModel(
         is MaintenanceForm.Reading -> f.value.trim().toDoubleOrNull() != null
         is MaintenanceForm.Renewal -> f.title.isNotBlank() && f.expires.isNotBlank()
         is MaintenanceForm.Renew -> f.expires.isNotBlank()
+        is MaintenanceForm.Change -> f.effectiveFrom.isNotBlank() && ((f.everyDays.trim().toIntOrNull() ?: 0) > 0 || (f.everyMeter.trim().toDoubleOrNull() ?: 0.0) > 0.0)
         is MaintenanceForm.Card -> true
         is MaintenanceForm.Bin -> f.name.isNotBlank() && f.start.isNotBlank() && f.calendar.isNotEmpty()
         is MaintenanceForm.Fill -> (f.quantity.trim().toDoubleOrNull() ?: 0.0) > 0.0
@@ -408,6 +421,10 @@ class MaintenanceModel(
                     is MaintenanceForm.Reading -> b.addReading(g, assetId ?: return@launch, AddMaintenanceReadingRequest(f.meterId, f.value.trim().toDouble(), newChangeId(), if (f.baseline) true else null))
                     is MaintenanceForm.Renewal -> b.addRenewal(g, assetId ?: return@launch, AddMaintenanceRenewalRequest(f.kind, f.title.trim(), f.expires.trim(), newChangeId()))
                     is MaintenanceForm.Renew -> b.renew(g, assetId ?: return@launch, f.renewal.id, RenewMaintenanceRenewalRequest(f.renewal.revision, f.expires.trim(), newChangeId()))
+                    is MaintenanceForm.Change -> b.changeRule(g, assetId ?: return@launch, f.rule.id, org.famlogic.core.api.models.ChangeMaintenanceRuleRequest(
+                        baseRevision = f.rule.revision, effectiveFrom = f.effectiveFrom.trim(), changeId = newChangeId(),
+                        everyDays = f.everyDays.trim().toIntOrNull()?.takeIf { it > 0 }, everyMeter = f.everyMeter.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
+                    ))
                     is MaintenanceForm.Bin -> b.addBinDay(g, assetId ?: return@launch, AddBinDayRequest(f.name.trim(), f.start.trim(), f.calendar, java.util.TimeZone.getDefault().id, newChangeId(), f.everyWeeks, f.reminderMinutes))
                     is MaintenanceForm.Fill -> {
                         val meter = _state.value.detail?.asset?.meters?.firstOrNull()
