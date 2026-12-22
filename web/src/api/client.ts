@@ -7,6 +7,8 @@ export type SetupRequest = components['schemas']['SetupRequest'];
 export type SetupResponse = components['schemas']['SetupResponse'];
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type LoginResponse = components['schemas']['LoginResponse'];
+export type RecoveryKitStatus = components['schemas']['RecoveryKitStatus'];
+export type Elevation = components['schemas']['Elevation'];
 export type Me = components['schemas']['Me'];
 export type GroupMembership = components['schemas']['GroupMembership'];
 export type GroupList = components['schemas']['GroupList'];
@@ -121,6 +123,10 @@ export class Api {
 
   setupStatus = () => this.call<SetupStatus>('GET', '/v1/setup');
   setup = (r: SetupRequest) => this.call<SetupResponse>('POST', '/v1/setup', r);
+  elevate = (password: string, groupId: string) => this.call<Elevation>('POST', '/v1/session/elevate', { password, groupId });
+  recoveryKitStatus = () => this.call<RecoveryKitStatus>('GET', '/v1/recovery-kit');
+  exportRecoveryKit = (passphrase: string) => this.call<{ file: string }>('POST', '/v1/recovery-kit', { passphrase });
+  confirmRecoveryKit = (file: string, passphrase: string) => this.call<RecoveryKitStatus>('POST', '/v1/recovery-kit/confirm', { file, passphrase });
   login = (r: LoginRequest) => this.call<LoginResponse>('POST', '/v1/session', r);
   me = () => this.call<Me>('GET', '/v1/me');
   groups = () => this.call<GroupList>('GET', '/v1/groups');

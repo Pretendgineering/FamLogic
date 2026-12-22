@@ -2176,6 +2176,12 @@ type CompleteChoreRequest struct {
 	Performers *[]string `json:"performers,omitempty"`
 }
 
+// ConfirmRecoveryKitRequest defines model for ConfirmRecoveryKitRequest.
+type ConfirmRecoveryKitRequest struct {
+	File       string `json:"file"`
+	Passphrase string `json:"passphrase"`
+}
+
 // ConfirmRequest defines model for ConfirmRequest.
 type ConfirmRequest struct {
 	Confirmed bool `json:"confirmed"`
@@ -2456,6 +2462,12 @@ type ElevationStatus struct {
 type Error struct {
 	// Error A plain-words reason.
 	Error string `json:"error"`
+}
+
+// ExportRecoveryKitRequest defines model for ExportRecoveryKitRequest.
+type ExportRecoveryKitRequest struct {
+	// Passphrase At least 12 characters. Nobody can recover it for you.
+	Passphrase string `json:"passphrase"`
 }
 
 // FairnessMeasure defines model for FairnessMeasure.
@@ -2970,6 +2982,18 @@ type RecordHabitRequest struct {
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
 	Codes []string `json:"codes"`
+}
+
+// RecoveryKitFile defines model for RecoveryKitFile.
+type RecoveryKitFile struct {
+	// File The exact text of the kit file.
+	File string `json:"file"`
+}
+
+// RecoveryKitStatus defines model for RecoveryKitStatus.
+type RecoveryKitStatus struct {
+	Saved   bool       `json:"saved"`
+	SavedAt *time.Time `json:"savedAt,omitempty"`
 }
 
 // RedeemPairingCodeRequest defines model for RedeemPairingCodeRequest.
@@ -3832,6 +3856,12 @@ type CreatePairingCodeJSONRequestBody = CreatePairingCodeRequest
 
 // PushSubscribeJSONRequestBody defines body for PushSubscribe for application/json ContentType.
 type PushSubscribeJSONRequestBody = PushSubscription
+
+// ExportRecoveryKitJSONRequestBody defines body for ExportRecoveryKit for application/json ContentType.
+type ExportRecoveryKitJSONRequestBody = ExportRecoveryKitRequest
+
+// ConfirmRecoveryKitJSONRequestBody defines body for ConfirmRecoveryKit for application/json ContentType.
+type ConfirmRecoveryKitJSONRequestBody = ConfirmRecoveryKitRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest

@@ -1811,6 +1811,105 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/recovery-kit:
+    get:
+      operationId: recoveryKitStatus
+      summary: Whether the recovery kit has been saved
+      description: Any signed-in person may ask. It says nothing about the keys.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The state.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryKitStatus'
+    post:
+      operationId: exportRecoveryKit
+      summary: Make the recovery kit file
+      description: >-
+        Needs Server Admin Mode. Returns the kit, sealed under the passphrase
+        (at least 12 characters). The kit holds the keys that open backups, so
+        it is shown only to the person who asked, never logged, and never
+        stored on the server.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRecoveryKitRequest'
+      responses:
+        '200':
+          description: The kit file text. Save it exactly as it is.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryKitFile'
+        '400':
+          description: The passphrase is too short.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/recovery-kit/confirm:
+    post:
+      operationId: confirmRecoveryKit
+      summary: Prove the saved kit is the right one
+      description: >-
+        Needs Server Admin Mode. The person gives back the saved file and its
+        passphrase; the server opens it and checks it holds this server's keys
+        before it records the kit as saved.
+      tags: [operations]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRecoveryKitRequest'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecoveryKitStatus'
+        '400':
+          description: The file or passphrase does not open, or it is not this server's kit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/session/elevate:
     post:
       operationId: elevateSession
@@ -8448,6 +8547,39 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/GrantRef'
+    RecoveryKitStatus:
+      type: object
+      required: [saved]
+      properties:
+        saved:
+          type: boolean
+        savedAt:
+          type: string
+          format: date-time
+    ExportRecoveryKitRequest:
+      type: object
+      required: [passphrase]
+      properties:
+        passphrase:
+          type: string
+          format: password
+          description: At least 12 characters. Nobody can recover it for you.
+    RecoveryKitFile:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          description: The exact text of the kit file.
+    ConfirmRecoveryKitRequest:
+      type: object
+      required: [file, passphrase]
+      properties:
+        file:
+          type: string
+        passphrase:
+          type: string
+          format: password
     ElevateRequest:
       type: object
       required: [password, groupId]

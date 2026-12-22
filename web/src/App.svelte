@@ -4,6 +4,7 @@
   import { clear, deviceName, load, save } from './lib/session';
   import { appName } from './app';
   import Setup from './screens/Setup.svelte';
+  import RecoveryKit from './screens/RecoveryKit.svelte';
   import Login from './screens/Login.svelte';
   import SignedIn from './screens/SignedIn.svelte';
   import Join from './screens/Join.svelte';
@@ -19,6 +20,7 @@
     | { kind: 'unreachable'; message: string }
     | { kind: 'setup-off' }
     | { kind: 'setup' }
+    | { kind: 'kit'; groupId: string }
     | { kind: 'login' }
     | { kind: 'signed-in'; me: Me };
 
@@ -58,6 +60,18 @@
   async function signedIn(r: { token: string; deviceId: string; accountId: string }) {
     save(localStorage, r);
     token = r.token;
+    view = { kind: 'signed-in', me: await api.me() };
+  }
+
+  // First-run setup ends with the recovery kit: the person is held here until
+  // the saved file has been checked (spec 05C, OPEN-07).
+  async function setUp(r: { token: string; deviceId: string; accountId: string; groupId: string }) {
+    save(localStorage, r);
+    token = r.token;
+    view = { kind: 'kit', groupId: r.groupId };
+  }
+
+  async function kitSaved() {
     view = { kind: 'signed-in', me: await api.me() };
   }
 
@@ -113,7 +127,9 @@
       <Button onclick={start}>Check again</Button>
     </Card>
   {:else if view.kind === 'setup'}
-    <Setup {api} {device} onDone={signedIn} />
+    <Setup {api} {device} onDone={setUp} />
+  {:else if view.kind === 'kit'}
+    <RecoveryKit {api} groupId={view.groupId} onDone={kitSaved} />
   {:else if view.kind === 'login'}
     <Login {api} {device} onDone={signedIn} />
   {:else}

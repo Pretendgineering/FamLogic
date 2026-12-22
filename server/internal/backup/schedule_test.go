@@ -59,3 +59,38 @@ func TestPruneLeavesOtherFilesAlone(t *testing.T) {
 		t.Fatal("an unrelated file was removed")
 	}
 }
+
+func TestTwoBackupsInTheSameSecondBothSurviveInOrder(t *testing.T) {
+	ctx := context.Background()
+	db, err := store.Open(filepath.Join(t.TempDir(), "x.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	key, _ := crypto.NewKey()
+	dir := t.TempDir()
+	now := time.Now().UTC()
+	var made []string
+	for i := 0; i < 3; i++ { // the very same instant, three times
+		p, err := CreateInDir(ctx, db, key, dir, now)
+		if err != nil {
+			t.Fatalf("backup %d: %v", i, err)
+		}
+		made = append(made, p)
+	}
+	files, _ := List(dir)
+	if len(files) != 3 {
+		t.Fatalf("%d files, want 3", len(files))
+	}
+	for i := range made {
+		if files[i] != made[i] {
+			t.Fatalf("name order is not creation order: %v vs %v", files, made)
+		}
+	}
+	if n, _ := Prune(dir, 1); n != 2 {
+		t.Fatalf("pruned %d", n)
+	}
+	if left, _ := List(dir); len(left) != 1 || left[0] != made[2] {
+		t.Fatalf("prune kept the wrong one: %v", left)
+	}
+}
