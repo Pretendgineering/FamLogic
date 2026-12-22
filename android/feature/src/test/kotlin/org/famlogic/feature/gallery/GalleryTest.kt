@@ -120,6 +120,11 @@ class GalleryTest {
         gallery("meals") { org.famlogic.feature.meals.MealsCard(m) }
     }
 
+    @Test fun board() {
+        val m = org.famlogic.core.board.BoardModel({ org.famlogic.feature.board.FakeBoard() }, scope).also { it.open("g1") }
+        gallery("board") { org.famlogic.feature.board.BoardScreen(m, {}) }
+    }
+
     @Test fun vault() {
         val b = org.famlogic.feature.vault.FakeVault(editor = "m-g1")
         val m = org.famlogic.core.vault.VaultModel({ b }, scope).also { it.open("g1", true) }

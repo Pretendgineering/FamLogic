@@ -32,6 +32,7 @@ interface ShellBackend {
     val timelines: org.famlogic.core.timelines.TimelinesBackend get() = org.famlogic.core.timelines.NoTimelinesBackend
     val wake: org.famlogic.core.wake.WakeBackend get() = org.famlogic.core.wake.NoWakeBackend
     val vault: org.famlogic.core.vault.VaultBackend get() = org.famlogic.core.vault.NoVaultBackend
+    val board: org.famlogic.core.board.BoardBackend get() = org.famlogic.core.board.NoBoardBackend
     val meals: org.famlogic.core.meals.MealsBackend get() = org.famlogic.core.meals.NoMealsBackend
     val feed: org.famlogic.core.feed.FeedBackend get() = org.famlogic.core.feed.NoFeedBackend
     val recipes: org.famlogic.core.recipes.RecipesBackend get() = org.famlogic.core.recipes.NoRecipesBackend
@@ -97,6 +98,7 @@ class ApiBackend(
     override val timelines = org.famlogic.core.timelines.ApiTimelinesBackend(baseUrl, client)
     override val wake = org.famlogic.core.wake.ApiWakeBackend(baseUrl, client)
     override val vault = org.famlogic.core.vault.ApiVaultBackend(baseUrl, client)
+    override val board = org.famlogic.core.board.ApiBoardBackend(baseUrl, client)
     override val meals = org.famlogic.core.meals.ApiMealsBackend(baseUrl, client)
     override val feed = org.famlogic.core.feed.ApiFeedBackend(baseUrl, client)
     override val recipes = org.famlogic.core.recipes.ApiRecipesBackend(baseUrl, client)

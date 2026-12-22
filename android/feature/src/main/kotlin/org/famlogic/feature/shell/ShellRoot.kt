@@ -187,6 +187,13 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     val feed by model.feed.state.collectAsState()
     // The Family Feed opens from its Home tile as its own screen; it is not a bottom-bar place.
     var feedOpen by rememberSaveable { mutableStateOf(false) }
+    val board by model.board.state.collectAsState()
+    var boardOpen by rememberSaveable { mutableStateOf(false) }
+    if (active != null && boardOpen) {
+        LaunchedEffect(active.groupId) { model.board.open(active.groupId) }
+        org.famlogic.feature.board.BoardScreen(model.board, onBack = { boardOpen = false })
+        return
+    }
     if (active != null && feedOpen) {
         LaunchedEffect(active.groupId) { model.feed.open(active.groupId) }
         org.famlogic.feature.feed.FeedScreen(model.feed, onBack = { feedOpen = false })
@@ -196,7 +203,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         LaunchedEffect(active.groupId) { model.feed.open(active.groupId) }
         // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
         LaunchedEffect(active.groupId, active.membershipId) { model.tasks.refreshMine(active.groupId, active.membershipId) }
-        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true })
+        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true })
     }
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
 }
