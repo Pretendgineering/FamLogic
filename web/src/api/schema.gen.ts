@@ -7287,6 +7287,8 @@ export interface components {
         Poll: {
             id: string;
             revision: number;
+            /** @description record, or the kind a module registered, such as meal. */
+            hostKind: string;
             hostId: string;
             owner: string;
             question: string;
@@ -7308,11 +7310,19 @@ export interface components {
             resultsVisible: boolean;
             /** @description Present only when results are visible to me. */
             voterCount?: number;
+            /** @description Whether I may vote or add an option now. */
+            canVote: boolean;
+            /** @description Whether I may close it now. */
+            canClose: boolean;
         };
         PollList: {
+            /** @description Whether I may make a poll at all. */
+            canMake: boolean;
             polls: components["schemas"]["Poll"][];
         };
         CreatePollRequest: {
+            /** @description Leave out for a record. Otherwise a kind a module registered, such as meal. */
+            hostKind?: string;
             hostId: string;
             question: string;
             options: string[];
@@ -16352,6 +16362,8 @@ export interface operations {
         parameters: {
             query: {
                 hostId: string;
+                /** @description Leave out for a record. Otherwise the kind a module registered, such as meal. */
+                hostKind?: string;
             };
             header?: never;
             path: {

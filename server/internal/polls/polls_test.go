@@ -65,7 +65,7 @@ func TestPollFollowsTheHostAudience(t *testing.T) {
 	if _, err := f.c.Vote(ctx, f.casey, p.ID, []string{p.Options[0].ID}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("someone off the audience voted: %v", err)
 	}
-	if list, _ := f.c.OnHost(ctx, f.casey, h.ID); len(list) != 0 {
+	if list, _ := f.c.OnHost(ctx, f.casey, "", h.ID); len(list) != 0 {
 		t.Fatal("the poll was listed for someone who cannot see it")
 	}
 	// Nobody can hang a poll off a host they cannot read.
@@ -263,5 +263,60 @@ func TestVotesGoWithAPermanentlyDeletedPoll(t *testing.T) {
 	f.db.QueryRow(`SELECT COUNT(*) FROM poll_votes WHERE poll_id = ?`, p.ID).Scan(&n)
 	if n != 0 {
 		t.Fatalf("%d votes left behind", n)
+	}
+}
+
+func TestWhatEachReaderMayDoIsSaid(t *testing.T) {
+	f, ctx := newFx(t)
+	h := f.host(t, ctx, f.jules, everyone(), "h1")
+	p := f.poll(t, ctx, h.ID, nil)
+	mk, _ := f.c.Get(ctx, f.jules, p.ID)
+	if !mk.CanVote || !mk.CanClose {
+		t.Fatalf("the maker: %+v", mk)
+	}
+	kid, _ := f.c.Get(ctx, f.casey, p.ID)
+	if !kid.CanVote || kid.CanClose {
+		t.Fatalf("a young child may vote but not close: %+v", kid)
+	}
+	if !f.c.CanMake(ctx, f.jules) || f.c.CanMake(ctx, f.casey) {
+		t.Fatal("who may make polls")
+	}
+	f.c.Close(ctx, f.jules, p.ID, "c")
+	done, _ := f.c.Get(ctx, f.jules, p.ID)
+	if done.CanVote || done.CanClose {
+		t.Fatalf("a closed poll offers controls: %+v", done)
+	}
+}
+
+type fakeMeal struct{ aud policy.Audience }
+
+func (m fakeMeal) Host(_ context.Context, a records.Actor, id string) (HostInfo, error) {
+	if id != "meal_1" {
+		return HostInfo{}, records.ErrNotFound
+	}
+	return HostInfo{Owner: "", Class: records.ClassShared, Audience: m.aud}, nil
+}
+
+func TestAHostThatIsNotARecord(t *testing.T) {
+	f, ctx := newFx(t)
+	f.c.Hosts = map[string]HostResolver{"meal": fakeMeal{aud: everyone()}}
+	p, err := f.c.Create(ctx, f.jules, Input{HostKind: "meal", HostID: "meal_1", Question: "Dinner?", Options: []string{"Soup", "Stew"}, ChangeID: "m1"})
+	if err != nil || p.HostKind != "meal" || p.HostID != "meal_1" {
+		t.Fatalf("%v %+v", err, p)
+	}
+	if _, err := f.c.Vote(ctx, f.casey, p.ID, []string{p.Options[0].ID}); err != nil {
+		t.Fatalf("a child could not vote on a meal poll: %v", err)
+	}
+	if l, _ := f.c.OnHost(ctx, f.robin, "meal", "meal_1"); len(l) != 1 {
+		t.Fatalf("meal poll not listed: %d", len(l))
+	}
+	if l, _ := f.c.OnHost(ctx, f.robin, "", "meal_1"); len(l) != 0 {
+		t.Fatal("a meal poll showed up as a record poll")
+	}
+	if _, err := f.c.Create(ctx, f.jules, Input{HostKind: "meal", HostID: "meal_9", Question: "q", Options: []string{"a", "b"}, ChangeID: "m2"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a meal that is not there: %v", err)
+	}
+	if _, err := f.c.Create(ctx, f.jules, Input{HostKind: "chat", HostID: "x", Question: "q", Options: []string{"a", "b"}, ChangeID: "m3"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("an unregistered kind: %v", err)
 	}
 }

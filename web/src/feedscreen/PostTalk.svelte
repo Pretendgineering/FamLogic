@@ -119,9 +119,9 @@
 <style>
   .talk { display: grid; gap: var(--s1); }
   .reactions { display: flex; flex-wrap: wrap; gap: var(--s1); align-items: center; }
-  .react { font: inherit; padding: 2px var(--s1); border: 1px solid var(--c-border); border-radius: var(--radius); background: none; color: inherit; cursor: pointer; }
+  .react { font: inherit; padding: 2px var(--s1); border: 1px solid var(--c-line); border-radius: var(--r-field); background: none; color: inherit; cursor: pointer; }
   .react.shown { cursor: default; }
-  .react[aria-pressed='true'] { border-color: var(--c-link); }
+  .react[aria-pressed='true'] { border-color: var(--c-accent); }
   .n { color: var(--c-muted); font-size: var(--font-hint); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
   li { border: 0; padding: 0; display: block; }
@@ -130,5 +130,5 @@
   input { flex: 1; font: inherit; padding: var(--s1); min-width: 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .err { color: var(--c-danger, #b00020); margin: 0; }
-  .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-link); text-decoration: underline; cursor: pointer; font: inherit; }
+  .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-accent); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>
