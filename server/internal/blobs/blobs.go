@@ -399,6 +399,23 @@ func (s *Service) Forget(ctx context.Context, a records.Actor, id string) error 
 	return s.destroy(ctx, id)
 }
 
+// ForgetAttached deletes one file attached to a record, for a module that
+// replaces or removes a single file (a new profile photo). It does nothing for
+// a file attached to another record or group.
+func (s *Service) ForgetAttached(ctx context.Context, groupID, recordID, id string) error {
+	b, _, err := s.load(ctx, id)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil
+		}
+		return err
+	}
+	if b.GroupID != groupID || b.RecordID != recordID || b.State != "attached" {
+		return nil
+	}
+	return s.destroy(ctx, id)
+}
+
 // ForgetRecord deletes every file attached to a record that has been removed for good.
 func (s *Service) ForgetRecord(ctx context.Context, groupID, recordID string) error {
 	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM blobs WHERE group_id = ? AND record_id = ? AND state = 'attached'`, groupID, recordID)

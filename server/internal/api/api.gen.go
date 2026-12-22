@@ -4795,9 +4795,15 @@ type Profile struct {
 	Member string `json:"member"`
 
 	// Memorial A pet remembered. History stays; care and reminders stop.
-	Memorial      bool   `json:"memorial"`
-	Mine          bool   `json:"mine"`
-	Name          string `json:"name"`
+	Memorial bool   `json:"memorial"`
+	Mine     bool   `json:"mine"`
+	Name     string `json:"name"`
+
+	// Photo The stored file id of the cropped square photo, or empty. Fetch it from the blobs endpoint; whoever reads the card reads it.
+	Photo string `json:"photo"`
+
+	// PhotoRevision Goes up with each new photo, so a client fetches it once and keeps it until this changes.
+	PhotoRevision int    `json:"photoRevision"`
 	PreferredName string `json:"preferredName"`
 	Pronouns      string `json:"pronouns"`
 	Revision      int    `json:"revision"`
@@ -5404,6 +5410,15 @@ type SetPrerequisitesRequest struct {
 // SetPresetRequest defines model for SetPresetRequest.
 type SetPresetRequest struct {
 	Preset string `json:"preset"`
+}
+
+// SetProfilePhotoRequest defines model for SetProfilePhotoRequest.
+type SetProfilePhotoRequest struct {
+	BaseRevision int `json:"baseRevision"`
+
+	// BlobId The uploaded file, or empty to take the photo off.
+	BlobId   string `json:"blobId"`
+	ChangeId string `json:"changeId"`
 }
 
 // SetSuspensionRequest defines model for SetSuspensionRequest.
@@ -6311,6 +6326,9 @@ type LinkProfileJSONRequestBody = LinkProfileRequest
 
 // SetProfileMemorialJSONRequestBody defines body for SetProfileMemorial for application/json ContentType.
 type SetProfileMemorialJSONRequestBody = ProfileMemorialRequest
+
+// SetProfilePhotoJSONRequestBody defines body for SetProfilePhoto for application/json ContentType.
+type SetProfilePhotoJSONRequestBody = SetProfilePhotoRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest

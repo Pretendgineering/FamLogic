@@ -21,6 +21,7 @@ type ProfileService interface {
 	Create(ctx context.Context, a records.Actor, in profiles.CreateInput) (profiles.Person, error)
 	Edit(ctx context.Context, a records.Actor, id string, base int, in profiles.EditInput, changeID string) (profiles.Person, error)
 	Link(ctx context.Context, a records.Actor, id string, base int, member, changeID string) (profiles.Person, error)
+	SetPhoto(ctx context.Context, a records.Actor, id string, base int, blobID, changeID string) (profiles.Person, error)
 	Delete(ctx context.Context, a records.Actor, id string) error
 	AddSection(ctx context.Context, a records.Actor, personID string, in profiles.SectionInput) (profiles.Section, error)
 	EditSection(ctx context.Context, a records.Actor, id string, base int, in profiles.SectionEdit, changeID string) (profiles.Section, error)
@@ -88,7 +89,7 @@ func apiCareView(v profiles.CareView) CareCardView {
 
 func apiProfile(p profiles.Person) Profile {
 	return Profile{Id: p.ID, Revision: p.Revision, Name: p.Name, PreferredName: p.PreferredName, Pronouns: p.Pronouns, Birthday: p.Birthday,
-		Emoji: p.Emoji, Color: p.Color, Member: p.Member, Species: p.Species, Memorial: p.Memorial, Mine: p.Mine, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+		Emoji: p.Emoji, Color: p.Color, Member: p.Member, Species: p.Species, Memorial: p.Memorial, Photo: p.Photo, PhotoRevision: p.PhotoRev, Mine: p.Mine, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
 }
 
 func apiProfileSection(s profiles.Section) ProfileSection {
@@ -250,6 +251,22 @@ func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/profiles/{profileId}/photo", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SetProfilePhotoRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		pr, err := ps.SetPhoto(r.Context(), a, r.PathValue("profileId"), in.BaseRevision, in.BlobId, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiProfile(pr))
 	}))
 	mux.HandleFunc("PUT /v1/groups/{groupId}/profiles/{profileId}/link", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)
