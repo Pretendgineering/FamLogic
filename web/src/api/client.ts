@@ -88,6 +88,13 @@ export type PurchaseLine = components['schemas']['PurchaseLine'];
 export type Recipe = components['schemas']['Recipe'];
 export type RecipeIngredient = components['schemas']['RecipeIngredient'];
 export type TimerPreset = components['schemas']['TimerPreset'];
+export type DisplayProfile = components['schemas']['DisplayProfile'];
+export type DisplayPage = components['schemas']['DisplayPage'];
+export type DisplayRule = components['schemas']['DisplayRule'];
+export type DisplayPreview = components['schemas']['DisplayPreview'];
+export type SaveDisplayProfileRequest = components['schemas']['SaveDisplayProfileRequest'];
+export type SharedScreen = components['schemas']['Display'];
+export type SaveSharedScreenRequest = components['schemas']['SaveDisplayRequest'];
 export type Timeline = components['schemas']['Timeline'];
 export type TimelineBlock = components['schemas']['TimelineBlock'];
 export type TimelineNow = components['schemas']['TimelineNow'];
@@ -504,6 +511,19 @@ export class Api {
   lapTimer = (groupId: string, id: string) => this.call<Timer>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/laps`);
   saveTimerResult = (groupId: string, id: string, note = '') => this.call<TimerResult>('POST', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/results`, { note });
   shareTimer = (groupId: string, id: string, memberId: string, level: 'view' | 'manage' | 'none') => this.call<void>('PUT', `${this.timerPath(groupId)}/${encodeURIComponent(id)}/shares/${encodeURIComponent(memberId)}`, { level });
+  private displayPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}`;
+  displayProfiles = (groupId: string) => this.call<{ profiles: DisplayProfile[] }>('GET', `${this.displayPath(groupId)}/display-profiles`);
+  saveDisplayProfile = (groupId: string, id: string | null, body: SaveDisplayProfileRequest) =>
+    id ? this.call<DisplayProfile>('PUT', `${this.displayPath(groupId)}/display-profiles/${encodeURIComponent(id)}`, body) : this.call<DisplayProfile>('POST', `${this.displayPath(groupId)}/display-profiles`, body);
+  duplicateDisplayProfile = (groupId: string, id: string, name: string) =>
+    this.call<DisplayProfile>('POST', `${this.displayPath(groupId)}/display-profiles/${encodeURIComponent(id)}/duplicate`, { name });
+  retireDisplayProfile = (groupId: string, id: string) => this.call<void>('DELETE', `${this.displayPath(groupId)}/display-profiles/${encodeURIComponent(id)}`);
+  previewDisplayProfile = (groupId: string, id: string, displayId?: string) =>
+    this.call<DisplayPreview>('GET', `${this.displayPath(groupId)}/display-profiles/${encodeURIComponent(id)}/preview${displayId ? `?displayId=${encodeURIComponent(displayId)}` : ''}`);
+  sharedScreens = (groupId: string) => this.call<{ displays: SharedScreen[] }>('GET', `${this.displayPath(groupId)}/displays`);
+  saveSharedScreen = (groupId: string, id: string | null, body: SaveSharedScreenRequest) =>
+    id ? this.call<SharedScreen>('PUT', `${this.displayPath(groupId)}/displays/${encodeURIComponent(id)}`, body) : this.call<SharedScreen>('POST', `${this.displayPath(groupId)}/displays`, body);
+  retireSharedScreen = (groupId: string, id: string) => this.call<void>('DELETE', `${this.displayPath(groupId)}/displays/${encodeURIComponent(id)}`);
   private timelinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timelines`;
   timelines = (groupId: string) => this.call<{ timelines: Timeline[] }>('GET', this.timelinePath(groupId));
   saveTimeline = (groupId: string, id: string | null, body: { name: string; zone: string; shared: boolean; applyNow: boolean; blocks: TimelineBlock[] }) =>
