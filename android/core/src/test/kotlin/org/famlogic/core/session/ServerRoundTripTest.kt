@@ -382,6 +382,7 @@ class ServerRoundTripTest {
         calendarConnectionsRoundTrip(b, gid)
         feedRoundTrip(b, gid, mine)
         mealsRoundTrip(b, gid, mine)
+        renewalsAndDocumentsRoundTrip(b, gid)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
@@ -494,5 +495,18 @@ class ServerRoundTripTest {
         assertTrue(m.shopping(gid, monday, 7).isEmpty())
         m.remove(gid, soup.id)
         assertTrue(m.meals(gid, monday, 7).isEmpty())
+    }
+
+    private suspend fun renewalsAndDocumentsRoundTrip(b: ApiBackend, gid: String) {
+        val mt = b.maintenance
+        val car = mt.addAsset(gid, org.famlogic.core.api.models.CreateMaintenanceAssetRequest.Kind.vehicle, "Cedar family car", "Driveway", null)
+        assertTrue(mt.renewals(gid, car.id).isEmpty())
+        mt.addRenewal(gid, car.id, org.famlogic.core.api.models.AddMaintenanceRenewalRequest(org.famlogic.core.api.models.AddMaintenanceRenewalRequest.Kind.insurance, "Car insurance", "2027-03-01", "rn-cid-1"))
+        val r = mt.renewals(gid, car.id).single()
+        mt.renew(gid, car.id, r.id, org.famlogic.core.api.models.RenewMaintenanceRenewalRequest(r.revision, "2028-03-01", "rn-cid-2"))
+        assertEquals("2028-03-01", mt.renewals(gid, car.id).single().expires)
+        mt.addDocument(gid, car.id, org.famlogic.core.api.models.AddMaintenanceDocumentRequest("Owner manual", "doc-cid-1", org.famlogic.core.api.models.AddMaintenanceDocumentRequest.Category.manual, url = "https://example.test/manual"))
+        assertEquals(listOf("Owner manual"), mt.documents(gid, car.id, "").map { it.title })
+        assertTrue(mt.documents(gid, car.id, "zzzz").isEmpty())
     }
 }
