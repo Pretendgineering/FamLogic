@@ -1,0 +1,1 @@
+| 2026-12-22 | Proposed: a meeting gives stars only through the rewards right to give stars, 1 to 10 each, once per member per meeting, after it has started; the next meeting is judged by the UTC date | `docs/FamLogic-Rebuild.md` Family Meetings, S26 task 4 |

@@ -26,6 +26,9 @@
   let standingText = $state('');
   let chairChore = $state('');
   let choreChoices = $state<{ id: string; title: string }[]>([]);
+  let starWho = $state('');
+  let starAmount = $state(1);
+  let starWhy = $state('');
   let title = $state('');
   let when = $state('');
   let topics = $state('');
@@ -84,6 +87,12 @@
       settings = await api.saveMeetingSettings(group.groupId, { baseRevision: settings.revision, chairChore, standing, changeId: newChangeId() });
       dialog = null;
     }, 'Could not save the meeting setup.');
+  const giveStars = () =>
+    run(async () => {
+      current = await api.awardMeetingStars(group.groupId, current!.id, { member: starWho, amount: starAmount, reason: starWhy.trim(), changeId: newChangeId() });
+      starWho = '';
+      starWhy = '';
+    }, 'Could not give the stars.');
   const setChair = (id: string) =>
     run(async () => { current = await api.updateMeeting(group.groupId, current!.id, { baseRevision: current!.revision, chair: id, changeId: newChangeId() }); }, 'Could not change the chair.');
 
@@ -215,6 +224,26 @@
         <Button variant="secondary" disabled={step === 0} onclick={() => go(step - 1)}>Previous topic</Button>
         <Button variant="secondary" disabled={step >= current.items.length - 1} onclick={() => go(step + 1)}>Next topic</Button>
       </div>
+    {/if}
+    {#if current.state !== 'planned' && ((current.stars?.length ?? 0) > 0 || canRun)}
+      <h4>Stars</h4>
+      {#if (current.stars?.length ?? 0) > 0}
+        <ul>
+          {#each current.stars ?? [] as g (g.member)}<li>{nameOf(g.member)}: {g.amount} {g.amount === 1 ? 'star' : 'stars'} for {g.reason}</li>{/each}
+        </ul>
+      {/if}
+      {#if canRun}
+        <p class="hint">Stars are given on purpose, one award for each person. Voting or taking a job never gives stars.</p>
+        <label class="f" for="mt-star-who">Who</label>
+        <select id="mt-star-who" bind:value={starWho}>
+          <option value="">Choose someone</option>
+          {#each members.filter((m) => !(current?.stars ?? []).some((g) => g.member === m.membershipId)) as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}
+        </select>
+        <label class="f" for="mt-star-n">Stars</label>
+        <select id="mt-star-n" bind:value={starAmount}>{#each [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as n}<option value={n}>{n}</option>{/each}</select>
+        <Field label="What for" bind:value={starWhy} />
+        <Button variant="secondary" disabled={busy || !starWho || !starWhy.trim()} onclick={giveStars}>Give stars</Button>
+      {/if}
     {/if}
     <h4>Votes</h4>
     {#key current.id}<Polls {api} {group} hostId={current.id} {members} />{/key}

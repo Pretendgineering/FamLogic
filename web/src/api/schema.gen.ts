@@ -1253,6 +1253,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meetings/{meetingId}/stars": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a member stars for something done in the meeting
+         * @description Needs the right to run the meeting and the rewards right to give stars; a vote or a volunteered job never gives stars by itself. One award per member per meeting; repeating a change id changes nothing.
+         */
+        post: operations["awardMeetingStars"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/meetings/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The meeting a Home tile points at
+         * @description One under way, else the soonest planned meeting dated today or later (UTC date), else a planned meeting with no date. Only meetings the person may see. The meeting is absent when there is none.
+         */
+        get: operations["getNextMeeting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meetings/settings": {
         parameters: {
             query?: never;
@@ -7451,6 +7496,8 @@ export interface components {
             organizer: string;
             /** @description Membership id of whoever chairs; runs the meeting with the organizer. */
             chair: string;
+            /** @description Stars given in this meeting, one per member at most. */
+            stars?: components["schemas"]["MeetingStarAward"][];
             items: components["schemas"]["MeetingItem"][];
             minutes: string;
             endedAt: string;
@@ -7487,6 +7534,21 @@ export interface components {
             chair?: string;
             items?: components["schemas"]["MeetingItemInput"][];
             changeId: string;
+        };
+        MeetingStarAward: {
+            /** @description Membership id. */
+            member: string;
+            amount: number;
+            reason: string;
+        };
+        AwardMeetingStarsRequest: {
+            member: string;
+            amount: number;
+            reason: string;
+            changeId: string;
+        };
+        NextMeeting: {
+            meeting?: components["schemas"]["Meeting"];
         };
         MeetingStanding: {
             id?: string;
@@ -13715,6 +13777,118 @@ export interface operations {
             };
             /** @description No such group or meeting, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    awardMeetingStars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                meetingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AwardMeetingStarsRequest"];
+            };
+        };
+        responses: {
+            /** @description The meeting with its awards. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such meeting. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not started yet, or the member already has stars from this meeting. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getNextMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The next meeting, if any. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextMeeting"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or the tool is switched off. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

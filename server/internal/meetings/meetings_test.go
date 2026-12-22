@@ -228,3 +228,64 @@ func mustGet(t *testing.T, f *fx, ctx context.Context, a records.Actor, id strin
 	}
 	return m
 }
+
+type fakeStars struct {
+	posted map[string]int
+	deny   bool
+}
+
+func (f *fakeStars) Award(_ context.Context, _ records.Actor, member string, amount int, _, changeID string) (string, error) {
+	if f.deny {
+		return "", ErrNotAllowed // the rewards area's own "give stars" right
+	}
+	f.posted[changeID] = amount
+	return "e_" + changeID, nil
+}
+
+// QA-MEETING: stars need the meeting run by someone who may also give stars, start only
+// once the meeting has started, and go to a member once.
+func TestStarsAndTheNextMeeting(t *testing.T) {
+	f, ctx := newFx(t)
+	fs := &fakeStars{posted: map[string]int{}}
+	f.t.Stars = fs
+	// Made latest date first, so planning one does not carry another over.
+	later, _ := f.t.Create(ctx, f.robin, Input{Title: "Later", Scheduled: "2027-01-10", ChangeID: "n2"})
+	soon, _ := f.t.Create(ctx, f.robin, Input{Title: "Soon", Scheduled: "2026-12-25", ChangeID: "n1"})
+	undated, _ := f.t.Create(ctx, f.robin, Input{Title: "Someday", ChangeID: "n3"})
+	_, _ = later, undated
+	if n, err := f.t.Next(ctx, f.robin, "2026-12-22"); err != nil || n == nil || n.ID != soon.ID {
+		t.Fatalf("next = %+v %v", n, err)
+	}
+	if n, _ := f.t.Next(ctx, f.robin, "2026-12-30"); n == nil || n.Title != "Later" {
+		t.Fatalf("after the soon one: %+v", n)
+	}
+	if _, err := f.t.AwardStars(ctx, f.robin, soon.ID, f.moMem, 2, "Ran the chores talk", "a1"); !errors.Is(err, ErrState) {
+		t.Fatalf("stars before the start: %v", err)
+	}
+	if _, err := f.t.Start(ctx, f.robin, soon.ID, "st"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.t.Next(ctx, f.robin, "2026-12-30"); n == nil || n.ID != soon.ID {
+		t.Fatalf("a meeting under way comes first: %+v", n)
+	}
+	if _, err := f.t.AwardStars(ctx, f.mo, soon.ID, f.moMem, 2, "Me", "a0"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a teenager who cannot run it: %v", err)
+	}
+	if _, err := f.t.AwardStars(ctx, f.robin, soon.ID, f.moMem, 11, "Too many", "a2"); !errors.Is(err, ErrBad) {
+		t.Fatalf("too many stars: %v", err)
+	}
+	m, err := f.t.AwardStars(ctx, f.robin, soon.ID, f.moMem, 2, "Ran the chores talk", "a1")
+	if err != nil || len(m.Stars) != 1 || m.Stars[0].Amount != 2 || fs.posted["meeting:"+soon.ID+":a1"] != 2 {
+		t.Fatalf("award: %+v %v %v", m, err, fs.posted)
+	}
+	if m2, err := f.t.AwardStars(ctx, f.robin, soon.ID, f.moMem, 2, "Ran the chores talk", "a1"); err != nil || len(m2.Stars) != 1 || len(fs.posted) != 1 {
+		t.Fatalf("the same request again: %+v %v %v", m2, err, fs.posted)
+	}
+	if _, err := f.t.AwardStars(ctx, f.robin, soon.ID, f.moMem, 3, "Again", "a3"); !errors.Is(err, ErrState) || len(fs.posted) != 1 {
+		t.Fatalf("a second award to the same member: %v %v", err, fs.posted)
+	}
+	fs.deny = true
+	if _, err := f.t.AwardStars(ctx, f.robin, soon.ID, f.robinMem, 1, "No right", "a4"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("without the right to give stars: %v", err)
+	}
+}
