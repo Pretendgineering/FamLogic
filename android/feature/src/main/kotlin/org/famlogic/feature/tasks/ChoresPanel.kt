@@ -46,17 +46,24 @@ import org.famlogic.core.ui.FamTextStyle
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ChoresPanel(model: ChoresModel, rewards: org.famlogic.core.chores.RewardsModel? = null) {
+fun ChoresPanel(model: ChoresModel, rewards: org.famlogic.core.chores.RewardsModel? = null, fairness: org.famlogic.core.chores.FairnessModel? = null) {
     val s by model.state.collectAsState()
     var stars by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    var fair by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val canFair = fairness?.state?.collectAsState()?.value?.canSee == true
     val c = Fam.colors
     val me = model.me
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (v in ChoreView.entries) {
-                FamButton(v.label, { stars = false; model.view(v) }, kind = if (s.view == v && !stars) ButtonKind.Primary else ButtonKind.Secondary)
+                FamButton(v.label, { stars = false; fair = false; model.view(v) }, kind = if (s.view == v && !stars && !fair) ButtonKind.Primary else ButtonKind.Secondary)
             }
-            if (rewards != null) FamButton("Stars", { stars = true }, kind = if (stars) ButtonKind.Primary else ButtonKind.Secondary)
+            if (rewards != null) FamButton("Stars", { stars = true; fair = false }, kind = if (stars) ButtonKind.Primary else ButtonKind.Secondary)
+            if (canFair) FamButton("Fairness", { fair = true; stars = false }, kind = if (fair) ButtonKind.Primary else ButtonKind.Secondary)
+        }
+        if (fair && fairness != null) {
+            FairnessPanel(fairness)
+            return@Column
         }
         if (stars && rewards != null) {
             StarsPanel(rewards)

@@ -43,6 +43,11 @@ interface ChoresBackend {
     suspend fun declineCredit(groupId: String, occurrenceId: String, reason: String): ChoreOccurrence
     suspend fun rejectTrade(groupId: String, tradeId: String, reason: String): ChoreTrade
     suspend fun makeChore(groupId: String, spec: NewChoreSpec)
+    /** The week starting [week] (a Monday, YYYY-MM-DD) counted by [measure]; an empty measure is the group's own choice. */
+    suspend fun fairness(groupId: String, week: String, measure: String): org.famlogic.core.api.models.ChoreFairness
+    suspend fun setMeasure(groupId: String, measure: String)
+    /** Only people who hand out chores see fairness. */
+    suspend fun canSeeFairness(groupId: String, membershipId: String): Boolean
 }
 
 /** Used when no backend is connected. */
@@ -62,6 +67,9 @@ object NoChoresBackend : ChoresBackend {
     override suspend fun declineCredit(groupId: String, occurrenceId: String, reason: String) = none()
     override suspend fun rejectTrade(groupId: String, tradeId: String, reason: String) = none()
     override suspend fun makeChore(groupId: String, spec: NewChoreSpec) = none()
+    override suspend fun fairness(groupId: String, week: String, measure: String) = none()
+    override suspend fun setMeasure(groupId: String, measure: String) = none()
+    override suspend fun canSeeFairness(groupId: String, membershipId: String) = false
 }
 
 class ApiChoresBackend(private val baseUrl: String, private val client: Call.Factory = ApiClient.defaultClient) : ChoresBackend {
@@ -92,6 +100,18 @@ class ApiChoresBackend(private val baseUrl: String, private val client: Call.Fac
     override suspend fun approveCredit(groupId: String, occurrenceId: String) = guarded { api.approveChoreCredit(groupId, occurrenceId) }
     override suspend fun declineCredit(groupId: String, occurrenceId: String, reason: String) = guarded { api.declineChoreCredit(groupId, occurrenceId, DeclineRequest(reason)) }
     override suspend fun rejectTrade(groupId: String, tradeId: String, reason: String) = guarded { api.rejectChoreTrade(groupId, tradeId, ReasonRequest(reason)) }
+
+    override suspend fun fairness(groupId: String, week: String, measure: String) = guarded {
+        api.getChoreFairness(groupId, week, ChoresApi.MeasureGetChoreFairness.entries.firstOrNull { it.value == measure })
+    }
+    override suspend fun setMeasure(groupId: String, measure: String) {
+        guarded {
+            api.setChoreFairnessMeasure(groupId, org.famlogic.core.api.models.FairnessMeasure(org.famlogic.core.api.models.FairnessMeasure.Measure.entries.first { it.value == measure }))
+        }
+    }
+    override suspend fun canSeeFairness(groupId: String, membershipId: String) = runCatching {
+        org.famlogic.core.api.apis.PolicyApi(baseUrl, client).effectivePermissions(groupId, membershipId).propertyEntries.any { it.area == "tasks" && it.action == "assign" && it.allowed }
+    }.getOrDefault(false)
 
     override suspend fun makeChore(groupId: String, spec: NewChoreSpec) {
         guarded {

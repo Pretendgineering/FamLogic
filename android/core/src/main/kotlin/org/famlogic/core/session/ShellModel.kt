@@ -87,6 +87,7 @@ class ShellModel(
     val chores = org.famlogic.core.chores.ChoresModel({ backend?.chores }, scope, onSignedOut = { signedOutElsewhere() })
     val routines = org.famlogic.core.routines.RoutinesModel({ backend?.routines }, scope, onSignedOut = { signedOutElsewhere() })
     val profiles = org.famlogic.core.profiles.ProfilesModel({ backend?.profiles }, scope, onSignedOut = { signedOutElsewhere() })
+    val fairness = org.famlogic.core.chores.FairnessModel({ backend?.chores }, { chores.state.value.names }, scope, onSignedOut = { signedOutElsewhere() })
     val rewards = org.famlogic.core.chores.RewardsModel({ backend?.rewards }, { chores.state.value.names }, scope, onSignedOut = { signedOutElsewhere() })
     val people = org.famlogic.core.people.PeopleModel({ backend?.people }, scope, { state.value.serverUrl }, onSignedOut = { signedOutElsewhere() })
     val calendar = CalendarModel(
@@ -130,7 +131,7 @@ class ShellModel(
             settings.activeGroupId = null
             backend = null
             home.reset()
-            tasks.clear(); chores.clear(); rewards.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, screen = Screen.NeedsServer) }
         }
     }
@@ -194,7 +195,7 @@ class ShellModel(
             settings.serverUrl = server
             settings.activeGroupId = null
             backend = backendFor(server)
-            home.reset(); tasks.clear(); chores.clear(); rewards.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
+            home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = server, screen = Screen.SignIn) }
         }
         if (backend == null) {
@@ -241,7 +242,7 @@ class ShellModel(
 
     private fun joined(j: Joined) {
         settings.activeGroupId = j.membership.groupId
-        home.reset(); tasks.clear(); chores.clear(); rewards.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
+        home.reset(); tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
         val waiting = j.membership.suspended
         signedIn(j.me)
         _state.update {
@@ -257,7 +258,7 @@ class ShellModel(
         scope.launch {
             b.signOut()
             home.reset()
-            tasks.clear(); chores.clear(); rewards.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn) }
         }
     }
@@ -353,7 +354,7 @@ class ShellModel(
 
     private fun signedOutElsewhere() {
         home.reset()
-        tasks.clear(); chores.clear(); rewards.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
+        tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); calendar.clear(); people.clear()
         _state.update {
         ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn, error = "You were signed out. Sign in again.")
         }
