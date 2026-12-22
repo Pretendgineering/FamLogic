@@ -202,6 +202,14 @@ jobs:
           docker run --rm -v famlogic_ci_data:/data busybox sh -c '! find /data -name "master.key" | grep .'
           docker stop famlogic_ci
 
+  install-guide:
+    name: install guide steps run in Docker (backup, kit, restore)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Local compose project with synthetic data; nothing is pushed anywhere.
+      - run: tools/ops/compose-drill.sh
+
   fixtures:
     name: fixtures and real-data guard
     runs-on: ubuntu-latest

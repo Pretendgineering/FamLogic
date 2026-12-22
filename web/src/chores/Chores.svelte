@@ -12,12 +12,15 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import ChoreSetup from './ChoreSetup.svelte';
   import Rewards from './Rewards.svelte';
+  import Fairness from './Fairness.svelte';
+  import { allowed } from './stars';
   import { canClaim, canOffer, canRelease, earned, tradeLine, tradeStatus, waitingNote, whoFor } from './labels';
   import { showTime } from '../tasks/kinds';
 
   let { api, group, members, refresh, onchanged }: { api: Api; group: GroupMembership; members: Member[]; refresh: number; onchanged?: () => void } = $props();
 
-  let view = $state<'open' | 'done' | 'stars'>('open');
+  let view = $state<'open' | 'done' | 'stars' | 'fair'>('open');
+  let canSee = $state(false);
   let list = $state<ChoreOccurrence[]>([]);
   let trades = $state<ChoreTrade[]>([]);
   let pending = $state<PendingChoreCredit[]>([]);
@@ -36,6 +39,10 @@
   const others = $derived(members.filter((m) => m.membershipId !== me && !m.suspended));
   const liveTrades = $derived(trades.filter((t) => t.status === 'offered' || t.status === 'accepted'));
   const title = (id: string) => list.find((o) => o.id === id)?.title ?? 'a chore';
+
+  onMount(() => {
+    api.permissions(group.groupId, group.membershipId).then((p) => (canSee = allowed(p.entries, 'tasks', 'assign'))).catch(() => {});
+  });
 
   async function load() {
     try {
@@ -111,11 +118,14 @@
       <button type="button" aria-pressed={view === 'open'} onclick={() => switchView('open')}>To do</button>
       <button type="button" aria-pressed={view === 'done'} onclick={() => switchView('done')}>Done</button>
       <button type="button" aria-pressed={view === 'stars'} onclick={() => (view = 'stars')}>Stars</button>
+      {#if canSee}<button type="button" aria-pressed={view === 'fair'} onclick={() => (view = 'fair')}>Fairness</button>{/if}
     </div>
-    {#if view !== 'stars'}<Button onclick={() => (setup = true)}>New chore</Button>{/if}
+    {#if view === 'open' || view === 'done'}<Button onclick={() => (setup = true)}>New chore</Button>{/if}
   </div>
   {#if view === 'stars'}
     <Rewards {api} {group} {members} {refresh} />
+  {:else if view === 'fair'}
+    <Fairness {api} {group} {members} />
   {:else}
   {#if error}<Banner kind="error">{error}</Banner>{/if}
 

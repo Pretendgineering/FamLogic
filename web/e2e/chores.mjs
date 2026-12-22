@@ -46,7 +46,11 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm3', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
   if (u.pathname === '/v1/groups/g1/tasks') return json({ tasks: [] });
   if (u.pathname === '/v1/groups/g1/home' || u.pathname.endsWith('/home/starters')) return route.abort();
-  if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: ['approve', 'adjust', 'manage_catalog', 'request'].map((action) => ({ area: 'rewards', action, allowed: true, source: 'preset' })) });
+  if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: [...['approve', 'adjust', 'manage_catalog', 'request'].map((action) => ({ area: 'rewards', action, allowed: true, source: 'preset' })), { area: 'tasks', action: 'assign', allowed: true, source: 'preset' }] });
+  if (u.pathname === '/v1/groups/g1/rewards/habits/settings') return json({ enabled: true, deductions: true });
+  if (u.pathname === '/v1/groups/g1/rewards/habits') return json({ habits: [{ id: 'h1', title: 'Made the bed', kind: 'build', points: 1, retired: false }, { id: 'h2', title: 'Toys left out', kind: 'deduct', points: 2, retired: false }] });
+  if (u.pathname === '/v1/groups/g1/rewards/habits/h2/record') { calls.push('POST habit h2 ' + req.postData()); return json({ id: 'e9', memberId: 'm3', amount: -2, kind: 'adjust', actor: 'm1', at: '2026-12-22T11:00:00Z' }); }
+  if (u.pathname === '/v1/groups/g1/chores/fairness') return json({ from: '2026-12-21', to: '2026-12-28', measure: 'count', members: [{ memberId: 'm1', assigned: 5, completed: 4, missed: 1, value: 4, excusedDays: 0, availableDays: 7 }, { memberId: 'm3', assigned: 3, completed: 3, missed: 0, value: 3, excusedDays: 2, availableDays: 5 }] });
   const rw = u.pathname.match(/^\/v1\/groups\/g1\/rewards\/(.*)$/);
   if (rw) {
     calls.push(`${req.method()} rewards/${rw[1]}`);
@@ -124,6 +128,16 @@ await page.fill('dialog[open] input[maxlength="100"]', 'Pick the dinner');
 await page.locator('dialog[open] button:has-text("Add")').first().click();
 await page.waitForSelector('text=Pick the dinner');
 
+await page.locator('.stars li', { hasText: 'Toys left out' }).getByRole('button', { name: 'Record' }).click();
+check(await page.locator('dialog[open] button:has-text("Record")').isDisabled(), 'a deduction could be recorded with no reason');
+await page.fill('dialog[open] input[maxlength="300"]', 'on the stairs');
+await page.locator('dialog[open] button:has-text("Record")').click();
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+check(calls.some((c) => c.startsWith('POST habit h2') && c.includes('on the stairs')), 'the deduction did not reach the server with its reason');
+await chores.getByRole('button', { name: 'Fairness', exact: true }).click();
+await page.waitForSelector('.fair .card');
+const fair = await page.locator('.fair').innerText();
+check(fair.includes('3 of 3 done, 2 days away') && fair.includes('4 of 5 done, 1 missed'), 'fairness lines were not shown');
 await chores.getByRole('button', { name: 'To do', exact: true }).click();
 await page.waitForSelector('.chores .card');
 await chores.getByRole('button', { name: 'New chore' }).click();
@@ -138,4 +152,4 @@ if (failures.length) {
   console.error('Chores checks failed:\n' + failures.join('\n'));
   process.exit(1);
 }
-console.log('Chores checks passed: claim, give up, done and undo, approval queue, trade accept, New chore, stars view, request approval, add a reward');
+console.log('Chores checks passed: claim, give up, done and undo, approval queue, trade accept, New chore, stars view, request approval, add a reward, habit deduction, fairness');
