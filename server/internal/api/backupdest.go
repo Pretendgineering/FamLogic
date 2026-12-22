@@ -25,8 +25,23 @@ func backupDestinationJSON(d backupdest.Destination, now time.Time) BackupDestin
 		Id: d.ID, Name: d.Name, Kind: d.Kind, Path: d.Path, Keep: d.Keep, EveryHours: d.EveryHours, Enabled: d.Enabled,
 		LastAttemptAt: d.LastAttemptAt, LastState: BackupDestinationLastState(d.LastState), LastError: d.LastError,
 		LastTransferAt: d.LastTransferAt, LastTransferOk: d.LastTransferOK, LastVerifyAt: d.LastVerifyAt, LastVerifyOk: d.LastVerifyOK,
-		LastGoodAt: d.LastGoodAt, LastFile: d.LastFile, Problem: d.Problem(now),
+		LastGoodAt: d.LastGoodAt, LastFile: d.LastFile, Problem: d.Problem(now), HasSecret: d.HasSecret,
+		Host: strp(d.Host), Port: intp(d.Port), Username: strp(d.Username), HostKeyFingerprint: strp(d.HostKey), Endpoint: strp(d.Endpoint), Region: strp(d.Region), Bucket: strp(d.Bucket),
 	}
+}
+
+func strp(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
+func intp(n int) *int {
+	if n == 0 {
+		return nil
+	}
+	return &n
 }
 
 func backupDestinationRoutes(mux *http.ServeMux, id Identity, b BackupDestinations) {
@@ -49,6 +64,17 @@ func backupDestinationRoutes(mux *http.ServeMux, id Identity, b BackupDestinatio
 		out := backupdest.Input{Name: in.Name, Path: in.Path, Enabled: in.Enabled != nil && *in.Enabled}
 		if in.Kind != nil {
 			out.Kind = string(*in.Kind)
+		}
+		sv := func(p *string) string {
+			if p == nil {
+				return ""
+			}
+			return *p
+		}
+		out.Host, out.Username, out.Password, out.PrivateKey = sv(in.Host), sv(in.Username), sv(in.Password), sv(in.PrivateKey)
+		out.Endpoint, out.Region, out.Bucket, out.AccessKeyID, out.SecretAccessKey = sv(in.Endpoint), sv(in.Region), sv(in.Bucket), sv(in.AccessKeyId), sv(in.SecretAccessKey)
+		if in.Port != nil {
+			out.Port = *in.Port
 		}
 		if in.Keep != nil {
 			out.Keep = *in.Keep
