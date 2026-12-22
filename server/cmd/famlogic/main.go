@@ -155,7 +155,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return d.Allowed, err
 	}}
 	taskSvc := &tasks.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
-	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc}
+	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc} // Notify is set below, once the outbox exists
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
 	if err != nil {
@@ -171,6 +171,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	// with the outbound channels until a Server Admin has reviewed the data.
 	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow}
+	calendarSvc.Notify = outbox
+	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
+	if err := calendarSvc.EnsureReminderSource(ctx, jobEngine); err != nil {
+		return fail(1, "calendar reminders: %s", err)
+	}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })

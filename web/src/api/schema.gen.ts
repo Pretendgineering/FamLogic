@@ -2423,6 +2423,8 @@ export interface components {
             splitFrom: string;
             owner: string;
             private: boolean;
+            /** @description Minutes before an occurrence starts that a reminder goes out, each different, up to a week. Reminders reach the organiser and the invitees who have not declined, within five minutes of their time. */
+            reminders: number[];
             audience: components["schemas"]["CalendarAudience"];
         };
         CreateCalendarEventRequest: {
@@ -2436,6 +2438,8 @@ export interface components {
             rule?: string;
             exDates?: string[];
             rDates?: string[];
+            /** @description Minutes before an occurrence starts that a reminder goes out. */
+            reminders?: number[];
             audience?: components["schemas"]["CalendarAudience"];
             changeId: string;
         };
@@ -2459,6 +2463,8 @@ export interface components {
             zone?: string;
             /** @description An empty string stops the event repeating. */
             rule?: string;
+            /** @description Replaces the reminders (series and following scopes). An empty list turns them off. */
+            reminders?: number[];
         };
         CalendarEventEdit: {
             event: components["schemas"]["CalendarEvent"];

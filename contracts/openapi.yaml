@@ -5820,7 +5820,7 @@ components:
           type: string
     CalendarEvent:
       type: object
-      required: [id, revision, uid, calendarId, title, notes, location, start, end, zone, allDay, rule, exDates, rDates, overrides, splitFrom, owner, private, audience]
+      required: [id, revision, uid, calendarId, title, notes, location, start, end, zone, allDay, rule, exDates, rDates, overrides, splitFrom, owner, private, audience, reminders]
       properties:
         id:
           type: string
@@ -5868,6 +5868,14 @@ components:
           type: string
         private:
           type: boolean
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: Minutes before an occurrence starts that a reminder goes out, each different, up to a week. Reminders reach the organiser and the invitees who have not declined, within five minutes of their time.
         audience:
           $ref: '#/components/schemas/CalendarAudience'
     CreateCalendarEventRequest:
@@ -5898,6 +5906,14 @@ components:
           type: array
           items:
             type: string
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: Minutes before an occurrence starts that a reminder goes out.
         audience:
           $ref: '#/components/schemas/CalendarAudience'
         changeId:
@@ -5940,6 +5956,14 @@ components:
         rule:
           type: string
           description: An empty string stops the event repeating.
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: Replaces the reminders (series and following scopes). An empty list turns them off.
     CalendarEventEdit:
       type: object
       required: [event]
