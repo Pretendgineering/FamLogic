@@ -1,4 +1,4 @@
-package org.famlogic.app
+package org.famlogic.core.store
 
 import java.util.Base64
 import javax.crypto.Cipher

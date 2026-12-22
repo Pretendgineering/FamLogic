@@ -1,4 +1,4 @@
-package org.famlogic.app
+package org.famlogic.core.store
 
 import javax.crypto.KeyGenerator
 import org.famlogic.core.session.StoredSession
