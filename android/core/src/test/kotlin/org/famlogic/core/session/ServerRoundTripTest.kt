@@ -381,5 +381,16 @@ class ServerRoundTripTest {
         routineSetupRoundTrip(b, gid, mine)
         calendarConnectionsRoundTrip(b, gid)
         timersRoundTrip(b, gid)
+        vaultRoundTrip(b, gid, mine)
+    }
+
+    private suspend fun vaultRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val v = b.vault
+        val first = v.status(gid)
+        assertEquals("", first.editorMembershipId)
+        assertTrue(v.people(gid).any { it.membershipId == mine })
+        assertEquals(mine, v.setEditor(gid, mine).editorMembershipId)
+        assertEquals(mine, v.status(gid).editorMembershipId)
+        assertEquals("", v.setEditor(gid, "").editorMembershipId)
     }
 }

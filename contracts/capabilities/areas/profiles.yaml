@@ -1,0 +1,16 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Profiles (S23, spec 06AP). Preset values follow the prototype (everyone sees
+# profiles; adults change anyone's; teenagers, older children and grandparents
+# their own; younger children view; friends none). Approved by Taylor, 22 December 2026.
+id: profiles
+label: "Profiles"
+order: 50
+actions: [view, create_personal, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share, manage_area]
+grants:
+  adult: [view, create_personal, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, share]
+  teenager: [view, create_personal, edit_own, delete_own]
+  older_child: [view, create_personal, edit_own, delete_own]
+  younger_child: [view]
+  grandparent: [view, create_personal, edit_own, delete_own]

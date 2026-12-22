@@ -1,0 +1,16 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Maintenance (S27, spec 06AE to 06AH). Costs are their own area (maintenance_costs) so removing
+# cost access hides every amount while the service history stays. Preset
+# values are Proposed: adults look after and see costs, everyone else views.
+id: maintenance
+label: "Maintenance"
+order: 55
+actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, create_shared, edit_own, edit_shared, delete_own, restore]
+  teenager: [view]
+  older_child: [view]
+  younger_child: [view]
+  grandparent: [view]

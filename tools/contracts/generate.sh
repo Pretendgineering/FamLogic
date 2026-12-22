@@ -12,7 +12,7 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 (cd "$root/web" && pnpm install --frozen-lockfile >/dev/null && pnpm exec openapi-typescript ../contracts/openapi.yaml -o src/api/schema.gen.ts)
 
 # The server embeds the capability catalog as JSON (generated, never edited).
-(cd "$root/tools/contracts" && node catalog.mjs ../../contracts/capabilities.yaml ../../server/internal/policy/catalog.gen.json)
+(cd "$root/tools/contracts" && node catalog.mjs ../../contracts/capabilities ../../server/internal/policy/catalog.gen.json)
 (cd "$root/tools/contracts" && node catalog.mjs ../../contracts/settings.yaml ../../server/internal/settings/catalog.gen.json)
 
 # Design tokens become CSS variables for the web and constants for Android.

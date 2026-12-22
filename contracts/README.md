@@ -5,7 +5,7 @@ The single source for API shapes, record schemas, the capability list, settings 
 | File | Holds |
 |---|---|
 | `openapi.yaml` | The HTTP API. Only `GET /v1/ping` so far, to prove the pipeline. |
-| `capabilities.yaml` | The capability actions from §12.4. |
+| `capabilities/` | The capability catalog from §12.4: `actions.yaml`, `presets.yaml`, and one file per area under `areas/` that also holds what each preset gets there. A new area is a new file. |
 | `settings.yaml`, `tiles.yaml` | Typed catalogs, empty for now. |
 | `schemas/` | JSON Schema that the catalogs are checked against. |
 | `records/`, `events/` | One example schema each. |

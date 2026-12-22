@@ -1,0 +1,11 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+id: steward
+label: "Steward"
+order: 100
+actions: [interact, manage_area]
+grants:
+  adult: [interact]
+  teenager: [interact]
+  older_child: [interact]
