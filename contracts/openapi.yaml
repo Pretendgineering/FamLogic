@@ -4018,6 +4018,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}/photo:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setProfilePhoto
+      summary: Give a card a photo, replace it or take it off
+      description: "Crop the photo to a square on the device first (pan, zoom, rotate), upload it with purpose profile_photo (an image of up to 2 MB), then give its id here. An empty blobId takes the photo off. The replaced file is deleted. Needs the same permission as editing the card. Works for people and pets."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetProfilePhotoRequest'
+      responses:
+        '200':
+          description: The card after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Profile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or profile, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/profiles/{profileId}/link:
     parameters:
       - name: groupId
@@ -15239,7 +15295,7 @@ components:
       enum: [contact, family, health, school, likes, routines, sizes, gifts, custom, identity, feeding, vet]
     Profile:
       type: object
-      required: [id, revision, name, preferredName, pronouns, birthday, emoji, color, member, species, memorial, mine, createdAt, updatedAt]
+      required: [id, revision, name, preferredName, pronouns, birthday, emoji, color, member, species, memorial, photo, photoRevision, mine, createdAt, updatedAt]
       properties:
         id:
           type: string
@@ -15251,6 +15307,12 @@ components:
           type: string
         pronouns:
           type: string
+        photo:
+          type: string
+          description: The stored file id of the cropped square photo, or empty. Fetch it from the blobs endpoint; whoever reads the card reads it.
+        photoRevision:
+          type: integer
+          description: Goes up with each new photo, so a client fetches it once and keeps it until this changes.
         birthday:
           type: string
           description: 2016-04-09, or --04-09 when the year is not known. Empty when not set.
@@ -15276,6 +15338,18 @@ components:
         updatedAt:
           type: string
           format: date-time
+    SetProfilePhotoRequest:
+      type: object
+      required: [baseRevision, blobId, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        blobId:
+          type: string
+          description: The uploaded file, or empty to take the photo off.
+        changeId:
+          type: string
     ProfileList:
       type: object
       required: [profiles]

@@ -2,6 +2,7 @@ package profiles
 
 import (
 	"context"
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"path/filepath"
 	"testing"
 	"time"
@@ -24,6 +25,7 @@ type fx struct {
 	julesMem, robinMem      string
 	caseyMem, moMem         string
 	group                   string
+	blobs                   *blobs.Service
 }
 
 func newFx(t *testing.T) (*fx, context.Context) {
@@ -83,6 +85,7 @@ func newFx(t *testing.T) (*fx, context.Context) {
 		return d.Allowed, err
 	}
 	f.rs = &records.Service{DB: db, Seal: kr, Now: clock, Allow: allow}
-	f.t = &Service{DB: db, Records: f.rs, Allow: allow, Now: clock}
+	f.blobs = &blobs.Service{DB: db, Dir: filepath.Join(dir, "blobs"), Seal: kr, Records: f.rs, Now: clock}
+	f.t = &Service{DB: db, Records: f.rs, Allow: allow, Now: clock, Files: f.blobs}
 	return f, ctx
 }

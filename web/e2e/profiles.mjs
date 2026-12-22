@@ -49,7 +49,9 @@ async function start(width, scheme) {
     const req = route.request();
     const u = new URL(req.url());
     const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
-    const body = req.method() === 'GET' || req.method() === 'DELETE' ? {} : req.postDataJSON?.() ?? {};
+    const body = req.method() === 'GET' || req.method() === 'DELETE' || u.pathname.endsWith('/blobs') ? {} : req.postDataJSON?.() ?? {};
+    if (u.pathname === '/v1/groups/g1/blobs' && req.method() === 'POST') { calls.push(`upload ${u.search}`); return json({ id: 'blob1', purpose: 'profile_photo', contentType: 'image/jpeg', name: 'photo.jpg', size: 100 }, 201); }
+    if (u.pathname === '/v1/groups/g1/blobs/blob1') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAZElEQVR4nO3PUQkAIBTAwJfTTAYzliH8OITBAtxm7fN1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY8dgEbrCktpP2nuQAAAABJRU5ErkJggg==', 'base64') });
     if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
     if (u.pathname === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, archived: false, suspended: false, deletionState: '' }] });
     if (u.pathname === '/v1/unread') return json({ counts: {} });
@@ -106,6 +108,7 @@ async function start(width, scheme) {
       care.push(e);
       return json(e, 201);
     }
+    if (sub === 'photo') { calls.push(`photo ${body.blobId}`); p.photo = body.blobId; p.photoRevision = (p.photoRevision ?? 0) + 1; p.revision++; return json(p); }
     if (sub === 'memorial') { p.memorial = body.memorial; p.revision++; return json(p); }
     if (sub === 'care-cards') {
       if (req.method() === 'GET') return json({ cards: cc.filter((x) => x.profileId === id) });
@@ -196,6 +199,30 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   await page.click('dialog button:has-text("Save")');
   await page.waitForFunction(() => document.body.innerText.includes('No account'));
   check(db.some((p) => p.name === 'Grandma Rae' && p.member === ''), 'a new card did not reach the server');
+  await ctx.close();
+}
+
+{
+  // A photo: choose, crop, keep, see it in the circle, take it off.
+  const { ctx, page, db, calls } = await start(390, 'light');
+  await box(page).locator('.person', { hasText: 'Casey' }).click();
+  await box(page).getByRole('button', { name: 'Change', exact: true }).click();
+  const dlg = page.locator('dialog[open]');
+  await dlg.locator('input[type=file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAAAwCAIAAAAuKetIAAAAZElEQVR4nO3PUQkAIBTAwJfTTAYzliH8OITBAtxm7fN1wwUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY8dgEbrCktpP2nuQAAAABJRU5ErkJggg==', 'base64') });
+  await dlg.getByRole('button', { name: 'Use this photo' }).waitFor();
+  await dlg.getByRole('slider', { name: 'Zoom' }).fill('2');
+  await dlg.getByRole('button', { name: 'Turn right' }).click();
+  if (shots) await dlg.screenshot({ path: path.join(shots, 'profile-photo-crop-phone.png') });
+  await dlg.getByRole('button', { name: 'Use this photo' }).click();
+  await dlg.getByRole('button', { name: 'Remove photo' }).waitFor();
+  check(calls.some((c) => c.startsWith('upload ?purpose=profile_photo')), `calls: ${calls}`);
+  check(calls.includes('photo blob1'), `calls: ${calls}`);
+  check(db.find((p) => p.name === 'Casey').photo === 'blob1', 'the photo did not reach the server');
+  await dlg.locator('.photo img').waitFor();
+  await dlg.getByRole('button', { name: 'Remove photo' }).click();
+  await dlg.getByRole('button', { name: 'Add a photo' }).waitFor({ state: 'attached' }).catch(() => {});
+  await page.waitForFunction(() => !document.querySelector('dialog[open] .photo img'));
+  check(db.find((p) => p.name === 'Casey').photo === '', 'the photo was not taken off');
   await ctx.close();
 }
 

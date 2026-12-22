@@ -1,6 +1,7 @@
 package profiles
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"testing"
@@ -629,5 +630,73 @@ func TestContactListCarriesOnlyMyOwnNotes(t *testing.T) {
 	theirs, err := f.t.Contacts(ctx, f.jules)
 	if err != nil || len(theirs) != 1 || theirs[0].Notes != "" || theirs[0].HasNotes {
 		t.Fatalf("other reader list = %+v %v", theirs, err)
+	}
+}
+
+// A tiny valid PNG header is enough for the stored files service to call it an image.
+var photoPNG = append([]byte("\x89PNG\r\n\x1a\n"), bytes.Repeat([]byte{0x42}, 3000)...)
+
+// QA-PROFILES: a card photo is readable by whoever reads the card, replacing it
+// deletes the old file, only someone who may edit the card sets it, and a
+// non-photo upload is refused.
+func TestCardPhotoReplaceRemoveAndWhoMaySeeIt(t *testing.T) {
+	f, ctx := newFx(t)
+	pet, err := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Biscuit", Species: "Dog"}, ChangeID: "p0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	up := func(a Actor, purpose string, data []byte) string {
+		b, err := f.blobs.Put(ctx, a, purpose, "p.png", bytes.NewReader(data))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b.ID
+	}
+	first := up(f.robin, PhotoPurpose, photoPNG)
+	p, err := f.t.SetPhoto(ctx, f.robin, pet.ID, pet.Revision, first, "ph1")
+	if err != nil || p.Photo != first || p.PhotoRev != 1 {
+		t.Fatalf("set: %+v %v", p, err)
+	}
+	// Everyone in the group who reads the card reads the photo.
+	for _, who := range []Actor{f.jules, f.casey, f.mo} {
+		if _, rc, err := f.blobs.Open(ctx, who, first); err != nil {
+			t.Fatalf("%v cannot read the photo: %v", who, err)
+		} else {
+			rc.Close()
+		}
+	}
+	// The younger child may not change the card's photo, even with their own upload.
+	kid := up(f.casey, PhotoPurpose, photoPNG)
+	if _, err := f.t.SetPhoto(ctx, f.casey, pet.ID, p.Revision, kid, "ph2"); err == nil {
+		t.Fatal("a younger child changed a pet's photo")
+	}
+	// Another purpose or a non-image is refused, and leaves nothing attached.
+	if _, err := f.t.SetPhoto(ctx, f.robin, pet.ID, p.Revision, up(f.robin, "document", photoPNG), "ph3"); !errors.Is(err, ErrBad) {
+		t.Fatalf("wrong purpose: %v", err)
+	}
+	// Replacing deletes the old file and raises the photo revision.
+	second := up(f.robin, PhotoPurpose, append(photoPNG, 1))
+	p2, err := f.t.SetPhoto(ctx, f.robin, pet.ID, p.Revision, second, "ph4")
+	if err != nil || p2.Photo != second || p2.PhotoRev != 2 {
+		t.Fatalf("replace: %+v %v", p2, err)
+	}
+	if _, _, err := f.blobs.Open(ctx, f.jules, first); err == nil {
+		t.Fatal("the replaced photo is still readable")
+	}
+	// Removing leaves no photo and no file.
+	p3, err := f.t.SetPhoto(ctx, f.robin, pet.ID, p2.Revision, "", "ph5")
+	if err != nil || p3.Photo != "" || p3.PhotoRev != 3 {
+		t.Fatalf("remove: %+v %v", p3, err)
+	}
+	if _, _, err := f.blobs.Open(ctx, f.jules, second); err == nil {
+		t.Fatal("the removed photo is still readable")
+	}
+	// A stale base is refused or merged, never leaving an orphan: try with a wrong base.
+	third := up(f.robin, PhotoPurpose, append(photoPNG, 2))
+	if _, err := f.t.SetPhoto(ctx, f.robin, pet.ID, 99, third, "ph6"); err == nil {
+		t.Fatal("a base from the future was accepted")
+	}
+	if _, _, err := f.blobs.Open(ctx, f.robin, third); err == nil {
+		t.Fatal("a refused change left the upload attached")
 	}
 }

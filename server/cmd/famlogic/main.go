@@ -186,7 +186,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	taskSvc := &tasks.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
 	blobSvc := &blobs.Service{DB: db, Dir: layout.Blobs, Seal: keyring, Records: recordsSvc}
 	maintSvc := &maintenance.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Files: blobSvc}
-	profileSvc := &profiles.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow}
+	profileSvc := &profiles.Service{DB: db, Records: recordsSvc, Allow: recordsSvc.Allow, Files: blobSvc}
 	var fetcher *safefetch.Fetcher
 	if !cfg.Demo { // the demo never reads outside calendars
 		fetcher = &safefetch.Fetcher{}

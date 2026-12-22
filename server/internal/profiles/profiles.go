@@ -76,6 +76,8 @@ type Person struct {
 	Member        string // membership id once an account is linked, else empty
 	Species       string // empty for a person; set for a pet (06AQ)
 	Memorial      bool   // a pet remembered: history kept, care stopped
+	Photo         string // stored file id of the cropped photo, or empty
+	PhotoRev      int    // goes up with each new photo, so clients fetch it once
 	Mine          bool   // this card is the reader's own
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
@@ -118,6 +120,8 @@ type Service struct {
 	// Notify and Settings turn on size reminders; nil leaves them off.
 	Notify   Notifier
 	Settings SettingsReader
+	// Files keeps card photos; nil leaves photos off.
+	Files PhotoFiles
 }
 
 // Actor is who is acting, in one group.
@@ -295,7 +299,7 @@ func personOf(r records.Record, me string) Person {
 	m := str(r.Payload, "member")
 	return Person{ID: r.ID, Revision: r.Revision, Name: str(r.Payload, "name"), PreferredName: str(r.Payload, "preferred_name"),
 		Pronouns: str(r.Payload, "pronouns"), Birthday: str(r.Payload, "birthday"), Emoji: str(r.Payload, "emoji"),
-		Color: str(r.Payload, "color"), Member: m, Species: str(r.Payload, "species"), Memorial: r.Payload["memorial"] == true, Mine: m != "" && m == me, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		Color: str(r.Payload, "color"), Member: m, Species: str(r.Payload, "species"), Memorial: r.Payload["memorial"] == true, Photo: str(r.Payload, "photo"), PhotoRev: int(num(r.Payload, "photo_rev")), Mine: m != "" && m == me, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 }
 
 func sectionOf(r records.Record) Section {

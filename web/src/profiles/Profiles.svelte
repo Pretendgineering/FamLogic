@@ -7,6 +7,7 @@
   import Card from '../ui/Card.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import Avatar from './Avatar.svelte';
   import ProfileEditor from './ProfileEditor.svelte';
   import SectionEditor from './SectionEditor.svelte';
   import CareCards from './CareCards.svelte';
@@ -109,7 +110,7 @@
     <Skeleton lines={3} />
   {:else if open}
     <div class="head">
-      <span class="icon" style:background={p.color || 'var(--c-line)'} aria-hidden="true">{p.emoji || shownName(p).slice(0, 1).toUpperCase()}</span>
+      <Avatar {api} groupId={group.groupId} profile={p} />
       <div class="who">
         <h3>{shownName(p)}{#if p.species} <span class="tag">{p.species}</span>{/if}{#if p.memorial} <span class="tag">In memory</span>{/if}{#if p.mine} <span class="tag">You</span>{/if}</h3>
         <p class="hint">
@@ -174,7 +175,7 @@
       {#each people as p (p.id)}
         <li>
           <button type="button" class="person" onclick={() => void show(p)}>
-            <span class="icon" style:background={p.color || 'var(--c-line)'} aria-hidden="true">{p.emoji || shownName(p).slice(0, 1).toUpperCase()}</span>
+            <Avatar {api} groupId={group.groupId} profile={p} />
             <span class="name">{shownName(p)}</span>
             {#if p.mine}<span class="tag">You</span>{/if}
             {#if !p.member}<span class="tag">No account</span>{/if}
@@ -188,7 +189,7 @@
         {#each pets as p (p.id)}
           <li>
             <button type="button" class="person" onclick={() => void show(p)}>
-              <span class="icon" style:background={p.color || 'var(--c-line)'} aria-hidden="true">{p.emoji || shownName(p).slice(0, 1).toUpperCase()}</span>
+              <Avatar {api} groupId={group.groupId} profile={p} />
               <span class="name">{shownName(p)}</span>
               <span class="tag">{p.species}</span>
               {#if p.memorial}<span class="tag">In memory</span>{/if}
@@ -209,6 +210,7 @@
     {members}
     {taken}
     onsaved={(p) => { editingCard = null; void load().then(() => show(p)); }}
+    onphoto={(p) => { editingCard = p; void load(); }}
     ondelete={(p) => void removeCard(p)}
     onclose={() => (editingCard = null)}
   />
@@ -234,16 +236,6 @@
   .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .head { display: flex; gap: var(--s3); align-items: center; margin-bottom: var(--s3); }
   .who { min-width: 0; }
-  .icon {
-    flex: none;
-    width: 3rem;
-    height: 3rem;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    font-size: 1.5rem;
-    color: var(--c-text);
-  }
   .people { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s2); }
   .person {
     font: inherit;
