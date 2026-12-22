@@ -91,6 +91,7 @@ class ShellModel(
     val tools = org.famlogic.core.tools.ToolsModel({ backend?.tools }, scope, onSignedOut = { signedOutElsewhere() })
     val timelines = org.famlogic.core.timelines.TimelinesModel({ backend?.timelines }, scope, onSignedOut = { signedOutElsewhere() })
     val wake = org.famlogic.core.wake.WakeModel({ backend?.wake }, scope, onSignedOut = { signedOutElsewhere() })
+    val pantry = org.famlogic.core.pantry.PantryModel({ backend?.pantry }, scope, onSignedOut = { signedOutElsewhere() })
     val board = org.famlogic.core.board.BoardModel({ backend?.board }, scope, onSignedOut = { signedOutElsewhere() })
     val meals = org.famlogic.core.meals.MealsModel({ backend?.meals }, scope, onSignedOut = { signedOutElsewhere() })
     val feed = org.famlogic.core.feed.FeedModel({ backend?.feed }, scope, onSignedOut = { signedOutElsewhere() })
@@ -143,7 +144,7 @@ class ShellModel(
             settings.activeGroupId = null
             backend = null
             home.reset()
-            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
+            tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); feed.clear(); meals.clear(); board.clear(); pantry.clear(); timers.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, screen = Screen.NeedsServer) }
         }
     }
