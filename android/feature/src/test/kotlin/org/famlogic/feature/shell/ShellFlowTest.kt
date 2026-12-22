@@ -15,6 +15,7 @@ import kotlinx.coroutines.Dispatchers
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.session.InMemoryDeviceSettings
 import org.famlogic.core.session.Screen
+import org.famlogic.core.session.Section
 import org.famlogic.core.session.ShellModel
 import org.famlogic.core.session.SignInFailed
 import org.famlogic.core.session.StartState
@@ -57,6 +58,8 @@ class ShellFlowTest {
         // The first usable group is open, and its count was cleared on the server.
         assertEquals("g1", m.state.value.activeGroupId)
         assertEquals(listOf("g1"), backend.opened)
+        m.go(Section.Groups)
+        rule.waitForIdle()
         rule.onNodeWithText("Cedar cousins").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals("g2", m.state.value.activeGroupId)
@@ -82,6 +85,7 @@ class ShellFlowTest {
         val m = model(backend)
         rule.setContent { ShellRoot(m, systemDark = false) }
         m.start()
+        m.go(Section.Groups)
         rule.waitForIdle()
         rule.onNodeWithText("Your membership is suspended by a group admin.").assertExists()
         rule.onNodeWithText("Cedar book club").performScrollTo().performClick()

@@ -12,6 +12,7 @@ import org.famlogic.core.home.HomeEditor
 import org.famlogic.core.home.HomeState
 import org.famlogic.core.session.InMemoryDeviceSettings
 import org.famlogic.core.session.Screen
+import org.famlogic.core.session.Section
 import org.famlogic.core.session.ShellModel
 import org.famlogic.core.session.ShellState
 import org.famlogic.core.ui.FamTheme
@@ -91,7 +92,9 @@ class ScreenshotsTest {
         ShellState(screen = Screen.SignIn, serverUrl = "https://family.example.com", error = "That username or password is not right."),
     )
 
-    @Test fun groupsStandard() = shot("home-groups-standard-phone", phoneTall, main())
+    @Test fun groupsStandard() = shot("groups-standard-phone", phoneTall, main().copy(section = Section.Groups))
+
+    @Test fun homeStandard() = shot("home-standard-phone", phoneTall, main())
 
     @Test fun groupsEasy() = shot("home-groups-easy-phone", phoneTall, main(UiPrefs(mode = UiMode.Easy)))
 
@@ -116,9 +119,9 @@ class ScreenshotsTest {
         "home-managed-phone", phoneTall, main(), home = HomeState.Ready(twoPageHome().grid, managed = true, saved = true),
     )
 
-    @Test fun newGroup() = shot("new-group-phone", phoneTall, main().copy(creatingGroup = true))
+    @Test fun newGroup() = shot("new-group-phone", phoneTall, main().copy(creatingGroup = true, section = Section.Groups))
 
-    @Test fun noGroups() = shot("no-groups-phone", phoneTall, main().copy(groups = emptyList(), activeGroupId = null), home = HomeState.Loading)
+    @Test fun noGroups() = shot("no-groups-phone", phoneTall, main().copy(groups = emptyList(), activeGroupId = null, section = Section.Groups), home = HomeState.Loading)
 
     private fun appearance(name: String, prefs: UiPrefs, dark: Boolean = false) {
         RuntimeEnvironment.setQualifiers("w390dp-h2400dp-xxhdpi")

@@ -19,6 +19,9 @@ import org.famlogic.core.ui.UiMode
 
 /** What the screens need from the server, in one place, so the screens never touch the network code. */
 interface ShellBackend {
+    /** Tasks, checklists, chores and routines of the groups this person is in. */
+    val tasks: org.famlogic.core.tasks.TasksBackend
+
     suspend fun start(): StartState
     suspend fun setup(setupPassword: String, username: String, password: String, groupName: String): Me
     suspend fun signIn(username: String, password: String): Me
@@ -55,6 +58,7 @@ class ApiBackend(
     private val groupsApi = GroupsApi(baseUrl, client)
     private val delivery = DeliveryApi(baseUrl, client)
     private val homeApi = HomeApi(baseUrl, client)
+    override val tasks = org.famlogic.core.tasks.ApiTasksBackend(baseUrl, client)
 
     override suspend fun start() = session.start()
     override suspend fun setup(setupPassword: String, username: String, password: String, groupName: String) =

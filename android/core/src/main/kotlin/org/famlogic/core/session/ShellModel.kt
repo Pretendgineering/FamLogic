@@ -10,6 +10,7 @@ import org.famlogic.core.api.models.Me
 import org.famlogic.core.home.HomeEditor
 import org.famlogic.core.home.HomeState
 import org.famlogic.core.home.Surface
+import org.famlogic.core.tasks.TasksModel
 import org.famlogic.core.ui.UiMode
 import org.famlogic.core.ui.UiPrefs
 
@@ -25,7 +26,11 @@ sealed interface Screen {
     data class Main(val me: Me) : Screen
 }
 
+/** The three places the bottom bar leads to. Calendar joins them when its screens are built. */
+enum class Section(val label: String) { Home("Home"), Tasks("Tasks"), Groups("Groups") }
+
 data class ShellState(
+    val section: Section = Section.Home,
     val screen: Screen = Screen.Loading,
     val prefs: UiPrefs = UiPrefs(),
     val serverUrl: String? = null,
@@ -60,6 +65,11 @@ class ShellModel(
     val home = HomeEditor({ backend }, scope, homeSaveDelayMs, onSignedOut = { signedOutElsewhere() })
     val homeState: StateFlow<HomeState> get() = home.state
 
+    /** Tasks of the group in view. */
+    val tasks = TasksModel({ backend?.tasks }, scope, onSignedOut = { signedOutElsewhere() })
+
+    fun go(section: Section) = _state.update { it.copy(section = section, error = "") }
+
     fun start() {
         val b = backend
         if (b == null) {
@@ -91,6 +101,8 @@ class ShellModel(
             settings.serverUrl = null
             settings.activeGroupId = null
             backend = null
+            home.reset()
+            tasks.clear()
             _state.update { ShellState(prefs = it.prefs, screen = Screen.NeedsServer) }
         }
     }
@@ -104,6 +116,8 @@ class ShellModel(
         val b = backend ?: return
         scope.launch {
             b.signOut()
+            home.reset()
+            tasks.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn) }
         }
     }
@@ -199,6 +213,7 @@ class ShellModel(
 
     private fun signedOutElsewhere() {
         home.reset()
+        tasks.clear()
         _state.update {
         ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn, error = "You were signed out. Sign in again.")
         }
