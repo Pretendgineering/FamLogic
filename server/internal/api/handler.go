@@ -33,6 +33,7 @@ type Identity interface {
 	OnGroupSwitch(ctx context.Context, p identity.Principal, newGroupID string) error
 	PrivateAccessLog(ctx context.Context, subjectAccountID string) ([]identity.PrivateAccess, error)
 	SetupNeeded(ctx context.Context) (bool, error)
+	IsServerAdmin(ctx context.Context, accountID string) (bool, error)
 	Bootstrap(ctx context.Context, in identity.BootstrapInput) (identity.BootstrapResult, error)
 	JoinWithInvitation(ctx context.Context, in identity.JoinInput) (identity.JoinResult, error)
 	CreateAppPassword(ctx context.Context, accountID, name string) (identity.AppPassword, string, error)
@@ -115,6 +116,8 @@ type Deps struct {
 	Unread Unread
 	// RecoveryKit makes the recovery kit. Nil leaves it off.
 	RecoveryKit RecoveryKit
+	// Console serves the server administration page. Nil leaves it off.
+	Console ServerConsole
 	// Web serves the web app on every path no API route claims. Nil leaves it off.
 	Web http.Handler
 	// Push serves Web Push registration. Nil leaves it off.
@@ -151,6 +154,9 @@ func Handler(d Deps) http.Handler {
 	})
 	if d.Identity != nil {
 		identityRoutes(mux, d.Identity, newSetupGuard(d.SetupPassword), d.Groups, d.Policy)
+		if d.Console != nil {
+			serverConsoleRoutes(mux, d.Identity, d.Console)
+		}
 		if d.RecoveryKit != nil {
 			recoveryKitRoutes(mux, d.Identity, d.RecoveryKit)
 		}
@@ -824,7 +830,12 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.HandleFunc("GET /v1/me", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
-		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID})
+		admin, err := id.IsServerAdmin(r.Context(), p.AccountID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		writeJSON(w, http.StatusOK, Me{AccountId: p.AccountID, Username: p.Username, DeviceId: p.DeviceID, ServerAdmin: admin})
 	}))
 }
 
