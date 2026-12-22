@@ -122,6 +122,24 @@ class GalleryTest {
         gallery("maintenance") { org.famlogic.feature.maintenance.MaintenanceCard(m) }
     }
 
+    @Test fun timelines() {
+        val b = org.famlogic.feature.timelines.FakeTimelines()
+        val m = org.famlogic.core.timelines.TimelinesModel({ b }, scope).also { it.open("g1") }
+        gallery("timelines") { org.famlogic.feature.timelines.TimelinesPanel(m, "m-g1") }
+    }
+
+    @Test fun wakeClockForAChild() {
+        val b = org.famlogic.feature.wake.FakeWake(listOf(org.famlogic.feature.wake.ada(canEdit = false)))
+        val m = org.famlogic.core.wake.WakeModel({ b }, scope).also { it.open("g1") }
+        gallery("wake-child") { org.famlogic.feature.wake.WakePanel(m, "m-ada", { java.time.Instant.parse("2026-12-22T06:45:00Z") }, ticking = false) }
+    }
+
+    @Test fun wakeClockForAnAdult() {
+        val b = org.famlogic.feature.wake.FakeWake()
+        val m = org.famlogic.core.wake.WakeModel({ b }, scope).also { it.open("g1") }
+        gallery("wake-adult") { org.famlogic.feature.wake.WakePanel(m, "m-g1", { java.time.Instant.parse("2026-12-22T12:00:00Z") }, ticking = false) }
+    }
+
     @Test fun timers() {
         val b = org.famlogic.feature.timers.FakeTimers()
         val m = TimersModel({ b }, scope).also { it.open("g1", "m-g1") }

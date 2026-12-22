@@ -51,7 +51,7 @@ object TimelineWords {
 
     fun nowLine(n: TimelineNow): String? {
         if (n.timelineId == null) return null
-        var s = if (n.current != null) "Now: ${n.current.label}" else "Nothing is planned right now."
+        var s = if (n.current != null) "Now: ${n.current.label}." else "Nothing is planned right now."
         n.next?.let { s += " Next: ${it.label} at ${hhmm(it.start)}." }
         return s
     }

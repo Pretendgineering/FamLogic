@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,19 +61,17 @@ fun WakeSymbol(state: WakeNow.State, tint: Color, modifier: Modifier = Modifier)
         val r = size.minDimension
         when (state) {
             WakeNow.State.stay -> {
-                // A crescent: a disc with a bite taken from it.
-                val p = Path().apply {
-                    addOval(androidx.compose.ui.geometry.Rect(Offset(r * 0.18f, r * 0.12f), androidx.compose.ui.geometry.Size(r * 0.64f, r * 0.64f)))
-                }
-                drawPath(p, tint)
-                drawCircle(Color.Transparent, r * 0.0f)
-                drawCircle(tint.copy(alpha = 0f), 0f)
-                drawCircle(bite, r * 0.28f, Offset(r * 0.62f, r * 0.34f))
+                // A crescent: a disc with a second disc cut out of it, so it is a true shape in any colour scheme.
+                val disc = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(r * 0.18f, r * 0.14f), androidx.compose.ui.geometry.Size(r * 0.64f, r * 0.64f))) }
+                val cut = Path().apply { addOval(androidx.compose.ui.geometry.Rect(Offset(r * 0.34f, r * 0.06f), androidx.compose.ui.geometry.Size(r * 0.58f, r * 0.58f))) }
+                drawPath(Path.combine(androidx.compose.ui.graphics.PathOperation.Difference, disc, cut), tint)
             }
             WakeNow.State.nearly -> {
-                rays(tint, Offset(r * 0.5f, r * 0.62f), r * 0.2f, r * 0.34f, 5, half = true)
-                drawArc(tint, 180f, 180f, true, Offset(r * 0.28f, r * 0.42f), androidx.compose.ui.geometry.Size(r * 0.44f, r * 0.44f))
-                drawLine(tint, Offset(r * 0.08f, r * 0.86f), Offset(r * 0.92f, r * 0.86f), strokeWidth = r * 0.06f)
+                // A half sun sitting on the horizon, with rays above it.
+                val horizon = r * 0.8f
+                rays(tint, Offset(r * 0.5f, horizon), r * 0.3f, r * 0.46f, 5, half = true)
+                drawArc(tint, 180f, 180f, true, Offset(r * 0.28f, horizon - r * 0.22f), androidx.compose.ui.geometry.Size(r * 0.44f, r * 0.44f))
+                drawLine(tint, Offset(r * 0.06f, horizon + r * 0.06f), Offset(r * 0.94f, horizon + r * 0.06f), strokeWidth = r * 0.06f)
             }
             WakeNow.State.up -> {
                 drawCircle(tint, r * 0.2f, Offset(r * 0.5f, r * 0.5f))
@@ -84,11 +81,9 @@ fun WakeSymbol(state: WakeNow.State, tint: Color, modifier: Modifier = Modifier)
     }
 }
 
-private val bite = Color(0xFFF9F7FD)
-
 private fun DrawScope.rays(tint: Color, c: Offset, from: Float, to: Float, n: Int, half: Boolean) {
     for (i in 0 until n) {
-        val a = if (half) Math.PI + Math.PI * i / (n - 1) else 2 * Math.PI * i / n
+        val a = if (half) Math.PI + Math.PI * (i + 1) / (n + 1) else 2 * Math.PI * i / n
         drawLine(tint, Offset(c.x + (from * cos(a)).toFloat(), c.y + (from * sin(a)).toFloat()), Offset(c.x + (to * cos(a)).toFloat(), c.y + (to * sin(a)).toFloat()), strokeWidth = size.minDimension * 0.05f)
     }
 }

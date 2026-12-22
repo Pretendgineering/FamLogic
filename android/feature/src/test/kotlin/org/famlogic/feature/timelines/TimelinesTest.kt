@@ -86,7 +86,7 @@ class TimelinesTest {
     @Test fun theListShowsWhatIsNowAndEachTimelinesBlocks() {
         val m = model(FakeTimelines())
         rule.setContent { FamTheme(UiPrefs()) { androidx.compose.foundation.layout.Column { TimelinesPanel(m, "m-g1") } } }
-        rule.onNodeWithText("Now: Get ready Next: Sleep at 21:00.").assertExists()
+        rule.onNodeWithText("Now: Get ready. Next: Sleep at 21:00.").assertExists()
         rule.onNodeWithText("Get ready: 07:30 to 09:00").assertExists()
         rule.onNodeWithText("Sleep: 21:00 to 06:00 (next morning)").assertExists()
         rule.onNodeWithText("Shown to the group", substring = true).assertExists()
