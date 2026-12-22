@@ -831,9 +831,9 @@ paths:
     post:
       operationId: previewInvitation
       summary: See which group an invitation joins, before accepting
+      description: Needs no sign-in, so a person without an account can see the group first. Unknown, used, expired and revoked invitations all answer 404.
       tags: [groups]
-      security:
-        - bearerAuth: []
+      security: []
       requestBody:
         required: true
         content:
@@ -853,14 +853,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
-        '401':
-          description: Not signed in.
+        '404':
+          description: The invitation does not work.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/invitations/join:
+    post:
+      operationId: joinWithInvitation
+      summary: Create an account and join the group an invitation is for
+      description: >-
+        For a person who has no account yet. One transaction creates the
+        account, uses up the invitation, adds the membership (on the narrowest
+        preset, which a Group Admin can change) and signs the person in.
+        Nothing is created when any part fails, and the invitation stays usable.
+        A person who already has an account signs in and accepts instead.
+      tags: [groups]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JoinWithInvitationRequest'
+      responses:
+        '201':
+          description: Joined. The response includes a session token, shown once.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JoinWithInvitationResponse'
+        '400':
+          description: The username or password was not acceptable.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
         '404':
           description: The invitation does not work.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That username is taken.
           content:
             application/json:
               schema:
@@ -6745,6 +6782,40 @@ components:
           type: string
         displayName:
           type: string
+    JoinWithInvitationRequest:
+      type: object
+      required: [token, username, password]
+      properties:
+        token:
+          type: string
+        username:
+          type: string
+        password:
+          type: string
+        displayName:
+          type: string
+          description: The person's name in the group. Defaults to the username.
+        deviceName:
+          type: string
+        deviceKind:
+          type: string
+          enum: [phone, tablet, web, display, other]
+          x-enum-varnames: [JoinDeviceKindPhone, JoinDeviceKindTablet, JoinDeviceKindWeb, JoinDeviceKindDisplay, JoinDeviceKindOther]
+    JoinWithInvitationResponse:
+      type: object
+      required: [token, expiresAt, accountId, deviceId, membership]
+      properties:
+        token:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+        accountId:
+          type: string
+        deviceId:
+          type: string
+        membership:
+          $ref: '#/components/schemas/GroupMembership'
     Invitation:
       type: object
       required: [id, token, expiresAt]
@@ -6799,6 +6870,9 @@ components:
         suspended:
           type: boolean
           description: Shown to Group Admins only.
+        preset:
+          type: string
+          description: The id of the member's preset. Shown to Group Admins only.
     SetSuspensionRequest:
       type: object
       required: [suspended, confirmed]

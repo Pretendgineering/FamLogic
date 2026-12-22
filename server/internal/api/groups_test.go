@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 	"time"
@@ -109,14 +110,14 @@ func TestInvitationFlow(t *testing.T) {
 	}
 	var inv Invitation
 	_ = json.Unmarshal(rec.Body.Bytes(), &inv)
-	if rec := do(h, "POST", "/v1/invitations/preview", "", map[string]string{"token": inv.Token}); rec.Code != 401 {
-		t.Fatalf("preview signed out: %d", rec.Code)
-	}
 	var pv InvitationPreview
-	rec = do(h, "POST", "/v1/invitations/preview", tok["Robin"], map[string]string{"token": inv.Token})
+	rec = do(h, "POST", "/v1/invitations/preview", "", map[string]string{"token": inv.Token})
 	_ = json.Unmarshal(rec.Body.Bytes(), &pv)
 	if rec.Code != 200 || pv.GroupName != "Cedar" {
-		t.Fatalf("preview: %d %s", rec.Code, rec.Body)
+		t.Fatalf("preview signed out: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", "/v1/invitations/preview", "", map[string]string{"token": "fli_nope"}); rec.Code != 404 {
+		t.Fatalf("preview of a wrong token: %d", rec.Code)
 	}
 	if rec := do(h, "POST", "/v1/invitations/accept", tok["Robin"], map[string]string{"token": inv.Token, "displayName": "Robin"}); rec.Code != 200 {
 		t.Fatalf("accept: %d %s", rec.Code, rec.Body)
@@ -260,5 +261,77 @@ func TestSuspensionAPI(t *testing.T) {
 	}
 	if rec := do(h, "GET", base, tok["Robin"], nil); rec.Code != 200 {
 		t.Fatalf("after reinstating: %d", rec.Code)
+	}
+}
+
+func TestJoinWithInvitationCreatesAccountAndMembership(t *testing.T) {
+	h, _, _, tok := groupsSetup(t)
+	var m GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/groups", tok["Jules"], map[string]string{"name": "Cedar", "displayName": "Jules"}).Body.Bytes(), &m)
+	invite := func() Invitation {
+		var inv Invitation
+		_ = json.Unmarshal(do(h, "POST", "/v1/groups/"+m.GroupId+"/invitations", tok["Jules"], nil).Body.Bytes(), &inv)
+		return inv
+	}
+	inv := invite()
+	join := func(token, user, password string) *httptest.ResponseRecorder {
+		return do(h, "POST", "/v1/invitations/join", "", map[string]string{"token": token, "username": user, "password": password, "displayName": "Sam", "deviceName": "Kitchen laptop", "deviceKind": "web"})
+	}
+	// Problems leave nothing behind and the invitation still works.
+	if rec := join("fli_nope", "Sam", pw); rec.Code != 404 {
+		t.Fatalf("wrong token: %d", rec.Code)
+	}
+	if rec := join(inv.Token, "Jules", pw); rec.Code != 409 {
+		t.Fatalf("taken username: %d %s", rec.Code, rec.Body)
+	}
+	if rec := join(inv.Token, "Sam", "short"); rec.Code != 400 {
+		t.Fatalf("weak password: %d", rec.Code)
+	}
+	rec := join(inv.Token, "Sam", pw)
+	if rec.Code != 201 {
+		t.Fatalf("join: %d %s", rec.Code, rec.Body)
+	}
+	var out JoinWithInvitationResponse
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if out.Token == "" || out.Membership.GroupId != m.GroupId || out.Membership.DisplayName != "Sam" || out.Membership.IsGroupAdmin {
+		t.Fatalf("response: %+v", out)
+	}
+	// The new session works, and Sam sees only Cedar.
+	var l GroupList
+	_ = json.Unmarshal(do(h, "GET", "/v1/groups", out.Token, nil).Body.Bytes(), &l)
+	if len(l.Groups) != 1 || l.Groups[0].GroupName != "Cedar" {
+		t.Fatalf("Sam's groups: %+v", l)
+	}
+	// Sam is a plain member: cannot invite.
+	if rec := do(h, "POST", "/v1/groups/"+m.GroupId+"/invitations", out.Token, nil); rec.Code != 403 {
+		t.Fatalf("member invite: %d", rec.Code)
+	}
+	// Sam starts on the narrowest preset; only a Group Admin sees that.
+	var ml MemberList
+	_ = json.Unmarshal(do(h, "GET", "/v1/groups/"+m.GroupId+"/members", tok["Jules"], nil).Body.Bytes(), &ml)
+	if len(ml.Members) != 2 || ml.Members[1].Preset == nil || *ml.Members[1].Preset != "friend" {
+		t.Fatalf("admin view of members: %+v", ml)
+	}
+	var ml2 MemberList
+	_ = json.Unmarshal(do(h, "GET", "/v1/groups/"+m.GroupId+"/members", out.Token, nil).Body.Bytes(), &ml2)
+	if len(ml2.Members) != 2 || ml2.Members[0].Preset != nil || ml2.Members[1].Preset != nil {
+		t.Fatalf("member view of members: %+v", ml2)
+	}
+	// The invitation is used up, and Sam can sign in with the password.
+	if rec := join(inv.Token, "Pat", pw); rec.Code != 404 {
+		t.Fatalf("reuse: %d", rec.Code)
+	}
+	if rec := do(h, "POST", "/v1/session", "", map[string]string{"username": "sam", "password": pw}); rec.Code != 200 {
+		t.Fatalf("sign in: %d", rec.Code)
+	}
+	// A revoked invitation does not work either.
+	inv2 := invite()
+	var list InvitationList
+	_ = json.Unmarshal(do(h, "GET", "/v1/groups/"+m.GroupId+"/invitations", tok["Jules"], nil).Body.Bytes(), &list)
+	if rec := do(h, "DELETE", "/v1/invitations/"+list.Invitations[len(list.Invitations)-1].Id, tok["Jules"], nil); rec.Code != 204 {
+		t.Fatalf("revoke: %d", rec.Code)
+	}
+	if rec := join(inv2.Token, "Pat", pw); rec.Code != 404 {
+		t.Fatalf("revoked: %d", rec.Code)
 	}
 }
