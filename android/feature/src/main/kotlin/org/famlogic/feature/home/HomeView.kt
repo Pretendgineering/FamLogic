@@ -164,7 +164,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "feed" || it.id == "board" }
+private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" }
 
 /** The settings of the tiles on this Home, as the catalog declares them. The Data source setting is kept as it is but not offered here yet. */
 @Composable
@@ -374,6 +374,11 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "meals" -> MealsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "routines" -> RoutinesTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "calendar" -> EventsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "checklists" -> ChecklistsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "shopping" -> ShoppingTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "maintenance" -> MaintenanceTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "family_members" -> PeopleTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "wake_up_clock" -> WakeTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "feed" -> FeedTile(item, feed, TileCatalog.find(item.tile)?.empty ?: "", onOpenFeed)
             "board" -> BoardTile(item, board, TileCatalog.find(item.tile)?.empty ?: "", onOpenBoard)
             "note" -> (item.settings["text"] as? String)?.takeIf { it.isNotBlank() }?.let { NoteTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")

@@ -56,8 +56,8 @@ private fun parseColour(hex: String): Color = runCatching { Color(android.graphi
 
 /** The moon, sunrise and sun: a different shape for each state, so colour is never the only cue. */
 @Composable
-fun WakeSymbol(state: WakeNow.State, tint: Color, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(72.dp)) {
+fun WakeSymbol(state: WakeNow.State, tint: Color, modifier: Modifier = Modifier, symbolSize: androidx.compose.ui.unit.Dp = 72.dp) {
+    Canvas(modifier.size(symbolSize)) {
         val r = size.minDimension
         when (state) {
             WakeNow.State.stay -> {
