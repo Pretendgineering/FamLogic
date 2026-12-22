@@ -96,6 +96,8 @@ type Deps struct {
 	Tasks TaskService
 	// Chores serves chores and their occurrences. Nil leaves them off.
 	Chores ChoreService
+	// Rewards serves the star ledger and reward catalog. Nil leaves them off.
+	Rewards RewardService
 	// Calendar serves calendars and events. Nil leaves them off.
 	Calendar CalendarService
 	// Unread serves the group switcher's counters. Nil leaves them off.
@@ -147,6 +149,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Chores != nil && d.Groups != nil {
 			choreRoutes(mux, d.Identity, d.Groups, d.Chores)
+		}
+		if d.Rewards != nil && d.Groups != nil {
+			rewardRoutes(mux, d.Identity, d.Groups, d.Rewards)
 		}
 		if d.Calendar != nil && d.Groups != nil {
 			calendarRoutes(mux, d.Identity, d.Groups, d.Calendar)

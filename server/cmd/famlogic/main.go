@@ -36,6 +36,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/push"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/retention"
+	"github.com/pretendgineering/famlogic/server/internal/rewards"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
@@ -170,7 +171,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	// and add sources; nothing is registered yet. After a restore it stays paused
 	// with the outbound channels until a Server Admin has reviewed the data.
 	jobEngine := &jobs.Engine{DB: db, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }}
-	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow}
+	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
+	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
 	calendarSvc.Notify = outbox
 	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
 	if err := calendarSvc.EnsureReminderSource(ctx, jobEngine); err != nil {
@@ -181,7 +183,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	go jobEngine.Loop(ctx, 15*time.Second, func(err error) { fmt.Fprintf(errOut, "jobs: %s\n", err) })
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, errOut)
 	srv := &http.Server{
-		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Chores: choreSvc, Calendar: calendarSvc, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
+		Handler:           api.Handler(api.Deps{Version: version.Version, Checks: checks(db, layout), Identity: ids, Groups: groupSvc, Policy: policySvc, Live: live.Source{DB: db}, Push: pushSvc, Unread: outbox, Changes: recordsSvc, Home: homeSvc, Tasks: taskSvc, Chores: choreSvc, Rewards: rewardSvc, Calendar: calendarSvc, Web: webui.Handler(), SetupPassword: cfg.SetupPassword.Reveal()}),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	fmt.Fprintf(out, "listening on port %d\n", cfg.Port)

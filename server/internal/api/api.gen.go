@@ -7,6 +7,24 @@ import (
 	"time"
 )
 
+// Defines values for AddRewardRequestApproval.
+const (
+	AddRewardRequestApprovalNone     AddRewardRequestApproval = "none"
+	AddRewardRequestApprovalRequired AddRewardRequestApproval = "required"
+)
+
+// Valid indicates whether the value is a known member of the AddRewardRequestApproval enum.
+func (e AddRewardRequestApproval) Valid() bool {
+	switch e {
+	case AddRewardRequestApprovalNone:
+		return true
+	case AddRewardRequestApprovalRequired:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarColor.
 const (
 	CalendarColorBlue   CalendarColor = "blue"
@@ -226,6 +244,54 @@ func (e CalendarShareRuleLevel) Valid() bool {
 	case CalendarShareRuleLevelManage:
 		return true
 	case CalendarShareRuleLevelView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChoreCompletionBonusState.
+const (
+	ChoreCompletionBonusStateDeclined ChoreCompletionBonusState = "declined"
+	ChoreCompletionBonusStateNone     ChoreCompletionBonusState = "none"
+	ChoreCompletionBonusStatePaid     ChoreCompletionBonusState = "paid"
+	ChoreCompletionBonusStatePending  ChoreCompletionBonusState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ChoreCompletionBonusState enum.
+func (e ChoreCompletionBonusState) Valid() bool {
+	switch e {
+	case ChoreCompletionBonusStateDeclined:
+		return true
+	case ChoreCompletionBonusStateNone:
+		return true
+	case ChoreCompletionBonusStatePaid:
+		return true
+	case ChoreCompletionBonusStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChoreCompletionStarsState.
+const (
+	ChoreCompletionStarsStateDeclined ChoreCompletionStarsState = "declined"
+	ChoreCompletionStarsStateNone     ChoreCompletionStarsState = "none"
+	ChoreCompletionStarsStatePaid     ChoreCompletionStarsState = "paid"
+	ChoreCompletionStarsStatePending  ChoreCompletionStarsState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the ChoreCompletionStarsState enum.
+func (e ChoreCompletionStarsState) Valid() bool {
+	switch e {
+	case ChoreCompletionStarsStateDeclined:
+		return true
+	case ChoreCompletionStarsStateNone:
+		return true
+	case ChoreCompletionStarsStatePaid:
+		return true
+	case ChoreCompletionStarsStatePending:
 		return true
 	default:
 		return false
@@ -769,6 +835,75 @@ func (e RedeemPairingCodeRequestDeviceKind) Valid() bool {
 	}
 }
 
+// Defines values for RewardEntryKind.
+const (
+	Adjust   RewardEntryKind = "adjust"
+	Bonus    RewardEntryKind = "bonus"
+	Earn     RewardEntryKind = "earn"
+	Redeem   RewardEntryKind = "redeem"
+	Reversal RewardEntryKind = "reversal"
+)
+
+// Valid indicates whether the value is a known member of the RewardEntryKind enum.
+func (e RewardEntryKind) Valid() bool {
+	switch e {
+	case Adjust:
+		return true
+	case Bonus:
+		return true
+	case Earn:
+		return true
+	case Redeem:
+		return true
+	case Reversal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RewardItemApproval.
+const (
+	RewardItemApprovalNone     RewardItemApproval = "none"
+	RewardItemApprovalRequired RewardItemApproval = "required"
+)
+
+// Valid indicates whether the value is a known member of the RewardItemApproval enum.
+func (e RewardItemApproval) Valid() bool {
+	switch e {
+	case RewardItemApprovalNone:
+		return true
+	case RewardItemApprovalRequired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RewardRequestStatus.
+const (
+	RewardRequestStatusApproved  RewardRequestStatus = "approved"
+	RewardRequestStatusCancelled RewardRequestStatus = "cancelled"
+	RewardRequestStatusDeclined  RewardRequestStatus = "declined"
+	RewardRequestStatusPending   RewardRequestStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the RewardRequestStatus enum.
+func (e RewardRequestStatus) Valid() bool {
+	switch e {
+	case RewardRequestStatusApproved:
+		return true
+	case RewardRequestStatusCancelled:
+		return true
+	case RewardRequestStatusDeclined:
+		return true
+	case RewardRequestStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetOverrideRequestState.
 const (
 	OverrideAllow   SetOverrideRequestState = "allow"
@@ -994,6 +1129,25 @@ type AddChoreAbsenceRequest struct {
 	MemberId string  `json:"memberId"`
 	Reason   *string `json:"reason,omitempty"`
 	Until    string  `json:"until"`
+}
+
+// AddRewardRequest defines model for AddRewardRequest.
+type AddRewardRequest struct {
+	// Approval Default required.
+	Approval *AddRewardRequestApproval `json:"approval,omitempty"`
+	Cost     int                       `json:"cost"`
+	Title    string                    `json:"title"`
+}
+
+// AddRewardRequestApproval Default required.
+type AddRewardRequestApproval string
+
+// AdjustStarsRequest defines model for AdjustStarsRequest.
+type AdjustStarsRequest struct {
+	Amount   int    `json:"amount"`
+	ChangeId string `json:"changeId"`
+	MemberId string `json:"memberId"`
+	Reason   string `json:"reason"`
 }
 
 // AssignTaskRequest defines model for AssignTaskRequest.
@@ -1264,14 +1418,23 @@ type ChoreBonus struct {
 type ChoreCompletion struct {
 	At string `json:"at"`
 
-	// BonusStars The bonus this completion earned, not yet paid.
-	BonusStars *int     `json:"bonusStars,omitempty"`
-	Id         string   `json:"id"`
-	Note       *string  `json:"note,omitempty"`
-	OnBehalf   bool     `json:"onBehalf"`
-	Performers []string `json:"performers"`
-	RecordedBy string   `json:"recordedBy"`
+	// BonusStars The bonus this completion earned. It is paid when an adult approves it.
+	BonusStars *int                       `json:"bonusStars,omitempty"`
+	BonusState *ChoreCompletionBonusState `json:"bonusState,omitempty"`
+	Id         string                     `json:"id"`
+	Note       *string                    `json:"note,omitempty"`
+	OnBehalf   bool                       `json:"onBehalf"`
+	Performers []string                   `json:"performers"`
+	RecordedBy string                     `json:"recordedBy"`
+	Stars      *int                       `json:"stars,omitempty"`
+	StarsState *ChoreCompletionStarsState `json:"starsState,omitempty"`
 }
+
+// ChoreCompletionBonusState defines model for ChoreCompletion.BonusState.
+type ChoreCompletionBonusState string
+
+// ChoreCompletionStarsState defines model for ChoreCompletion.StarsState.
+type ChoreCompletionStarsState string
 
 // ChoreEntry defines model for ChoreEntry.
 type ChoreEntry struct {
@@ -1350,13 +1513,19 @@ type ChoreSettings struct {
 	Members            []string          `json:"members"`
 	Mode               ChoreSettingsMode `json:"mode"`
 	OpensBeforeMinutes *int              `json:"opensBeforeMinutes,omitempty"`
-	Retired            *bool             `json:"retired,omitempty"`
+
+	// RequiresApproval Hold the stars until an adult with the approve grant verifies the chore. Default false.
+	RequiresApproval *bool `json:"requiresApproval,omitempty"`
+	Retired          *bool `json:"retired,omitempty"`
 
 	// Rule RFC 5545 repeat rule.
 	Rule string `json:"rule"`
 
 	// SkipUnavailable Pass over a member who is away on the occurrence's date. Default true.
 	SkipUnavailable *bool `json:"skipUnavailable,omitempty"`
+
+	// Stars Stars each performer earns for a completion. 0 pays nothing.
+	Stars *int `json:"stars,omitempty"`
 
 	// Start Wall-clock start of the first occurrence in the zone, such as 2026-12-20T09:00:00.
 	Start     string  `json:"start"`
@@ -1501,6 +1670,11 @@ type CreateTaskRequestPriority string
 // CreatedPreset defines model for CreatedPreset.
 type CreatedPreset struct {
 	Id string `json:"id"`
+}
+
+// DeclineRequest defines model for DeclineRequest.
+type DeclineRequest struct {
+	Reason string `json:"reason"`
 }
 
 // EditCalendarEventRequest defines model for EditCalendarEventRequest.
@@ -1808,6 +1982,25 @@ type PasswordRequest struct {
 	Password string `json:"password"`
 }
 
+// PendingChoreCredit defines model for PendingChoreCredit.
+type PendingChoreCredit struct {
+	At           string   `json:"at"`
+	Bonus        *int     `json:"bonus,omitempty"`
+	BonusPending bool     `json:"bonusPending"`
+	ChoreId      string   `json:"choreId"`
+	CompletionId string   `json:"completionId"`
+	OccurrenceId string   `json:"occurrenceId"`
+	Performers   []string `json:"performers"`
+	Stars        *int     `json:"stars,omitempty"`
+	StarsPending bool     `json:"starsPending"`
+	Title        string   `json:"title"`
+}
+
+// PendingChoreCreditList defines model for PendingChoreCreditList.
+type PendingChoreCreditList struct {
+	Credits []PendingChoreCredit `json:"credits"`
+}
+
 // PermissionEntry defines model for PermissionEntry.
 type PermissionEntry struct {
 	Action  string                `json:"action"`
@@ -1913,6 +2106,12 @@ type RedeemPairingCodeRequest struct {
 // RedeemPairingCodeRequestDeviceKind defines model for RedeemPairingCodeRequest.DeviceKind.
 type RedeemPairingCodeRequestDeviceKind string
 
+// RequestRewardRequest defines model for RequestRewardRequest.
+type RequestRewardRequest struct {
+	ChangeId string `json:"changeId"`
+	ItemId   string `json:"itemId"`
+}
+
 // ResetOverridesRequest defines model for ResetOverridesRequest.
 type ResetOverridesRequest struct {
 	Grants []GrantRef `json:"grants"`
@@ -1921,6 +2120,81 @@ type ResetOverridesRequest struct {
 // RestoreTaskVersionRequest defines model for RestoreTaskVersionRequest.
 type RestoreTaskVersionRequest struct {
 	ChangeId string `json:"changeId"`
+}
+
+// ReverseEntryRequest defines model for ReverseEntryRequest.
+type ReverseEntryRequest struct {
+	Reason string `json:"reason"`
+}
+
+// RewardBalance defines model for RewardBalance.
+type RewardBalance struct {
+	// Balance Stars. It can read below zero only after a correction.
+	Balance  int    `json:"balance"`
+	MemberId string `json:"memberId"`
+}
+
+// RewardCatalog defines model for RewardCatalog.
+type RewardCatalog struct {
+	Items []RewardItem `json:"items"`
+}
+
+// RewardEntry defines model for RewardEntry.
+type RewardEntry struct {
+	// Actor The member who made it or system
+	Actor      string          `json:"actor"`
+	Amount     int             `json:"amount"`
+	At         string          `json:"at"`
+	Id         string          `json:"id"`
+	Kind       RewardEntryKind `json:"kind"`
+	MemberId   string          `json:"memberId"`
+	Reason     *string         `json:"reason,omitempty"`
+	ReversedBy *string         `json:"reversedBy,omitempty"`
+	ReversesId *string         `json:"reversesId,omitempty"`
+}
+
+// RewardEntryKind defines model for RewardEntry.Kind.
+type RewardEntryKind string
+
+// RewardItem defines model for RewardItem.
+type RewardItem struct {
+	Approval RewardItemApproval `json:"approval"`
+	Cost     int                `json:"cost"`
+	Id       string             `json:"id"`
+	Retired  bool               `json:"retired"`
+	Title    string             `json:"title"`
+}
+
+// RewardItemApproval defines model for RewardItem.Approval.
+type RewardItemApproval string
+
+// RewardLedger defines model for RewardLedger.
+type RewardLedger struct {
+	Balance  int           `json:"balance"`
+	Entries  []RewardEntry `json:"entries"`
+	MemberId string        `json:"memberId"`
+}
+
+// RewardRequest defines model for RewardRequest.
+type RewardRequest struct {
+	At        string              `json:"at"`
+	Cost      int                 `json:"cost"`
+	DecidedAt *string             `json:"decidedAt,omitempty"`
+	DecidedBy *string             `json:"decidedBy,omitempty"`
+	Id        string              `json:"id"`
+	ItemId    string              `json:"itemId"`
+	MemberId  string              `json:"memberId"`
+	Note      *string             `json:"note,omitempty"`
+	Status    RewardRequestStatus `json:"status"`
+	Title     string              `json:"title"`
+}
+
+// RewardRequestStatus defines model for RewardRequest.Status.
+type RewardRequestStatus string
+
+// RewardRequestList defines model for RewardRequestList.
+type RewardRequestList struct {
+	Requests []RewardRequest `json:"requests"`
 }
 
 // SaveHomeRequest defines model for SaveHomeRequest.
@@ -2233,6 +2507,27 @@ type PutMemberHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// GetStarBalanceParams defines parameters for GetStarBalance.
+type GetStarBalanceParams struct {
+	Member *string `form:"member,omitempty" json:"member,omitempty"`
+}
+
+// ListRewardCatalogParams defines parameters for ListRewardCatalog.
+type ListRewardCatalogParams struct {
+	Retired *bool `form:"retired,omitempty" json:"retired,omitempty"`
+}
+
+// GetStarLedgerParams defines parameters for GetStarLedger.
+type GetStarLedgerParams struct {
+	Member *string `form:"member,omitempty" json:"member,omitempty"`
+	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListRewardRequestsParams defines parameters for ListRewardRequests.
+type ListRewardRequestsParams struct {
+	Status *string `form:"status,omitempty" json:"status,omitempty"`
+}
+
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	Tab ListTasksParamsTab `form:"tab" json:"tab"`
@@ -2272,6 +2567,9 @@ type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
 
 // CompleteChoreOccurrenceJSONRequestBody defines body for CompleteChoreOccurrence for application/json ContentType.
 type CompleteChoreOccurrenceJSONRequestBody = CompleteChoreRequest
+
+// DeclineChoreCreditJSONRequestBody defines body for DeclineChoreCredit for application/json ContentType.
+type DeclineChoreCreditJSONRequestBody = DeclineRequest
 
 // SkipChoreOccurrenceJSONRequestBody defines body for SkipChoreOccurrence for application/json ContentType.
 type SkipChoreOccurrenceJSONRequestBody = SkipChoreRequest
@@ -2332,6 +2630,21 @@ type PreviewPresetChangeJSONRequestBody = PresetChangesRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest
+
+// AdjustStarsJSONRequestBody defines body for AdjustStars for application/json ContentType.
+type AdjustStarsJSONRequestBody = AdjustStarsRequest
+
+// AddRewardJSONRequestBody defines body for AddReward for application/json ContentType.
+type AddRewardJSONRequestBody = AddRewardRequest
+
+// ReverseStarEntryJSONRequestBody defines body for ReverseStarEntry for application/json ContentType.
+type ReverseStarEntryJSONRequestBody = ReverseEntryRequest
+
+// RequestRewardJSONRequestBody defines body for RequestReward for application/json ContentType.
+type RequestRewardJSONRequestBody = RequestRewardRequest
+
+// DeclineRewardRequestJSONRequestBody defines body for DeclineRewardRequest for application/json ContentType.
+type DeclineRewardRequestJSONRequestBody = DeclineRequest
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest

@@ -75,6 +75,31 @@
       "id": "operate_device",
       "meaning": "Use a device's own controls (Launcher, display)",
       "presets": "O"
+    },
+    {
+      "id": "view_all",
+      "meaning": "See everyone's balance and history, not only one's own",
+      "presets": "adults"
+    },
+    {
+      "id": "request",
+      "meaning": "Ask for a reward from the catalog",
+      "presets": "everyone with a balance"
+    },
+    {
+      "id": "approve",
+      "meaning": "Approve or decline reward requests and chore stars, and pay bonuses",
+      "presets": "adults"
+    },
+    {
+      "id": "adjust",
+      "meaning": "Add, remove or reverse stars by hand, audited with a reason",
+      "presets": "adults"
+    },
+    {
+      "id": "manage_catalog",
+      "meaning": "Add and retire rewards in the catalog",
+      "presets": "adults"
     }
   ],
   "areas": [
@@ -142,6 +167,19 @@
         "delete_own",
         "delete_shared",
         "restore",
+        "manage_area"
+      ]
+    },
+    {
+      "id": "rewards",
+      "label": "Rewards and stars",
+      "actions": [
+        "view",
+        "view_all",
+        "request",
+        "approve",
+        "adjust",
+        "manage_catalog",
         "manage_area"
       ]
     },
@@ -217,6 +255,14 @@
           "delete_own",
           "restore"
         ],
+        "rewards": [
+          "view",
+          "view_all",
+          "request",
+          "approve",
+          "adjust",
+          "manage_catalog"
+        ],
         "chores": [
           "view",
           "complete",
@@ -273,6 +319,10 @@
           "delete_own",
           "restore"
         ],
+        "rewards": [
+          "view",
+          "request"
+        ],
         "chores": [
           "view",
           "complete",
@@ -314,6 +364,10 @@
           "view",
           "complete"
         ],
+        "rewards": [
+          "view",
+          "request"
+        ],
         "chores": [
           "view",
           "complete"
@@ -345,6 +399,10 @@
           "view",
           "complete"
         ],
+        "rewards": [
+          "view",
+          "request"
+        ],
         "chores": [
           "view",
           "complete"
@@ -374,6 +432,10 @@
           "edit_own",
           "delete_own",
           "restore"
+        ],
+        "rewards": [
+          "view",
+          "request"
         ],
         "chores": [
           "view",
