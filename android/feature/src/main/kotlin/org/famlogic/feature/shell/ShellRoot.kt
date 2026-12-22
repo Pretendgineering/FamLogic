@@ -204,13 +204,15 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
     if (active != null) {
         LaunchedEffect(active.groupId) { model.people.open(active) }
         PeopleCard(active, model.people)
+        LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
+        LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
+        org.famlogic.feature.tools.ToolsCard(model.tools, model.timers)
         LaunchedEffect(active.groupId) { model.profiles.open(active.groupId) }
         org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards)
         LaunchedEffect(active.groupId) { model.contacts.open(active.groupId, active.membershipId) }
         org.famlogic.feature.profiles.ContactsCard(model.contacts)
-        LaunchedEffect(active.groupId, active.isGroupAdmin) { model.tools.open(active.groupId, active.isGroupAdmin) }
-        LaunchedEffect(active.groupId) { model.timers.open(active.groupId, active.membershipId) }
-        org.famlogic.feature.tools.ToolsCard(model.tools, model.timers)
+        LaunchedEffect(active.groupId) { model.maintenance.open(active.groupId) }
+        org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         LaunchedEffect(active.groupId, active.isGroupAdmin) { model.vault.open(active.groupId, active.isGroupAdmin) }
         if (active.isGroupAdmin) org.famlogic.feature.vault.VaultCard(model.vault)
     }

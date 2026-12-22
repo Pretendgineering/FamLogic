@@ -30,6 +30,7 @@ interface ShellBackend {
     val timers: org.famlogic.core.timers.TimersBackend get() = org.famlogic.core.timers.NoTimersBackend
     val tools: org.famlogic.core.tools.ToolsBackend get() = org.famlogic.core.tools.NoToolsBackend
     val vault: org.famlogic.core.vault.VaultBackend get() = org.famlogic.core.vault.NoVaultBackend
+    val maintenance: org.famlogic.core.maintenance.MaintenanceBackend get() = org.famlogic.core.maintenance.NoMaintenanceBackend
     val contacts: org.famlogic.core.profiles.ContactsBackend get() = org.famlogic.core.profiles.NoContactsBackend
 
     suspend fun start(): StartState
@@ -89,6 +90,7 @@ class ApiBackend(
     override val contacts = org.famlogic.core.profiles.ApiContactsBackend(baseUrl, client)
     override val tools = org.famlogic.core.tools.ApiToolsBackend(baseUrl, client)
     override val vault = org.famlogic.core.vault.ApiVaultBackend(baseUrl, client)
+    override val maintenance = org.famlogic.core.maintenance.ApiMaintenanceBackend(baseUrl, client)
     override val timers = org.famlogic.core.timers.ApiTimersBackend(baseUrl, client)
 
     private val identityApi = org.famlogic.core.api.apis.IdentityApi(baseUrl, client)

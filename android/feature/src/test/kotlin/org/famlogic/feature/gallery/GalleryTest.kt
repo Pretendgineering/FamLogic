@@ -115,6 +115,13 @@ class GalleryTest {
         gallery("vault") { org.famlogic.feature.vault.VaultCard(m) }
     }
 
+    @Test fun maintenance() {
+        val b = org.famlogic.feature.maintenance.FakeMaintenance()
+        val m = org.famlogic.core.maintenance.MaintenanceModel({ b }, scope).also { it.open("g1") }
+        m.openAsset(kotlinx.coroutines.runBlocking { b.assets("g1") }.first())
+        gallery("maintenance") { org.famlogic.feature.maintenance.MaintenanceCard(m) }
+    }
+
     @Test fun timers() {
         val b = org.famlogic.feature.timers.FakeTimers()
         val m = TimersModel({ b }, scope).also { it.open("g1", "m-g1") }

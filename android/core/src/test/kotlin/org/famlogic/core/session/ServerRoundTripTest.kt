@@ -382,6 +382,22 @@ class ServerRoundTripTest {
         calendarConnectionsRoundTrip(b, gid)
         timersRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
+        maintenanceRoundTrip(b, gid)
+    }
+
+    private suspend fun maintenanceRoundTrip(b: ApiBackend, gid: String) {
+        val m = b.maintenance
+        val car = m.addAsset(gid, org.famlogic.core.api.models.CreateMaintenanceAssetRequest.Kind.vehicle, "Cedar car", "Driveway", org.famlogic.core.api.models.MaintenanceMeterInput("Odometer", org.famlogic.core.api.models.MaintenanceMeterInput.Unit.km))
+        assertTrue(m.assets(gid).any { it.id == car.id })
+        val meter = m.detail(gid, car.id).asset.meters.single()
+        m.addReading(gid, car.id, org.famlogic.core.api.models.AddMaintenanceReadingRequest(meter.id, 41000.0, org.famlogic.core.tasks.newChangeId(), true))
+        m.addRule(gid, car.id, org.famlogic.core.api.models.CreateMaintenanceRuleRequest("Oil change", org.famlogic.core.tasks.newChangeId(), 365, meter.id, 10000.0))
+        m.logService(gid, car.id, org.famlogic.core.api.models.LogMaintenanceServiceRequest("Brake pads", org.famlogic.core.tasks.newChangeId(), cost = org.famlogic.core.api.models.MaintenanceCostInput(1250, "USD", org.famlogic.core.api.models.MaintenanceCostInput.Kind.actual)))
+        val d = m.detail(gid, car.id)
+        assertEquals("Oil change", d.due.single().rule.title)
+        assertTrue(d.history.any { it.title == "Brake pads" })
+        assertTrue(d.spend.visible)
+        assertTrue(org.famlogic.core.maintenance.MaintenanceWords.spend(d)!!.contains("12.50 USD"))
     }
 
     private suspend fun vaultRoundTrip(b: ApiBackend, gid: String, mine: String) {
