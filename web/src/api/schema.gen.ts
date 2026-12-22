@@ -2759,6 +2759,12 @@ export interface components {
             deviceId: string;
             membership: components["schemas"]["GroupMembership"];
         };
+        CreateInvitationRequest: {
+            /** @description The id of the role the person starts on. Defaults to friend, the narrowest. */
+            preset?: string;
+            /** @description When true the person joins but waits, with no access, until a Group Admin approves them (06B, IDEA-324). */
+            needsApproval?: boolean;
+        };
         Invitation: {
             id: string;
             token: string;
@@ -2771,6 +2777,8 @@ export interface components {
             expiresAt: string;
         };
         InvitationStatus: {
+            preset: string;
+            needsApproval: boolean;
             id: string;
             /** @enum {string} */
             status: "pending" | "accepted" | "expired" | "revoked";
@@ -2788,6 +2796,8 @@ export interface components {
             suspended: boolean;
             /** @description The id of the member's preset. Shown to Group Admins only. */
             preset?: string;
+            /** @description True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member. */
+            awaitingApproval?: boolean;
         };
         SetSuspensionRequest: {
             suspended: boolean;
@@ -4635,7 +4645,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CreateInvitationRequest"];
+            };
+        };
         responses: {
             /** @description The invitation. The token is shown once. */
             201: {

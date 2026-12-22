@@ -780,6 +780,12 @@ paths:
           required: true
           schema:
             type: string
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvitationRequest'
       responses:
         '201':
           description: The invitation. The token is shown once.
@@ -6816,6 +6822,15 @@ components:
           type: string
         membership:
           $ref: '#/components/schemas/GroupMembership'
+    CreateInvitationRequest:
+      type: object
+      properties:
+        preset:
+          type: string
+          description: The id of the role the person starts on. Defaults to friend, the narrowest.
+        needsApproval:
+          type: boolean
+          description: When true the person joins but waits, with no access, until a Group Admin approves them (06B, IDEA-324).
     Invitation:
       type: object
       required: [id, token, expiresAt]
@@ -6838,8 +6853,12 @@ components:
           format: date-time
     InvitationStatus:
       type: object
-      required: [id, status, expiresAt]
+      required: [id, status, expiresAt, preset, needsApproval]
       properties:
+        preset:
+          type: string
+        needsApproval:
+          type: boolean
         id:
           type: string
         status:
@@ -6873,6 +6892,9 @@ components:
         preset:
           type: string
           description: The id of the member's preset. Shown to Group Admins only.
+        awaitingApproval:
+          type: boolean
+          description: True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
     SetSuspensionRequest:
       type: object
       required: [suspended, confirmed]

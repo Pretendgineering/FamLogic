@@ -12,6 +12,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 )
 
@@ -29,6 +30,10 @@ func groupsSetup(t *testing.T) (http.Handler, *groups.Service, map[string]string
 	}
 	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
 	gs := groups.NewService(db, nil)
+	cat, err := policy.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
 	ids, tokens := map[string]string{}, map[string]string{}
 	for _, u := range []string{"Jules", "Robin"} {
 		a, err := svc.CreateAccount(context.Background(), u, pw)
@@ -41,7 +46,7 @@ func groupsSetup(t *testing.T) (http.Handler, *groups.Service, map[string]string
 		}
 		ids[u], tokens[u] = a.ID, s.Token
 	}
-	return Handler(Deps{Version: "v", Identity: svc, Groups: gs}), gs, ids, tokens
+	return Handler(Deps{Version: "v", Identity: svc, Groups: gs, Policy: policy.NewService(db, cat, nil)}), gs, ids, tokens
 }
 
 func TestGroupsCreateListSwitch(t *testing.T) {
@@ -333,5 +338,64 @@ func TestJoinWithInvitationCreatesAccountAndMembership(t *testing.T) {
 	}
 	if rec := join(inv2.Token, "Pat", pw); rec.Code != 404 {
 		t.Fatalf("revoked: %d", rec.Code)
+	}
+}
+
+func TestInvitationStartingRoleAndApproval(t *testing.T) {
+	h, _, _, tok := groupsSetup(t)
+	var m GroupMembership
+	_ = json.Unmarshal(do(h, "POST", "/v1/groups", tok["Jules"], map[string]string{"name": "Cedar", "displayName": "Jules"}).Body.Bytes(), &m)
+	base := "/v1/groups/" + m.GroupId
+	if rec := do(h, "POST", base+"/invitations", tok["Jules"], map[string]any{"preset": "wizard"}); rec.Code != 400 {
+		t.Fatalf("unknown role: %d", rec.Code)
+	}
+	// A starting role is applied on joining.
+	var inv Invitation
+	_ = json.Unmarshal(do(h, "POST", base+"/invitations", tok["Jules"], map[string]any{"preset": "adult"}).Body.Bytes(), &inv)
+	join := func(token, user string) JoinWithInvitationResponse {
+		var out JoinWithInvitationResponse
+		rec := do(h, "POST", "/v1/invitations/join", "", map[string]string{"token": token, "username": user, "password": pw})
+		if rec.Code != 201 {
+			t.Fatalf("join %s: %d %s", user, rec.Code, rec.Body)
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return out
+	}
+	sam := join(inv.Token, "Sam")
+	var ml MemberList
+	_ = json.Unmarshal(do(h, "GET", base+"/members", tok["Jules"], nil).Body.Bytes(), &ml)
+	if *ml.Members[1].Preset != "adult" || *ml.Members[1].AwaitingApproval || sam.Membership.Suspended {
+		t.Fatalf("starting role: %+v", ml.Members[1])
+	}
+	// An invitation that needs approval lets the person in, with no access, until approved.
+	_ = json.Unmarshal(do(h, "POST", base+"/invitations", tok["Jules"], map[string]any{"preset": "teenager", "needsApproval": true}).Body.Bytes(), &inv)
+	pat := join(inv.Token, "Pat")
+	if !pat.Membership.Suspended {
+		t.Fatalf("Pat should be waiting: %+v", pat.Membership)
+	}
+	if rec := do(h, "GET", base+"/members", pat.Token, nil); rec.Code != 403 {
+		t.Fatalf("waiting person reads members: %d", rec.Code)
+	}
+	var adminView, samView MemberList
+	_ = json.Unmarshal(do(h, "GET", base+"/members", tok["Jules"], nil).Body.Bytes(), &adminView)
+	_ = json.Unmarshal(do(h, "GET", base+"/members", sam.Token, nil).Body.Bytes(), &samView)
+	if len(adminView.Members) != 3 || !*adminView.Members[2].AwaitingApproval || *adminView.Members[2].Preset != "teenager" {
+		t.Fatalf("admin view: %+v", adminView.Members)
+	}
+	if len(samView.Members) != 2 {
+		t.Fatalf("other members must not see someone waiting: %+v", samView.Members)
+	}
+	var pending InvitationList
+	_ = json.Unmarshal(do(h, "GET", base+"/invitations", tok["Jules"], nil).Body.Bytes(), &pending)
+	if last := pending.Invitations[len(pending.Invitations)-1]; !last.NeedsApproval || last.Preset != "teenager" {
+		t.Fatalf("invitation list: %+v", last)
+	}
+	// Approving lets Pat in.
+	id := adminView.Members[2].MembershipId
+	if rec := do(h, "PUT", base+"/members/"+id+"/suspension", tok["Jules"], map[string]any{"suspended": false, "confirmed": true}); rec.Code != 204 {
+		t.Fatalf("approve: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", base+"/members", pat.Token, nil); rec.Code != 200 {
+		t.Fatalf("approved person reads members: %d", rec.Code)
 	}
 }
