@@ -6303,6 +6303,394 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/polls:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPolls
+      summary: Polls on a host
+      description: "The polls on one host record that I may see, oldest first. Votes are filled in only where my results setting allows."
+      tags: [polls]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: hostId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The polls.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PollList'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or poll, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The poll has closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createPoll
+      summary: Create a poll
+      description: "A poll hangs off a host record I can read and follows that host's audience."
+      tags: [polls]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePollRequest'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Poll'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or poll, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The poll has closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/polls/{pollId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getPoll
+      summary: One poll
+      tags: [polls]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The poll.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Poll'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or poll, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The poll has closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deletePoll
+      summary: Delete a poll
+      description: "Moves it to the recycle bin. Its maker can; anyone else needs the delete permission on polls."
+      tags: [polls]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or poll, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The poll has closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/polls/{pollId}/vote:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: votePoll
+      summary: Vote or change my vote
+      description: "Send the option ids I choose. An empty list takes my vote back. Votes can change until the poll closes."
+      tags: [polls]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PollVoteRequest'
+      responses:
+        '200':
+          description: My vote is in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Poll'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or poll, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The poll has closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/polls/{pollId}/options:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addPollOption
+      summary: Add an option
+      description: "Only when the poll allows participants to add options."
+      tags: [polls]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPollOptionRequest'
+      responses:
+        '200':
+          description: The poll with the new option.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Poll'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or poll, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The poll has closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/polls/{pollId}/close:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pollId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: closePoll
+      summary: Close a poll now
+      description: "Its maker can; anyone else needs the edit permission on polls."
+      tags: [polls]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosePollRequest'
+      responses:
+        '200':
+          description: The closed poll.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Poll'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or poll, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The poll has closed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/boards:
     parameters:
       - name: groupId
@@ -17024,6 +17412,88 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this board.
+    PollOption:
+      type: object
+      required: [id, text, addedBy]
+      properties:
+        id: {type: string}
+        text: {type: string}
+        addedBy: {type: string, description: "The membership id of whoever added it."}
+        votes: {type: integer, description: "Present only when results are visible to me."}
+        voters:
+          type: array
+          description: "Membership ids. Present only when results are visible to me and the poll is not anonymous."
+          items: {type: string}
+    Poll:
+      type: object
+      required: [id, revision, hostId, owner, question, options, multiple, anonymous, results, allowAdd, closed, created, voted, myChoices, resultsVisible]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        hostId: {type: string}
+        owner: {type: string}
+        question: {type: string}
+        options:
+          type: array
+          items:
+            $ref: '#/components/schemas/PollOption'
+        multiple: {type: boolean}
+        anonymous: {type: boolean}
+        results: {type: string, enum: [always, after_vote, after_close]}
+        allowAdd: {type: boolean}
+        closes: {type: string, format: date-time}
+        closedAt: {type: string, format: date-time}
+        closed: {type: boolean}
+        created: {type: string, format: date-time}
+        voted: {type: boolean}
+        myChoices:
+          type: array
+          items: {type: string}
+        resultsVisible: {type: boolean}
+        voterCount: {type: integer, description: "Present only when results are visible to me."}
+    PollList:
+      type: object
+      required: [polls]
+      properties:
+        polls:
+          type: array
+          items:
+            $ref: '#/components/schemas/Poll'
+    CreatePollRequest:
+      type: object
+      required: [hostId, question, options, changeId]
+      properties:
+        hostId: {type: string}
+        question: {type: string, minLength: 1, maxLength: 200}
+        options:
+          type: array
+          minItems: 2
+          maxItems: 20
+          items: {type: string, minLength: 1, maxLength: 100}
+        multiple: {type: boolean}
+        anonymous: {type: boolean}
+        results: {type: string, enum: [always, after_vote, after_close]}
+        allowAdd: {type: boolean}
+        closes: {type: string, format: date-time}
+        changeId: {type: string}
+    PollVoteRequest:
+      type: object
+      required: [choices]
+      properties:
+        choices:
+          type: array
+          items: {type: string}
+    AddPollOptionRequest:
+      type: object
+      required: [text, changeId]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 100}
+        changeId: {type: string}
+    ClosePollRequest:
+      type: object
+      required: [changeId]
+      properties:
+        changeId: {type: string}
     BoardList:
       type: object
       required: [boards, canMakeShared, canMakePrivate]

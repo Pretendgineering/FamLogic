@@ -127,6 +127,7 @@ func (s *Service) PermanentDelete(ctx context.Context, a Actor, id string, confi
 
 func purgeRecord(ctx context.Context, tx *sql.Tx, id string) error {
 	for _, q := range []string{
+		`DELETE FROM poll_votes WHERE poll_id = ?`,
 		`DELETE FROM record_shares WHERE record_id = ?`,
 		`DELETE FROM calendar_invites WHERE event_id = ?`,
 		`DELETE FROM calendar_reminders_sent WHERE event_id = ?`,

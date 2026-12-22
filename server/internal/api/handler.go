@@ -137,6 +137,8 @@ type Deps struct {
 	Feed FeedService
 	// Board serves the Bulletin Board. Nil leaves it off.
 	Board BoardService
+	// Polls serves shared polls. Nil leaves them off.
+	Polls PollService
 	// Calendar serves calendars and events. Nil leaves them off.
 	Calendar CalendarService
 	// CalDAV is the calendar-app door (/dav/ and /.well-known/caldav). Nil leaves it off.
@@ -257,6 +259,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Board != nil && d.Groups != nil {
 			boardRoutes(mux, d.Identity, d.Groups, d.Board)
+		}
+		if d.Polls != nil && d.Groups != nil {
+			pollRoutes(mux, d.Identity, d.Groups, d.Polls)
 		}
 		if d.Feed != nil && d.Groups != nil {
 			feedRoutes(mux, d.Identity, d.Groups, d.Feed)
