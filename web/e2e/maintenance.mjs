@@ -32,6 +32,7 @@ const page = await ctx.newPage();
 const car = { id: 'a1', revision: 1, kind: 'vehicle', name: 'Cedar wagon', location: 'Driveway', parent: '', fields: [], meters: [{ id: 'mt1', name: 'Odometer', unit: 'km' }], archived: false };
 const house = { id: 'a2', revision: 1, kind: 'home', name: 'Cedar house', location: '', parent: '', fields: [], meters: [], archived: false };
 let ticked = false;
+let renewals = [];
 let assets = [];
 let history = [];
 const calls = [];
@@ -60,6 +61,8 @@ await page.route('**/v1/**', (route) => {
   if (p === base + '/a1' && req.method() === 'GET') {
     return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [] }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
   }
+  if (p.endsWith('/renewals') && req.method() === 'GET') return json({ renewals: p.includes('/a1/') ? renewals : [] });
+  if (p === base + '/a1/renewals' && req.method() === 'POST') { calls.push(`renewal ${body.title} ${body.expires}`); renewals = [{ id: 'n1', revision: 1, asset: 'a1', kind: body.kind, title: body.title, expires: body.expires, leadDays: 30, responsible: '', notes: '', history: [] }]; return json(renewals[0], 201); }
   if (p === base + '/a2' && req.method() === 'GET') return json({ asset: house, rules: [], history: [], due: [], spend: { visible: true, byCurrency: {} } });
   if (p === base + '/a2/home-features' || p === base + '/a2/home-features/gutters') {
     if (req.method() === 'PUT') { calls.push(`tick gutters ${body.ticked}`); ticked = body.ticked; }
@@ -88,6 +91,12 @@ await box.locator('li:has-text("New tyres")').waitFor();
 check(calls.includes('service New tyres 62000'), `calls: ${calls}`);
 check((await box.innerText()).includes('620.00 USD'), 'the cost was not shown');
 if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-asset-phone.png') });
+await box.locator('button:has-text("Add something that expires")').click();
+await dlg.getByLabel('Name', { exact: true }).fill('Car insurance');
+await dlg.getByLabel('Expires').fill('2027-03-31');
+await dlg.locator('button:has-text("Add")').last().click();
+await box.locator('li:has-text("Car insurance: 2027-03-31")').waitFor();
+check(calls.includes('renewal Car insurance 2027-03-31'), `calls: ${calls}`);
 assets = [car, house];
 await box.locator('button:has-text("All assets")').click();
 await box.locator('button:has-text("Cedar house")').click();
