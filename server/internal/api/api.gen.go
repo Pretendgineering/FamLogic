@@ -1510,6 +1510,24 @@ func (e RoutineStepDurationKind) Valid() bool {
 	}
 }
 
+// Defines values for ServerHealthState.
+const (
+	Attention ServerHealthState = "attention"
+	Ok        ServerHealthState = "ok"
+)
+
+// Valid indicates whether the value is a known member of the ServerHealthState enum.
+func (e ServerHealthState) Valid() bool {
+	switch e {
+	case Attention:
+		return true
+	case Ok:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SetOverrideRequestState.
 const (
 	OverrideAllow   SetOverrideRequestState = "allow"
@@ -3997,6 +4015,18 @@ type SaveTimerPresetRequest struct {
 type SaveTimerResultRequest struct {
 	Note *string `json:"note,omitempty"`
 }
+
+// ServerHealth defines model for ServerHealth.
+type ServerHealth struct {
+	NewestBackupAt *time.Time `json:"newestBackupAt,omitempty"`
+
+	// ProblemCount How many things need attention. The sentences are on the server status.
+	ProblemCount int               `json:"problemCount"`
+	State        ServerHealthState `json:"state"`
+}
+
+// ServerHealthState defines model for ServerHealth.State.
+type ServerHealthState string
 
 // ServerStatus defines model for ServerStatus.
 type ServerStatus struct {

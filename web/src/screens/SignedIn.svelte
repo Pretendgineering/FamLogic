@@ -171,7 +171,7 @@
 
 {#if !loading && active}
   {#if shown === 'home'}
-    <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} />
+    <Home {api} group={active} unread={unread[active.groupId] ?? 0} refresh={changesSeen + myTaskChanges} serverAdmin={me.serverAdmin === true} />
     {#if active.isGroupAdmin}
       <Button variant="secondary" onclick={() => (managing = !managing)}>{managing ? 'Close member Homes' : 'Manage member Homes'}</Button>
       {#if managing}<Simulator {api} group={active} />{/if}
