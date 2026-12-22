@@ -7,6 +7,24 @@ import (
 	"time"
 )
 
+// Defines values for AddHabitRequestKind.
+const (
+	AddHabitRequestKindBuild  AddHabitRequestKind = "build"
+	AddHabitRequestKindDeduct AddHabitRequestKind = "deduct"
+)
+
+// Valid indicates whether the value is a known member of the AddHabitRequestKind enum.
+func (e AddHabitRequestKind) Valid() bool {
+	switch e {
+	case AddHabitRequestKindBuild:
+		return true
+	case AddHabitRequestKindDeduct:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddRewardRequestApproval.
 const (
 	AddRewardRequestApprovalNone     AddRewardRequestApproval = "none"
@@ -661,6 +679,24 @@ func (e GroupMembershipDeletionState) Valid() bool {
 	}
 }
 
+// Defines values for HabitKind.
+const (
+	HabitKindBuild  HabitKind = "build"
+	HabitKindDeduct HabitKind = "deduct"
+)
+
+// Valid indicates whether the value is a known member of the HabitKind enum.
+func (e HabitKind) Valid() bool {
+	switch e {
+	case HabitKindBuild:
+		return true
+	case HabitKindDeduct:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthStatus.
 const (
 	HealthStatusOk HealthStatus = "ok"
@@ -1130,6 +1166,17 @@ type AddChoreAbsenceRequest struct {
 	Reason   *string `json:"reason,omitempty"`
 	Until    string  `json:"until"`
 }
+
+// AddHabitRequest defines model for AddHabitRequest.
+type AddHabitRequest struct {
+	Explanation *string             `json:"explanation,omitempty"`
+	Kind        AddHabitRequestKind `json:"kind"`
+	Points      int                 `json:"points"`
+	Title       string              `json:"title"`
+}
+
+// AddHabitRequestKind defines model for AddHabitRequest.Kind.
+type AddHabitRequestKind string
 
 // AddRewardRequest defines model for AddRewardRequest.
 type AddRewardRequest struct {
@@ -1816,6 +1863,30 @@ type GroupPresetList struct {
 	Presets []GroupPreset `json:"presets"`
 }
 
+// Habit defines model for Habit.
+type Habit struct {
+	Explanation *string   `json:"explanation,omitempty"`
+	Id          string    `json:"id"`
+	Kind        HabitKind `json:"kind"`
+	Points      int       `json:"points"`
+	Retired     bool      `json:"retired"`
+	Title       string    `json:"title"`
+}
+
+// HabitKind defines model for Habit.Kind.
+type HabitKind string
+
+// HabitList defines model for HabitList.
+type HabitList struct {
+	Habits []Habit `json:"habits"`
+}
+
+// HabitSettings defines model for HabitSettings.
+type HabitSettings struct {
+	Deductions bool `json:"deductions"`
+	Enabled    bool `json:"enabled"`
+}
+
 // Health defines model for Health.
 type Health struct {
 	Status HealthStatus `json:"status"`
@@ -2082,6 +2153,15 @@ type PushSubscription struct {
 	P256dh   string `json:"p256dh"`
 }
 
+// RecordHabitRequest defines model for RecordHabitRequest.
+type RecordHabitRequest struct {
+	ChangeId string `json:"changeId"`
+	MemberId string `json:"memberId"`
+
+	// Reason Required for a deduction.
+	Reason *string `json:"reason,omitempty"`
+}
+
 // RecoveryCodes defines model for RecoveryCodes.
 type RecoveryCodes struct {
 	Codes []string `json:"codes"`
@@ -2133,9 +2213,13 @@ type RewardCatalog struct {
 // RewardEntry defines model for RewardEntry.
 type RewardEntry struct {
 	// Actor The member who made it or system
-	Actor      string          `json:"actor"`
-	Amount     int             `json:"amount"`
-	At         string          `json:"at"`
+	Actor  string `json:"actor"`
+	Amount int    `json:"amount"`
+	At     string `json:"at"`
+
+	// HabitId Set when the entry came from a habit.
+	HabitId    *string         `json:"habitId,omitempty"`
+	HabitTitle *string         `json:"habitTitle,omitempty"`
 	Id         string          `json:"id"`
 	Kind       RewardEntryKind `json:"kind"`
 	MemberId   string          `json:"memberId"`
@@ -2627,6 +2711,15 @@ type AdjustStarsJSONRequestBody = AdjustStarsRequest
 
 // AddRewardJSONRequestBody defines body for AddReward for application/json ContentType.
 type AddRewardJSONRequestBody = AddRewardRequest
+
+// AddHabitJSONRequestBody defines body for AddHabit for application/json ContentType.
+type AddHabitJSONRequestBody = AddHabitRequest
+
+// SetHabitSettingsJSONRequestBody defines body for SetHabitSettings for application/json ContentType.
+type SetHabitSettingsJSONRequestBody = HabitSettings
+
+// RecordHabitJSONRequestBody defines body for RecordHabit for application/json ContentType.
+type RecordHabitJSONRequestBody = RecordHabitRequest
 
 // ReverseStarEntryJSONRequestBody defines body for ReverseStarEntry for application/json ContentType.
 type ReverseStarEntryJSONRequestBody = ReverseEntryRequest

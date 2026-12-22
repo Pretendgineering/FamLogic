@@ -27,11 +27,17 @@ type RewardService interface {
 	Approve(ctx context.Context, a records.Actor, id string) (rewards.Request, error)
 	Decline(ctx context.Context, a records.Actor, id, reason string) (rewards.Request, error)
 	Cancel(ctx context.Context, a records.Actor, id string) (rewards.Request, error)
+	HabitSettings(ctx context.Context, a records.Actor) (rewards.HabitSettings, error)
+	SetHabitSettings(ctx context.Context, a records.Actor, in rewards.HabitSettings) (rewards.HabitSettings, error)
+	Habits(ctx context.Context, a records.Actor) ([]rewards.Habit, error)
+	AddHabit(ctx context.Context, a records.Actor, title, kind string, points int, explanation string) (rewards.Habit, error)
+	RetireHabit(ctx context.Context, a records.Actor, id string) error
+	RecordHabit(ctx context.Context, a records.Actor, habitID, member, reason, changeID string) (rewards.Entry, error)
 }
 
 func apiEntry(e rewards.Entry) RewardEntry {
 	return RewardEntry{Id: e.ID, MemberId: e.MemberID, Amount: e.Amount, Kind: RewardEntryKind(e.Kind), Reason: optional(e.Reason), Actor: e.Actor,
-		ReversesId: optional(e.ReversesID), ReversedBy: optional(e.ReversedBy), At: e.At}
+		ReversesId: optional(e.ReversesID), ReversedBy: optional(e.ReversedBy), HabitId: optional(e.HabitID), HabitTitle: optional(e.HabitTitle), At: e.At}
 }
 
 func apiRequest(r rewards.Request) RewardRequest {
@@ -41,6 +47,10 @@ func apiRequest(r rewards.Request) RewardRequest {
 
 func apiItem(i rewards.Item) RewardItem {
 	return RewardItem{Id: i.ID, Title: i.Title, Cost: i.Cost, Approval: RewardItemApproval(i.Approval), Retired: i.Retired}
+}
+
+func apiHabit(h rewards.Habit) Habit {
+	return Habit{Id: h.ID, Title: h.Title, Kind: HabitKind(h.Kind), Points: h.Points, Explanation: optional(h.Explanation), Retired: h.Retired}
 }
 
 func rewardRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RewardService) {
@@ -223,5 +233,77 @@ func rewardRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RewardService) 
 			return
 		}
 		writeJSON(w, http.StatusOK, apiRequest(q))
+	})
+	hb := base + "/habits"
+	route("GET "+hb+"/settings", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		v, err := rs.HabitSettings(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, HabitSettings{Enabled: v.Enabled, Deductions: v.Deductions})
+	})
+	route("PUT "+hb+"/settings", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in HabitSettings
+		if !decode(w, r, &in) {
+			return
+		}
+		v, err := rs.SetHabitSettings(r.Context(), a, rewards.HabitSettings{Enabled: in.Enabled, Deductions: in.Deductions})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, HabitSettings{Enabled: v.Enabled, Deductions: v.Deductions})
+	})
+	route("GET "+hb, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := rs.Habits(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := HabitList{Habits: make([]Habit, 0, len(list))}
+		for _, h := range list {
+			out.Habits = append(out.Habits, apiHabit(h))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+hb, true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddHabitRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		expl := ""
+		if in.Explanation != nil {
+			expl = *in.Explanation
+		}
+		h, err := rs.AddHabit(r.Context(), a, in.Title, string(in.Kind), in.Points, expl)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiHabit(h))
+	})
+	route("DELETE "+hb+"/{habitId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := rs.RetireHabit(r.Context(), a, r.PathValue("habitId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+hb+"/{habitId}/record", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in RecordHabitRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		reason := ""
+		if in.Reason != nil {
+			reason = *in.Reason
+		}
+		e, err := rs.RecordHabit(r.Context(), a, r.PathValue("habitId"), in.MemberId, reason, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiEntry(e))
 	})
 }
