@@ -8433,6 +8433,13 @@ type SaveRecipeRequest struct {
 	Title       string             `json:"title"`
 }
 
+// SaveSearchRequest defines model for SaveSearchRequest.
+type SaveSearchRequest struct {
+	Filters *SearchFilters `json:"filters,omitempty"`
+	Name    string         `json:"name"`
+	Text    string         `json:"text"`
+}
+
 // SaveTimelineRequest defines model for SaveTimelineRequest.
 type SaveTimelineRequest struct {
 	ApplyNow *bool           `json:"applyNow,omitempty"`
@@ -8489,10 +8496,75 @@ type SavedJourneyList struct {
 	Journeys []SavedJourney `json:"journeys"`
 }
 
+// SavedSearch defines model for SavedSearch.
+type SavedSearch struct {
+	Filters SearchFilters `json:"filters"`
+	Id      string        `json:"id"`
+
+	// Name Empty for a recent search.
+	Name *string `json:"name,omitempty"`
+	Text string  `json:"text"`
+}
+
+// SavedSearchList defines model for SavedSearchList.
+type SavedSearchList struct {
+	Searches []SavedSearch `json:"searches"`
+}
+
 // ScaledIngredients defines model for ScaledIngredients.
 type ScaledIngredients struct {
 	Ingredients []RecipeIngredient `json:"ingredients"`
 	Servings    int                `json:"servings"`
+}
+
+// SearchFilters defines model for SearchFilters.
+type SearchFilters struct {
+	From    *time.Time `json:"from,omitempty"`
+	Groups  *[]string  `json:"groups,omitempty"`
+	Kinds   *[]string  `json:"kinds,omitempty"`
+	Modules *[]string  `json:"modules,omitempty"`
+	To      *time.Time `json:"to,omitempty"`
+}
+
+// SearchHit defines model for SearchHit.
+type SearchHit struct {
+	GroupId   string `json:"groupId"`
+	GroupName string `json:"groupName"`
+	Id        string `json:"id"`
+	Kind      string `json:"kind"`
+
+	// Link The record's own place, module/id, to open inside the group.
+	Link    string     `json:"link"`
+	Module  string     `json:"module"`
+	Snippet *string    `json:"snippet,omitempty"`
+	Title   string     `json:"title"`
+	When    *time.Time `json:"when,omitempty"`
+}
+
+// SearchModule defines model for SearchModule.
+type SearchModule struct {
+	Kinds  []string `json:"kinds"`
+	Label  string   `json:"label"`
+	Module string   `json:"module"`
+}
+
+// SearchModuleList defines model for SearchModuleList.
+type SearchModuleList struct {
+	Modules []SearchModule `json:"modules"`
+}
+
+// SearchResult defines model for SearchResult.
+type SearchResult struct {
+	Counts map[string]int `json:"counts"`
+	Hits   []SearchHit    `json:"hits"`
+
+	// Partial True when a module could not be searched this time.
+	Partial bool `json:"partial"`
+}
+
+// SearchSuggestions defines model for SearchSuggestions.
+type SearchSuggestions struct {
+	Suggestions []string `json:"suggestions"`
 }
 
 // SendPollRequest defines model for SendPollRequest.
@@ -9574,6 +9646,28 @@ type TimelineNowParams struct {
 	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
 }
 
+// SearchParams defines parameters for Search.
+type SearchParams struct {
+	Q string `form:"q" json:"q"`
+
+	// Module Only these modules (keys from listSearchModules).
+	Module *[]string `form:"module,omitempty" json:"module,omitempty"`
+
+	// Kind Only these record kinds.
+	Kind *[]string `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// Group Only these groups; default is every group I am in.
+	Group *[]string  `form:"group,omitempty" json:"group,omitempty"`
+	From  *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	To    *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// SuggestSearchParams defines parameters for SuggestSearch.
+type SuggestSearchParams struct {
+	Q string `form:"q" json:"q"`
+}
+
 // CreateAppPasswordJSONRequestBody defines body for CreateAppPassword for application/json ContentType.
 type CreateAppPasswordJSONRequestBody = CreateAppPasswordRequest
 
@@ -10161,6 +10255,9 @@ type ExportRecoveryKitJSONRequestBody = ExportRecoveryKitRequest
 
 // ConfirmRecoveryKitJSONRequestBody defines body for ConfirmRecoveryKit for application/json ContentType.
 type ConfirmRecoveryKitJSONRequestBody = ConfirmRecoveryKitRequest
+
+// SaveSearchJSONRequestBody defines body for SaveSearch for application/json ContentType.
+type SaveSearchJSONRequestBody = SaveSearchRequest
 
 // CreateBackupDestinationJSONRequestBody defines body for CreateBackupDestination for application/json ContentType.
 type CreateBackupDestinationJSONRequestBody = BackupDestinationInput
