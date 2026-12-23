@@ -35,6 +35,10 @@ type ChatService interface {
 	Review(ctx context.Context, a records.Actor, id string) (chat.Review, error)
 	Resolve(ctx context.Context, a records.Actor, id string, remove bool) (chat.Report, error)
 	Moderators(ctx context.Context, a records.Actor) ([]chat.Person, error)
+	Windows(ctx context.Context, group string) (chat.Settings, error)
+	SetWindows(ctx context.Context, a records.Actor, in chat.Settings) (chat.Settings, error)
+	FileKindsList(ctx context.Context, a records.Actor) ([]chat.FileKinds, error)
+	SetFileKinds(ctx context.Context, a records.Actor, who string, images, pdfs bool) error
 	AddPeople(ctx context.Context, a records.Actor, convID string, with []string) (chat.Conversation, error)
 	Leave(ctx context.Context, a records.Actor, convID string) error
 	Schedule(ctx context.Context, a records.Actor, convID, text, sendAt string) (chat.Scheduled, error)
@@ -444,6 +448,49 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiChatMessage(m))
+	})
+	route("GET "+base+"/settings", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		st, err := cs.Windows(r.Context(), a.GroupID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, ChatSettings{EditMinutes: st.EditMinutes, DeleteMinutes: st.DeleteMinutes})
+	})
+	route("PUT "+base+"/settings", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatSettings
+		if !decode(w, r, &in) {
+			return
+		}
+		st, err := cs.SetWindows(r.Context(), a, chat.Settings{EditMinutes: in.EditMinutes, DeleteMinutes: in.DeleteMinutes})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, ChatSettings{EditMinutes: st.EditMinutes, DeleteMinutes: st.DeleteMinutes})
+	})
+	route("GET "+base+"/file-kinds", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		ks, err := cs.FileKindsList(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatFileKindsList{Members: make([]ChatFileKinds, 0, len(ks))}
+		for _, k := range ks {
+			out.Members = append(out.Members, ChatFileKinds{MembershipId: k.MembershipID, Name: k.Name, Images: k.Images, Pdfs: k.PDFs})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+base+"/file-kinds/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatFileKindsSet
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := cs.SetFileKinds(r.Context(), a, r.PathValue("membershipId"), in.Images, in.Pdfs); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("GET "+base+"/blocks", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		ps, err := cs.Blocked(r.Context(), a)

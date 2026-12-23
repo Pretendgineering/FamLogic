@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { addPeopleExplainer, attachmentExplainer, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
+  import { addPeopleExplainer, attachmentExplainer, settingsExplainer, windowLabel, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -32,6 +32,10 @@
   let reason = $state('');
   let reports = $state<ChatReport[]>([]);
   let pins = $state<ChatPin[]>([]);
+  let windows = $state({ editMinutes: 30, deleteMinutes: 1440 });
+  let editMin = $state('30');
+  let deleteMin = $state('1440');
+  let fileKinds = $state<{ membershipId: string; name: string; images: boolean; pdfs: boolean }[]>([]);
   let adding = $state(false);
   let addIds = $state<string[]>([]);
   let later = $state('');
@@ -73,6 +77,10 @@
       members = m.members;
       conversations = c.conversations;
       sup = s;
+      windows = await api.chatSettings(group.groupId).catch(() => windows);
+      editMin = String(windows.editMinutes);
+      deleteMin = String(windows.deleteMinutes);
+      fileKinds = group.isGroupAdmin ? (await api.chatFileKinds(group.groupId).catch(() => ({ members: [] }))).members : [];
       scheduled = (await api.chatScheduled(group.groupId).catch(() => ({ scheduled: [] }))).scheduled;
       blocked = (await api.chatBlocks(group.groupId).catch(() => ({ blocked: [] }))).blocked;
       moderators = (await api.chatModerators(group.groupId).catch(() => ({ moderators: [] }))).moderators;
@@ -278,7 +286,7 @@
                   {#each reactionChoices as c (c.emoji)}
                     <button type="button" class="chip" aria-label={`React with ${c.label}`} onclick={() => void react(m, c.emoji)}>{c.emoji}</button>
                   {/each}
-                  {#if canEditNow(m, now)}<Button variant="secondary" onclick={() => { editing = m.id; editText = m.text; deleting = ''; }}>Edit</Button>{/if}
+                  {#if canEditNow(m, now, windows.editMinutes * 60000)}<Button variant="secondary" onclick={() => { editing = m.id; editText = m.text; deleting = ''; }}>Edit</Button>{/if}
                   <Button variant="secondary" onclick={() => { deleting = m.id; editing = ''; }}>Delete</Button>
                   {#if !m.mine}<Button variant="secondary" onclick={() => { reporting = m.id; reason = ''; deleting = ''; editing = ''; }}>Report</Button>{/if}
                   {#if !m.deleted}<Button variant="secondary" onclick={() => { pinning = pinning === m.id ? '' : m.id; pinDays = ''; }}>Pin</Button>{/if}
@@ -324,10 +332,10 @@
               {#if deleting === m.id}
                 <div class="stack" role="group" aria-label="Delete this message">
                   <p>{deleteForMeWarning}</p>
-                  {#if canDeleteForEveryoneNow(m, now)}<p>{deleteForEveryoneWarning}</p>{/if}
+                  {#if canDeleteForEveryoneNow(m, now, windows.deleteMinutes * 60000)}<p>{deleteForEveryoneWarning}</p>{/if}
                   <div class="acts">
                     <Button variant="secondary" busy={busy === `d${m.id}`} onclick={() => void remove(m.id, 'me')}>Delete for me</Button>
-                    {#if canDeleteForEveryoneNow(m, now)}<Button busy={busy === `d${m.id}`} onclick={() => void remove(m.id, 'everyone')}>Delete for everyone</Button>{/if}
+                    {#if canDeleteForEveryoneNow(m, now, windows.deleteMinutes * 60000)}<Button busy={busy === `d${m.id}`} onclick={() => void remove(m.id, 'everyone')}>Delete for everyone</Button>{/if}
                     <Button variant="secondary" onclick={() => (deleting = '')}>Cancel</Button>
                   </div>
                 </div>
@@ -440,6 +448,23 @@
 {/if}
 
 {#if group.isGroupAdmin}
+  <Card title="Chat settings">
+    <div class="stack">
+      <p class="quiet">{settingsExplainer} Now: edit within {windowLabel(windows.editMinutes)}, delete for everyone within {windowLabel(windows.deleteMinutes)}.</p>
+      <label class="f">Minutes to edit a message (1 to 1440) <input type="number" min="1" max="1440" bind:value={editMin} /></label>
+      <label class="f">Minutes to delete for everyone (1 to 10080) <input type="number" min="1" max="10080" bind:value={deleteMin} /></label>
+      <div class="acts"><Button busy={busy === 'windows'} onclick={() => void act('windows', () => api.setChatSettings(group.groupId, Number.parseInt(editMin, 10), Number.parseInt(deleteMin, 10)), 'Saved.')}>Save windows</Button></div>
+      <h3>Files each person may send</h3>
+      {#each fileKinds as k (k.membershipId)}
+        <div class="acts">
+          <span>{k.name}</span>
+          <label class="check"><input type="checkbox" checked={k.images} onchange={(e) => void act(`fi${k.membershipId}`, () => api.setChatFileKinds(group.groupId, k.membershipId, e.currentTarget.checked, k.pdfs), 'Saved.')} /> Pictures</label>
+          <label class="check"><input type="checkbox" checked={k.pdfs} onchange={(e) => void act(`fp${k.membershipId}`, () => api.setChatFileKinds(group.groupId, k.membershipId, k.images, e.currentTarget.checked), 'Saved.')} /> PDFs</label>
+        </div>
+      {/each}
+    </div>
+  </Card>
+
   <Card title="Who reviews reports">
     <div class="stack">
       <p class="quiet">Being a Group Admin does not let you read reported messages. Choose the people who review them; everyone in the group can see who they are. Until someone is chosen, a report is saved and nobody can open it.</p>
