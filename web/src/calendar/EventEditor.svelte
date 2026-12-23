@@ -40,6 +40,18 @@
     if (loaded) void api.members(groupId).then((r) => (pollMembers = r.members)).catch(() => (pollMembers = []));
   });
   let reminders = $state<number[]>([]);
+  let onlyKinds = $state<string[]>([]);
+  let exceptKinds = $state<string[]>([]);
+  let dayKinds = $state<{ id: string; name: string }[]>([]);
+  let heldDays = $state<string[]>([]);
+  const flip = (l: string[], id: string) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]);
+  // Kinds of day are listed only for people allowed to read them; for others the choice is simply not offered.
+  $effect(() => {
+    if (loaded) void api.dayKinds(groupId).then((l) => (dayKinds = l.profiles.map((p) => ({ id: p.id, name: p.name })))).catch(() => (dayKinds = []));
+  });
+  $effect(() => {
+    if (loaded && reminders.length) void api.heldReminders(groupId, loaded.id).then((r) => (heldDays = r.days)).catch(() => (heldDays = []));
+  });
   let loadError = $state('');
   let title = $state(init?.title ?? '');
   let notes = $state(init?.notes ?? '');
@@ -80,6 +92,8 @@
           repeat = repeatIdOf(e.rule);
           customRule = e.rule;
           reminders = [...e.reminders];
+          onlyKinds = [...(e.onlyKinds ?? [])];
+          exceptKinds = [...(e.exceptKinds ?? [])];
           scope = (e.rule || e.rDates.length) && key ? 'occurrence' : 'series';
           fillTimes(e);
         } catch (err) {
@@ -135,6 +149,8 @@
     const body: Record<string, unknown> = { scope: scopeName, baseRevision: loaded!.revision, changeId: newChangeId(), title: title.trim(), notes, location, category, start: fromInput(start, allDay), end: endOut };
     if (scopeName !== 'occurrence') {
       body.reminders = reminders;
+      body.onlyKinds = onlyKinds;
+      body.exceptKinds = exceptKinds;
       body.rule = ruleOf(repeat, customRule);
       body.calendarId = calendarId;
     }
@@ -161,6 +177,8 @@
           zone,
           rule: ruleOf(repeat, customRule) || undefined,
           reminders: reminders.length ? reminders : undefined,
+          onlyKinds: onlyKinds.length ? onlyKinds : undefined,
+          exceptKinds: exceptKinds.length ? exceptKinds : undefined,
           audience: share === 'follow' ? undefined : { kind: share === 'me' ? 'private' : 'everyone' },
           changeId: newChangeId(),
         });
@@ -280,6 +298,20 @@
             <label><input type="checkbox" checked={reminders.includes(m)} onchange={(e) => (reminders = toggleReminder(reminders, m, e.currentTarget.checked))} /> {reminderLabel(m)}</label>
           {/each}
           <p class="hint">Goes to you and to invited people who have not said no, within five minutes of the time.</p>
+          {#if reminders.length && dayKinds.length > 0}
+            <p class="hint">Only remind people on these kinds of day (none ticked means every day):</p>
+            {#each dayKinds as k (k.id)}
+              <label><input type="checkbox" checked={onlyKinds.includes(k.id)} onchange={() => (onlyKinds = flip(onlyKinds, k.id))} /> {k.name}</label>
+            {/each}
+            <p class="hint">Do not remind people on these kinds of day:</p>
+            {#each dayKinds as k (k.id)}
+              <label><input type="checkbox" checked={exceptKinds.includes(k.id)} onchange={() => (exceptKinds = flip(exceptKinds, k.id))} /> {k.name}</label>
+            {/each}
+            <p class="hint">Someone whose kind of day is not known is still reminded.</p>
+          {/if}
+          {#if heldDays.length}
+            <p class="hint">Held for you because of your kind of day: {heldDays.join(', ')}.</p>
+          {/if}
         </fieldset>
       {/if}
       <label class="f">Place<input bind:value={location} maxlength="300" /></label>

@@ -328,7 +328,7 @@ func (s *Service) GuestICS(ctx context.Context, token string) (string, error) {
 	if !g.showPlace {
 		ev.Location = ""
 	}
-	ev.Extra, ev.Reminders = nil, nil
+	ev.Extra, ev.Reminders, ev.OnlyKinds, ev.ExceptKinds = nil, nil, nil, nil
 	ov := map[string]Override{}
 	for k, o := range ev.Overrides {
 		if !g.showNotes {

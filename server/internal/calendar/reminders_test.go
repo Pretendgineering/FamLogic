@@ -191,3 +191,42 @@ func TestTheSweepRunsOnTheJobEngine(t *testing.T) {
 		t.Fatalf("a later sweep must not repeat it: %d", len(n.got))
 	}
 }
+
+func TestAReminderIsHeldForADayThatDoesNotFitAndThePersonCanSeeIt(t *testing.T) {
+	f, ctx := newFx(t)
+	n := &fakeNotifier{}
+	f.c.Notify = n
+	f.c.Kind = func(_ context.Context, _, member, _ string) (string, string, error) {
+		if member == f.julesMem {
+			return "kind_school", "", nil
+		}
+		return "", "", nil // robin: not known, so reminded
+	}
+	cal := f.cal(t, f.robin, "Robin", nil, "c1")
+	in := ev(cal.ID, "Party", "2026-12-28T15:00:00", "2026-12-28T17:00:00", "Europe/London", "", "e1")
+	in.Reminders = []int{60}
+	in.ExceptKinds = []string{"kind_school"}
+	e, err := f.c.CreateEvent(ctx, f.robin, in)
+	if err != nil || len(e.ExceptKinds) != 1 {
+		t.Fatalf("%+v %v", e, err)
+	}
+	if err := f.c.Invite(ctx, f.robin, e.ID, []InviteInput{{MemberID: f.julesMem}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.SweepReminders(ctx, d("2026-12-28T14:10:00Z")); err != nil {
+		t.Fatal(err)
+	}
+	if got := n.accounts(); len(got) != 1 || got[0] != "acc_robin" {
+		t.Fatalf("only the person with no known kind of day is reminded: %v", got)
+	}
+	if _, err := f.c.SweepReminders(ctx, d("2026-12-28T14:20:00Z")); err != nil || len(n.got) != 1 {
+		t.Fatalf("held ones are not tried again: %d %v", len(n.got), err)
+	}
+	days, err := f.c.HeldReminders(ctx, f.jules, e.ID)
+	if err != nil || len(days) != 1 || days[0] != "2026-12-28" {
+		t.Fatalf("jules sees the held day: %v %v", days, err)
+	}
+	if days, _ := f.c.HeldReminders(ctx, f.robin, e.ID); len(days) != 0 {
+		t.Fatalf("robin had none held: %v", days)
+	}
+}

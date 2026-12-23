@@ -12306,6 +12306,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/held-reminders:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHeldEventReminders
+      summary: Days on which my reminders for an event were held back
+      description: |
+        Only the signed-in person's own days, newest first. A reminder is held when its event names kinds of day that do not fit that person's day. It says nothing about which kind of day it was.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The days.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days]
+                properties:
+                  days:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/events/{eventId}:
     parameters:
       - name: groupId
@@ -29196,6 +29241,18 @@ components:
             minimum: 0
             maximum: 10080
           description: Minutes before an occurrence starts that a reminder goes out, each different, up to a week. Reminders reach the organiser and the invitees who have not declined, within five minutes of their time.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it.
         audience:
           $ref: '#/components/schemas/CalendarAudience'
     CreateCalendarEventRequest:
@@ -29238,6 +29295,18 @@ components:
             minimum: 0
             maximum: 10080
           description: Minutes before an occurrence starts that a reminder goes out.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it.
         audience:
           $ref: '#/components/schemas/CalendarAudience'
         changeId:
@@ -29292,6 +29361,18 @@ components:
             minimum: 0
             maximum: 10080
           description: Replaces the reminders (series and following scopes). An empty list turns them off.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Replaces the list (series and following scopes). An empty list clears it. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Replaces the list (series and following scopes). An empty list clears it. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it.
     CalendarEventEdit:
       type: object
       required: [event]
