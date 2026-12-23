@@ -80,6 +80,10 @@ class EventEditorModel(
     var leaveBy: LeaveByModel? = null
         private set
 
+    /** Other times proposed for the event being changed; null for a new event. */
+    var proposals: ProposalsModel? = null
+        private set
+
     /** Who is driving the event being changed; null for a new event. */
     var rides: RidesModel? = null
         private set
@@ -119,6 +123,7 @@ class EventEditorModel(
             val canEdit = e.owner == me || (calendars.firstOrNull { c -> c.id == e.calendarId }?.can?.contains("edit_items") ?: false)
             invites = InvitesModel(backend, scope, groupId, e.id, me, e.owner, canEdit, key.ifEmpty { null }, onSignedOut)
             leaveBy = LeaveByModel(backend, scope, groupId, e.id, canEdit, onSignedOut)
+            proposals = ProposalsModel(backend, scope, groupId, e.id, me, canEdit, key.ifEmpty { null }, e.allDay, e.start, e.end, e.revision, onSignedOut)
             rides = RidesModel(backend, scope, groupId, e.id, me, canEdit, key.ifEmpty { null }, onSignedOut)
             _state.update {
                 it.copy(

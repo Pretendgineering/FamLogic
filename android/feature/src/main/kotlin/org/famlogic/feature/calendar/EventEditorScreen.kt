@@ -45,6 +45,8 @@ fun EventEditorScreen(calendar: CalendarModel, target: EventTarget) {
     val editor = remember(target) { calendar.editorFor(target) } ?: return
     val form by editor.state.collectAsState()
     LaunchedEffect(form.done) { if (form.done) calendar.editorDone() }
+    val applied by (editor.proposals?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(org.famlogic.core.calendar.ProposalsState()) }).collectAsState()
+    LaunchedEffect(applied.applied) { if (applied.applied) calendar.editorDone() }
     EventEditor(editor, onClose = { calendar.edit(null) })
 }
 
@@ -102,6 +104,7 @@ fun EventEditor(editor: EventEditorModel, onClose: () -> Unit) {
         editor.invites?.let { InvitesSection(it, editor.hasDate) }
         editor.rides?.let { RidesSection(it, editor.hasDate) }
         editor.leaveBy?.let { LeaveBySection(it) }
+        editor.proposals?.let { ProposalsSection(it) }
         if (s.warn.isNotEmpty()) FamBanner(BannerKind.Warn, s.warn)
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2)), modifier = Modifier.padding(top = Fam.space(2))) {
@@ -227,4 +230,32 @@ fun LeaveBySection(model: org.famlogic.core.calendar.LeaveByModel) {
         FamButton("Save when to leave", { model.save() }, kind = ButtonKind.Secondary, busy = s.busy)
         if (s.current.travelMinutes != null) FamButton("Remove", { model.clear() }, kind = ButtonKind.Secondary, enabled = !s.busy)
     }
+}
+
+/** Another time for an event (06Q): propose a time, answer yes or no, and for someone who may edit it move the event there. Same words as web/src/calendar/EventProposals.svelte. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ProposalsSection(model: org.famlogic.core.calendar.ProposalsModel) {
+    val s by model.state.collectAsState()
+    if (!model.canEdit && s.proposals.isEmpty()) return
+    FamText("Other times", style = FamTextStyle.Card)
+    for (p in s.proposals) {
+        FamText(org.famlogic.core.calendar.ProposalWords.timeText(p.start, p.end), weight = FontWeight.SemiBold)
+        FamText(org.famlogic.core.calendar.ProposalWords.standing(p), style = FamTextStyle.Hint, color = Fam.colors.muted)
+        p.votes?.forEach { v -> FamText("${model.nameOf(v.memberId)}: ${v.vote.value}" + if (v.clash) ", overlaps something of theirs" else "", style = FamTextStyle.Hint, color = Fam.colors.muted) }
+        val label = org.famlogic.core.calendar.ProposalWords.timeText(p.start, p.end)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            if (s.invited) {
+                FamButton("Works for me", { model.vote(p.id, true) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Works for me, $label" })
+                FamButton("Does not work", { model.vote(p.id, false) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Does not work, $label" })
+            }
+            if (model.canEdit) FamButton("Move the event here", { model.apply(p.id) }, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Move the event here, $label" })
+            if (model.canEdit || model.mine(p)) FamButton("Withdraw", { model.withdraw(p.id) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Withdraw, $label" })
+        }
+    }
+    if (model.canEdit) {
+        org.famlogic.core.ui.FamDateTimeField("Propose another " + if (model.allDay) "date" else "date and time", s.when_, model::`when`, dateOnly = model.allDay)
+        FamButton("Propose this time", { model.propose() }, kind = ButtonKind.Secondary, busy = s.busy)
+    }
+    if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
 }

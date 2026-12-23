@@ -56,6 +56,12 @@ interface CalendarBackend {
     suspend fun clearLeaveBy(groupId: String, eventId: String): Unit = error("no server")
     /** My saved trips with a known time, to copy the minutes from. */
     suspend fun savedTrips(groupId: String): List<org.famlogic.core.api.models.SavedJourney> = emptyList()
+    /** Other times proposed for an event, the answers to them, and moving the event to one. */
+    suspend fun proposals(groupId: String, eventId: String): List<org.famlogic.core.api.models.CalendarProposal> = emptyList()
+    suspend fun propose(groupId: String, eventId: String, request: org.famlogic.core.api.models.CreateCalendarProposalRequest): org.famlogic.core.api.models.CalendarProposal = error("no server")
+    suspend fun voteProposal(groupId: String, proposalId: String, vote: org.famlogic.core.api.models.VoteCalendarProposalRequest.Vote): Unit = error("no server")
+    suspend fun withdrawProposal(groupId: String, proposalId: String): Unit = error("no server")
+    suspend fun applyProposal(groupId: String, proposalId: String, request: org.famlogic.core.api.models.ApplyCalendarProposalRequest): CalendarEvent = error("no server")
     /** Advice about clashes among the events I can see. Advisory only: nothing here blocks or changes anything. */
     suspend fun hints(groupId: String, from: OffsetDateTime, to: OffsetDateTime): List<org.famlogic.core.api.models.CalendarHint> = emptyList()
     /** When routines are due to start in a window, for the Routines overlay on the day view. */
@@ -141,6 +147,11 @@ class ApiCalendarBackend(private val baseUrl: String, private val client: Call.F
     override suspend fun setLeaveBy(groupId: String, eventId: String, request: org.famlogic.core.api.models.SetCalendarLeaveByRequest) = guarded { api.setCalendarEventLeaveBy(groupId, eventId, request) }
     override suspend fun clearLeaveBy(groupId: String, eventId: String) { guarded { api.clearCalendarEventLeaveBy(groupId, eventId) } }
     override suspend fun savedTrips(groupId: String) = guarded { org.famlogic.core.api.apis.MapApi(baseUrl, client).listSavedJourneys(groupId).journeys }
+    override suspend fun proposals(groupId: String, eventId: String) = guarded { api.listCalendarEventProposals(groupId, eventId).proposals }
+    override suspend fun propose(groupId: String, eventId: String, request: org.famlogic.core.api.models.CreateCalendarProposalRequest) = guarded { api.proposeCalendarEventTime(groupId, eventId, request) }
+    override suspend fun voteProposal(groupId: String, proposalId: String, vote: org.famlogic.core.api.models.VoteCalendarProposalRequest.Vote) { guarded { api.voteCalendarProposal(groupId, proposalId, org.famlogic.core.api.models.VoteCalendarProposalRequest(vote)) } }
+    override suspend fun withdrawProposal(groupId: String, proposalId: String) { guarded { api.withdrawCalendarProposal(groupId, proposalId) } }
+    override suspend fun applyProposal(groupId: String, proposalId: String, request: org.famlogic.core.api.models.ApplyCalendarProposalRequest) = guarded { api.applyCalendarProposal(groupId, proposalId, request) }
     override suspend fun hints(groupId: String, from: OffsetDateTime, to: OffsetDateTime) = guarded { api.listCalendarHints(groupId, from, to).hints }
     override suspend fun routineSchedule(groupId: String, from: OffsetDateTime, to: OffsetDateTime) = guarded { org.famlogic.core.api.apis.RoutinesApi(baseUrl, client).listRoutineSchedule(groupId, from, to).propertyEntries }
     override suspend fun create(groupId: String, request: CreateCalendarEventRequest) = guarded { api.createCalendarEvent(groupId, request) }
