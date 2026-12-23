@@ -8358,6 +8358,12 @@ type RetireBinDayRequest struct {
 	ChangeId     string `json:"changeId"`
 }
 
+// ReturnFromChoreAbsenceRequest defines model for ReturnFromChoreAbsenceRequest.
+type ReturnFromChoreAbsenceRequest struct {
+	// Day The first day back, like 2026-12-24. Today when left out.
+	Day *string `json:"day,omitempty"`
+}
+
 // ReverseEntryRequest defines model for ReverseEntryRequest.
 type ReverseEntryRequest struct {
 	Reason string `json:"reason"`
@@ -10220,6 +10226,9 @@ type AcceptChecklistTemplateJSONRequestBody = AcceptChecklistTemplateRequest
 
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
+
+// ReturnFromChoreAbsenceJSONRequestBody defines body for ReturnFromChoreAbsence for application/json ContentType.
+type ReturnFromChoreAbsenceJSONRequestBody = ReturnFromChoreAbsenceRequest
 
 // SetChoreFairnessMeasureJSONRequestBody defines body for SetChoreFairnessMeasure for application/json ContentType.
 type SetChoreFairnessMeasureJSONRequestBody = FairnessMeasure

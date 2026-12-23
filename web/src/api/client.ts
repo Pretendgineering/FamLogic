@@ -787,6 +787,7 @@ export class Api {
     this.call<void>('PUT', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/assignments/${encodeURIComponent(subject)}`, { weekdays });
   choreAbsences = (groupId: string) => this.call<{ absences: components['schemas']['ChoreAbsence'][] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/chores/absences`);
   addChoreAbsence = (groupId: string, b: { memberId: string; from: string; until: string; reason?: string }) => this.call<components['schemas']['ChoreAbsence']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/chores/absences`, b);
+  returnFromChoreAbsence = (groupId: string, id: string, day?: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/chores/absences/${encodeURIComponent(id)}/return`, day ? { day } : {});
   removeChoreAbsence = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/chores/absences/${encodeURIComponent(id)}`);
   saveWakeSchedule = (groupId: string, id: string, b: components['schemas']['SaveWakeScheduleRequest']) => this.call<WakeSchedule>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/wake-schedules/${encodeURIComponent(id)}`, b);
   timelineKindAssignments = (groupId: string, id: string) => this.call<{ assignments: Record<string, string[]> }>('GET', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/kind-assignments`);

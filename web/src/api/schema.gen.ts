@@ -4943,6 +4943,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chores/absences/{absenceId}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                absenceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Come back early
+         * @description Ends the time away from a day (today when none is given). The person who is away may do this for themselves; otherwise it needs the assign grant.
+         */
+        post: operations["returnFromChoreAbsence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chores/occurrences/{occurrenceId}/claim": {
         parameters: {
             query?: never;
@@ -11467,6 +11490,10 @@ export interface components {
         ChoreSubstituteRequest: {
             occurrenceKey: string;
             member: string;
+        };
+        ReturnFromChoreAbsenceRequest: {
+            /** @description The first day back, like 2026-12-24. Today when left out. */
+            day?: string;
         };
         ChoreAbsence: {
             id: string;
@@ -29113,6 +29140,67 @@ export interface operations {
                 };
             };
             /** @description No such group or chore, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    returnFromChoreAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                absenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReturnFromChoreAbsenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or absence, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
