@@ -81,8 +81,12 @@ type Service struct {
 	// reaches the server's own loopback.
 	Fetch *safefetch.Fetcher
 
+	// Notify tells people about a camera alert; nil means alerts are off.
+	Notify Notifier
+
 	mu   sync.Mutex
 	last map[string]time.Time
+	fr   frigateState
 }
 
 // Status says how the last read of a camera went.

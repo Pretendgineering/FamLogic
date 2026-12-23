@@ -57,6 +57,8 @@ type Service struct {
 	Notify Notifier
 	// Kind says a person's kind of day on a date (a membership id and a day); nil means reminders never wait for it.
 	Kind func(ctx context.Context, group, subject, date string) (kind, setBy string, err error)
+	// Zone is a person's home time zone; nil means UTC.
+	Zone func(ctx context.Context, group, member string) string
 	// Trips gives the minutes of one of the actor's saved trips, for leave-by
 	// reminders. Nil turns "use a saved trip" off; typed minutes still work.
 	Trips func(ctx context.Context, a Actor, id string) (int, error)
@@ -341,16 +343,16 @@ type EventInput struct {
 	Location   string
 	// Category is an optional short label (up to 40 characters) other modules
 	// can match on, for example to offer a packing checklist.
-	Category   string
-	Start, End string
-	Zone       string
-	Rule       string
-	ExDates    []string
-	RDates     []string
-	Audience   *policy.Audience
-	Reminders  []int
+	Category               string
+	Start, End             string
+	Zone                   string
+	Rule                   string
+	ExDates                []string
+	RDates                 []string
+	Audience               *policy.Audience
+	Reminders              []int
 	OnlyKinds, ExceptKinds []string
-	ChangeID   string
+	ChangeID               string
 	// UID, Overrides and Extra come from a calendar app (CalDAV); people
 	// making an event in FamLogic leave them empty.
 	UID       string

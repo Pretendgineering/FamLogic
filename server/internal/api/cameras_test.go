@@ -149,3 +149,106 @@ func TestCameraRoutes(t *testing.T) {
 		t.Fatalf("delete: %d", rec.Code)
 	}
 }
+
+func TestCameraAlertRoutes(t *testing.T) {
+	dir := t.TempDir()
+	l, _ := datadir.Prepare(filepath.Join(dir, "data"))
+	db, _ := store.Open(filepath.Join(l.DB, "f.db"))
+	t.Cleanup(func() { db.Close() })
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	master, _ := crypto.NewKey()
+	kr, err := crypto.NewKeyring(context.Background(), db, master, nil, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	gs := groups.NewService(db, nil)
+	const pw = "a long made-up password"
+	boot, _ := svc.Bootstrap(context.Background(), identity.BootstrapInput{Username: "Jules", Password: pw, GroupName: "Cedar", DeviceName: "Laptop", DeviceKind: "web"})
+	if err := kr.EnsureGroup(context.Background(), boot.Group.ID); err != nil {
+		t.Fatal(err)
+	}
+	svc.CreateAccount(context.Background(), "Casey", pw)
+	cs, _ := svc.Login(context.Background(), "Casey", pw, "Phone", "phone")
+	inv, _ := gs.Invite(context.Background(), boot.Session.AccountID, boot.Group.ID)
+	if _, err := gs.Accept(context.Background(), cs.AccountID, inv.Token, "Casey"); err != nil {
+		t.Fatal(err)
+	}
+	cat, _ := policy.Load()
+	pol := policy.NewService(db, cat, time.Now)
+	allow := func(ctx context.Context, acc, grp, area, action string) (bool, error) {
+		d, err := pol.Check(ctx, acc, grp, area, action)
+		return d.Allowed, err
+	}
+	cam := &cameras.Service{DB: db, Seal: kr, Allow: allow, Fetch: &safefetch.Fetcher{AllowPrivate: true}}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Cameras: cam})
+
+	jpeg := append([]byte{0xff, 0xd8, 0xff, 0xe0}, make([]byte, 300)...)
+	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/events" {
+			w.Write([]byte("[]"))
+			return
+		}
+		w.Write(jpeg)
+	}))
+	defer fake.Close()
+	db.Exec(`INSERT INTO outbound_allow (host, added_by, added_at) VALUES ('127.0.0.1', 'x', 'x')`)
+	admin, member := boot.Session.Token, cs.Token
+	g := "/v1/groups/" + boot.Group.ID + "/cameras"
+
+	rec := do(h, "POST", g, admin, map[string]string{"name": "Front door", "snapshotUrl": fake.URL + "/snap.jpg"})
+	var c Camera
+	if rec.Code != 201 || json.Unmarshal(rec.Body.Bytes(), &c) != nil {
+		t.Fatalf("add: %d %s", rec.Code, rec.Body)
+	}
+	in := map[string]string{"address": fake.URL + "/secret/path?key=abc-12345"}
+	if rec := do(h, "PUT", g+"/frigate", member, in); rec.Code != 403 {
+		t.Fatalf("a member cannot connect Frigate: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/frigate", member, nil); rec.Code != 403 {
+		t.Fatalf("a member cannot see how Frigate stands: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", g+"/"+c.Id+"/frigate", admin, map[string]string{"name": "front"}); rec.Code != 409 {
+		t.Fatalf("a match needs Frigate connected first: %d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "PUT", g+"/frigate", admin, in)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"connected":true`) || !strings.Contains(rec.Body.String(), `"host":"127.0.0.1"`) {
+		t.Fatalf("connect: %d %s", rec.Code, rec.Body)
+	}
+	for _, secret := range []string{"abc-12345", "/secret", "http://"} {
+		if strings.Contains(rec.Body.String(), secret) {
+			t.Fatalf("the reply carried %q", secret)
+		}
+	}
+	if rec := do(h, "PUT", g+"/"+c.Id+"/frigate", admin, map[string]string{"name": "front"}); rec.Code != 204 {
+		t.Fatalf("match: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", g+"/frigate", admin, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"frigateName":"front"`) {
+		t.Fatalf("show: %d %s", rec.Code, rec.Body)
+	}
+	// Everyone chooses their own alerts.
+	if rec := do(h, "GET", g+"/alerts", member, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"labels":["person"]`) {
+		t.Fatalf("default choice: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "PUT", g+"/alerts", member, map[string]any{"enabled": false, "labels": []string{"car"}}); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"enabled":false`) {
+		t.Fatalf("choose: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "PUT", g+"/alerts", member, map[string]any{"enabled": true, "labels": []string{"Bad Label"}}); rec.Code != 400 {
+		t.Fatalf("a bad kind: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/alerts", admin, nil); !strings.Contains(rec.Body.String(), `"enabled":true`) {
+		t.Fatalf("the admin's own choice is not Casey's: %s", rec.Body)
+	}
+	if rec := do(h, "DELETE", g+"/frigate", member, nil); rec.Code != 403 {
+		t.Fatalf("a member cannot disconnect: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/frigate", admin, nil); rec.Code != 204 {
+		t.Fatalf("disconnect: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/frigate", admin, nil); !strings.Contains(rec.Body.String(), `"connected":false`) {
+		t.Fatalf("%s", rec.Body)
+	}
+}

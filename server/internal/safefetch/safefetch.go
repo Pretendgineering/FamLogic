@@ -7,6 +7,7 @@
 package safefetch
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -258,11 +259,30 @@ func (f *Fetcher) Open(ctx context.Context, raw string, header http.Header) (*ht
 // Do is Open for a caller that wants to see any reply, such as a sign-in challenge, not only a
 // 200. The address rules are the same on every step. The caller reads and closes the body.
 func (f *Fetcher) Do(ctx context.Context, raw string, header http.Header) (*http.Response, error) {
+	return f.send(ctx, http.MethodGet, raw, header, nil)
+}
+
+// PostJSON sends a JSON body under the same address rules as Do, for a sign-in call. The caller
+// reads and closes the body.
+func (f *Fetcher) PostJSON(ctx context.Context, raw string, header http.Header, body []byte) (*http.Response, error) {
+	h := http.Header{}
+	for k, v := range header {
+		h[k] = v
+	}
+	h.Set("Content-Type", "application/json")
+	return f.send(ctx, http.MethodPost, raw, h, body)
+}
+
+func (f *Fetcher) send(ctx context.Context, method, raw string, header http.Header, body []byte) (*http.Response, error) {
 	u, err := f.normalizeFor(raw)
 	if err != nil {
 		return nil, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	var rd io.Reader
+	if body != nil {
+		rd = bytes.NewReader(body)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u.String(), rd)
 	if err != nil {
 		return nil, ErrRefused
 	}
