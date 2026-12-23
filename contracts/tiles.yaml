@@ -86,6 +86,13 @@ tiles:
         options:
           - { value: days, label: Days }
           - { value: sleeps, label: Sleeps }
+      - key: include
+        label: Count down to
+        type: choice
+        default: events
+        options:
+          - { value: events, label: Calendar events }
+          - { value: events_trips, label: Calendar events and trips }
   - id: next_meeting
     label: Next family meeting
     module: meetings

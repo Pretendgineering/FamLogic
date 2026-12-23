@@ -1,12 +1,12 @@
 <script lang="ts">
-  // Days (or sleeps) until the next events on the calendars this person can see.
+  // Days (or sleeps) until the next events on the calendars this person can see, and the trips they can read when that is switched on.
   // It only counts; it never starts a timer. Tapping it opens the calendar.
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership } from '../../api/client';
   import { rowsFor, type Upcoming } from '../upcoming';
-  import { countdownRows, countdownText, daysUntil } from '../countdown';
+  import { countdownRows, countdownText, daysUntil, tripRows, withTrips } from '../countdown';
 
-  let { api, sources, w, h, unit = 'days', refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; unit?: 'days' | 'sleeps'; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
+  let { api, sources, w, h, unit = 'days', trips = false, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; unit?: 'days' | 'sleeps'; trips?: boolean; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   let list = $state<Upcoming[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
@@ -19,7 +19,11 @@
     const results = await Promise.allSettled(
       sources.map(async (g) => {
         const r = await api.calendarOccurrences(g.groupId, from.toISOString(), to.toISOString());
-        return r.occurrences.map((o): Upcoming => ({ ...o, group: g.groupName }));
+        const events = r.occurrences.map((o): Upcoming => ({ ...o, group: g.groupName }));
+        if (!trips) return events;
+        // Trips this person can read in the group; a group that refuses them still shows its events.
+        const t = await api.trips(g.groupId).catch(() => ({ trips: [] }));
+        return withTrips(events, tripRows(t.trips, g.groupName, new Date()));
       }),
     );
     const ok = results.filter((r): r is PromiseFulfilledResult<Upcoming[]> => r.status === 'fulfilled');
