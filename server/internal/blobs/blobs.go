@@ -17,6 +17,7 @@ package blobs
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -57,7 +58,10 @@ const (
 	PendingFor = 24 * time.Hour
 
 	keyClass = "blob"
-	tmpDir   = ".tmp"
+
+	// PurposeChat marks a file uploaded to go in a chat message.
+	PurposeChat = "chat"
+	tmpDir      = ".tmp"
 )
 
 var purposePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,40}$`)
@@ -203,6 +207,24 @@ func (s *Service) Put(ctx context.Context, a records.Actor, purpose, name string
 	kind, ok := sniff(head)
 	if !ok {
 		return Blob{}, ErrType
+	}
+	// A picture shared in Chat leaves with no location, time or camera details: they are cut out of the bytes
+	// before anything is stored, and a picture that cannot be cleaned is refused.
+	if purpose == PurposeChat {
+		if raw, ok := map[string]bool{"image/jpeg": true, "image/png": true, "image/webp": true}[kind]; ok && raw {
+			all, err := io.ReadAll(io.LimitReader(br, s.max()+1))
+			if err != nil {
+				return Blob{}, err
+			}
+			if int64(len(all)) > s.max() {
+				return Blob{}, ErrTooLarge
+			}
+			clean, err := StripMetadata(kind, all)
+			if err != nil {
+				return Blob{}, err
+			}
+			br = bufio.NewReaderSize(bytes.NewReader(clean), 4096)
+		}
 	}
 	now := s.now()
 	id := ids.New("blob", now)
@@ -395,6 +417,30 @@ func (s *Service) Attach(ctx context.Context, a records.Actor, id, recordID stri
 		return err
 	}
 	res, err := s.DB.ExecContext(ctx, `UPDATE blobs SET state = 'attached', record_id = ?, attached_at = ? WHERE id = ? AND state = 'pending'`, recordID, stamp(s.now()), id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotPending
+	}
+	return nil
+}
+
+// AttachTo gives a pending file to something that is not a record, such as a chat message. Only the uploader can
+// do it. The calling module must already have checked that the person may add to that thing; nobody may open the
+// file afterwards except through the module, with OpenAttachedFor.
+func (s *Service) AttachTo(ctx context.Context, a records.Actor, id, ownerID string) error {
+	b, _, err := s.load(ctx, id)
+	if err != nil {
+		return err
+	}
+	if b.GroupID != a.GroupID || b.Uploader != a.AccountID {
+		return ErrNotFound
+	}
+	if b.State != "pending" {
+		return ErrNotPending
+	}
+	res, err := s.DB.ExecContext(ctx, `UPDATE blobs SET state = 'attached', record_id = ?, attached_at = ? WHERE id = ? AND state = 'pending'`, ownerID, stamp(s.now()), id)
 	if err != nil {
 		return err
 	}

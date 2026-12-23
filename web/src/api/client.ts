@@ -872,7 +872,14 @@ export class Api {
   chatConversations = (groupId: string) => this.call<{ conversations: ChatConversation[] }>('GET', `${this.chatPath(groupId)}/conversations`);
   startChat = (groupId: string, withIds: string[], title: string) => this.call<ChatConversation>('POST', `${this.chatPath(groupId)}/conversations`, { with: withIds, title });
   chatMessages = (groupId: string, id: string) => this.call<{ messages: ChatMessage[] }>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(id)}/messages`);
-  sendChat = (groupId: string, id: string, text: string) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(id)}/messages`, { text });
+  sendChat = (groupId: string, id: string, text: string, attachmentIds?: string[]) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(id)}/messages`, attachmentIds && attachmentIds.length > 0 ? { text, attachmentIds } : { text });
+  /** Fetches a file on a chat message with the person's sign-in. */
+  async chatAttachment(groupId: string, messageId: string, fileId: string): Promise<Blob> {
+    const t = this.token();
+    const res = await this.fetcher(`${this.chatPath(groupId)}/messages/${encodeURIComponent(messageId)}/attachments/${encodeURIComponent(fileId)}`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+    if (!res.ok) throw new ApiError('Could not open the file.', res.status);
+    return res.blob();
+  }
   editChat = (groupId: string, id: string, text: string) => this.call<ChatMessage>('PATCH', `${this.chatPath(groupId)}/messages/${encodeURIComponent(id)}`, { text });
   deleteChat = (groupId: string, id: string, who: 'me' | 'everyone') => this.call<void>('DELETE', `${this.chatPath(groupId)}/messages/${encodeURIComponent(id)}?scope=${who}`);
   chatVersions = (groupId: string, id: string) => this.call<{ versions: { text: string; replacedAt: string }[] }>('GET', `${this.chatPath(groupId)}/messages/${encodeURIComponent(id)}/versions`);

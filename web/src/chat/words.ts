@@ -64,3 +64,11 @@ export function noReviewerLine(talkTo: string[]): string {
 }
 
 export const reportStateLine = (state: string): string => (state === 'open' ? 'Waiting for review' : state === 'removed' ? 'Message removed for everyone' : 'Dismissed');
+
+export const attachmentLimit = 5;
+export const attachmentExplainer = 'Pictures and PDFs, up to 5 a message. Pictures are cleaned of their location, time and camera details before anyone else can see them.';
+export function sizeLabel(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}

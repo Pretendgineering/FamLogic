@@ -1,0 +1,143 @@
+package chat
+
+import (
+	"context"
+	"errors"
+	"io"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// MaxAttachments is how many files one message may carry.
+const MaxAttachments = 5
+
+// Files is where chat keeps attached files: sealed, owned by the message, opened only through chat so the same
+// rules as for the message's words apply (its reading window, supervision, hiding, deleting).
+type Files interface {
+	Info(ctx context.Context, a records.Actor, id string) (blobs.Blob, error)
+	AttachTo(ctx context.Context, a records.Actor, id, ownerID string) error
+	OpenAttachedFor(ctx context.Context, groupID, ownerID, id string) (blobs.Blob, io.ReadCloser, error)
+	ForgetRecord(ctx context.Context, groupID, ownerID string) error
+}
+
+// Attachment is a file on a message.
+type Attachment struct {
+	ID          string
+	Name        string
+	ContentType string
+	Size        int64
+}
+
+// acceptable kinds in chat: pictures and PDFs (Proposed; the per-membership file type setting of 06J is a later
+// addition and will only narrow this list).
+var chatKinds = map[string]bool{"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true, "application/pdf": true}
+
+// SendWith posts a message with files. The files were uploaded for chat first (and cleaned of location and
+// camera details on the way in); they must be the sender's own, not yet used.
+func (s *Service) SendWith(ctx context.Context, a records.Actor, convID, text string, files []string) (Message, error) {
+	if len(files) == 0 {
+		return s.Send(ctx, a, convID, text)
+	}
+	if s.Files == nil || len(files) > MaxAttachments {
+		return Message{}, ErrBad
+	}
+	text = strings.TrimSpace(text)
+	if utf8.RuneCountInString(text) > MaxBody {
+		return Message{}, ErrBad
+	}
+	seen := map[string]bool{}
+	infos := make([]blobs.Blob, 0, len(files))
+	for _, id := range files {
+		if seen[id] {
+			return Message{}, ErrBad
+		}
+		seen[id] = true
+		b, err := s.Files.Info(ctx, a, id)
+		if err != nil || b.State != "pending" || b.Uploader != a.AccountID || b.Purpose != blobs.PurposeChat || !chatKinds[b.ContentType] {
+			return Message{}, ErrBad
+		}
+		infos = append(infos, b)
+	}
+	m, err := s.send(ctx, a, convID, text, len(files) > 0)
+	if err != nil {
+		return Message{}, err
+	}
+	for i, b := range infos {
+		if err := s.Files.AttachTo(ctx, a, b.ID, m.ID); err != nil {
+			if errors.Is(err, blobs.ErrNotFound) || errors.Is(err, blobs.ErrNotPending) {
+				return Message{}, ErrBad
+			}
+			return Message{}, err
+		}
+		if _, err := s.DB.ExecContext(ctx, `INSERT INTO chat_attachments (message_id, blob_id, position, name, content_type, size) VALUES (?, ?, ?, ?, ?, ?)`, m.ID, b.ID, i, b.Name, b.ContentType, b.Size); err != nil {
+			return Message{}, err
+		}
+		m.Attachments = append(m.Attachments, Attachment{ID: b.ID, Name: b.Name, ContentType: b.ContentType, Size: b.Size})
+	}
+	return m, nil
+}
+
+// fillAttachments adds each message's files. A message deleted for everyone shows none.
+func (s *Service) fillAttachments(ctx context.Context, ms []Message) error {
+	if len(ms) == 0 {
+		return nil
+	}
+	idx := map[string]int{}
+	args := []any{}
+	marks := []string{}
+	for i, m := range ms {
+		if m.Deleted || m.Kind != MsgMessage {
+			continue
+		}
+		idx[m.ID] = i
+		args = append(args, m.ID)
+		marks = append(marks, "?")
+	}
+	if len(args) == 0 {
+		return nil
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT message_id, blob_id, name, content_type, size FROM chat_attachments WHERE message_id IN (`+strings.Join(marks, ",")+`) ORDER BY message_id, position`, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var mid string
+		var at Attachment
+		if err := rows.Scan(&mid, &at.ID, &at.Name, &at.ContentType, &at.Size); err != nil {
+			return err
+		}
+		ms[idx[mid]].Attachments = append(ms[idx[mid]].Attachments, at)
+	}
+	return rows.Err()
+}
+
+// OpenAttachment opens a file on a message, for someone who may read that message right now. Anyone who cannot
+// read the message, or any message deleted for everyone, gets "not found".
+func (s *Service) OpenAttachment(ctx context.Context, a records.Actor, messageID, fileID string) (blobs.Blob, io.ReadCloser, error) {
+	if s.Files == nil {
+		return blobs.Blob{}, nil, ErrNotFound
+	}
+	if err := s.need(ctx, a, "view"); err != nil {
+		return blobs.Blob{}, nil, err
+	}
+	r, _, _, err := s.readable(ctx, a, messageID)
+	if err != nil {
+		return blobs.Blob{}, nil, err
+	}
+	if r.deleted != "" || r.kind != MsgMessage {
+		return blobs.Blob{}, nil, ErrNotFound
+	}
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM chat_attachments WHERE message_id = ? AND blob_id = ?`, messageID, fileID).Scan(&n); err != nil || n == 0 {
+		return blobs.Blob{}, nil, ErrNotFound
+	}
+	b, rc, err := s.Files.OpenAttachedFor(ctx, a.GroupID, messageID, fileID)
+	if errors.Is(err, blobs.ErrNotFound) {
+		return blobs.Blob{}, nil, ErrNotFound
+	}
+	return b, rc, err
+}

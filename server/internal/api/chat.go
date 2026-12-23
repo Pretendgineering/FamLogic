@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strconv"
 
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/chat"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/records"
@@ -17,6 +19,8 @@ type ChatService interface {
 	List(ctx context.Context, a records.Actor) ([]chat.Conversation, error)
 	Start(ctx context.Context, a records.Actor, in chat.StartInput) (chat.Conversation, error)
 	Send(ctx context.Context, a records.Actor, conv, text string) (chat.Message, error)
+	SendWith(ctx context.Context, a records.Actor, conv, text string, files []string) (chat.Message, error)
+	OpenAttachment(ctx context.Context, a records.Actor, messageID, fileID string) (blobs.Blob, io.ReadCloser, error)
 	Messages(ctx context.Context, a records.Actor, conv string, limit int) ([]chat.Message, error)
 	Supervision(ctx context.Context, a records.Actor) (chat.SupervisionView, error)
 	SetSupervision(ctx context.Context, a records.Actor, who string, on bool) (chat.Interval, error)
@@ -65,7 +69,11 @@ func apiChatMessage(m chat.Message) ChatMessage {
 	for _, r := range m.Reactions {
 		rs = append(rs, ChatReaction{Emoji: r.Emoji, Count: r.Count, Mine: r.Mine})
 	}
-	return ChatMessage{Id: m.ID, SenderId: m.SenderID, Sender: m.Sender, Kind: m.Kind, Text: m.Text, SentAt: m.SentAt, Mine: m.Mine, Edited: &m.Edited, EditedAt: &m.EditedAt, Deleted: &m.Deleted, Reactions: &rs}
+	ats := make([]ChatAttachment, 0, len(m.Attachments))
+	for _, at := range m.Attachments {
+		ats = append(ats, ChatAttachment{Id: at.ID, Name: at.Name, ContentType: at.ContentType, Size: at.Size})
+	}
+	return ChatMessage{Id: m.ID, SenderId: m.SenderID, Sender: m.Sender, Kind: m.Kind, Text: m.Text, SentAt: m.SentAt, Mine: m.Mine, Edited: &m.Edited, EditedAt: &m.EditedAt, Deleted: &m.Deleted, Reactions: &rs, Attachments: &ats}
 }
 
 func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
@@ -143,7 +151,11 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if !decode(w, r, &in) {
 			return
 		}
-		m, err := cs.Send(r.Context(), a, r.PathValue("conversationId"), in.Text)
+		var files []string
+		if in.AttachmentIds != nil {
+			files = *in.AttachmentIds
+		}
+		m, err := cs.SendWith(r.Context(), a, r.PathValue("conversationId"), in.Text, files)
 		if err != nil {
 			fail(w, err)
 			return
@@ -278,6 +290,29 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/messages/{messageId}/attachments/{fileId}", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		b, rc, err := cs.OpenAttachment(r.Context(), a, r.PathValue("messageId"), r.PathValue("fileId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		defer rc.Close()
+		h := w.Header()
+		h.Set("Content-Type", b.ContentType)
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+		h.Set("Cache-Control", "private, no-store")
+		h.Set("Content-Length", strconv.FormatInt(b.Size, 10))
+		disp := "attachment"
+		if blobs.Inline(b.ContentType) {
+			disp = "inline"
+		}
+		h.Set("Content-Disposition", disp+"; filename="+strconv.Quote(safeFilename(b.Name)))
+		w.WriteHeader(http.StatusOK)
+		if _, err := io.Copy(w, rc); err != nil {
+			panic(http.ErrAbortHandler)
+		}
 	})
 	route("GET "+base+"/blocks", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		ps, err := cs.Blocked(r.Context(), a)

@@ -58,3 +58,13 @@ describe('report words', () => {
     expect(reportStateLine('dismissed')).toBe('Dismissed');
   });
 });
+
+import { attachmentExplainer, sizeLabel } from './words';
+describe('attachments words', () => {
+  it('says pictures are cleaned and sizes are short', () => {
+    expect(attachmentExplainer).toContain('cleaned of their location');
+    expect(sizeLabel(500)).toBe('500 B');
+    expect(sizeLabel(2048)).toBe('2 KB');
+    expect(sizeLabel(3 * 1024 * 1024)).toBe('3.0 MB');
+  });
+});

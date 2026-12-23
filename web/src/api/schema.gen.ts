@@ -10655,6 +10655,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chat/messages/{messageId}/attachments/{fileId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                messageId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a file on a message
+         * @description Only someone who can read the message right now. The general file route never serves these.
+         */
+        get: operations["getChatAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chat/messages/{messageId}/reactions": {
         parameters: {
             query?: never;
@@ -16226,7 +16250,17 @@ export interface components {
             with: string[];
         };
         ChatSend: {
+            /** @description May be empty when files are sent. */
             text: string;
+            /** @description Files uploaded first with the purpose chat. Pictures are cleaned of location and camera details on upload. */
+            attachmentIds?: string[];
+        };
+        ChatAttachment: {
+            id: string;
+            name: string;
+            contentType: string;
+            /** Format: int64 */
+            size: number;
         };
         ChatMessage: {
             id: string;
@@ -16242,6 +16276,8 @@ export interface components {
             /** @description Deleted for everyone: show a placeholder, text is empty. */
             deleted?: boolean;
             reactions?: components["schemas"]["ChatReaction"][];
+            /** @description Files on the message. None once it is deleted for everyone. */
+            attachments?: components["schemas"]["ChatAttachment"][];
         };
         ChatMessageList: {
             messages: components["schemas"]["ChatMessage"][];
@@ -50743,6 +50779,57 @@ export interface operations {
                 };
             };
             /** @description Not found, or I may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getChatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                messageId: string;
+                fileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
             404: {
                 headers: {
                     [name: string]: unknown;
