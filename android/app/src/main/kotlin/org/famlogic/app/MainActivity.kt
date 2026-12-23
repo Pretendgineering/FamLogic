@@ -60,7 +60,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null) asked(intent)
         setContent { ShellRoot(vm.model) }
+    }
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        asked(intent)
+    }
+
+    /** A widget can ask Home to open a part, such as Quick add. Nothing else in the intent is read. */
+    private fun asked(intent: android.content.Intent?) {
+        if (intent?.getStringExtra(OPEN) == "quick") vm.model.openHome.value = "quick"
+    }
+
+    companion object {
+        const val OPEN = "famlogic.open"
     }
 
     override fun onStop() {
