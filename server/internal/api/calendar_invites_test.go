@@ -244,3 +244,40 @@ func TestCalendarHintsAPI(t *testing.T) {
 		t.Fatalf("signed out: %d", rec.Code)
 	}
 }
+
+func TestCalendarRsvpByAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Robin", "changeId": "c1"}).Body.Bytes(), &cal)
+	var e CalendarEvent
+	_ = json.Unmarshal(do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Party", "start": "2099-12-28T15:00:00", "zone": "UTC", "changeId": "e1"}).Body.Bytes(), &e)
+	do(h, "PUT", g+"/events/"+e.Id+"/invites", fx.rt.Token, map[string]any{"invites": []map[string]any{{"member": fx.mem["Jules"]}}})
+	p := g + "/events/" + e.Id + "/rsvp-by"
+	if rec := do(h, "PUT", p, fx.jt.Token, map[string]any{"dueAt": "2099-12-20T00:00:00Z"}); rec.Code != 403 {
+		t.Fatalf("an invitee set it: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", p, fx.rt.Token, map[string]any{"dueAt": "2099-12-30T00:00:00Z"}); rec.Code != 400 {
+		t.Fatalf("after the event: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", p, fx.rt.Token, map[string]any{"dueAt": "2099-12-20T00:00:00Z"}); rec.Code != 200 {
+		t.Fatalf("set: %d %s", rec.Code, rec.Body.String())
+	}
+	var by CalendarRsvpBy
+	rec := do(h, "GET", p, fx.jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &by)
+	if rec.Code != 200 || by.DueAt == nil {
+		t.Fatalf("get: %d %s", rec.Code, rec.Body.String())
+	}
+	var inv CalendarInvitationList
+	_ = json.Unmarshal(do(h, "GET", g+"/calendar/invitations", fx.jt.Token, nil).Body.Bytes(), &inv)
+	if len(inv.Invitations) != 1 || inv.Invitations[0].RsvpBy == nil {
+		t.Fatalf("invitation lacks the deadline: %+v", inv)
+	}
+	if rec := do(h, "PUT", p, fx.rt.Token, map[string]any{}); rec.Code != 200 {
+		t.Fatalf("clear: %d", rec.Code)
+	}
+	if rec := do(h, "GET", p, "", nil); rec.Code != 401 {
+		t.Fatalf("signed out: %d", rec.Code)
+	}
+}

@@ -3640,6 +3640,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/rsvp-by": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * When an answer to the invitation is wanted by
+         * @description Anyone who can read the event may ask. An answer after the deadline is still taken.
+         */
+        get: operations["getCalendarEventRsvpBy"];
+        /**
+         * Set or clear the RSVP deadline
+         * @description Needs the right to edit the event. The deadline must be in the future and
+         *     before the event starts. Anyone invited who has not answered is reminded
+         *     once when it is within a day. Omit `dueAt` to clear it.
+         */
+        put: operations["setCalendarEventRsvpBy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/calendar/invitations": {
         parameters: {
             query?: never;
@@ -9762,6 +9791,10 @@ export interface components {
         CalendarHints: {
             hints: components["schemas"]["CalendarHint"][];
         };
+        CalendarRsvpBy: {
+            /** Format: date-time */
+            dueAt?: string;
+        };
         CalendarInvitation: {
             eventId: string;
             title: string;
@@ -9771,6 +9804,11 @@ export interface components {
             required: boolean;
             /** @enum {string} */
             response: "awaiting" | "attending" | "not_attending" | "maybe";
+            /**
+             * Format: date-time
+             * @description When an answer is wanted by, if the organiser set a deadline.
+             */
+            rsvpBy?: string;
         };
         CalendarInvitationList: {
             invitations: components["schemas"]["CalendarInvitation"][];
@@ -23502,6 +23540,110 @@ export interface operations {
                 };
             };
             /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCalendarEventRsvpBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deadline, if there is one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarRsvpBy"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setCalendarEventRsvpBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarRsvpBy"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarRsvpBy"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or event, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

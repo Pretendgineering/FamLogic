@@ -1,0 +1,1 @@
+| 2026-12-23 | Proposed: asset notes are read-only and carry no costs, receipts or driver card, because readings and schedule history are checked in the app and money has its own permission | `docs/FamLogic-Rebuild.md` Vault bridge, S12 task 7 |

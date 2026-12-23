@@ -7,7 +7,7 @@
   import { Api, ApiError, type CalendarInvite, type Member } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
-  import { answerFor, responseLabel, responses, summary, type Response } from './rsvp';
+  import { answerByText, answerFor, fromLocalInput, responseLabel, responses, summary, toLocalInput, type Response } from './rsvp';
 
   let { api, groupId, eventId, me, owner, canEdit, occurrence }: {
     api: Api;
@@ -29,6 +29,8 @@
   let saved = $state('');
   let guests = $state(0);
   let thisDateOnly = $state(false);
+  let dueAt = $state<string | undefined>(undefined);
+  let dueInput = $state('');
 
   const mine = $derived(list.find((i) => i.member === me));
   const inviteOf = (id: string) => list.find((i) => i.member === id);
@@ -45,6 +47,8 @@
     try {
       members = (await api.members(groupId)).members;
       fill((await api.eventInvites(groupId, eventId)).invites);
+      dueAt = (await api.eventRsvpBy(groupId, eventId)).dueAt;
+      dueInput = toLocalInput(dueAt);
     } catch (e) {
       // People who cannot see the list simply get no invitation section.
       if (!(e instanceof ApiError && (e.status === 403 || e.status === 404))) error = e instanceof ApiError ? e.message : 'Could not load the invitations.';
@@ -53,6 +57,19 @@
     }
   });
 
+  async function saveDue() {
+    busy = true;
+    error = saved = '';
+    try {
+      dueAt = (await api.setEventRsvpBy(groupId, eventId, fromLocalInput(dueInput))).dueAt;
+      dueInput = toLocalInput(dueAt);
+      saved = dueAt ? 'Deadline saved.' : 'Deadline removed.';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not save the deadline.';
+    } finally {
+      busy = false;
+    }
+  }
   async function saveList() {
     busy = true;
     error = saved = '';
@@ -87,6 +104,7 @@
   <fieldset class="inv">
     <legend>Invitations</legend>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
+    {#if dueAt && !canEdit}<p class="quiet">{answerByText(dueAt)}</p>{/if}
     {#if mine}
       <p class="me">You are invited{mine.required ? ' and are needed there' : ''}. Your answer: <strong>{responseLabel(current)}</strong></p>
       <div class="row">
@@ -110,6 +128,8 @@
           </li>
         {/each}
       </ul>
+      <label class="n">Answer by (optional)<input type="datetime-local" bind:value={dueInput} /></label>
+      <Button variant="secondary" {busy} onclick={saveDue}>{dueInput ? 'Save deadline' : 'No deadline'}</Button>
       <Button variant="secondary" {busy} onclick={saveList}>Save invitations</Button>
       {#if saved}<span class="quiet" role="status">{saved}</span>{/if}
       <p class="quiet">Invited people can open this event but not the rest of its calendar. Who it is shared with is set separately.</p>
