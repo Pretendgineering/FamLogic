@@ -118,3 +118,33 @@ func TestRidesStayWithPeopleInTheEvent(t *testing.T) {
 		t.Fatalf("%+v %v", rides, err)
 	}
 }
+
+func TestAskingSomeoneToDriveTellsThemAndAFailureDoesNotUndoIt(t *testing.T) {
+	f, id := rideFx(t)
+	ctx := context.Background()
+	n := &fakeNotifier{}
+	f.c.Notify = n
+	if _, err := f.c.RideAct(ctx, f.robin, id, "", Dropoff, RideAsk, f.julesMem); err != nil {
+		t.Fatal(err)
+	}
+	if len(n.got) != 1 || n.got[0].RecordRef != id || n.got[0].GroupID != f.group {
+		t.Fatalf("%+v", n.got)
+	}
+	// An offer, an answer and a step down tell no one.
+	f.c.RideAct(ctx, f.jules, id, "", Dropoff, RideAccept, "")
+	f.c.RideAct(ctx, f.jules, id, "", Pickup, RideOffer, "")
+	if len(n.got) != 1 {
+		t.Fatalf("only a request is announced: %+v", n.got)
+	}
+	// A broken outbox does not undo the request.
+	n.fail = true
+	r, err := f.c.RideAct(ctx, f.robin, id, "", Pickup, RideAsk, f.robinMem)
+	_ = r
+	if err == nil {
+		t.Fatal("asking yourself should be refused")
+	}
+	r, err = f.c.RideAct(ctx, f.jules, id, "", Pickup, RideSwap, f.robinMem)
+	if err != nil || r.Asked != f.robinMem {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
