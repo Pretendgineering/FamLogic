@@ -88,3 +88,4 @@ export const carFunctions = [
 ];
 export const carAlwaysOpen = ['calls', 'safety'];
 export const carWords = 'Calls and Safety stay open while driving. Maintenance, fuel and the driver card open only when parked. Nobody can change that on the car screen itself.';
+export const carAccountWords = 'The parked screens show what the account signed in on the car screen may see, not what the driver may see. Sign the car screen in with an account that sees only what everyone in the car may see. (Proposed)';

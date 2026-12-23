@@ -42,3 +42,14 @@ describe('editing and deleting words', () => {
     expect(unreadLabel(3)).toBe(' (3 unread)');
   });
 });
+
+describe('report words', () => {
+  it('says who sees a report and that the message is kept', async () => {
+    const { reportExplainer, reportStateLine } = await import('./words');
+    expect(reportExplainer).toContain('allowed to review reports');
+    expect(reportExplainer).toContain('kept while the report is open');
+    expect(reportStateLine('open')).toBe('Waiting for review');
+    expect(reportStateLine('removed')).toBe('Message removed for everyone');
+    expect(reportStateLine('dismissed')).toBe('Dismissed');
+  });
+});

@@ -43,12 +43,22 @@ type Decision struct {
 //
 // Nothing in the server calls this yet: no route accepts a credential.
 func (s *Service) Authorize(ctx context.Context, secret, groupID, area, action string) (Decision, error) {
+	return s.decide(ctx, "c.secret_hash = ?", hash(secret), groupID, area, action)
+}
+
+// AuthorizeByID asks the same question for a credential already known by id, in its own group,
+// for work done on its behalf later (a webhook delivery), when no secret is in hand.
+func (s *Service) AuthorizeByID(ctx context.Context, credentialID, area, action string) (Decision, error) {
+	return s.decide(ctx, "c.id = ?", credentialID, "", area, action)
+}
+
+func (s *Service) decide(ctx context.Context, where string, arg any, groupID, area, action string) (Decision, error) {
 	var d Decision
 	var grants, expires string
 	var susp, rev sql.NullString
 	var disabled sql.NullString
 	err := s.DB.QueryRowContext(ctx, `SELECT c.id, c.name, c.account_id, c.group_id, c.grants, c.expires_at, c.suspended_at, c.revoked_at, a.disabled_at
-		FROM agent_credentials c JOIN accounts a ON a.id = c.account_id WHERE c.secret_hash = ?`, hash(secret)).
+		FROM agent_credentials c JOIN accounts a ON a.id = c.account_id WHERE `+where, arg).
 		Scan(&d.CredentialID, &d.Name, &d.AccountID, &d.GroupID, &grants, &expires, &susp, &rev, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Decision{Reason: DenyUnknown}, nil
@@ -67,7 +77,7 @@ func (s *Service) Authorize(ctx context.Context, secret, groupID, area, action s
 		return deny(DenyExpired)
 	case disabled.Valid:
 		return deny(DenyAccount)
-	case d.GroupID != groupID:
+	case groupID != "" && d.GroupID != groupID:
 		return deny(DenyGroup)
 	}
 	var gs []Grant

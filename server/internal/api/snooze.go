@@ -15,12 +15,17 @@ import (
 // SnoozeService is the snoozes the routes use.
 type SnoozeService interface {
 	Add(ctx context.Context, a records.Actor, ref string, until time.Time) (snooze.Snooze, error)
+	AddAtPlace(ctx context.Context, a records.Actor, ref, placeID string, latest time.Time) (snooze.Snooze, error)
 	List(ctx context.Context, a records.Actor) ([]snooze.Snooze, error)
 	Cancel(ctx context.Context, a records.Actor, id string) error
 }
 
 func apiSnooze(s snooze.Snooze) ReminderSnooze {
-	return ReminderSnooze{Id: s.ID, RecordRef: s.RecordRef, WakeAt: s.WakeAt}
+	out := ReminderSnooze{Id: s.ID, RecordRef: s.RecordRef, WakeAt: s.WakeAt}
+	if s.PlaceID != "" {
+		out.PlaceId = &s.PlaceID
+	}
+	return out
 }
 
 func snoozeRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SnoozeService) {
@@ -68,7 +73,13 @@ func snoozeRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SnoozeService) 
 		if !decode(w, r, &in) {
 			return
 		}
-		s, err := ss.Add(r.Context(), a, in.RecordRef, in.Until)
+		var s snooze.Snooze
+		var err error
+		if in.PlaceId != nil && *in.PlaceId != "" {
+			s, err = ss.AddAtPlace(r.Context(), a, in.RecordRef, *in.PlaceId, in.Until)
+		} else {
+			s, err = ss.Add(r.Context(), a, in.RecordRef, in.Until)
+		}
 		if err != nil {
 			fail(w, err)
 			return

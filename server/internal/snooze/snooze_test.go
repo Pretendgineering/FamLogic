@@ -80,3 +80,53 @@ func TestASnoozedReminderComesBackOnceAndOnlyForThatPerson(t *testing.T) {
 }
 
 func ctx() context.Context { return context.Background() }
+
+func TestASnoozeUntilArrivalComesBackOnArrivalOrAtTheLatestTime(t *testing.T) {
+	db, err := testdb.Open(filepath.Join(t.TempDir(), "s.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	l := &log{}
+	s := &Service{DB: db, Notify: l, Now: func() time.Time { return now },
+		Resolve: func(context.Context, records.Actor, string) (string, error) { return "tasks", nil },
+		Place: func(_ context.Context, a records.Actor, id string) error {
+			if id == "plc_home" && a.AccountID == "acc_robin" {
+				return nil
+			}
+			return ErrNotFound
+		}}
+	robin := records.Actor{AccountID: "acc_robin", GroupID: "grp_1"}
+	casey := records.Actor{AccountID: "acc_casey", GroupID: "grp_1"}
+	if _, err := s.AddAtPlace(ctx(), robin, "task_1", "plc_other", now.Add(24*time.Hour)); !errors.Is(err, ErrBad) {
+		t.Fatalf("only a place the person can see: %v", err)
+	}
+	x, err := s.AddAtPlace(ctx(), robin, "task_1", "plc_home", now.Add(24*time.Hour))
+	if err != nil || x.PlaceID != "plc_home" {
+		t.Fatalf("%v %+v", err, x)
+	}
+	if list, _ := s.List(ctx(), robin); len(list) != 1 || list[0].PlaceID != "plc_home" {
+		t.Fatalf("the list says which place: %+v", list)
+	}
+	if n, _ := s.Arrived(ctx(), "grp_1", "acc_casey", "plc_home"); n != 0 {
+		t.Fatalf("someone else arriving changes nothing: %d", n)
+	}
+	if n, _ := s.Arrived(ctx(), "grp_1", "acc_robin", "plc_work"); n != 0 {
+		t.Fatalf("another place changes nothing: %d", n)
+	}
+	if n, err := s.Arrived(ctx(), "grp_1", "acc_robin", "plc_home"); err != nil || n != 1 || l.got[0].AccountID != "acc_robin" {
+		t.Fatalf("arrival brings it back: %d %v %+v", n, err, l.got)
+	}
+	if n, _ := s.Arrived(ctx(), "grp_1", "acc_robin", "plc_home"); n != 0 {
+		t.Fatalf("never twice: %d", n)
+	}
+	_ = casey
+	// Never arriving: it comes back at the latest time.
+	if _, err := s.AddAtPlace(ctx(), robin, "task_1", "plc_home", now.Add(2*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := s.Sweep(ctx(), now.Add(3*time.Hour)); n != 1 {
+		t.Fatalf("it is not lost while location is off: %d", n)
+	}
+}

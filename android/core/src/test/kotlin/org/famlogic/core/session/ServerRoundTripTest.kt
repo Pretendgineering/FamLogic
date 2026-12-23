@@ -677,6 +677,9 @@ class ServerRoundTripTest {
         meetingsRoundTrip(b, gid, mine)
         dietaryRoundTrip(b, gid)
         syncRoundTrip(b, gid)
+        tripsRoundTrip(b, gid, mine)
+        taskRemindersRoundTrip(b, gid)
+        emergencyAndSafeJourneyRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1028,5 +1031,49 @@ class ServerRoundTripTest {
         assertTrue(p.history(gid, pasta.id).size >= 2)
         p.retire(gid, pasta.id)
         assertTrue(p.items(gid).isEmpty())
+    }
+
+    private suspend fun tripsRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val t = b.trips
+        val trip = t.create(gid, org.famlogic.core.trips.TripForm(name = "Lake weekend", destination = "Cedar Lake", start = "2027-02-12", end = "2027-02-14"))
+        assertEquals(org.famlogic.core.api.models.TaskAudience.Kind.selected, trip.audience.kind)
+        t.addStop(gid, trip.id, org.famlogic.core.trips.StopForm(title = "Cabin", day = "2027-02-12"))
+        t.addStop(gid, trip.id, org.famlogic.core.trips.StopForm(title = "Canoe", day = "2027-02-12", start = "09:30"))
+        val stops = t.stops(gid, trip.id)
+        assertEquals(listOf("Cabin", "Canoe"), stops.map { it.title })
+        val moved = t.reorder(gid, trip.id, org.famlogic.core.trips.Itinerary.moveStop(stops, stops[1].id, "2027-02-12", stops[0].id))
+        assertEquals(listOf("Canoe", "Cabin"), moved.map { it.title })
+        t.addBooking(gid, trip.id, org.famlogic.core.trips.BookingForm(title = "Cabin booking", reference = "ABC123"))
+        assertEquals("ABC123", t.bookings(gid, trip.id).single().reference)
+        t.setAudience(gid, trip, true)
+        assertEquals(org.famlogic.core.api.models.TaskAudience.Kind.everyone, t.trips(gid).single().audience.kind)
+        t.remove(gid, trip.id)
+        assertTrue(t.trips(gid).isEmpty())
+    }
+
+    private suspend fun taskRemindersRoundTrip(b: ApiBackend, gid: String) {
+        val t = b.tasks
+        val made = t.create(gid, TaskDraft(title = "Return the library books", due = "2027-01-05T09:00:00Z", reminders = listOf(15)))
+        assertEquals(listOf(15), made.reminders)
+        val edited = t.edit(gid, made, TaskDraft.of(made).copy(reminders = listOf(15, 60)))
+        assertEquals(listOf(15, 60), edited.reminders!!.sorted())
+        assertTrue(t.heldReminders(gid, made.id).isEmpty())
+        t.delete(gid, made.id)
+    }
+
+    private suspend fun emergencyAndSafeJourneyRoundTrip(b: ApiBackend, gid: String) {
+        val e = b.emergency
+        assertEquals(false, e.mine(gid).exists)
+        e.save(gid, org.famlogic.core.api.models.EmergencyCardInput(conditions = listOf("Asthma"), allergies = listOf("Peanuts"), notes = "Spare key with the neighbour"))
+        assertEquals(listOf("Asthma"), e.mine(gid).conditions)
+        e.remove(gid)
+        assertEquals(false, e.mine(gid).exists)
+        val j = b.safeJourney
+        j.start(gid, org.famlogic.core.api.models.SafeJourneyInput(durationMin = 30, destination = "the library", practice = true))
+        val mineJourney = j.list(gid).single()
+        assertEquals("active", mineJourney.state)
+        j.extend(gid, mineJourney.id, 15)
+        j.act(gid, mineJourney.id, "arrived")
+        assertEquals("arrived", j.list(gid).single().state)
     }
 }

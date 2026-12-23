@@ -11,6 +11,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Field from '../ui/Field.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import Webhooks from './Webhooks.svelte';
 
   let { api, group }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -148,6 +149,7 @@
             </details>
           {/if}
           {#if c.status === 'active' || c.status === 'suspended'}
+            <Webhooks {api} groupId={group.groupId} credentialId={c.id} live={c.status === 'active'} />
             <div class="row">
               {#if c.status === 'active'}
                 <Button variant="secondary" disabled={busy} onclick={() => void act(c, 'suspend')}>Pause</Button>

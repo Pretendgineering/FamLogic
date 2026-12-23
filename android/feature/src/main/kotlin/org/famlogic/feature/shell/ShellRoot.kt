@@ -240,6 +240,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val tiles by model.tileData.state.collectAsState()
         val wantsPictures = homeItems.any { it.tile == "picture_frame" }
         LaunchedEffect(active.groupId, wantsPictures, LocalChangesSeen.current) { if (wantsPictures) model.pictures.load(active.groupId) }
+        val wantsCameras = homeItems.any { it.tile == "camera.mine" }
+        LaunchedEffect(active.groupId, wantsCameras, LocalChangesSeen.current) { if (wantsCameras) model.cameraTile.open(active.groupId) }
         var quickOpen by rememberSaveable { mutableStateOf(false) }
         var searchOpen by rememberSaveable { mutableStateOf(false) }
         var searchWords by rememberSaveable { mutableStateOf("") }
@@ -270,7 +272,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
             FamButton("Search", { searchOpen = true }, kind = ButtonKind.Secondary)
             FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Secondary)
         }
-        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles, onSearch = { searchWords = it; searchOpen = true }, pictures = model.pictures)
+        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles, onSearch = { searchWords = it; searchOpen = true }, pictures = model.pictures, cameraTile = model.cameraTile)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {
             var managing by rememberSaveable { mutableStateOf(false) }
@@ -402,6 +404,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         GroupFeature.Maintenance -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
+        }
+        GroupFeature.Trips -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.trips.open(active.groupId, active.membershipId) }
+            org.famlogic.feature.trips.TripsCard(model.trips, model.tripPolls)
         }
         GroupFeature.Cameras -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId) }

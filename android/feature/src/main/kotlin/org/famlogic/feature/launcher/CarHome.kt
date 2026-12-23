@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -19,6 +21,8 @@ import org.famlogic.core.carmode.CarFunction
 import org.famlogic.core.carmode.CarHomeModel
 import org.famlogic.core.carmode.CarState
 import org.famlogic.core.carmode.DriveState
+import org.famlogic.core.carmode.ParkedLine
+import org.famlogic.core.carmode.ParkedState
 import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.ButtonKind
 import org.famlogic.core.ui.Fam
@@ -41,10 +45,13 @@ internal val carTiles = listOf(
  * chosen driver, and parked opens all of FamLogic. Notifications are a count and never their words.
  */
 @Composable
-fun CarHome(model: CarHomeModel, onOpen: (CarFunction) -> Unit, onFamLogic: () -> Unit) {
+fun CarHome(model: CarHomeModel, accountName: String, onOpen: (CarFunction) -> Unit, onFamLogic: () -> Unit) {
     val s by model.state.collectAsState()
+    val parked by model.parked.state.collectAsState()
     CarHomeContent(
         car = s.car,
+        parked = parked,
+        accountName = accountName,
         drivers = s.profile?.drivers?.map { it.membershipId to it.name }.orEmpty(),
         onDriver = model::chooseDriver,
         onPark = model::confirmParked,
@@ -56,13 +63,15 @@ fun CarHome(model: CarHomeModel, onOpen: (CarFunction) -> Unit, onFamLogic: () -
 @Composable
 internal fun CarHomeContent(
     car: CarState,
+    parked: ParkedState,
+    accountName: String,
     drivers: List<Pair<String, String>>,
     onDriver: (String?) -> Unit,
     onPark: () -> Unit,
     onOpen: (CarFunction) -> Unit,
     onFamLogic: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize().background(Fam.colors.bg).padding(Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
+    Column(Modifier.fillMaxSize().background(Fam.colors.bg).verticalScroll(rememberScrollState()).padding(Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         FamText(if (car.effective == DriveState.Parked) "Parked" else "Driving", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
         car.notificationLine()?.let { FamBanner(BannerKind.Info, it) }
         val driver = car.driver
@@ -83,10 +92,22 @@ internal fun CarHomeContent(
             }
         }
         if (car.effective == DriveState.Parked) {
+            // Each section is drawn only if the car state lets it through now and this sign-in may see it, with no hint of one it may not.
+            if (!parked.empty) FamText("Shown for the account signed in on this screen (" + accountName + "), not for the driver.", color = Fam.colors.muted)
+            if (parked.unreachable) FamBanner(BannerKind.Warn, "Cannot reach the server. Check the connection and try again.")
+            if (car.gate(CarFunction.Maintenance).allowed) parked.maintenance?.let { ParkedSection("Maintenance", it) }
+            if (car.gate(CarFunction.Fuel).allowed) parked.fuel?.let { ParkedSection("Fuel", it) }
+            if (car.gate(CarFunction.DriverCard).allowed) parked.card?.let { ParkedSection("Driver card", it) }
             FamButton("Open FamLogic", onFamLogic, Modifier.fillMaxWidth().heightIn(min = 72.dp), kind = ButtonKind.Secondary)
         } else if (driver != null) {
             FamButton("The car is parked", onPark, Modifier.fillMaxWidth().heightIn(min = 72.dp), kind = ButtonKind.Secondary)
         }
         if (driver != null) FamButton("Someone else is driving", { onDriver(null) }, Modifier.fillMaxWidth(), kind = ButtonKind.Secondary)
     }
+}
+
+@Composable
+internal fun ParkedSection(title: String, lines: List<ParkedLine>) {
+    FamText(title, style = FamTextStyle.Title)
+    lines.forEach { FamText(it.label + ": " + it.value) }
 }

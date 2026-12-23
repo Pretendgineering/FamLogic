@@ -123,3 +123,5 @@ Use two real phones signed in to two accounts of one test group (one will share,
 ## Car screen rules (S25)
 
 Not yet tried on a real car or head unit. When one is available: set the car screen's profile in Screen time, then check that with no driver chosen only the most restricted view shows; that choosing a driver and confirming parked opens maintenance, fuel and the driver card; that moving at walking pace or faster closes them again; that a notification shows a count without its words. QA-LAUNCH car checks stay unmarked until then.
+
+Parked-only screens: with a vehicle chosen in the car profile, confirm parked as a chosen driver. Maintenance, Fuel and Driver card appear with that vehicle's lines only (a private line such as the VIN never shows). Start moving or reconnect the head unit: all three disappear at once and do not come back until parked is confirmed again. A sign-in that may not see fuel shows no Fuel section and no hint of one.

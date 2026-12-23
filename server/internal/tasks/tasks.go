@@ -111,6 +111,10 @@ type Service struct {
 	Kind   func(ctx context.Context, group, subject, date string) (kind, setBy string, err error)
 	// Zone is a person's home time zone (an IANA name); nil or empty means UTC. It decides which day a due time falls on for that person.
 	Zone func(ctx context.Context, group, member string) string
+	// Events hears that a task was made or finished, by id and kind only; nil turns it off.
+	Events interface {
+		Emit(ctx context.Context, groupID, kind, recordID string)
+	}
 }
 
 func (s *Service) now() time.Time {
@@ -287,6 +291,9 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Task, er
 	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, Payload: payload, ChangeID: in.ChangeID})
 	if err != nil {
 		return Task{}, err
+	}
+	if s.Events != nil && !res.Replayed {
+		s.Events.Emit(ctx, a.GroupID, "task.created", res.Record.ID)
 	}
 	return fromRecord(res.Record), nil
 }

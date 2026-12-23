@@ -58,6 +58,10 @@ data class TasksState(
     val converting: ConvertState? = null,
     /** Titles of new tasks kept on this device until the connection returns. */
     val waitingNew: List<String> = emptyList(),
+    /** Kinds of day (id and name) reminders can be limited to; empty when this person may not read them, and then the choices are not offered. */
+    val dayKinds: List<Pair<String, String>> = emptyList(),
+    /** Due times whose reminders were held for this person's kind of day. Never names the kind. */
+    val held: List<String> = emptyList(),
 ) {
     val shown: List<Task> get() = all.filter { TaskTab.of(it.kind) == tab }
     val who: Map<String, String> get() = members.associate { it.membershipId to it.displayName }
@@ -169,7 +173,17 @@ class TasksModel(
         change { b, g -> b.delete(g, task.id) }
     }
 
-    fun edit(e: Editing?) = _state.update { it.copy(editing = e, editorError = "", confirmDelete = null) }
+    fun edit(e: Editing?) {
+        _state.update { it.copy(editing = e, editorError = "", confirmDelete = null, held = emptyList()) }
+        val g = groupId ?: return
+        if (e == null) return
+        scope.launch {
+            val b = backend() ?: return@launch
+            val kinds = b.dayKinds(g)
+            val held = (e as? Editing.Existing)?.task?.takeIf { !it.reminders.isNullOrEmpty() }?.let { b.heldReminders(g, it.id) }.orEmpty()
+            _state.update { if (it.editing == e) it.copy(dayKinds = kinds, held = held) else it }
+        }
+    }
 
     /** Save the editor. Closes it when the server accepts the change. */
     fun save(draft: TaskDraft) {

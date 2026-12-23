@@ -409,6 +409,36 @@ class CalendarTest {
         assertEquals(listOf(7, 60), r.reminders)
     }
 
+    @Test fun `reminders can be limited to kinds of day and a person sees the days held for them`() {
+        val b = FakeCalendar(event = calEvent(rule = "FREQ=WEEKLY", reminders = listOf(15)).copy(onlyKinds = listOf("k-school")))
+        b.kinds = listOf("k-school" to "School day", "k-sick" to "Sick day")
+        b.held = listOf("2026-12-24")
+        val e = editor(b, EventTarget(cedarOccurrences[0], LocalDate.of(2026, 12, 23)))
+        e.scope(ChangeScope.Series)
+        assertEquals(setOf("k-school"), e.state.value.onlyKinds)
+        assertEquals(listOf("School day", "Sick day"), e.state.value.dayKinds.map { it.second })
+        assertEquals(listOf("2026-12-24"), e.state.value.held)
+        e.exceptKind("k-sick", true)
+        e.onlyKind("k-school", false)
+        e.save(confirmedDrop = true)
+        val r = b.edits.single()
+        assertEquals(emptyList<String>(), r.onlyKinds)
+        assertEquals(listOf("k-sick"), r.exceptKinds)
+    }
+
+    @Test fun `no kinds are offered or sent when kinds of day cannot be read`() {
+        val b = FakeCalendar()
+        val e = editor(b, EventTarget(null, LocalDate.of(2026, 12, 24)))
+        e.title("Picnic")
+        e.calendar("cal-1")
+        e.remind(15, true)
+        e.save()
+        val r = b.created.single()
+        assertEquals(emptyList<Pair<String, String>>(), e.state.value.dayKinds)
+        assertNull(r.onlyKinds)
+        assertNull(r.exceptKinds)
+    }
+
     @Test fun `targets are big enough in both modes`() {
         for ((mode, min) in listOf(UiMode.Standard to 48.dp)) {
             show(model(FakeCalendar(), CalView.Agenda), UiPrefs(mode = mode))
