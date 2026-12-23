@@ -30270,6 +30270,10 @@ components:
         wakeAt:
           type: string
           format: date-time
+          description: When it comes back; for a snooze that waits for a place, the latest it waits.
+        placeId:
+          type: string
+          description: Set when the reminder comes back on arrival at this saved place.
     ReminderSnoozeList:
       type: object
       required: [snoozes]
@@ -30288,6 +30292,10 @@ components:
         until:
           type: string
           format: date-time
+          description: When it comes back; with a placeId, the latest it waits for the person to arrive.
+        placeId:
+          type: string
+          description: A saved place the person can see. The reminder comes back when they arrive there, or at until if they have not.
     CreateTaskRequest:
       type: object
       required: [title, changeId]

@@ -41,6 +41,8 @@ type Notifier interface {
 type Service struct {
 	DB     *sql.DB
 	Notify Notifier
+	// Place checks that the person may see a saved place and gives its name; nil refuses place snoozes.
+	Place func(ctx context.Context, a records.Actor, placeID string) error
 	// Resolve checks that the person may read the record a reference names and gives the notice category it belongs to. It must refuse
 	// anything that is not a task or an event.
 	Resolve func(ctx context.Context, a records.Actor, ref string) (category string, err error)
@@ -58,10 +60,27 @@ func (s *Service) now() time.Time {
 type Snooze struct {
 	ID, RecordRef string
 	WakeAt        time.Time
+	// PlaceID is set when the reminder comes back on arrival at that place; WakeAt is then the latest it waits.
+	PlaceID string
 }
 
 // Add puts the person's reminder for a record off until the given time.
 func (s *Service) Add(ctx context.Context, a records.Actor, ref string, until time.Time) (Snooze, error) {
+	return s.add(ctx, a, ref, "", until)
+}
+
+// AddAtPlace puts the reminder off until the person arrives at a saved place, or until the given latest time, whichever comes first.
+func (s *Service) AddAtPlace(ctx context.Context, a records.Actor, ref, placeID string, latest time.Time) (Snooze, error) {
+	if s.Place == nil {
+		return Snooze{}, fmt.Errorf("%w: places are not available here", ErrBad)
+	}
+	if err := s.Place(ctx, a, placeID); err != nil {
+		return Snooze{}, fmt.Errorf("%w: choose one of your saved places", ErrBad)
+	}
+	return s.add(ctx, a, ref, placeID, latest)
+}
+
+func (s *Service) add(ctx context.Context, a records.Actor, ref, placeID string, until time.Time) (Snooze, error) {
 	now := s.now()
 	if !until.After(now) || until.After(now.Add(MaxAhead)) {
 		return Snooze{}, fmt.Errorf("%w: choose a time from now up to 30 days ahead", ErrBad)
@@ -81,16 +100,16 @@ func (s *Service) Add(ctx context.Context, a records.Actor, ref string, until ti
 		return Snooze{}, fmt.Errorf("%w: up to %d snoozed reminders at a time", ErrBad, MaxPending)
 	}
 	id := ids.New("snz", now)
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO reminder_snoozes (id, group_id, account_id, record_ref, category, wake_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		id, a.GroupID, a.AccountID, ref, category, until.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339Nano)); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO reminder_snoozes (id, group_id, account_id, record_ref, category, wake_at, created_at, place_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, a.GroupID, a.AccountID, ref, category, until.UTC().Format(time.RFC3339), now.UTC().Format(time.RFC3339Nano), placeID); err != nil {
 		return Snooze{}, err
 	}
-	return Snooze{ID: id, RecordRef: ref, WakeAt: until.UTC()}, nil
+	return Snooze{ID: id, RecordRef: ref, WakeAt: until.UTC(), PlaceID: placeID}, nil
 }
 
 // List gives the person's own waiting snoozes in a group, soonest first.
 func (s *Service) List(ctx context.Context, a records.Actor) ([]Snooze, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, record_ref, wake_at FROM reminder_snoozes WHERE group_id = ? AND account_id = ? AND sent_at = '' ORDER BY wake_at, id`, a.GroupID, a.AccountID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, record_ref, wake_at, place_id FROM reminder_snoozes WHERE group_id = ? AND account_id = ? AND sent_at = '' ORDER BY wake_at, id`, a.GroupID, a.AccountID)
 	if err != nil {
 		return nil, err
 	}
@@ -99,7 +118,7 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Snooze, error) {
 	for rows.Next() {
 		var x Snooze
 		var w string
-		if err := rows.Scan(&x.ID, &x.RecordRef, &w); err != nil {
+		if err := rows.Scan(&x.ID, &x.RecordRef, &w, &x.PlaceID); err != nil {
 			return nil, err
 		}
 		x.WakeAt, _ = time.Parse(time.RFC3339, w)
@@ -118,6 +137,17 @@ func (s *Service) Cancel(ctx context.Context, a records.Actor, id string) error 
 		return ErrNotFound
 	}
 	return nil
+}
+
+// Arrived brings back the person's snoozes that wait for this place. It is called when a settled arrival is seen, so nothing is sent
+// on a single noisy reading, and it returns how many it sent.
+func (s *Service) Arrived(ctx context.Context, group, account, placeID string) (int, error) {
+	now := s.now().UTC()
+	if _, err := s.DB.ExecContext(ctx, `UPDATE reminder_snoozes SET wake_at = ? WHERE group_id = ? AND account_id = ? AND place_id = ? AND sent_at = '' AND wake_at > ?`,
+		now.Format(time.RFC3339), group, account, placeID, now.Format(time.RFC3339)); err != nil {
+		return 0, err
+	}
+	return s.Sweep(ctx, now)
 }
 
 // Sweep sends every snooze that has come due, once. It returns how many it sent.
