@@ -8,6 +8,7 @@
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import Journeys from './Journeys.svelte';
   import { parseCoord, placeLine, precisionWords, stateLine, whereLine } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -229,6 +230,8 @@
     <div class="acts"><Button variant="secondary" onclick={() => (adding = true)}>Add a place</Button></div>
   </section>
 </Card>
+
+<Journeys {api} {group} {members} {places} {refresh} />
 
 {#if adding}
   <Dialog open={true} title="Add a place" onclose={() => (adding = false)}>
