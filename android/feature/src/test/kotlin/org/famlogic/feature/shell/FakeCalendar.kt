@@ -91,7 +91,7 @@ class FakeCalendar(
     override suspend fun proposals(groupId: String, eventId: String) = proposalList
     override suspend fun propose(groupId: String, eventId: String, request: org.famlogic.core.api.models.CreateCalendarProposalRequest): org.famlogic.core.api.models.CalendarProposal {
         proposalLog += "propose ${request.start} ${request.end} ${request.occurrenceKey}"
-        return org.famlogic.core.api.models.CalendarProposal("pr9", eventId, request.start, "m-g1", java.time.OffsetDateTime.parse("2026-12-23T08:00:00Z"), 0, 0, false, request.occurrenceKey, request.end).also { proposalList = proposalList + it }
+        return org.famlogic.core.api.models.CalendarProposal("pr9", eventId, request.start, "m-g1", java.time.OffsetDateTime.parse("2026-12-23T08:00:00Z"), 0, 0, false, request.occurrenceKey, null, request.end).also { proposalList = proposalList + it }
     }
     override suspend fun voteProposal(groupId: String, proposalId: String, vote: org.famlogic.core.api.models.VoteCalendarProposalRequest.Vote) { proposalLog += "vote $proposalId ${vote.value}" }
     override suspend fun withdrawProposal(groupId: String, proposalId: String) { proposalLog += "withdraw $proposalId"; proposalList = proposalList.filter { it.id != proposalId } }

@@ -29,13 +29,14 @@ const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 const today = new Date();
 const p2 = (n) => String(n).padStart(2, '0');
 const day = `${today.getFullYear()}-${p2(today.getMonth() + 1)}-${p2(today.getDate())}`;
-const event = { id: 'e1', revision: 3, uid: 'u1@famlogic', calendarId: 'cal1', title: 'Dentist', notes: '', location: '', start: `${day}T15:00:00`, end: `${day}T16:00:00`, zone: 'UTC', allDay: false, rule: '', exDates: [], rDates: [], overrides: {}, splitFrom: '', owner: 'm1', private: false, audience: { kind: 'everyone' }, reminders: [], category: 'Appointments' };
+const baseEvent = { id: 'e1', revision: 3, uid: 'u1@famlogic', calendarId: 'cal1', title: 'Dentist', notes: '', location: '', start: `${day}T15:00:00`, end: `${day}T16:00:00`, zone: 'UTC', allDay: false, rule: '', exDates: [], rDates: [], overrides: {}, splitFrom: '', owner: 'm1', private: false, audience: { kind: 'everyone' }, reminders: [], category: 'Appointments' };
 
-async function start(viewport) {
+async function start(viewport, repeating = false) {
+  const event = repeating ? { ...baseEvent, rule: 'FREQ=WEEKLY' } : baseEvent;
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const state = { leave: null, leaveDeleted: false, proposals: [], proposed: [], votes: [], applied: [], accepted: [], offers: [], leaveBody: null };
-  state.proposals = [{ id: 'p1', eventId: 'e1', start: `${day}T17:00:00`, end: `${day}T18:00:00`, proposedBy: 'm1', createdAt: new Date().toISOString(), yesCount: 1, noCount: 0, myClash: true, votes: [{ memberId: 'm2', vote: 'yes', clash: true }] }];
+  state.proposals = repeating ? [] : [{ id: 'p1', eventId: 'e1', start: `${day}T17:00:00`, end: `${day}T18:00:00`, proposedBy: 'm1', createdAt: new Date().toISOString(), yesCount: 1, noCount: 0, myClash: true, votes: [{ memberId: 'm2', vote: 'yes', clash: true }] }];
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const u = new URL(route.request().url());
@@ -51,7 +52,7 @@ async function start(viewport) {
     if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
     if (u.pathname === '/v1/groups/g1/calendars') return json({ calendars: [{ id: 'cal1', revision: 1, name: 'Family', color: 'blue', icon: '', description: '', source: '', readOnly: false, owner: 'm1', private: false, audience: { kind: 'everyone' }, can: ['add_items', 'edit_items'] }] });
     if (u.pathname === '/v1/groups/g1/calendar/layers') return json({ hidden: [] });
-    if (u.pathname === '/v1/groups/g1/calendar/occurrences') return json({ occurrences: [{ eventId: 'e1', calendarId: 'cal1', occurrenceKey: event.start, title: 'Dentist', notes: '', location: '', zone: 'UTC', start: `${day}T15:00:00Z`, end: `${day}T16:00:00Z`, allDay: false, recurring: false, moved: false }] });
+    if (u.pathname === '/v1/groups/g1/calendar/occurrences') return json({ occurrences: [{ eventId: 'e1', calendarId: 'cal1', occurrenceKey: event.start, title: 'Dentist', notes: '', location: '', zone: 'UTC', start: `${day}T15:00:00Z`, end: `${day}T16:00:00Z`, allDay: false, recurring: repeating, moved: false }] });
     if (u.pathname === '/v1/groups/g1/events/e1' && m === 'GET') return json(event);
     if (u.pathname === '/v1/groups/g1/events' && m === 'POST') return json({ ...event, id: 'e2', uid: 'u2@famlogic', title: body().title, category: body().category ?? '' }, 201);
     if (u.pathname.endsWith('/invites')) return json({ invites: [{ member: 'm2', required: false, responses: [], response: 'awaiting', guests: 0 }] });
@@ -64,7 +65,7 @@ async function start(viewport) {
     }
     if (u.pathname.endsWith('/saved-journeys') || u.pathname.includes('/journeys')) return json({ journeys: [{ id: 'j1', name: 'To the dentist', minutes: 25 }] });
     if (u.pathname === '/v1/groups/g1/events/e1/proposals') {
-      if (m === 'POST') { state.proposed.push(body()); state.proposals.push({ id: 'p2', eventId: 'e1', start: body().start, end: body().end, proposedBy: 'm1', createdAt: new Date().toISOString(), yesCount: 0, noCount: 0, myClash: false, votes: [] }); return json(state.proposals.at(-1), 201); }
+      if (m === 'POST') { state.proposed.push(body()); state.proposals.push({ id: 'p2', eventId: 'e1', start: body().start, end: body().end, proposedBy: 'm1', createdAt: new Date().toISOString(), yesCount: 0, noCount: 0, myClash: false, votes: [], allDates: body().allDates === true, occurrenceKey: body().occurrenceKey }); return json(state.proposals.at(-1), 201); }
       return json({ proposals: state.proposals });
     }
     if (u.pathname.endsWith('/apply')) { state.applied.push(body()); return json({ ...event, start: `${day}T17:00:00`, end: `${day}T18:00:00` }); }
@@ -115,6 +116,20 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
     await page.getByRole('button', { name: 'Move the event here' }).first().click();
     await page.waitForFunction(() => !document.querySelector('form'));
     check(state.applied.length === 1 && state.applied[0].baseRevision === 3 && state.applied[0].changeId, `${label}: apply body wrong`);
+    await ctx.close();
+  }
+  // A repeating event: change the time of every date.
+  {
+    const { ctx, page, state } = await start(viewport, true);
+    await page.locator('button.chip', { hasText: 'Dentist' }).first().click();
+    await page.getByText('Other times').waitFor();
+    await page.getByLabel('Change the time of every date').check();
+    await page.getByLabel('New time for every date').fill('17:30');
+    await page.getByRole('button', { name: 'Propose this time' }).click();
+    await page.waitForFunction(() => document.body.innerText.includes('Every date, at this time of day'));
+    const b = state.proposed[0];
+    check(b?.allDates === true && b.occurrenceKey === `${day}T15:00:00` && b.start === `${day}T17:30:00` && b.end === `${day}T18:30:00`, `${label}: every-date proposal body wrong ${JSON.stringify(b)}`);
+    await shot(page, `${label}-every-date`);
     await ctx.close();
   }
   // A new event: the checklist offer comes after saving and adds nothing without a yes.

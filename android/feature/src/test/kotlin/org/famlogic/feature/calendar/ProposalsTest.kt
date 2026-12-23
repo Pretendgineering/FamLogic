@@ -35,7 +35,7 @@ class ProposalsTest {
     @get:Rule val rule = createComposeRule()
 
     private fun one(votes: List<CalendarProposalVote>? = null, mine: CalendarProposal.MyVote? = null, clash: Boolean = false) =
-        CalendarProposal("pr1", "e1", "2026-12-28T17:00:00", "m-g1", OffsetDateTime.parse("2026-12-23T08:00:00Z"), 2, 1, clash, null, "2026-12-28T18:00:00", mine, votes)
+        CalendarProposal("pr1", "e1", "2026-12-28T17:00:00", "m-g1", OffsetDateTime.parse("2026-12-23T08:00:00Z"), 2, 1, clash, null, null, "2026-12-28T18:00:00", mine, votes)
 
     private fun model(b: FakeCalendar, me: String, canEdit: Boolean) =
         ProposalsModel({ b }, CoroutineScope(Dispatchers.Unconfined), "g1", "e1", me, canEdit, null, false, "2026-12-24T15:00:00", "2026-12-24T16:30:00", 7)

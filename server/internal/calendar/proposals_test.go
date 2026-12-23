@@ -23,10 +23,10 @@ func TestProposedTimeShowsOnlyAClashAndMovesTheEventWhenApplied(t *testing.T) {
 		t.Fatal(err)
 	}
 	// An invitee cannot propose; someone who may edit can.
-	if _, err := f.c.Propose(ctx, f.jules, e.ID, "", "2026-12-28T17:00:00", "2026-12-28T18:00:00"); !errors.Is(err, ErrNotAllowed) {
+	if _, err := f.c.Propose(ctx, f.jules, e.ID, "", "2026-12-28T17:00:00", "2026-12-28T18:00:00", false); !errors.Is(err, ErrNotAllowed) {
 		t.Fatalf("%v", err)
 	}
-	p, err := f.c.Propose(ctx, f.robin, e.ID, "", "2026-12-28T17:00:00", "2026-12-28T18:00:00")
+	p, err := f.c.Propose(ctx, f.robin, e.ID, "", "2026-12-28T17:00:00", "2026-12-28T18:00:00", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,15 +67,15 @@ func TestProposalsOnARepeatingEventNameTheDateAndAreLimited(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.c.Propose(ctx, f.robin, e.ID, "", "2026-12-28T17:00:00", ""); !errors.Is(err, ErrBad) {
+	if _, err := f.c.Propose(ctx, f.robin, e.ID, "", "2026-12-28T17:00:00", "", false); !errors.Is(err, ErrBad) {
 		t.Fatalf("a repeating event needs a date: %v", err)
 	}
-	if _, err := f.c.Propose(ctx, f.robin, e.ID, "2026-12-29T15:00:00", "2026-12-29T17:00:00", ""); !errors.Is(err, ErrBad) {
+	if _, err := f.c.Propose(ctx, f.robin, e.ID, "2026-12-29T15:00:00", "2026-12-29T17:00:00", "", false); !errors.Is(err, ErrBad) {
 		t.Fatalf("not one of its dates: %v", err)
 	}
 	var first Proposal
 	for i := 0; i < MaxOpenProposals; i++ {
-		p, err := f.c.Propose(ctx, f.robin, e.ID, "2027-01-04T15:00:00", "2027-01-04T17:00:00", "")
+		p, err := f.c.Propose(ctx, f.robin, e.ID, "2027-01-04T15:00:00", "2027-01-04T17:00:00", "", false)
 		if i == 0 {
 			first = p
 		}
@@ -83,13 +83,42 @@ func TestProposalsOnARepeatingEventNameTheDateAndAreLimited(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := f.c.Propose(ctx, f.robin, e.ID, "2027-01-04T15:00:00", "2027-01-04T18:00:00", ""); !errors.Is(err, ErrBad) {
+	if _, err := f.c.Propose(ctx, f.robin, e.ID, "2027-01-04T15:00:00", "2027-01-04T18:00:00", "", false); !errors.Is(err, ErrBad) {
 		t.Fatalf("too many open: %v", err)
 	}
 	if err := f.c.WithdrawProposal(ctx, f.robin, first.ID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.c.Propose(ctx, f.robin, e.ID, "2026-12-28T15:00:00", "2026-12-28T18:00:00", ""); err != nil {
+	if _, err := f.c.Propose(ctx, f.robin, e.ID, "2026-12-28T15:00:00", "2026-12-28T18:00:00", "", false); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestProposalForEveryDateChangesTheTimeOfDayOfTheWholeSeries(t *testing.T) {
+	f, ctx := newFx(t)
+	fam := f.cal(t, f.robin, "Family", nil, "p4")
+	e, err := f.c.CreateEvent(ctx, f.robin, ev(fam.ID, "Club", "2026-12-28T15:00:00", "2026-12-28T16:00:00", "UTC", "FREQ=WEEKLY", "pe4"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Only a time of day can change for every date: another day is refused, and so is a single event.
+	if _, err := f.c.Propose(ctx, f.robin, e.ID, "2027-01-04T15:00:00", "2027-01-05T17:00:00", "", true); !errors.Is(err, ErrBad) {
+		t.Fatalf("another day for every date: %v", err)
+	}
+	single, _ := f.c.CreateEvent(ctx, f.robin, ev(fam.ID, "Once", "2026-12-29T15:00:00", "2026-12-29T16:00:00", "UTC", "", "pe5"))
+	if _, err := f.c.Propose(ctx, f.robin, single.ID, "2026-12-29T15:00:00", "2026-12-29T17:00:00", "", true); !errors.Is(err, ErrBad) {
+		t.Fatalf("a single event has no other dates: %v", err)
+	}
+	p, err := f.c.Propose(ctx, f.robin, e.ID, "2027-01-04T15:00:00", "2027-01-04T17:00:00", "2027-01-04T18:30:00", true)
+	if err != nil || !p.AllDates {
+		t.Fatalf("%v %+v", err, p)
+	}
+	cur, _ := f.c.GetEvent(ctx, f.robin, e.ID)
+	moved, err := f.c.ApplyProposal(ctx, f.robin, p.ID, cur.Revision, "pe-series")
+	if err != nil || moved.Start != "2026-12-28T17:00:00" || moved.End != "2026-12-28T18:30:00" || moved.Rule != "FREQ=WEEKLY" {
+		t.Fatalf("%v %+v", err, moved)
+	}
+	if list, _ := f.c.Proposals(ctx, f.robin, e.ID); len(list) != 0 {
+		t.Fatalf("%+v", list)
 	}
 }

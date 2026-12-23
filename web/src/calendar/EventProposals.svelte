@@ -8,7 +8,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import { fromInput } from './rules';
-  import { sameLength, standing, timeText } from './proposals';
+  import { everyDateStart, sameLength, standing, timeText } from './proposals';
 
   let { api, groupId, eventId, me, canEdit, occurrence, allDay, start, end, revision, onapplied }: {
     api: Api;
@@ -29,6 +29,8 @@
   let invited = $state(false);
   let members = $state<Member[]>([]);
   let when = $state('');
+  let everyDate = $state(false);
+  let newTime = $state('');
   let busy = $state(false);
   let error = $state('');
 
@@ -64,6 +66,18 @@
     }
   }
   const propose = () => {
+    if (everyDate) {
+      const st = everyDateStart(occurrence ?? '', newTime);
+      if (!st) {
+        error = 'Choose the new time first.';
+        return;
+      }
+      const e = sameLength(start, end, st);
+      return run(async () => {
+        await api.proposeEventTime(groupId, eventId, { start: st, ...(e ? { end: e } : {}), occurrenceKey: occurrence!, allDates: true });
+        newTime = '';
+      }, 'Could not propose that time.');
+    }
     if (!when) {
       error = 'Choose the new date and time first.';
       return;
@@ -96,7 +110,7 @@
     <legend>Other times</legend>
     {#each list as p (p.id)}
       <div class="one">
-        <strong>{timeText(p.start, p.end)}</strong>
+        <strong>{timeText(p.start, p.end)}</strong>{#if p.allDates}<span class="quiet"> Every date, at this time of day</span>{/if}
         <span class="quiet">{standing({ yes: p.yesCount, no: p.noCount, myVote: p.myVote, myClash: p.myClash })}</span>
         {#if p.votes && p.votes.length > 0}
           <ul>
@@ -118,9 +132,18 @@
       </div>
     {/each}
     {#if canEdit}
-      <label>Propose another {allDay ? 'date' : 'date and time'}
-        <input type={allDay ? 'date' : 'datetime-local'} bind:value={when} />
-      </label>
+      {#if occurrence && !allDay}
+        <label class="check"><input type="checkbox" bind:checked={everyDate} /> Change the time of every date</label>
+      {/if}
+      {#if everyDate}
+        <label>New time for every date
+          <input type="time" bind:value={newTime} />
+        </label>
+      {:else}
+        <label>Propose another {allDay ? 'date' : 'date and time'}
+          <input type={allDay ? 'date' : 'datetime-local'} bind:value={when} />
+        </label>
+      {/if}
       <div class="row"><Button variant="secondary" {busy} onclick={propose}>Propose this time</Button></div>
     {/if}
     {#if error}<Banner kind="error">{error}</Banner>{/if}
@@ -131,6 +154,7 @@
   .props { border: 1px solid var(--c-line); border-radius: var(--r-field); display: grid; gap: var(--s3); padding: var(--s3); }
   .one { display: grid; gap: var(--s2); }
   label { display: grid; gap: var(--s1); }
+  .check { display: flex; align-items: center; gap: var(--s2); }
   input { min-height: var(--control-min); border: 1px solid var(--c-line); border-radius: var(--r-field); padding: 0 var(--s3); background: var(--c-surface); color: var(--c-text); font: inherit; }
   ul { margin: 0; padding-left: var(--s4); }
   .row { display: flex; flex-wrap: wrap; gap: var(--s3); }
