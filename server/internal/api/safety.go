@@ -37,6 +37,13 @@ type SafetyService interface {
 	CardOf(ctx context.Context, a records.Actor, owner string) (safety.Card, error)
 	SharedWithMe(ctx context.Context, a records.Actor) ([]safety.Contact, error)
 	RemoveCard(ctx context.Context, a records.Actor) error
+	StartJourney(ctx context.Context, a records.Actor, in safety.JourneyInput) (safety.Journey, error)
+	Journeys(ctx context.Context, a records.Actor) ([]safety.Journey, error)
+	WatchJourney(ctx context.Context, a records.Actor, id string) (safety.Journey, error)
+	JourneyCheckIn(ctx context.Context, a records.Actor, id string) (safety.Journey, error)
+	ExtendJourney(ctx context.Context, a records.Actor, id string, minutes int) (safety.Journey, error)
+	ArriveJourney(ctx context.Context, a records.Actor, id string) (safety.Journey, error)
+	EndJourney(ctx context.Context, a records.Actor, id string) (safety.Journey, error)
 }
 
 func apiSafetyContacts(list []safety.Contact) SafetyContactList {
@@ -303,6 +310,79 @@ func safetyRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SafetyService) 
 		}
 		writeJSON(w, http.StatusOK, apiEmergencyCard(c))
 	})
+	route("GET "+base+"/journeys", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ss.Journeys(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := SafeJourneyList{Journeys: make([]SafeJourney, 0, len(list))}
+		for _, j := range list {
+			out.Journeys = append(out.Journeys, apiSafeJourney(j))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/journeys", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafeJourneyInput
+		if !decode(w, r, &in) {
+			return
+		}
+		ws := []string{}
+		if in.Watchers != nil {
+			ws = *in.Watchers
+		}
+		j, err := ss.StartJourney(r.Context(), a, safety.JourneyInput{Destination: derefString(in.Destination), DurationMin: in.DurationMin, CheckInEvery: derefInt(in.CheckInEveryMin),
+			GraceMin: derefInt(in.GraceMin), Watchers: ws, Practice: in.Practice != nil && *in.Practice})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiSafeJourney(j))
+	})
+	route("POST "+base+"/journeys/{journeyId}/watch", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		j, err := ss.WatchJourney(r.Context(), a, r.PathValue("journeyId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSafeJourney(j))
+	})
+	route("POST "+base+"/journeys/{journeyId}/checkin", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		j, err := ss.JourneyCheckIn(r.Context(), a, r.PathValue("journeyId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSafeJourney(j))
+	})
+	route("POST "+base+"/journeys/{journeyId}/extend", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafeJourneyExtend
+		if !decode(w, r, &in) {
+			return
+		}
+		j, err := ss.ExtendJourney(r.Context(), a, r.PathValue("journeyId"), in.Minutes)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSafeJourney(j))
+	})
+	route("POST "+base+"/journeys/{journeyId}/arrived", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		j, err := ss.ArriveJourney(r.Context(), a, r.PathValue("journeyId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSafeJourney(j))
+	})
+	route("POST "+base+"/journeys/{journeyId}/end", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		j, err := ss.EndJourney(r.Context(), a, r.PathValue("journeyId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSafeJourney(j))
+	})
 	route("GET "+base+"/rides", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := ss.Rides(r.Context(), a)
 		if err != nil {
@@ -385,6 +465,15 @@ func apiEmergencyCard(c safety.Card) EmergencyCard {
 			ws = append(ws, EmergencyCardView{ViewerId: v.ViewerID, Viewer: v.Viewer, At: v.At})
 		}
 		out.Viewers, out.Views = &vs, &ws
+	}
+	return out
+}
+
+func apiSafeJourney(j safety.Journey) SafeJourney {
+	out := SafeJourney{Id: j.ID, Subject: j.Subject, SubjectId: j.SubjectID, Destination: j.Destination, Practice: j.Practice, State: j.State, StartedAt: j.StartedAt, ExpiresAt: j.ExpiresAt,
+		CheckInEveryMin: j.CheckInEvery, NextCheckInAt: j.NextCheckInAt, GraceMin: j.GraceMin, Extensions: j.Extensions, ClosedAt: j.ClosedAt, Mine: j.Mine, Watching: j.Watching, Watchers: make([]SafeJourneyWatcher, 0, len(j.Watchers))}
+	for _, w := range j.Watchers {
+		out.Watchers = append(out.Watchers, SafeJourneyWatcher{MembershipId: w.MembershipID, Name: w.Name, State: w.State, RequestedAt: w.RequestedAt, AcknowledgedAt: w.AcknowledgedAt})
 	}
 	return out
 }

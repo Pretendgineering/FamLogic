@@ -9146,6 +9146,68 @@ type RoutineStep struct {
 // RoutineStepDurationKind defines model for RoutineStep.DurationKind.
 type RoutineStepDurationKind string
 
+// SafeJourney defines model for SafeJourney.
+type SafeJourney struct {
+	CheckInEveryMin int    `json:"checkInEveryMin"`
+	ClosedAt        string `json:"closedAt"`
+	Destination     string `json:"destination"`
+	ExpiresAt       string `json:"expiresAt"`
+	Extensions      int    `json:"extensions"`
+	GraceMin        int    `json:"graceMin"`
+	Id              string `json:"id"`
+	Mine            bool   `json:"mine"`
+	NextCheckInAt   string `json:"nextCheckInAt"`
+	Practice        bool   `json:"practice"`
+	StartedAt       string `json:"startedAt"`
+
+	// State active, arrived, ended or missed.
+	State     string               `json:"state"`
+	Subject   string               `json:"subject"`
+	SubjectId string               `json:"subjectId"`
+	Watchers  []SafeJourneyWatcher `json:"watchers"`
+
+	// Watching waiting until someone acknowledges, then watched; nobody when none were asked.
+	Watching string `json:"watching"`
+}
+
+// SafeJourneyExtend defines model for SafeJourneyExtend.
+type SafeJourneyExtend struct {
+	Minutes int `json:"minutes"`
+}
+
+// SafeJourneyInput defines model for SafeJourneyInput.
+type SafeJourneyInput struct {
+	// CheckInEveryMin 0 for none, otherwise 5 minutes or more and no longer than the journey.
+	CheckInEveryMin *int `json:"checkInEveryMin,omitempty"`
+
+	// Destination A label of up to 80 characters; never coordinates.
+	Destination *string `json:"destination,omitempty"`
+	DurationMin int     `json:"durationMin"`
+
+	// GraceMin 0 for the default of 10, up to 60.
+	GraceMin *int  `json:"graceMin,omitempty"`
+	Practice *bool `json:"practice,omitempty"`
+
+	// Watchers Membership ids asked to watch.
+	Watchers *[]string `json:"watchers,omitempty"`
+}
+
+// SafeJourneyList defines model for SafeJourneyList.
+type SafeJourneyList struct {
+	Journeys []SafeJourney `json:"journeys"`
+}
+
+// SafeJourneyWatcher defines model for SafeJourneyWatcher.
+type SafeJourneyWatcher struct {
+	AcknowledgedAt string `json:"acknowledgedAt"`
+	MembershipId   string `json:"membershipId"`
+	Name           string `json:"name"`
+	RequestedAt    string `json:"requestedAt"`
+
+	// State requested until they acknowledge, then acknowledged.
+	State string `json:"state"`
+}
+
 // SafetyAlert defines model for SafetyAlert.
 type SafetyAlert struct {
 	At         string            `json:"at"`
@@ -11442,6 +11504,12 @@ type SetSafetyContactsJSONRequestBody = SafetyContactsRequest
 
 // SaveMyEmergencyCardJSONRequestBody defines body for SaveMyEmergencyCard for application/json ContentType.
 type SaveMyEmergencyCardJSONRequestBody = EmergencyCardInput
+
+// StartSafeJourneyJSONRequestBody defines body for StartSafeJourney for application/json ContentType.
+type StartSafeJourneyJSONRequestBody = SafeJourneyInput
+
+// ExtendSafeJourneyJSONRequestBody defines body for ExtendSafeJourney for application/json ContentType.
+type ExtendSafeJourneyJSONRequestBody = SafeJourneyExtend
 
 // SendSafetyNudgeJSONRequestBody defines body for SendSafetyNudge for application/json ContentType.
 type SendSafetyNudgeJSONRequestBody = SafetyNudgeRequest

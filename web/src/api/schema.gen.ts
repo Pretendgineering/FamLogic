@@ -9299,6 +9299,147 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/safety/journeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My Safe Journeys and ones I was asked to watch
+         * @description Anything active or missed, and what ended in the last day. A watcher sees only their own row.
+         */
+        get: operations["listSafeJourneys"];
+        put?: never;
+        /**
+         * Start a Safe Journey
+         * @description A duration (5 minutes to 8 hours), an optional destination label and the people asked to watch. Nobody is shown as watching until they acknowledge. No position is carried and emergency services are never contacted. Practice sends nothing.
+         */
+        post: operations["startSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I will watch
+         * @description The explicit acknowledgement of someone asked to watch. The person is told.
+         */
+        post: operations["watchSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check in on a journey
+         * @description Moves the next check-in time on.
+         */
+        post: operations["checkInSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add time
+         * @description At most three times, 5 to 120 minutes each; the people watching are told.
+         */
+        post: operations["extendSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/arrived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I have arrived
+         * @description Manual safe arrival. Also resolves a journey already marked missed, and tells whoever was warned.
+         */
+        post: operations["arriveSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End without arriving
+         * @description Stops it and any sharing.
+         */
+        post: operations["endSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14161,6 +14302,52 @@ export interface components {
             viewers?: components["schemas"]["SafetyPerson"][];
             /** @description Only on my own card: each read by someone else, newest first. */
             views?: components["schemas"]["EmergencyCardView"][];
+        };
+        SafeJourneyInput: {
+            /** @description A label of up to 80 characters; never coordinates. */
+            destination?: string;
+            durationMin: number;
+            /** @description 0 for none, otherwise 5 minutes or more and no longer than the journey. */
+            checkInEveryMin?: number;
+            /** @description 0 for the default of 10, up to 60. */
+            graceMin?: number;
+            /** @description Membership ids asked to watch. */
+            watchers?: string[];
+            practice?: boolean;
+        };
+        SafeJourneyExtend: {
+            minutes: number;
+        };
+        SafeJourneyWatcher: {
+            membershipId: string;
+            name: string;
+            /** @description requested until they acknowledge, then acknowledged. */
+            state: string;
+            requestedAt: string;
+            acknowledgedAt: string;
+        };
+        SafeJourney: {
+            id: string;
+            subject: string;
+            subjectId: string;
+            destination: string;
+            practice: boolean;
+            /** @description active, arrived, ended or missed. */
+            state: string;
+            startedAt: string;
+            expiresAt: string;
+            checkInEveryMin: number;
+            nextCheckInAt: string;
+            graceMin: number;
+            extensions: number;
+            closedAt: string;
+            mine: boolean;
+            /** @description waiting until someone acknowledges, then watched; nobody when none were asked. */
+            watching: string;
+            watchers: components["schemas"]["SafeJourneyWatcher"][];
+        };
+        SafeJourneyList: {
+            journeys: components["schemas"]["SafeJourney"][];
         };
     };
     responses: never;
@@ -44314,6 +44501,380 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmergencyCard"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafeJourneys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourneyList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeJourneyInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    watchSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkInSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    extendSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeJourneyExtend"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    arriveSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    endSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
                 };
             };
             /** @description Not signed in. */

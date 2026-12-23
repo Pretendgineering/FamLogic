@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine } from './words';
+import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine, watchingLine } from './words';
 
 describe('safety words', () => {
   it('reads and writes times', () => {
@@ -30,5 +30,10 @@ describe('safety words', () => {
     expect(linesToItems('Peanuts\n  \n Bee stings ')).toEqual(['Peanuts', 'Bee stings']);
     expect(itemsToLines(['Peanuts', 'Bee stings'])).toBe('Peanuts\nBee stings');
     expect(viewLine({ viewer: 'Jules', at: '2026-12-23T10:00:00Z' })).toBe('Jules read it on 2026-12-23');
+  });
+  it('shows nobody as watching until they acknowledge', () => {
+    expect(watchingLine({ watching: 'nobody', watchers: [] })).toBe('Nobody was asked to watch.');
+    expect(watchingLine({ watching: 'waiting', watchers: [{ name: 'Jules', state: 'requested' }] })).toBe('Waiting for someone to watch.');
+    expect(watchingLine({ watching: 'watched', watchers: [{ name: 'Jules', state: 'acknowledged' }, { name: 'Pat', state: 'requested' }] })).toBe('Watched by Jules.');
   });
 });
