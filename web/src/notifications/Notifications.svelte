@@ -3,7 +3,7 @@
   // notification shows. The choices are the person's own and belong to this group
   // alone; a Group Admin can fix one for everyone, and it then shows as set.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type MySetting } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type MySetting, type Place } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -100,11 +100,36 @@
       busy = false;
     }
   }
-  // Quiet hours run on a clock, so the first time they are switched on the zone is
-  // set to this device's, not left at the server default.
+  // Quiet hours run on a clock, so the first time they are switched on the zone is set, not left
+  // at the server default: to the zone of the person's home if they have saved one, asking which
+  // when they have homes in different zones, and to this device's zone otherwise. A zone the
+  // person has already chosen is never changed.
+  let homeChoices = $state<{ name: string; zone: string }[] | null>(null);
+  async function homes(): Promise<{ name: string; zone: string }[]> {
+    try {
+      const ps: Place[] = (await api.places(group.groupId)).places;
+      return ps.filter((p) => p.home && p.timeZone).map((p) => ({ name: p.name, zone: p.timeZone as string }));
+    } catch {
+      return [];
+    }
+  }
   async function quiet(on: boolean) {
-    if (on && by['notice.timezone']?.source === 'default' && device) await put('notice.timezone', device);
+    if (on && by['notice.timezone']?.source === 'default') {
+      const hs = await homes();
+      const zones = [...new Set(hs.map((h) => h.zone))];
+      if (zones.length > 1) {
+        homeChoices = hs;
+        return;
+      }
+      const zone = zones[0] ?? device;
+      if (zone) await put('notice.timezone', zone);
+    }
     await put('notice.quiet.enabled', on);
+  }
+  async function chooseZone(zone: string) {
+    homeChoices = null;
+    if (zone) await put('notice.timezone', zone);
+    await put('notice.quiet.enabled', true);
   }
 </script>
 
@@ -148,6 +173,17 @@
         <input type="checkbox" checked={val('notice.quiet.enabled') === true} disabled={busy || locked('notice.quiet.enabled')} onchange={(e) => void quiet(e.currentTarget.checked)} />
         Hold alerts during quiet hours. They still add to the count.
       </label>
+      {#if homeChoices}
+        <div class="urgent" role="group" aria-label="Which time zone">
+          <p>You have homes in different time zones. Which should quiet hours use?</p>
+          <div class="row">
+            {#each homeChoices as h (h.name + h.zone)}
+              <Button variant="secondary" onclick={() => void chooseZone(h.zone)}>{h.name} ({h.zone})</Button>
+            {/each}
+            {#if device}<Button variant="secondary" onclick={() => void chooseZone(device)}>This device ({device})</Button>{/if}
+          </div>
+        </div>
+      {/if}
       {#if val('notice.quiet.enabled') === true}
         <div class="row">
           <label class="f">From

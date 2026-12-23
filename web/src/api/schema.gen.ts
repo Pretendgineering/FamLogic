@@ -11770,6 +11770,10 @@ export interface components {
             radiusM: number;
             corners: components["schemas"]["PlacePoint"][];
             address: string;
+            /** @description The IANA time zone the place is in, such as Europe/London. Empty when unknown. */
+            timeZone?: string;
+            /** @description True when the person marked one of their own places as their home. */
+            home?: boolean;
             canEdit: boolean;
             updatedAt: string;
         };
@@ -11790,6 +11794,10 @@ export interface components {
             corners?: components["schemas"]["PlacePoint"][];
             address?: string;
             shared?: boolean;
+            /** @description An IANA time zone. Left out keeps the saved one; an empty string clears it. */
+            timeZone?: string;
+            /** @description Marks one of the person's own places as their home. Left out keeps it. A shared place cannot be a home. */
+            home?: boolean;
         };
         MySetting: {
             /** @description For example notice.mode or profiles.size_reminders. */
