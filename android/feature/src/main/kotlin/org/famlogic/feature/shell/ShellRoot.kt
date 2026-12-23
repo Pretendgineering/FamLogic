@@ -233,10 +233,14 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val homeItems = (home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items.orEmpty()
         val wantsCountdown = homeItems.any { it.tile == "countdown" }
         val wantsMeeting = homeItems.any { it.tile == "next_meeting" }
-        LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting) }
+        val noteRefs = homeItems.filter { it.tile == "note" }.mapNotNull { (it.settings["notice"] as? String)?.takeIf { v -> org.famlogic.core.home.TileRules.splitNotice(v) != null } }.toSet()
+        val wantsRecent = homeItems.any { it.tile == "search" }
+        val wantsPicks = homeItems.any { it.tile == "note" }
+        LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, noteRefs, wantsRecent, wantsPicks, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, noteRefs, wantsRecent, wantsPicks) }
         val tiles by model.tileData.state.collectAsState()
         var quickOpen by rememberSaveable { mutableStateOf(false) }
         var searchOpen by rememberSaveable { mutableStateOf(false) }
+        var searchWords by rememberSaveable { mutableStateOf("") }
         // A search result for the Board or the Feed asks Home to open that screen.
         val wanted by model.openHome.collectAsState()
         LaunchedEffect(wanted) {
@@ -244,7 +248,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
             if (wanted != null) { searchOpen = false; model.openHome.value = null }
         }
         if (searchOpen) {
-            LaunchedEffect(Unit) { model.search.open() }
+            LaunchedEffect(Unit) { model.search.open(); if (searchWords.isNotEmpty()) model.search.run(searchWords); searchWords = "" }
             org.famlogic.feature.search.SearchCard(model.search, state.groups, onClose = { searchOpen = false }, onOpen = { hit ->
                 if (hit.groupId != active.groupId) model.choose(hit.groupId)
                 searchOpen = false
@@ -264,7 +268,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
             FamButton("Search", { searchOpen = true }, kind = ButtonKind.Secondary)
             FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Secondary)
         }
-        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles)
+        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles, onSearch = { searchWords = it; searchOpen = true })
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {
             var managing by rememberSaveable { mutableStateOf(false) }
