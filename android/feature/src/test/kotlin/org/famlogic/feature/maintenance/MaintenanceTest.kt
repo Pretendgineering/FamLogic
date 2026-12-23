@@ -112,6 +112,11 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
         log += "asset ${kind.value} $name $location ${meter?.name}"
         return MaintenanceAsset("a9", 1, MaintenanceAsset.Kind.valueOf(kind.value), name, location, "", emptyList(), emptyList(), false).also { assets += it }
     }
+    override suspend fun editAsset(groupId: String, asset: MaintenanceAsset, name: String, location: String, parent: String): MaintenanceAsset {
+        log += "edit ${asset.id} rev=${asset.revision} $name | $location | parent=$parent"
+        return asset.copy(name = name, location = location, parent = parent, revision = asset.revision + 1).also { saved -> assets = assets.map { if (it.id == saved.id) saved else it }.toMutableList() }
+    }
+    override suspend fun library(groupId: String, query: String): List<org.famlogic.core.api.models.MaintenanceDocument> { log += "library '$query'"; return documents.filter { query.isBlank() || it.title.contains(query, ignoreCase = true) } }
     override suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest) { log += "service ${request.title} cost=${request.cost?.cents}${request.cost?.kind?.value} reading=${request.reading}" }
     override suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest) { log += "reading ${request.value} baseline=${request.baseline}" }
     override suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest) { log += "rule ${request.title} days=${request.everyDays} meter=${request.everyMeter}" }
@@ -144,6 +149,40 @@ class MaintenanceTest {
         rule.onNodeWithText("Record a reading").assertExists()
         rule.onNodeWithText("All assets").performClick()
         rule.onNodeWithText("Boiler").assertExists()
+    }
+
+    @Test fun anAssetIsRenamedAndMovedBetweenHomes() {
+        val b = FakeMaintenance()
+        b.assets += MaintenanceAsset("h1", 1, MaintenanceAsset.Kind.home, "Lake house", "", "", emptyList(), emptyList(), false)
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithContentDescription("Change Cedar family car").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Which home").assertExists()
+        rule.onNodeWithText("Lake house").performClick()
+        rule.onNodeWithContentDescription("Name").performTextReplacement("Family car")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        assertEquals("edit a1 rev=1 Family car | Driveway | parent=h1", b.log.last())
+        rule.onNodeWithText("Its history, schedules and documents stay with it.").assertDoesNotExist()
+    }
+
+    @Test fun theDocumentLibrarySearchesAcrossAllAssets() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.waitForIdle()
+        rule.onNodeWithText("All documents").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Owner manual (manual) \u00b7 Cedar family car").assertExists()
+        rule.onNodeWithContentDescription("Search all documents").performTextInput("zzz")
+        rule.onNodeWithContentDescription("Search all documents now").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("No documents match.").assertExists()
+        assertEquals("library 'zzz'", b.log.last())
+        rule.onNodeWithText("Close documents").performClick()
+        rule.onNodeWithText("No documents match.").assertDoesNotExist()
     }
 
     @Test fun aScheduleChangesFromADateAndShowsWhenItStarts() {
