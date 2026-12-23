@@ -540,6 +540,17 @@ class ServerRoundTripTest {
         val due = java.time.OffsetDateTime.parse("2027-01-30T09:00:00Z")
         assertEquals(due.toInstant(), b.calendar.setRsvpBy(gid, dueEvent.id, due)!!.toInstant())
         assertEquals(null, b.calendar.setRsvpBy(gid, dueEvent.id, null))
+        // Search finds what was just made, saves a search and forgets it.
+        val sr = b.search
+        assertTrue(sr.modules().isNotEmpty())
+        val found = sr.search("milk", org.famlogic.core.api.models.SearchFilters())
+        assertTrue(found.hits.any { it.title.contains("milk", ignoreCase = true) })
+        sr.save("Milk", "milk", org.famlogic.core.api.models.SearchFilters())
+        val keep = sr.saved().single { it.name == "Milk" }
+        sr.forget(keep.id)
+        assertTrue(sr.saved().none { it.name == "Milk" })
+        assertTrue(sr.recent().any { it.text == "milk" })
+        sr.clearRecent()
         // Day profiles: make a kind of day, set a weekly rule for me, preview, and remove.
         val dp = b.dayProfiles
         dp.makeKind(gid, "School day", "#3366aa")

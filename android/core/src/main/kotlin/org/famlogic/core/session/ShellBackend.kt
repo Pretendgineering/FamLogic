@@ -49,6 +49,7 @@ interface ShellBackend {
     val wake: org.famlogic.core.wake.WakeBackend get() = org.famlogic.core.wake.NoWakeBackend
     val quickAdd: org.famlogic.core.quickadd.QuickAddBackend get() = org.famlogic.core.quickadd.NoQuickAddBackend
     val dayProfiles: org.famlogic.core.dayprofiles.DayProfilesBackend get() = org.famlogic.core.dayprofiles.NoDayProfilesBackend
+    val search: org.famlogic.core.search.SearchBackend get() = org.famlogic.core.search.NoSearchBackend
     val vault: org.famlogic.core.vault.VaultBackend get() = org.famlogic.core.vault.NoVaultBackend
     val mySettings: org.famlogic.core.notices.SettingsBackend get() = org.famlogic.core.notices.NoSettingsBackend
     val pantry: org.famlogic.core.pantry.PantryBackend get() = org.famlogic.core.pantry.NoPantryBackend
@@ -134,6 +135,7 @@ class ApiBackend(
     override val wake = org.famlogic.core.wake.ApiWakeBackend(baseUrl, client)
     override val quickAdd = org.famlogic.core.quickadd.ApiQuickAddBackend(baseUrl, client)
     override val dayProfiles = org.famlogic.core.dayprofiles.ApiDayProfilesBackend(baseUrl, client)
+    override val search = org.famlogic.core.search.ApiSearchBackend(baseUrl, client)
     override val vault = org.famlogic.core.vault.ApiVaultBackend(baseUrl, client)
     override val mySettings = org.famlogic.core.notices.ApiSettingsBackend(baseUrl, client)
     override val pantry = org.famlogic.core.pantry.ApiPantryBackend(baseUrl, client)
