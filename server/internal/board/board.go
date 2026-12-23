@@ -7,6 +7,7 @@ package board
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
@@ -53,6 +54,11 @@ type Actor = records.Actor
 type Service struct {
 	Records *records.Service
 	Now     func() time.Time
+	// DB, Allow and Notify are used only by the acknowledgement reminder sweep; without them
+	// the board works as before and no reminder is sent.
+	DB     *sql.DB
+	Allow  records.Authorize
+	Notify Notifier
 }
 
 func (s *Service) now() time.Time {
@@ -99,6 +105,8 @@ type Notice struct {
 	// Required marks a notice its author wants people to acknowledge. Seeing it
 	// never counts as acknowledging; a person does that on purpose.
 	Required bool
+	// AckDeadline is when the author wants acknowledgements by (RFC 3339); empty for none.
+	AckDeadline string
 	// Acknowledged says whether this member has acknowledged it.
 	Acknowledged bool
 	// AcknowledgedBy names who has, in order, for the author only; for everyone else it is empty.
@@ -114,7 +122,9 @@ type NoticeInput struct {
 	Pinned   bool
 	Expires  string
 	Required bool
-	ChangeID string
+	// AckDeadline needs Required; it must be in the future.
+	AckDeadline string
+	ChangeID    string
 }
 
 func str(m map[string]any, k string) string { v, _ := m[k].(string); return v }
@@ -139,7 +149,7 @@ func noticeOf(r records.Record) Notice {
 	pinned, _ := p["pinned"].(bool)
 	required, _ := p["required"].(bool)
 	return Notice{ID: r.ID, Revision: r.Revision, BoardID: str(p, "board"), Author: r.OwnerID, Title: str(p, "title"), Text: str(p, "text"),
-		Priority: str(p, "priority"), Pinned: pinned, Expires: str(p, "expires"), Posted: r.CreatedAt, Required: required}
+		Priority: str(p, "priority"), Pinned: pinned, Expires: str(p, "expires"), Posted: r.CreatedAt, Required: required, AckDeadline: str(p, "ackDeadline")}
 }
 
 func chars(s string) int { return len([]rune(s)) }
@@ -252,6 +262,12 @@ func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (No
 			return Notice{}, fmt.Errorf("%w: an expiry must be a time in the future", ErrBad)
 		}
 	}
+	if in.AckDeadline != "" {
+		t, err := time.Parse(time.RFC3339, in.AckDeadline)
+		if !in.Required || err != nil || !t.After(s.now()) {
+			return Notice{}, fmt.Errorf("%w: an acknowledgement deadline needs required reading and a time in the future", ErrBad)
+		}
+	}
 	if in.ChangeID == "" {
 		return Notice{}, fmt.Errorf("%w: a change id is required", ErrBad)
 	}
@@ -269,7 +285,7 @@ func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (No
 	}
 	class, aud := records.FollowAudience(b.Owner, boardClass, b.Audience, me)
 	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, ChangeID: in.ChangeID,
-		Payload: map[string]any{"kind": kindNotice, "board": b.ID, "title": title, "text": text, "priority": pr, "pinned": in.Pinned, "expires": in.Expires, "required": in.Required}})
+		Payload: map[string]any{"kind": kindNotice, "board": b.ID, "title": title, "text": text, "priority": pr, "pinned": in.Pinned, "expires": in.Expires, "required": in.Required, "ackDeadline": in.AckDeadline}})
 	if err != nil {
 		return Notice{}, err
 	}

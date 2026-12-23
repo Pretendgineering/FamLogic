@@ -4233,6 +4233,9 @@ type BoardList struct {
 
 // BoardNotice defines model for BoardNotice.
 type BoardNotice struct {
+	// AckDeadline When the author wants acknowledgements by. People who have not yet are reminded in the last day and once it has passed, and the author is told once with a count.
+	AckDeadline *time.Time `json:"ackDeadline,omitempty"`
+
 	// Acknowledged Whether I have acknowledged it.
 	Acknowledged bool `json:"acknowledged"`
 
@@ -5229,10 +5232,12 @@ type CreateAppPasswordRequest struct {
 
 // CreateBoardNoticeRequest defines model for CreateBoardNoticeRequest.
 type CreateBoardNoticeRequest struct {
-	ChangeId string                            `json:"changeId"`
-	Expires  *time.Time                        `json:"expires,omitempty"`
-	Pinned   *bool                             `json:"pinned,omitempty"`
-	Priority *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
+	// AckDeadline Needs required reading and a time in the future.
+	AckDeadline *time.Time                        `json:"ackDeadline,omitempty"`
+	ChangeId    string                            `json:"changeId"`
+	Expires     *time.Time                        `json:"expires,omitempty"`
+	Pinned      *bool                             `json:"pinned,omitempty"`
+	Priority    *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
 
 	// Required Ask people to acknowledge the notice.
 	Required *bool   `json:"required,omitempty"`
@@ -6207,6 +6212,16 @@ type FeedReaction struct {
 
 // FeedReactionKind defines model for FeedReaction.Kind.
 type FeedReactionKind string
+
+// FeedSettings defines model for FeedSettings.
+type FeedSettings struct {
+	// ActivityDays How many days back the Activity list reaches.
+	ActivityDays int  `json:"activityDays"`
+	CanChange    bool `json:"canChange"`
+
+	// Options The windows a group may choose, in days.
+	Options []int `json:"options"`
+}
 
 // FillMealCooksRequest defines model for FillMealCooksRequest.
 type FillMealCooksRequest struct {
@@ -9123,6 +9138,11 @@ type SetCalendarLeaveByRequest struct {
 	TravelMinutes *int    `json:"travelMinutes,omitempty"`
 }
 
+// SetFeedSettingsRequest defines model for SetFeedSettingsRequest.
+type SetFeedSettingsRequest struct {
+	ActivityDays int `json:"activityDays"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -10349,6 +10369,9 @@ type CreateFeedPostJSONRequestBody = CreateFeedPostRequest
 
 // CreateFeedCommentJSONRequestBody defines body for CreateFeedComment for application/json ContentType.
 type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
+
+// SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
+type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest

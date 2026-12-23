@@ -3215,6 +3215,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/feed/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Feed settings for this group
+         * @description Anyone who may view the Feed sees how far back its Activity list reaches and whether they may change it.
+         */
+        get: operations["getFeedSettings"];
+        /**
+         * Change how far back Activity reaches
+         * @description Needs the right to manage the Feed area. Only the Activity list changes: nothing is deleted, and the records it shows are never touched.
+         */
+        put: operations["setFeedSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/checklist-templates": {
         parameters: {
             query?: never;
@@ -10461,6 +10487,16 @@ export interface components {
             due?: string;
             changeId: string;
         };
+        FeedSettings: {
+            /** @description How many days back the Activity list reaches. */
+            activityDays: number;
+            /** @description The windows a group may choose, in days. */
+            options: number[];
+            canChange: boolean;
+        };
+        SetFeedSettingsRequest: {
+            activityDays: number;
+        };
         CreateTaskRequest: {
             title: string;
             notes?: string;
@@ -11296,6 +11332,11 @@ export interface components {
             posted: string;
             /** @description Whether I may remove this notice. */
             canRemove: boolean;
+            /**
+             * Format: date-time
+             * @description When the author wants acknowledgements by. People who have not yet are reminded in the last day and once it has passed, and the author is told once with a count.
+             */
+            ackDeadline?: string;
             /** @description The author asked people to acknowledge it. Seeing it never counts as acknowledging. */
             required: boolean;
             /** @description Whether I have acknowledged it. */
@@ -11316,6 +11357,11 @@ export interface components {
             pinned?: boolean;
             /** Format: date-time */
             expires?: string;
+            /**
+             * Format: date-time
+             * @description Needs required reading and a time in the future.
+             */
+            ackDeadline?: string;
             /** @description Ask people to acknowledge the notice. */
             required?: boolean;
             changeId: string;
@@ -23144,6 +23190,117 @@ export interface operations {
             };
             /** @description The group is archived, or the task changed in a way that could not be merged. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFeedSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The Feed settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedSettings"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setFeedSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFeedSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description The Feed settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedSettings"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

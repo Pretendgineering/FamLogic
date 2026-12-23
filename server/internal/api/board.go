@@ -43,6 +43,11 @@ func apiNotice(n board.Notice) BoardNotice {
 			out.Expires = &t
 		}
 	}
+	if n.AckDeadline != "" {
+		if t, err := time.Parse(time.RFC3339, n.AckDeadline); err == nil {
+			out.AckDeadline = &t
+		}
+	}
 	return out
 }
 
@@ -181,6 +186,9 @@ func boardRoutes(mux *http.ServeMux, id Identity, gs Groups, bs BoardService) {
 		}
 		if in.Expires != nil {
 			ni.Expires = in.Expires.UTC().Format(time.RFC3339)
+		}
+		if in.AckDeadline != nil {
+			ni.AckDeadline = in.AckDeadline.UTC().Format(time.RFC3339)
 		}
 		n, err := bs.CreateNotice(r.Context(), a, ni)
 		if err != nil {

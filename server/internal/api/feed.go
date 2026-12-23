@@ -264,3 +264,56 @@ func optString(s string) *string {
 	}
 	return &s
 }
+
+// FeedSettingsService is the per-group Feed settings as the routes use them.
+type FeedSettingsService interface {
+	Settings(ctx context.Context, a records.Actor) (feed.Settings, error)
+	SetActivityDays(ctx context.Context, a records.Actor, days int) (feed.Settings, error)
+}
+
+func apiFeedSettings(s feed.Settings) FeedSettings {
+	return FeedSettings{ActivityDays: s.ActivityDays, Options: append([]int{}, feed.ActivityWindows...), CanChange: s.CanChange}
+}
+
+func feedSettingsRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedSettingsService) {
+	resolve := groupActor(gs)
+	fail := func(w http.ResponseWriter, err error) {
+		switch {
+		case errors.Is(err, feed.ErrNotAllowed), errors.Is(err, records.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.Is(err, feed.ErrBad):
+			writeError(w, http.StatusBadRequest, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	mux.HandleFunc("GET /v1/groups/{groupId}/feed/settings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		s, err := fs.Settings(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiFeedSettings(s))
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/feed/settings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in SetFeedSettingsRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return
+		}
+		s, err := fs.SetActivityDays(r.Context(), a, in.ActivityDays)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiFeedSettings(s))
+	}))
+}

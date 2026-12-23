@@ -21,6 +21,7 @@
   let activity = $state<FeedActivity[]>([]);
   let activityNext = $state<number | undefined>(undefined);
   let members = $state<Member[]>([]);
+  let feedWindow = $state<{ activityDays: number; options: number[]; canChange: boolean } | null>(null);
   let loaded = $state(false);
   let more = $state(false);
   let error = $state('');
@@ -33,6 +34,14 @@
   const days = $derived(grouped(posts));
   const mixed = $derived(combined(posts, activity));
   const moreShown = $derived(view === 'posts' ? more : view === 'activity' ? !!activityNext : more || !!activityNext);
+  async function chooseWindow(days: number) {
+    try {
+      feedWindow = await api.setFeedSettings(group.groupId, days);
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not change how far back Activity reaches.';
+    }
+  }
   const when = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   async function load() {
@@ -46,6 +55,7 @@
       members = m.members;
       more = p.posts.filter((x) => !x.pinned).length >= PAGE;
       error = '';
+      api.feedSettings(group.groupId).then((w) => (feedWindow = w)).catch(() => (feedWindow = null));
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load the feed.';
     } finally {
@@ -129,6 +139,14 @@
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if view === 'activity'}
+    {#if feedWindow?.canChange}
+      <label class="window">Show activity from the last
+        <select value={feedWindow.activityDays} onchange={(e) => void chooseWindow(Number((e.currentTarget as HTMLSelectElement).value))}>
+          {#each feedWindow.options as d (d)}<option value={d}>{d} days</option>{/each}
+        </select>
+      </label>
+      <p class="quiet">This only changes this list. The tasks, events and notices themselves are never deleted.</p>
+    {/if}
     {#if activity.length === 0}
       <p class="quiet">No activity yet</p>
     {:else}
@@ -183,6 +201,8 @@
 </section>
 
 <style>
+  .window { display: grid; gap: var(--s1); margin-bottom: var(--s2); }
+  .window select { font: inherit; min-height: var(--control-min); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: var(--s2); }
   .feed { display: grid; gap: var(--s2); max-width: 40rem; }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
   .top a { color: var(--c-accent); }

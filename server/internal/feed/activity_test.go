@@ -1,6 +1,7 @@
 package feed
 
 import (
+	"errors"
 	"testing"
 	"time"
 
@@ -107,5 +108,39 @@ func TestActivityAgesOutAfterRetentionButTheSourceStays(t *testing.T) {
 	// The source record is untouched.
 	if _, err := f.rs.Get(ctx, f.robin, old.ID); err != nil {
 		t.Fatalf("the source event went with its feed entry: %v", err)
+	}
+}
+
+// A group may choose how far back Activity reaches. Only a Group Admin changes it, only listed
+// windows are accepted, and a shorter window hides entries without touching their records; going
+// back to a longer one shows them again.
+func TestActivityWindowIsPerGroupAndOnlyHides(t *testing.T) {
+	f, ctx := newFx(t)
+	every := policy.Audience{Kind: policy.AudienceEveryone}
+	ev := f.make(t, f.jules, "calendar", records.ClassShared, every, map[string]any{"kind": "event", "title": "Picnic"}, "w1")
+	*f.now = f.now.Add(20 * 24 * time.Hour)
+	if s, err := f.c.Settings(ctx, f.robin); err != nil || s.ActivityDays != 90 || s.CanChange {
+		t.Fatalf("default: %+v %v", s, err)
+	}
+	if _, err := f.c.SetActivityDays(ctx, f.robin, 30); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("an adult changed it: %v", err)
+	}
+	if _, err := f.c.SetActivityDays(ctx, f.jules, 45); !errors.Is(err, ErrBad) {
+		t.Fatalf("an unlisted window: %v", err)
+	}
+	if s, err := f.c.SetActivityDays(ctx, f.jules, 7); err != nil || s.ActivityDays != 7 || !s.CanChange {
+		t.Fatalf("set: %+v %v", s, err)
+	}
+	if page, _ := f.c.Activity(ctx, f.robin, 0, 0); len(page.Items) != 0 {
+		t.Fatalf("a 20-day-old entry showed in a 7-day window: %+v", page)
+	}
+	if _, err := f.rs.Get(ctx, f.robin, ev.ID); err != nil {
+		t.Fatalf("shortening the window touched the record: %v", err)
+	}
+	if _, err := f.c.SetActivityDays(ctx, f.jules, 365); err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := f.c.Activity(ctx, f.robin, 0, 0); len(page.Items) != 1 {
+		t.Fatalf("the entry did not come back: %+v", page)
 	}
 }
