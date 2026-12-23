@@ -12,6 +12,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import ConvertDialog from './ConvertDialog.svelte';
   import TaskEditor from './TaskEditor.svelte';
+  import Templates from './Templates.svelte';
   import Rejected from './Rejected.svelte';
   import Routines from '../routines/Routines.svelte';
   import Chores from '../chores/Chores.svelte';
@@ -236,6 +237,7 @@
       {/each}
     </ul>
   {/if}
+  {#if tab === 'checklists'}<Templates {api} groupId={group.groupId} {members} onstarted={() => void load().then(() => onchanged?.())} />{/if}
   {/if}
 </section>
 
