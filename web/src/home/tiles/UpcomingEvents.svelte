@@ -4,11 +4,14 @@
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership } from '../../api/client';
   import { nextUp, rowsFor, whenText, type Upcoming } from '../upcoming';
+  import ActionBadge from '../ActionBadge.svelte';
+  import { awaitingReply, badgeGroups } from '../badges';
 
   let { api, sources, w, h, days = 14, refresh, empty, title, readOnly = false }: { api: Api; sources: GroupMembership[]; w: number; h: number; days?: number; refresh: number; empty: string; title: string; readOnly?: boolean } = $props();
   let list = $state<Upcoming[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
+  let waiting = $state(0);
   const many = $derived(sources.length > 1);
 
   // Each group is read through its own permissions; one that refuses drops out.
@@ -24,6 +27,13 @@
     const ok = results.filter((r): r is PromiseFulfilledResult<Upcoming[]> => r.status === 'fulfilled');
     failed = ok.length === 0;
     list = ok.flatMap((r) => r.value);
+    waiting = 0;
+    if (!readOnly) {
+      const allowed = await badgeGroups(api, sources);
+      const asked = await Promise.allSettled(sources.filter((g) => allowed.has(g.groupId)).map((g) => api.calendarInvitations(g.groupId)));
+      const now = new Date();
+      for (const a of asked) if (a.status === 'fulfilled') waiting += awaitingReply(a.value.invitations, now);
+    }
     loaded = true;
   }
   onMount(() => void load());
@@ -47,6 +57,7 @@
   {:else if shown.length === 0}
     <p class="quiet">{empty}</p>
   {:else}
+    <ActionBadge count={waiting} what="to answer" />
     {#each shown as o (o.group + o.eventId + o.occurrenceKey)}
       <div class="ev"><strong>{o.title}</strong><span class="when">{whenText(o, now)}{#if many} · {o.group}{/if}</span></div>
     {/each}

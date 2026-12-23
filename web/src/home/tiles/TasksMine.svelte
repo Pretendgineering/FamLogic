@@ -2,12 +2,15 @@
   // The open tasks that are mine: assigned to me, or private to me.
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership, type Task } from '../../api/client';
+  import ActionBadge from '../ActionBadge.svelte';
+  import { badgeGroups, isPast } from '../badges';
 
   let { api, sources, w, h, refresh, empty }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string } = $props();
-  type Shown = Task & { group: string };
+  type Shown = Task & { group: string; groupId: string };
   let list = $state<Shown[]>([]);
   let loaded = $state(false);
   let failed = $state(false);
+  let badgeIn = $state(new Set<string>());
 
   const many = $derived(sources.length > 1);
 
@@ -18,12 +21,13 @@
         const r = await api.tasks(g.groupId, 'tasks');
         return r.tasks
           .filter((t) => t.status === 'open' && (t.assignees.includes(g.membershipId) || (t.private && t.owner === g.membershipId)) && !t.waiting.blocked)
-          .map((t): Shown => ({ ...t, group: g.groupName }));
+          .map((t): Shown => ({ ...t, group: g.groupName, groupId: g.groupId }));
       }),
     );
     const ok = results.filter((r): r is PromiseFulfilledResult<Shown[]> => r.status === 'fulfilled');
     failed = ok.length === 0;
     list = ok.flatMap((r) => r.value);
+    badgeIn = await badgeGroups(api, sources);
     loaded = true;
   }
   onMount(() => void load());
@@ -34,6 +38,7 @@
       void load();
     }
   });
+  const late = $derived(list.filter((t) => badgeIn.has(t.groupId) && isPast(t.due, new Date())).length);
   const rows = $derived(h >= 2 ? 4 : 1);
   const shown = $derived(list.slice(0, rows));
   const more = $derived(list.length - shown.length);
@@ -47,6 +52,7 @@
   {:else if list.length === 0}
     <p class="quiet">{empty}</p>
   {:else}
+    <ActionBadge count={late} what="overdue" />
     {#if h < 2}<div class="count">{list.length} open</div>{/if}
     <ul>
       {#each shown as t (t.group + t.id)}<li>{t.title}{#if many} <span class="from">{t.group}</span>{/if}</li>{/each}
