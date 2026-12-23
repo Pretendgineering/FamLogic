@@ -455,6 +455,18 @@ class ServerRoundTripTest {
         b.profiles.delete(gid, pet.id)
     }
 
+    // A vet visit: one care entry, and one calendar entry when the next appointment is put on the calendar.
+    private suspend fun vetVisitRoundTrip(b: ApiBackend, gid: String) {
+        val pet = b.profiles.create(gid, org.famlogic.core.profiles.CardForm(name = "Pepper", species = "Dog"))
+        val calendars = b.vetVisits.calendars(gid)
+        assertTrue(calendars.isNotEmpty())
+        b.vetVisits.record(gid, pet.id, org.famlogic.core.vet.VetVisitForm(note = "Check-up"))
+        b.vetVisits.record(gid, pet.id, org.famlogic.core.vet.VetVisitForm(note = "Booster", putOnCalendar = true, date = "2027-03-01", time = "10:30", calendar = calendars.first().id))
+        val notes = b.profiles.care(gid, pet.id).map { it.note }
+        assertTrue(notes.any { it.endsWith("Check-up") } && notes.any { it.contains("Booster") && it.contains("2027-03-01") })
+        b.profiles.delete(gid, pet.id)
+    }
+
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
     // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
     // on again brings back exactly the same data.
@@ -495,6 +507,7 @@ class ServerRoundTripTest {
         timersRoundTrip(b, gid)
         toolOffRoundTrip(b, gid)
         vaccinesRoundTrip(b, gid)
+        vetVisitRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)

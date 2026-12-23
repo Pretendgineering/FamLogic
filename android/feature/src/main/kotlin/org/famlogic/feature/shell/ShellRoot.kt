@@ -347,7 +347,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Profiles -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.profiles.open(active.groupId) }
-            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards, dietary = model.dietary, vaccines = model.vaccines)
+            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards, dietary = model.dietary, vaccines = model.vaccines, vet = model.vetVisit)
         }
         GroupFeature.Contacts -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.contacts.open(active.groupId, active.membershipId) }
