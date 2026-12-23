@@ -20,6 +20,8 @@ type TimelineService interface {
 	Retire(ctx context.Context, a records.Actor, id string) error
 	Assign(ctx context.Context, a records.Actor, id, subject string, weekdays []int) error
 	Assignments(ctx context.Context, a records.Actor, id string) (map[string][]int, error)
+	AssignKinds(ctx context.Context, a records.Actor, id, subject string, kinds []string) error
+	KindAssignments(ctx context.Context, a records.Actor, id string) (map[string][]string, error)
 	Now(ctx context.Context, a records.Actor, subject string, at time.Time) (timelines.NowView, error)
 }
 
@@ -184,6 +186,26 @@ func timelineRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TimelineServi
 			return
 		}
 		if err := ts.Assign(r.Context(), a, r.PathValue("timelineId"), r.PathValue("subject"), in.Weekdays); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/{timelineId}/kind-assignments", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		m, err := ts.KindAssignments(r.Context(), a, r.PathValue("timelineId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, TimelineKindAssignments{Assignments: m})
+	})
+	route("PUT "+base+"/{timelineId}/kind-assignments/{subject}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SetTimelineKindAssignmentRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return
+		}
+		if err := ts.AssignKinds(r.Context(), a, r.PathValue("timelineId"), r.PathValue("subject"), in.Kinds); err != nil {
 			fail(w, err)
 			return
 		}

@@ -48,10 +48,12 @@ if [ -s "$tmp/added" ]; then
   top="$(tail -1 "$tmp/main" | sed 's/_.*//')"
   echo "main's highest migration is $top; this pull request adds: $(tr '\n' ' ' <"$tmp/added")"
 fi
-# Main's own numbers must be unique too (someone else's merge can have broken it).
-if [ -n "$(sed 's/_.*//' "$tmp/main" | uniq -d)" ]; then
-  echo "main itself has two migrations with the same number; fix that first"; exit 1
-fi
+# Main's own numbers must be unique too (someone else's merge can have broken it). A pull request that fixes
+# it, by renaming or removing one of the clashing files, is let through.
+for n in $(sed 's/_.*//' "$tmp/main" | uniq -d); do
+  left="$(grep "^${n}_" "$tmp/main" | comm -12 - "$tmp/pr" | wc -l)"
+  [ "$left" -lt "$(grep -c "^${n}_" "$tmp/main")" ] || { echo "main itself has two migrations numbered $n, and this pull request does not fix it; fix that first"; exit 1; }
+done
 
 # 3. GitHub agrees there is no conflict.
 for _ in 1 2 3 4 5 6; do

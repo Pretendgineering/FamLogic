@@ -8470,12 +8470,15 @@ type SaveVehicleCardRequest struct {
 
 // SaveWakeScheduleRequest defines model for SaveWakeScheduleRequest.
 type SaveWakeScheduleRequest struct {
-	Color     string             `json:"color"`
-	Days      map[string]WakeDay `json:"days"`
-	HomeZone  string             `json:"homeZone"`
-	Icon      string             `json:"icon"`
-	Label     string             `json:"label"`
-	SubjectId string             `json:"subjectId"`
+	Color    string             `json:"color"`
+	Days     map[string]WakeDay `json:"days"`
+	HomeZone string             `json:"homeZone"`
+	Icon     string             `json:"icon"`
+
+	// KindDays Times for a kind of day, keyed by the kind's id. Left out keeps what is set; an empty object clears it.
+	KindDays  *map[string]WakeDay `json:"kindDays,omitempty"`
+	Label     string              `json:"label"`
+	SubjectId string              `json:"subjectId"`
 
 	// TravelZone Empty turns travel mode off
 	TravelZone *string `json:"travelZone,omitempty"`
@@ -8745,6 +8748,11 @@ type SetTimelineAssignmentRequest struct {
 	Weekdays []int `json:"weekdays"`
 }
 
+// SetTimelineKindAssignmentRequest defines model for SetTimelineKindAssignmentRequest.
+type SetTimelineKindAssignmentRequest struct {
+	Kinds []string `json:"kinds"`
+}
+
 // SetToolEnabledRequest defines model for SetToolEnabledRequest.
 type SetToolEnabledRequest struct {
 	Enabled bool `json:"enabled"`
@@ -8989,6 +8997,11 @@ type TimelineBlock struct {
 
 	// Start Minutes after midnight
 	Start int `json:"start"`
+}
+
+// TimelineKindAssignments defines model for TimelineKindAssignments.
+type TimelineKindAssignments struct {
+	Assignments map[string][]string `json:"assignments"`
 }
 
 // TimelineList defines model for TimelineList.
@@ -9319,7 +9332,13 @@ type WakeSchedule struct {
 	HomeZone   string              `json:"homeZone"`
 	Icon       string              `json:"icon"`
 	Id         string              `json:"id"`
-	Label      string              `json:"label"`
+
+	// KindDays Times for a kind of day, keyed by the kind's id. Only people who can edit see them.
+	KindDays *map[string]WakeDay `json:"kindDays,omitempty"`
+	Label    string              `json:"label"`
+
+	// Resolved Times that apply on the next 14 days because of a kind of day, keyed by local date, like exceptions. It names no kind.
+	Resolved   *map[string]WakeDay `json:"resolved,omitempty"`
 	SubjectId  string              `json:"subjectId"`
 	TravelZone *string             `json:"travelZone,omitempty"`
 }
@@ -10189,6 +10208,9 @@ type SaveTimelineJSONRequestBody = SaveTimelineRequest
 
 // AssignTimelineJSONRequestBody defines body for AssignTimeline for application/json ContentType.
 type AssignTimelineJSONRequestBody = SetTimelineAssignmentRequest
+
+// AssignTimelineKindsJSONRequestBody defines body for AssignTimelineKinds for application/json ContentType.
+type AssignTimelineKindsJSONRequestBody = SetTimelineKindAssignmentRequest
 
 // CreateTimerJSONRequestBody defines body for CreateTimer for application/json ContentType.
 type CreateTimerJSONRequestBody = CreateTimerRequest

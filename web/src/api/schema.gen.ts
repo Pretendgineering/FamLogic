@@ -6126,6 +6126,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/timelines/{timelineId}/kind-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who follows a timeline on which kinds of day
+         * @description Needs the assign grant.
+         */
+        get: operations["listTimelineKindAssignments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/timelines/{timelineId}/kind-assignments/{subject}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+                subject: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the kinds of day someone follows a timeline on
+         * @description Kinds are ids of kinds of day. An empty list stops it. A person follows one timeline per kind, ahead of their weekday timeline. Oneself needs create_personal, anyone else assign.
+         */
+        put: operations["assignTimelineKinds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/recipes": {
         parameters: {
             query?: never;
@@ -11340,6 +11387,14 @@ export interface components {
             exceptions?: {
                 [key: string]: components["schemas"]["WakeDay"];
             };
+            /** @description Times for a kind of day, keyed by the kind's id. Only people who can edit see them. */
+            kindDays?: {
+                [key: string]: components["schemas"]["WakeDay"];
+            };
+            /** @description Times that apply on the next 14 days because of a kind of day, keyed by local date, like exceptions. It names no kind. */
+            resolved?: {
+                [key: string]: components["schemas"]["WakeDay"];
+            };
             canEdit: boolean;
         };
         WakeScheduleList: {
@@ -11354,6 +11409,10 @@ export interface components {
             /** @description Empty turns travel mode off */
             travelZone?: string;
             days: {
+                [key: string]: components["schemas"]["WakeDay"];
+            };
+            /** @description Times for a kind of day, keyed by the kind's id. Left out keeps what is set; an empty object clears it. */
+            kindDays?: {
                 [key: string]: components["schemas"]["WakeDay"];
             };
         };
@@ -11408,6 +11467,14 @@ export interface components {
         };
         SetTimelineAssignmentRequest: {
             weekdays: number[];
+        };
+        SetTimelineKindAssignmentRequest: {
+            kinds: string[];
+        };
+        TimelineKindAssignments: {
+            assignments: {
+                [key: string]: string[];
+            };
         };
         TimelineAssignments: {
             assignments: {
@@ -32035,6 +32102,127 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SetTimelineAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTimelineKindAssignments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineKindAssignments"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Timelines are switched off for this group. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    assignTimelineKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                timelineId: string;
+                subject: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetTimelineKindAssignmentRequest"];
             };
         };
         responses: {
