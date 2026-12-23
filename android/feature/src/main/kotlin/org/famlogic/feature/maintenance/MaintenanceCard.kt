@@ -266,6 +266,7 @@ private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, 
             FamField("Every how many days", form.everyDays, { model.edit(form.copy(everyDays = it.filter(Char::isDigit).take(5))) }, keyboardType = KeyboardType.Number)
             if (form.rule.meter.isNotEmpty()) FamField("Or every how much use", form.everyMeter, { model.edit(form.copy(everyMeter = it)) }, keyboardType = KeyboardType.Decimal)
             FamDateTimeField("Starts on", form.effectiveFrom, { model.edit(form.copy(effectiveFrom = it)) }, dateOnly = true)
+            org.famlogic.core.ui.FamSeasonField(form.seasonFrom, form.seasonTo) { a, b -> model.edit(form.copy(seasonFrom = a, seasonTo = b)) }
             Buttons(model, "Change", ok, busy)
         }
         is MaintenanceForm.Renew -> {
@@ -291,6 +292,7 @@ private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, 
                 MeterChoice(meters, form.meterId) { model.edit(form.copy(meterId = it)) }
                 FamField("Or every how much use", form.everyMeter, { model.edit(form.copy(everyMeter = it)) }, keyboardType = KeyboardType.Decimal)
             }
+            org.famlogic.core.ui.FamSeasonField(form.seasonFrom, form.seasonTo) { a, b -> model.edit(form.copy(seasonFrom = a, seasonTo = b)) }
             Buttons(model, "Save", ok, busy)
         }
     }

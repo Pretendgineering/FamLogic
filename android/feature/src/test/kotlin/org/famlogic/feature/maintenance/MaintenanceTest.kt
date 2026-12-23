@@ -83,7 +83,7 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
     }
     override suspend fun renewals(groupId: String, assetId: String) = renewals.toList()
     override suspend fun addRenewal(groupId: String, assetId: String, request: org.famlogic.core.api.models.AddMaintenanceRenewalRequest) { log += "renewal ${request.kind.value} ${request.title} ${request.expires}" }
-    override suspend fun changeRule(groupId: String, assetId: String, ruleId: String, request: org.famlogic.core.api.models.ChangeMaintenanceRuleRequest) { log += "change $ruleId rev=${request.baseRevision} days=${request.everyDays} use=${request.everyMeter} from ${request.effectiveFrom}" }
+    override suspend fun changeRule(groupId: String, assetId: String, ruleId: String, request: org.famlogic.core.api.models.ChangeMaintenanceRuleRequest) { log += "change $ruleId rev=${request.baseRevision} days=${request.everyDays} use=${request.everyMeter} from ${request.effectiveFrom}${request.seasonFrom?.let { " season=$it..${request.seasonTo}" } ?: ""}" }
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: org.famlogic.core.api.models.RenewMaintenanceRenewalRequest) { log += "renew $renewalId rev=${request.baseRevision} ${request.expires}" }
     override suspend fun documents(groupId: String, assetId: String, query: String) = documents.filter { query.isBlank() || it.title.contains(query, true) }.also { if (query.isNotBlank()) log += "documents q=$query" }
     override suspend fun addDocument(groupId: String, assetId: String, request: org.famlogic.core.api.models.AddMaintenanceDocumentRequest) { log += "document ${request.category?.value} ${request.title} ${request.url}" }
@@ -119,7 +119,7 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
     override suspend fun library(groupId: String, query: String): List<org.famlogic.core.api.models.MaintenanceDocument> { log += "library '$query'"; return documents.filter { query.isBlank() || it.title.contains(query, ignoreCase = true) } }
     override suspend fun logService(groupId: String, assetId: String, request: LogMaintenanceServiceRequest) { log += "service ${request.title} cost=${request.cost?.cents}${request.cost?.kind?.value} reading=${request.reading}" }
     override suspend fun addReading(groupId: String, assetId: String, request: AddMaintenanceReadingRequest) { log += "reading ${request.value} baseline=${request.baseline}" }
-    override suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest) { log += "rule ${request.title} days=${request.everyDays} meter=${request.everyMeter}" }
+    override suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest) { log += "rule ${request.title} days=${request.everyDays} meter=${request.everyMeter}${request.seasonFrom?.let { " season=$it..${request.seasonTo}" } ?: ""}" }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -194,7 +194,7 @@ class MaintenanceTest {
         rule.onNodeWithContentDescription("Every how many days").performTextReplacement("180")
         rule.onNodeWithContentDescription("Starts on").performTextReplacement("2027-01-15")
         m.save()
-        assertTrue(b.log.contains("change r2 rev=1 days=180 use=null from 2027-01-15"))
+        assertTrue(b.log.contains("change r2 rev=1 days=180 use=null from 2027-01-15 season=..")) // both ends empty: the rule stays all year
         val later = detailRule(effectiveFrom = "2027-01-15")
         assertEquals("MOT: due 2027-01-15 (starts 2027-01-15)", MaintenanceWords.dueLine(MaintenanceDue(later, overdue = false, soon = false, dueOn = "2027-01-15"), emptyList(), today = "2026-12-22"))
         val old = detailRule(effectiveUntil = "2027-01-14")
@@ -392,6 +392,33 @@ class MaintenanceTest {
         rule.onNodeWithContentDescription("Reading").performTextInput("41800")
         rule.onNodeWithText("Save").performClick()
         assertEquals(listOf("rule Air filter days=180 meter=null", "reading 41800.0 baseline=null"), b.log)
+    }
+
+    @Test fun aJobCanBelongToPartOfTheYearAndSaysSo() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Cedar family car").performClick()
+        rule.onNodeWithText("Plan a job").performClick()
+        rule.onNodeWithContentDescription("Job (oil change, filter, service)").performTextInput("Winter tyres")
+        rule.onNodeWithContentDescription("Every how many days").performTextInput("365")
+        rule.onNodeWithText("From October", substring = true).performClick()
+        rule.onNodeWithText("Until November", substring = true).performClick()
+        rule.onNodeWithContentDescription("Until day").performTextReplacement("30")
+        rule.onNodeWithText("Save").performClick()
+        assertEquals(listOf("rule Winter tyres days=365 meter=null season=10-01..11-30"), b.log)
+        val seasonal = detailRule().copy(seasonFrom = "10-01", seasonTo = "11-30")
+        assertEquals("MOT: due 2027-10-01 (only 1 Oct to 30 Nov)", MaintenanceWords.dueLine(MaintenanceDue(seasonal, overdue = false, soon = false, dueOn = "2027-10-01"), emptyList(), today = "2026-12-22"))
+    }
+
+    @Test fun oneEndOfASeasonAloneCannotBeSaved() {
+        val m = model(FakeMaintenance())
+        assertEquals(false, m.canSave(MaintenanceForm.Rule(title = "x", everyDays = "30", seasonFrom = "10-01")))
+        assertEquals(true, m.canSave(MaintenanceForm.Rule(title = "x", everyDays = "30", seasonFrom = "10-01", seasonTo = "11-30")))
+        assertEquals(true, m.canSave(MaintenanceForm.Rule(title = "x", everyDays = "30")))
+        assertEquals("1 Oct", org.famlogic.core.ui.SeasonWords.text("10-01"))
+        assertEquals("10-29", org.famlogic.core.ui.SeasonWords.value(10, 29))
+        assertEquals("02-29", org.famlogic.core.ui.SeasonWords.value(2, 31))
     }
 
     @Test fun aFailedLoadSaysSoAndOffersNoFalseEmptyState() {
