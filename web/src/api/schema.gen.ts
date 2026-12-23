@@ -12171,6 +12171,10 @@ export interface components {
             guided?: boolean;
             /** @description Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was. */
             essential?: boolean;
+            /** @description Day profile ids. The routine starts only on these kinds of day. Left out on a save it stays as it was. An essential routine ignores it. */
+            onlyKinds?: string[];
+            /** @description Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was. */
+            exceptKinds?: string[];
             steps: components["schemas"]["RoutineStep"][];
         };
         Routine: {
@@ -12188,6 +12192,8 @@ export interface components {
             carryover: boolean;
             guided: boolean;
             essential?: boolean;
+            onlyKinds?: string[];
+            exceptKinds?: string[];
             retired: boolean;
             steps: components["schemas"]["RoutineStep"][];
         };

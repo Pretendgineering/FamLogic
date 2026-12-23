@@ -32,6 +32,16 @@
   let carryover = $state(init?.carryover ?? false);
   let guided = $state(init?.guided ?? false);
   let essential = $state(init?.essential ?? false);
+  let onlyKinds = $state<string[]>([...(init?.onlyKinds ?? [])]);
+  let exceptKinds = $state<string[]>([...(init?.exceptKinds ?? [])]);
+  let dayKinds = $state<{ id: string; name: string }[]>([]);
+  $effect(() => {
+    void api
+      .dayKinds(group.groupId)
+      .then((l) => (dayKinds = l.profiles.map((p) => ({ id: p.id, name: p.name }))))
+      .catch(() => (dayKinds = []));
+  });
+  const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   let rows = $state<Row[]>(
     init?.steps.map((s) => ({ id: s.id, text: s.text, picture: s.picture ?? '', minutes: s.durationSecs ? String(Math.round(s.durationSecs / 6) / 10) : '', kind: s.durationKind ?? 'none' })) ?? [{ text: '', picture: '', minutes: '', kind: 'none' }],
   );
@@ -63,6 +73,8 @@
         carryover,
         guided,
         essential,
+        onlyKinds,
+        exceptKinds,
         steps: filled.map((r) => ({
           id: r.id,
           text: r.text.trim(),
@@ -121,6 +133,20 @@
     <label class="check"><input type="checkbox" bind:checked={endWhenDone} /> Ends when every step is done</label>
     <label class="check"><input type="checkbox" bind:checked={carryover} /> Bring steps left undone to the next time</label>
     <label class="check"><input type="checkbox" bind:checked={guided} /> Guided: one step at a time with times</label>
+    {#if scheduled && dayKinds.length > 0}
+      <fieldset>
+        <legend>Only on these kinds of day (none ticked means every day)</legend>
+        {#each dayKinds as k (k.id)}
+          <label class="check"><input type="checkbox" checked={onlyKinds.includes(k.id)} onchange={() => (onlyKinds = flip(onlyKinds, k.id))} /> {k.name}</label>
+        {/each}
+      </fieldset>
+      <fieldset>
+        <legend>Not on these kinds of day</legend>
+        {#each dayKinds as k (k.id)}
+          <label class="check"><input type="checkbox" checked={exceptKinds.includes(k.id)} onchange={() => (exceptKinds = flip(exceptKinds, k.id))} /> {k.name}</label>
+        {/each}
+      </fieldset>
+    {/if}
     <label class="check"><input type="checkbox" bind:checked={essential} /> Essential: keeps starting for someone who is away (medication, animals, a safety check)</label>
   {/if}
   <p class="steps-title"><strong>Steps</strong></p>
@@ -167,4 +193,5 @@
   input:not([type='checkbox']), select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
   .quiet { color: var(--c-muted); }
   .steps-title { margin: var(--s3) 0 var(--s2); }
+  fieldset { border: 0; padding: 0; margin: 0 0 var(--s3); }
 </style>

@@ -29007,6 +29007,14 @@ components:
         essential:
           type: boolean
           description: Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
+        onlyKinds:
+          type: array
+          items: {type: string}
+          description: Day profile ids. The routine starts only on these kinds of day. Left out on a save it stays as it was. An essential routine ignores it.
+        exceptKinds:
+          type: array
+          items: {type: string}
+          description: Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was.
         steps:
           type: array
           items:
@@ -29028,6 +29036,12 @@ components:
         carryover: {type: boolean}
         guided: {type: boolean}
         essential: {type: boolean}
+        onlyKinds:
+          type: array
+          items: {type: string}
+        exceptKinds:
+          type: array
+          items: {type: string}
         retired: {type: boolean}
         steps:
           type: array

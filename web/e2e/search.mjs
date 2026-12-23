@@ -35,7 +35,7 @@ const hits = [
 async function start(easy = false, width = 390) {
   const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
-  const state = { searches: [], saved: [], recent: [], opened: [] };
+  const state = { searches: [], saved: [], recent: [], opened: [], fetched: [] };
   await page.addInitScript((e) => {
     localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' }));
     if (e) document.documentElement.dataset.mode = 'easy';
@@ -51,6 +51,8 @@ async function start(easy = false, width = 390) {
     if (u.pathname.endsWith('/open')) { state.opened.push(u.pathname); return route.fulfill({ status: 204 }); }
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
     if (u.pathname.endsWith('/home')) return json({ version: 1, columns: 4, pageRows: 6, items: [{ id: 'clock-1', tile: 'clock', w: 2, h: 1, col: 0, row: 0 }], managed: false });
+    if (/\/v1\/groups\/g\d\/events\/e1$/.test(u.pathname)) { state.fetched.push(u.pathname); return json({ id: 'e1', revision: 1, uid: 'u1@famlogic', calendarId: 'cal1', title: 'Toyota service', notes: '', location: '', start: '2026-12-30T09:00:00', end: '2026-12-30T10:00:00', zone: 'UTC', allDay: false, rule: '', exDates: [], rDates: [], overrides: {}, splitFrom: '', owner: 'm9', private: false, audience: { kind: 'everyone' }, reminders: [] }); }
+    if (u.pathname === '/v1/groups/g1/tasks') return json({ tasks: [{ id: 't1', revision: 1, kind: 'single', title: 'Toyota oil change', notes: '', priority: 'normal', status: 'open', start: '', due: '', assignees: [], items: [], prerequisites: [], waiting: false, owner: 'm1', private: false, audience: { kind: 'everyone' }, completedAt: '', completedBy: '', history: [] }] });
     if (u.pathname === '/v1/search/modules') return json({ modules: [{ module: 'tasks', label: 'Tasks', kinds: [] }, { module: 'calendar', label: 'Calendar', kinds: [] }] });
     if (u.pathname === '/v1/search/suggest') return json({ suggestions: [] });
     if (u.pathname === '/v1/search/recent') return json({ searches: state.recent });
@@ -88,7 +90,26 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
   if (shots) await page.screenshot({ path: path.join(shots, 'results-phone.png') });
   await page.getByRole('button', { name: /Toyota service/ }).click();
   await page.waitForFunction(() => location.hash === '#/calendar');
+  await page.getByRole('dialog').waitFor();
+  check(state.fetched.some((p) => p.includes('/g2/events/e1')), `the event was not opened in its own group: ${state.fetched}`);
+  await page.waitForFunction(() => [...document.querySelectorAll('dialog input, dialog textarea')].some((i) => i.value === 'Toyota service'), null, { timeout: 5000 }).catch(async () => check(false, 'the event editor did not open on the result: ' + JSON.stringify(await page.evaluate(() => [...document.querySelectorAll('dialog input, dialog textarea')].map((i) => i.value)))));
+  if (shots) await page.screenshot({ path: path.join(shots, 'opens-event-phone.png') });
   check(state.opened.some((p) => p.includes('/g2/')), `the result did not switch to its group: ${state.opened}`);
+  await ctx.close();
+}
+
+// A task result opens that task in the editor.
+{
+  const { ctx, page } = await start();
+  await page.getByRole('button', { name: 'Search', exact: true }).first().click();
+  await page.getByLabel('Look for').fill('toyota');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('h3:has-text("Tasks")');
+  await page.getByRole('button', { name: /Toyota oil change/ }).click();
+  await page.waitForFunction(() => location.hash === '#/tasks');
+  await page.getByRole('dialog').waitFor();
+  await page.waitForFunction(() => [...document.querySelectorAll('dialog input')].some((i) => i.value === 'Toyota oil change'), null, { timeout: 5000 }).catch(() => check(false, 'the task editor did not open on the result'));
+  if (shots) await page.screenshot({ path: path.join(shots, 'opens-task-phone.png') });
   await ctx.close();
 }
 

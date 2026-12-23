@@ -34,7 +34,7 @@ type RoutineService interface {
 
 func apiRoutine(r routines.Routine) Routine {
 	out := Routine{Id: r.ID, Title: r.Title, Emoji: optional(r.Emoji), Kind: RoutineKind(r.Kind), Members: r.Members, Start: optional(r.Start), Zone: optional(r.Zone),
-		Rule: optional(r.Rule), EndsAfterMin: r.EndsAfterMin, EndWhenDone: r.EndWhenDone, Carryover: r.Carryover, Guided: r.Guided, Essential: &r.Essential, Retired: r.Retired, Steps: []RoutineStep{}}
+		Rule: optional(r.Rule), EndsAfterMin: r.EndsAfterMin, EndWhenDone: r.EndWhenDone, Carryover: r.Carryover, Guided: r.Guided, Essential: &r.Essential, OnlyKinds: &r.OnlyKinds, ExceptKinds: &r.ExceptKinds, Retired: r.Retired, Steps: []RoutineStep{}}
 	for _, st := range r.Steps {
 		k := RoutineStepDurationKind(st.DurationKind)
 		out.Steps = append(out.Steps, RoutineStep{Id: optional(st.ID), Text: st.Text, Picture: optional(st.Picture), DurationKind: &k, DurationSecs: &st.DurationSecs})
@@ -152,6 +152,16 @@ func routineRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RoutineService
 		}
 		if in.Guided != nil {
 			out.Guided = *in.Guided
+		}
+		if in.OnlyKinds != nil || in.ExceptKinds != nil {
+			if in.OnlyKinds != nil {
+				out.OnlyKinds = *in.OnlyKinds
+			}
+			if in.ExceptKinds != nil {
+				out.ExceptKinds = *in.ExceptKinds
+			}
+		} else {
+			out.KeepKinds = true
 		}
 		if in.Essential != nil {
 			out.Essential = *in.Essential
