@@ -18467,6 +18467,141 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/place-reminders:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPlaceReminders
+      summary: My place reminders
+      description: Only mine. A reminder is only its owner's.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceReminderList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createPlaceReminder
+      summary: Remind me on arriving at or leaving a place
+      description: Fires after two readings in a row on the same side, once per cooldown. A one-time reminder is used up after it fires. The first reading ever at a place sets the start quietly.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceReminderRequest'
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlaceReminder'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/place-reminders/{reminderId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: reminderId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removePlaceReminder
+      summary: Remove my reminder
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -24366,3 +24501,30 @@ components:
       required: [points]
       properties:
         points: {type: array, items: {$ref: '#/components/schemas/LocationHistoryPoint'}}
+    PlaceReminder:
+      type: object
+      required: [id, placeId, placeName, direction, text, once, cooldownMin, lastFired, done]
+      properties:
+        id: {type: string}
+        placeId: {type: string}
+        placeName: {type: string}
+        direction: {type: string, enum: [arrive, leave]}
+        text: {type: string}
+        once: {type: boolean}
+        cooldownMin: {type: integer}
+        lastFired: {type: string}
+        done: {type: boolean}
+    PlaceReminderList:
+      type: object
+      required: [reminders]
+      properties:
+        reminders: {type: array, items: {$ref: '#/components/schemas/PlaceReminder'}}
+    PlaceReminderRequest:
+      type: object
+      required: [placeId, direction, text]
+      properties:
+        placeId: {type: string}
+        direction: {type: string, enum: [arrive, leave]}
+        text: {type: string, maxLength: 200}
+        once: {type: boolean}
+        cooldownMin: {type: integer, description: "Minutes before the same reminder may fire again. Left out means 30, up to 1440."}

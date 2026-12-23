@@ -109,7 +109,15 @@ type Service struct {
 	DB    *sql.DB
 	Allow records.Authorize
 	Seal  records.Sealer
-	Clock func() time.Time
+	// Observer sees each valid reading of a person at their own exact position, sharing or not, so personal place
+	// reminders work without sharing with anyone. It must never store the position.
+	Observer Observer
+	Clock    func() time.Time
+}
+
+// Observer is told of each reading.
+type Observer interface {
+	Observe(ctx context.Context, a records.Actor, member string, pt places.Point) error
 }
 
 func (s *Service) now() time.Time {
@@ -355,6 +363,11 @@ func (s *Service) Report(ctx context.Context, a records.Actor, p Position) (bool
 	set, err := s.load(ctx, me)
 	if err != nil {
 		return false, err
+	}
+	if s.Observer != nil {
+		if err := s.Observer.Observe(ctx, a, me, places.Point{Lat: p.Lat, Lng: p.Lng}); err != nil {
+			return false, err
+		}
 	}
 	if !set.Sharing {
 		_, err := s.DB.ExecContext(ctx, `DELETE FROM location_positions WHERE membership_id = ?`, me)
