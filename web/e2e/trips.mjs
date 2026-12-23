@@ -59,7 +59,7 @@ await page.route('**/v1/**', (route) => {
   const base = '/v1/groups/g1/trips';
   if (p === base && req.method() === 'GET') return json({ trips });
   if (p === base && req.method() === 'POST') { calls.push(`trip ${body.name} ${body.start}..${body.end} ${(body.travelers ?? []).join('+')} ${(body.guests ?? []).join('+')}`); trips = [trip(body)]; return json(trips[0], 201); }
-  if (p === base + '/t1' && req.method() === 'PATCH') { calls.push(`edit trip ${body.name}`); trips = [{ ...trips[0], name: body.name, revision: 2 }]; return json(trips[0]); }
+  if (p === base + '/t1' && req.method() === 'PATCH') { if (body.archived !== undefined) { calls.push(`archived ${body.archived}`); trips = [{ ...trips[0], archived: body.archived, revision: 3 }]; return json(trips[0]); } calls.push(`edit trip ${body.name}`); trips = [{ ...trips[0], name: body.name, revision: 2 }]; return json(trips[0]); }
   if (p === base + '/t1/audience') { calls.push(`audience ${body.audience.kind}`); trips = [{ ...trips[0], audience: body.audience.kind === 'everyone' ? { kind: 'everyone' } : { kind: 'selected', ids: ['m1'] } }]; return json(trips[0]); }
   if (p === base + '/t1/stops' && req.method() === 'GET') return json({ stops });
   if (p === base + '/t1/stops' && req.method() === 'POST') { calls.push(`stop ${body.kind} ${body.title} ${body.day} ${body.start}`); stops = [...stops, { id: `s${stops.length + 1}`, revision: 1, tripId: 't1', position: stops.length, day: body.day ?? '', kind: body.kind, title: body.title, place: body.place ?? '', start: body.start ?? '', end: body.end ?? '', notes: '' }]; return json(stops.at(-1), 201); }
@@ -153,6 +153,18 @@ await page.click('dialog[open] button:has-text("Share with everyone")');
 await page.waitForTimeout(300);
 check(calls.includes('audience everyone'), 'sharing was sent once confirmed');
 check((await page.textContent('[data-testid=who-sees]')).includes('Everyone in the group'), 'the line now says the whole group sees it');
+// archiving keeps the trip but takes it off the list
+await page.click('button:has-text("Archive this trip")');
+await page.waitForSelector('[data-testid=archived-note]');
+check(calls.includes('archived true'), 'archiving was sent');
+await page.click('button:has-text("All trips")');
+check((await page.locator('button.tripbtn').count()) === 0, 'an archived trip leaves the list');
+await page.click('button:has-text("Archived trips (1)")');
+check(await page.locator('[data-testid=archived-trips] button.tripbtn').count() === 1, 'the archived trip is kept under Archived trips');
+await page.click('[data-testid=archived-trips] button.tripbtn');
+await page.click('button:has-text("Bring this trip back")');
+await page.waitForTimeout(300);
+check(calls.includes('archived false'), 'bringing it back was sent');
 await browser.close();
 server.close();
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }

@@ -2546,6 +2546,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S32 task 7 (23 December 2026).** The trip countdown (**Proposed**, an engineering choice): the existing Countdown tile has a new setting, Count down to, with Calendar events (the default, so nothing changes) or Calendar events and trips. With trips switched on, each group's trips the person may read, with dates and not archived or finished, appear as one row counting to the first day, in days or sleeps. A trip already on the calendar with its name on its first day is not counted twice. A group that refuses the Trips area still shows its events. It reads each trip through the person's own permissions, so a trip kept private to its maker and travelers shows only to them. Not built: a tile bound to one chosen trip.
 
+**Built in S32 task 8 (23 December 2026).** Trip archive on the web: a trip's maker (and anyone who may edit it) can archive it from the trip, which keeps the trip with its stops, bookings, packing lists and votes but takes it off the list into an "Archived trips" fold, out of the Countdown tile and out of reminders; "Bring this trip back" undoes it. Archiving does not change who can see the trip and does not remove its calendar entry. Not built: reusable trip templates, a tile bound to one chosen trip.
+
 #### Acceptance · `QA-TRAVEL` · not run
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.
