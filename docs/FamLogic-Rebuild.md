@@ -1409,6 +1409,8 @@ Acceptance example: a combined Home calendar shows authorized Cedar and Lake eve
 
 **Built in S10 task 20 (Proposed engineering choices):** two web tiles. Countdown (calendar, IDEA-026) lists days to the next occurrence of each upcoming event within a year, soonest first, one row per event, with a Count in setting of Days or Sleeps (the child-friendly view); it only counts and never starts a timer. Next family meeting reads each chosen group's next meeting and shows when it is, and on a taller tile who chairs it and the first agenda items; it opens Tools. Both read each group through its own permissions. Custom dates, hand ordering, photos, progress bars and milestone alerts are not built.
 
+**Built in S10 task 21 (Proposed engineering choices):** action badges also appear on My tasks (open tasks assigned to the person and past due) and on Upcoming events (required invitations the person has not answered, for events that have not started; optional invitations never badge). Both follow the same per-group badge read as My chores and Maintenance due, so a muted group raises none. No other tile raises an action badge.
+
 
 
 [Decision finder](#decisions)

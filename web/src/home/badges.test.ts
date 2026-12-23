@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { badgeGroups, badgeWords, isPast } from './badges';
+import { awaitingReply, badgeGroups, badgeWords, isPast } from './badges';
 
 const g = (id: string) => ({ groupId: id }) as never;
 
@@ -17,4 +17,19 @@ describe('action badges', () => {
     expect(isPast(undefined, now)).toBe(false);
   });
   it('words carry the count', () => expect(badgeWords(2, 'overdue')).toBe('2 overdue'));
+  it('only required invitations still awaiting an answer, for events ahead', () => {
+    const now = new Date('2026-12-22T12:00:00Z');
+    const inv = (response: string, required: boolean, start: string) => ({ response, required, start });
+    expect(
+      awaitingReply(
+        [
+          inv('awaiting', true, '2026-12-23T10:00:00Z'),
+          inv('awaiting', false, '2026-12-23T10:00:00Z'),
+          inv('attending', true, '2026-12-23T10:00:00Z'),
+          inv('awaiting', true, '2026-12-21T10:00:00Z'),
+        ],
+        now,
+      ),
+    ).toBe(1);
+  });
 });
