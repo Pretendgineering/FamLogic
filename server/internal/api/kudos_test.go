@@ -13,24 +13,19 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/kudos"
-	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/rewards"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 func TestKudosAPI(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "t.db"))
+	db, err := testdb.Open(filepath.Join(dir, "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	ms, _ := migrate.Embedded()
-	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
-		t.Fatal(err)
-	}
 	ctx := context.Background()
 	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
 	jules, _ := svc.CreateAccount(ctx, "Jules", pw)

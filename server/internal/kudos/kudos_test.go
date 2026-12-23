@@ -9,8 +9,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/groups"
-	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 type fakeStars struct {
@@ -58,15 +57,11 @@ func (f *fakeFeed) Post(_ context.Context, _ Actor, text, _ string) (string, err
 
 func TestKudosAndStars(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "k.db"))
+	db, err := testdb.Open(filepath.Join(dir, "k.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	ms, _ := migrate.Embedded()
-	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
-		t.Fatal(err)
-	}
 	now := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 	for _, id := range []string{"acc_jules", "acc_robin", "acc_casey", "acc_mo"} {
 		if _, err := db.Exec(`INSERT INTO accounts (id, username, username_key, password_hash, created_at) VALUES (?, ?, ?, 'x', ?)`, id, id, id, now.Format(time.RFC3339Nano)); err != nil {
