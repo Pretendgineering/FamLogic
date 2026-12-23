@@ -32,6 +32,25 @@
   let pinned = $state(false);
   let expires = $state('');
   let ackBy = $state('');
+  let eventId = $state('');
+  let eventAt = $state<'start' | 'end'>('end');
+  let events = $state<{ id: string; label: string }[]>([]);
+  async function loadEvents() {
+    try {
+      const from = new Date();
+      const to = new Date(from.getTime() + 60 * 86400000);
+      const seen = new Set<string>();
+      const out: { id: string; label: string }[] = [];
+      for (const o of (await api.calendarOccurrences(group.groupId, from.toISOString(), to.toISOString())).occurrences) {
+        if (seen.has(o.eventId) || o.derived) continue;
+        seen.add(o.eventId);
+        out.push({ id: o.eventId, label: `${o.title}, ${new Date(o.start).toLocaleDateString([], { day: 'numeric', month: 'short' })}` });
+      }
+      events = out;
+    } catch {
+      events = [];
+    }
+  }
 
   const board = $derived(boards.find((b) => b.id === current) ?? null);
   const nameOf = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
@@ -105,11 +124,13 @@
         priority,
         pinned: pinned || undefined,
         required: required || undefined,
-        expires: expires ? new Date(expires).toISOString() : undefined,
+        expires: !eventId && expires ? new Date(expires).toISOString() : undefined,
+        event: eventId || undefined,
+        eventAt: eventId ? eventAt : undefined,
         ackDeadline: required && ackBy ? new Date(ackBy).toISOString() : undefined,
         changeId: newChangeId(),
       });
-      title = text = expires = ackBy = '';
+      title = text = expires = ackBy = eventId = '';
       priority = 'normal';
       pinned = false;
       required = false;
@@ -138,7 +159,10 @@
       fail(err, 'Could not remove that.');
     }
   }
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    void loadEvents();
+  });
   let seen = untrack(() => refresh);
   $effect(() => {
     if (refresh !== seen) {
@@ -191,8 +215,24 @@
           <input id="notice-ackby" type="datetime-local" bind:value={ackBy} />
           <p class="quiet">People who have not acknowledged are reminded in the last day and once it has passed. You are told once, with a count.</p>
         {/if}
-        <label for="notice-expires">Take it down on (optional)</label>
-        <input id="notice-expires" type="date" bind:value={expires} />
+        {#if events.length}
+          <label for="notice-event">Take it down with an event (optional)</label>
+          <select id="notice-event" bind:value={eventId}>
+            <option value="">No event</option>
+            {#each events as ev (ev.id)}<option value={ev.id}>{ev.label}</option>{/each}
+          </select>
+          {#if eventId}
+            <select aria-label="Take it down when the event" bind:value={eventAt}>
+              <option value="end">when the event ends</option>
+              <option value="start">when the event starts</option>
+            </select>
+            <p class="quiet">If the event moves, so does this. If it is removed, the notice stops showing.</p>
+          {/if}
+        {/if}
+        {#if !eventId}
+          <label for="notice-expires">Take it down on (optional)</label>
+          <input id="notice-expires" type="date" bind:value={expires} />
+        {/if}
         <Button type="submit" disabled={busy || !text.trim()}>Post notice</Button>
       </form>{/if}
 
