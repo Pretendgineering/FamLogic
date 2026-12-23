@@ -73,11 +73,11 @@ for (const [label, viewport] of [['phone', { width: 390, height: 800 }], ['deskt
   // Not a layout file.
   const dir = mkdtempSync(path.join(tmpdir(), 'lf-'));
   writeFileSync(path.join(dir, 'bad.json'), '{"hello":1}');
-  await page.getByLabel('Add pages from a file').setInputFiles(path.join(dir, 'bad.json'));
+  await page.getByLabel('Layout file', { exact: true }).setInputFiles(path.join(dir, 'bad.json'));
   await page.getByRole('alert').filter({ hasText: 'This is not a FamLogic layout file.' }).waitFor();
   // A good file: preview, cancel changes nothing, add appends.
   writeFileSync(path.join(dir, 'good.json'), saved);
-  await page.getByLabel('Add pages from a file').setInputFiles(path.join(dir, 'good.json'));
+  await page.getByLabel('Layout file', { exact: true }).setInputFiles(path.join(dir, 'good.json'));
   await page.getByRole('group', { name: 'What this file adds' }).waitFor();
   check(await page.getByText('This file adds 2 pages with 3 tiles after your own.').count() === 1, `${label}: the preview does not say what it adds`);
   check(await page.getByText('1 tile needs you to choose what it shows.').count() === 1, `${label}: the preview does not say a tile needs choosing`);
@@ -86,7 +86,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 800 }], ['deskt
   await page.getByRole('button', { name: 'Cancel' }).click();
   await page.waitForTimeout(700);
   check(state.puts.length === putsBefore, `${label}: Cancel saved something`);
-  await page.getByLabel('Add pages from a file').setInputFiles(path.join(dir, 'good.json'));
+  await page.getByLabel('Layout file', { exact: true }).setInputFiles(path.join(dir, 'good.json'));
   await page.getByRole('button', { name: 'Add these pages' }).click();
   await page.waitForFunction(() => true);
   await page.waitForTimeout(900);

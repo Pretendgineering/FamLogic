@@ -59,7 +59,8 @@
     {/each}
     {#if pagesWithTiles > 1}<Button variant="secondary" onclick={() => save()}>Save all pages as a file</Button>{/if}
   </div>
-  <label class="pick">Add pages from a file <input bind:this={input} type="file" accept="application/json,.json" onchange={pick} /></label>
+  <div class="row"><Button variant="secondary" onclick={() => input?.click()}>Add pages from a file</Button></div>
+  <input bind:this={input} class="hidden" type="file" accept="application/json,.json" aria-label="Layout file" tabindex="-1" onchange={pick} />
   {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   {#if loaded && v}
     <div class="preview" role="group" aria-label="What this file adds">
@@ -74,7 +75,7 @@
 <style>
   .files { border: 2px solid var(--c-line); border-radius: var(--r-card); padding: var(--s3); margin: var(--s3) 0; display: grid; gap: var(--s2); }
   .row { display: flex; flex-wrap: wrap; gap: var(--s2); }
-  .pick { display: grid; gap: var(--s1); }
+  .hidden { display: none; }
   .problem { color: var(--c-danger); margin: 0; }
   .preview { display: grid; gap: var(--s2); }
   .preview p { margin: 0; }
