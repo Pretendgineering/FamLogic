@@ -96,3 +96,30 @@ object Drawer {
 
     fun newFolder(prefs: DrawerPrefs, id: String, name: String) = prefs.copy(folders = prefs.folders + Folder(id, name.trim().take(30).ifEmpty { "Folder" }, emptyList()))
 }
+
+/**
+ * A Folder tile on Home keeps its apps as one setting, the app ids joined by commas, in the order the person chose.
+ * Opening goes through the same gate as every other door, so a closed app stays closed inside a folder.
+ */
+object FolderTile {
+    const val NAME_KEY = "name"
+    const val APPS_KEY = "apps"
+    const val DEFAULT_NAME = "Folder"
+
+    fun ids(setting: String?): List<String> = setting.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+
+    fun join(ids: List<String>): String = ids.joinToString(",")
+
+    /** Adds the app at the end, or takes it out if it is there. */
+    fun toggle(setting: String?, app: String): String {
+        val now = ids(setting)
+        return join(if (app in now) now - app else now + app)
+    }
+
+    fun name(setting: String?): String = setting?.trim().orEmpty().ifEmpty { DEFAULT_NAME }
+
+    /** The folder's apps in the chosen order, leaving out any that are no longer installed or that this device hides. */
+    fun entries(setting: String?, apps: List<AppInfo>, prefs: DrawerPrefs, decide: (String) -> Decision, level: String): List<Entry> =
+        Drawer.folder(Folder("tile", "", ids(setting)), apps.filter { it.id !in prefs.hidden }, prefs, decide)
+            .filter { !(level == "hide" && it.locked && !it.decision.essential) }
+}

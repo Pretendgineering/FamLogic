@@ -101,3 +101,35 @@ class DrawerTest {
         assertFalse(model.gate("games").allowed)
     }
 }
+
+class FolderTileTest {
+    private val apps = listOf(AppInfo("games", "Games"), AppInfo("chat", "Chat"), AppInfo("browser", "Browser"))
+    private val policy = Policy(apps = listOf(AppRule("browser", access = Access.BLOCKED)))
+    private fun decide(id: String) = AccessRules.decide(policy, id, Inputs(Instant.parse("2026-12-26T10:00:00Z"), ZoneId.of("UTC")))
+
+    @Test fun theSettingKeepsOrderAndDropsRepeatsAndBlanks() {
+        assertEquals(listOf("chat", "games"), FolderTile.ids(" chat, ,games,chat"))
+        assertEquals(emptyList<String>(), FolderTile.ids(null))
+    }
+
+    @Test fun toggleAddsAtTheEndOrTakesOut() {
+        assertEquals("chat,games", FolderTile.toggle("chat", "games"))
+        assertEquals("games", FolderTile.toggle("chat,games", "chat"))
+    }
+
+    @Test fun anEmptyNameIsFolder() {
+        assertEquals("Folder", FolderTile.name("  "))
+        assertEquals("Play", FolderTile.name("Play"))
+    }
+
+    @Test fun uninstalledAndHiddenAppsLeaveTheFolder() {
+        val e = FolderTile.entries("games,gone,chat", apps, DrawerPrefs(hidden = setOf("chat")), ::decide, "launch")
+        assertEquals(listOf("games"), e.map { it.app.id })
+    }
+
+    @Test fun aClosedAppStaysClosedInsideAFolderAndHidesWhereOnlyHidingIsPossible() {
+        val inFolder = FolderTile.entries("browser,games", apps, DrawerPrefs(), ::decide, "launch")
+        assertTrue(inFolder.first { it.app.id == "browser" }.locked)
+        assertEquals(listOf("games"), FolderTile.entries("browser,games", apps, DrawerPrefs(), ::decide, "hide").map { it.app.id })
+    }
+}

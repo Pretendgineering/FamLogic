@@ -9,6 +9,7 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -40,7 +41,13 @@ import androidx.compose.ui.zIndex
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import org.famlogic.core.home.HomeEditor
+import org.famlogic.core.home.TileInfo
 import org.famlogic.core.home.TileRules
+import org.famlogic.core.launcher.FolderTile
+import org.famlogic.feature.launcher.AppsTile
+import org.famlogic.feature.launcher.FolderPicker
+import org.famlogic.feature.launcher.FolderTileView
+import org.famlogic.feature.launcher.LocalLauncherTiles
 import org.famlogic.core.tasks.MineRules
 import org.famlogic.core.tasks.MineState
 import org.famlogic.core.home.HomeState
@@ -70,6 +77,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -180,7 +188,14 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" }
+private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" }
+
+/** The tiles that may be added here. Apps and Folder only where the Launcher is providing them. */
+@Composable
+private fun addableTiles(): List<TileInfo> {
+    val launcher = LocalLauncherTiles.current != null
+    return if (launcher) baseAddable + TileCatalog.tiles.filter { it.id == "apps" || it.id == "folder" } else baseAddable
+}
 
 /** The settings of the tiles on this Home, as the catalog declares them. The Data source setting is kept as it is but not offered here yet. */
 @Composable
@@ -200,6 +215,12 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
                 FamChoice("Write my own (only on my Home)", picked.isEmpty(), { editor.setSetting(item.id, "notice", null) })
                 for ((v, l) in picks) FamChoice(l, picked == v, { editor.setSetting(item.id, "notice", v) })
                 FamText("A Board note shows live and follows its permissions. Edit it on the Bulletin Board.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
+            if (item.tile == "folder") {
+                val tiles = LocalLauncherTiles.current
+                FamField("Folder name", FolderTile.name(item.settings[FolderTile.NAME_KEY] as? String), { editor.setSetting(item.id, FolderTile.NAME_KEY, it.takeIf { v -> v.isNotBlank() && v != FolderTile.DEFAULT_NAME }) })
+                if (tiles != null) FolderPicker(item.settings[FolderTile.APPS_KEY] as? String, tiles.model.state.collectAsState().value.apps) { editor.setSetting(item.id, FolderTile.APPS_KEY, it.ifEmpty { null }) }
+                continue
             }
             for (st in settings) {
                 if (st.key == "notice" || (st.key == "text" && picked.isNotEmpty())) continue
@@ -235,7 +256,7 @@ private fun TileGallery(state: HomeState.Ready, editor: HomeEditor) {
     }
     FamCard(title = "Add a tile") {
         FamText("Each size is drawn to scale on this device's grid, $columns columns wide. Choose one to add it.", style = FamTextStyle.Hint, color = Fam.colors.muted)
-        for (t in addable.sortedBy { it.label.lowercase() }) {
+        for (t in addableTiles().sortedBy { it.label.lowercase() }) {
             FamText(t.label, weight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
                 for (size in t.sizes) {
@@ -442,6 +463,8 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "wake_up_clock" -> WakeTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "feed" -> FeedTile(item, feed, TileCatalog.find(item.tile)?.empty ?: "", onOpenFeed)
             "board" -> BoardTile(item, board, TileCatalog.find(item.tile)?.empty ?: "", onOpenBoard)
+            "apps" -> LocalLauncherTiles.current?.let { AppsTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
+            "folder" -> LocalLauncherTiles.current?.let { FolderTileView(item, it, TileCatalog.find(item.tile)?.empty ?: "") } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
             "search" -> SearchTile(item, LocalTileData.current.recentSearches, LocalOpenSearch.current)
             "note" -> {
                 val ref = (item.settings["notice"] as? String)?.takeIf { TileRules.splitNotice(it) != null }

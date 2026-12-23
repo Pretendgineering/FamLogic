@@ -79,7 +79,7 @@ private fun Reason.short() = words
 
 /** One row of the app list. A closed app shows a lock word and its reason, never only a faded look. */
 @Composable
-private fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExplain: () -> Unit, onFavourite: () -> Unit) {
+internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExplain: () -> Unit, onFavourite: () -> Unit) {
     val c = Fam.colors
     val shape = RoundedCornerShape(Fam.radius("field"))
     Row(
