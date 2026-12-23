@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/albums"
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
@@ -188,5 +190,68 @@ func TestThePreviewNamesWhatIsLeftOut(t *testing.T) {
 		if !strings.Contains(joined, w) {
 			t.Errorf("exclusions lack %q", w)
 		}
+	}
+}
+
+type fakeAlbums struct{}
+
+func (fakeAlbums) Albums(context.Context, records.Actor) ([]albums.Album, error) {
+	return []albums.Album{{ID: "al1", Name: "Cedar picnic", Owner: "mem_sam"}}, nil
+}
+func (fakeAlbums) Photos(context.Context, records.Actor, string) ([]albums.Photo, error) {
+	return []albums.Photo{{ID: "p1", BlobID: "b1", Caption: "Lunch"}, {ID: "p2", BlobID: "b2", Caption: "Lunch"}, {ID: "p3", BlobID: "bad"}}, nil
+}
+
+type fakeFiles struct{ unreadable string }
+
+func (f fakeFiles) Info(_ context.Context, _ records.Actor, id string) (blobs.Blob, error) {
+	return blobs.Blob{ID: id, Name: id + ".png", Size: int64(len("picture " + id))}, nil
+}
+func (f fakeFiles) Open(_ context.Context, _ records.Actor, id string) (blobs.Blob, io.ReadCloser, error) {
+	if id == f.unreadable {
+		return blobs.Blob{}, nil, errors.New("not found")
+	}
+	return blobs.Blob{ID: id}, io.NopCloser(strings.NewReader("picture " + id)), nil
+}
+
+func withAlbums(unreadable string) *Service {
+	s := svc()
+	s.Albums, s.Files = fakeAlbums{}, fakeFiles{unreadable: unreadable}
+	return s
+}
+
+func TestAlbumPhotosComeOutAsTheOriginalFilesWithTheirChecksums(t *testing.T) {
+	s := withAlbums("")
+	p, err := s.Preview(context.Background(), records.Actor{}, Request{Modules: []string{ModAlbums}})
+	if err != nil || p.Included[0].Count != 3 || p.Included[0].Bytes != int64(len("picture b1")+len("picture b2")+len("picture bad")) {
+		t.Fatalf("preview: %+v %v", p, err)
+	}
+	files := build(t, s, Request{Modules: []string{ModAlbums}})
+	if string(files["albums/Cedar picnic/Lunch.png"]) != "picture b1" || string(files["albums/Cedar picnic/Lunch (2).png"]) != "picture b2" || string(files["albums/Cedar picnic/bad.png"]) != "picture bad" {
+		names := []string{}
+		for n := range files {
+			names = append(names, n)
+		}
+		t.Fatalf("files: %v", names)
+	}
+	var man struct {
+		Files []fileEntry `json:"files"`
+	}
+	_ = json.Unmarshal(files["manifest.json"], &man)
+	for _, f := range man.Files {
+		sum := sha256.Sum256(files[f.Path])
+		if hex.EncodeToString(sum[:]) != f.SHA256 {
+			t.Errorf("%s does not match its manifest line", f.Path)
+		}
+		if f.Path == "albums/Cedar picnic/Lunch.png" && f.Note != "shared with you" {
+			t.Errorf("a picture in another person's album should say so: %q", f.Note)
+		}
+	}
+}
+
+func TestAPictureThatCannotBeReadStopsTheExport(t *testing.T) {
+	var buf bytes.Buffer
+	if err := withAlbums("b2").Write(context.Background(), records.Actor{}, Request{Modules: []string{ModAlbums}}, &buf); err == nil {
+		t.Fatal("a picture that could not be opened was left out quietly")
 	}
 }
