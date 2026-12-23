@@ -48,6 +48,7 @@ interface ShellBackend {
     val meetings: org.famlogic.core.meetings.MeetingsBackend get() = org.famlogic.core.meetings.NoMeetingsBackend
     val wake: org.famlogic.core.wake.WakeBackend get() = org.famlogic.core.wake.NoWakeBackend
     val vault: org.famlogic.core.vault.VaultBackend get() = org.famlogic.core.vault.NoVaultBackend
+    val mySettings: org.famlogic.core.notices.SettingsBackend get() = org.famlogic.core.notices.NoSettingsBackend
     val pantry: org.famlogic.core.pantry.PantryBackend get() = org.famlogic.core.pantry.NoPantryBackend
     val board: org.famlogic.core.board.BoardBackend get() = org.famlogic.core.board.NoBoardBackend
     val meals: org.famlogic.core.meals.MealsBackend get() = org.famlogic.core.meals.NoMealsBackend
@@ -130,6 +131,7 @@ class ApiBackend(
     override val sync = org.famlogic.core.sync.ApiSyncBackend(baseUrl, client)
     override val wake = org.famlogic.core.wake.ApiWakeBackend(baseUrl, client)
     override val vault = org.famlogic.core.vault.ApiVaultBackend(baseUrl, client)
+    override val mySettings = org.famlogic.core.notices.ApiSettingsBackend(baseUrl, client)
     override val pantry = org.famlogic.core.pantry.ApiPantryBackend(baseUrl, client)
     override val board = org.famlogic.core.board.ApiBoardBackend(baseUrl, client)
     override val meals = org.famlogic.core.meals.ApiMealsBackend(baseUrl, client)

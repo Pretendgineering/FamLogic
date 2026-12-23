@@ -520,6 +520,12 @@ class ServerRoundTripTest {
         assertTrue(m.previewZones(gid, 51.5, -0.12).isNotEmpty())
         m.removeZone(gid, zone.id)
         assertTrue(m.zones(gid).isEmpty())
+        // My own notification settings: choose, lock-free reset, and the reminder switches.
+        val st = b.mySettings
+        assertEquals("all", st.list(gid).first { it.key == "notice.mode" }.value)
+        assertEquals("muted", st.set(gid, "notice.mode", "muted").value)
+        assertEquals("all", st.reset(gid, "notice.mode").value)
+        assertEquals(false, st.set(gid, "profiles.vaccine_reminders", false).value)
         // A journey: start, update the estimate, save as a trip, then arrive.
         val j = b.journeys
         j.start(gid, org.famlogic.core.api.models.StartJourneyRequest(destination = "Gran's", recipients = emptyList(), minutes = 20))

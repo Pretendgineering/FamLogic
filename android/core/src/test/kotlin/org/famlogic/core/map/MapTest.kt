@@ -65,7 +65,7 @@ class MapTest {
     @Test fun aPositionIsWordedAsAPlaceOrARoundedPointAndHowClosely() {
         val school = place("p", "School")
         assertEquals("At School", MapWords.whereLine(person(LocationPerson.State.live, lat = HOME.lat + 0.0005), listOf(school)))
-        assertEquals("Near 51.600, -0.120, to about 1 km", MapWords.whereLine(person(LocationPerson.State.live, lat = HOME.lat + 0.1, precision = LocationShown.Precision.approximate), listOf(school)))
+        assertEquals(String.format(java.util.Locale.ROOT, "Near %.3f, %.3f, to about 1 km", HOME.lat + 0.1, HOME.lng), MapWords.whereLine(person(LocationPerson.State.live, lat = HOME.lat + 0.1, precision = LocationShown.Precision.approximate), listOf(school)))
         assertEquals("", MapWords.whereLine(person(LocationPerson.State.paused), listOf(school)))
         assertEquals("At school", MapWords.whereLine(person(LocationPerson.State.live, status = "At school"), emptyList()))
         assertEquals("Battery 8%, charging", MapWords.batteryLine(person(LocationPerson.State.live).copy(battery = org.famlogic.core.api.models.LocationBattery(8, true))))

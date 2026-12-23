@@ -364,6 +364,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, mapState.members, LocalChangesSeen.current) { model.journeys.open(active.groupId, active.membershipId, mapState.members) }
             org.famlogic.feature.map.JourneysCard(model.journeys, mapState.places)
         }
+        GroupFeature.Notifications -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.notices.open(active.groupId) }
+            org.famlogic.feature.notices.NoticesCard(model.notices, active.groupName)
+        }
         GroupFeature.Export -> {
             LaunchedEffect(active.groupId) { model.exportData.open(active.groupId) }
             org.famlogic.feature.export.ExportCard(model.exportData)
