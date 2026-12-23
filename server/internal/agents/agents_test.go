@@ -1,0 +1,223 @@
+package agents
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/store"
+)
+
+type fx struct {
+	s                   *Service
+	jules, robin, casey string
+	group               string
+	revoked             map[string]bool // "area action" the person no longer holds
+	now                 *time.Time
+}
+
+func setup(t *testing.T) *fx {
+	t.Helper()
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "a.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	ids, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	jules, _ := ids.CreateAccount(ctx, "Jules", "correct horse battery")
+	robin, _ := ids.CreateAccount(ctx, "Robin", "correct horse battery")
+	casey, _ := ids.CreateAccount(ctx, "Casey", "correct horse battery")
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := policy.Load()
+	pol := policy.NewService(db, cat, time.Now)
+	for _, w := range []struct{ id, name, preset string }{{robin.ID, "Robin", "adult"}, {casey.ID, "Casey", "younger_child"}} {
+		inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
+		m, err := gs.Accept(ctx, w.id, inv.Token, w.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := pol.SetPreset(ctx, jules.ID, cedar.GroupID, m.MembershipID, w.preset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := &fx{jules: jules.ID, robin: robin.ID, casey: casey.ID, group: cedar.GroupID, revoked: map[string]bool{}}
+	now := time.Now()
+	f.now = &now
+	f.s = &Service{DB: db, Now: func() time.Time { return *f.now }, Allow: func(ctx context.Context, acc, grp, area, action string) (bool, error) {
+		if f.revoked[area+" "+action] {
+			return false, nil
+		}
+		d, err := pol.Check(ctx, acc, grp, area, action)
+		return d.Allowed, err
+	}}
+	return f
+}
+
+func (f *fx) in(name string, g ...Grant) CreateInput {
+	return CreateInput{GroupID: f.group, Name: name, Grants: g, ExpiresAt: f.now.Add(30 * 24 * time.Hour)}
+}
+
+// An agent is read-only unless chosen otherwise, never has more than its maker, always expires,
+// and stops the moment its maker loses a right or revokes it. The secret is shown once.
+func TestCredentialLife(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	c, secret, err := f.s.Create(ctx, f.robin, f.in("Shopping helper", Grant{"shopping", "view"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(secret, SecretPrefix) || len(secret) < 40 {
+		t.Fatalf("secret %q", secret)
+	}
+	var stored int
+	if err := f.s.DB.QueryRow(`SELECT COUNT(*) FROM agent_credentials WHERE secret_hash = ? OR secret_hash LIKE ? OR name LIKE ?`, secret, "%"+secret+"%", "%"+secret+"%").Scan(&stored); err != nil || stored != 0 {
+		t.Fatalf("the secret itself was stored: %d %v", stored, err)
+	}
+	list, _ := f.s.List(ctx, f.robin, f.group)
+	if len(list) != 1 || list[0].Status != "active" || len(list[0].Effective) != 1 || !list[0].Effective[0].Holds || len(list[0].Events) != 1 {
+		t.Fatalf("list %+v", list)
+	}
+
+	// Losing the right switches the grant off for the credential, at once.
+	f.revoked["shopping view"] = true
+	list, _ = f.s.List(ctx, f.robin, f.group)
+	if list[0].Effective[0].Holds {
+		t.Fatal("the credential kept a right its maker lost")
+	}
+	delete(f.revoked, "shopping view")
+
+	// Nobody else sees or touches it.
+	if other, _ := f.s.List(ctx, f.jules, f.group); len(other) != 0 {
+		t.Fatalf("another person sees it: %+v", other)
+	}
+	if err := f.s.Revoke(ctx, f.jules, c.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another person revoking: %v", err)
+	}
+
+	// Suspend, resume, rotate, revoke.
+	if err := f.s.Suspend(ctx, f.robin, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.s.List(ctx, f.robin, f.group); l[0].Status != "suspended" {
+		t.Fatalf("status %s", l[0].Status)
+	}
+	if err := f.s.Resume(ctx, f.robin, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	s2, err := f.s.Rotate(ctx, f.robin, c.ID)
+	if err != nil || s2 == secret {
+		t.Fatalf("rotate: %v", err)
+	}
+	if err := f.s.Revoke(ctx, f.robin, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Resume(ctx, f.robin, c.ID); !errors.Is(err, ErrState) {
+		t.Fatalf("resuming a revoked one: %v", err)
+	}
+	if _, err := f.s.Rotate(ctx, f.robin, c.ID); !errors.Is(err, ErrState) {
+		t.Fatalf("rotating a revoked one: %v", err)
+	}
+	l, _ := f.s.List(ctx, f.robin, f.group)
+	if l[0].Status != "revoked" || len(l[0].Events) != 5 {
+		t.Fatalf("history %+v", l[0].Events)
+	}
+
+	// It expires by itself.
+	c2, _, _ := f.s.Create(ctx, f.robin, f.in("Short", Grant{"tasks", "view"}))
+	*f.now = f.now.Add(31 * 24 * time.Hour)
+	if l, _ := f.s.List(ctx, f.robin, f.group); l[0].ID != c2.ID || l[0].Status != "expired" {
+		t.Fatalf("expiry: %+v", l[0])
+	}
+	if err := f.s.Resume(ctx, f.robin, c2.ID); !errors.Is(err, ErrState) {
+		t.Fatalf("resuming an expired one: %v", err)
+	}
+}
+
+// What an agent can be given is capped by the person, by an allow-list that leaves out sensitive
+// areas and destructive actions, and by a mandatory expiry.
+func TestCreateRefusals(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	for _, g := range []Grant{{"health", "view"}, {"budget", "view"}, {"map", "view"}, {"vault", "view"}, {"profiles", "view"}, {"api", "interact"}, {"steward", "interact"},
+		{"tasks", "delete_shared"}, {"tasks", "share"}, {"tasks", "export"}, {"tasks", "manage_area"}, {"tasks", "restore"}} {
+		if _, _, err := f.s.Create(ctx, f.robin, f.in("x", g)); !errors.Is(err, ErrBad) {
+			t.Fatalf("%v was allowed: %v", g, err)
+		}
+	}
+	if _, _, err := f.s.Create(ctx, f.robin, CreateInput{GroupID: f.group, Name: "no grants", ExpiresAt: f.now.Add(48 * time.Hour)}); !errors.Is(err, ErrBad) {
+		t.Fatalf("no grants: %v", err)
+	}
+	for _, d := range []time.Duration{-time.Hour, 10 * time.Minute, 400 * 24 * time.Hour} {
+		in := f.in("x", Grant{"tasks", "view"})
+		in.ExpiresAt = f.now.Add(d)
+		if _, _, err := f.s.Create(ctx, f.robin, in); !errors.Is(err, ErrBad) {
+			t.Fatalf("expiry %v: %v", d, err)
+		}
+	}
+	if _, _, err := f.s.Create(ctx, f.robin, f.in("", Grant{"tasks", "view"})); !errors.Is(err, ErrBad) {
+		t.Fatalf("no name: %v", err)
+	}
+	// A right the person lacks cannot be handed on.
+	f.revoked["tasks edit_shared"] = true
+	if _, _, err := f.s.Create(ctx, f.robin, f.in("x", Grant{"tasks", "edit_shared"})); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a right the maker lacks: %v", err)
+	}
+	// A child, and someone not in the group, cannot make any.
+	if _, _, err := f.s.Create(ctx, f.casey, f.in("x", Grant{"tasks", "view"})); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a child making one: %v", err)
+	}
+	// The limit on live credentials.
+	for i := 0; i < MaxLive; i++ {
+		if _, _, err := f.s.Create(ctx, f.robin, f.in("n", Grant{"tasks", "view"})); err != nil {
+			t.Fatalf("%d: %v", i, err)
+		}
+	}
+	if _, _, err := f.s.Create(ctx, f.robin, f.in("one too many", Grant{"tasks", "view"})); !errors.Is(err, ErrBad) {
+		t.Fatalf("over the limit: %v", err)
+	}
+}
+
+// The screen offers only what the person holds now, from the allow-list.
+func TestScopesFollowThePerson(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	sc, err := f.s.Scopes(ctx, f.robin, f.group)
+	if err != nil || len(sc) == 0 {
+		t.Fatalf("scopes: %v %v", sc, err)
+	}
+	for _, s := range sc {
+		for _, a := range s.Actions {
+			if a == "delete_shared" || a == "manage_area" {
+				t.Fatalf("%s offered %s", s.Area, a)
+			}
+		}
+		if s.Area == "health" || s.Area == "vault" {
+			t.Fatalf("offered %s", s.Area)
+		}
+	}
+	f.revoked["tasks edit_shared"] = true
+	sc, _ = f.s.Scopes(ctx, f.robin, f.group)
+	for _, s := range sc {
+		if s.Area == "tasks" {
+			for _, a := range s.Actions {
+				if a == "edit_shared" {
+					t.Fatal("offered a right the person lost")
+				}
+			}
+		}
+	}
+}
