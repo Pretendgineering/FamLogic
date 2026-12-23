@@ -1,7 +1,8 @@
 <script lang="ts">
   // Maintenance: everything the group looks after, with what is due and what was done.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type BinDay, type Calendar, type FuelLog, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail } from '../api/client';
+  import { allowed } from '../chores/stars';
+  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type BinDay, type Calendar, type FuelLog, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail, type PermissionEntry } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -22,6 +23,12 @@
   let assets = $state<MaintenanceAsset[]>([]);
   let archived = $state<MaintenanceAsset[]>([]);
   let showArchived = $state(false);
+  // Adding needs the group's Maintenance rule. Until it is known the buttons show; the server decides either way.
+  let perms = $state<PermissionEntry[] | null>(null);
+  onMount(() => {
+    void api.permissions(group.groupId, group.membershipId).then((p) => (perms = p.entries)).catch(() => (perms = null));
+  });
+  const canAdd = $derived(perms === null || allowed(perms, 'maintenance', 'create_shared'));
   // Where an asset lives: one of the group's homes (a family can keep several places).
   let parent = $state('');
   const homes = $derived(assets.filter((a) => a.kind === 'home'));
@@ -330,6 +337,8 @@
   const money = (cents: number, cur: string) => `${(cents / 100).toFixed(2)} ${cur}`;
 </script>
 
+{#snippet addAssetButton()}<Button onclick={() => (dialog = 'asset')}>Add an asset</Button>{/snippet}
+
 <Card title="Maintenance">
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if loading}
@@ -469,16 +478,14 @@
       <Button variant="secondary" onclick={() => { detail = null; void load(); }}>All assets</Button>
     </div>
   {:else if assets.length === 0}
-    <EmptyState what="Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.">
-      {#snippet add()}<Button onclick={() => (dialog = 'asset')}>Add an asset</Button>{/snippet}
-    </EmptyState>
+    <EmptyState what={canAdd ? 'Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.' : 'Nothing here yet.'} add={canAdd ? addAssetButton : undefined} />
   {:else}
     <ul class="assets">
       {#each assets as a (a.id)}
         <li><button type="button" class="asset" onclick={() => void openAsset(a)}><strong>{a.name}</strong> <span class="hint">{kindLabel[a.kind]}{a.parent && homeName(a.parent) ? ` · at ${homeName(a.parent)}` : ''}{a.location ? ` · ${a.location}` : ''}</span></button></li>
       {/each}
     </ul>
-    <Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>
+    {#if canAdd}<Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>{/if}
     <Button variant="secondary" onclick={() => void showLibrary()}>All documents</Button>
     {#if archived.length > 0}
       <Button variant="secondary" onclick={() => (showArchived = !showArchived)}>{showArchived ? 'Hide archived' : `Archived (${archived.length})`}</Button>
