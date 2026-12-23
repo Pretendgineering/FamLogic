@@ -5577,6 +5577,12 @@ type ChangeMealRequest struct {
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
 }
 
+// ChatAddPeople defines model for ChatAddPeople.
+type ChatAddPeople struct {
+	// With Membership ids to add.
+	With []string `json:"with"`
+}
+
 // ChatAttachment defines model for ChatAttachment.
 type ChatAttachment struct {
 	ContentType string `json:"contentType"`
@@ -12459,6 +12465,9 @@ type StartChatConversationJSONRequestBody = ChatStart
 
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
+
+// AddChatPeopleJSONRequestBody defines body for AddChatPeople for application/json ContentType.
+type AddChatPeopleJSONRequestBody = ChatAddPeople
 
 // EditChatMessageJSONRequestBody defines body for EditChatMessage for application/json ContentType.
 type EditChatMessageJSONRequestBody = ChatEdit

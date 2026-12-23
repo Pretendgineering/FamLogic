@@ -908,6 +908,8 @@ export class Api {
   editScheduledChat = (groupId: string, id: string, text: string, sendAt: string) => this.call<ChatScheduled>('PUT', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`, { text, sendAt });
   cancelScheduledChat = (groupId: string, id: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`);
   sendHeldChat = (groupId: string, id: string) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}/send`);
+  addChatPeople = (groupId: string, conversationId: string, withIds: string[]) => this.call<ChatConversation>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/people`, { with: withIds });
+  leaveChat = (groupId: string, conversationId: string) => this.call<void>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/leave`);
   chatBlocks = (groupId: string) => this.call<{ blocked: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/blocks`);
   setChatBlock = (groupId: string, membershipId: string, blocked: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/blocks/${encodeURIComponent(membershipId)}`, { blocked });
   setChatModerator = (groupId: string, membershipId: string, reviewer: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/moderators/${encodeURIComponent(membershipId)}`, { reviewer });
