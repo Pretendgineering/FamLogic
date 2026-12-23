@@ -1213,6 +1213,27 @@ func (e EditTaskRequestPriority) Valid() bool {
 	}
 }
 
+// Defines values for ExportRequestModules.
+const (
+	ExportRequestModulesCalendars ExportRequestModules = "calendars"
+	ExportRequestModulesContacts  ExportRequestModules = "contacts"
+	ExportRequestModulesTasks     ExportRequestModules = "tasks"
+)
+
+// Valid indicates whether the value is a known member of the ExportRequestModules enum.
+func (e ExportRequestModules) Valid() bool {
+	switch e {
+	case ExportRequestModulesCalendars:
+		return true
+	case ExportRequestModulesContacts:
+		return true
+	case ExportRequestModulesTasks:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FairnessMeasureMeasure.
 const (
 	FairnessMeasureMeasureCount   FairnessMeasureMeasure = "count"
@@ -4577,6 +4598,16 @@ type CreateProfileSectionRequest struct {
 	Title    *string              `json:"title,omitempty"`
 }
 
+// CreateProfileVaccineRequest defines model for CreateProfileVaccineRequest.
+type CreateProfileVaccineRequest struct {
+	Audience *TaskAudience `json:"audience,omitempty"`
+	ChangeId string        `json:"changeId"`
+	DueOn    *string       `json:"dueOn,omitempty"`
+	GivenOn  *string       `json:"givenOn,omitempty"`
+	Name     string        `json:"name"`
+	Notes    *string       `json:"notes,omitempty"`
+}
+
 // CreateTaskRequest defines model for CreateTaskRequest.
 type CreateTaskRequest struct {
 	Assignees *[]string                  `json:"assignees,omitempty"`
@@ -4970,6 +5001,16 @@ type EditProfileSectionRequest struct {
 	Title        *string              `json:"title,omitempty"`
 }
 
+// EditProfileVaccineRequest defines model for EditProfileVaccineRequest.
+type EditProfileVaccineRequest struct {
+	BaseRevision int     `json:"baseRevision"`
+	ChangeId     string  `json:"changeId"`
+	DueOn        *string `json:"dueOn,omitempty"`
+	GivenOn      *string `json:"givenOn,omitempty"`
+	Name         *string `json:"name,omitempty"`
+	Notes        *string `json:"notes,omitempty"`
+}
+
 // EditTaskRequest defines model for EditTaskRequest.
 type EditTaskRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -5031,11 +5072,38 @@ type Error struct {
 	Error string `json:"error"`
 }
 
+// ExportPreview defines model for ExportPreview.
+type ExportPreview struct {
+	Excluded []string `json:"excluded"`
+	Included []struct {
+		Count   int     `json:"count"`
+		Formats string  `json:"formats"`
+		Id      string  `json:"id"`
+		Label   string  `json:"label"`
+		Note    *string `json:"note,omitempty"`
+	} `json:"included"`
+}
+
 // ExportRecoveryKitRequest defines model for ExportRecoveryKitRequest.
 type ExportRecoveryKitRequest struct {
 	// Passphrase At least 12 characters. Nobody can recover it for you.
 	Passphrase string `json:"passphrase"`
 }
+
+// ExportRequest defines model for ExportRequest.
+type ExportRequest struct {
+	// From A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole.
+	From *string `json:"from,omitempty"`
+
+	// Modules What to export. Tasks include checklists, chores and routines.
+	Modules []ExportRequestModules `json:"modules"`
+
+	// To A day such as 2026-12-31. Limits tasks to those made on or before it.
+	To *string `json:"to,omitempty"`
+}
+
+// ExportRequestModules defines model for ExportRequest.Modules.
+type ExportRequestModules string
 
 // FairnessMeasure defines model for FairnessMeasure.
 type FairnessMeasure struct {
@@ -6845,6 +6913,28 @@ type ProfileSection struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// ProfileVaccine defines model for ProfileVaccine.
+type ProfileVaccine struct {
+	Audience TaskAudience `json:"audience"`
+
+	// DueOn YYYY-MM-DD, or empty.
+	DueOn string `json:"dueOn"`
+
+	// GivenOn YYYY-MM-DD, or empty.
+	GivenOn   string `json:"givenOn"`
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+	Notes     string `json:"notes"`
+	Owner     string `json:"owner"`
+	ProfileId string `json:"profileId"`
+	Revision  int    `json:"revision"`
+}
+
+// ProfileVaccineList defines model for ProfileVaccineList.
+type ProfileVaccineList struct {
+	Vaccines []ProfileVaccine `json:"vaccines"`
+}
+
 // PurchaseLine defines model for PurchaseLine.
 type PurchaseLine struct {
 	Location *string `json:"location,omitempty"`
@@ -8485,6 +8575,12 @@ type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
 // AnswerCalendarEventInviteJSONRequestBody defines body for AnswerCalendarEventInvite for application/json ContentType.
 type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
 
+// MakeExportJSONRequestBody defines body for MakeExport for application/json ContentType.
+type MakeExportJSONRequestBody = ExportRequest
+
+// PreviewExportJSONRequestBody defines body for PreviewExport for application/json ContentType.
+type PreviewExportJSONRequestBody = ExportRequest
+
 // CreateFeedPostJSONRequestBody defines body for CreateFeedPost for application/json ContentType.
 type CreateFeedPostJSONRequestBody = CreateFeedPostRequest
 
@@ -8683,6 +8779,9 @@ type EditProfileSectionJSONRequestBody = EditProfileSectionRequest
 // SetProfileSectionAudienceJSONRequestBody defines body for SetProfileSectionAudience for application/json ContentType.
 type SetProfileSectionAudienceJSONRequestBody = ProfileAudienceRequest
 
+// EditProfileVaccineJSONRequestBody defines body for EditProfileVaccine for application/json ContentType.
+type EditProfileVaccineJSONRequestBody = EditProfileVaccineRequest
+
 // CreateProfileJSONRequestBody defines body for CreateProfile for application/json ContentType.
 type CreateProfileJSONRequestBody = CreateProfileRequest
 
@@ -8706,6 +8805,9 @@ type SetProfilePhotoJSONRequestBody = SetProfilePhotoRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
+
+// CreateProfileVaccineJSONRequestBody defines body for CreateProfileVaccine for application/json ContentType.
+type CreateProfileVaccineJSONRequestBody = CreateProfileVaccineRequest
 
 // RecordVetVisitJSONRequestBody defines body for RecordVetVisit for application/json ContentType.
 type RecordVetVisitJSONRequestBody = RecordVetVisitRequest

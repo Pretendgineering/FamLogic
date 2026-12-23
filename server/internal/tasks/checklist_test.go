@@ -3,6 +3,8 @@ package tasks
 import (
 	"errors"
 	"testing"
+
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 func TestChecklistTicksAreAttributedAndShared(t *testing.T) {
@@ -136,5 +138,69 @@ func TestAScreenSeesSharedChecklistsWithoutWhoTickedOrOwnsThem(t *testing.T) {
 	}
 	if other, _ := f.t.ScreenChecklists(ctx, "grp_other"); len(other) != 0 {
 		t.Fatalf("another group's lists are never shown: %+v", other)
+	}
+}
+
+// An offline untick made against an older version must either apply or be
+// refused with a reason; it may never return success while the task stays done.
+func TestStaleUntickIsRefusedNotLost(t *testing.T) {
+	f, ctx := newFx(t)
+	tk, err := f.t.Create(ctx, f.robin, CreateInput{Title: "Water plants", Audience: everyone(), ChangeID: "u1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	done, err := f.t.Complete(ctx, f.robin, tk.ID, tk.Revision, "u2")
+	if err != nil || done.Status != StatusDone {
+		t.Fatalf("complete: %v %+v", err, done)
+	}
+	// Robin, offline, saw the task done at this revision and unticks it later.
+	seen := done.Revision
+	// Meanwhile Jules reopens it and Robin's housemate completes it again.
+	re, err := f.t.Reopen(ctx, f.jules, tk.ID, done.Revision, "u3")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.Complete(ctx, f.jules, tk.ID, re.Revision, "u4"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.t.Reopen(ctx, f.robin, tk.ID, seen, "u5")
+	var cf *records.ConflictError
+	if !errors.As(err, &cf) || len(cf.Fields) == 0 {
+		t.Fatalf("a stale untick must be refused with the fields that changed, got %v", err)
+	}
+	now, _ := f.t.Get(ctx, f.robin, tk.ID)
+	if now.Status != StatusDone {
+		t.Fatal("a refused untick must leave the task as it was")
+	}
+	// Retrying against the current version applies.
+	if again, err := f.t.Reopen(ctx, f.robin, tk.ID, now.Revision, "u6"); err != nil || again.Status != StatusOpen {
+		t.Fatalf("retry on the current version: %v %+v", err, again)
+	}
+}
+
+func TestStaleChecklistUntickIsRefusedNotLost(t *testing.T) {
+	f, ctx := newFx(t)
+	tk, err := f.t.Create(ctx, f.robin, CreateInput{Title: "Groceries", Items: []string{"Milk"}, Audience: everyone(), ChangeID: "k1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	milk := tk.Items[0].ID
+	ticked, err := f.t.SetItem(ctx, f.robin, tk.ID, tk.Revision, milk, true, "k2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := ticked.Revision
+	un, _ := f.t.SetItem(ctx, f.jules, tk.ID, ticked.Revision, milk, false, "k3")
+	if _, err := f.t.SetItem(ctx, f.jules, tk.ID, un.Revision, milk, true, "k4"); err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.t.SetItem(ctx, f.robin, tk.ID, seen, milk, false, "k5")
+	var cf *records.ConflictError
+	if !errors.As(err, &cf) {
+		t.Fatalf("a stale item untick must be refused, got %v", err)
+	}
+	now, _ := f.t.Get(ctx, f.robin, tk.ID)
+	if !now.Items[0].Done {
+		t.Fatal("a refused untick must leave the item as it was")
 	}
 }

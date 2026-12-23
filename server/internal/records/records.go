@@ -12,6 +12,7 @@ import (
 	"reflect"
 	"sort"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
@@ -33,6 +34,15 @@ var (
 	ErrReserved   = errors.New("that field belongs to the system and cannot be set")
 	ErrBadInput   = errors.New("bad record")
 )
+
+// ConflictError is returned by UpdateStrict when someone changed the same
+// field since the caller's revision. Nothing was written, so the caller can
+// tell the person which change was not made and why.
+type ConflictError struct{ Fields []string }
+
+func (e *ConflictError) Error() string {
+	return "someone changed this since your version, so your change was not made: " + strings.Join(e.Fields, ", ")
+}
 
 // reserved envelope names that a payload patch may never carry: ownership
 // cannot be forged by editing (DATA-01).
@@ -454,7 +464,18 @@ func sortedKeys(m map[string]any) []string {
 // changed to different values keep the newer value and the stale save's value
 // is preserved as a conflict for review (DATA-01).
 func (s *Service) Update(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID string) (Result, error) {
-	return s.update(ctx, a, id, baseRevision, patch, changeID, "")
+	return s.update(ctx, a, id, baseRevision, patch, changeID, "", false)
+}
+
+// UpdateStrict is UpdateGranted for an explicit person-made change that must
+// never be lost silently (ticking or unticking something offline): if any
+// field in the patch was changed by someone else since baseRevision to a
+// different value, nothing is written and a *ConflictError names the fields.
+func (s *Service) UpdateStrict(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID, action string) (Result, error) {
+	if action == "" {
+		return Result{}, ErrBadInput
+	}
+	return s.update(ctx, a, id, baseRevision, patch, changeID, action, true)
 }
 
 // UpdateGranted is Update for a change that a narrower grant than editing
@@ -465,13 +486,13 @@ func (s *Service) UpdateGranted(ctx context.Context, a Actor, id string, baseRev
 	if action == "" {
 		return Result{}, ErrBadInput
 	}
-	return s.update(ctx, a, id, baseRevision, patch, changeID, action)
+	return s.update(ctx, a, id, baseRevision, patch, changeID, action, false)
 }
 
 // update is Update. A grant names the action to check instead of the edit
 // grant: a restore checks its own grant (02N) and a completion checks complete.
 // The special value "-" skips the check for callers that already made it.
-func (s *Service) update(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID string, grant string) (Result, error) {
+func (s *Service) update(ctx context.Context, a Actor, id string, baseRevision int, patch map[string]any, changeID string, grant string, strict bool) (Result, error) {
 	if changeID == "" || baseRevision < 1 {
 		return Result{}, ErrBadInput
 	}
@@ -547,6 +568,13 @@ func (s *Service) update(ctx context.Context, a Actor, id string, baseRevision i
 				}
 				next[k] = v
 			}
+		}
+		if strict && len(conflicts) > 0 {
+			fields := make([]string, 0, len(conflicts))
+			for _, c := range conflicts {
+				fields = append(fields, c.Field)
+			}
+			return &ConflictError{Fields: fields}
 		}
 		rev := r.rev + 1
 		blob, err := s.encode(ctx, r.group, r.class, r.id, rev, next)

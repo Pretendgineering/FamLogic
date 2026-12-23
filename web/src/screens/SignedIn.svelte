@@ -20,6 +20,7 @@
   import BulletinBoard from '../boardscreen/BulletinBoard.svelte';
   import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
+  import ExportData from '../exports/ExportData.svelte';
   import ServerConsole from '../server/ServerConsole.svelte';
   import Tools from '../tools/Tools.svelte';
   import MapScreen from '../map/Map.svelte';
@@ -266,6 +267,7 @@
       {:else if openFeature === 'screentime'}<ScreenTime {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'vault'}<Vault {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'server'}<ServerConsole {api} group={active} />
+      {:else if openFeature === 'export'}<ExportData {api} group={active} />
       {:else}<Card title="Appearance"><Appearance /></Card>
       {/if}
     {/key}

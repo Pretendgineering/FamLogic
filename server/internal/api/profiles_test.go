@@ -191,6 +191,35 @@ func TestProfilesAPI(t *testing.T) {
 	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/vet-visits", jt.Token, map[string]any{"note": "x", "next": map[string]any{"date": "2027-01-12", "zone": "Europe/London", "calendar": "c"}, "changeId": "vv2"}); rec.Code != 400 {
 		t.Fatalf("a next appointment with no calendar service: %d", rec.Code)
 	}
+	// A vaccination is its own sealed record: written by an adult, never part of the card's sections,
+	// and a child sees neither it nor any trace of it.
+	rec = do(h, "POST", base+"/profiles/"+pet.Id+"/vaccines", jt.Token, map[string]any{"name": "Rabies", "givenOn": "2026-03-01", "dueOn": "2027-03-01", "changeId": "vx1"})
+	var vac ProfileVaccine
+	read(rec.Body.Bytes(), &vac)
+	if rec.Code != 201 || vac.Name != "Rabies" || vac.DueOn != "2027-03-01" {
+		t.Fatalf("add vaccine: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/vaccines", ct.Token, map[string]any{"name": "x", "changeId": "vx2"}); rec.Code != 403 {
+		t.Fatalf("child adds a vaccine: %d", rec.Code)
+	}
+	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/vaccines", jt.Token, map[string]any{"name": "x", "dueOn": "next week", "changeId": "vx3"}); rec.Code != 400 {
+		t.Fatalf("bad date: %d", rec.Code)
+	}
+	if rec := do(h, "GET", base+"/profiles/"+pet.Id+"/vaccines", ct.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Rabies") {
+		t.Fatalf("child lists vaccines: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", base+"/profiles/"+pet.Id, jt.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Rabies") {
+		t.Fatalf("a vaccine leaked into the card: %d", rec.Code)
+	}
+	if rec := do(h, "PATCH", base+"/profile-vaccines/"+vac.Id, jt.Token, map[string]any{"baseRevision": vac.Revision, "dueOn": "2028-03-01", "changeId": "vx4"}); rec.Code != 200 || !strings.Contains(rec.Body.String(), "2028-03-01") {
+		t.Fatalf("edit vaccine: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", base+"/profile-vaccines/"+vac.Id, ct.Token, nil); rec.Code != 403 && rec.Code != 404 {
+		t.Fatalf("child removes a vaccine: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/profile-vaccines/"+vac.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("remove vaccine: %d", rec.Code)
+	}
 	if rec := do(h, "POST", base+"/profiles/"+pet.Id+"/care-log", jt.Token, map[string]any{"kind": "fed", "confirm": true, "changeId": "f2"}); rec.Code != 201 {
 		t.Fatalf("confirmed: %d", rec.Code)
 	}

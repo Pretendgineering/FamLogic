@@ -2153,6 +2153,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/profiles/{profileId}/vaccines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A card's vaccinations that I may read, soonest due first
+         * @description Vaccinations are their own sealed records, not sections, so a client that does not know about them never sees or changes them.
+         */
+        get: operations["listProfileVaccines"];
+        put?: never;
+        /**
+         * Record a vaccination on a card
+         * @description Read by the person, those who may change anyone's card, and the writer, unless an audience is chosen.
+         */
+        post: operations["createProfileVaccine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/profile-vaccines/{vaccineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                vaccineId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Move a vaccination to the recycle bin */
+        delete: operations["deleteProfileVaccine"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a vaccination
+         * @description Name only what changes. An empty date clears it. A new due date starts the reminders again.
+         */
+        patch: operations["editProfileVaccine"];
+        trace?: never;
+    };
     "/v1/groups/{groupId}/profile-sections/{sectionId}": {
         parameters: {
             query?: never;
@@ -2509,6 +2560,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/exports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * See what Export My Data would hold
+         * @description Counts what the person's export would hold and lists what it leaves out. Nothing is made or stored.
+         */
+        post: operations["previewExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download Export My Data
+         * @description A zip of the person's own records and the shared records they can read now, in open formats, with an index that opens offline and a manifest of checksums. It is made when asked for and not stored on the server. It holds no one else's private records, passwords, keys or integration secrets, and it is not a backup.
+         */
+        post: operations["makeExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/contacts-import/preview": {
         parameters: {
             query?: never;
@@ -2682,7 +2777,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a task
-         * @description Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once and a stale baseRevision is merged by the record store.
+         * @description Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once. A change made against an older version is merged when nobody else changed the same thing; if someone did, nothing is written and the answer is 409 with the reason, so the person can look again and choose.
          */
         post: operations["completeTask"];
         delete?: never;
@@ -2774,7 +2869,7 @@ export interface paths {
         get?: never;
         /**
          * Tick or untick one checklist item
-         * @description Anyone who may complete the task may tick it. The item records who ticked it and when.
+         * @description Anyone who may complete the task may tick it. The item records who ticked it and when. A tick or untick made against an older version is refused with 409 and the reason when someone else changed the list since, and nothing is written.
          */
         put: operations["setTaskItem"];
         post?: never;
@@ -7931,6 +8026,38 @@ export interface components {
             /** @description When this detail's value last changed. */
             updatedAt: string;
         };
+        ProfileVaccine: {
+            id: string;
+            profileId: string;
+            revision: number;
+            name: string;
+            /** @description YYYY-MM-DD, or empty. */
+            givenOn: string;
+            /** @description YYYY-MM-DD, or empty. */
+            dueOn: string;
+            notes: string;
+            audience: components["schemas"]["TaskAudience"];
+            owner: string;
+        };
+        ProfileVaccineList: {
+            vaccines: components["schemas"]["ProfileVaccine"][];
+        };
+        CreateProfileVaccineRequest: {
+            name: string;
+            givenOn?: string;
+            dueOn?: string;
+            notes?: string;
+            audience?: components["schemas"]["TaskAudience"];
+            changeId: string;
+        };
+        EditProfileVaccineRequest: {
+            baseRevision: number;
+            name?: string;
+            givenOn?: string;
+            dueOn?: string;
+            notes?: string;
+            changeId: string;
+        };
         ProfileSection: {
             id: string;
             profileId: string;
@@ -10984,6 +11111,24 @@ export interface components {
             once?: boolean;
             /** @description Minutes before the same reminder may fire again. Left out means 30, up to 1440. */
             cooldownMin?: number;
+        };
+        ExportRequest: {
+            /** @description What to export. Tasks include checklists, chores and routines. */
+            modules: ("tasks" | "calendars" | "contacts")[];
+            /** @description A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole. */
+            from?: string;
+            /** @description A day such as 2026-12-31. Limits tasks to those made on or before it. */
+            to?: string;
+        };
+        ExportPreview: {
+            included: {
+                id: string;
+                label: string;
+                formats: string;
+                count: number;
+                note?: string;
+            }[];
+            excluded: string[];
         };
     };
     responses: never;
@@ -17431,6 +17576,230 @@ export interface operations {
             };
         };
     };
+    listProfileVaccines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The vaccinations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileVaccineList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, card or vaccine, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createProfileVaccine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProfileVaccineRequest"];
+            };
+        };
+        responses: {
+            /** @description The vaccination. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileVaccine"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, card or vaccine, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteProfileVaccine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                vaccineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, card or vaccine, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editProfileVaccine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                vaccineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditProfileVaccineRequest"];
+            };
+        };
+        responses: {
+            /** @description The vaccination after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileVaccine"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, card or vaccine, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     deleteProfileSection: {
         parameters: {
             query?: never;
@@ -18715,6 +19084,130 @@ export interface operations {
                 };
             };
             /** @description No such group or contact, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description What the export would hold. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPreview"];
+                };
+            };
+            /** @description Nothing chosen, an unknown thing, or a bad date. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    makeExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description The export, as a zip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            /** @description Nothing chosen, an unknown thing, or a bad date. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
             404: {
                 headers: {
                     [name: string]: unknown;
