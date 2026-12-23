@@ -45,7 +45,7 @@ const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1280, height: 900 }]]) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
-  const state = { canView: true, snapshots: 0, saved: null };
+  const state = { canView: true, snapshots: 0, saved: null, settings: { camera: 'cam_1' } };
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const u = new URL(route.request().url());
@@ -56,7 +56,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
     if (u.pathname === '/v1/unread') return json({ counts: {} });
     if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
-    if (u.pathname === '/v1/groups/g1/home' && m === 'GET') return json({ version: 1, columns: 4, pageRows: 6, items: [{ id: 'cam-1', tile: 'camera', w: 2, h: 2, col: 0, row: 0, settings: { camera: 'cam_1' } }], managed: false });
+    if (u.pathname === '/v1/groups/g1/home' && m === 'GET') return json({ version: 1, columns: 4, pageRows: 6, items: [{ id: 'cam-1', tile: 'camera', w: 2, h: 2, col: 0, row: 0, settings: state.settings }], managed: false });
     if (u.pathname === '/v1/groups/g1/home' && m === 'PUT') { state.saved = route.request().postDataJSON(); return json({ version: 2, columns: 4, pageRows: 6, items: state.saved.items, managed: false }); }
     if (u.pathname === '/v1/groups/g1/cameras') return json({ cameras: [{ id: 'cam_1', name: 'Front door', created: '2026-12-20T10:00:00Z', canView: state.canView, status: 'ok' }, { id: 'cam_2', name: 'Garage', created: '2026-12-20T10:00:00Z', canView: false, status: 'ok' }] });
     if (u.pathname === '/v1/groups/g1/cameras/cam_1/snapshot') {
@@ -82,7 +82,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   // Settings list only cameras this person may view.
   await page.getByRole('button', { name: 'Arrange' }).click();
   await page.getByRole('button', { name: /Settings/ }).first().click();
-  const pick = page.locator('dialog select');
+  const pick = page.getByLabel(/^Camera /);
   await pick.waitFor();
   const options = await pick.locator('option').allTextContents();
   check(options.includes('Front door') && !options.includes('Garage'), `${label}: settings did not list exactly the cameras the person may view: ${options}`);
@@ -98,10 +98,47 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   if (shots) await page.screenshot({ path: path.join(shots, `${label}-tile-denied.png`) });
   await ctx.close();
 }
+// Refreshing on its own: only when the tile's settings choose it, at the interval chosen, and
+// it stops while the page is out of view.
+{
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const state = { snapshots: 0 };
+  await page.clock.install();
+  await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
+  await page.route('**/v1/**', (route) => {
+    const u = new URL(route.request().url());
+    const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+    if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
+    if (u.pathname === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: false, archived: false, suspended: false, deletionState: '' }] });
+    if (u.pathname === '/v1/unread') return json({ counts: {} });
+    if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
+    if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
+    if (u.pathname === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, items: [{ id: 'cam-1', tile: 'camera', w: 2, h: 2, col: 0, row: 0, settings: { camera: 'cam_1', refresh: '30' } }], managed: false });
+    if (u.pathname === '/v1/groups/g1/cameras') return json({ cameras: [{ id: 'cam_1', name: 'Front door', created: '2026-12-20T10:00:00Z', canView: true, status: 'ok' }] });
+    if (u.pathname === '/v1/groups/g1/cameras/cam_1/snapshot') { state.snapshots++; return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'cache-control': 'no-store' }, body: picture }); }
+    return json({ tasks: [], events: [], occurrences: [], items: [], members: [], calendars: [] });
+  });
+  await page.goto(base);
+  await page.getByRole('img', { name: 'Picture from Front door' }).waitFor();
+  check(state.snapshots === 1, `refresh: expected one picture on arrival, got ${state.snapshots}`);
+  await page.clock.runFor(31000);
+  await page.waitForTimeout(300);
+  check(state.snapshots === 2, `refresh: expected a second picture after 30 seconds, got ${state.snapshots}`);
+  await page.clock.runFor(10000);
+  await page.waitForTimeout(200);
+  check(state.snapshots === 2, `refresh: a picture came sooner than the interval: ${state.snapshots}`);
+  // Out of view: nothing more is asked for.
+  await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
+  await page.clock.runFor(95000);
+  await page.waitForTimeout(300);
+  check(state.snapshots === 2, `refresh: pictures were asked for while the page was hidden: ${state.snapshots}`);
+  await ctx.close();
+}
 await browser.close();
 server.close();
 if (failures.length) {
   console.error(failures.join('\n'));
   process.exit(1);
 }
-console.log('Camera tile checks passed: nothing before a tap, snapshot words, settings list, lost grant hides it, phone and desktop width');
+console.log('Camera tile checks passed: nothing before a tap, snapshot words, settings list, lost grant hides it, refresh only when chosen and not while hidden, phone and desktop width');

@@ -474,14 +474,32 @@ func (s *Service) read(ctx context.Context, address, user, pass string) (Snapsho
 		return Snapshot{}, ErrUnreachable
 	}
 	h := http.Header{"Accept": {"image/jpeg, image/png, image/*;q=0.5"}, "User-Agent": {"FamLogic camera"}}
-	if user != "" {
-		h.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(user+":"+pass)))
+	f := s.fetcher()
+	// The login is sent only in answer to what the camera asks for: its own Digest challenge, or
+	// Basic when it asks for that or does not say.
+	res, err := f.Do(ctx, address, h)
+	if err == nil && res.StatusCode == http.StatusUnauthorized && user != "" {
+		ch := res.Header.Get("WWW-Authenticate")
+		res.Body.Close()
+		if c, ok := parseChallenge(ch); ok {
+			auth, ok := c.authorize(user, pass, address)
+			if !ok {
+				return Snapshot{}, ErrUnreachable
+			}
+			h.Set("Authorization", auth)
+		} else {
+			h.Set("Authorization", "Basic "+base64.StdEncoding.EncodeToString([]byte(user+":"+pass)))
+		}
+		res, err = f.Do(ctx, address, h)
 	}
-	res, err := s.fetcher().Open(ctx, address, h)
 	if err != nil {
 		if errors.Is(err, safefetch.ErrRefused) {
 			return Snapshot{}, ErrHostNotListed
 		}
+		return Snapshot{}, ErrUnreachable
+	}
+	if res.StatusCode != http.StatusOK {
+		res.Body.Close()
 		return Snapshot{}, ErrUnreachable
 	}
 	defer res.Body.Close()

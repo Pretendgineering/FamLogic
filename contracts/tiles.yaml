@@ -269,12 +269,21 @@ tiles:
     minimum: 2x2
     essential:
       2x2: The camera's name and a button to show a picture
-      4x2: The picture when asked for, with the time it was taken
+      4x2: The picture when asked for or on the refresh you chose, with the time it was taken
     empty: Choose a camera in the tile's settings
     denied: You cannot see this camera
     easy: false
     settings:
       - { key: camera, label: Camera, type: string, default: "" }
+      - key: refresh
+        label: Refresh the picture
+        type: choice
+        default: "off"
+        options:
+          - { value: "off", label: Only when I tap }
+          - { value: "30", label: Every 30 seconds }
+          - { value: "60", label: Every minute }
+          - { value: "300", label: Every 5 minutes }
   - id: board
     label: Bulletin Board
     module: board
