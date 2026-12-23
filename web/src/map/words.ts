@@ -23,7 +23,7 @@ export function stateLine(p: Pick<LocationPerson, 'state' | 'at'>, now: Date = n
 /** A position in words, until a map shows it: the nearest saved place or the rounded point. */
 export function whereLine(p: LocationPerson, places: Place[]): string {
   const pos = p.position;
-  if (!pos) return '';
+  if (!pos) return p.status ?? '';
   const near = places.find((pl) => within(pl, pos.lat, pos.lng));
   if (near) return `At ${near.name}`;
   return `Near ${pos.lat.toFixed(3)}, ${pos.lng.toFixed(3)}, ${precisionWords[pos.precision] ?? pos.precision}`;
@@ -54,4 +54,11 @@ export function placeLine(pl: Place): string {
 export function parseCoord(v: string, max: number): number | undefined {
   const n = Number(v.trim().replace(',', '.'));
   return v.trim() !== '' && Number.isFinite(n) && Math.abs(n) <= max ? n : undefined;
+}
+
+/** Battery as a reader sees it: only when its owner chose to share it. */
+export function batteryLine(p: Pick<LocationPerson, 'battery'>): string {
+  const b = p.battery;
+  if (!b) return '';
+  return `Battery ${b.percent}%${b.charging ? ', charging' : ''}`;
 }

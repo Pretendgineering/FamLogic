@@ -33,3 +33,21 @@ export function summary(list: CalendarInvite[], occurrence: string | null = null
   if (n.awaiting) parts.push(`${n.awaiting} awaiting`);
   return parts.join(', ');
 }
+
+/** An RFC 3339 instant as the value of a datetime-local input, in the viewer's own time. */
+export function toLocalInput(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** A datetime-local value as an RFC 3339 instant, or null when empty. */
+export const fromLocalInput = (v: string): string | null => (v ? new Date(v).toISOString() : null);
+
+/** "Answer by Mon 28 Dec, 9:00 AM", or empty without a deadline. */
+export function answerByText(iso: string | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return `Answer by ${d.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+}

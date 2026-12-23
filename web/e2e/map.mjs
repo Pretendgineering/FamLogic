@@ -27,12 +27,13 @@ const calls = [];
 let settings = { enabled: false, audience: 'selected', viewers: [], precision: 'approximate', mode: 'indefinite', until: '', history: false, pausedUntil: '', sharing: false };
 let places = [{ id: 'p1', ownerId: 'm1', shared: true, name: 'School', icon: '', color: 'blue', shape: 'circle', centre: { lat: 51.5, lng: -0.12 }, radiusM: 300, corners: [], address: '', canEdit: true, updatedAt: '' }];
 const people = [
-  { membershipId: 'm2', state: 'live', at: new Date().toISOString(), position: { lat: 51.5005, lng: -0.1201, accuracyM: 1000, precision: 'approximate' } },
+  { membershipId: 'm2', state: 'live', at: new Date().toISOString(), position: { lat: 51.5005, lng: -0.1201, accuracyM: 1000, precision: 'approximate' }, battery: { percent: 42, charging: true } },
   { membershipId: 'm3', state: 'stale', at: new Date(Date.now() - 4 * 3600e3).toISOString(), position: { lat: 51.6, lng: -0.3, accuracyM: 1000, precision: 'approximate' } },
   { membershipId: 'm4', state: 'paused', at: '' },
 ];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 const journeys = [];
+const zones = [];
 await page.route('https://tiles.example.test/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -68,6 +69,15 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/location/viewers') return json({ viewers: settings.sharing ? settings.viewers.map((v) => ({ membershipId: v, precision: settings.precision })) : [] });
   if (u.pathname === '/v1/groups/g1/map-services') return json({ tiles: true, tileUrl: 'https://tiles.example.test/{z}/{x}/{y}.png', attribution: 'Test map data', search: true });
   if (u.pathname === '/v1/groups/g1/map-search') { calls.push('SEARCH ' + u.searchParams.get('q')); return json({ results: [{ name: 'Cedar Lake Park, Lakeside', lat: 12.5, lng: 22.25 }] }); }
+  if (u.pathname === '/v1/groups/g1/privacy-zones' && req.method() === 'GET') return json({ zones });
+  if (u.pathname === '/v1/groups/g1/privacy-zones' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`ZONE ${b.name} ${b.mode} ${b.radiusM} ${b.status}`);
+    zones.push({ id: 'z1', ...b });
+    return json(zones.at(-1), 201);
+  }
+  if (u.pathname === '/v1/groups/g1/privacy-zones/preview') { calls.push('PREVIEW'); return json({ text: 'Only the words: At school' }); }
+  if (u.pathname === '/v1/groups/g1/privacy-zones/z1' && req.method() === 'DELETE') { zones.length = 0; calls.push('ZONE REMOVED'); return route.fulfill({ status: 204 }); }
   const jm = u.pathname.match(/^\/v1\/groups\/g1\/journeys(?:\/(incoming|saved|[^/]+))?(?:\/([^/]+))?$/);
   if (jm) {
     const [, a, b] = jm;
@@ -136,6 +146,24 @@ check(calls.includes('ARRIVE'), 'arrival was sent');
 check(await page.locator('figure[aria-label="Map picture"]').count() === 1, 'a map picture is shown when map pictures are on');
 check((await page.locator('figure[aria-label="Map picture"] figcaption').innerText()) === 'Test map data', 'the attribution is shown');
 check((await page.locator('figure[aria-label="Map picture"] img').first().getAttribute('src')).startsWith('https://tiles.example.test/'), 'tiles come from the configured address');
+check(t.includes('Battery 42%, charging'), 'a shared battery is shown beside the person');
+check(!t.split('Sam')[1].split('Pat')[0].includes('Battery'), 'nobody else shows a battery');
+const zonesCard = page.locator('section[aria-label="Private zones"]');
+check((await zonesCard.innerText()).includes('private zones yet'), 'private zones start empty');
+await zonesCard.getByLabel('Name').fill('School gate');
+await zonesCard.getByLabel('Latitude').fill('10');
+await zonesCard.getByLabel('Longitude').fill('20');
+await zonesCard.getByLabel('Inside it, people see').selectOption('status');
+await zonesCard.getByLabel('The words').fill('At school');
+await zonesCard.getByRole('button', { name: 'What would people see here' }).click();
+await page.waitForSelector('text=Only the words: At school');
+await zonesCard.getByRole('button', { name: 'Add private zone' }).click();
+await page.waitForSelector('text=Private zone added.');
+check(calls.includes('ZONE School gate status 150 At school'), 'the zone was saved: ' + calls.join('|'));
+check((await zonesCard.innerText()).includes('Words only: At school'), 'the zone is listed in words');
+await zonesCard.getByRole('button', { name: 'Remove School gate' }).click();
+await page.waitForSelector('text=Private zone removed.');
+check(calls.includes('ZONE REMOVED'), 'the zone was removed');
 await ctx.close();
 await browser.close();
 server.close();

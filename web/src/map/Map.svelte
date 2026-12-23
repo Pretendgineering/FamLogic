@@ -11,7 +11,8 @@
   import Journeys from './Journeys.svelte';
   import MapPicture from './MapPicture.svelte';
   import type { Pt } from './tiles';
-  import { parseCoord, placeLine, precisionWords, stateLine, whereLine } from './words';
+  import PrivacyZones from './PrivacyZones.svelte';
+  import { batteryLine, parseCoord, placeLine, precisionWords, stateLine, whereLine } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -186,7 +187,7 @@
     {:else}
       <ul class="plain">
         {#each people as p (p.membershipId)}
-          <li><strong>{name(p.membershipId)}</strong> <span class="quiet">{stateLine(p)}{whereLine(p, places) ? `. ${whereLine(p, places)}` : ''}</span></li>
+          <li><strong>{name(p.membershipId)}</strong> <span class="quiet">{stateLine(p)}{whereLine(p, places) ? `. ${whereLine(p, places)}` : ''}{batteryLine(p) ? `. ${batteryLine(p)}` : ''}</span></li>
         {/each}
       </ul>
     {/if}
@@ -210,6 +211,7 @@
             {/each}
           {/if}
         </fieldset>
+        <label class="check"><input type="checkbox" checked={draft.battery ?? false} onchange={(e) => (draft!.battery = e.currentTarget.checked)} /> Also share my battery level and whether it is charging, with the same people</label>
         <label class="f">How closely
           <select bind:value={draft.precision}>
             <option value="exact">Exactly</option>
@@ -261,6 +263,8 @@
     <div class="acts"><Button variant="secondary" onclick={() => (adding = true)}>Add a place</Button></div>
   </section>
 </Card>
+
+<PrivacyZones {api} {group} />
 
 <Journeys {api} {group} {members} {places} {refresh} />
 

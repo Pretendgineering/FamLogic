@@ -104,6 +104,8 @@ export type Place = components['schemas']['Place'];
 export type MapServices = components['schemas']['MapServices'];
 export type MapSearchResult = components['schemas']['MapSearchResult'];
 export type Journey = components['schemas']['Journey'];
+export type PrivacyZone = components['schemas']['PrivacyZone'];
+export type PrivacyZoneInput = components['schemas']['PrivacyZoneInput'];
 export type IncomingJourney = components['schemas']['IncomingJourney'];
 export type SavedJourney = components['schemas']['SavedJourney'];
 export type StartJourneyRequest = components['schemas']['StartJourneyRequest'];
@@ -285,6 +287,9 @@ export class Api {
   eventRides = (groupId: string, eventId: string) => this.call<CalendarRides>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`);
   changeRide = (groupId: string, eventId: string, body: { leg: 'dropoff' | 'pickup'; action: 'offer' | 'ask' | 'swap' | 'accept' | 'decline' | 'step_down'; occurrence?: string; member?: string }) =>
     this.call<CalendarRide>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`, body);
+  eventRsvpBy = (groupId: string, eventId: string) => this.call<{ dueAt?: string }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`);
+  setEventRsvpBy = (groupId: string, eventId: string, dueAt: string | null) =>
+    this.call<{ dueAt?: string }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`, dueAt ? { dueAt } : {});
   eventInvites = (groupId: string, eventId: string) => this.call<{ invites: CalendarInvite[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`);
   setEventInvites = (groupId: string, eventId: string, invites: { member: string; required: boolean }[]) =>
     this.call<{ invites: CalendarInvite[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`, { invites });
@@ -640,6 +645,11 @@ export class Api {
   saveLocationSettings = (groupId: string, body: LocationSettings) => this.call<LocationSettings>('PUT', `${this.locationPath(groupId)}/settings`, body);
   pauseLocation = (groupId: string, minutes: number) => this.call<LocationSettings>(minutes > 0 ? 'POST' : 'DELETE', `${this.locationPath(groupId)}/pause`, minutes > 0 ? { minutes } : undefined);
   reportLocation = (groupId: string, lat: number, lng: number, accuracyM: number) => this.call<{ kept: boolean }>('POST', `${this.locationPath(groupId)}/report`, { lat, lng, accuracyM });
+  private zonePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/privacy-zones`;
+  privacyZones = (groupId: string) => this.call<{ zones: PrivacyZone[] }>('GET', this.zonePath(groupId));
+  addPrivacyZone = (groupId: string, body: PrivacyZoneInput) => this.call<PrivacyZone>('POST', this.zonePath(groupId), body);
+  removePrivacyZone = (groupId: string, id: string) => this.call<void>('DELETE', `${this.zonePath(groupId)}/${encodeURIComponent(id)}`);
+  previewPrivacyZones = (groupId: string, lat: number, lng: number, precision: string) => this.call<{ text: string }>('GET', `${this.zonePath(groupId)}/preview?lat=${lat}&lng=${lng}&precision=${encodeURIComponent(precision)}`);
   locationPeople = (groupId: string) => this.call<{ people: LocationPerson[] }>('GET', `${this.locationPath(groupId)}/people`);
   locationViewers = (groupId: string) => this.call<{ viewers: LocationViewer[] }>('GET', `${this.locationPath(groupId)}/viewers`);
   whatCanIMake = (groupId: string, servings = 0) => this.call<{ recipes: MealCookable[] }>('GET', `${this.mealPath(groupId)}/what-can-i-make${servings > 0 ? `?servings=${servings}` : ''}`);

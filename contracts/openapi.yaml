@@ -9440,6 +9440,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/rsvp-by:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCalendarEventRsvpBy
+      summary: When an answer to the invitation is wanted by
+      description: Anyone who can read the event may ask. An answer after the deadline is still taken.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The deadline, if there is one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRsvpBy'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setCalendarEventRsvpBy
+      summary: Set or clear the RSVP deadline
+      description: |
+        Needs the right to edit the event. The deadline must be in the future and
+        before the event starts. Anyone invited who has not answered is reminded
+        once when it is within a day. Omit `dueAt` to clear it.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarRsvpBy'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRsvpBy'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/invitations:
     parameters:
       - name: groupId
@@ -20216,6 +20301,186 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/privacy-zones:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPrivacyZones
+      summary: My private zones
+      description: Only my own. Nobody else can list them, and no reader is told one exists.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyZoneList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createPrivacyZone
+      summary: Add a private zone
+      description: "Inside it my location is hidden, shown as words only, or coarser than I normally share. Overlapping zones take the most restrictive. A temporary zone ends by itself."
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PrivacyZoneInput'
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyZone'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/privacy-zones/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: previewPrivacyZones
+      summary: What people would see from here
+      description: In plain words, what a reader sees if I were at this point at a given sharing level.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          schema: {type: number, format: double}
+        - name: lng
+          in: query
+          required: true
+          schema: {type: number, format: double}
+        - name: precision
+          in: query
+          required: false
+          schema: {type: string, enum: [exact, approximate, city]}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PrivacyZonePreview'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/privacy-zones/{zoneId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: zoneId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removePrivacyZone
+      summary: Remove a private zone
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -23822,6 +24087,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarHint'
+    CalendarRsvpBy:
+      type: object
+      properties:
+        dueAt: {type: string, format: date-time}
     CalendarInvitation:
       type: object
       required: [eventId, title, start, zone, allDay, required, response]
@@ -23841,6 +24110,7 @@ components:
         response:
           type: string
           enum: [awaiting, attending, not_attending, maybe]
+        rsvpBy: {type: string, format: date-time, description: "When an answer is wanted by, if the organiser set a deadline."}
     CalendarInvitationList:
       type: object
       required: [invitations]
@@ -26266,6 +26536,7 @@ components:
         historyViewers: {type: array, items: {type: string}, description: "Membership ids who may replay my past movements. A separate grant from seeing me now."}
         pausedUntil: {type: string}
         sharing: {type: boolean, description: "True while a position is actually being kept and shown."}
+        battery: {type: boolean, description: "Also share my battery level and charging state with the people who see my location. Off until I choose it."}
     LocationPause:
       type: object
       required: [minutes]
@@ -26278,6 +26549,8 @@ components:
         lat: {type: number, format: double}
         lng: {type: number, format: double}
         accuracyM: {type: number, format: double}
+        batteryPercent: {type: integer, minimum: 0, maximum: 100}
+        charging: {type: boolean}
     LocationReportResult:
       type: object
       required: [kept]
@@ -26299,6 +26572,14 @@ components:
         state: {type: string, enum: [live, recent, stale, paused, unavailable]}
         at: {type: string}
         position: {$ref: '#/components/schemas/LocationShown'}
+        status: {type: string, description: "Words only, when the person is inside a zone they chose to show as words."}
+        battery: {$ref: '#/components/schemas/LocationBattery'}
+    LocationBattery:
+      type: object
+      required: [percent, charging]
+      properties:
+        percent: {type: integer}
+        charging: {type: boolean}
     LocationPeople:
       type: object
       required: [people]
@@ -26498,3 +26779,36 @@ components:
       required: [results]
       properties:
         results: {type: array, items: {$ref: '#/components/schemas/MapSearchResult'}}
+    PrivacyZone:
+      type: object
+      required: [id, name, lat, lng, radiusM, mode, status, until]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        radiusM: {type: integer}
+        mode: {type: string, enum: [hidden, status, city, approximate]}
+        status: {type: string}
+        until: {type: string}
+    PrivacyZoneInput:
+      type: object
+      required: [name, lat, lng, radiusM, mode]
+      properties:
+        name: {type: string}
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        radiusM: {type: integer}
+        mode: {type: string, enum: [hidden, status, city, approximate]}
+        status: {type: string}
+        until: {type: string, description: "RFC 3339 end time for a temporary zone."}
+    PrivacyZoneList:
+      type: object
+      required: [zones]
+      properties:
+        zones: {type: array, items: {$ref: '#/components/schemas/PrivacyZone'}}
+    PrivacyZonePreview:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string}
