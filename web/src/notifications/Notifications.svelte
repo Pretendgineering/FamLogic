@@ -157,6 +157,7 @@
             <input type="time" value={val('notice.quiet.end') as string} disabled={busy || locked('notice.quiet.end')} onchange={(e) => e.currentTarget.value && void put('notice.quiet.end', e.currentTarget.value)} />
           </label>
         </div>
+        <p class="hint">Quiet hours run on {val('notice.timezone')} time{#if device && val('notice.timezone') !== device}; this device is on {device}{/if}.</p>
         <label class="f">Time zone
           <select value={val('notice.timezone') as string} disabled={busy || locked('notice.timezone')} onchange={(e) => void put('notice.timezone', e.currentTarget.value)}>
             {#each zones as z (z)}<option value={z}>{z}</option>{/each}
