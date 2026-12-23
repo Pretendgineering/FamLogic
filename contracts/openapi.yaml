@@ -9214,6 +9214,135 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/rides:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendarEventRides
+      summary: Who is driving, and the record of offers and handovers
+      description: |
+        Anyone who can read the event sees its drivers. A driver assignment is a
+        responsibility, never a location grant: seeing a driver gives no access
+        to where they are. An empty occurrence means every date.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The rides and their record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRides'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, event or ride, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: changeCalendarEventRide
+      summary: Offer, ask, swap, answer or step down from a drive
+      description: |
+        `offer` is for the organiser or an invitee, on a ride with no driver and
+        no request waiting. `ask` needs the right to edit the event and names
+        someone who is the organiser or invited. `swap` is for the person
+        driving, naming someone to take it over. Whoever is asked answers with
+        `accept` or `decline`; nothing is reassigned until they accept. `step_down`
+        is for the person driving. Every change is recorded.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarRideRequest'
+      responses:
+        '200':
+          description: The ride after the change (empty driver and asked when it is open again).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRide'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, event or ride, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendar/rides/waiting:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendarRidesWaiting
+      summary: Rides where I have been asked and have not answered
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The rides.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRideList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, event or ride, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/invitations:
     parameters:
       - name: groupId
@@ -22543,6 +22672,55 @@ components:
         occurrence:
           type: string
           description: The wall-clock start of one date of a repeating event; omit to answer for the whole event.
+    CalendarRide:
+      type: object
+      required: [eventId, occurrence, leg, driver, asked, askedBy]
+      properties:
+        eventId: {type: string}
+        occurrence: {type: string, description: "The wall-clock start of one date; empty means every date."}
+        leg: {type: string, enum: [dropoff, pickup]}
+        driver: {type: string, description: "Membership id of the person who has said yes; empty while the ride is open."}
+        asked: {type: string, description: "Membership id of the person asked to take it and not yet answered; empty if none."}
+        askedBy: {type: string, description: "Membership id of whoever asked; empty if none."}
+    CalendarRideRequest:
+      type: object
+      required: [leg, action]
+      properties:
+        leg: {type: string, enum: [dropoff, pickup]}
+        action: {type: string, enum: [offer, ask, swap, accept, decline, step_down]}
+        occurrence: {type: string, description: "One date of a repeating event; omit for every date."}
+        member: {type: string, description: "Membership id, for ask and swap."}
+    CalendarRideList:
+      type: object
+      required: [rides]
+      properties:
+        rides:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarRide'
+    CalendarRideLogEntry:
+      type: object
+      required: [at, actor, occurrence, leg, kind, from, to]
+      properties:
+        at: {type: string, format: date-time}
+        actor: {type: string}
+        occurrence: {type: string}
+        leg: {type: string, enum: [dropoff, pickup]}
+        kind: {type: string, enum: [offer, ask, accept, decline, swap, step_down]}
+        from: {type: string}
+        to: {type: string}
+    CalendarRides:
+      type: object
+      required: [rides, log]
+      properties:
+        rides:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarRide'
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarRideLogEntry'
     CalendarInvitation:
       type: object
       required: [eventId, title, start, zone, allDay, required, response]
