@@ -342,7 +342,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
 	dayProfileSvc.Notify = outbox
 	dayProfileSvc.Register(jobEngine) // handover reminders; before the loop starts
-	profileSvc.Register(jobEngine) // size reminders; before the loop starts
+	profileSvc.Register(jobEngine)    // size reminders; before the loop starts
 	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
 		return fail(1, "profile size reminders: %s", err)
 	}
