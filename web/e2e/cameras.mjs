@@ -147,6 +147,15 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
       await page.goto(base + '#/groups/cameras');
       await page.getByRole('heading', { name: 'Front door' }).waitFor();
       check(await page.getByRole('img', { name: 'Picture from Front door' }).count() === 0, `${label}: a picture was kept after leaving`);
+      // Groups lists Cameras while the person may see one, and drops it when there is none to see.
+      await page.goto(base + '#/groups');
+      await page.getByRole('link', { name: /^Cameras/ }).waitFor();
+      state.removed = true;
+      await page.reload();
+      await page.getByRole('heading', { name: 'Groups' }).first().waitFor();
+      await page.waitForTimeout(600);
+      check(await page.getByRole('link', { name: /^Cameras/ }).count() === 0, `${label}: Cameras still listed for a member with nothing to see`);
+      state.removed = false;
     }
     await ctx.close();
   }

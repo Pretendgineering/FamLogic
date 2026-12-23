@@ -35,6 +35,11 @@ type ChatService interface {
 	Review(ctx context.Context, a records.Actor, id string) (chat.Review, error)
 	Resolve(ctx context.Context, a records.Actor, id string, remove bool) (chat.Report, error)
 	Moderators(ctx context.Context, a records.Actor) ([]chat.Person, error)
+	Schedule(ctx context.Context, a records.Actor, convID, text, sendAt string) (chat.Scheduled, error)
+	Scheduled(ctx context.Context, a records.Actor) ([]chat.Scheduled, error)
+	EditScheduled(ctx context.Context, a records.Actor, id, text, sendAt string) (chat.Scheduled, error)
+	CancelScheduled(ctx context.Context, a records.Actor, id string) error
+	SendHeld(ctx context.Context, a records.Actor, id string) (chat.Message, error)
 	PinMessage(ctx context.Context, a records.Actor, in chat.PinInput) (string, error)
 	Unpin(ctx context.Context, a records.Actor, pinID string) error
 	Pins(ctx context.Context, a records.Actor, convID string) ([]chat.Pin, error)
@@ -77,6 +82,14 @@ func apiChatMessage(m chat.Message) ChatMessage {
 		ats = append(ats, ChatAttachment{Id: at.ID, Name: at.Name, ContentType: at.ContentType, Size: at.Size})
 	}
 	return ChatMessage{Id: m.ID, SenderId: m.SenderID, Sender: m.Sender, Kind: m.Kind, Text: m.Text, SentAt: m.SentAt, Mine: m.Mine, Edited: &m.Edited, EditedAt: &m.EditedAt, Deleted: &m.Deleted, Reactions: &rs, Attachments: &ats}
+}
+
+func apiChatScheduled(x chat.Scheduled) ChatScheduled {
+	out := ChatScheduled{Id: x.ID, ConversationId: x.ConversationID, Text: x.Text, SendAt: x.SendAt, State: x.State}
+	if x.Reason != "" {
+		out.Reason = &x.Reason
+	}
+	return out
 }
 
 func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
@@ -355,6 +368,61 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/scheduled", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		ss, err := cs.Scheduled(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatScheduledList{Scheduled: make([]ChatScheduled, 0, len(ss))}
+		for _, x := range ss {
+			out.Scheduled = append(out.Scheduled, apiChatScheduled(x))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/scheduled", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatScheduleNew
+		if !decode(w, r, &in) {
+			return
+		}
+		conv := ""
+		if in.ConversationId != nil {
+			conv = *in.ConversationId
+		}
+		x, err := cs.Schedule(r.Context(), a, conv, in.Text, in.SendAt)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiChatScheduled(x))
+	})
+	route("PUT "+base+"/scheduled/{scheduledId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatScheduleNew
+		if !decode(w, r, &in) {
+			return
+		}
+		x, err := cs.EditScheduled(r.Context(), a, r.PathValue("scheduledId"), in.Text, in.SendAt)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiChatScheduled(x))
+	})
+	route("DELETE "+base+"/scheduled/{scheduledId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.CancelScheduled(r.Context(), a, r.PathValue("scheduledId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+base+"/scheduled/{scheduledId}/send", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		m, err := cs.SendHeld(r.Context(), a, r.PathValue("scheduledId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiChatMessage(m))
 	})
 	route("GET "+base+"/blocks", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		ps, err := cs.Blocked(r.Context(), a)

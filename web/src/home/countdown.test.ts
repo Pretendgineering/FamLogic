@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdownRows, countdownText, daysUntil } from './countdown';
+import { countdownRows, countdownText, daysUntil, tripRows, withTrips } from './countdown';
 
 const now = new Date(2026, 11, 22, 18, 0);
 const occ = (eventId: string, start: Date, end: Date, group = 'g') => ({ group, eventId, occurrenceKey: start.toISOString(), start: start.toISOString(), end: end.toISOString() }) as never;
@@ -31,5 +31,29 @@ describe('countdown', () => {
     );
     expect(rows.map((r) => r.eventId)).toEqual(['soccer', 'picnic']);
     expect(countdownRows([occ('a', new Date(2026, 11, 23, 9), new Date(2026, 11, 23, 10))], now, 0)).toEqual([]);
+  });
+});
+
+describe('trips in the countdown', () => {
+  const now = new Date(2027, 2, 1, 9, 0);
+  const trips = [
+    { id: 't1', name: 'Coast', start: '2027-03-08', end: '2027-03-10' },
+    { id: 't2', name: 'Done', start: '2027-02-01', end: '2027-02-03' },
+    { id: 't3', name: 'Away now', start: '2027-02-27', end: '2027-03-02' },
+    { id: 't4', name: 'Kept', start: '2027-04-01', end: '2027-04-02', archived: true },
+    { id: 't5', name: 'No dates' },
+  ];
+  it('lists only trips with dates that have not ended and are not archived', () => {
+    expect(tripRows(trips, 'Cedar', now).map((r) => r.title)).toEqual(['Coast', 'Away now']);
+  });
+  it('counts to the first day', () => {
+    const r = tripRows(trips, 'Cedar', now)[0];
+    expect(daysUntil(r.start, now)).toBe(7);
+  });
+  it('leaves out a trip already on the calendar with its name on its first day', () => {
+    const t = tripRows(trips, 'Cedar', now);
+    const ev = [{ ...t[0], eventId: 'e1', title: 'Coast', group: 'Cedar' }];
+    expect(withTrips(ev, t).map((r) => r.title)).toEqual(['Coast', 'Away now']);
+    expect(withTrips([], t).length).toBe(2);
   });
 });

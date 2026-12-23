@@ -141,6 +141,22 @@
               "label": "Sleeps"
             }
           ]
+        },
+        {
+          "key": "include",
+          "label": "Count down to",
+          "type": "choice",
+          "default": "events",
+          "options": [
+            {
+              "value": "events",
+              "label": "Calendar events"
+            },
+            {
+              "value": "events_trips",
+              "label": "Calendar events and trips"
+            }
+          ]
         }
       ]
     },
