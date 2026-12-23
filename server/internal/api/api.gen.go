@@ -6112,9 +6112,12 @@ type DayPreviewRequest struct {
 // DayProfile defines model for DayProfile.
 type DayProfile struct {
 	Color string `json:"color"`
-	Icon  string `json:"icon"`
-	Id    string `json:"id"`
-	Name  string `json:"name"`
+
+	// Handover A change into or out of this kind of day is a change of home, reminded the day before.
+	Handover *bool  `json:"handover,omitempty"`
+	Icon     string `json:"icon"`
+	Id       string `json:"id"`
+	Name     string `json:"name"`
 }
 
 // DayProfileDays defines model for DayProfileDays.
@@ -6139,9 +6142,12 @@ type DayProfileList struct {
 // DayProfileRequest defines model for DayProfileRequest.
 type DayProfileRequest struct {
 	// Color Like #3366aa.
-	Color string  `json:"color"`
-	Icon  *string `json:"icon,omitempty"`
-	Name  string  `json:"name"`
+	Color string `json:"color"`
+
+	// Handover Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was.
+	Handover *bool   `json:"handover,omitempty"`
+	Icon     *string `json:"icon,omitempty"`
+	Name     string  `json:"name"`
 }
 
 // DayResolution defines model for DayResolution.
