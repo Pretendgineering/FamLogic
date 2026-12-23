@@ -30,6 +30,7 @@ const convs = () => [
   { id: 'c2', kind: 'direct', title: '', participants: [{ membershipId: 'm2', name: 'Casey' }, { membershipId: 'm3', name: 'Sam' }], mine: false, viaSupervision: true, supervised: true, supervisedBy: ['Robin'], createdAt: '', lastAt: '' },
 ];
 let blockedNow = false;
+let pinNow = false;
 let log = [{ id: 'x1', senderId: 'm2', sender: 'Casey', kind: 'message', text: 'Pizza tonight?', sentAt: '2026-12-23T10:00:00.000Z', mine: false }];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
@@ -57,6 +58,9 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/reports') return json({ reports: [{ id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: new Date().toISOString(), state: 'open', resolvedBy: '', resolvedAt: '' }] });
   if (u.pathname === '/v1/groups/g1/chat/reports/r1') return json({ report: { id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: '', state: 'open', resolvedBy: '', resolvedAt: '' }, sender: 'Casey', sentAt: new Date().toISOString(), text: 'the reported words', deleted: false, held: true, versions: [{ text: 'older words', replacedAt: new Date().toISOString() }], reads: [{ reviewer: 'Robin', at: new Date().toISOString() }] });
   if (u.pathname === '/v1/groups/g1/chat/reports/r1/resolve') { const b = req.postDataJSON(); calls.push(`RESOLVE ${b.remove}`); return json({ id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: '', state: b.remove ? 'removed' : 'dismissed', resolvedBy: 'Robin', resolvedAt: '' }); }
+  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/pins') return json({ pins: pinNow ? [{ id: 'pin1', message: log[0], shared: true, pinnedBy: 'Robin', createdAt: new Date().toISOString() }] : [] });
+  if (u.pathname === '/v1/groups/g1/chat/pins') { const b = req.postDataJSON(); pinNow = true; calls.push(`PIN ${b.messageId} ${b.shared}${b.expiresAt ? ' expires' : ''}`); return json({ id: 'pin1' }, 201); }
+  if (u.pathname === '/v1/groups/g1/chat/pins/pin1') { pinNow = false; calls.push('UNPIN'); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/blocks') return json({ blocked: blockedNow ? [{ membershipId: 'm2', name: 'Casey' }] : [] });
   if (u.pathname === '/v1/groups/g1/chat/blocks/m2') { const b = req.postDataJSON(); blockedNow = b.blocked; calls.push(`BLOCK ${b.blocked}`); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/moderators') return json({ moderators: [{ membershipId: 'm1', name: 'Robin' }] });
@@ -99,6 +103,16 @@ await page.getByRole('textbox', { name: 'Why are you reporting it' }).fill('Not 
 await page.getByRole('button', { name: 'Send report' }).click();
 await page.waitForSelector('text=Reported. Only the people chosen to review reports will see it.');
 check(calls.includes('REPORT Not kind'), 'a report was sent');
+const pizza = page.getByRole('listitem').filter({ hasText: 'Pizza tonight?' });
+await pizza.getByRole('button', { name: 'Pin', exact: true }).click();
+await page.getByRole('spinbutton').fill('3');
+await page.getByRole('button', { name: 'Pin for everyone' }).click();
+await page.waitForSelector('section[aria-label="Pinned messages"]');
+check(calls.includes('PIN x1 true expires'), 'a pin for everyone with an end was sent: ' + calls.join('|'));
+check((await text()).includes('For everyone'), 'the pinned list says who sees it');
+await page.getByRole('button', { name: 'Unpin' }).click();
+await page.waitForFunction(() => !document.querySelector('section[aria-label="Pinned messages"]'));
+check(calls.includes('UNPIN'), 'unpinning was sent');
 await page.getByRole('button', { name: 'Block Casey' }).click();
 await page.waitForSelector('text=People you blocked');
 check(calls.includes('BLOCK true') && (await text()).includes('they are not told'), 'blocking is sent and says the person is not told');

@@ -5607,6 +5607,36 @@ type ChatPerson struct {
 	Name         string `json:"name"`
 }
 
+// ChatPin defines model for ChatPin.
+type ChatPin struct {
+	CreatedAt string      `json:"createdAt"`
+	ExpiresAt *string     `json:"expiresAt,omitempty"`
+	Id        string      `json:"id"`
+	Message   ChatMessage `json:"message"`
+	PinnedBy  string      `json:"pinnedBy"`
+	Shared    bool        `json:"shared"`
+}
+
+// ChatPinCreated defines model for ChatPinCreated.
+type ChatPinCreated struct {
+	Id string `json:"id"`
+}
+
+// ChatPinList defines model for ChatPinList.
+type ChatPinList struct {
+	Pins []ChatPin `json:"pins"`
+}
+
+// ChatPinNew defines model for ChatPinNew.
+type ChatPinNew struct {
+	// ExpiresAt Optional end time, RFC 3339, at most a year ahead.
+	ExpiresAt *string `json:"expiresAt,omitempty"`
+	MessageId string  `json:"messageId"`
+
+	// Shared true pins for everyone in the conversation, false only for me.
+	Shared bool `json:"shared"`
+}
+
 // ChatReact defines model for ChatReact.
 type ChatReact struct {
 	// Active true to add my reaction, false to take it back.
@@ -12237,6 +12267,9 @@ type ReportChatMessageJSONRequestBody = ChatReportRequest
 
 // SetChatModeratorJSONRequestBody defines body for SetChatModerator for application/json ContentType.
 type SetChatModeratorJSONRequestBody = ChatModeratorSet
+
+// PinChatMessageJSONRequestBody defines body for PinChatMessage for application/json ContentType.
+type PinChatMessageJSONRequestBody = ChatPinNew
 
 // ResolveChatReportJSONRequestBody defines body for ResolveChatReport for application/json ContentType.
 type ResolveChatReportJSONRequestBody = ChatResolve

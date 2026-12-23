@@ -134,6 +134,7 @@ export type ChatMessage = components['schemas']['ChatMessage'];
 export type ChatSupervision = components['schemas']['ChatSupervision'];
 export type SafeJourney = components['schemas']['SafeJourney'];
 export type ChatReport = components['schemas']['ChatReport'];
+export type ChatPin = components['schemas']['ChatPin'];
 export type ChatReview = components['schemas']['ChatReview'];
 export type SafetyFix = components['schemas']['SafetyFix'];
 export type SafetyPosition = components['schemas']['SafetyPosition'];
@@ -883,6 +884,9 @@ export class Api {
   reviewChat = (groupId: string, id: string) => this.call<ChatReview>('GET', `${this.chatPath(groupId)}/reports/${encodeURIComponent(id)}`);
   resolveChat = (groupId: string, id: string, remove: boolean) => this.call<ChatReport>('POST', `${this.chatPath(groupId)}/reports/${encodeURIComponent(id)}/resolve`, { remove });
   chatModerators = (groupId: string) => this.call<{ moderators: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/moderators`);
+  chatPins = (groupId: string, conversationId: string) => this.call<{ pins: ChatPin[] }>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/pins`);
+  pinChat = (groupId: string, messageId: string, shared: boolean, expiresAt?: string) => this.call<{ id: string }>('POST', `${this.chatPath(groupId)}/pins`, expiresAt ? { messageId, shared, expiresAt } : { messageId, shared });
+  unpinChat = (groupId: string, pinId: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/pins/${encodeURIComponent(pinId)}`);
   chatBlocks = (groupId: string) => this.call<{ blocked: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/blocks`);
   setChatBlock = (groupId: string, membershipId: string, blocked: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/blocks/${encodeURIComponent(membershipId)}`, { blocked });
   setChatModerator = (groupId: string, membershipId: string, reviewer: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/moderators/${encodeURIComponent(membershipId)}`, { reviewer });
