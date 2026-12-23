@@ -373,6 +373,22 @@ export class Api {
     this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/send`, body);
   deletePoll = (groupId: string, pollId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}`);
   previewQuickAdd = (groupId: string, text: string, zone: string) => this.call<components['schemas']['QuickAddPreview']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/quickadd/preview`, { text, zone });
+  search = (q: string, f: { modules?: string[]; kinds?: string[]; groups?: string[]; from?: string; to?: string } = {}) => {
+    const p = new URLSearchParams({ q });
+    for (const m of f.modules ?? []) p.append('module', m);
+    for (const k of f.kinds ?? []) p.append('kind', k);
+    for (const g of f.groups ?? []) p.append('group', g);
+    if (f.from) p.set('from', f.from);
+    if (f.to) p.set('to', f.to);
+    return this.call<components['schemas']['SearchResult']>('GET', `/v1/search?${p}`);
+  };
+  searchModules = () => this.call<components['schemas']['SearchModuleList']>('GET', '/v1/search/modules');
+  suggestSearch = (q: string) => this.call<components['schemas']['SearchSuggestions']>('GET', `/v1/search/suggest?q=${encodeURIComponent(q)}`);
+  recentSearches = () => this.call<components['schemas']['SavedSearchList']>('GET', '/v1/search/recent');
+  clearRecentSearches = () => this.call<void>('DELETE', '/v1/search/recent');
+  savedSearches = () => this.call<components['schemas']['SavedSearchList']>('GET', '/v1/search/saved');
+  saveSearch = (name: string, text: string, filters: components['schemas']['SearchFilters']) => this.call<components['schemas']['SavedSearch']>('POST', '/v1/search/saved', { name, text, filters });
+  forgetSearch = (id: string) => this.call<void>('DELETE', `/v1/search/saved/${encodeURIComponent(id)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
