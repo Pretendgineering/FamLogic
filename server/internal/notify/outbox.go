@@ -50,6 +50,9 @@ type Service struct {
 	Allow    Allow
 	Settings *settings.Service // when set, Notify applies each member's modes
 	Now      func() time.Time
+	// Away says whether a member is away on the date of a time. Nil means nobody is. Someone who is away
+	// is not alerted for anything but an urgent notice (an SOS); the rest is only counted.
+	Away func(ctx context.Context, group, member string, at time.Time) bool
 }
 
 func (s *Service) now() time.Time {

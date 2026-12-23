@@ -1,6 +1,7 @@
 package routines
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -252,4 +253,23 @@ func mustOne(t *testing.T, f *fx) Run {
 		t.Fatalf("runs %+v %v", runs, err)
 	}
 	return runs[0]
+}
+
+func TestAScheduledStartSkipsSomeoneWhoIsAwayButAHandStartStillWorks(t *testing.T) {
+	f, ctx := newFx(t)
+	f.c.Away = func(_ context.Context, _, member string, _ time.Time) bool { return member == f.caseyMem }
+	r := f.bedtime(t, nil)
+	f.tick(t, time.Date(2026, 12, 20, 19, 5, 0, 0, time.UTC))
+	runs, err := f.c.Runs(ctx, f.robin, true, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range runs {
+		if x.MemberID == f.caseyMem {
+			t.Fatalf("a routine did not start for the person who is away: %+v", x)
+		}
+	}
+	if _, err := f.c.Start(ctx, f.robin, r.ID, f.caseyMem, false); err != nil {
+		t.Fatalf("starting it by hand still works: %v", err)
+	}
 }
