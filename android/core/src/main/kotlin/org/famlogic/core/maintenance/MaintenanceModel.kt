@@ -138,6 +138,9 @@ interface MaintenanceBackend {
     suspend fun card(groupId: String, assetId: String): VehicleCard? = null
     suspend fun saveCard(groupId: String, assetId: String, baseRevision: Int, fields: List<VehicleCardField>): VehicleCard = error("no server")
     suspend fun homeFeatures(groupId: String, assetId: String): List<HomeFeature> = emptyList()
+    /** Assets taken off the list; their history, documents and schedules are kept and they can be brought back. */
+    suspend fun archived(groupId: String): List<MaintenanceAsset> = emptyList()
+    suspend fun setArchived(groupId: String, asset: MaintenanceAsset, archived: Boolean): Unit = error("no server")
     suspend fun setHomeFeature(groupId: String, assetId: String, featureId: String, ticked: Boolean, changeId: String): List<HomeFeature> = error("no server")
 }
 
@@ -158,6 +161,10 @@ class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest) { guarded { api.renewMaintenanceRenewal(groupId, assetId, renewalId, request) } }
     override suspend fun editAsset(groupId: String, asset: MaintenanceAsset, name: String, location: String, parent: String) = guarded {
         api.editMaintenanceAsset(groupId, asset.id, org.famlogic.core.api.models.EditMaintenanceAssetRequest(baseRevision = asset.revision, changeId = newChangeId(), name = name, location = location, parent = parent))
+    }
+    override suspend fun archived(groupId: String) = guarded { api.listMaintenanceAssets(groupId).assets.filter { it.archived } }
+    override suspend fun setArchived(groupId: String, asset: MaintenanceAsset, archived: Boolean) {
+        guarded { api.editMaintenanceAsset(groupId, asset.id, org.famlogic.core.api.models.EditMaintenanceAssetRequest(baseRevision = asset.revision, changeId = newChangeId(), archived = archived)) }
     }
     override suspend fun library(groupId: String, query: String) = guarded { api.listAllMaintenanceDocuments(groupId, query.ifBlank { null }).documents }
     override suspend fun documents(groupId: String, assetId: String, query: String) = guarded { api.listMaintenanceDocuments(groupId, assetId, query.ifBlank { null }).documents }
@@ -223,6 +230,9 @@ sealed interface MaintenanceForm {
 data class MaintenanceState(
     val loading: Boolean = true,
     val assets: List<MaintenanceAsset> = emptyList(),
+    /** Assets taken off the list, shown on request with a way to bring each back. */
+    val archived: List<MaintenanceAsset> = emptyList(),
+    val showArchived: Boolean = false,
     val detail: MaintenanceAssetDetail? = null,
     /** What a home may have, with what this one has ticked. Empty for other kinds of asset. */
     val features: List<HomeFeature> = emptyList(),
@@ -275,6 +285,7 @@ class MaintenanceModel(
         val g = groupId ?: return
         try {
             val list = b.assets(g)
+            val gone = runCatching { b.archived(g) }.getOrDefault(emptyList())
             val openId = _state.value.detail?.asset?.id
             val open = openId?.let { b.detail(g, it) }
             val rn = openId?.let { b.renewals(g, it) } ?: emptyList()
@@ -282,7 +293,7 @@ class MaintenanceModel(
             val (cd, isHeld) = open?.let { loadCard(b, g, it.asset) } ?: (null to false)
             val fl = open?.let { loadFuel(b, g, it.asset) }
             val bd = if (open?.asset?.kind == MaintenanceAsset.Kind.home) runCatching { b.binDays(g, openId!!) }.getOrDefault(emptyList()) else emptyList()
-            _state.update { it.copy(loading = false, assets = list, detail = open, fuel = fl, binDays = bd, renewals = rn, documents = dc, card = cd, cardHeld = isHeld, error = "") }
+            _state.update { it.copy(loading = false, assets = list, archived = gone, detail = open, fuel = fl, binDays = bd, renewals = rn, documents = dc, card = cd, cardHeld = isHeld, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loading = false) }
             problem(e, "Could not load maintenance.")
@@ -340,6 +351,22 @@ class MaintenanceModel(
                 val d = b.detail(g, id)
                 _state.update { it.copy(features = f, detail = d) }
             } catch (e: ShellProblem) { problem(e, "Could not change this.") }
+        }
+    }
+
+    fun toggleArchived() = _state.update { it.copy(showArchived = !it.showArchived) }
+
+    /** Archiving takes an asset off the list and stops nothing from being kept. */
+    fun setArchived(asset: MaintenanceAsset, archived: Boolean) {
+        val g = groupId ?: return
+        _state.update { it.copy(error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.setArchived(g, asset, archived)
+                if (archived) _state.update { it.copy(form = null, detail = null, card = null, fuel = null, binDays = emptyList(), cardHeld = false, features = emptyList(), renewals = emptyList(), documents = emptyList(), docQuery = "") }
+                load()
+            } catch (e: ShellProblem) { problem(e, "Could not change this asset.") }
         }
     }
 

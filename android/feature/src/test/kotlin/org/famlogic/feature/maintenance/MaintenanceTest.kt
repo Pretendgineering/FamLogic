@@ -94,6 +94,12 @@ class FakeMaintenance(var costsVisible: Boolean = true, var offline: Boolean = f
         return features.toList()
     }
     var assets = mutableListOf(car, boiler)
+    val gone = mutableListOf<MaintenanceAsset>()
+    override suspend fun archived(groupId: String): List<MaintenanceAsset> = gone.toList()
+    override suspend fun setArchived(groupId: String, asset: MaintenanceAsset, archived: Boolean) {
+        log += "archive ${asset.id} $archived"
+        if (archived) { assets.removeAll { it.id == asset.id }; gone += asset.copy(archived = true) } else { gone.removeAll { it.id == asset.id }; assets += asset.copy(archived = false) }
+    }
     override suspend fun assets(groupId: String): List<MaintenanceAsset> {
         if (offline) throw ShellProblem("Cannot reach the server.", offline = true)
         return assets.toList()
@@ -392,6 +398,22 @@ class MaintenanceTest {
         rule.onNodeWithContentDescription("Reading").performTextInput("41800")
         rule.onNodeWithText("Save").performClick()
         assertEquals(listOf("rule Air filter days=180 meter=null", "reading 41800.0 baseline=null"), b.log)
+    }
+
+    @Test fun anAssetCanBeArchivedAndBroughtBack() {
+        val b = FakeMaintenance()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MaintenanceCard(m) } }
+        rule.onNodeWithText("Boiler", substring = true).performClick()
+        rule.onNodeWithContentDescription("Change Boiler").performClick()
+        rule.onNodeWithContentDescription("Archive Boiler").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("archive a2 true"), b.log)
+        rule.onNodeWithText("Archived (1)").performClick()
+        rule.onNodeWithContentDescription("Bring back Boiler").performClick()
+        rule.waitForIdle()
+        assertEquals("archive a2 false", b.log.last())
+        rule.onNodeWithText("Archived (1)").assertDoesNotExist()
     }
 
     @Test fun aJobCanBelongToPartOfTheYearAndSaysSo() {
