@@ -135,6 +135,25 @@ func TestTripsAPI(t *testing.T) {
 	if rec := do(h, "PUT", g+"/"+tr.Id+"/booking-readers", jt.Token, map[string]any{"readers": []string{}}); rec.Code != 403 {
 		t.Fatalf("a non-maker picked readers: %d", rec.Code)
 	}
+	// Reusing a trip: the stops move to the new dates, no booking comes across, and someone who sees no trips cannot copy one.
+	var cp Trip
+	rec = do(h, "POST", g+"/"+tr.Id+"/copy", jt.Token, map[string]any{"name": "Lake again", "start": "2028-02-11", "end": "2028-02-13", "changeId": "c1"})
+	read(rec.Body.Bytes(), &cp)
+	if rec.Code != 201 || cp.Id == "" || cp.Id == tr.Id || cp.Audience.Kind != "selected" {
+		t.Fatalf("copy: %d %s", rec.Code, rec.Body.String())
+	}
+	var cs TripStopList
+	rec = do(h, "GET", g+"/"+cp.Id+"/stops", jt.Token, nil)
+	read(rec.Body.Bytes(), &cs)
+	if rec.Code != 200 || len(cs.Stops) != 1 || cs.Stops[0].Title != "Cabin" || cs.Stops[0].Day != "2028-02-12" {
+		t.Fatalf("copied itinerary: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/"+tr.Id+"/copy", ct.Token, map[string]any{"name": "No", "changeId": "c2"}); rec.Code != 404 {
+		t.Fatalf("a young child, who sees no trips, copied one: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/nope/copy", jt.Token, map[string]any{"name": "No", "changeId": "c3"}); rec.Code != 404 {
+		t.Fatalf("copy of a trip that is not there: %d", rec.Code)
+	}
 	if rec := do(h, "PATCH", g+"/"+tr.Id, rt1.Token, map[string]any{"baseRevision": tr.Revision, "changeId": "e1", "name": "Lake trip"}); rec.Code != 200 {
 		t.Fatalf("edit: %d %s", rec.Code, rec.Body.String())
 	}

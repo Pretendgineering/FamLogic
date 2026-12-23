@@ -520,3 +520,59 @@ func TestTravelDocumentReminders(t *testing.T) {
 		t.Fatalf("a changed date was not told again: %d %v", n, nt.sent)
 	}
 }
+
+// A trip reused as a template brings its itinerary, moved to the new dates, and nothing private.
+func TestCopyATripAsATemplate(t *testing.T) {
+	f, ctx := newFx(t)
+	src, err := f.t.Create(ctx, f.robin, TripInput{Name: "Coast 2026", Destination: "Secret Cove", Notes: "Bring the kite", Start: "2026-08-10", End: "2026-08-12",
+		Travelers: []string{f.moMem}, Guests: []string{"Aunt Wren"}, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, in := range []StopInput{
+		{Day: "2026-08-10", Kind: "lodging", Title: "Harbour Inn", Start: "15:00", ChangeID: cid()},
+		{Day: "2026-08-12", Kind: "activity", Title: "Lighthouse", Start: "10:00", End: "11:30", ChangeID: cid()},
+		{Kind: "note", Title: "Ask about the ferry", ChangeID: cid()},
+	} {
+		if _, err := f.t.AddStop(ctx, f.robin, src.ID, in); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.t.AddBooking(ctx, f.robin, src.ID, BookingInput{Kind: "lodging", Title: "Harbour Inn", Reference: "CONF-4471", Expires: "2027-01-01", ChangeID: cid()}); err != nil {
+		t.Fatal(err)
+	}
+	cp := cid()
+	nt, err := f.t.Copy(ctx, f.robin, src.ID, CopyInput{Name: "Coast 2027", Start: "2027-08-16", End: "2027-08-18", Travelers: []string{f.moMem}, ChangeID: cp})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if nt.ID == src.ID || nt.Destination != "Secret Cove" || nt.Notes != "Bring the kite" || len(nt.Guests) != 0 || nt.Archived {
+		t.Fatalf("copied trip: %+v", nt)
+	}
+	st, _ := f.t.Itinerary(ctx, f.robin, nt.ID)
+	if len(st) != 3 || st[0].Day != "2027-08-16" || st[0].Start != "15:00" || st[1].Day != "2027-08-18" || st[1].End != "11:30" || st[2].Day != "" {
+		t.Fatalf("itinerary: %+v", st)
+	}
+	if bs, _ := f.t.Bookings(ctx, f.robin, nt.ID); len(bs) != 0 {
+		t.Fatalf("a booking came across: %v", bs)
+	}
+	// The same call again makes no second trip and no second stop.
+	again, err := f.t.Copy(ctx, f.robin, src.ID, CopyInput{Name: "Coast 2027", Start: "2027-08-16", End: "2027-08-18", Travelers: []string{f.moMem}, ChangeID: cp})
+	if err != nil || again.ID != nt.ID {
+		t.Fatalf("repeat: %v %v", again.ID, err)
+	}
+	if st2, _ := f.t.Itinerary(ctx, f.robin, nt.ID); len(st2) != 3 {
+		t.Fatalf("a repeat added stops: %d", len(st2))
+	}
+	// Someone who cannot read the source cannot copy it; without new dates the stops come across unscheduled.
+	if _, err := f.t.Copy(ctx, f.jules, src.ID, CopyInput{Name: "Mine", ChangeID: cid()}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("copied a trip they cannot read: %v", err)
+	}
+	un, err := f.t.Copy(ctx, f.robin, src.ID, CopyInput{Name: "Someday", ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if us, _ := f.t.Itinerary(ctx, f.robin, un.ID); len(us) != 3 || us[0].Day != "" || us[0].Start != "" {
+		t.Fatalf("undated copy: %+v", us)
+	}
+}

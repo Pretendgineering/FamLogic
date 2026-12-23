@@ -118,7 +118,15 @@
   let fNotes = $state('');
   let fGuests = $state('');
   let fTravelers = $state<string[]>([]);
+  // Planning a new trip from an earlier one brings its place, notes and itinerary, never its bookings or people.
+  let copyFrom = $state<Trip | null>(null);
+  function startCopy(t: Trip) {
+    startTrip('new');
+    copyFrom = t;
+    fName = `${t.name} again`;
+  }
   function startTrip(t: Trip | 'new') {
+    copyFrom = null;
     editing = t;
     const x = t === 'new' ? null : t;
     fName = x?.name ?? '';
@@ -134,7 +142,14 @@
     editing = null;
     if (!e) return;
     const guests = fGuests.split(',').map((g) => g.trim()).filter(Boolean);
-    if (e === 'new') {
+    const from = copyFrom;
+    copyFrom = null;
+    if (e === 'new' && from) {
+      await act(async () => {
+        const t = await api.copyTrip(group.groupId, from.id, { name: fName.trim(), start: fStart, end: fEnd, travelers: fTravelers, guests, changeId: newChangeId() });
+        await show(t);
+      }, 'Could not plan this trip.');
+    } else if (e === 'new') {
       await act(async () => {
         const t = await api.createTrip(group.groupId, { name: fName.trim(), destination: fPlace, start: fStart, end: fEnd, notes: fNotes, travelers: fTravelers, guests, changeId: newChangeId() });
         await show(t);
@@ -388,6 +403,7 @@
         <Button variant="secondary" onclick={() => { open = null; }}>All trips</Button>
         <Button onclick={() => startStop(null)}>Add a stop</Button>
         <Button variant="secondary" onclick={() => startTrip(open!)}>Change trip details</Button>
+        {#if canPlan}<Button variant="secondary" onclick={() => startCopy(open!)}>Plan a trip like this</Button>{/if}
         {#if open.archived}
           <Button variant="secondary" onclick={() => void setArchived(false)}>Bring this trip back</Button>
         {:else}
@@ -543,14 +559,20 @@
 {/if}
 
 {#if editing}
-  <Dialog open={true} title={editing === 'new' ? 'Plan a trip' : 'Trip details'} onclose={() => (editing = null)}>
+  <Dialog open={true} title={copyFrom ? 'Plan a trip like this one' : editing === 'new' ? 'Plan a trip' : 'Trip details'} onclose={() => (editing = null)}>
     <Field label="Name" bind:value={fName} required />
-    <Field label="Where to" bind:value={fPlace} />
+    {#if copyFrom}
+      <p class="quiet" data-testid="copy-note">Brings the place, the notes and the stops from {copyFrom.name}, moved to the first day you pick. It does not bring bookings, confirmation numbers, votes, packing lists or the people going.</p>
+    {:else}
+      <Field label="Where to" bind:value={fPlace} />
+    {/if}
     <Field label="First day" type="date" bind:value={fStart} />
     <Field label="Last day" type="date" bind:value={fEnd} />
-    <label class="f">Notes
-      <textarea bind:value={fNotes} maxlength="4000" rows="3"></textarea>
-    </label>
+    {#if !copyFrom}
+      <label class="f">Notes
+        <textarea bind:value={fNotes} maxlength="4000" rows="3"></textarea>
+      </label>
+    {/if}
     <fieldset class="who">
       <legend>Who is going from this group</legend>
       {#each members.filter((m) => !m.suspended) as m (m.membershipId)}

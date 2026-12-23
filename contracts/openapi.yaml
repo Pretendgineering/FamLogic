@@ -18977,6 +18977,62 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/copy:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: copyTrip
+      summary: Plan a new trip from an earlier one
+      description: "Needs create_shared and reading the earlier trip. Brings its destination, notes and itinerary, moved to the new first day; never its bookings, travelers, guests, votes, packing lists or calendar entry. The new trip is readable by its maker and the travelers named for it. Repeating a change id returns the same trip."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyTripRequest'
+      responses:
+        '201':
+          description: The new trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/trips/{tripId}/audience:
     parameters:
       - name: groupId
@@ -35152,6 +35208,16 @@ components:
         start: {type: string}
         end: {type: string}
         notes: {type: string}
+        travelers: {type: array, items: {type: string}}
+        guests: {type: array, items: {type: string}}
+        changeId: {type: string}
+    CopyTripRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name: {type: string}
+        start: {type: string, description: "The new first day; stops move by the same distance. Without it the stops come across unscheduled."}
+        end: {type: string}
         travelers: {type: array, items: {type: string}}
         guests: {type: array, items: {type: string}}
         changeId: {type: string}
