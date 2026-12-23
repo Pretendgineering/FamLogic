@@ -14,6 +14,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/pretendgineering/famlogic/server/internal/season"
 	"sort"
 	"strings"
 	"time"
@@ -345,7 +346,12 @@ type Rule struct {
 	EffectiveFrom  string
 	EffectiveUntil string
 	Replaces       string // the rule this one took over from
-	UpdatedAt      time.Time
+	// SeasonFrom and SeasonTo (month-days such as 10-01, both or neither) keep the
+	// job to part of the year, the same range seasonal chores use. Out of season
+	// the job is quiet: it is not called soon or overdue and makes no reminder, and
+	// one that falls due out of season is due on the first day of the next season.
+	SeasonFrom, SeasonTo string
+	UpdatedAt            time.Time
 }
 
 // RuleInput is a new rule.
@@ -358,6 +364,8 @@ type RuleInput struct {
 	LeadDays     int
 	LeadMeter    float64
 	Assignees    []string
+	SeasonFrom   string // with SeasonTo, a yearly range such as 10-01 to 11-30; empty means all year
+	SeasonTo     string
 	ChangeID     string
 }
 
@@ -374,6 +382,8 @@ func (in *RuleInput) check(asset Asset) error {
 		return fmt.Errorf("%w: pick one of the asset's meters", ErrBad)
 	case len(in.Assignees) > 20:
 		return fmt.Errorf("%w: too many people", ErrBad)
+	case !season.Check(in.SeasonFrom, in.SeasonTo):
+		return fmt.Errorf("%w: give both ends of the season as month-day, such as 10-01 and 11-30", ErrBad)
 	}
 	return nil
 }
@@ -401,7 +411,8 @@ func ruleOf(r records.Record) Rule {
 	return Rule{ID: r.ID, Revision: r.Revision, Asset: str(r.Payload, "asset"), Title: str(r.Payload, "title"), EveryDays: int(num(r.Payload, "every_days")),
 		Meter: str(r.Payload, "meter"), EveryMeter: num(r.Payload, "every_meter"), LeadDays: int(num(r.Payload, "lead_days")),
 		LeadMeter: num(r.Payload, "lead_meter"), Enabled: boolean(r.Payload, "enabled"), Assignees: strList(r.Payload["assignees"]),
-		EffectiveFrom: str(r.Payload, "effective_from"), EffectiveUntil: str(r.Payload, "effective_until"), Replaces: str(r.Payload, "replaces"), UpdatedAt: r.UpdatedAt}
+		EffectiveFrom: str(r.Payload, "effective_from"), EffectiveUntil: str(r.Payload, "effective_until"), Replaces: str(r.Payload, "replaces"),
+		SeasonFrom: str(r.Payload, "season_from"), SeasonTo: str(r.Payload, "season_to"), UpdatedAt: r.UpdatedAt}
 }
 
 // SetRule adds a service rule to an asset.
@@ -421,7 +432,7 @@ func (s *Service) SetRule(ctx context.Context, a Actor, in RuleInput) (Rule, err
 	}
 	r, err := s.create(ctx, a, Family, map[string]any{"type": typeRule, "asset": in.Asset, "title": in.Title, "every_days": in.EveryDays,
 		"meter": in.Meter, "every_meter": in.EveryMeter, "lead_days": in.LeadDays, "lead_meter": in.LeadMeter, "enabled": true,
-		"assignees": append([]string{}, in.Assignees...), "source": in.Source}, in.ChangeID)
+		"assignees": append([]string{}, in.Assignees...), "source": in.Source, "season_from": in.SeasonFrom, "season_to": in.SeasonTo}, in.ChangeID)
 	if err != nil {
 		return Rule{}, err
 	}
@@ -449,7 +460,9 @@ type RuleChange struct {
 	LeadDays      int
 	LeadMeter     float64
 	EffectiveFrom string // a date, today or later
-	ChangeID      string
+	// Season changes the yearly range from the new schedule on; nil keeps the old rule's.
+	Season   *[2]string
+	ChangeID string
 }
 
 // ReplaceRule changes a rule's schedule from a date, prospectively (06AF). The old
@@ -488,7 +501,11 @@ func (s *Service) ReplaceRule(ctx context.Context, a Actor, id string, base int,
 	if in.EveryDays > 0 && in.LeadDays == 0 {
 		in.LeadDays = 7
 	}
-	check := RuleInput{Title: old.Title, EveryDays: in.EveryDays, Meter: meter, EveryMeter: in.EveryMeter, LeadDays: in.LeadDays, LeadMeter: in.LeadMeter, Assignees: old.Assignees}
+	seasonFrom, seasonTo := old.SeasonFrom, old.SeasonTo
+	if in.Season != nil {
+		seasonFrom, seasonTo = in.Season[0], in.Season[1]
+	}
+	check := RuleInput{Title: old.Title, EveryDays: in.EveryDays, Meter: meter, EveryMeter: in.EveryMeter, LeadDays: in.LeadDays, LeadMeter: in.LeadMeter, Assignees: old.Assignees, SeasonFrom: seasonFrom, SeasonTo: seasonTo}
 	if err := check.check(as); err != nil {
 		return Rule{}, err
 	}
@@ -502,7 +519,7 @@ func (s *Service) ReplaceRule(ctx context.Context, a Actor, id string, base int,
 	// The new rule is made first: a retry with the same change id finds it and finishes the job.
 	nr, err := s.create(ctx, a, Family, map[string]any{"type": typeRule, "asset": old.Asset, "title": old.Title, "every_days": in.EveryDays,
 		"meter": meter, "every_meter": in.EveryMeter, "lead_days": in.LeadDays, "lead_meter": in.LeadMeter, "enabled": true,
-		"assignees": append([]string{}, old.Assignees...), "source": str(r.Payload, "source"), "effective_from": in.EffectiveFrom, "replaces": old.ID, "baseline_total": baseline}, in.ChangeID)
+		"assignees": append([]string{}, old.Assignees...), "source": str(r.Payload, "source"), "effective_from": in.EffectiveFrom, "replaces": old.ID, "baseline_total": baseline, "season_from": seasonFrom, "season_to": seasonTo}, in.ChangeID)
 	if err != nil {
 		return Rule{}, err
 	}

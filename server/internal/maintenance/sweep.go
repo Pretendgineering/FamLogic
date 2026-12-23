@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/pretendgineering/famlogic/server/internal/season"
 	"sort"
 	"time"
 
@@ -54,6 +55,8 @@ func dueFromRecords(recs []records.Record, asset, today string) []Due {
 			}
 			t, _ := day(from)
 			d.DueOn = t.AddDate(0, 0, rule.EveryDays).Format("2006-01-02")
+			// A job that falls due out of season is due on the first day of the next season.
+			d.DueOn = season.NextStart(rule.SeasonFrom, rule.SeasonTo, d.DueOn)
 			now, _ := day(today)
 			due, _ := day(d.DueOn)
 			if now.After(due) {
@@ -89,6 +92,10 @@ func dueFromRecords(recs []records.Record, asset, today string) []Due {
 					d.Soon = true
 				}
 			}
+		}
+		// Out of season the job is quiet, the way an out-of-season chore makes nothing.
+		if !season.In(rule.SeasonFrom, rule.SeasonTo, today) {
+			d.Soon, d.Overdue = false, false
 		}
 		out = append(out, d)
 	}
