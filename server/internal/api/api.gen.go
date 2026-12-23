@@ -2095,6 +2095,42 @@ func (e PlaceShape) Valid() bool {
 	}
 }
 
+// Defines values for PlaceReminderDirection.
+const (
+	PlaceReminderDirectionArrive PlaceReminderDirection = "arrive"
+	PlaceReminderDirectionLeave  PlaceReminderDirection = "leave"
+)
+
+// Valid indicates whether the value is a known member of the PlaceReminderDirection enum.
+func (e PlaceReminderDirection) Valid() bool {
+	switch e {
+	case PlaceReminderDirectionArrive:
+		return true
+	case PlaceReminderDirectionLeave:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceReminderRequestDirection.
+const (
+	PlaceReminderRequestDirectionArrive PlaceReminderRequestDirection = "arrive"
+	PlaceReminderRequestDirectionLeave  PlaceReminderRequestDirection = "leave"
+)
+
+// Valid indicates whether the value is a known member of the PlaceReminderRequestDirection enum.
+func (e PlaceReminderRequestDirection) Valid() bool {
+	switch e {
+	case PlaceReminderRequestDirectionArrive:
+		return true
+	case PlaceReminderRequestDirectionLeave:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlaceRequestColor.
 const (
 	PlaceRequestColorBlue   PlaceRequestColor = "blue"
@@ -6291,6 +6327,21 @@ type NextMeeting struct {
 	Meeting *Meeting `json:"meeting,omitempty"`
 }
 
+// NextVetVisit defines model for NextVetVisit.
+type NextVetVisit struct {
+	Calendar string `json:"calendar"`
+
+	// Date 2027-01-12
+	Date          string `json:"date"`
+	RemindMinutes *int   `json:"remindMinutes,omitempty"`
+
+	// Time 09:30, or absent for an all-day entry
+	Time *string `json:"time,omitempty"`
+
+	// Zone A time zone name such as Europe/London.
+	Zone string `json:"zone"`
+}
+
 // NotReady defines model for NotReady.
 type NotReady struct {
 	Problems []string       `json:"problems"`
@@ -6465,6 +6516,40 @@ type PlacePoint struct {
 	Lat float64 `json:"lat"`
 	Lng float64 `json:"lng"`
 }
+
+// PlaceReminder defines model for PlaceReminder.
+type PlaceReminder struct {
+	CooldownMin int                    `json:"cooldownMin"`
+	Direction   PlaceReminderDirection `json:"direction"`
+	Done        bool                   `json:"done"`
+	Id          string                 `json:"id"`
+	LastFired   string                 `json:"lastFired"`
+	Once        bool                   `json:"once"`
+	PlaceId     string                 `json:"placeId"`
+	PlaceName   string                 `json:"placeName"`
+	Text        string                 `json:"text"`
+}
+
+// PlaceReminderDirection defines model for PlaceReminder.Direction.
+type PlaceReminderDirection string
+
+// PlaceReminderList defines model for PlaceReminderList.
+type PlaceReminderList struct {
+	Reminders []PlaceReminder `json:"reminders"`
+}
+
+// PlaceReminderRequest defines model for PlaceReminderRequest.
+type PlaceReminderRequest struct {
+	// CooldownMin Minutes before the same reminder may fire again. Left out means 30, up to 1440.
+	CooldownMin *int                          `json:"cooldownMin,omitempty"`
+	Direction   PlaceReminderRequestDirection `json:"direction"`
+	Once        *bool                         `json:"once,omitempty"`
+	PlaceId     string                        `json:"placeId"`
+	Text        string                        `json:"text"`
+}
+
+// PlaceReminderRequestDirection defines model for PlaceReminderRequest.Direction.
+type PlaceReminderRequestDirection string
 
 // PlaceRequest defines model for PlaceRequest.
 type PlaceRequest struct {
@@ -6783,6 +6868,16 @@ type RecordHabitRequest struct {
 
 	// Reason Required for a deduction.
 	Reason *string `json:"reason,omitempty"`
+}
+
+// RecordVetVisitRequest defines model for RecordVetVisitRequest.
+type RecordVetVisitRequest struct {
+	ChangeId string `json:"changeId"`
+
+	// Contact A contact the person can read, such as the vet.
+	Contact *string       `json:"contact,omitempty"`
+	Next    *NextVetVisit `json:"next,omitempty"`
+	Note    *string       `json:"note,omitempty"`
 }
 
 // RecoveryCodes defines model for RecoveryCodes.
@@ -7895,6 +7990,14 @@ type VehicleCardField struct {
 	Value     string `json:"value"`
 }
 
+// VetVisitResult defines model for VetVisitResult.
+type VetVisitResult struct {
+	Entry PetCareEntry `json:"entry"`
+
+	// Event The calendar entry made, if any.
+	Event *string `json:"event,omitempty"`
+}
+
 // VolunteerRequest defines model for VolunteerRequest.
 type VolunteerRequest struct {
 	ChangeId string `json:"changeId"`
@@ -8490,6 +8593,9 @@ type ConfirmPurchaseJSONRequestBody = ConfirmPurchaseRequest
 // AdjustPantryItemJSONRequestBody defines body for AdjustPantryItem for application/json ContentType.
 type AdjustPantryItemJSONRequestBody = AdjustPantryRequest
 
+// CreatePlaceReminderJSONRequestBody defines body for CreatePlaceReminder for application/json ContentType.
+type CreatePlaceReminderJSONRequestBody = PlaceReminderRequest
+
 // CreatePlaceJSONRequestBody defines body for CreatePlace for application/json ContentType.
 type CreatePlaceJSONRequestBody = PlaceRequest
 
@@ -8549,6 +8655,9 @@ type SetProfilePhotoJSONRequestBody = SetProfilePhotoRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
+
+// RecordVetVisitJSONRequestBody defines body for RecordVetVisit for application/json ContentType.
+type RecordVetVisitJSONRequestBody = RecordVetVisitRequest
 
 // CreateTrackerJSONRequestBody defines body for CreateTracker for application/json ContentType.
 type CreateTrackerJSONRequestBody = TrackerRequest

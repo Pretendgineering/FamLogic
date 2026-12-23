@@ -460,6 +460,7 @@ export class Api {
     return res.text();
   }
   petCare = (groupId: string, profileId: string) => this.call<{ entries: PetCareEntry[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/care-log`);
+  recordVetVisit = (groupId: string, profileId: string, body: components['schemas']['RecordVetVisitRequest']) => this.call<components['schemas']['VetVisitResult']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/vet-visits`, body);
   logPetCare = (groupId: string, profileId: string, body: components['schemas']['LogPetCareRequest']) => this.call<PetCareEntry>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/care-log`, body);
   setProfileMemorial = (groupId: string, profileId: string, baseRevision: number, memorial: boolean, changeId: string) => this.call<Profile>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(profileId)}/memorial`, { baseRevision, memorial, changeId });
   previewInvitation = (token: string) => this.call<InvitationPreview>('POST', '/v1/invitations/preview', { token });

@@ -82,7 +82,7 @@ await page.route('**/v1/**', (route) => {
     return json({ id: cardRev ? 'c1' : undefined, revision: cardRev, asset: 'a1', fields: cardFields });
   }
   if (p === base + '/a1/documents' && req.method() === 'GET') return json({ documents });
-  if (p === base + '/a1/documents' && req.method() === 'POST') { calls.push(`document ${body.title} ${body.category} ${body.url}`); documents = [{ id: 'd1', revision: 1, assets: ['a1'], title: body.title, category: body.category, tags: [], url: body.url ?? '', blob: '', notes: '', receipt: false }]; return json(documents[0], 201); }
+  if (p === base + '/a1/documents' && req.method() === 'POST') { calls.push(`document ${body.title} ${body.category} ${body.url} tags=${(body.tags ?? []).join('+')} also=${(body.alsoFor ?? []).join('+')}`); documents = [{ id: 'd1', revision: 1, assets: ['a1', ...(body.alsoFor ?? [])], title: body.title, category: body.category, tags: body.tags ?? [], url: body.url ?? '', blob: '', notes: body.notes ?? '', receipt: false }]; return json(documents[0], 201); }
   if (p.endsWith('/documents') && req.method() === 'GET') return json({ documents: [] });
   if (p.endsWith('/renewals') && req.method() === 'GET') return json({ renewals: p.includes('/a1/') ? renewals : [] });
   if (p === base + '/a1/renewals' && req.method() === 'POST') { calls.push(`renewal ${body.title} ${body.expires}`); renewals = [{ id: 'n1', revision: 1, asset: 'a1', kind: body.kind, title: body.title, expires: body.expires, leadDays: 30, responsible: '', notes: '', history: [] }]; return json(renewals[0], 201); }
@@ -152,9 +152,12 @@ if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-vehicle-ca
 await box.locator('button:has-text("Add a document")').click();
 await dlg.getByLabel('Name', { exact: true }).fill('Owner manual');
 await dlg.getByLabel('Or a web address').fill('https://cars.example/manual');
+await dlg.getByLabel('Tags, separated by commas').fill('wagon, 2019');
+await dlg.getByLabel('Note').fill('Page 40 has the fuse box');
 await dlg.locator('button:has-text("Keep")').click();
 await box.locator('li:has-text("Owner manual")').waitFor();
-check(calls.includes('document Owner manual manual https://cars.example/manual'), `calls: ${calls}`);
+check(calls.includes('document Owner manual manual https://cars.example/manual tags=wagon+2019 also='), `calls: ${calls}`);
+check((await box.locator('li:has-text("Owner manual")').innerText()).includes('wagon, 2019') && (await box.locator('li:has-text("Owner manual")').innerText()).includes('fuse box'), 'tags and note were not shown');
 if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-documents-phone.png') });
 assets = [car, house];
 await box.locator('button:has-text("All assets")').click();

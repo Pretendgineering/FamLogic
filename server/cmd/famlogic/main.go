@@ -33,6 +33,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/dietary"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/feed"
+	"github.com/pretendgineering/famlogic/server/internal/fences"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -220,6 +221,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	calendarSvc.Polls = pollSvc
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	maintSvc.Events = binEvents{calendarSvc}
+	profileSvc.Events = binEvents{calendarSvc} // a vet visit's next appointment
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
 	if err != nil {
@@ -255,7 +257,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
-	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
+	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
+	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -337,6 +340,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Progress:           progressSvc,
 			Places:             placeSvc,
 			Location:           locationSvc,
+			PlaceReminders:     fenceSvc,
 			Pantry:             pantrySvc,
 			MealHandoff:        mealSvc,
 			Timelines:          timelineSvc,

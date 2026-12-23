@@ -2291,6 +2291,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/profiles/{profileId}/vet-visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a vet visit for a pet
+         * @description Logs the visit once (a retry with the same changeId changes nothing) as an entry in the pet's care log. If a next appointment is given, one calendar entry is made once, as the person, so the calendar's own permission applies; without it no entry is made. No cost is recorded: a visit never needs the budget. If the calendar refuses, the visit is still kept and the answer is 403.
+         */
+        post: operations["recordVetVisit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/profiles/{profileId}/care-log": {
         parameters: {
             query?: never;
@@ -6987,6 +7010,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/place-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My place reminders
+         * @description Only mine. A reminder is only its owner's.
+         */
+        get: operations["listPlaceReminders"];
+        put?: never;
+        /**
+         * Remind me on arriving at or leaving a place
+         * @description Fires after two readings in a row on the same side, once per cooldown. A one-time reminder is used up after it fires. The first reading ever at a place sets the start quietly.
+         */
+        post: operations["createPlaceReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/place-reminders/{reminderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                reminderId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove my reminder */
+        delete: operations["removePlaceReminder"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -8380,6 +8449,28 @@ export interface components {
         };
         CareCardAccessList: {
             openings: string[];
+        };
+        NextVetVisit: {
+            /** @description 2027-01-12 */
+            date: string;
+            /** @description 09:30, or absent for an all-day entry */
+            time?: string;
+            /** @description A time zone name such as Europe/London. */
+            zone: string;
+            calendar: string;
+            remindMinutes?: number;
+        };
+        RecordVetVisitRequest: {
+            note?: string;
+            /** @description A contact the person can read, such as the vet. */
+            contact?: string;
+            next?: components["schemas"]["NextVetVisit"];
+            changeId: string;
+        };
+        VetVisitResult: {
+            entry: components["schemas"]["PetCareEntry"];
+            /** @description The calendar entry made, if any. */
+            event?: string;
         };
         PetCareEntry: {
             id: string;
@@ -10640,6 +10731,30 @@ export interface components {
         };
         LocationHistory: {
             points: components["schemas"]["LocationHistoryPoint"][];
+        };
+        PlaceReminder: {
+            id: string;
+            placeId: string;
+            placeName: string;
+            /** @enum {string} */
+            direction: "arrive" | "leave";
+            text: string;
+            once: boolean;
+            cooldownMin: number;
+            lastFired: string;
+            done: boolean;
+        };
+        PlaceReminderList: {
+            reminders: components["schemas"]["PlaceReminder"][];
+        };
+        PlaceReminderRequest: {
+            placeId: string;
+            /** @enum {string} */
+            direction: "arrive" | "leave";
+            text: string;
+            once?: boolean;
+            /** @description Minutes before the same reminder may fire again. Left out means 30, up to 1440. */
+            cooldownMin?: number;
         };
     };
     responses: never;
@@ -17555,6 +17670,69 @@ export interface operations {
                 };
             };
             /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    recordVetVisit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordVetVisitRequest"];
+            };
+        };
+        responses: {
+            /** @description The visit and the calendar entry made, if any. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VetVisitResult"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or not allowed to add to that calendar; the visit itself is kept. */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -33561,6 +33739,183 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPlaceReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceReminderList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createPlaceReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlaceReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceReminder"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removePlaceReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                reminderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
             204: {
                 headers: {
                     [name: string]: unknown;
