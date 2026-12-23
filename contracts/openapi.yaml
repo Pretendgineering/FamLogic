@@ -34501,6 +34501,7 @@ components:
         provider: {type: string}
         reference: {type: string, description: "Confirmation number or booking reference"}
         notes: {type: string}
+        expires: {type: string, description: "The day a travel document runs out (2027-03-08), or empty. Readers of the booking are reminded close to the trip."}
     TripBookingList:
       type: object
       required: [bookings]
@@ -34517,6 +34518,7 @@ components:
         reference: {type: string}
         notes: {type: string}
         changeId: {type: string}
+        expires: {type: string, description: "Optional day a travel document runs out, such as 2027-03-08."}
     EditTripBookingRequest:
       type: object
       required: [baseRevision, changeId]
@@ -34529,6 +34531,7 @@ components:
         provider: {type: string}
         reference: {type: string}
         notes: {type: string}
+        expires: {type: string, description: "A day such as 2027-03-08; empty clears it."}
     TripBookingReadersRequest:
       type: object
       required: [readers]

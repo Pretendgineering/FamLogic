@@ -14702,6 +14702,8 @@ export interface components {
             /** @description Confirmation number or booking reference */
             reference: string;
             notes: string;
+            /** @description The day a travel document runs out (2027-03-08), or empty. Readers of the booking are reminded close to the trip. */
+            expires?: string;
         };
         TripBookingList: {
             bookings: components["schemas"]["TripBooking"][];
@@ -14715,6 +14717,8 @@ export interface components {
             reference?: string;
             notes?: string;
             changeId: string;
+            /** @description Optional day a travel document runs out, such as 2027-03-08. */
+            expires?: string;
         };
         EditTripBookingRequest: {
             baseRevision: number;
@@ -14726,6 +14730,8 @@ export interface components {
             provider?: string;
             reference?: string;
             notes?: string;
+            /** @description A day such as 2027-03-08; empty clears it. */
+            expires?: string;
         };
         TripBookingReadersRequest: {
             /** @description Membership ids of people on the trip. */

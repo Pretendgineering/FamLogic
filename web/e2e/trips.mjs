@@ -70,7 +70,7 @@ await page.route('**/v1/**', (route) => {
   if (p === base + '/t1/calendar' && req.method() === 'PUT') { calls.push(`calendar ${body.calendarId}`); trips = [{ ...trips[0], calendar: { calendarId: body.calendarId, eventId: 'e1', zone: body.zone } }]; return json(trips[0]); }
   if (p === base + '/t1/calendar' && req.method() === 'DELETE') { calls.push('uncalendar'); const { calendar, ...rest } = trips[0]; trips = [rest]; return route.fulfill({ status: 204 }); }
   if (p === base + '/t1/bookings' && req.method() === 'GET') return json({ bookings });
-  if (p === base + '/t1/bookings' && req.method() === 'POST') { calls.push(`booking ${body.kind} ${body.title} ${body.reference}`); bookings = [...bookings, { id: `b${bookings.length + 1}`, revision: 1, tripId: 't1', stop: body.stop ?? '', kind: body.kind, title: body.title, provider: body.provider ?? '', reference: body.reference ?? '', notes: '' }]; return json(bookings.at(-1), 201); }
+  if (p === base + '/t1/bookings' && req.method() === 'POST') { calls.push(`booking ${body.kind} ${body.title} ${body.reference} ${body.expires ?? ''}`.trim()); bookings = [...bookings, { id: `b${bookings.length + 1}`, revision: 1, tripId: 't1', stop: body.stop ?? '', kind: body.kind, title: body.title, provider: body.provider ?? '', reference: body.reference ?? '', notes: '', expires: body.expires ?? '' }]; return json(bookings.at(-1), 201); }
   if (p === base + '/t1/booking-readers') { calls.push(`readers ${body.readers.join('+')}`); trips = [{ ...trips[0], bookingReaders: body.readers }]; return json(trips[0]); }
   if (p === base + '/t1/stop-order') { calls.push(`order ${body.stops.map((s) => s.id + '@' + s.day).join(',')}`); const by = Object.fromEntries(stops.map((s) => [s.id, s])); stops = body.stops.map((s, i) => ({ ...by[s.id], day: s.day, position: i })); return json({ stops }); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
@@ -136,9 +136,11 @@ check((await page.textContent('[data-testid=bookings]')).includes('even when the
 await page.click('[data-testid=bookings] button:has-text("Add a booking")');
 await page.fill('dialog[open] input >> nth=0', 'Harbour Inn');
 await page.fill('dialog[open] input >> nth=2', 'CONF-4471');
+await page.fill('dialog[open] input[type=date]', '2027-05-01');
 await page.click('dialog[open] button:has-text("Save")');
 await page.waitForSelector('[data-testid=bookings] >> text=Reference CONF-4471');
-check(calls.includes('booking lodging Harbour Inn CONF-4471'), `a booking was sent: ${calls.join(' | ')}`);
+check(calls.includes('booking lodging Harbour Inn CONF-4471 2027-05-01'), `a booking was sent: ${calls.join(' | ')}`);
+check((await page.textContent('[data-testid=bookings]')).includes('Runs out 2027-05-01'), 'the expiry shows on the booking');
 await page.check('[data-testid=bookings] label:has-text("Mo") input');
 await page.waitForTimeout(300);
 check(calls.includes('readers m2'), `a reader was chosen: ${calls.join(' | ')}`);

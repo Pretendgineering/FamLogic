@@ -6563,7 +6563,10 @@ type CreateTimerRequestKind string
 
 // CreateTripBookingRequest defines model for CreateTripBookingRequest.
 type CreateTripBookingRequest struct {
-	ChangeId  string                       `json:"changeId"`
+	ChangeId string `json:"changeId"`
+
+	// Expires Optional day a travel document runs out, such as 2027-03-08.
+	Expires   *string                      `json:"expires,omitempty"`
 	Kind      CreateTripBookingRequestKind `json:"kind"`
 	Notes     *string                      `json:"notes,omitempty"`
 	Provider  *string                      `json:"provider,omitempty"`
@@ -7171,14 +7174,17 @@ type EditTaskRequestPriority string
 
 // EditTripBookingRequest defines model for EditTripBookingRequest.
 type EditTripBookingRequest struct {
-	BaseRevision int                         `json:"baseRevision"`
-	ChangeId     string                      `json:"changeId"`
-	Kind         *EditTripBookingRequestKind `json:"kind,omitempty"`
-	Notes        *string                     `json:"notes,omitempty"`
-	Provider     *string                     `json:"provider,omitempty"`
-	Reference    *string                     `json:"reference,omitempty"`
-	Stop         *string                     `json:"stop,omitempty"`
-	Title        *string                     `json:"title,omitempty"`
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+
+	// Expires A day such as 2027-03-08; empty clears it.
+	Expires   *string                     `json:"expires,omitempty"`
+	Kind      *EditTripBookingRequestKind `json:"kind,omitempty"`
+	Notes     *string                     `json:"notes,omitempty"`
+	Provider  *string                     `json:"provider,omitempty"`
+	Reference *string                     `json:"reference,omitempty"`
+	Stop      *string                     `json:"stop,omitempty"`
+	Title     *string                     `json:"title,omitempty"`
 }
 
 // EditTripBookingRequestKind defines model for EditTripBookingRequest.Kind.
@@ -11513,6 +11519,8 @@ type TripAudienceRequest struct {
 
 // TripBooking defines model for TripBooking.
 type TripBooking struct {
+	// Expires The day a travel document runs out (2027-03-08), or empty. Readers of the booking are reminded close to the trip.
+	Expires  *string         `json:"expires,omitempty"`
 	Id       string          `json:"id"`
 	Kind     TripBookingKind `json:"kind"`
 	Notes    string          `json:"notes"`

@@ -30,11 +30,13 @@ type Booking struct {
 	Provider  string
 	Reference string // confirmation number or booking reference
 	Notes     string
+	Expires   string // the day a travel document runs out, optional (Proposed, S32 task 6)
 }
 
 // BookingInput is a new booking.
 type BookingInput struct {
 	Stop, Kind, Title, Provider, Reference, Notes string
+	Expires                                       string
 	ChangeID                                      string
 }
 
@@ -45,12 +47,17 @@ func (in BookingInput) check() error {
 	if strings.TrimSpace(in.Title) == "" || !validText(in.Title, 160) || !validText(in.Provider, 120) || !validText(in.Reference, 120) || !validText(in.Notes, 2000) {
 		return fmt.Errorf("%w: a booking needs a title of up to 160 characters; a provider and a reference are up to 120 and notes up to 2000", ErrBad)
 	}
+	if in.Expires != "" {
+		if _, ok := day(in.Expires); !ok {
+			return fmt.Errorf("%w: an expiry is a day such as 2027-03-08", ErrBad)
+		}
+	}
 	return nil
 }
 
 func bookingOf(r records.Record) Booking {
 	return Booking{ID: r.ID, Revision: r.Revision, Trip: str(r.Payload, "trip"), Stop: str(r.Payload, "stop"), Kind: str(r.Payload, "kind"),
-		Title: str(r.Payload, "title"), Provider: str(r.Payload, "provider"), Reference: str(r.Payload, "reference"), Notes: str(r.Payload, "notes")}
+		Title: str(r.Payload, "title"), Provider: str(r.Payload, "provider"), Reference: str(r.Payload, "reference"), Notes: str(r.Payload, "notes"), Expires: str(r.Payload, "expires")}
 }
 
 // bookingAudience is who may read a trip's bookings: the trip's maker, the booking's maker and the
@@ -93,7 +100,7 @@ func (s *Service) AddBooking(ctx context.Context, a Actor, tripID string, in Boo
 	}
 	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassSensitive, Audience: bookingAudience(tr, me),
 		Payload: map[string]any{"type": typeBooking, "trip": tripID, "stop": in.Stop, "kind": in.Kind, "title": strings.TrimSpace(in.Title),
-			"provider": in.Provider, "reference": in.Reference, "notes": in.Notes}, ChangeID: in.ChangeID})
+			"provider": in.Provider, "reference": in.Reference, "notes": in.Notes, "expires": in.Expires}, ChangeID: in.ChangeID})
 	if err != nil {
 		return Booking{}, err
 	}
@@ -140,7 +147,7 @@ func (s *Service) Bookings(ctx context.Context, a Actor, tripID string) ([]Booki
 
 // BookingEdit changes a booking. Nil leaves a value as it is; an empty Stop unlinks it.
 type BookingEdit struct {
-	Stop, Kind, Title, Provider, Reference, Notes *string
+	Stop, Kind, Title, Provider, Reference, Notes, Expires *string
 }
 
 // EditBooking applies a change at a revision the caller has seen.
@@ -150,7 +157,7 @@ func (s *Service) EditBooking(ctx context.Context, a Actor, id string, base int,
 		return Booking{}, ErrNotFound
 	}
 	cur := bookingOf(r)
-	chk := BookingInput{Stop: cur.Stop, Kind: cur.Kind, Title: cur.Title, Provider: cur.Provider, Reference: cur.Reference, Notes: cur.Notes}
+	chk := BookingInput{Stop: cur.Stop, Kind: cur.Kind, Title: cur.Title, Provider: cur.Provider, Reference: cur.Reference, Notes: cur.Notes, Expires: cur.Expires}
 	patch := map[string]any{}
 	set := func(dst *string, src *string, key string) {
 		if src != nil {
@@ -164,6 +171,7 @@ func (s *Service) EditBooking(ctx context.Context, a Actor, id string, base int,
 	set(&chk.Provider, in.Provider, "provider")
 	set(&chk.Reference, in.Reference, "reference")
 	set(&chk.Notes, in.Notes, "notes")
+	set(&chk.Expires, in.Expires, "expires")
 	if err := chk.check(); err != nil {
 		return Booking{}, err
 	}

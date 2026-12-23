@@ -786,9 +786,9 @@ export class Api {
   reorderTripStops = (groupId: string, id: string, stops: { id: string; day: string }[]) =>
     this.call<{ stops: TripStop[] }>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stop-order`, { stops });
   tripBookings = (groupId: string, id: string) => this.call<{ bookings: TripBooking[] }>('GET', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings`);
-  addTripBooking = (groupId: string, id: string, body: { kind: TripBooking['kind']; title: string; stop?: string; provider?: string; reference?: string; notes?: string; changeId: string }) =>
+  addTripBooking = (groupId: string, id: string, body: { kind: TripBooking['kind']; title: string; stop?: string; provider?: string; reference?: string; notes?: string; expires?: string; changeId: string }) =>
     this.call<TripBooking>('POST', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings`, body);
-  editTripBooking = (groupId: string, id: string, bookingId: string, body: { baseRevision: number; changeId: string; kind?: TripBooking['kind']; title?: string; stop?: string; provider?: string; reference?: string; notes?: string }) =>
+  editTripBooking = (groupId: string, id: string, bookingId: string, body: { baseRevision: number; changeId: string; kind?: TripBooking['kind']; title?: string; stop?: string; provider?: string; reference?: string; notes?: string; expires?: string }) =>
     this.call<TripBooking>('PATCH', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings/${encodeURIComponent(bookingId)}`, body);
   removeTripBooking = (groupId: string, id: string, bookingId: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings/${encodeURIComponent(bookingId)}`);
   setTripBookingReaders = (groupId: string, id: string, readers: string[]) => this.call<Trip>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/booking-readers`, { readers });
