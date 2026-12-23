@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 )
 
 // Ride legs and actions (06Q, IDEA-081).
@@ -262,5 +263,15 @@ func (s *Service) RideAct(ctx context.Context, a Actor, eventID, occurrence, leg
 	if err != nil {
 		return Ride{}, err
 	}
-	return r, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return Ride{}, err
+	}
+	if (action == RideAsk || action == RideSwap) && s.Notify != nil && r.Asked != "" {
+		// Tell the person asked. The answer is already saved, so a delivery problem is not the asker's.
+		var account string
+		if err := s.DB.QueryRowContext(ctx, `SELECT account_id FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, r.Asked, a.GroupID).Scan(&account); err == nil {
+			_, _, _ = s.Notify.Notify(ctx, notify.Notice{GroupID: a.GroupID, AccountID: account, Category: Family, RecordRef: eventID})
+		}
+	}
+	return r, nil
 }

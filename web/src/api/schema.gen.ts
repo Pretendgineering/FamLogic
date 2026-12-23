@@ -4982,6 +4982,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/routines/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * When routines are due to start in a window
+         * @description For the calendar's Routines overlay. It only reads the schedule: nothing
+         *     is started. Routines with no schedule have no entries. Anyone who can
+         *     view tasks may read it.
+         */
+        get: operations["listRoutineSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/routines/{routineId}": {
         parameters: {
             query?: never;
@@ -10385,6 +10409,26 @@ export interface components {
             guided: boolean;
             retired: boolean;
             steps: components["schemas"]["RoutineStep"][];
+        };
+        RoutineScheduleEntry: {
+            routineId: string;
+            title: string;
+            emoji: string;
+            /** @description Membership ids the routine is for. */
+            members: string[];
+            zone: string;
+            /** @description The wall-clock start in the routine's zone. */
+            key: string;
+            /** Format: date-time */
+            start: string;
+            /**
+             * Format: date-time
+             * @description Start plus the routine's time limit; equals start when it has none.
+             */
+            end: string;
+        };
+        RoutineScheduleList: {
+            entries: components["schemas"]["RoutineScheduleEntry"][];
         };
         RoutineList: {
             routines: components["schemas"]["Routine"][];
@@ -27427,6 +27471,69 @@ export interface operations {
             };
             /** @description Not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listRoutineSchedule: {
+        parameters: {
+            query: {
+                /** @description Start of the window, inclusive. */
+                from: string;
+                /** @description End of the window, exclusive. At most 62 days after from. */
+                to: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries, soonest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineScheduleList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

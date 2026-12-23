@@ -1,8 +1,8 @@
 package vault
 
 import (
-	"database/sql"
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
