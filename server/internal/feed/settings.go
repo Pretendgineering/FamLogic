@@ -3,6 +3,7 @@ package feed
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -20,25 +21,76 @@ const DefaultActivityDays = 90
 // Settings is a group's Feed settings as a reader sees them.
 type Settings struct {
 	ActivityDays int
+	// KindDays gives some kinds of Activity (event, notice, task) a window of their own; a kind not listed uses ActivityDays.
+	KindDays map[string]int
 	// CanChange says whether this member may change them.
 	CanChange bool
 }
 
-func (s *Service) activityWindow(ctx context.Context, group string) (time.Duration, error) {
-	d, err := s.activityDays(ctx, group)
-	return time.Duration(d) * 24 * time.Hour, err
+// windows is how far back each kind of Activity reaches, and the longest of them, which is how far the journal is read.
+type windows struct {
+	base time.Duration
+	kind map[string]time.Duration
+	max  time.Duration
 }
 
-func (s *Service) activityDays(ctx context.Context, group string) (int, error) {
+func (w windows) of(kind string) time.Duration {
+	if d, ok := w.kind[kind]; ok {
+		return d
+	}
+	return w.base
+}
+
+func (s *Service) activityWindows(ctx context.Context, group string) (windows, error) {
+	st, err := s.stored(ctx, group)
+	if err != nil {
+		return windows{}, err
+	}
+	w := windows{base: time.Duration(st.ActivityDays) * 24 * time.Hour, kind: map[string]time.Duration{}}
+	w.max = w.base
+	for k, d := range st.KindDays {
+		w.kind[k] = time.Duration(d) * 24 * time.Hour
+		if w.kind[k] > w.max {
+			w.max = w.kind[k]
+		}
+	}
+	return w, nil
+}
+
+// stored reads a group's settings row; a group that never chose gets the default window and no per-kind windows.
+func (s *Service) stored(ctx context.Context, group string) (Settings, error) {
+	out := Settings{ActivityDays: DefaultActivityDays, KindDays: map[string]int{}}
 	if s.DB == nil {
-		return DefaultActivityDays, nil
+		return out, nil
 	}
-	var d int
-	err := s.DB.QueryRowContext(ctx, `SELECT activity_days FROM feed_settings WHERE group_id = ?`, group).Scan(&d)
+	var raw string
+	err := s.DB.QueryRowContext(ctx, `SELECT activity_days, kind_days FROM feed_settings WHERE group_id = ?`, group).Scan(&out.ActivityDays, &raw)
 	if errors.Is(err, sql.ErrNoRows) {
-		return DefaultActivityDays, nil
+		return out, nil
 	}
-	return d, err
+	if err != nil {
+		return Settings{}, err
+	}
+	var kd map[string]int
+	if json.Unmarshal([]byte(raw), &kd) == nil {
+		for k, d := range kd {
+			if validKind(k) && validWindow(d) {
+				out.KindDays[k] = d
+			}
+		}
+	}
+	return out, nil
+}
+
+func validKind(k string) bool { return k == ActivityEvent || k == ActivityNotice || k == ActivityTask }
+
+func validWindow(d int) bool {
+	for _, w := range ActivityWindows {
+		if w == d {
+			return true
+		}
+	}
+	return false
 }
 
 // Settings returns the group's Feed settings to anyone who may view the Feed.
@@ -48,22 +100,18 @@ func (s *Service) Settings(ctx context.Context, a Actor) (Settings, error) {
 	} else if !ok {
 		return Settings{}, ErrNotAllowed
 	}
-	d, err := s.activityDays(ctx, a.GroupID)
+	st, err := s.stored(ctx, a.GroupID)
 	if err != nil {
 		return Settings{}, err
 	}
-	can, err := s.Records.Allowed(ctx, a, Family, "manage_area")
-	return Settings{ActivityDays: d, CanChange: can}, err
+	st.CanChange, err = s.Records.Allowed(ctx, a, Family, "manage_area")
+	return st, err
 }
 
 // SetActivityDays changes how far back Activity reaches. It needs the right to manage the Feed
 // area, which presets never grant, so in practice a Group Admin.
 func (s *Service) SetActivityDays(ctx context.Context, a Actor, days int) (Settings, error) {
-	ok := false
-	for _, w := range ActivityWindows {
-		ok = ok || w == days
-	}
-	if !ok {
+	if !validWindow(days) {
 		return Settings{}, fmt.Errorf("%w: choose 7, 30, 90, 180 or 365 days", ErrBad)
 	}
 	if s.DB == nil {
@@ -83,5 +131,46 @@ func (s *Service) SetActivityDays(ctx context.Context, a Actor, days int) (Setti
 		a.GroupID, days, me, s.now().Format(time.RFC3339Nano)); err != nil {
 		return Settings{}, err
 	}
-	return Settings{ActivityDays: days, CanChange: true}, nil
+	st, err := s.stored(ctx, a.GroupID)
+	st.CanChange = true
+	return st, err
+}
+
+// SetKindDays replaces the windows of individual kinds of Activity. A kind left out, or given 0, follows the group's
+// window. Like SetActivityDays it needs the right to manage the Feed area and never touches a record.
+func (s *Service) SetKindDays(ctx context.Context, a Actor, kinds map[string]int) (Settings, error) {
+	clean := map[string]int{}
+	for k, d := range kinds {
+		if !validKind(k) {
+			return Settings{}, fmt.Errorf("%w: unknown kind of activity", ErrBad)
+		}
+		if d == 0 {
+			continue
+		}
+		if !validWindow(d) {
+			return Settings{}, fmt.Errorf("%w: choose 7, 30, 90, 180 or 365 days", ErrBad)
+		}
+		clean[k] = d
+	}
+	if s.DB == nil {
+		return Settings{}, ErrBad
+	}
+	if can, err := s.Records.Allowed(ctx, a, Family, "manage_area"); err != nil {
+		return Settings{}, err
+	} else if !can {
+		return Settings{}, ErrNotAllowed
+	}
+	me, err := s.Records.MembershipOf(ctx, a)
+	if err != nil {
+		return Settings{}, err
+	}
+	raw, _ := json.Marshal(clean)
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO feed_settings (group_id, activity_days, kind_days, updated_by, updated_at) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT (group_id) DO UPDATE SET kind_days = excluded.kind_days, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+		a.GroupID, DefaultActivityDays, string(raw), me, s.now().Format(time.RFC3339Nano)); err != nil {
+		return Settings{}, err
+	}
+	st, err := s.stored(ctx, a.GroupID)
+	st.CanChange = true
+	return st, err
 }

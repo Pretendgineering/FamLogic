@@ -8,6 +8,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 // Pre-trip reminders (S32, spec 06S "Preparation"). A daily sweep tells each person on a trip when it is
@@ -89,6 +90,9 @@ func (s *Service) sweepGroup(ctx context.Context, group string, now time.Time) (
 		if t.Start == "" || t.Start < today {
 			continue
 		}
+		if err := s.sweepDocuments(ctx, group, t, recs, today, &told); err != nil {
+			return told, err
+		}
 		kind, days := "", 0
 		switch t.Start {
 		case addDays(today, dayBefore):
@@ -150,4 +154,60 @@ func addDays(day string, n int) string {
 		return ""
 	}
 	return t.AddDate(0, 0, n).Format("2006-01-02")
+}
+
+// Travel document reminders (S32 task 6, Proposed). A booking may carry the day a document runs out. When
+// the trip is within sixty days, the people who may read that booking are told once if the document runs
+// out within 180 days of the trip's last day, a rule of thumb that not every country uses. The notice
+// names the trip only: never the booking, the number or the date. Each person is told once for each
+// booking and date, so a changed date is told again.
+const (
+	documentWindow = 180
+	documentLead   = 60
+)
+
+func (s *Service) sweepDocuments(ctx context.Context, group string, t Trip, recs []records.Record, today string, told *int) error {
+	if t.Start > addDays(today, documentLead) {
+		return nil
+	}
+	last := t.End
+	if last == "" {
+		last = t.Start
+	}
+	for _, r := range recs {
+		if str(r.Payload, "type") != typeBooking || str(r.Payload, "trip") != t.ID {
+			continue
+		}
+		exp := str(r.Payload, "expires")
+		if exp == "" || exp > addDays(last, documentWindow) {
+			continue
+		}
+		preview := fmt.Sprintf("%s: a travel document expires soon, check if it needs renewing", t.Name)
+		if exp < last {
+			preview = fmt.Sprintf("%s: a travel document will have expired by the end of the trip", t.Name)
+		}
+		kind := "doc:" + r.ID + ":" + exp
+		for _, m := range r.Audience.IDs {
+			acc, ok := s.accountOf(ctx, group, m)
+			if !ok {
+				continue
+			}
+			done, err := s.nudged(ctx, t.ID, acc, kind)
+			if err != nil {
+				return err
+			}
+			if done {
+				continue
+			}
+			if _, _, err := s.Notify.Notify(ctx, notify.Notice{GroupID: group, AccountID: acc, Category: Family, RecordRef: t.ID, Priority: notify.Normal, Preview: preview}); err != nil {
+				return err
+			}
+			if _, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO trip_nudges (trip_id, account_id, kind, group_id, sent_at) VALUES (?, ?, ?, ?, ?)`,
+				t.ID, acc, kind, group, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
+				return err
+			}
+			*told++
+		}
+	}
+	return nil
 }

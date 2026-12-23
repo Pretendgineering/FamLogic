@@ -402,7 +402,7 @@ export class Api {
     return this.call<{ posts: FeedPost[]; canPost: boolean; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
   };
   feedSettings = (groupId: string) => this.call<components['schemas']['FeedSettings']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`);
-  setFeedSettings = (groupId: string, activityDays: number) => this.call<components['schemas']['FeedSettings']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`, { activityDays });
+  setFeedSettings = (groupId: string, activityDays: number, kindDays?: Record<string, number>) => this.call<components['schemas']['FeedSettings']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`, { activityDays, ...(kindDays ? { kindDays } : {}) });
   feedMemories = (groupId: string, date: string, zone: string) => this.call<FeedMemories>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories?date=${encodeURIComponent(date)}&zone=${encodeURIComponent(zone)}`);
   feedMemorySettings = (groupId: string) => this.call<FeedMemorySettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`);
   setFeedMemorySettings = (groupId: string, s: FeedMemorySettings) => this.call<FeedMemorySettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`, s);
@@ -786,9 +786,9 @@ export class Api {
   reorderTripStops = (groupId: string, id: string, stops: { id: string; day: string }[]) =>
     this.call<{ stops: TripStop[] }>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stop-order`, { stops });
   tripBookings = (groupId: string, id: string) => this.call<{ bookings: TripBooking[] }>('GET', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings`);
-  addTripBooking = (groupId: string, id: string, body: { kind: TripBooking['kind']; title: string; stop?: string; provider?: string; reference?: string; notes?: string; changeId: string }) =>
+  addTripBooking = (groupId: string, id: string, body: { kind: TripBooking['kind']; title: string; stop?: string; provider?: string; reference?: string; notes?: string; expires?: string; changeId: string }) =>
     this.call<TripBooking>('POST', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings`, body);
-  editTripBooking = (groupId: string, id: string, bookingId: string, body: { baseRevision: number; changeId: string; kind?: TripBooking['kind']; title?: string; stop?: string; provider?: string; reference?: string; notes?: string }) =>
+  editTripBooking = (groupId: string, id: string, bookingId: string, body: { baseRevision: number; changeId: string; kind?: TripBooking['kind']; title?: string; stop?: string; provider?: string; reference?: string; notes?: string; expires?: string }) =>
     this.call<TripBooking>('PATCH', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings/${encodeURIComponent(bookingId)}`, body);
   removeTripBooking = (groupId: string, id: string, bookingId: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings/${encodeURIComponent(bookingId)}`);
   setTripBookingReaders = (groupId: string, id: string, readers: string[]) => this.call<Trip>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/booking-readers`, { readers });

@@ -144,3 +144,57 @@ func TestActivityWindowIsPerGroupAndOnlyHides(t *testing.T) {
 		t.Fatalf("the entry did not come back: %+v", page)
 	}
 }
+
+// A group may give one kind of Activity its own window. The others follow the group's window, only a Group Admin
+// changes it, 0 puts a kind back on the group's window, and nothing here touches a record.
+func TestActivityWindowByKind(t *testing.T) {
+	f, ctx := newFx(t)
+	every := policy.Audience{Kind: policy.AudienceEveryone}
+	ev := f.make(t, f.jules, "calendar", records.ClassShared, every, map[string]any{"kind": "event", "title": "Picnic"}, "k1")
+	f.make(t, f.jules, "board", records.ClassShared, every, map[string]any{"kind": "notice", "title": "Water off"}, "k2")
+	*f.now = f.now.Add(20 * 24 * time.Hour)
+
+	if _, err := f.c.SetKindDays(ctx, f.robin, map[string]int{"notice": 7}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("an adult changed it: %v", err)
+	}
+	if _, err := f.c.SetKindDays(ctx, f.jules, map[string]int{"chore": 7}); !errors.Is(err, ErrBad) {
+		t.Fatalf("an unknown kind: %v", err)
+	}
+	if _, err := f.c.SetKindDays(ctx, f.jules, map[string]int{"notice": 45}); !errors.Is(err, ErrBad) {
+		t.Fatalf("an unlisted window: %v", err)
+	}
+	s, err := f.c.SetKindDays(ctx, f.jules, map[string]int{"notice": 7})
+	if err != nil || s.ActivityDays != 90 || s.KindDays["notice"] != 7 || !s.CanChange {
+		t.Fatalf("%+v %v", s, err)
+	}
+	page, _ := f.c.Activity(ctx, f.robin, 0, 0)
+	if len(page.Items) != 1 || page.Items[0].Kind != ActivityEvent {
+		t.Fatalf("a 20-day-old notice showed in a 7-day window, or the event went: %+v", page.Items)
+	}
+	// A longer window for one kind reaches past the group's.
+	if _, err := f.c.SetActivityDays(ctx, f.jules, 7); err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := f.c.Activity(ctx, f.robin, 0, 0); len(page.Items) != 0 {
+		t.Fatalf("%+v", page.Items)
+	}
+	if s, err := f.c.SetKindDays(ctx, f.jules, map[string]int{"event": 30}); err != nil || s.ActivityDays != 7 || s.KindDays["event"] != 30 || s.KindDays["notice"] != 0 {
+		t.Fatalf("setting replaces the list: %+v %v", s, err)
+	}
+	if page, _ := f.c.Activity(ctx, f.robin, 0, 0); len(page.Items) != 1 || page.Items[0].Kind != ActivityEvent {
+		t.Fatalf("the event did not use its own 30-day window: %+v", page.Items)
+	}
+	// 0 clears it, and the record was never touched.
+	if _, err := f.c.SetKindDays(ctx, f.jules, map[string]int{"event": 0}); err != nil {
+		t.Fatal(err)
+	}
+	if page, _ := f.c.Activity(ctx, f.robin, 0, 0); len(page.Items) != 0 {
+		t.Fatalf("%+v", page.Items)
+	}
+	if _, err := f.rs.Get(ctx, f.robin, ev.ID); err != nil {
+		t.Fatalf("the record went: %v", err)
+	}
+	if got, _ := f.c.Settings(ctx, f.robin); len(got.KindDays) != 0 {
+		t.Fatalf("%+v", got)
+	}
+}
