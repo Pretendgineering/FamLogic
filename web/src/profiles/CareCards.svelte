@@ -182,7 +182,11 @@
 
 {#if preview}
   <Dialog open={true} title="Care card for {preview.card.recipient}" onclose={() => (preview = null)}>
-    <p class="hint">This is exactly what {preview.card.recipient} sees. {cardStatus(preview.card, now)}.</p>
+    {#if preview.view.hidden}
+      <p class="hint">This is what {preview.card.recipient} sees, except {preview.view.hidden === 1 ? 'one section' : `${preview.view.hidden} sections`} you cannot read yourself. {cardStatus(preview.card, now)}.</p>
+    {:else}
+      <p class="hint">This is exactly what {preview.card.recipient} sees. {cardStatus(preview.card, now)}.</p>
+    {/if}
     <CareCardBody view={preview.view} />
     <h4>Opened</h4>
     {#if preview.log.length === 0}<p class="hint">Not opened yet.</p>{:else}

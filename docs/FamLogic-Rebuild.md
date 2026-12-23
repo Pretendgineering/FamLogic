@@ -3531,6 +3531,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
 
+**Built in S23 task 20 (23 December 2026).** A care card preview, shown to a manager, now includes only the sections that manager may read and says how many it left out; being allowed to share a card is not a right to read every detail on it. The recipient's view and the maker's own preview are unchanged. Guard tests in the policy package now cover the vault, kudos, credentials, webhooks, maintenance and meetings as well.
+
 #### Acceptance · `QA-PROFILES` · not run
 
 - [ ] Share a sitter card. The recipient sees selected information but not private Health history or account controls. Changing an avatar does not distort its aspect ratio.
