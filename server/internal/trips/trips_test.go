@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/polls"
 )
@@ -397,5 +399,58 @@ func TestTripPollsFollowTheTrip(t *testing.T) {
 	}
 	if len(pl.got) != 1 {
 		t.Fatalf("editing travelers: %v", pl.got)
+	}
+}
+
+type fakeNotify struct{ sent []string }
+
+func (n *fakeNotify) Notify(_ context.Context, x notify.Notice) (notify.Outcome, int, error) {
+	n.sent = append(n.sent, x.AccountID+"|"+x.Category+"|"+x.RecordRef+"|"+x.Preview)
+	var o notify.Outcome
+	return o, 1, nil
+}
+
+// A week before and the day before, the people on a trip are told once each; the rest of the group is
+// not, and the notice names the trip but never the destination.
+func TestPreTripReminders(t *testing.T) {
+	f, ctx := newFx(t)
+	f.t.DB = f.rs.DB
+	nt := &fakeNotify{}
+	f.t.Notify = nt
+	tr, err := f.t.Create(ctx, f.robin, TripInput{Name: "Coast", Destination: "Secret Cove", Start: "2027-03-08", End: "2027-03-10", Travelers: []string{f.moMem}, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	later, _ := f.t.Create(ctx, f.robin, TripInput{Name: "Far away", Start: "2027-06-01", End: "2027-06-03", ChangeID: cid()})
+	_ = later
+	at := func(day string) time.Time { d, _ := time.Parse("2006-01-02", day); return d.Add(8 * time.Hour) }
+	n, err := f.t.Sweep(ctx, at("2027-03-01"))
+	if err != nil || n != 2 || len(nt.sent) != 2 {
+		t.Fatalf("a week before: %d %v %v", n, err, nt.sent)
+	}
+	for _, s := range nt.sent {
+		if !strings.Contains(s, "|trips|"+tr.ID+"|Coast starts in 7 days") || strings.Contains(s, "Secret Cove") {
+			t.Fatalf("notice: %q", s)
+		}
+	}
+	if n, _ := f.t.Sweep(ctx, at("2027-03-01")); n != 0 {
+		t.Fatalf("the same day told people twice: %d", n)
+	}
+	if n, _ := f.t.Sweep(ctx, at("2027-03-03")); n != 0 {
+		t.Fatalf("a day with nothing due: %d", n)
+	}
+	nt.sent = nil
+	if n, _ := f.t.Sweep(ctx, at("2027-03-07")); n != 2 || !strings.Contains(nt.sent[0], "Coast starts tomorrow") {
+		t.Fatalf("the day before: %d %v", n, nt.sent)
+	}
+	// An archived trip is left alone.
+	cur, _ := f.t.Get(ctx, f.robin, tr.ID)
+	arch := true
+	if _, err := f.t.Edit(ctx, f.robin, tr.ID, cur.Revision, TripEdit{Archived: &arch}, cid()); err != nil {
+		t.Fatal(err)
+	}
+	nt.sent = nil
+	if n, _ := f.t.Sweep(ctx, at("2027-03-07")); n != 0 {
+		t.Fatalf("archived trip reminded: %v", nt.sent)
 	}
 }

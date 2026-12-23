@@ -297,7 +297,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	searchHistory := &search.History{DB: db}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
 	agentSvc := &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)}
-	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc}
+	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc, DB: db}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	taskSvc.Zone, calendarSvc.Zone = placeSvc.HomeZone, placeSvc.HomeZone
@@ -374,6 +374,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	if err := profileSvc.EnsureVaccineSource(ctx, jobEngine); err != nil {
 		return fail(1, "vaccine reminders: %s", err)
+	}
+	tripSvc.Notify = outbox
+	tripSvc.Register(jobEngine) // pre-trip reminders; before the loop starts
+	if err := trips.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "trip reminders: %s", err)
 	}
 	maintSvc.Register(jobEngine, db, maintenance.TaskCreator{DB: db, Tasks: taskSvc}) // reminder tasks; before the loop starts
 	if err := maintenance.EnsureSource(ctx, jobEngine); err != nil {
