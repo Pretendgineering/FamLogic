@@ -95,7 +95,7 @@ class ShellModel(
         )
         override fun waiting(groupId: String) = sync.waiting(groupId).mapNotNull { c -> org.famlogic.core.tasks.TaskQueueCodec.read(c)?.let { c.requestId to it } }
     })
-    val tileData = org.famlogic.core.home.TileDataModel({ backend?.chores }, { backend?.rewards }, { backend?.meals }, { backend?.routines }, { backend?.calendar }, { backend?.tasks }, { backend?.profiles }, { backend?.maintenance }, { backend?.wake }, { backend?.meetings }, scope, onSignedOut = { signedOutElsewhere() })
+    val tileData = org.famlogic.core.home.TileDataModel({ backend?.chores }, { backend?.rewards }, { backend?.meals }, { backend?.routines }, { backend?.calendar }, { backend?.tasks }, { backend?.profiles }, { backend?.maintenance }, { backend?.wake }, { backend?.meetings }, { g -> backend?.homeBadges(g) ?: false }, scope, onSignedOut = { signedOutElsewhere() })
     val chores = org.famlogic.core.chores.ChoresModel({ backend?.chores }, scope, onSignedOut = { signedOutElsewhere() }, queue = object : org.famlogic.core.chores.ChoreQueue {
         override val offline get() = sync.state.value.offline
         override fun add(groupId: String, occurrenceId: String) = sync.queue(org.famlogic.core.chores.CHORE_COMPLETE, groupId, emptyMap(), occurrenceId, null)

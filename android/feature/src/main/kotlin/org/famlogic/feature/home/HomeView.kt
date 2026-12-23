@@ -40,6 +40,7 @@ import androidx.compose.ui.zIndex
 import kotlin.math.floor
 import kotlin.math.roundToInt
 import org.famlogic.core.home.HomeEditor
+import org.famlogic.core.home.TileRules
 import org.famlogic.core.tasks.MineRules
 import org.famlogic.core.tasks.MineState
 import org.famlogic.core.home.HomeState
@@ -528,6 +529,7 @@ private fun MineTile(item: TileItem, mine: MineState, empty: String) {
             mine.tasks.isEmpty() -> FamText(empty, style = FamTextStyle.Hint, color = c.muted)
             else -> {
                 if (item.h < 2) FamText("${mine.tasks.size} open", style = FamTextStyle.Card)
+                ActionBadge(TileRules.late(LocalTileData.current.badges, TileRules.tasksLate(mine.tasks, java.time.OffsetDateTime.now())), "overdue")
                 for (t in mine.tasks.take(rows)) FamText(t.title, maxLines = 1)
                 val more = mine.tasks.size - rows
                 if (more > 0) FamText("$more more", style = FamTextStyle.Hint, color = c.muted)

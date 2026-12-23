@@ -708,6 +708,12 @@ class ServerRoundTripTest {
         assertEquals("Family car", moved.name)
         assertEquals(home.id, moved.parent)
         assertTrue(m.detail(gid, car.id).history.any { it.title == "Brake pads" })
+        // Archiving takes it off the list and keeps its history; bringing it back restores it.
+        val keep = m.detail(gid, car.id).asset
+        m.setArchived(gid, keep, true)
+        assertTrue(m.assets(gid).none { it.id == car.id } && m.archived(gid).any { it.id == car.id })
+        m.setArchived(gid, m.archived(gid).first { it.id == car.id }, false)
+        assertTrue(m.assets(gid).any { it.id == car.id } && m.detail(gid, car.id).history.any { it.title == "Brake pads" })
         assertTrue(m.library(gid, "").isEmpty() || m.library(gid, "").all { it.assets.isNotEmpty() })
     }
 
