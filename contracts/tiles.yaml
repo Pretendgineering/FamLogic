@@ -263,6 +263,18 @@ tiles:
     empty: Search everything you can open
     denied: Search needs no permission
     easy: true
+  - id: camera
+    label: Camera
+    sizes: [2x2, 4x2]
+    minimum: 2x2
+    essential:
+      2x2: The camera's name and a button to show a picture
+      4x2: The picture when asked for, with the time it was taken
+    empty: Choose a camera in the tile's settings
+    denied: You cannot see this camera
+    easy: false
+    settings:
+      - { key: camera, label: Camera, type: string, default: "" }
   - id: board
     label: Bulletin Board
     module: board
