@@ -166,6 +166,8 @@ type Deps struct {
 	Feed FeedService
 	// Board serves the Bulletin Board. Nil leaves it off.
 	Board BoardService
+	// ScreenIdentity serves PINs for shared screens and identifying at a screen. Nil leaves them off.
+	ScreenIdentity ScreenIdentityService
 	// Immich serves the server admin's allow-list of outside addresses and Immich
 	// sources for picture frames. Nil leaves them off.
 	Immich ImmichService
@@ -317,7 +319,10 @@ func Handler(d Deps) http.Handler {
 			if d.Immich != nil {
 				pictures = d.Immich
 			}
-			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: pictures, Timelines: d.Timelines, Feed: d.Feed})
+			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: pictures, Timelines: d.Timelines, Feed: d.Feed, Identity: d.ScreenIdentity})
+		}
+		if d.ScreenIdentity != nil && d.Groups != nil {
+			screenPinRoutes(mux, d.Identity, d.Groups, d.ScreenIdentity)
 		}
 		if d.Immich != nil && d.Albums != nil && d.Groups != nil {
 			immichRoutes(mux, d.Identity, d.Groups, d.Albums, d.Immich)

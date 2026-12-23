@@ -65,6 +65,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/rewards"
 	"github.com/pretendgineering/famlogic/server/internal/routines"
 	"github.com/pretendgineering/famlogic/server/internal/safefetch"
+	"github.com/pretendgineering/famlogic/server/internal/screenid"
 	"github.com/pretendgineering/famlogic/server/internal/serverstatus"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/store"
@@ -329,6 +330,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}
 	// Immich sources for picture frames. The demo never reads outside, so it has none.
+	screenIDSvc := &screenid.Service{DB: db}
 	var immichAPI api.ImmichService
 	if !cfg.Demo {
 		immichAPI = &immich.Service{DB: db, Seal: keyring, Albums: albumSvc}
@@ -391,6 +393,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Board:              boardSvc,
 			Albums:             albumSvc,
 			Immich:             immichAPI,
+			ScreenIdentity:     screenIDSvc,
 			Polls:              pollSvc,
 			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
 			CalDAV:             &caldav.Handler{Cal: calendarSvc, Auth: ids},

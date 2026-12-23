@@ -6942,6 +6942,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/shared-screen-pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Whether I have a PIN for shared screens
+         * @description Never returns the PIN.
+         */
+        get: operations["getScreenPin"];
+        /**
+         * Set my PIN for shared screens
+         * @description 4 to 8 digits, not an obvious one such as 1234. Replaces any earlier PIN and ends any identification made with it.
+         */
+        put: operations["setScreenPin"];
+        post?: never;
+        /**
+         * Remove my PIN for shared screens
+         * @description Ends any identification as me at once.
+         */
+        delete: operations["clearScreenPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * People who can identify at this screen
+         * @description For a paired screen that allows identifying. Only members who have set a PIN, by first name.
+         */
+        get: operations["listScreenPeople"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/identify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Identify the person at this screen
+         * @description Checks a personal PIN. Every failure looks the same, and five wrong tries lock that PIN for five minutes. The screen then shows the person's own open tasks until nobody touches it for its idle time, then returns to its shared view.
+         */
+        post: operations["identifyAtScreen"];
+        /**
+         * Go back to the shared view now
+         * @description The screen forgets who was at it.
+         */
+        delete: operations["leaveScreen"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/me": {
+        parameters: {
+            query?: {
+                /** @description True when the person just touched the screen; only then does it stay identified longer. */
+                active?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who is at this screen and their own open tasks
+         * @description Reading it counts as using the screen. Identified false means the shared view.
+         */
+        get: operations["getScreenIdentity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/albums": {
         parameters: {
             query?: never;
@@ -10375,6 +10472,41 @@ export interface components {
         AllowOutboundHostRequest: {
             host: string;
         };
+        ScreenPinStatus: {
+            set: boolean;
+        };
+        SetScreenPinRequest: {
+            /** @description Digits only. */
+            pin: string;
+        };
+        ScreenPerson: {
+            membershipId: string;
+            firstName: string;
+        };
+        ScreenPeopleList: {
+            people: components["schemas"]["ScreenPerson"][];
+        };
+        ScreenIdentifyRequest: {
+            membershipId: string;
+            pin: string;
+        };
+        MyDayTask: {
+            id: string;
+            title: string;
+            priority: string;
+            due?: string;
+        };
+        ScreenIdentity: {
+            identified: boolean;
+            firstName?: string;
+            /**
+             * Format: date-time
+             * @description When the screen goes back to its shared view if nobody touches it.
+             */
+            expiresAt?: string;
+            /** @description The person's own open tasks, at most 20, soonest first. */
+            tasks: components["schemas"]["MyDayTask"][];
+        };
         Album: {
             id: string;
             revision: number;
@@ -11450,6 +11582,10 @@ export interface components {
             timers: boolean;
             /** @description Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed. */
             albums?: string[];
+            /** @description People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default. */
+            identify?: boolean;
+            /** @description How long the screen stays identified with nobody touching it. 60 when left out. */
+            identifySeconds?: number;
         };
         Display: {
             id: string;
@@ -34465,6 +34601,305 @@ export interface operations {
             };
             /** @description Not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getScreenPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenPinStatus"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setScreenPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetScreenPinRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenPinStatus"];
+                };
+            };
+            /** @description Not a usable PIN. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clearScreenPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenPinStatus"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listScreenPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenPeopleList"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not identify people. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    identifyAtScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScreenIdentifyRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenIdentity"];
+                };
+            };
+            /** @description That did not work. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not identify people. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Too many tries. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    leaveScreen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not identify people. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getScreenIdentity: {
+        parameters: {
+            query?: {
+                /** @description True when the person just touched the screen; only then does it stay identified longer. */
+                active?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenIdentity"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not identify people. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

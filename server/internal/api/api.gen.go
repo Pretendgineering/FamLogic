@@ -5523,6 +5523,12 @@ type DisplayViewer struct {
 	// Albums Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed.
 	Albums *[]string `json:"albums,omitempty"`
 
+	// Identify People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.
+	Identify *bool `json:"identify,omitempty"`
+
+	// IdentifySeconds How long the screen stays identified with nobody touching it. 60 when left out.
+	IdentifySeconds *int `json:"identifySeconds,omitempty"`
+
 	// Modules Tile modules the screen may show, such as calendar, meals, board.
 	Modules []string `json:"modules"`
 	Timers  bool     `json:"timers"`
@@ -7160,6 +7166,14 @@ type MemberList struct {
 	Members []Member `json:"members"`
 }
 
+// MyDayTask defines model for MyDayTask.
+type MyDayTask struct {
+	Due      *string `json:"due,omitempty"`
+	Id       string  `json:"id"`
+	Priority string  `json:"priority"`
+	Title    string  `json:"title"`
+}
+
 // MySetting defines model for MySetting.
 type MySetting struct {
 	// Allowed The choices, for an enum setting.
@@ -8314,6 +8328,39 @@ type ScaledIngredients struct {
 	Servings    int                `json:"servings"`
 }
 
+// ScreenIdentifyRequest defines model for ScreenIdentifyRequest.
+type ScreenIdentifyRequest struct {
+	MembershipId string `json:"membershipId"`
+	Pin          string `json:"pin"`
+}
+
+// ScreenIdentity defines model for ScreenIdentity.
+type ScreenIdentity struct {
+	// ExpiresAt When the screen goes back to its shared view if nobody touches it.
+	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	FirstName  *string    `json:"firstName,omitempty"`
+	Identified bool       `json:"identified"`
+
+	// Tasks The person's own open tasks, at most 20, soonest first.
+	Tasks []MyDayTask `json:"tasks"`
+}
+
+// ScreenPeopleList defines model for ScreenPeopleList.
+type ScreenPeopleList struct {
+	People []ScreenPerson `json:"people"`
+}
+
+// ScreenPerson defines model for ScreenPerson.
+type ScreenPerson struct {
+	FirstName    string `json:"firstName"`
+	MembershipId string `json:"membershipId"`
+}
+
+// ScreenPinStatus defines model for ScreenPinStatus.
+type ScreenPinStatus struct {
+	Set bool `json:"set"`
+}
+
 // SendPollRequest defines model for SendPollRequest.
 type SendPollRequest struct {
 	// CalendarId For a calendar: which calendar.
@@ -8468,6 +8515,12 @@ type SetProfilePhotoRequest struct {
 	// BlobId The uploaded file, or empty to take the photo off.
 	BlobId   string `json:"blobId"`
 	ChangeId string `json:"changeId"`
+}
+
+// SetScreenPinRequest defines model for SetScreenPinRequest.
+type SetScreenPinRequest struct {
+	// Pin Digits only.
+	Pin string `json:"pin"`
 }
 
 // SetSuspensionRequest defines model for SetSuspensionRequest.
@@ -9102,6 +9155,12 @@ type GetDisplayCalendarParams struct {
 	To   time.Time `form:"to" json:"to"`
 }
 
+// GetScreenIdentityParams defines parameters for GetScreenIdentity.
+type GetScreenIdentityParams struct {
+	// Active True when the person just touched the screen; only then does it stay identified longer.
+	Active *bool `form:"active,omitempty" json:"active,omitempty"`
+}
+
 // GetDisplayMealsParams defines parameters for GetDisplayMeals.
 type GetDisplayMealsParams struct {
 	From *string `form:"from,omitempty" json:"from,omitempty"`
@@ -9383,6 +9442,9 @@ type OpenCareCardJSONRequestBody = OpenCareCardRequest
 
 // ClaimDisplayPairingJSONRequestBody defines body for ClaimDisplayPairing for application/json ContentType.
 type ClaimDisplayPairingJSONRequestBody = ClaimDisplayPairingRequest
+
+// IdentifyAtScreenJSONRequestBody defines body for IdentifyAtScreen for application/json ContentType.
+type IdentifyAtScreenJSONRequestBody = ScreenIdentifyRequest
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
@@ -9836,6 +9898,9 @@ type UpdateRoutineJSONRequestBody = RoutineInput
 
 // StartRoutineJSONRequestBody defines body for StartRoutine for application/json ContentType.
 type StartRoutineJSONRequestBody = StartRoutineRequest
+
+// SetScreenPinJSONRequestBody defines body for SetScreenPin for application/json ContentType.
+type SetScreenPinJSONRequestBody = SetScreenPinRequest
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest

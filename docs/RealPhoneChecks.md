@@ -37,3 +37,14 @@ Use a real Immich with a shared album of at least 200 pictures, a server you can
 6. Tick it again, then take the host off the Server page list. Check pictures stop and that the Immich address cannot be added again until it is listed.
 7. Repeat the allow and revoke steps by deleting the source. Check unrelated FamLogic albums keep playing throughout.
 8. Look at the server's responses and logs for the share key; there must be none.
+
+## Identifying at a shared screen (S24, QA-DISPLAY)
+
+Use a paired TV or screen and two accounts in the Cedar test group (one adult, one child).
+
+1. Under Family Display, set a PIN as each account (4 to 8 digits). Check "1234" is refused. In the screen's settings turn on the PIN option and save.
+2. At the screen choose "Who is here?". Check both first names are offered and nobody without a PIN is.
+3. Enter a wrong PIN five times. Check the sixth try with the right PIN is refused for about five minutes, from any screen.
+4. Enter the right PIN. Check only that person's own open tasks show, with nothing from other people, and that a child sees no more than on their own phone.
+5. Leave the screen alone for the idle time. Check it returns to the shared view and none of the person's tasks remain. Touch it during the countdown and check the time is extended, but never past ten minutes.
+6. Press Done and check the same. Remove the PIN on a phone while identified and check the screen returns to the shared view within seconds.

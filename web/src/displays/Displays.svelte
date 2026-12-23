@@ -11,6 +11,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import AlbumsPanel from './AlbumsPanel.svelte';
+  import PinCard from './PinCard.svelte';
   import { hhmm, minutes, weekdayNames } from '../timelines/words';
   import { moduleWords, parseSize, placeable, ruleWords, viewerModules, type Offered } from './words';
 
@@ -184,13 +185,13 @@
   }
 
   // ---- Screens ----
-  type ScreenDraft = { id: string | null; name: string; room: string; profileId: string; modules: string[]; albums: string[]; addGroceries: boolean; timers: boolean };
+  type ScreenDraft = { id: string | null; name: string; room: string; profileId: string; modules: string[]; albums: string[]; addGroceries: boolean; timers: boolean; identify: boolean; identifySeconds: number };
   let screen = $state<ScreenDraft | null>(null);
   function newScreen() {
-    screen = { id: null, name: '', room: '', profileId: profiles[0]?.id ?? '', modules: ['calendar', 'meals', 'weather', 'timers'], albums: [], addGroceries: false, timers: true };
+    screen = { id: null, name: '', room: '', profileId: profiles[0]?.id ?? '', modules: ['calendar', 'meals', 'weather', 'timers'], albums: [], addGroceries: false, timers: true, identify: false, identifySeconds: 60 };
   }
   function editScreen(s: SharedScreen) {
-    screen = { id: s.id, name: s.name, room: s.room, profileId: s.profileId ?? '', modules: [...s.viewer.modules], albums: [...(s.viewer.albums ?? [])], addGroceries: s.viewer.addGroceries, timers: s.viewer.timers };
+    screen = { id: s.id, name: s.name, room: s.room, profileId: s.profileId ?? '', modules: [...s.viewer.modules], albums: [...(s.viewer.albums ?? [])], addGroceries: s.viewer.addGroceries, timers: s.viewer.timers, identify: s.viewer.identify ?? false, identifySeconds: s.viewer.identifySeconds ?? 60 };
   }
   function toggleModule(m: string) {
     if (!screen) return;
@@ -203,7 +204,7 @@
   async function saveScreen() {
     const s = screen;
     if (!s) return;
-    const body = { name: s.name.trim(), room: s.room.trim() || undefined, profileId: s.profileId || undefined, viewer: { modules: s.modules, albums: s.modules.includes('photos') ? s.albums : [], addGroceries: s.addGroceries, timers: s.timers } };
+    const body = { name: s.name.trim(), room: s.room.trim() || undefined, profileId: s.profileId || undefined, viewer: { modules: s.modules, albums: s.modules.includes('photos') ? s.albums : [], addGroceries: s.addGroceries, timers: s.timers, identify: s.identify, identifySeconds: s.identifySeconds } };
     if (await act('screen', () => api.saveSharedScreen(group.groupId, s.id, body))) screen = null;
   }
 
@@ -281,6 +282,7 @@
   {/if}
   {#if canManage}<div class="top"><Button onclick={newScreen}>Add a screen</Button></div>{/if}
 
+  <PinCard {api} {group} />
   <AlbumsPanel {api} {group} {albums} {sources} canMake={canMakeAlbum} onchange={() => void load()} />
 
   <h2>Display profiles</h2>
@@ -467,6 +469,12 @@
       {/if}
       <label class="check"><input type="checkbox" bind:checked={screen.addGroceries} /> They can add groceries to the household list</label>
       <label class="check"><input type="checkbox" bind:checked={screen.timers} /> They can start and stop timers</label>
+      <label class="check"><input type="checkbox" bind:checked={screen.identify} /> People can enter their own PIN to see their own tasks for a short time</label>
+      {#if screen.identify}
+        <label class="f">Back to the shared view after (seconds, 15 to 300)
+          <input type="number" min="15" max="300" bind:value={screen.identifySeconds} />
+        </label>
+      {/if}
       <p class="quiet">Private details, chores for one person, stars, messages and settings stay off every shared screen.</p>
     </fieldset>
     {#snippet actions()}

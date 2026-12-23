@@ -85,6 +85,14 @@ func apiDisplayViewer(v displays.Viewer) DisplayViewer {
 		m = []string{}
 	}
 	out := DisplayViewer{Modules: m, AddGroceries: v.AddGroceries, Timers: v.Timers}
+	if v.Identify {
+		id := true
+		out.Identify = &id
+	}
+	if v.IdentifySeconds > 0 {
+		n := v.IdentifySeconds
+		out.IdentifySeconds = &n
+	}
 	if len(v.Albums) > 0 {
 		al := append([]string{}, v.Albums...)
 		out.Albums = &al
@@ -164,6 +172,12 @@ func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService
 		x := displays.DisplayInput{Name: in.Name, Viewer: displays.Viewer{Modules: in.Viewer.Modules, AddGroceries: in.Viewer.AddGroceries, Timers: in.Viewer.Timers}}
 		if in.Viewer.Albums != nil {
 			x.Viewer.Albums = *in.Viewer.Albums
+		}
+		if in.Viewer.Identify != nil {
+			x.Viewer.Identify = *in.Viewer.Identify
+		}
+		if in.Viewer.IdentifySeconds != nil {
+			x.Viewer.IdentifySeconds = *in.Viewer.IdentifySeconds
 		}
 		if in.Room != nil {
 			x.Room = *in.Room
@@ -359,7 +373,7 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 // ScreenReaders are the services a screen may read from. Each is held as `any`,
 // and a route exists only for a service that has its Screen methods.
 type ScreenReaders struct {
-	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums, Timelines, Feed any
+	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums, Timelines, Feed, Identity any
 }
 
 // displayScreenRoutes serves the screens themselves. They sign in with no
@@ -626,6 +640,11 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 			}
 			writeJSON(w, http.StatusOK, apiTimeline(t))
 		})
+	}
+	if si, ok := rd.Identity.(screenIdentity); ok {
+		if tk, ok := rd.Tasks.(myDayLister); ok {
+			screenIdentityRoutes(mux, si, tk, screenOf)
+		}
 	}
 	if fd, ok := rd.Feed.(interface {
 		ScreenPosts(ctx context.Context, groupID string) ([]feed.Post, error)

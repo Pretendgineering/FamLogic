@@ -127,6 +127,12 @@ type Viewer struct {
 	// Albums are the photo albums this screen may show, in the order to play them.
 	// A screen sees no album that is not listed here.
 	Albums []string `json:"albums,omitempty"`
+	// Identify lets people at the screen identify themselves with a personal PIN to see
+	// their own tasks for a short time (spec 04B). Off by default.
+	Identify bool `json:"identify,omitempty"`
+	// IdentifySeconds is how long the screen stays identified with nobody touching it:
+	// 15 to 300, and 60 when zero.
+	IdentifySeconds int `json:"identifySeconds,omitempty"`
 }
 
 // Display is one registered screen.
@@ -477,6 +483,9 @@ func cleanViewer(v Viewer) (Viewer, error) {
 	}
 	sort.Strings(out)
 	v.Modules = out
+	if v.IdentifySeconds != 0 && (v.IdentifySeconds < 15 || v.IdentifySeconds > 300) {
+		return v, bad("a screen stays identified for 15 to 300 seconds with nobody touching it")
+	}
 	if len(v.Albums) > 20 {
 		return v, bad("a screen can show up to 20 albums")
 	}
