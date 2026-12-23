@@ -112,3 +112,7 @@ Use two real phones signed in to two accounts of one test group (one will share,
 3. Take the camera's permission back for the kitchen screen. Within one update the picture is gone and the camera's name too.
 4. Turn the camera off. The tile says there is no picture right now and recovers when the camera is back.
 5. Leave the screen's page. Nothing from the camera stays in the browser's storage or cache.
+
+## Car screen rules (S25)
+
+Not yet tried on a real car or head unit. When one is available: set the car screen's profile in Screen time, then check that with no driver chosen only the most restricted view shows; that choosing a driver and confirming parked opens maintenance, fuel and the driver card; that moving at walking pace or faster closes them again; that a notification shows a count without its words. QA-LAUNCH car checks stay unmarked until then.

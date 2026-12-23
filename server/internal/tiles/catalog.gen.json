@@ -444,7 +444,7 @@
       "easy": true
     },
     {
-      "id": "camera",
+      "id": "camera.mine",
       "label": "Camera",
       "sizes": [
         "2x2",

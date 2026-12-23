@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -143,5 +144,38 @@ func TestFeedCommentsAndReactionsAPI(t *testing.T) {
 	}
 	if rec := do(h, "GET", g+"/feed/posts/nope/comments", fx.jt.Token, nil); rec.Code != 404 {
 		t.Fatalf("%d", rec.Code)
+	}
+}
+
+func TestFeedMemoriesAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h := Handler(Deps{Version: "v", Identity: fx.ids, Groups: groups.NewService(fx.cal.DB, time.Now), Feed: &feed.Service{Records: fx.cal.Records, DB: fx.cal.DB}})
+	g := fx.g + "/feed/memories"
+	if rec := do(h, "GET", g+"?date=2026-12-23", "", nil); rec.Code != 401 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "GET", g, fx.ct.Token, nil); rec.Code != 400 {
+		t.Fatalf("a missing date: %d", rec.Code)
+	}
+	var m FeedMemories
+	rec := do(h, "GET", g+"?date=2026-12-23&zone=UTC", fx.ct.Token, nil)
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &m) != nil || !m.Enabled || m.Posts == nil || len(m.Posts) != 0 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var set FeedMemorySettings
+	rec = do(h, "GET", g+"/settings", fx.ct.Token, nil)
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &set) != nil || !set.Enabled || set.HiddenPosts == nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "PUT", g+"/settings", fx.ct.Token, map[string]any{"enabled": false, "hiddenPosts": []string{"p1"}, "hiddenPeople": []string{}, "hiddenDates": []string{"12-25"}})
+	if rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &set) != nil || set.Enabled || len(set.HiddenDates) != 1 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "PUT", g+"/settings", fx.ct.Token, map[string]any{"enabled": true, "hiddenPosts": []string{}, "hiddenPeople": []string{}, "hiddenDates": []string{"99-99"}}); rec.Code != 400 {
+		t.Fatalf("a bad day: %d", rec.Code)
+	}
+	// Someone else's choices are their own.
+	if rec := do(h, "GET", g+"/settings", fx.jt.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"enabled":true`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }

@@ -317,3 +317,79 @@ func feedSettingsRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedSetti
 		writeJSON(w, http.StatusOK, apiFeedSettings(s))
 	}))
 }
+
+// FeedMemoriesService is the Memories side of the Feed: the person's own look back at earlier years.
+type FeedMemoriesService interface {
+	Memories(ctx context.Context, a records.Actor, date, zone string) (feed.MemoryList, error)
+	MemorySettings(ctx context.Context, a records.Actor) (feed.MemorySettings, error)
+	SetMemorySettings(ctx context.Context, a records.Actor, in feed.MemorySettings) (feed.MemorySettings, error)
+}
+
+func apiFeedMemorySettings(m feed.MemorySettings) FeedMemorySettings {
+	nz := func(v []string) []string {
+		if v == nil {
+			return []string{}
+		}
+		return v
+	}
+	return FeedMemorySettings{Enabled: m.Enabled, HiddenPosts: nz(m.HiddenPosts), HiddenPeople: nz(m.HiddenPeople), HiddenDates: nz(m.HiddenDates)}
+}
+
+func feedMemoriesRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedMemoriesService) {
+	resolve := groupActor(gs)
+	fail := func(w http.ResponseWriter, err error) {
+		switch {
+		case errors.Is(err, feed.ErrNotAllowed), errors.Is(err, records.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.Is(err, feed.ErrBad):
+			writeError(w, http.StatusBadRequest, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	mux.HandleFunc("GET /v1/groups/{groupId}/feed/memories", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		m, err := fs.Memories(r.Context(), a, r.URL.Query().Get("date"), r.URL.Query().Get("zone"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := FeedMemories{Enabled: m.Enabled, Posts: make([]FeedPost, 0, len(m.Posts))}
+		for _, post := range m.Posts {
+			out.Posts = append(out.Posts, apiFeedPost(post))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/feed/memories/settings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		m, err := fs.MemorySettings(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiFeedMemorySettings(m))
+	}))
+	mux.HandleFunc("PUT /v1/groups/{groupId}/feed/memories/settings", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in FeedMemorySettings
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return
+		}
+		m, err := fs.SetMemorySettings(r.Context(), a, feed.MemorySettings{Enabled: in.Enabled, HiddenPosts: in.HiddenPosts, HiddenPeople: in.HiddenPeople, HiddenDates: in.HiddenDates})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiFeedMemorySettings(m))
+	}))
+}

@@ -10,7 +10,8 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import EmergencyCard from './EmergencyCard.svelte';
   import SafeJourney from './SafeJourney.svelte';
-  import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
+  import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, positionLine, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
+  import { positionBody } from './position';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -80,10 +81,24 @@
       if (counting <= 0) {
         clearInterval(timer);
         counting = 0;
-        void act('sos', () => api.startSafetySos(group.groupId, checkNote.trim(), sosPractice), sosPractice ? 'Practice SOS: nothing was sent.' : 'SOS sent.');
+        void act('sos', async () => api.startSafetySos(group.groupId, checkNote.trim(), sosPractice, sosPractice ? undefined : await positionBody()), sosPractice ? 'Practice SOS: nothing was sent.' : 'SOS sent.');
       }
     }, 1000);
   }
+  // While my own SOS is active, the device's newest reading goes with it every minute. The server keeps only a
+  // reading from outside my private zones, and it ends when the SOS ends.
+  const mineActive = $derived(sosList.find((x) => x.state === 'active' && !x.practice && x.subjectId === group.membershipId));
+  $effect(() => {
+    const id = mineActive?.id;
+    if (!id) return;
+    const send = async () => {
+      const where = await positionBody();
+      if (where) await api.shareSafetySosPosition(group.groupId, id, where).catch(() => undefined);
+    };
+    void send();
+    const every = setInterval(() => void send(), 60000);
+    return () => clearInterval(every);
+  });
   function cancelSos() {
     clearInterval(timer);
     counting = 0;
@@ -143,7 +158,7 @@
 
   <Card title="SOS">
     <div class="stack">
-      <p class="quiet">Tells everyone you chose, at once, even if they have quiet hours on. It does not contact emergency services and does not send where you are. If you need help right now, call emergency services yourself.</p>
+      <p class="quiet">Tells everyone you chose, at once, even if they have quiet hours on. It does not contact emergency services. If this device can tell where you are, your latest position from outside your private places goes with it, and it stops when the SOS ends. If you need help right now, call emergency services yourself.</p>
       {#if counting > 0}
         <p role="status" class="count">Sending in {counting}. Press Cancel to stop it.</p>
         <div class="acts"><Button variant="secondary" onclick={cancelSos}>Cancel</Button></div>
@@ -158,6 +173,7 @@
             <strong>{x.subjectId === group.membershipId ? 'Your SOS' : `SOS from ${x.subject}`}</strong>{x.practice ? ' (practice)' : ''}{x.state === 'resolved' ? ' (ended)' : ''}{x.note ? `: ${x.note}` : ''}
             <ul class="plain sub">
               {#each x.recipients as r (r.membershipId)}<li>{sosRecipientLine(r)}</li>{/each}
+              {#if x.position && x.state === 'active'}<li>{positionLine(x.position)}</li>{/if}
               {#if x.state === 'active' && x.subjectId === group.membershipId && x.recipients.length === 0}<li>Nobody was told.</li>{/if}
             </ul>
             {#if x.state === 'active' && x.subjectId === group.membershipId}

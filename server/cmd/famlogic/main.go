@@ -274,6 +274,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	dayProfileSvc := &dayprofiles.Service{DB: db, Allow: recordsSvc.Allow}
+	taskSvc.Kind = dayProfileSvc.KindOn
 	calendarSvc.Kind = dayProfileSvc.KindOn
 	exportSvc := &export.Service{Tasks: taskSvc, Calendars: calendarSvc, Contacts: profileSvc, Albums: albumSvc, Files: blobSvc, Meetings: meetingSvc, Member: recordsSvc.MembershipOf}
 	dayProfileKinds := (&dayprofiles.Service{DB: db, Allow: taskSvc.Allow}).KindsFor
@@ -315,6 +316,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return 0, calendar.ErrNotFound
 	}
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
+	safetySvc.Zones = zoneInside{zoneSvc}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
@@ -333,6 +335,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
+	taskSvc.Notify = outbox
 	boardSvc.Notify = outbox
 	boardSvc.Events = calendarSvc // a notice linked to an event expires with it
 	boardSvc.Register(jobEngine)  // acknowledgement reminders; before the loop starts
@@ -368,9 +371,13 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err := journeySvc.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "journey expiry: %s", err)
 	}
+	taskSvc.Register(jobEngine)
 	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
 	if err := calendarSvc.EnsureSourceSweep(ctx, jobEngine); err != nil {
 		return fail(1, "calendar sources: %s", err)
+	}
+	if err := taskSvc.EnsureReminderSource(ctx, jobEngine); err != nil {
+		return fail(1, "task reminders: %s", err)
 	}
 	if err := calendarSvc.EnsureReminderSource(ctx, jobEngine); err != nil {
 		return fail(1, "calendar reminders: %s", err)
@@ -675,4 +682,13 @@ func (c calendarDays) DaysShown(ctx context.Context, a calendar.Actor, from, to 
 		out = append(out, calendar.DayShown{Date: x.Date, Title: x.Person + ": " + x.Kind, SubjectRef: x.Subject})
 	}
 	return out, nil
+}
+
+// zoneInside tells the Safety service whether a reading falls in any of a person's private zones, whatever the
+// zone's mode: an SOS or a journey never shares a position from inside one.
+type zoneInside struct{ z *privacyzones.Service }
+
+func (a zoneInside) Inside(ctx context.Context, group, member string, lat, lng float64) (bool, error) {
+	r, err := a.z.Restrict(ctx, group, member, lat, lng)
+	return r.Mode != "", err
 }

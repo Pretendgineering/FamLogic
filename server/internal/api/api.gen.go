@@ -6178,16 +6178,25 @@ type CreateProfileVaccineRequest struct {
 
 // CreateTaskRequest defines model for CreateTaskRequest.
 type CreateTaskRequest struct {
-	Assignees *[]string                  `json:"assignees,omitempty"`
-	Audience  *TaskAudience              `json:"audience,omitempty"`
-	ChangeId  string                     `json:"changeId"`
-	Due       *string                    `json:"due,omitempty"`
-	Items     *[]string                  `json:"items,omitempty"`
-	Notes     *string                    `json:"notes,omitempty"`
+	Assignees *[]string     `json:"assignees,omitempty"`
+	Audience  *TaskAudience `json:"audience,omitempty"`
+	ChangeId  string        `json:"changeId"`
+	Due       *string       `json:"due,omitempty"`
+
+	// ExceptKinds Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+	Items       *[]string `json:"items,omitempty"`
+	Notes       *string   `json:"notes,omitempty"`
+
+	// OnlyKinds Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+	OnlyKinds *[]string                  `json:"onlyKinds,omitempty"`
 	Priority  *CreateTaskRequestPriority `json:"priority,omitempty"`
-	Repeat    *TaskRepeat                `json:"repeat,omitempty"`
-	Start     *string                    `json:"start,omitempty"`
-	Title     string                     `json:"title"`
+
+	// Reminders Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+	Reminders *[]int      `json:"reminders,omitempty"`
+	Repeat    *TaskRepeat `json:"repeat,omitempty"`
+	Start     *string     `json:"start,omitempty"`
+	Title     string      `json:"title"`
 }
 
 // CreateTaskRequestPriority defines model for CreateTaskRequest.Priority.
@@ -6790,14 +6799,23 @@ type EditTaskRequest struct {
 	ChangeId     string `json:"changeId"`
 
 	// ClearRepeat Take the repeat off. Cannot be sent together with repeat.
-	ClearRepeat *bool                    `json:"clearRepeat,omitempty"`
-	Due         *string                  `json:"due,omitempty"`
-	Items       *[]TaskItemInput         `json:"items,omitempty"`
-	Notes       *string                  `json:"notes,omitempty"`
-	Priority    *EditTaskRequestPriority `json:"priority,omitempty"`
-	Repeat      *TaskRepeat              `json:"repeat,omitempty"`
-	Start       *string                  `json:"start,omitempty"`
-	Title       *string                  `json:"title,omitempty"`
+	ClearRepeat *bool   `json:"clearRepeat,omitempty"`
+	Due         *string `json:"due,omitempty"`
+
+	// ExceptKinds Replaces the list. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string        `json:"exceptKinds,omitempty"`
+	Items       *[]TaskItemInput `json:"items,omitempty"`
+	Notes       *string          `json:"notes,omitempty"`
+
+	// OnlyKinds Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+	OnlyKinds *[]string                `json:"onlyKinds,omitempty"`
+	Priority  *EditTaskRequestPriority `json:"priority,omitempty"`
+
+	// Reminders Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+	Reminders *[]int      `json:"reminders,omitempty"`
+	Repeat    *TaskRepeat `json:"repeat,omitempty"`
+	Start     *string     `json:"start,omitempty"`
+	Title     *string     `json:"title,omitempty"`
 }
 
 // EditTaskRequestPriority defines model for EditTaskRequest.Priority.
@@ -7021,6 +7039,25 @@ type FeedComment struct {
 // FeedCommentList defines model for FeedCommentList.
 type FeedCommentList struct {
 	Comments []FeedComment `json:"comments"`
+}
+
+// FeedMemories defines model for FeedMemories.
+type FeedMemories struct {
+	// Enabled Whether this person has Memories turned on.
+	Enabled bool       `json:"enabled"`
+	Posts   []FeedPost `json:"posts"`
+}
+
+// FeedMemorySettings defines model for FeedMemorySettings.
+type FeedMemorySettings struct {
+	Enabled bool `json:"enabled"`
+
+	// HiddenDates Days of the year written month-day, such as 12-25.
+	HiddenDates []string `json:"hiddenDates"`
+
+	// HiddenPeople Membership ids.
+	HiddenPeople []string `json:"hiddenPeople"`
+	HiddenPosts  []string `json:"hiddenPosts"`
 }
 
 // FeedPost defines model for FeedPost.
@@ -7567,6 +7604,20 @@ type LauncherBedtime struct {
 	End             int  `json:"end"`
 	Start           int  `json:"start"`
 	WindDownMinutes int  `json:"windDownMinutes"`
+}
+
+// LauncherCarProfile defines model for LauncherCarProfile.
+type LauncherCarProfile struct {
+	Drivers []struct {
+		MembershipId string `json:"membershipId"`
+		Name         string `json:"name"`
+	} `json:"drivers"`
+
+	// OpenWhileDriving Functions that stay open while driving, from navigation, calls, media, safety, rides and settings. Calls and safety are always in it.
+	OpenWhileDriving []string `json:"openWhileDriving"`
+
+	// VehicleId The Maintenance asset of the vehicle, or empty.
+	VehicleId string `json:"vehicleId"`
 }
 
 // LauncherCondition defines model for LauncherCondition.
@@ -9541,17 +9592,19 @@ type RoutineStepDurationKind string
 
 // SafeJourney defines model for SafeJourney.
 type SafeJourney struct {
-	CheckInEveryMin int    `json:"checkInEveryMin"`
-	ClosedAt        string `json:"closedAt"`
-	Destination     string `json:"destination"`
-	ExpiresAt       string `json:"expiresAt"`
-	Extensions      int    `json:"extensions"`
-	GraceMin        int    `json:"graceMin"`
-	Id              string `json:"id"`
-	Mine            bool   `json:"mine"`
-	NextCheckInAt   string `json:"nextCheckInAt"`
-	Practice        bool   `json:"practice"`
-	StartedAt       string `json:"startedAt"`
+	CheckInEveryMin int             `json:"checkInEveryMin"`
+	ClosedAt        string          `json:"closedAt"`
+	Destination     string          `json:"destination"`
+	ExpiresAt       string          `json:"expiresAt"`
+	Extensions      int             `json:"extensions"`
+	GraceMin        int             `json:"graceMin"`
+	Id              string          `json:"id"`
+	Mine            bool            `json:"mine"`
+	NextCheckInAt   string          `json:"nextCheckInAt"`
+	Position        *SafetyPosition `json:"position,omitempty"`
+	Practice        bool            `json:"practice"`
+	ShareLocation   *bool           `json:"shareLocation,omitempty"`
+	StartedAt       string          `json:"startedAt"`
 
 	// State active, arrived, ended or missed.
 	State     string               `json:"state"`
@@ -9580,6 +9633,9 @@ type SafeJourneyInput struct {
 	// GraceMin 0 for the default of 10, up to 60.
 	GraceMin *int  `json:"graceMin,omitempty"`
 	Practice *bool `json:"practice,omitempty"`
+
+	// ShareLocation Let the people who acknowledge watching see where I am while the journey is active.
+	ShareLocation *bool `json:"shareLocation,omitempty"`
 
 	// Watchers Membership ids asked to watch.
 	Watchers *[]string `json:"watchers,omitempty"`
@@ -9676,6 +9732,16 @@ type SafetyContactsRequest struct {
 	Contacts []SafetyContactInput `json:"contacts"`
 }
 
+// SafetyFix defines model for SafetyFix.
+type SafetyFix struct {
+	AccuracyM *float64 `json:"accuracyM,omitempty"`
+
+	// At When it was taken, RFC 3339. Left out means now.
+	At  *string `json:"at,omitempty"`
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
+}
+
 // SafetyNudge defines model for SafetyNudge.
 type SafetyNudge struct {
 	At     string          `json:"at"`
@@ -9760,6 +9826,23 @@ type SafetyPlanRequest struct {
 	Zone string `json:"zone"`
 }
 
+// SafetyPosition defines model for SafetyPosition.
+type SafetyPosition struct {
+	AccuracyM float64 `json:"accuracyM"`
+	At        string  `json:"at"`
+	Lat       float64 `json:"lat"`
+
+	// Live False when older than three minutes: the last position from outside the person's private zones.
+	Live bool    `json:"live"`
+	Lng  float64 `json:"lng"`
+}
+
+// SafetyPositionReport defines model for SafetyPositionReport.
+type SafetyPositionReport struct {
+	LastKnown *SafetyFix `json:"lastKnown,omitempty"`
+	Position  *SafetyFix `json:"position,omitempty"`
+}
+
 // SafetyRecipient defines model for SafetyRecipient.
 type SafetyRecipient struct {
 	// AcknowledgedAt Empty until that person explicitly acknowledged.
@@ -9840,11 +9923,12 @@ type SafetyRideRequest struct {
 
 // SafetySos defines model for SafetySos.
 type SafetySos struct {
-	At         string `json:"at"`
-	Id         string `json:"id"`
-	LastSentAt string `json:"lastSentAt"`
-	Note       string `json:"note"`
-	Practice   bool   `json:"practice"`
+	At         string          `json:"at"`
+	Id         string          `json:"id"`
+	LastSentAt string          `json:"lastSentAt"`
+	Note       string          `json:"note"`
+	Position   *SafetyPosition `json:"position,omitempty"`
+	Practice   bool            `json:"practice"`
 
 	// Recipients Empty when I have no contacts, so nobody was told.
 	Recipients []SafetySosRecipient `json:"recipients"`
@@ -9882,7 +9966,9 @@ type SafetySosRecipientState string
 
 // SafetySosRequest defines model for SafetySosRequest.
 type SafetySosRequest struct {
-	Note *string `json:"note,omitempty"`
+	LastKnown *SafetyFix `json:"lastKnown,omitempty"`
+	Note      *string    `json:"note,omitempty"`
+	Position  *SafetyFix `json:"position,omitempty"`
 
 	// Practice A rehearsal: recorded, sent to nobody.
 	Practice *bool `json:"practice,omitempty"`
@@ -9943,6 +10029,13 @@ type SaveJourneyRequest struct {
 	Name        string                   `json:"name"`
 	PlaceId     *string                  `json:"placeId,omitempty"`
 	Recipients  *[]JourneyRecipientInput `json:"recipients,omitempty"`
+}
+
+// SaveLauncherCarProfileRequest defines model for SaveLauncherCarProfileRequest.
+type SaveLauncherCarProfileRequest struct {
+	Drivers          []string `json:"drivers"`
+	OpenWhileDriving []string `json:"openWhileDriving"`
+	VehicleId        *string  `json:"vehicleId,omitempty"`
 }
 
 // SaveLauncherDeviceRequest defines model for SaveLauncherDeviceRequest.
@@ -10519,23 +10612,32 @@ type Task struct {
 	CompletedAt string       `json:"completedAt"`
 	CompletedBy string       `json:"completedBy"`
 	Due         string       `json:"due"`
-	History     []TaskEntry  `json:"history"`
-	Id          string       `json:"id"`
-	Items       []TaskItem   `json:"items"`
+
+	// ExceptKinds Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string   `json:"exceptKinds,omitempty"`
+	History     []TaskEntry `json:"history"`
+	Id          string      `json:"id"`
+	Items       []TaskItem  `json:"items"`
 
 	// Kind Worked out from the repeat and the items, never set directly.
-	Kind          TaskKind     `json:"kind"`
-	Notes         string       `json:"notes"`
+	Kind  TaskKind `json:"kind"`
+	Notes string   `json:"notes"`
+
+	// OnlyKinds Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+	OnlyKinds     *[]string    `json:"onlyKinds,omitempty"`
 	Owner         string       `json:"owner"`
 	Prerequisites []string     `json:"prerequisites"`
 	Priority      TaskPriority `json:"priority"`
 	Private       bool         `json:"private"`
-	Repeat        *TaskRepeat  `json:"repeat,omitempty"`
-	Revision      int          `json:"revision"`
-	Start         string       `json:"start"`
-	Status        TaskStatus   `json:"status"`
-	Title         string       `json:"title"`
-	Waiting       TaskWaiting  `json:"waiting"`
+
+	// Reminders Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+	Reminders *[]int      `json:"reminders,omitempty"`
+	Repeat    *TaskRepeat `json:"repeat,omitempty"`
+	Revision  int         `json:"revision"`
+	Start     string      `json:"start"`
+	Status    TaskStatus  `json:"status"`
+	Title     string      `json:"title"`
+	Waiting   TaskWaiting `json:"waiting"`
 }
 
 // TaskKind Worked out from the repeat and the items, never set directly.
@@ -11292,6 +11394,15 @@ type ListFeedActivityParams struct {
 	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetFeedMemoriesParams defines parameters for GetFeedMemories.
+type GetFeedMemoriesParams struct {
+	// Date The person's own today, as year-month-day.
+	Date string `form:"date" json:"date"`
+
+	// Zone The person's time zone name, so a late post is counted on the right day.
+	Zone *string `form:"zone,omitempty" json:"zone,omitempty"`
+}
+
 // ListFeedPostsParams defines parameters for ListFeedPosts.
 type ListFeedPostsParams struct {
 	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
@@ -11735,6 +11846,9 @@ type MakeExportJSONRequestBody = ExportRequest
 // PreviewExportJSONRequestBody defines body for PreviewExport for application/json ContentType.
 type PreviewExportJSONRequestBody = ExportRequest
 
+// SetFeedMemorySettingsJSONRequestBody defines body for SetFeedMemorySettings for application/json ContentType.
+type SetFeedMemorySettingsJSONRequestBody = FeedMemorySettings
+
 // CreateFeedPostJSONRequestBody defines body for CreateFeedPost for application/json ContentType.
 type CreateFeedPostJSONRequestBody = CreateFeedPostRequest
 
@@ -11767,6 +11881,9 @@ type CreateLauncherDeviceJSONRequestBody = SaveLauncherDeviceRequest
 
 // UpdateLauncherDeviceJSONRequestBody defines body for UpdateLauncherDevice for application/json ContentType.
 type UpdateLauncherDeviceJSONRequestBody = SaveLauncherDeviceRequest
+
+// SaveLauncherCarProfileJSONRequestBody defines body for SaveLauncherCarProfile for application/json ContentType.
+type SaveLauncherCarProfileJSONRequestBody = SaveLauncherCarProfileRequest
 
 // EvaluateLauncherDeviceJSONRequestBody defines body for EvaluateLauncherDevice for application/json ContentType.
 type EvaluateLauncherDeviceJSONRequestBody = LauncherEvaluateRequest
@@ -12065,6 +12182,9 @@ type StartSafeJourneyJSONRequestBody = SafeJourneyInput
 // ExtendSafeJourneyJSONRequestBody defines body for ExtendSafeJourney for application/json ContentType.
 type ExtendSafeJourneyJSONRequestBody = SafeJourneyExtend
 
+// ShareSafeJourneyPositionJSONRequestBody defines body for ShareSafeJourneyPosition for application/json ContentType.
+type ShareSafeJourneyPositionJSONRequestBody = SafetyPositionReport
+
 // SendSafetyNudgeJSONRequestBody defines body for SendSafetyNudge for application/json ContentType.
 type SendSafetyNudgeJSONRequestBody = SafetyNudgeRequest
 
@@ -12082,6 +12202,9 @@ type EndSafetyRideJSONRequestBody = SafetyRideEndRequest
 
 // StartSafetySosJSONRequestBody defines body for StartSafetySos for application/json ContentType.
 type StartSafetySosJSONRequestBody = SafetySosRequest
+
+// ShareSafetySosPositionJSONRequestBody defines body for ShareSafetySosPosition for application/json ContentType.
+type ShareSafetySosPositionJSONRequestBody = SafetyPositionReport
 
 // RespondSafetySosJSONRequestBody defines body for RespondSafetySos for application/json ContentType.
 type RespondSafetySosJSONRequestBody = SafetySosRespondRequest

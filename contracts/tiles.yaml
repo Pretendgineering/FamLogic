@@ -263,7 +263,7 @@ tiles:
     empty: Search everything you can open
     denied: Search needs no permission
     easy: true
-  - id: camera
+  - id: camera.mine
     label: Camera
     sizes: [2x2, 4x2]
     minimum: 2x2

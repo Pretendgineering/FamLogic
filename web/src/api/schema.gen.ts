@@ -3237,6 +3237,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/feed/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Posts from earlier years on this day
+         * @description Posts from earlier years that fall on the given date, newest year first, read under today's access rules. Empty when the person turned Memories off, hid that day, or hid the post or its author. Hiding only changes the person's own Memories.
+         */
+        get: operations["getFeedMemories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/feed/memories/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The person's own Memories choices
+         * @description Whether Memories are on, and the posts, people and days the person hid.
+         */
+        get: operations["getFeedMemorySettings"];
+        /**
+         * Change the person's own Memories choices
+         * @description Replaces the whole list. Only this person's own Memories change; no post is touched.
+         */
+        put: operations["setFeedMemorySettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/feed/settings": {
         parameters: {
             query?: never;
@@ -3355,6 +3403,29 @@ export interface paths {
          * @description Creates a fresh, unticked checklist for me, or for the member named in `for` (which needs the assign right). The template is unchanged.
          */
         post: operations["acceptChecklistTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/held-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Due times whose reminders for a task were held back for me
+         * @description Only the signed-in person's own, newest first. It says nothing about which kind of day it was.
+         */
+        get: operations["listHeldTaskReminders"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8561,6 +8632,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/launcher/devices/{deviceId}/car": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A car screen's profile
+         * @description The vehicle, the people who may be chosen as the driver and the functions that stay open while driving. Only a device in car mode has one; none saved reads as the strictest defaults.
+         */
+        get: operations["getLauncherCarProfile"];
+        /**
+         * Set a car screen's profile
+         * @description Needs edit_shared on launcher. Calls and Safety stay open whatever is sent; a screen that can only be opened when parked (maintenance, fuel, driver card) is refused in the open list.
+         */
+        put: operations["saveLauncherCarProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/launcher/devices/{deviceId}/policy": {
         parameters: {
             query?: never;
@@ -9840,6 +9938,52 @@ export interface paths {
          * @description Stops it and any sharing.
          */
         post: operations["endSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/sos/{sosId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add where I am to my SOS
+         * @description The current reading and, if the phone has one, its last reading from before. A reading inside any of my private zones is dropped without saying so, and what my contacts see is the newest reading from outside, labelled last known once older than three minutes. Ends with the SOS. Never on a practice SOS.
+         */
+        post: operations["shareSafetySosPosition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add where I am to my journey
+         * @description Only for a journey started with shareLocation. The same zone rule as an SOS. Only I and the people who acknowledged watching see it, and only while the journey is active.
+         */
+        post: operations["shareSafeJourneyPosition"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11665,6 +11809,12 @@ export interface components {
             ids?: string[];
         };
         Task: {
+            /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             id: string;
             revision: number;
             /**
@@ -11729,6 +11879,19 @@ export interface components {
             due?: string;
             changeId: string;
         };
+        FeedMemories: {
+            /** @description Whether this person has Memories turned on. */
+            enabled: boolean;
+            posts: components["schemas"]["FeedPost"][];
+        };
+        FeedMemorySettings: {
+            enabled: boolean;
+            hiddenPosts: string[];
+            /** @description Membership ids. */
+            hiddenPeople: string[];
+            /** @description Days of the year written month-day, such as 12-25. */
+            hiddenDates: string[];
+        };
         FeedSettings: {
             /** @description How many days back the Activity list reaches. */
             activityDays: number;
@@ -11740,6 +11903,12 @@ export interface components {
             activityDays: number;
         };
         CreateTaskRequest: {
+            /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             title: string;
             notes?: string;
             /** @enum {string} */
@@ -11753,6 +11922,12 @@ export interface components {
             changeId: string;
         };
         EditTaskRequest: {
+            /** @description Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Replaces the list. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             baseRevision: number;
             changeId: string;
             title?: string;
@@ -14132,6 +14307,21 @@ export interface components {
                 dailyMinutes?: number;
             };
         };
+        LauncherCarProfile: {
+            /** @description The Maintenance asset of the vehicle, or empty. */
+            vehicleId: string;
+            drivers: {
+                membershipId: string;
+                name: string;
+            }[];
+            /** @description Functions that stay open while driving, from navigation, calls, media, safety, rides and settings. Calls and safety are always in it. */
+            openWhileDriving: string[];
+        };
+        SaveLauncherCarProfileRequest: {
+            vehicleId?: string;
+            drivers: string[];
+            openWhileDriving: string[];
+        };
         LauncherPolicyView: {
             deviceId: string;
             /** Format: int64 */
@@ -14959,6 +15149,8 @@ export interface components {
             note?: string;
             /** @description A rehearsal: recorded, sent to nobody. */
             practice?: boolean;
+            position?: components["schemas"]["SafetyFix"];
+            lastKnown?: components["schemas"]["SafetyFix"];
         };
         SafetySosRespondRequest: {
             /** @enum {string} */
@@ -14993,6 +15185,7 @@ export interface components {
             resolvedAt: string;
             /** @description Empty when I have no contacts, so nobody was told. */
             recipients: components["schemas"]["SafetySosRecipient"][];
+            position?: components["schemas"]["SafetyPosition"];
         };
         SafetySosList: {
             sos: components["schemas"]["SafetySos"][];
@@ -15048,6 +15241,8 @@ export interface components {
             /** @description Membership ids asked to watch. */
             watchers?: string[];
             practice?: boolean;
+            /** @description Let the people who acknowledge watching see where I am while the journey is active. */
+            shareLocation?: boolean;
         };
         SafeJourneyExtend: {
             minutes: number;
@@ -15079,9 +15274,36 @@ export interface components {
             /** @description waiting until someone acknowledges, then watched; nobody when none were asked. */
             watching: string;
             watchers: components["schemas"]["SafeJourneyWatcher"][];
+            shareLocation?: boolean;
+            position?: components["schemas"]["SafetyPosition"];
         };
         SafeJourneyList: {
             journeys: components["schemas"]["SafeJourney"][];
+        };
+        SafetyFix: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: double */
+            accuracyM?: number;
+            /** @description When it was taken, RFC 3339. Left out means now. */
+            at?: string;
+        };
+        SafetyPositionReport: {
+            position?: components["schemas"]["SafetyFix"];
+            lastKnown?: components["schemas"]["SafetyFix"];
+        };
+        SafetyPosition: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: double */
+            accuracyM: number;
+            at: string;
+            /** @description False when older than three minutes: the last position from outside the person's private zones. */
+            live: boolean;
         };
         ChatPerson: {
             membershipId: string;
@@ -25126,6 +25348,180 @@ export interface operations {
             };
         };
     };
+    getFeedMemories: {
+        parameters: {
+            query: {
+                /** @description The person's own today, as year-month-day. */
+                date: string;
+                /** @description The person's time zone name, so a late post is counted on the right day. */
+                zone?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day's Memories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedMemories"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFeedMemorySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The choices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedMemorySettings"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setFeedMemorySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FeedMemorySettings"];
+            };
+        };
+        responses: {
+            /** @description The choices now in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedMemorySettings"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getFeedSettings: {
         parameters: {
             query?: never;
@@ -25584,6 +25980,49 @@ export interface operations {
             };
             /** @description The group is archived, or the task changed in a way that could not be merged. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHeldTaskReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due times. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        due: string[];
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such task. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42854,6 +43293,128 @@ export interface operations {
             };
         };
     };
+    getLauncherCarProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherCarProfile"];
+                };
+            };
+            /** @description Not a device in car mode. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveLauncherCarProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLauncherCarProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherCarProfile"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getLauncherPolicy: {
         parameters: {
             query?: never;
@@ -47079,6 +47640,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    shareSafetySosPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyPositionReport"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    shareSafeJourneyPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyPositionReport"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Not signed in. */

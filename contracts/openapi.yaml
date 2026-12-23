@@ -8033,6 +8033,148 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/memories:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFeedMemories
+      summary: Posts from earlier years on this day
+      description: >-
+        Posts from earlier years that fall on the given date, newest year first, read under today's
+        access rules. Empty when the person turned Memories off, hid that day, or hid the post or its
+        author. Hiding only changes the person's own Memories.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The person's own today, as year-month-day.
+          schema: {type: string}
+        - name: zone
+          in: query
+          required: false
+          description: The person's time zone name, so a late post is counted on the right day.
+          schema: {type: string}
+      responses:
+        '200':
+          description: The day's Memories.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedMemories'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/memories/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFeedMemorySettings
+      summary: The person's own Memories choices
+      description: Whether Memories are on, and the posts, people and days the person hid.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The choices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedMemorySettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setFeedMemorySettings
+      summary: Change the person's own Memories choices
+      description: Replaces the whole list. Only this person's own Memories change; no post is touched.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedMemorySettings'
+      responses:
+        '200':
+          description: The choices now in force.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedMemorySettings'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/feed/settings:
     parameters:
       - name: groupId
@@ -8392,6 +8534,51 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/held-reminders:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHeldTaskReminders
+      summary: Due times whose reminders for a task were held back for me
+      description: |
+        Only the signed-in person's own, newest first. It says nothing about which kind of day it was.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The due times.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [due]
+                properties:
+                  due:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such task.
           content:
             application/json:
               schema:
@@ -22281,6 +22468,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/devices/{deviceId}/car:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLauncherCarProfile
+      summary: A car screen's profile
+      description: The vehicle, the people who may be chosen as the driver and the functions that stay open while driving. Only a device in car mode has one; none saved reads as the strictest defaults.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherCarProfile'
+        '400':
+          description: Not a device in car mode.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: saveLauncherCarProfile
+      summary: Set a car screen's profile
+      description: Needs edit_shared on launcher. Calls and Safety stay open whatever is sent; a screen that can only be opened when parked (maintenance, fuel, driver card) is refused in the open list.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveLauncherCarProfileRequest'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherCarProfile'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/launcher/devices/{deviceId}/policy:
     parameters:
       - name: groupId
@@ -25664,6 +25945,118 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/sos/{sosId}/position:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sosId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: shareSafetySosPosition
+      summary: Add where I am to my SOS
+      description: "The current reading and, if the phone has one, its last reading from before. A reading inside any of my private zones is dropped without saying so, and what my contacts see is the newest reading from outside, labelled last known once older than three minutes. Ends with the SOS. Never on a practice SOS."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyPositionReport'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetySos'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/journeys/{journeyId}/position:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: shareSafeJourneyPosition
+      summary: Add where I am to my journey
+      description: "Only for a journey started with shareLocation. The same zone rule as an SOS. Only I and the people who acknowledged watching see it, and only while the journey is active."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyPositionReport'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourney'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/conversations:
     parameters:
       - name: groupId
@@ -29021,6 +29414,27 @@ components:
       type: object
       required: [id, revision, kind, title, notes, priority, status, start, due, assignees, items, prerequisites, waiting, owner, private, audience, completedAt, completedBy, history]
       properties:
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: |
+            Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
         id:
           type: string
         revision:
@@ -29157,6 +29571,20 @@ components:
           type: string
         changeId:
           type: string
+    FeedMemories:
+      type: object
+      required: [enabled, posts]
+      properties:
+        enabled: {type: boolean, description: Whether this person has Memories turned on.}
+        posts: {type: array, items: {$ref: '#/components/schemas/FeedPost'}}
+    FeedMemorySettings:
+      type: object
+      required: [enabled, hiddenPosts, hiddenPeople, hiddenDates]
+      properties:
+        enabled: {type: boolean}
+        hiddenPosts: {type: array, items: {type: string}}
+        hiddenPeople: {type: array, items: {type: string}, description: Membership ids.}
+        hiddenDates: {type: array, items: {type: string}, description: "Days of the year written month-day, such as 12-25."}
     FeedSettings:
       type: object
       required: [activityDays, options, canChange]
@@ -29181,6 +29609,27 @@ components:
       type: object
       required: [title, changeId]
       properties:
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: |
+            Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
         title:
           type: string
         notes:
@@ -29210,6 +29659,27 @@ components:
       type: object
       required: [baseRevision, changeId]
       properties:
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: |
+            Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Replaces the list. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
         baseRevision:
           type: integer
           minimum: 1
@@ -32620,6 +33090,32 @@ components:
             bedtime: {$ref: '#/components/schemas/LauncherBedtime'}
             school: {$ref: '#/components/schemas/LauncherSchool'}
             dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
+    LauncherCarProfile:
+      type: object
+      required: [vehicleId, drivers, openWhileDriving]
+      properties:
+        vehicleId: {type: string, description: 'The Maintenance asset of the vehicle, or empty.'}
+        drivers:
+          type: array
+          items:
+            type: object
+            required: [membershipId, name]
+            properties:
+              membershipId: {type: string}
+              name: {type: string}
+        openWhileDriving:
+          type: array
+          items: {type: string}
+          description: 'Functions that stay open while driving, from navigation, calls, media, safety, rides and settings. Calls and safety are always in it.'
+    SaveLauncherCarProfileRequest:
+      type: object
+      required: [drivers, openWhileDriving]
+      properties:
+        vehicleId: {type: string, maxLength: 64}
+        drivers: {type: array, maxItems: 12, items: {type: string}}
+        openWhileDriving:
+          type: array
+          items: {type: string}
     LauncherPolicyView:
       type: object
       required: [deviceId, version, policy]
@@ -33572,6 +34068,8 @@ components:
       properties:
         note: {type: string}
         practice: {type: boolean, description: "A rehearsal: recorded, sent to nobody."}
+        position: {$ref: '#/components/schemas/SafetyFix'}
+        lastKnown: {$ref: '#/components/schemas/SafetyFix'}
     SafetySosRespondRequest:
       type: object
       required: [response]
@@ -33603,6 +34101,7 @@ components:
         lastSentAt: {type: string}
         resolvedAt: {type: string}
         recipients: {type: array, items: {$ref: '#/components/schemas/SafetySosRecipient'}, description: "Empty when I have no contacts, so nobody was told."}
+        position: {$ref: '#/components/schemas/SafetyPosition'}
     SafetySosList:
       type: object
       required: [sos]
@@ -33661,6 +34160,7 @@ components:
         graceMin: {type: integer, description: "0 for the default of 10, up to 60."}
         watchers: {type: array, items: {type: string}, description: "Membership ids asked to watch."}
         practice: {type: boolean}
+        shareLocation: {type: boolean, description: "Let the people who acknowledge watching see where I am while the journey is active."}
     SafeJourneyExtend:
       type: object
       required: [minutes]
@@ -33695,11 +34195,35 @@ components:
         mine: {type: boolean}
         watching: {type: string, description: "waiting until someone acknowledges, then watched; nobody when none were asked."}
         watchers: {type: array, items: {$ref: '#/components/schemas/SafeJourneyWatcher'}}
+        shareLocation: {type: boolean}
+        position: {$ref: '#/components/schemas/SafetyPosition'}
     SafeJourneyList:
       type: object
       required: [journeys]
       properties:
         journeys: {type: array, items: {$ref: '#/components/schemas/SafeJourney'}}
+    SafetyFix:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        accuracyM: {type: number, format: double}
+        at: {type: string, description: "When it was taken, RFC 3339. Left out means now."}
+    SafetyPositionReport:
+      type: object
+      properties:
+        position: {$ref: '#/components/schemas/SafetyFix'}
+        lastKnown: {$ref: '#/components/schemas/SafetyFix'}
+    SafetyPosition:
+      type: object
+      required: [lat, lng, accuracyM, at, live]
+      properties:
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        accuracyM: {type: number, format: double}
+        at: {type: string}
+        live: {type: boolean, description: "False when older than three minutes: the last position from outside the person's private zones."}
     ChatPerson:
       type: object
       required: [membershipId, name]
