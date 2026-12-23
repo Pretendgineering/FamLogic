@@ -77,6 +77,18 @@ func TestRoutinesAPI(t *testing.T) {
 	if rec.Code != 201 || len(rt.Steps) != 2 || rt.Steps[0].Picture == nil || *rt.Steps[0].Picture != "🪥" || !rt.EndWhenDone {
 		t.Fatalf("create: %d %s", rec.Code, rec.Body.String())
 	}
+	var sched RoutineScheduleList
+	rec = do(h, "GET", g+"/schedule?from=2026-12-23T00:00:00Z&to=2026-12-24T00:00:00Z", ct.Token, nil)
+	read(rec.Body.Bytes(), &sched)
+	if rec.Code != 200 || len(sched.Entries) != 1 || sched.Entries[0].Title != "Bedtime" || sched.Entries[0].Key != "2026-12-23T19:00:00" || sched.Entries[0].Members[0] != mem["Casey"] {
+		t.Fatalf("schedule: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g+"/schedule?from=2026-12-23T00:00:00Z", ct.Token, nil); rec.Code != 400 {
+		t.Fatalf("no end: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/schedule?from=2026-12-23T00:00:00Z&to=2026-12-24T00:00:00Z", "", nil); rec.Code != 401 {
+		t.Fatalf("signed out: %d", rec.Code)
+	}
 	if rec := do(h, "POST", g, rt1.Token, map[string]any{"title": "x", "kind": "routine", "steps": []any{}}); rec.Code != 400 {
 		t.Fatalf("no steps: %d", rec.Code)
 	}

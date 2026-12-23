@@ -12819,6 +12819,69 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/routines/schedule:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listRoutineSchedule
+      summary: When routines are due to start in a window
+      description: |
+        For the calendar's Routines overlay. It only reads the schedule: nothing
+        is started. Routines with no schedule have no entries. Anyone who can
+        view tasks may read it.
+      tags: [routines]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: Start of the window, inclusive.
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          description: End of the window, exclusive. At most 62 days after from.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: The entries, soonest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineScheduleList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/routines/{routineId}:
     parameters:
       - name: groupId
@@ -24527,6 +24590,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoutineStep'
+    RoutineScheduleEntry:
+      type: object
+      required: [routineId, title, emoji, members, zone, key, start, end]
+      properties:
+        routineId: {type: string}
+        title: {type: string}
+        emoji: {type: string}
+        members:
+          type: array
+          description: Membership ids the routine is for.
+          items: {type: string}
+        zone: {type: string}
+        key: {type: string, description: "The wall-clock start in the routine's zone."}
+        start: {type: string, format: date-time}
+        end: {type: string, format: date-time, description: "Start plus the routine's time limit; equals start when it has none."}
+    RoutineScheduleList:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/RoutineScheduleEntry'
     RoutineList:
       type: object
       required: [routines]

@@ -7534,6 +7534,29 @@ type RoutineRunStep struct {
 // RoutineRunStepDurationKind defines model for RoutineRunStep.DurationKind.
 type RoutineRunStepDurationKind string
 
+// RoutineScheduleEntry defines model for RoutineScheduleEntry.
+type RoutineScheduleEntry struct {
+	Emoji string `json:"emoji"`
+
+	// End Start plus the routine's time limit; equals start when it has none.
+	End time.Time `json:"end"`
+
+	// Key The wall-clock start in the routine's zone.
+	Key string `json:"key"`
+
+	// Members Membership ids the routine is for.
+	Members   []string  `json:"members"`
+	RoutineId string    `json:"routineId"`
+	Start     time.Time `json:"start"`
+	Title     string    `json:"title"`
+	Zone      string    `json:"zone"`
+}
+
+// RoutineScheduleList defines model for RoutineScheduleList.
+type RoutineScheduleList struct {
+	Entries []RoutineScheduleEntry `json:"entries"`
+}
+
 // RoutineStep defines model for RoutineStep.
 type RoutineStep struct {
 	DurationKind *RoutineStepDurationKind `json:"durationKind,omitempty"`
@@ -8704,6 +8727,15 @@ type ListRoutineRunsParams struct {
 
 	// Open Only runs still going.
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
+// ListRoutineScheduleParams defines parameters for ListRoutineSchedule.
+type ListRoutineScheduleParams struct {
+	// From Start of the window, inclusive.
+	From time.Time `form:"from" json:"from"`
+
+	// To End of the window, exclusive. At most 62 days after from.
+	To time.Time `form:"to" json:"to"`
 }
 
 // ListTasksParams defines parameters for ListTasks.
