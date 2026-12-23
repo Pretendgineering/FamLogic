@@ -540,6 +540,19 @@ class ServerRoundTripTest {
         val due = java.time.OffsetDateTime.parse("2027-01-30T09:00:00Z")
         assertEquals(due.toInstant(), b.calendar.setRsvpBy(gid, dueEvent.id, due)!!.toInstant())
         assertEquals(null, b.calendar.setRsvpBy(gid, dueEvent.id, null))
+        // Day profiles: make a kind of day, set a weekly rule for me, preview, and remove.
+        val dp = b.dayProfiles
+        dp.makeKind(gid, "School day", "#3366aa")
+        val kinds = dp.kinds(gid)
+        val kind = kinds.profiles.first { it.name == "School day" }
+        val rule = org.famlogic.core.api.models.DayRuleRequest(kind.id, subject = kinds.me, weekdays = listOf(0, 1, 2, 3, 4))
+        assertTrue(dp.preview(gid, org.famlogic.core.api.models.DayPreviewRequest(subject = kinds.me, from = "2027-01-04", days = 7, rule = rule)).changes.isNotEmpty())
+        dp.addRule(gid, rule)
+        val set = dp.assignments(gid, kinds.me).rules.single()
+        assertEquals(listOf(0, 1, 2, 3, 4), set.weekdays)
+        assertEquals(kind.id, dp.days(gid, kinds.me, "2027-01-04", 7).first().profileId)
+        dp.remove(gid, set.id)
+        dp.retireKind(gid, kind.id)
         // My own notification settings: choose, lock-free reset, and the reminder switches.
         val st = b.mySettings
         assertEquals("all", st.list(gid).first { it.key == "notice.mode" }.value)
