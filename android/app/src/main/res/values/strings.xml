@@ -2,4 +2,6 @@
 <resources>
     <string name="widget_upcoming_description">The next events in your calendar</string>
     <string name="widget_tasks_description">Your open tasks and chores</string>
+    <string name="widget_routines_description">Routines under way and ready to start</string>
+    <string name="widget_shopping_description">What is left to buy on your shopping list</string>
 </resources>
