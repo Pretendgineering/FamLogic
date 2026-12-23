@@ -3014,6 +3014,265 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listAgentCredentials
+      summary: My agent credentials in this group, and what I may give one
+      description: "Only the signed-in person's own credentials, newest first, each with whether they still hold every right it carries, and the areas and actions they could give a new one right now."
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The credentials and the grantable scopes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentCredentialList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed to see AI and API access here.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createAgentCredential
+      summary: Make an agent credential
+      description: "The credential can never do more than the person can, starts with only what is chosen (read-only unless more is picked), and must expire between an hour and a year from now. The secret is shown once, in this response only."
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateAgentCredentialRequest'
+      responses:
+        '201':
+          description: "Made. Keep the secret now, it is not shown again."
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentCredentialCreated'
+        '400':
+          description: Something cannot be given to an agent, or the name or expiry is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed to make one, or a right the person does not hold.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials/{credentialId}/suspend:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: credentialId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: suspendAgentCredential
+      summary: Pause an agent credential
+      description: "Takes effect at once. Always allowed for the owner."
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Paused.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such credential of yours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The credential is not in a state to change that way.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials/{credentialId}/resume:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: credentialId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: resumeAgentCredential
+      summary: Lift a pause
+      description: "Needs the right to make credentials."
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Working again.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such credential of yours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The credential is not in a state to change that way.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials/{credentialId}/revoke:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: credentialId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: revokeAgentCredential
+      summary: End an agent credential for good
+      description: "Takes effect at once and cannot be undone. Always allowed for the owner."
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Ended.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such credential of yours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The credential is not in a state to change that way.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials/{credentialId}/rotate:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: credentialId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: rotateAgentCredential
+      summary: Give an agent credential a new secret
+      description: "The old secret stops working. Grants and expiry stay. The new secret is shown once."
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The new secret.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgentSecret'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such credential of yours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The credential is not in a state to change that way.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meetings/settings:
     parameters:
       - name: groupId
@@ -26737,6 +26996,94 @@ components:
       required: [value]
       properties:
         value: {description: "A boolean, a string or a number, as the setting's type says."}
+    AgentGrant:
+      type: object
+      required: [area, action]
+      properties:
+        area: {type: string}
+        action: {type: string}
+    AgentGrantState:
+      type: object
+      required: [area, action, label, holds]
+      properties:
+        area: {type: string}
+        action: {type: string}
+        label: {type: string, description: "Plain words, such as Shopping lists: Add."}
+        holds: {type: boolean, description: "False when the person no longer holds this right, so the credential has lost it too."}
+    AgentEvent:
+      type: object
+      required: [at, kind]
+      properties:
+        at: {type: string, format: date-time}
+        kind: {type: string, enum: [created, suspended, resumed, rotated, revoked]}
+    AgentCredential:
+      type: object
+      required: [id, name, note, status, createdAt, expiresAt, grants, events]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        note: {type: string}
+        status: {type: string, enum: [active, suspended, expired, revoked]}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time, nullable: true}
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentGrantState'
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentEvent'
+    AgentScope:
+      type: object
+      required: [area, label, actions]
+      properties:
+        area: {type: string}
+        label: {type: string}
+        actions:
+          type: array
+          items:
+            type: object
+            required: [action, label]
+            properties:
+              action: {type: string}
+              label: {type: string}
+    AgentCredentialList:
+      type: object
+      required: [credentials, scopes]
+      properties:
+        credentials:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentCredential'
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentScope'
+    CreateAgentCredentialRequest:
+      type: object
+      required: [name, grants, expiresAt]
+      properties:
+        name: {type: string, maxLength: 80}
+        note: {type: string, maxLength: 200}
+        grants:
+          type: array
+          items:
+            $ref: '#/components/schemas/AgentGrant'
+        expiresAt: {type: string, format: date-time}
+    AgentCredentialCreated:
+      type: object
+      required: [credential, secret]
+      properties:
+        credential:
+          $ref: '#/components/schemas/AgentCredential'
+        secret: {type: string, description: "Shown once."}
+    AgentSecret:
+      type: object
+      required: [secret]
+      properties:
+        secret: {type: string, description: "Shown once."}
     LocationSettings:
       type: object
       required: [enabled, audience, viewers, precision, mode, until, history, pausedUntil, sharing]
