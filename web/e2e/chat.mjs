@@ -1,0 +1,75 @@
+// Browser checks for Chat: the channel and a direct conversation, sending, the plain sealed-not-end-to-end statement,
+// and supervision shown to everyone with a guardian read-only. The API is mocked in memory.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright-core';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const dist = path.join(here, '..', 'dist');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const server = createServer((req, res) => {
+  let f = path.join(dist, decodeURIComponent(req.url.split('?')[0]));
+  if (!existsSync(f) || !path.extname(f)) f = path.join(dist, 'index.html');
+  res.writeHead(200, { 'content-type': types[path.extname(f)] ?? 'application/octet-stream' });
+  res.end(readFileSync(f));
+});
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+const failures = [];
+const check = (ok, msg) => { if (!ok) failures.push(msg); };
+const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
+const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
+const ctx = await browser.newContext({ viewport: { width: 390, height: 1600 } });
+const page = await ctx.newPage();
+const calls = [];
+let supervised = false;
+const convs = () => [
+  { id: 'c1', kind: 'channel', title: 'Everyone', participants: [{ membershipId: 'm1', name: 'Robin' }, { membershipId: 'm2', name: 'Casey' }], mine: true, viaSupervision: false, supervised, supervisedBy: supervised ? ['Robin'] : [], createdAt: '', lastAt: '' },
+  { id: 'c2', kind: 'direct', title: '', participants: [{ membershipId: 'm2', name: 'Casey' }, { membershipId: 'm3', name: 'Sam' }], mine: false, viaSupervision: true, supervised: true, supervisedBy: ['Robin'], createdAt: '', lastAt: '' },
+];
+let log = [{ id: 'x1', senderId: 'm2', sender: 'Casey', kind: 'message', text: 'Pizza tonight?', sentAt: '2026-12-23T10:00:00.000Z', mine: false }];
+await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
+await page.route('**/v1/**', (route) => {
+  const req = route.request();
+  const u = new URL(req.url());
+  const json = (b, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(b) });
+  if (u.pathname === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
+  if (u.pathname === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, archived: false, suspended: false, deletionState: '' }] });
+  if (u.pathname === '/v1/unread') return json({ counts: {} });
+  if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
+  if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
+  if (u.pathname === '/v1/groups/g1/members') return json({ members: ['Robin', 'Casey', 'Sam'].map((n, i) => ({ membershipId: 'm' + (i + 1), displayName: n, isGroupAdmin: i === 0, suspended: false })) });
+  if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: [{ area: 'chat', action: 'view', allowed: true, source: 'preset' }] });
+  if (u.pathname === '/v1/groups/g1/chat/conversations' && req.method() === 'GET') return json({ conversations: convs() });
+  if (u.pathname === '/v1/groups/g1/chat/conversations') { const b = req.postDataJSON(); calls.push(`START ${b.with.join(',')}`); return json({ ...convs()[0], id: 'c3', kind: 'direct' }, 201); }
+  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages' && req.method() === 'GET') return json({ messages: [...log].reverse() });
+  if (u.pathname === '/v1/groups/g1/chat/conversations/c2/messages') return json({ messages: [{ id: 'y1', senderId: 'm3', sender: 'Sam', kind: 'message', text: 'Seen only by supervision', sentAt: '2026-12-23T10:05:00.000Z', mine: false }] });
+  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}`); log.push({ id: 'x2', senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: '2026-12-23T10:10:00.000Z', mine: true }); return json(log[log.length - 1], 201); }
+  if (u.pathname === '/v1/groups/g1/chat/supervision' && req.method() === 'GET') return json({ mine: supervised ? [{ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }] : [], of: [] });
+  if (u.pathname === '/v1/groups/g1/chat/supervision/m2') { const b = req.postDataJSON(); calls.push(`SUPERVISE ${b.on}`); supervised = b.on; return json({ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }); }
+  return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not found"}' });
+});
+await page.goto(base + '#/groups/chat');
+await page.waitForSelector('text=Pizza tonight?');
+const text = async () => page.locator('body').innerText();
+check((await text()).includes('not end-to-end encrypted') && (await text()).includes('audit'), 'the screen says plainly that messages are sealed but not end-to-end encrypted');
+await page.getByRole('textbox', { name: 'Message' }).fill('Yes please');
+await page.getByRole('button', { name: 'Send' }).click();
+await page.waitForSelector('text=Yes please');
+check(calls.includes('SEND Yes please'), 'a message was sent');
+await page.getByRole('button', { name: /Casey, Sam/ }).click();
+await page.waitForSelector('text=Seen only by supervision');
+check((await text()).includes('You can read this only through Chat Supervision. You cannot write in it.'), 'a guardian reading through supervision is told it is read only');
+check((await page.getByRole('textbox', { name: 'Message' }).count()) === 0, 'there is no box to write in a conversation read only through supervision');
+await page.getByRole('button', { name: 'Turn on for Casey' }).click();
+await page.waitForSelector('text=Supervision is on.');
+check(calls.includes('SUPERVISE true'), 'supervision was turned on');
+await page.getByRole('button', { name: /Everyone/ }).click();
+await page.waitForSelector('text=Chat Supervision is on here. Robin can read messages sent while it is on.');
+await ctx.close();
+await browser.close();
+server.close();
+if (failures.length) { console.error('Chat checks failed:\n' + failures.join('\n')); process.exit(1); }
+console.log('Chat checks passed: sealed statement, send, read-only supervision, supervision shown to everyone');
