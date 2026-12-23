@@ -15,6 +15,7 @@ import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.SafeJourney
 import org.famlogic.core.api.models.SafeJourneyExtend
 import org.famlogic.core.api.models.SafeJourneyInput
+import org.famlogic.core.api.models.SafetyPositionReport
 import org.famlogic.core.session.ApiProblem
 import org.famlogic.core.session.ShellProblem
 
@@ -25,6 +26,7 @@ interface SafeJourneyBackend {
     /** One of watch, checkin, arrived, end. */
     suspend fun act(groupId: String, journeyId: String, action: String)
     suspend fun extend(groupId: String, journeyId: String, minutes: Int)
+    suspend fun sharePosition(groupId: String, journeyId: String, report: SafetyPositionReport): SafeJourney = error("no server")
 }
 
 object NoSafeJourneyBackend : SafeJourneyBackend {
@@ -49,6 +51,7 @@ class ApiSafeJourneyBackend(baseUrl: String, client: Call.Factory = ApiClient.de
         }
     }
     override suspend fun extend(groupId: String, journeyId: String, minutes: Int) { guarded { api.extendSafeJourney(groupId, journeyId, SafeJourneyExtend(minutes)) } }
+    override suspend fun sharePosition(groupId: String, journeyId: String, report: SafetyPositionReport) = guarded { api.shareSafeJourneyPosition(groupId, journeyId, report) }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -66,6 +69,8 @@ data class SafeJourneyForm(
     val every: String = "0",
     val watchers: Set<String> = emptySet(),
     val practice: Boolean = false,
+    /** Share where I am with the people watching until this ends; off unless chosen, and never in practice. */
+    val share: Boolean = false,
 )
 
 data class SafeJourneyState(
@@ -81,7 +86,7 @@ data class SafeJourneyState(
 
 /** The same words as the web's Safe Journey (web/src/safety/SafeJourney.svelte and words.ts). */
 object SafeJourneyWords {
-    const val ABOUT = "Ask people to watch while you get somewhere. It ends by itself, and if you have not arrived in time the people watching are warned. It does not share where you are and does not contact emergency services."
+    const val ABOUT = "Ask people to watch while you get somewhere. It ends by itself, and if you have not arrived in time the people watching are warned. Where you are is shared only if you choose it below, and only with people who are watching. It never contacts emergency services."
     fun stateLine(state: String) = when (state) { "active" -> "On now"; "arrived" -> "Arrived safely"; "ended" -> "Ended"; "missed" -> "Not arrived in time"; else -> state }
     /** Nobody is shown as watching until they acknowledge. */
     fun watching(j: SafeJourney): String {
@@ -98,6 +103,9 @@ class SafeJourneyModel(
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit = {},
     private val zone: () -> ZoneId = { ZoneId.systemDefault() },
+    private val positions: PositionBody = PositionBody(),
+    /** The wait between position updates while a journey that shares is active; tests pass their own. */
+    private val minute: suspend () -> Unit = { kotlinx.coroutines.delay(60_000) },
 ) {
     private val _state = MutableStateFlow(SafeJourneyState())
     val state: StateFlow<SafeJourneyState> = _state
@@ -109,7 +117,27 @@ class SafeJourneyModel(
         reload(keepNote = false)
     }
 
-    fun clear() { groupId = null; _state.value = SafeJourneyState() }
+    fun clear() { positions.clear(); sharing?.cancel(); sharing = null; groupId = null; _state.value = SafeJourneyState() }
+
+    private var sharing: kotlinx.coroutines.Job? = null
+
+    private fun sharingNow() = _state.value.journeys.firstOrNull { it.mine && it.state == "active" && it.shareLocation == true && !it.practice }
+
+    /** A journey that shares sends the phone's newest reading every minute while it is active. */
+    private fun keepSharing() {
+        if (sharing?.isActive == true || sharingNow() == null) return
+        sharing = scope.launch {
+            while (true) {
+                val j = sharingNow() ?: break
+                val g = groupId ?: break
+                val report = positions.next()
+                if (report != null) runCatching { backend()?.sharePosition(g, j.id, report) }.onSuccess { upd -> if (upd != null) _state.update { st -> st.copy(journeys = st.journeys.map { if (it.id == upd.id) upd else it }) } }
+                minute()
+            }
+        }
+    }
+
+    fun zoneId(): ZoneId = zone()
 
     fun hasActive(s: SafeJourneyState = _state.value) = s.journeys.any { it.mine && it.state == "active" }
 
@@ -123,6 +151,7 @@ class SafeJourneyModel(
             try {
                 val list = b.list(g)
                 _state.update { it.copy(loaded = true, journeys = list, busy = "", error = "", note = if (keepNote) it.note else "") }
+                keepSharing()
             } catch (e: ShellProblem) {
                 fail(e, "That did not load.")
             }
@@ -159,7 +188,7 @@ class SafeJourneyModel(
         val f = _state.value.form
         if (!canStart(f)) return
         run("start", if (f.practice) "Practice started. Nobody was asked." else "Started. Nobody is watching until they say so.") { b, g ->
-            b.start(g, SafeJourneyInput(durationMin = f.minutes.toInt(), destination = f.destination.trim(), checkInEveryMin = f.every.toIntOrNull() ?: 0, watchers = f.watchers.toList(), practice = f.practice))
+            b.start(g, SafeJourneyInput(durationMin = f.minutes.toInt(), destination = f.destination.trim(), checkInEveryMin = f.every.toIntOrNull() ?: 0, watchers = f.watchers.toList(), practice = f.practice, shareLocation = f.share && !f.practice))
         }
     }
     fun watch(j: SafeJourney) = run("w${j.id}", "You are watching. They were told.") { b, g -> b.act(g, j.id, "watch") }

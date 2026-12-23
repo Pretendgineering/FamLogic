@@ -75,8 +75,12 @@ private class FakeSafety : SafetyBackend {
     override suspend fun acknowledge(groupId: String, alertId: String) { log += "ack $alertId" }
     var sosList = emptyList<SafetySos>()
     override suspend fun sos(groupId: String) = sosList
-    override suspend fun startSos(groupId: String, note: String, practice: Boolean): SafetySos {
+    var sentPosition: org.famlogic.core.api.models.SafetyPositionReport? = null
+    val shared = mutableListOf<org.famlogic.core.api.models.SafetyPositionReport>()
+    override suspend fun shareSosPosition(groupId: String, sosId: String, report: org.famlogic.core.api.models.SafetyPositionReport): SafetySos { shared += report; return sosList.first() }
+    override suspend fun startSos(groupId: String, note: String, practice: Boolean, position: org.famlogic.core.api.models.SafetyPositionReport?): SafetySos {
         log += "sos '$note' $practice"
+        sentPosition = position
         return sosOf("s1", "Mira", "m-1", note, practice).also { sosList = sosList.filter { x -> x.id != "s1" } + it }
     }
     override suspend fun resolveSos(groupId: String, sosId: String): SafetySos { log += "resolve $sosId"; return sosList.first() }
@@ -291,5 +295,44 @@ class SafetyTest {
         rule.onNodeWithText(SafetyWords.NO_ALERTS).performScrollTo().assertExists()
         rule.onNodeWithText(SafetyWords.NO_PLANS).assertExists()
         rule.onNodeWithText(SafetyWords.NOT_EMERGENCY).assertExists()
+    }
+
+    private fun fix(lat: Double) = org.famlogic.core.api.models.SafetyFix(lat = lat, lng = -1.5, accuracyM = 12.0, at = "2026-12-23T10:00:00Z")
+
+    @Test fun `an SOS carries this phone's reading and the one before it, and a practice SOS carries none`() = kotlinx.coroutines.test.runTest {
+        val b = FakeSafety()
+        var n = 0
+        val positions = org.famlogic.core.safety.PositionBody({ fix(51.0 + (n++) * 0.001) })
+        val m = SafetyModel({ b }, CoroutineScope(Dispatchers.Unconfined), { "Europe/London" }, tick = {}, positions = positions, minute = { kotlinx.coroutines.awaitCancellation() }).also { it.open("g1", "m-1") }
+        m.sosPractice(true); m.beginSos()
+        assertEquals(null, b.sentPosition)
+        m.sosPractice(false); m.beginSos()
+        assertEquals(51.0, b.sentPosition!!.position!!.lat, 0.0)
+        assertEquals(null, b.sentPosition!!.lastKnown)
+        m.sosAgain(b.sosList.first())
+        // The first minute's update also read the phone, so the one before is whichever reading came last.
+        assertTrue(b.sentPosition!!.position!!.lat > b.sentPosition!!.lastKnown!!.lat)
+        m.clear()
+    }
+
+    @Test fun `while my SOS is active the newest reading is sent again and nothing is sent without one`() {
+        val b = FakeSafety()
+        b.sosList = listOf(sosOf("s1", "Mira", "m-1"))
+        val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+        val m = SafetyModel({ b }, CoroutineScope(Dispatchers.Unconfined), { "Europe/London" }, tick = {}, positions = org.famlogic.core.safety.PositionBody({ fix(51.0) }), minute = { wake.receive() }).also { it.open("g1", "m-1") }
+        assertEquals(1, b.shared.size)
+        wake.trySend(Unit)
+        assertEquals(2, b.shared.size)
+        m.clear()
+        val none = FakeSafety().also { it.sosList = listOf(sosOf("s1", "Mira", "m-1")) }
+        SafetyModel({ none }, CoroutineScope(Dispatchers.Unconfined), { "Europe/London" }, tick = {}, minute = { kotlinx.coroutines.awaitCancellation() }).also { it.open("g1", "m-1") }
+        assertEquals(0, none.shared.size)
+    }
+
+    @Test fun `a position is told in words, live or last known, and never says why`() {
+        val p = org.famlogic.core.api.models.SafetyPosition(lat = 51.5, lng = -1.25, accuracyM = 12.0, at = "2026-12-23T10:00:00Z", live = true)
+        val zone = java.time.ZoneId.of("UTC")
+        assertEquals("Where they are now: 51.50000, -1.25000, within about 12 metres, as of 10:00.", org.famlogic.core.safety.SafetyPositionWords.line(p, zone))
+        assertEquals("Last known position: 51.50000, -1.25000, within about 12 metres, from 10:00. They may be somewhere else now.", org.famlogic.core.safety.SafetyPositionWords.line(p.copy(live = false), zone))
     }
 }

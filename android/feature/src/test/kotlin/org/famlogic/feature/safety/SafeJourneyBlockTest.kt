@@ -41,6 +41,8 @@ private class FakeJourney(var all: List<SafeJourney>) : SafeJourneyBackend {
     override suspend fun start(groupId: String, input: SafeJourneyInput) { started = input; log += "start" }
     override suspend fun act(groupId: String, journeyId: String, action: String) { log += "$action $journeyId" }
     override suspend fun extend(groupId: String, journeyId: String, minutes: Int) { log += "extend $journeyId $minutes" }
+    val shared = mutableListOf<org.famlogic.core.api.models.SafetyPositionReport>()
+    override suspend fun sharePosition(groupId: String, journeyId: String, report: org.famlogic.core.api.models.SafetyPositionReport): SafeJourney { shared += report; return all.first { it.id == journeyId } }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -112,5 +114,32 @@ class SafeJourneyBlockTest {
         rule.onNodeWithText("Mark this journey as arrived").assertExists()
         rule.onNodeWithText("End without arriving").assertDoesNotExist()
         rule.onNodeWithText("Start a Safe Journey").assertExists()
+    }
+
+    @Test fun `sharing where I am is off until chosen and never in practice`() {
+        val b = FakeJourney(emptyList())
+        show(b)
+        rule.onNodeWithText("Start a Safe Journey").performClick()
+        rule.waitForIdle()
+        assertEquals(false, b.started!!.shareLocation)
+        rule.onNodeWithContentDescription("Share where I am with the people watching until this ends").performClick()
+        rule.onNodeWithText("Start a Safe Journey").performClick()
+        rule.waitForIdle()
+        assertEquals(true, b.started!!.shareLocation)
+    }
+
+    @Test fun `a journey that shares sends this phone's reading and shows the position it was given`() {
+        val pos = org.famlogic.core.api.models.SafetyPosition(lat = 51.5, lng = -1.25, accuracyM = 12.0, at = "2026-12-23T08:10:00Z", live = false)
+        val j = journey("j1", true).copy(shareLocation = true, position = pos)
+        val b = FakeJourney(listOf(j))
+        val m = SafeJourneyModel({ b }, CoroutineScope(Dispatchers.Unconfined), zone = { ZoneId.of("UTC") },
+            positions = org.famlogic.core.safety.PositionBody({ org.famlogic.core.api.models.SafetyFix(lat = 51.5, lng = -1.25, accuracyM = 12.0, at = "2026-12-23T08:10:00Z") }),
+            minute = { kotlinx.coroutines.awaitCancellation() })
+        m.open("g1")
+        rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { SafeJourneyBlock(m, others) } } }
+        rule.waitForIdle()
+        assertEquals(1, b.shared.size)
+        rule.onNodeWithText("Last known position: 51.50000, -1.25000, within about 12 metres, from 08:10. They may be somewhere else now.").assertExists()
+        m.clear()
     }
 }

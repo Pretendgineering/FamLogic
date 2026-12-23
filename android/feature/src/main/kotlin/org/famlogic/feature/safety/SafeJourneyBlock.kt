@@ -29,11 +29,11 @@ import org.famlogic.core.ui.FamTextStyle
 
 /**
  * Safe Journey: a watched walk or trip with a time limit, chosen watchers, optional check-ins, more time and a manual safe arrival.
- * Nobody is shown as watching until they say so. No position is shared here, and emergency services are never contacted.
+ * Nobody is shown as watching until they say so. A position is shared only when chosen, and emergency services are never contacted.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SafeJourneyBlock(model: SafeJourneyModel, others: List<Member>) {
+fun SafeJourneyBlock(model: SafeJourneyModel, others: List<Member>, location: org.famlogic.feature.map.PhoneLocation = org.famlogic.feature.map.NoPhoneLocation) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
@@ -56,6 +56,9 @@ fun SafeJourneyBlock(model: SafeJourneyModel, others: List<Member>) {
             }
             FamCheckbox(f.practice, { model.edit(f.copy(practice = it)) }, "Practice journey")
             FamText("Practice journey: ask nobody")
+            FamCheckbox(f.share && !f.practice, { model.edit(f.copy(share = it)) }, "Share where I am with the people watching until this ends")
+            FamText("Share where I am with the people watching until this ends")
+            if (f.share && !f.practice && !location.allowed) FamButton("Allow this phone to share where it is", location::ask, kind = ButtonKind.Secondary)
             FamButton("Start a Safe Journey", model::start, busy = s.busy == "start", enabled = model.canStart(f) && s.busy.isEmpty())
         }
     }
@@ -68,6 +71,7 @@ private fun JourneyRow(model: SafeJourneyModel, j: SafeJourney, more: String, bu
     val open = j.state == "active" || j.state == "missed"
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
         FamText(SafeJourneyWords.headline(j), weight = FontWeight.SemiBold)
+        j.position?.let { p -> if (j.state == "active") FamText(org.famlogic.core.safety.SafetyPositionWords.line(p, model.zoneId())) }
         if (j.state == "active") FamText("Due by ${model.clock(j.expiresAt)}.")
         if (j.mine) {
             FamText(SafeJourneyWords.watching(j))

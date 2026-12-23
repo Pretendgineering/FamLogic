@@ -1134,5 +1134,13 @@ class ServerRoundTripTest {
         j.extend(gid, mineJourney.id, 15)
         j.act(gid, mineJourney.id, "arrived")
         assertEquals("arrived", j.list(gid).single().state)
+        // A journey that shares where I am takes this phone's reading and says when it was.
+        j.start(gid, org.famlogic.core.api.models.SafeJourneyInput(durationMin = 30, destination = "the park", shareLocation = true))
+        val sharing = j.list(gid).first { it.state == "active" }
+        assertEquals(true, sharing.shareLocation)
+        val fix = org.famlogic.core.api.models.SafetyFix(lat = 51.5, lng = -1.25, accuracyM = 12.0, at = java.time.Instant.now().toString())
+        val after = j.sharePosition(gid, sharing.id, org.famlogic.core.api.models.SafetyPositionReport(position = fix))
+        assertEquals(sharing.id, after.id)
+        j.act(gid, sharing.id, "end")
     }
 }

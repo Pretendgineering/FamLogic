@@ -435,11 +435,13 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Safety -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.safety.open(active.groupId, active.membershipId) }
-            org.famlogic.feature.safety.SafetyCard(model.safety)
+            val where = org.famlogic.feature.map.rememberPhoneLocation()
+            org.famlogic.feature.safety.UsePhonePosition(model.positions, where)
+            org.famlogic.feature.safety.SafetyCard(model.safety, where)
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.emergency.open(active.groupId) }
             val safetyState by model.safety.state.collectAsState()
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.safeJourney.open(active.groupId) }
-            org.famlogic.feature.safety.SafeJourneyBlock(model.safeJourney, model.safety.others(safetyState))
+            org.famlogic.feature.safety.SafeJourneyBlock(model.safeJourney, model.safety.others(safetyState), where)
             org.famlogic.feature.safety.EmergencyCardBlock(model.emergency, model.safety.others(safetyState))
         }
         GroupFeature.DayProfiles -> {
