@@ -29,6 +29,11 @@ const sickBox = page.locator('fieldset', { has: page.locator('legend', { hasText
 await sickBox.getByLabel('Time to get up').fill('09:30');
 await sickBox.getByRole('button', { name: 'Save' }).click();
 await sickBox.getByText('Set for this kind of day.').waitFor();
+// Away: add a day away for me and see it listed.
+await page.getByLabel('First day', { exact: true }).last().fill('2099-01-05');
+await page.getByLabel('Reason (optional, private)').fill('visiting family');
+await page.getByRole('button', { name: 'Add', exact: true }).last().click();
+await page.getByText('2099-01-05').waitFor();
 await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/dayprofiles.png`, fullPage: true });
 await browser.close();
 console.log('DAY PROFILES SCREEN PASSED');
