@@ -84,6 +84,10 @@ var auditedRoutes = map[string]string{
 	"POST /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks":                    "key.webhook.created",
 	"DELETE /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks/{webhookId}":      "key.webhook.deleted",
 	"POST /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks/{webhookId}/resume": "key.webhook.resumed",
+	"POST /v1/groups/{groupId}/chat/messages/{messageId}/report":                             "chat.report.made",
+	"GET /v1/groups/{groupId}/chat/reports":                                                  "chat.reports.listed",
+	"GET /v1/groups/{groupId}/chat/reports/{reportId}":                                       "chat.report.opened",
+	"POST /v1/groups/{groupId}/chat/reports/{reportId}/resolve":                              "chat.report.resolved",
 	"PUT /v1/groups/{groupId}/chat/supervision/{membershipId}":                               "chat.supervision.set",
 	"GET /v1/groups/{groupId}/safety/emergency/{membershipId}":                               "emergency.card.opened",
 	"GET /v1/groups/{groupId}/safety/emergency/shared":                                       "emergency.cards.listed",
@@ -153,7 +157,7 @@ func auditing(mux *http.ServeMux, id Identity, w AuditWriter) http.Handler {
 			return
 		}
 		var target []string
-		for _, k := range []string{"membershipId", "presetId", "credentialId", "webhookId", "appPasswordId", "id", "invitationId", "cameraId", "displayId", "deviceId", "reviewId"} {
+		for _, k := range []string{"membershipId", "presetId", "credentialId", "messageId", "reportId", "webhookId", "appPasswordId", "id", "invitationId", "cameraId", "displayId", "deviceId", "reviewId"} {
 			if v := r.PathValue(k); v != "" {
 				target = append(target, v)
 			}
