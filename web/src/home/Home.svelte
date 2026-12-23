@@ -483,7 +483,7 @@
             {:else if item.tile === 'search'}
               <SearchTile {api} h={item.h} empty={catalog.find((t) => t.id === 'search')?.empty ?? ''} />
             {:else if item.tile === 'camera'}
-              <CameraTile {api} groupId={group.groupId} camera={typeof item.settings?.camera === 'string' ? item.settings.camera : ''} empty={catalog.find((t) => t.id === 'camera')?.empty ?? ''} denied={catalog.find((t) => t.id === 'camera')?.denied ?? ''} refresh={refresh + bump} />
+              <CameraTile {api} groupId={group.groupId} camera={typeof item.settings?.camera === 'string' ? item.settings.camera : ''} every={typeof item.settings?.refresh === 'string' ? item.settings.refresh : ''} empty={catalog.find((t) => t.id === 'camera')?.empty ?? ''} denied={catalog.find((t) => t.id === 'camera')?.denied ?? ''} refresh={refresh + bump} />
             {:else if item.tile === 'note'}
               <NoteTile {api} groupId={group.groupId} text={typeof item.settings?.text === 'string' ? item.settings.text : ''} notice={typeof item.settings?.notice === 'string' ? item.settings.notice : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} denied={catalog.find((t) => t.id === 'note')?.denied ?? ''} refresh={refresh + bump} />
             {:else}

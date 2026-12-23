@@ -1,0 +1,1 @@
+| 2026-12-23 | S33 task 6 (Proposed engineering choices): the Camera tile can refresh its picture on its own only when its settings choose Every 30 seconds, Every minute or Every 5 minutes (default: only when tapped); it never refreshes faster than 30 seconds, and stops while the tile is off screen or the page is hidden. | Spec 06AW, 03K; `web/src/home/tiles/CameraTile.svelte` |
