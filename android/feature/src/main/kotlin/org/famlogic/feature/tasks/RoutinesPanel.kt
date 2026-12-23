@@ -177,6 +177,7 @@ private fun RoutineEditor(e: org.famlogic.core.routines.RoutineEditing, s: org.f
             Tick("Ends when every step is done", e.endWhenDone) { model.edit(e.copy(endWhenDone = it)) }
             Tick("Bring steps left undone to the next time", e.carryover) { model.edit(e.copy(carryover = it)) }
             Tick("Guided: one step at a time with times", e.guided) { model.edit(e.copy(guided = it)) }
+            Tick("Essential: keeps starting for someone who is away (medication, animals, a safety check)", e.essential) { model.edit(e.copy(essential = it)) }
         }
         FamText("Steps", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         e.steps.forEachIndexed { i, r ->

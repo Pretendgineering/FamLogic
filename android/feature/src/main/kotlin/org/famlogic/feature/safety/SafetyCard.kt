@@ -15,6 +15,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import org.famlogic.core.api.models.SafetyCheckInRequest
+import org.famlogic.core.api.models.SafetyRide
+import org.famlogic.core.api.models.SafetyRideAnswerRequest
+import org.famlogic.core.api.models.SafetySos
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import org.famlogic.core.safety.SafetyModel
 import org.famlogic.core.safety.SafetyWords
 import org.famlogic.core.ui.BannerKind
@@ -44,6 +49,33 @@ fun SafetyCard(model: SafetyModel) {
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
         if (!s.loaded) { FamSkeleton(lines = 3); return@Column }
+
+        FamText("SOS", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+        FamText(SafetyWords.SOS_ABOUT, style = FamTextStyle.Hint, color = c.muted)
+        if (s.counting > 0) {
+            FamText("Sending in ${s.counting}. Press Cancel to stop it.", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            FamButton("Cancel", model::cancelSos, kind = ButtonKind.Secondary)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FamCheckbox(s.sosPractice, model::sosPractice, label = "Practice SOS: send nothing")
+                FamText("Practice SOS: send nothing")
+            }
+            FamButton("SOS", model::beginSos, enabled = s.busy.isEmpty())
+        }
+        if (s.contacts.isEmpty()) FamText("Nobody is chosen under Who I tell, so an SOS would reach nobody.", style = FamTextStyle.Hint, color = c.muted)
+        for (x in s.sos) {
+            FamText((if (x.subjectId == model.me) "Your SOS" else "SOS from ${x.subject}") + (if (x.practice) " (practice)" else "") + (if (x.state == SafetySos.State.resolved) " (ended)" else "") + (if (x.note.isNotEmpty()) ": ${x.note}" else ""), weight = FontWeight.SemiBold)
+            for (r in x.recipients) FamText(SafetyWords.sosRecipientLine(r), style = FamTextStyle.Hint, color = c.muted)
+            if (x.state == SafetySos.State.active && x.subjectId == model.me && x.recipients.isEmpty()) FamText("Nobody was told.", style = FamTextStyle.Hint, color = c.muted)
+            if (x.state == SafetySos.State.active && x.subjectId == model.me) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("I am OK", { model.endSos(x) }, busy = s.busy == "ok${x.id}")
+                FamButton("Send again", { model.sosAgain(x) }, kind = ButtonKind.Secondary, busy = s.busy == "sos")
+            } else if (x.state == SafetySos.State.active) {
+                FamButton("I have seen it", { model.seeSos(x) }, kind = ButtonKind.Secondary, busy = s.busy == "se${x.id}", modifier = Modifier.semantics { contentDescription = "I have seen it, ${x.subject}" })
+                FamField("Minutes until you get there", s.eta[x.id].orEmpty(), { model.eta(x.id, it) })
+                FamButton("On my way", { model.onMyWaySos(x) }, busy = s.busy == "om${x.id}", modifier = Modifier.semantics { contentDescription = "On my way, ${x.subject}" })
+            }
+        }
 
         FamText("Check in", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
         FamText(SafetyWords.NOT_EMERGENCY, style = FamTextStyle.Hint, color = c.muted)
@@ -99,6 +131,45 @@ fun SafetyCard(model: SafetyModel) {
             FamText("Practice only: send nothing")
         }
         FamButton("Add arrival window", { model.addPlan() }, busy = s.busy == "plan", enabled = s.busy.isEmpty() || s.busy == "plan")
+
+        FamText("Nudges", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+        FamText("Send to", style = FamTextStyle.Hint, color = c.muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            for (m in others) FamChoice(m.displayName, s.nudgeTo == m.membershipId, { model.nudgeTo(m.membershipId) }, modifier = Modifier.semantics { contentDescription = "Nudge ${m.displayName}" })
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            for ((kind, text) in SafetyWords.nudgeLabels) FamButton(text, { model.nudge(kind) }, kind = ButtonKind.Secondary, enabled = s.nudgeTo.isNotEmpty() && s.busy.isEmpty(), busy = s.busy == "n${kind.value}")
+        }
+        if (s.nudges.isEmpty()) FamText("No nudges for you yet.", color = c.muted)
+        for (n in s.nudges) {
+            FamText(SafetyWords.nudgeLine(n))
+            if (!n.seen) FamButton("Dismiss", { model.dismissNudge(n.id) }, kind = ButtonKind.Secondary, busy = s.busy == "s${n.id}", modifier = Modifier.semantics { contentDescription = "Dismiss, ${SafetyWords.nudgeLine(n)}" })
+        }
+
+        FamText("Pick me up", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+        FamText(SafetyWords.RIDE_ABOUT, style = FamTextStyle.Hint, color = c.muted)
+        FamField("Where, and anything else", s.rideNote, model::rideNote)
+        FamText("Ask", style = FamTextStyle.Hint, color = c.muted)
+        for (m in others) Row(verticalAlignment = Alignment.CenterVertically) {
+            FamCheckbox(m.membershipId in s.rideTo, { model.rideTo(m.membershipId, it) }, label = "Ask ${m.displayName}")
+            FamText(m.displayName)
+        }
+        FamButton("Ask for a lift", model::askForLift, enabled = s.rideTo.isNotEmpty() && s.busy.isEmpty(), busy = s.busy == "ride")
+        if (s.rides.isEmpty()) FamText("No lift requests yet.", color = c.muted)
+        for (r in s.rides) {
+            FamText((if (r.askerId == model.me) "You asked" else "${r.asker} asks") + " for a lift" + (if (r.note.isNotEmpty()) ": ${r.note}" else "") + " (${SafetyWords.rideStatus(r)})", weight = FontWeight.SemiBold)
+            for (a in r.answers) FamText(SafetyWords.rideAnswerLine(a), style = FamTextStyle.Hint, color = c.muted)
+            if (r.status == SafetyRide.Status.open && r.askerId == model.me) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("I was picked up", { model.endLift(r, true) }, kind = ButtonKind.Secondary)
+                FamButton("Cancel", { model.endLift(r, false) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Cancel the lift request" })
+            } else if (r.status == SafetyRide.Status.open) {
+                FamField("Minutes until you get there", s.eta[r.id].orEmpty(), { model.eta(r.id, it) })
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("On my way", { model.answerLift(r, SafetyRideAnswerRequest.Answer.on_my_way) }, modifier = Modifier.semantics { contentDescription = "On my way, lift for ${r.asker}" })
+                    FamButton("I cannot", { model.answerLift(r, SafetyRideAnswerRequest.Answer.cannot) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "I cannot, lift for ${r.asker}" })
+                }
+            }
+        }
 
         FamText("Alerts", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
         if (s.alerts.isEmpty()) FamText(SafetyWords.NO_ALERTS, color = c.muted)

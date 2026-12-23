@@ -20,6 +20,12 @@ import org.famlogic.core.api.models.Timeline
 import org.famlogic.core.api.models.WakeDay
 import org.famlogic.core.api.models.WakeSchedule
 import org.famlogic.core.api.apis.GroupsApi
+import org.famlogic.core.api.apis.RoutinesApi
+import org.famlogic.core.api.apis.SettingsApi
+import org.famlogic.core.api.models.HouseholdAwayRequest
+import org.famlogic.core.api.models.Routine
+import org.famlogic.core.api.models.RoutineInput
+import org.famlogic.core.api.models.SetMySettingRequest
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.DayAssignments
@@ -50,6 +56,14 @@ interface DayProfilesBackend {
     suspend fun absences(groupId: String): List<ChoreAbsence> = emptyList()
     suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest): Unit = error("no server")
     suspend fun removeAbsence(groupId: String, id: String): Unit = error("no server")
+    /** Several people away for the same days at once. Needs the assign grant. */
+    suspend fun householdAway(groupId: String, from: String, until: String, reason: String?, except: List<String>): Unit = error("no server")
+    /** Whether away shows on my profile (the away.share setting). */
+    suspend fun shareAway(groupId: String): Boolean = false
+    suspend fun setShareAway(groupId: String, on: Boolean): Unit = error("no server")
+    /** Routines that start on a schedule, and keeping one running while people are away. */
+    suspend fun routines(groupId: String): List<Routine> = emptyList()
+    suspend fun keepRunning(groupId: String, routine: Routine): Routine = error("no server")
     /** Comes back early: ends the time away from today. The person who is away may do this for themselves; otherwise it needs the assign grant. */
     suspend fun returnAbsence(groupId: String, id: String): Unit = error("no server")
     /** What a kind of day changes in a clock or a timeline. */
@@ -65,6 +79,8 @@ object NoDayProfilesBackend : DayProfilesBackend
 class ApiDayProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : DayProfilesBackend {
     private val api = DayprofilesApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
+    private val settings = SettingsApi(baseUrl, client)
+    private val routinesApi = RoutinesApi(baseUrl, client)
     private val chores = ChoresApi(baseUrl, client)
     private val wake = WakeclockApi(baseUrl, client)
     private val lines = TimelinesApi(baseUrl, client)
@@ -81,6 +97,17 @@ class ApiDayProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun absences(groupId: String) = guarded { chores.listChoreAbsences(groupId).absences }
     override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { guarded { chores.addChoreAbsence(groupId, request) } }
     override suspend fun removeAbsence(groupId: String, id: String) { guarded { chores.removeChoreAbsence(groupId, id) } }
+    override suspend fun householdAway(groupId: String, from: String, until: String, reason: String?, except: List<String>) { guarded { chores.setHouseholdAway(groupId, HouseholdAwayRequest(from, until, reason, except.ifEmpty { null })) } }
+    override suspend fun shareAway(groupId: String) = guarded { settings.listMySettings(groupId).settings.firstOrNull { it.key == "away.share" }?.value == true }
+    override suspend fun setShareAway(groupId: String, on: Boolean) { guarded { settings.setMySetting(groupId, "away.share", SetMySettingRequest(on)) } }
+    override suspend fun routines(groupId: String) = guarded { routinesApi.listRoutines(groupId).routines }
+    override suspend fun keepRunning(groupId: String, routine: Routine) = guarded {
+        routinesApi.updateRoutine(groupId, routine.id, RoutineInput(
+            title = routine.title, kind = RoutineInput.Kind.valueOf(routine.kind.name), steps = routine.steps, id = routine.id, emoji = routine.emoji, members = routine.members,
+            start = routine.start, zone = routine.zone, rule = routine.rule, endsAfterMin = routine.endsAfterMin, endWhenDone = routine.endWhenDone, carryover = routine.carryover,
+            guided = routine.guided, essential = true,
+        ))
+    }
     override suspend fun returnAbsence(groupId: String, id: String) { guarded { chores.returnFromChoreAbsence(groupId, id) } }
     override suspend fun wakeSchedules(groupId: String) = try { guarded { wake.listWakeSchedules(groupId).schedules } } catch (e: ShellProblem) { if (e.signedOut || e.offline) throw e else emptyList() }
     override suspend fun saveWake(groupId: String, scheduleId: String, request: SaveWakeScheduleRequest) = guarded { wake.saveWakeSchedule(groupId, scheduleId, request) }
@@ -137,6 +164,10 @@ data class DayState(
     val awayFrom: String = "",
     val awayUntil: String = "",
     val awayReason: String = "",
+    val awayShare: Boolean = false,
+    val awayHousehold: Boolean = false,
+    val awayLeftOut: Set<String> = emptySet(),
+    val routines: List<Routine> = emptyList(),
     val schedules: List<WakeSchedule> = emptyList(),
     val timelines: List<Timeline> = emptyList(),
     /** Person to kind of day to the timeline they follow on such a day. */
@@ -202,7 +233,9 @@ class DayProfilesModel(
         _state.update { it.copy(kinds = kinds, members = members, who = kinds.me, kindId = kinds.profiles.firstOrNull()?.id ?: "", preview = null) }
         reloadPerson(b, g)
         val away = b.absences(g).filter { it.until >= today().toString() }
-        _state.update { it.copy(loaded = true, absences = away, awayWho = it.awayWho.ifEmpty { kinds.me }) }
+        val share = runCatching { b.shareAway(g) }.getOrDefault(false)
+        val routines = runCatching { b.routines(g) }.getOrDefault(emptyList())
+        _state.update { it.copy(loaded = true, absences = away, awayWho = it.awayWho.ifEmpty { kinds.me }, awayShare = share, routines = routines) }
         if (kinds.canAssign && kinds.profiles.isNotEmpty()) loadChanges(b, g)
     }
 
@@ -219,12 +252,22 @@ class DayProfilesModel(
     fun awayFrom(v: String) = _state.update { it.copy(awayFrom = v) }
     fun awayUntil(v: String) = _state.update { it.copy(awayUntil = v) }
     fun awayReason(v: String) = _state.update { it.copy(awayReason = v.take(120)) }
+    fun toggleShare() = run { b, g -> val on = !_state.value.awayShare; b.setShareAway(g, on); _state.update { it.copy(awayShare = on) } }
+    fun awayHousehold(on: Boolean) = _state.update { it.copy(awayHousehold = on) }
+    fun toggleLeftOut(id: String) = _state.update { it.copy(awayLeftOut = if (id in it.awayLeftOut) it.awayLeftOut - id else it.awayLeftOut + id) }
+    /** Routines that start on a schedule and would pause for the people about to be away. */
+    fun pausing(s: DayState = _state.value): List<Routine> = s.routines.filter { r ->
+        r.kind == Routine.Kind.routine && !r.retired && r.essential != true && !r.start.isNullOrEmpty() &&
+            r.members.any { m -> if (s.awayHousehold) m !in s.awayLeftOut else m == s.awayWho }
+    }
+    fun keepRunning(r: Routine) = run { b, g -> val saved = b.keepRunning(g, r); _state.update { it.copy(routines = it.routines.map { x -> if (x.id == saved.id) saved else x }) } }
     fun addAway() {
         val s = _state.value
         if (s.awayFrom.isEmpty()) return
         run { b, g ->
-            b.addAbsence(g, AddChoreAbsenceRequest(s.awayWho, s.awayFrom, s.awayUntil.ifEmpty { s.awayFrom }, s.awayReason.trim().ifEmpty { null }))
-            _state.update { it.copy(awayFrom = "", awayUntil = "", awayReason = "", absences = emptyList()) }
+            if (s.awayHousehold) b.householdAway(g, s.awayFrom, s.awayUntil.ifEmpty { s.awayFrom }, s.awayReason.trim().ifEmpty { null }, s.awayLeftOut.toList())
+            else b.addAbsence(g, AddChoreAbsenceRequest(s.awayWho, s.awayFrom, s.awayUntil.ifEmpty { s.awayFrom }, s.awayReason.trim().ifEmpty { null }))
+            _state.update { it.copy(awayFrom = "", awayUntil = "", awayReason = "", awayHousehold = false, awayLeftOut = emptySet(), absences = emptyList()) }
             val away = b.absences(g).filter { it.until >= today().toString() }
             _state.update { it.copy(absences = away) }
         }
