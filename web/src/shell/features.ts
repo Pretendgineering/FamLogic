@@ -2,7 +2,7 @@
 // screen at #/groups/<id>, so the page stays short and the back button works. The list is
 // permission-aware: a person sees a feature only when the server lets them view it.
 // A screen hiding something is never the control; the server still decides every action.
-export type FeatureId = 'people' | 'tools' | 'map' | 'safety' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'vault' | 'displays' | 'cameras' | 'screentime' | 'server' | 'notifications' | 'agents' | 'export' | 'dayprofiles' | 'appearance';
+export type FeatureId = 'people' | 'tools' | 'map' | 'safety' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'trips' | 'vault' | 'displays' | 'cameras' | 'screentime' | 'server' | 'notifications' | 'agents' | 'export' | 'dayprofiles' | 'appearance';
 
 export interface Feature {
   id: FeatureId;
@@ -25,6 +25,7 @@ export const features: Feature[] = [
   { id: 'profiles', label: 'Profiles', hint: 'People and pets in the family', area: 'profiles' },
   { id: 'contacts', label: 'Contacts', hint: 'Shared address book' },
   { id: 'maintenance', label: 'Maintenance', hint: 'Home, vehicles and renewals', area: 'maintenance' },
+  { id: 'trips', label: 'Trips', hint: 'Plan a trip and its itinerary', area: 'trips' },
   { id: 'displays', label: 'Family Display', hint: 'Shared screens, pages and what they show', area: 'display' },
   { id: 'cameras', label: 'Cameras', hint: 'Pictures from home cameras, when you are allowed to see them' },
   { id: 'screentime', label: 'Screen time', hint: 'Devices, app rules and requests for a child\'s phone', area: 'launcher' },

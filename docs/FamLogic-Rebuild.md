@@ -2520,6 +2520,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
 
+**Built in S32 task 1 (23 December 2026).** Trips with ordered stops on the server, API and web: a trip is readable only by its maker and the travelers they name until it is shared with the group on purpose; stops (getting there, place to stay, activity, meal, note) have an optional day and times, are reordered by dragging or Alt and the arrow keys, and follow the trip's audience; people outside the group are names only. Not built yet: bookings and documents, calendar links, packing checklists, the countdown tile and reminders, voting, archive and templates, Android, and anything that calls an outside service.
+
 #### Acceptance · `QA-TRAVEL` · not run
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.

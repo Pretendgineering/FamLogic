@@ -1357,6 +1357,33 @@ func (e CreateTimerRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for CreateTripStopRequestKind.
+const (
+	CreateTripStopRequestKindActivity  CreateTripStopRequestKind = "activity"
+	CreateTripStopRequestKindLodging   CreateTripStopRequestKind = "lodging"
+	CreateTripStopRequestKindMeal      CreateTripStopRequestKind = "meal"
+	CreateTripStopRequestKindNote      CreateTripStopRequestKind = "note"
+	CreateTripStopRequestKindTransport CreateTripStopRequestKind = "transport"
+)
+
+// Valid indicates whether the value is a known member of the CreateTripStopRequestKind enum.
+func (e CreateTripStopRequestKind) Valid() bool {
+	switch e {
+	case CreateTripStopRequestKindActivity:
+		return true
+	case CreateTripStopRequestKindLodging:
+		return true
+	case CreateTripStopRequestKindMeal:
+		return true
+	case CreateTripStopRequestKindNote:
+		return true
+	case CreateTripStopRequestKindTransport:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DayResolutionScope.
 const (
 	DayResolutionScopeGroup  DayResolutionScope = "group"
@@ -1570,6 +1597,33 @@ func (e EditTaskRequestPriority) Valid() bool {
 	case EditTaskRequestPriorityNormal:
 		return true
 	case EditTaskRequestPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditTripStopRequestKind.
+const (
+	EditTripStopRequestKindActivity  EditTripStopRequestKind = "activity"
+	EditTripStopRequestKindLodging   EditTripStopRequestKind = "lodging"
+	EditTripStopRequestKindMeal      EditTripStopRequestKind = "meal"
+	EditTripStopRequestKindNote      EditTripStopRequestKind = "note"
+	EditTripStopRequestKindTransport EditTripStopRequestKind = "transport"
+)
+
+// Valid indicates whether the value is a known member of the EditTripStopRequestKind enum.
+func (e EditTripStopRequestKind) Valid() bool {
+	switch e {
+	case EditTripStopRequestKindActivity:
+		return true
+	case EditTripStopRequestKindLodging:
+		return true
+	case EditTripStopRequestKindMeal:
+		return true
+	case EditTripStopRequestKindNote:
+		return true
+	case EditTripStopRequestKindTransport:
 		return true
 	default:
 		return false
@@ -3853,6 +3907,33 @@ func (e TrackerRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for TripStopKind.
+const (
+	TripStopKindActivity  TripStopKind = "activity"
+	TripStopKindLodging   TripStopKind = "lodging"
+	TripStopKindMeal      TripStopKind = "meal"
+	TripStopKindNote      TripStopKind = "note"
+	TripStopKindTransport TripStopKind = "transport"
+)
+
+// Valid indicates whether the value is a known member of the TripStopKind enum.
+func (e TripStopKind) Valid() bool {
+	switch e {
+	case TripStopKindActivity:
+		return true
+	case TripStopKindLodging:
+		return true
+	case TripStopKindMeal:
+		return true
+	case TripStopKindNote:
+		return true
+	case TripStopKindTransport:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UpdateDietaryTagRequestLevel.
 const (
 	UpdateDietaryTagRequestLevelOrdinary UpdateDietaryTagRequestLevel = "ordinary"
@@ -5941,6 +6022,33 @@ type CreateTimerRequest struct {
 // CreateTimerRequestKind defines model for CreateTimerRequest.Kind.
 type CreateTimerRequestKind string
 
+// CreateTripRequest defines model for CreateTripRequest.
+type CreateTripRequest struct {
+	ChangeId    string    `json:"changeId"`
+	Destination *string   `json:"destination,omitempty"`
+	End         *string   `json:"end,omitempty"`
+	Guests      *[]string `json:"guests,omitempty"`
+	Name        string    `json:"name"`
+	Notes       *string   `json:"notes,omitempty"`
+	Start       *string   `json:"start,omitempty"`
+	Travelers   *[]string `json:"travelers,omitempty"`
+}
+
+// CreateTripStopRequest defines model for CreateTripStopRequest.
+type CreateTripStopRequest struct {
+	ChangeId string                    `json:"changeId"`
+	Day      *string                   `json:"day,omitempty"`
+	End      *string                   `json:"end,omitempty"`
+	Kind     CreateTripStopRequestKind `json:"kind"`
+	Notes    *string                   `json:"notes,omitempty"`
+	Place    *string                   `json:"place,omitempty"`
+	Start    *string                   `json:"start,omitempty"`
+	Title    string                    `json:"title"`
+}
+
+// CreateTripStopRequestKind defines model for CreateTripStopRequest.Kind.
+type CreateTripStopRequestKind string
+
 // CreatedCareCard defines model for CreatedCareCard.
 type CreatedCareCard struct {
 	Card CareCard `json:"card"`
@@ -6471,6 +6579,36 @@ type EditTaskRequest struct {
 
 // EditTaskRequestPriority defines model for EditTaskRequest.Priority.
 type EditTaskRequestPriority string
+
+// EditTripRequest defines model for EditTripRequest.
+type EditTripRequest struct {
+	Archived     *bool     `json:"archived,omitempty"`
+	BaseRevision int       `json:"baseRevision"`
+	ChangeId     string    `json:"changeId"`
+	Destination  *string   `json:"destination,omitempty"`
+	End          *string   `json:"end,omitempty"`
+	Guests       *[]string `json:"guests,omitempty"`
+	Name         *string   `json:"name,omitempty"`
+	Notes        *string   `json:"notes,omitempty"`
+	Start        *string   `json:"start,omitempty"`
+	Travelers    *[]string `json:"travelers,omitempty"`
+}
+
+// EditTripStopRequest defines model for EditTripStopRequest.
+type EditTripStopRequest struct {
+	BaseRevision int                      `json:"baseRevision"`
+	ChangeId     string                   `json:"changeId"`
+	Day          *string                  `json:"day,omitempty"`
+	End          *string                  `json:"end,omitempty"`
+	Kind         *EditTripStopRequestKind `json:"kind,omitempty"`
+	Notes        *string                  `json:"notes,omitempty"`
+	Place        *string                  `json:"place,omitempty"`
+	Start        *string                  `json:"start,omitempty"`
+	Title        *string                  `json:"title,omitempty"`
+}
+
+// EditTripStopRequestKind defines model for EditTripStopRequest.Kind.
+type EditTripStopRequestKind string
 
 // EffectivePermissions defines model for EffectivePermissions.
 type EffectivePermissions struct {
@@ -8869,6 +9007,14 @@ type RenewMaintenanceRenewalRequest struct {
 	Expires      string `json:"expires"`
 }
 
+// ReorderTripStopsRequest defines model for ReorderTripStopsRequest.
+type ReorderTripStopsRequest struct {
+	Stops []struct {
+		Day string `json:"day"`
+		Id  string `json:"id"`
+	} `json:"stops"`
+}
+
 // RequestRewardRequest defines model for RequestRewardRequest.
 type RequestRewardRequest struct {
 	ChangeId string `json:"changeId"`
@@ -10426,6 +10572,68 @@ type TrackerRequestDirection string
 // TrackerRequestKind defines model for TrackerRequest.Kind.
 type TrackerRequestKind string
 
+// Trip defines model for Trip.
+type Trip struct {
+	Archived    bool         `json:"archived"`
+	Audience    TaskAudience `json:"audience"`
+	Destination string       `json:"destination"`
+
+	// End Last day, or empty when undated
+	End string `json:"end"`
+
+	// Guests Names of people outside the group. Text only.
+	Guests []string `json:"guests"`
+	Id     string   `json:"id"`
+	Name   string   `json:"name"`
+	Notes  string   `json:"notes"`
+
+	// Owner Membership id of the maker
+	Owner    string `json:"owner"`
+	Revision int    `json:"revision"`
+
+	// Start First day, such as 2026-12-21, or empty when undated
+	Start string `json:"start"`
+
+	// Travelers Membership ids of the group members on the trip.
+	Travelers []string `json:"travelers"`
+}
+
+// TripAudienceRequest defines model for TripAudienceRequest.
+type TripAudienceRequest struct {
+	Audience TaskAudience `json:"audience"`
+}
+
+// TripList defines model for TripList.
+type TripList struct {
+	Trips []Trip `json:"trips"`
+}
+
+// TripStop defines model for TripStop.
+type TripStop struct {
+	// Day Such as 2026-12-21, or empty when unscheduled
+	Day      string       `json:"day"`
+	End      string       `json:"end"`
+	Id       string       `json:"id"`
+	Kind     TripStopKind `json:"kind"`
+	Notes    string       `json:"notes"`
+	Place    string       `json:"place"`
+	Position int          `json:"position"`
+	Revision int          `json:"revision"`
+
+	// Start A time such as 14:30, or empty
+	Start  string `json:"start"`
+	Title  string `json:"title"`
+	TripId string `json:"tripId"`
+}
+
+// TripStopKind defines model for TripStop.Kind.
+type TripStopKind string
+
+// TripStopList defines model for TripStopList.
+type TripStopList struct {
+	Stops []TripStop `json:"stops"`
+}
+
 // UnreadCounts defines model for UnreadCounts.
 type UnreadCounts struct {
 	// Counts Unread count by group id.
@@ -11541,6 +11749,24 @@ type SetToolEnabledJSONRequestBody = SetToolEnabledRequest
 
 // SetToolShortcutHiddenJSONRequestBody defines body for SetToolShortcutHidden for application/json ContentType.
 type SetToolShortcutHiddenJSONRequestBody = SetToolShortcutRequest
+
+// CreateTripJSONRequestBody defines body for CreateTrip for application/json ContentType.
+type CreateTripJSONRequestBody = CreateTripRequest
+
+// EditTripJSONRequestBody defines body for EditTrip for application/json ContentType.
+type EditTripJSONRequestBody = EditTripRequest
+
+// SetTripAudienceJSONRequestBody defines body for SetTripAudience for application/json ContentType.
+type SetTripAudienceJSONRequestBody = TripAudienceRequest
+
+// ReorderTripStopsJSONRequestBody defines body for ReorderTripStops for application/json ContentType.
+type ReorderTripStopsJSONRequestBody = ReorderTripStopsRequest
+
+// AddTripStopJSONRequestBody defines body for AddTripStop for application/json ContentType.
+type AddTripStopJSONRequestBody = CreateTripStopRequest
+
+// EditTripStopJSONRequestBody defines body for EditTripStop for application/json ContentType.
+type EditTripStopJSONRequestBody = EditTripStopRequest
 
 // SetVaultEditorJSONRequestBody defines body for SetVaultEditor for application/json ContentType.
 type SetVaultEditorJSONRequestBody = VaultEditorRequest

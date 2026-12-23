@@ -17351,6 +17351,482 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTrips
+      summary: Trips I may see
+      description: "Planned trips I may read, soonest first. A trip starts readable only by its maker and the travelers they name."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The trips.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createTrip
+      summary: Plan a trip
+      description: "Needs create_shared. Only the maker and the named travelers can read it until it is widened on purpose."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTripRequest'
+      responses:
+        '201':
+          description: The trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getTrip
+      summary: One trip
+      description: "The trip I may read."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    patch:
+      operationId: editTrip
+      summary: Change a trip
+      description: "Needs edit_own on my trip or edit_shared. Changing the travelers also changes who may read it and its stops."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditTripRequest'
+      responses:
+        '200':
+          description: The trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeTrip
+      summary: Remove a trip
+      description: "The trip and its stops go to the recycle bin."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/audience:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setTripAudience
+      summary: Share a trip wider or narrower
+      description: "Only the maker or someone who may edit shared trips. Everyone publishes it to the whole group; selected names the people. Stops follow."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripAudienceRequest'
+      responses:
+        '200':
+          description: The trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/stops:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTripStops
+      summary: A trip's itinerary
+      description: "Scheduled stops by day and order, then unscheduled ones."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The stops.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripStopList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addTripStop
+      summary: Add a stop
+      description: "Added at the end of its day. A time needs a day, and the day must fall inside the trip's dates."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTripStopRequest'
+      responses:
+        '201':
+          description: The stop.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripStop'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/stops/{stopId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: stopId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editTripStop
+      summary: Change a stop
+      description: "An empty day makes it unscheduled and clears its times."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditTripStopRequest'
+      responses:
+        '200':
+          description: The stop.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripStop'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeTripStop
+      summary: Remove a stop
+      description: "Removes it from the itinerary."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/stop-order:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: reorderTripStops
+      summary: Set the order of the stops
+      description: "List every stop the trip has exactly once, in the new order, each with the day it now sits on. Unscheduled stops carry an empty day."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReorderTripStopsRequest'
+      responses:
+        '200':
+          description: The stops.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripStopList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meals/{mealId}:
     parameters:
       - name: groupId
@@ -30170,6 +30646,122 @@ components:
       required: [suggestions]
       properties:
         suggestions: {type: array, items: {$ref: '#/components/schemas/MealSuggestion'}}
+    Trip:
+      type: object
+      required: [id, revision, name, destination, start, end, notes, travelers, guests, archived, owner, audience]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        name: {type: string}
+        destination: {type: string}
+        start: {type: string, description: "First day, such as 2026-12-21, or empty when undated"}
+        end: {type: string, description: "Last day, or empty when undated"}
+        notes: {type: string}
+        travelers:
+          type: array
+          items: {type: string}
+          description: Membership ids of the group members on the trip.
+        guests:
+          type: array
+          items: {type: string}
+          description: Names of people outside the group. Text only.
+        archived: {type: boolean}
+        owner: {type: string, description: "Membership id of the maker"}
+        audience: {$ref: '#/components/schemas/TaskAudience'}
+    TripList:
+      type: object
+      required: [trips]
+      properties:
+        trips: {type: array, items: {$ref: '#/components/schemas/Trip'}}
+    CreateTripRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name: {type: string}
+        destination: {type: string}
+        start: {type: string}
+        end: {type: string}
+        notes: {type: string}
+        travelers: {type: array, items: {type: string}}
+        guests: {type: array, items: {type: string}}
+        changeId: {type: string}
+    EditTripRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision: {type: integer, minimum: 1}
+        changeId: {type: string}
+        name: {type: string}
+        destination: {type: string}
+        start: {type: string}
+        end: {type: string}
+        notes: {type: string}
+        travelers: {type: array, items: {type: string}}
+        guests: {type: array, items: {type: string}}
+        archived: {type: boolean}
+    TripAudienceRequest:
+      type: object
+      required: [audience]
+      properties:
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+    TripStop:
+      type: object
+      required: [id, revision, tripId, day, position, kind, title, place, start, end, notes]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        tripId: {type: string}
+        day: {type: string, description: "Such as 2026-12-21, or empty when unscheduled"}
+        position: {type: integer}
+        kind: {type: string, enum: [transport, lodging, activity, meal, note]}
+        title: {type: string}
+        place: {type: string}
+        start: {type: string, description: "A time such as 14:30, or empty"}
+        end: {type: string}
+        notes: {type: string}
+    TripStopList:
+      type: object
+      required: [stops]
+      properties:
+        stops: {type: array, items: {$ref: '#/components/schemas/TripStop'}}
+    CreateTripStopRequest:
+      type: object
+      required: [kind, title, changeId]
+      properties:
+        kind: {type: string, enum: [transport, lodging, activity, meal, note]}
+        title: {type: string}
+        day: {type: string}
+        place: {type: string}
+        start: {type: string}
+        end: {type: string}
+        notes: {type: string}
+        changeId: {type: string}
+    EditTripStopRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision: {type: integer, minimum: 1}
+        changeId: {type: string}
+        kind: {type: string, enum: [transport, lodging, activity, meal, note]}
+        title: {type: string}
+        day: {type: string}
+        place: {type: string}
+        start: {type: string}
+        end: {type: string}
+        notes: {type: string}
+    ReorderTripStopsRequest:
+      type: object
+      required: [stops]
+      properties:
+        stops:
+          type: array
+          items:
+            type: object
+            required: [id, day]
+            properties:
+              id: {type: string}
+              day: {type: string}
     MealCookChore:
       type: object
       required: [choreId]
