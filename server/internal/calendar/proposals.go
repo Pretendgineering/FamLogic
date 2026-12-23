@@ -10,6 +10,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 )
 
 // MaxOpenProposals bounds the open proposals on one event (proposed).
@@ -115,7 +116,41 @@ func (s *Service) Propose(ctx context.Context, a Actor, eventID, occurrence, sta
 	p := Proposal{ID: ids.New("cpr", now), EventID: eventID, Occurrence: occurrence, Start: start, End: end, ProposedBy: me, CreatedAt: now}
 	_, err = s.DB.ExecContext(ctx, `INSERT INTO calendar_proposals (id, event_id, occurrence, start_local, end_local, proposed_by, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, 'open')`,
 		p.ID, eventID, occurrence, start, end, me, now.Format(time.RFC3339Nano))
-	return p, err
+	if err != nil {
+		return p, err
+	}
+	s.tellInvitees(ctx, a.GroupID, ev, me, start)
+	return p, nil
+}
+
+// tellInvitees lets everyone invited who has not said they are not coming know a new time
+// was proposed. The proposal is already saved, so a delivery problem is not the proposer's.
+func (s *Service) tellInvitees(ctx context.Context, group string, ev Event, proposer, start string) {
+	if s.Notify == nil {
+		return
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT m.account_id FROM calendar_invites i JOIN memberships m ON m.id = i.member_id AND m.group_id = ? AND m.removed_at IS NULL
+		WHERE i.event_id = ? AND i.occurrence = '' AND i.response <> 'not_attending' AND i.member_id <> ?`, group, ev.ID, proposer)
+	if err != nil {
+		return
+	}
+	var accounts []string
+	for rows.Next() {
+		var acc string
+		if rows.Scan(&acc) == nil {
+			accounts = append(accounts, acc)
+		}
+	}
+	rows.Close()
+	text := "New time proposed for " + ev.Title
+	if l, err := jobs.ParseLocal(start); err == nil && !l.DateOnly() {
+		if zone, err := jobs.LoadZone(ev.Zone); err == nil {
+			text += ": " + l.In(zone).Format("Mon 2 Jan, 3:04 PM")
+		}
+	}
+	for _, acc := range accounts {
+		_, _, _ = s.Notify.Notify(ctx, notify.Notice{GroupID: group, AccountID: acc, Category: Family, RecordRef: ev.ID, Preview: text})
+	}
 }
 
 // Proposals lists the open proposals on an event for someone who can read it. The

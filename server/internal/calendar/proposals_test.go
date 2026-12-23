@@ -2,11 +2,14 @@ package calendar
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
 func TestProposedTimeShowsOnlyAClashAndMovesTheEventWhenApplied(t *testing.T) {
 	f, ctx := newFx(t)
+	n := &fakeNotifier{}
+	f.c.Notify = n
 	fam := f.cal(t, f.robin, "Family", nil, "p1")
 	own := f.cal(t, f.jules, "Jules", nil, "p2") // private to Jules
 	e, err := f.c.CreateEvent(ctx, f.robin, ev(fam.ID, "Party", "2026-12-28T15:00:00", "2026-12-28T16:00:00", "UTC", "", "pe1"))
@@ -26,6 +29,9 @@ func TestProposedTimeShowsOnlyAClashAndMovesTheEventWhenApplied(t *testing.T) {
 	p, err := f.c.Propose(ctx, f.robin, e.ID, "", "2026-12-28T17:00:00", "2026-12-28T18:00:00")
 	if err != nil {
 		t.Fatal(err)
+	}
+	if len(n.got) != 1 || n.got[0].AccountID != "acc_jules" || !strings.Contains(n.got[0].Preview, "New time proposed for Party: Mon 28 Dec, 5:00 PM") {
+		t.Fatalf("invitees were not told: %+v", n.got)
 	}
 	// Jules is told, before answering, that it would clash, and nothing more.
 	list, err := f.c.Proposals(ctx, f.jules, e.ID)
