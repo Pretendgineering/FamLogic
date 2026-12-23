@@ -21,7 +21,7 @@ func TestTripAudienceAndStops(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	st, err := f.t.AddStop(ctx, f.robin, tr.ID, StopInput{Day: "2027-02-12", Kind: "lodging", Title: "Cabin", Place: "12 Shore Rd", ChangeID: cid()})
+	st, err := f.t.AddStop(ctx, f.robin, tr.ID, StopInput{Day: "2027-02-12", Kind: "lodging", Title: "Cabin", Place: "The Cedar cabin", ChangeID: cid()})
 	if err != nil {
 		t.Fatal(err)
 	}
