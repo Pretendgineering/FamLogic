@@ -8033,6 +8033,148 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/memories:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFeedMemories
+      summary: Posts from earlier years on this day
+      description: >-
+        Posts from earlier years that fall on the given date, newest year first, read under today's
+        access rules. Empty when the person turned Memories off, hid that day, or hid the post or its
+        author. Hiding only changes the person's own Memories.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: date
+          in: query
+          required: true
+          description: The person's own today, as year-month-day.
+          schema: {type: string}
+        - name: zone
+          in: query
+          required: false
+          description: The person's time zone name, so a late post is counted on the right day.
+          schema: {type: string}
+      responses:
+        '200':
+          description: The day's Memories.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedMemories'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/memories/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFeedMemorySettings
+      summary: The person's own Memories choices
+      description: Whether Memories are on, and the posts, people and days the person hid.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The choices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedMemorySettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setFeedMemorySettings
+      summary: Change the person's own Memories choices
+      description: Replaces the whole list. Only this person's own Memories change; no post is touched.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FeedMemorySettings'
+      responses:
+        '200':
+          description: The choices now in force.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedMemorySettings'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/feed/settings:
     parameters:
       - name: groupId
@@ -28763,6 +28905,20 @@ components:
           type: string
         changeId:
           type: string
+    FeedMemories:
+      type: object
+      required: [enabled, posts]
+      properties:
+        enabled: {type: boolean, description: Whether this person has Memories turned on.}
+        posts: {type: array, items: {$ref: '#/components/schemas/FeedPost'}}
+    FeedMemorySettings:
+      type: object
+      required: [enabled, hiddenPosts, hiddenPeople, hiddenDates]
+      properties:
+        enabled: {type: boolean}
+        hiddenPosts: {type: array, items: {type: string}}
+        hiddenPeople: {type: array, items: {type: string}, description: Membership ids.}
+        hiddenDates: {type: array, items: {type: string}, description: "Days of the year written month-day, such as 12-25."}
     FeedSettings:
       type: object
       required: [activityDays, options, canChange]

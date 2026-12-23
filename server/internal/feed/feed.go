@@ -115,6 +115,25 @@ func (s *Service) Posts(ctx context.Context, a Actor, before time.Time, limit in
 	if limit <= 0 || limit > 100 {
 		limit = 50
 	}
+	out, err := s.readable(ctx, a, before)
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Pinned != out[j].Pinned {
+			return out[i].Pinned
+		}
+		return out[i].Posted.After(out[j].Posted)
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+// readable is every post this member may read that has not expired (older than before when given),
+// in no particular order.
+func (s *Service) readable(ctx context.Context, a Actor, before time.Time) ([]Post, error) {
 	recs, err := s.Records.List(ctx, a, Family)
 	if err != nil {
 		return nil, err
@@ -150,15 +169,6 @@ func (s *Service) Posts(ctx context.Context, a Actor, before time.Time, limit in
 			continue
 		}
 		out = append(out, p)
-	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Pinned != out[j].Pinned {
-			return out[i].Pinned
-		}
-		return out[i].Posted.After(out[j].Posted)
-	})
-	if len(out) > limit {
-		out = out[:limit]
 	}
 	return out, nil
 }

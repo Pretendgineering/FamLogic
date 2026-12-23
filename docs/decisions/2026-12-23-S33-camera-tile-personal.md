@@ -1,0 +1,1 @@
+| 2026-12-23 | S33 (Proposed engineering choices): the Home Camera tile is renamed `camera.mine`, so a shared screen profile can never carry it (it reads with the signed-in person's own viewing grant, which a shared screen does not have). The shared-screen camera tile is separate and uses the screen's own grant. | Spec 06AW; `contracts/tiles.yaml` |
