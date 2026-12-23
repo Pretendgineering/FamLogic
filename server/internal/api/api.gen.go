@@ -3934,9 +3934,12 @@ type CalendarInvitation struct {
 	EventId  string                     `json:"eventId"`
 	Required bool                       `json:"required"`
 	Response CalendarInvitationResponse `json:"response"`
-	Start    string                     `json:"start"`
-	Title    string                     `json:"title"`
-	Zone     string                     `json:"zone"`
+
+	// RsvpBy When an answer is wanted by, if the organiser set a deadline.
+	RsvpBy *time.Time `json:"rsvpBy,omitempty"`
+	Start  string     `json:"start"`
+	Title  string     `json:"title"`
+	Zone   string     `json:"zone"`
 }
 
 // CalendarInvitationResponse defines model for CalendarInvitation.Response.
@@ -4079,6 +4082,11 @@ type CalendarRideRequestLeg string
 type CalendarRides struct {
 	Log   []CalendarRideLogEntry `json:"log"`
 	Rides []CalendarRide         `json:"rides"`
+}
+
+// CalendarRsvpBy defines model for CalendarRsvpBy.
+type CalendarRsvpBy struct {
+	DueAt *time.Time `json:"dueAt,omitempty"`
 }
 
 // CalendarRsvpRequest defines model for CalendarRsvpRequest.
@@ -9078,6 +9086,9 @@ type ChangeCalendarEventRideJSONRequestBody = CalendarRideRequest
 
 // AnswerCalendarEventInviteJSONRequestBody defines body for AnswerCalendarEventInvite for application/json ContentType.
 type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
+
+// SetCalendarEventRsvpByJSONRequestBody defines body for SetCalendarEventRsvpBy for application/json ContentType.
+type SetCalendarEventRsvpByJSONRequestBody = CalendarRsvpBy
 
 // MakeExportJSONRequestBody defines body for MakeExport for application/json ContentType.
 type MakeExportJSONRequestBody = ExportRequest

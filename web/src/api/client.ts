@@ -285,6 +285,9 @@ export class Api {
   eventRides = (groupId: string, eventId: string) => this.call<CalendarRides>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`);
   changeRide = (groupId: string, eventId: string, body: { leg: 'dropoff' | 'pickup'; action: 'offer' | 'ask' | 'swap' | 'accept' | 'decline' | 'step_down'; occurrence?: string; member?: string }) =>
     this.call<CalendarRide>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`, body);
+  eventRsvpBy = (groupId: string, eventId: string) => this.call<{ dueAt?: string }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`);
+  setEventRsvpBy = (groupId: string, eventId: string, dueAt: string | null) =>
+    this.call<{ dueAt?: string }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`, dueAt ? { dueAt } : {});
   eventInvites = (groupId: string, eventId: string) => this.call<{ invites: CalendarInvite[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`);
   setEventInvites = (groupId: string, eventId: string, invites: { member: string; required: boolean }[]) =>
     this.call<{ invites: CalendarInvite[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`, { invites });

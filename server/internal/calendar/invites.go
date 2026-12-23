@@ -55,6 +55,8 @@ type Invitation struct {
 	AllDay   bool
 	Required bool
 	Response string
+	// RSVPBy is when an answer is wanted by, if the organiser set one.
+	RSVPBy time.Time
 }
 
 func validResponse(r string) bool {
@@ -317,7 +319,8 @@ func (s *Service) Invitations(ctx context.Context, a Actor) ([]Invitation, error
 		if err != nil {
 			continue // deleted, or no longer readable
 		}
-		out = append(out, Invitation{EventID: ev.ID, Title: ev.Title, Start: ev.Start, Zone: ev.Zone, AllDay: ev.AllDay, Required: r.req, Response: r.resp})
+		by, _, _ := s.rsvpBy(ctx, ev.ID)
+		out = append(out, Invitation{EventID: ev.ID, Title: ev.Title, Start: ev.Start, Zone: ev.Zone, AllDay: ev.AllDay, Required: r.req, Response: r.resp, RSVPBy: by})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Start < out[j].Start })
 	return out, nil
