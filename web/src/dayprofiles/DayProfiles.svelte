@@ -6,6 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import DayChanges from './DayChanges.svelte';
+  import Away from './Away.svelte';
 
   let { api, group }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -223,6 +224,10 @@
       </div>
     {/if}
   </Card>
+{/if}
+
+{#if kinds && loaded}
+  <Away {api} {group} {members} me={kinds.me} canSet={kinds.canAssign} />
 {/if}
 
 {#if kinds && kinds.canAssign && kinds.profiles.length > 0 && loaded}

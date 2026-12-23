@@ -55,6 +55,9 @@ type Service struct {
 	Now     func() time.Time
 	// Notify sends reminders; nil turns them off.
 	Notify Notifier
+	// Trips gives the minutes of one of the actor's saved trips, for leave-by
+	// reminders. Nil turns "use a saved trip" off; typed minutes still work.
+	Trips func(ctx context.Context, a Actor, id string) (int, error)
 	// Routines reads when routines are due, for conflict hints; nil leaves that hint out.
 	Routines RoutineSlots
 	// Fetch reads outside calendars; nil turns subscribing off.
@@ -295,6 +298,7 @@ type Event struct {
 	Title      string
 	Notes      string
 	Location   string
+	Category   string
 	// Start and End are wall-clock times in Zone ("2026-12-25T09:00:00"), or
 	// dates for an all-day event. An all-day End is the day after the last day,
 	// as in iCalendar; empty means one day. A timed End may be empty for a
@@ -329,6 +333,9 @@ type EventInput struct {
 	Title      string
 	Notes      string
 	Location   string
+	// Category is an optional short label (up to 40 characters) other modules
+	// can match on, for example to offer a packing checklist.
+	Category   string
 	Start, End string
 	Zone       string
 	Rule       string
@@ -351,7 +358,7 @@ func (in EventInput) check() (allDay bool, err error) {
 	if t := strings.TrimSpace(in.Title); t == "" || !validText(t, 200) {
 		return false, fmt.Errorf("%w: give the event a title of up to 200 characters", ErrBad)
 	}
-	if !validText(in.Notes, 20000) || !validText(in.Location, 300) {
+	if !validText(in.Notes, 20000) || !validText(in.Location, 300) || !validCategory(in.Category) {
 		return false, fmt.Errorf("%w: the notes or place are too long", ErrBad)
 	}
 	if in.CalendarID == "" {
@@ -435,7 +442,7 @@ func (s *Service) CreateEvent(ctx context.Context, a Actor, in EventInput) (Even
 
 func eventPayload(in EventInput, allDay bool, uid string) map[string]any {
 	return map[string]any{"kind": kindEvent, "uid": uid, "calendar": in.CalendarID, "title": strings.TrimSpace(in.Title), "notes": in.Notes, "location": in.Location,
-		"start": in.Start, "end": in.End, "zone": in.Zone, "allday": allDay, "rule": strings.TrimSpace(in.Rule),
+		"category": strings.TrimSpace(in.Category), "start": in.Start, "end": in.End, "zone": in.Zone, "allday": allDay, "rule": strings.TrimSpace(in.Rule),
 		"exdates": strList(in.ExDates), "rdates": strList(in.RDates), "overrides": overridesAny(in.Overrides), "follows": in.Audience == nil, "reminders": intsAny(in.Reminders), "extra": strList(in.Extra)}
 }
 
@@ -485,7 +492,7 @@ func (s *Service) RestoreEvent(ctx context.Context, a Actor, id string) error {
 
 func eventOf(r records.Record) Event {
 	p := r.Payload
-	e := Event{ID: r.ID, Revision: r.Revision, UID: str(p, "uid"), CalendarID: str(p, "calendar"), Title: str(p, "title"), Notes: str(p, "notes"), Location: str(p, "location"),
+	e := Event{ID: r.ID, Revision: r.Revision, UID: str(p, "uid"), CalendarID: str(p, "calendar"), Title: str(p, "title"), Notes: str(p, "notes"), Location: str(p, "location"), Category: str(p, "category"),
 		Start: str(p, "start"), End: str(p, "end"), Zone: str(p, "zone"), Rule: str(p, "rule"), ExDates: strs(p, "exdates"), RDates: strs(p, "rdates"),
 		SplitFrom: str(p, "split_from"), Owner: r.OwnerID, Private: r.Class == records.ClassPrivate, Audience: r.Audience, Overrides: map[string]Override{}}
 	e.AllDay, _ = p["allday"].(bool)
@@ -538,4 +545,12 @@ func strs(m map[string]any, k string) []string {
 		}
 	}
 	return out
+}
+
+// MaxCategory is the longest event category label.
+const MaxCategory = 40
+
+func validCategory(c string) bool {
+	c = strings.TrimSpace(c)
+	return len([]rune(c)) <= MaxCategory && !strings.ContainsAny(c, "\r\n")
 }

@@ -667,6 +667,27 @@ func (e CalendarShareRuleLevel) Valid() bool {
 	}
 }
 
+// Defines values for ChecklistTemplateLinkKind.
+const (
+	EventCalendar ChecklistTemplateLinkKind = "event_calendar"
+	EventCategory ChecklistTemplateLinkKind = "event_category"
+	EventSeries   ChecklistTemplateLinkKind = "event_series"
+)
+
+// Valid indicates whether the value is a known member of the ChecklistTemplateLinkKind enum.
+func (e ChecklistTemplateLinkKind) Valid() bool {
+	switch e {
+	case EventCalendar:
+		return true
+	case EventCategory:
+		return true
+	case EventSeries:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChoreCompletionBonusState.
 const (
 	ChoreCompletionBonusStateDeclined ChoreCompletionBonusState = "declined"
@@ -3013,6 +3034,135 @@ func (e RoutineStepDurationKind) Valid() bool {
 	}
 }
 
+// Defines values for SafetyAlertKind.
+const (
+	Checkin       SafetyAlertKind = "checkin"
+	MissedArrival SafetyAlertKind = "missed_arrival"
+)
+
+// Valid indicates whether the value is a known member of the SafetyAlertKind enum.
+func (e SafetyAlertKind) Valid() bool {
+	switch e {
+	case Checkin:
+		return true
+	case MissedArrival:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyCheckInKind.
+const (
+	SafetyCheckInKindArrived SafetyCheckInKind = "arrived"
+	SafetyCheckInKindSafe    SafetyCheckInKind = "safe"
+)
+
+// Valid indicates whether the value is a known member of the SafetyCheckInKind enum.
+func (e SafetyCheckInKind) Valid() bool {
+	switch e {
+	case SafetyCheckInKindArrived:
+		return true
+	case SafetyCheckInKindSafe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyCheckInRequestKind.
+const (
+	SafetyCheckInRequestKindArrived SafetyCheckInRequestKind = "arrived"
+	SafetyCheckInRequestKindSafe    SafetyCheckInRequestKind = "safe"
+)
+
+// Valid indicates whether the value is a known member of the SafetyCheckInRequestKind enum.
+func (e SafetyCheckInRequestKind) Valid() bool {
+	switch e {
+	case SafetyCheckInRequestKindArrived:
+		return true
+	case SafetyCheckInRequestKindSafe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyContactRole.
+const (
+	SafetyContactRoleEscalation SafetyContactRole = "escalation"
+	SafetyContactRolePrimary    SafetyContactRole = "primary"
+)
+
+// Valid indicates whether the value is a known member of the SafetyContactRole enum.
+func (e SafetyContactRole) Valid() bool {
+	switch e {
+	case SafetyContactRoleEscalation:
+		return true
+	case SafetyContactRolePrimary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyContactInputRole.
+const (
+	SafetyContactInputRoleEscalation SafetyContactInputRole = "escalation"
+	SafetyContactInputRolePrimary    SafetyContactInputRole = "primary"
+)
+
+// Valid indicates whether the value is a known member of the SafetyContactInputRole enum.
+func (e SafetyContactInputRole) Valid() bool {
+	switch e {
+	case SafetyContactInputRoleEscalation:
+		return true
+	case SafetyContactInputRolePrimary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRecipientRole.
+const (
+	SafetyRecipientRoleEscalation SafetyRecipientRole = "escalation"
+	SafetyRecipientRolePrimary    SafetyRecipientRole = "primary"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRecipientRole enum.
+func (e SafetyRecipientRole) Valid() bool {
+	switch e {
+	case SafetyRecipientRoleEscalation:
+		return true
+	case SafetyRecipientRolePrimary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRecipientState.
+const (
+	Failed    SafetyRecipientState = "failed"
+	Sent      SafetyRecipientState = "sent"
+	Simulated SafetyRecipientState = "simulated"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRecipientState enum.
+func (e SafetyRecipientState) Valid() bool {
+	switch e {
+	case Failed:
+		return true
+	case Sent:
+		return true
+	case Simulated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendPollRequestDestination.
 const (
 	SendPollRequestDestinationCalendar SendPollRequestDestination = "calendar"
@@ -3581,6 +3731,16 @@ func (e ListTasksParamsTab) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AcceptChecklistTemplateRequest defines model for AcceptChecklistTemplateRequest.
+type AcceptChecklistTemplateRequest struct {
+	ChangeId string  `json:"changeId"`
+	Due      *string `json:"due,omitempty"`
+
+	// For The membership the checklist is for. Leave out to keep it for me.
+	For   *string `json:"for,omitempty"`
+	Title *string `json:"title,omitempty"`
 }
 
 // AcceptInvitationRequest defines model for AcceptInvitationRequest.
@@ -4156,6 +4316,9 @@ type CalendarEvent struct {
 	Audience   CalendarAudience `json:"audience"`
 	CalendarId string           `json:"calendarId"`
 
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string `json:"category,omitempty"`
+
 	// End For all-day, the day after the last day. May be empty.
 	End      string   `json:"end"`
 	ExDates  []string `json:"exDates"`
@@ -4299,6 +4462,16 @@ type CalendarInviteList struct {
 type CalendarLayers struct {
 	// Hidden Calendar ids I have switched off.
 	Hidden []string `json:"hidden"`
+}
+
+// CalendarLeaveBy defines model for CalendarLeaveBy.
+type CalendarLeaveBy struct {
+	// BufferMinutes Time to arrive early.
+	BufferMinutes *int `json:"bufferMinutes,omitempty"`
+
+	// PrepMinutes Time to get ready before leaving.
+	PrepMinutes   *int `json:"prepMinutes,omitempty"`
+	TravelMinutes *int `json:"travelMinutes,omitempty"`
 }
 
 // CalendarList defines model for CalendarList.
@@ -4569,6 +4742,43 @@ type ChangeMealRequest struct {
 	Servings        *int    `json:"servings,omitempty"`
 	Slot            *string `json:"slot,omitempty"`
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
+}
+
+// ChecklistTemplate defines model for ChecklistTemplate.
+type ChecklistTemplate struct {
+	CreatedAt time.Time               `json:"createdAt"`
+	CreatedBy string                  `json:"createdBy"`
+	Id        string                  `json:"id"`
+	Items     []string                `json:"items"`
+	Links     []ChecklistTemplateLink `json:"links"`
+	Name      string                  `json:"name"`
+	UpdatedAt time.Time               `json:"updatedAt"`
+}
+
+// ChecklistTemplateLink defines model for ChecklistTemplateLink.
+type ChecklistTemplateLink struct {
+	Kind  ChecklistTemplateLinkKind `json:"kind"`
+	Value string                    `json:"value"`
+}
+
+// ChecklistTemplateLinkKind defines model for ChecklistTemplateLink.Kind.
+type ChecklistTemplateLinkKind string
+
+// ChecklistTemplateList defines model for ChecklistTemplateList.
+type ChecklistTemplateList struct {
+	Templates []ChecklistTemplate `json:"templates"`
+}
+
+// ChecklistTemplateOffersRequest defines model for ChecklistTemplateOffersRequest.
+type ChecklistTemplateOffersRequest struct {
+	Matches []ChecklistTemplateLink `json:"matches"`
+}
+
+// ChecklistTemplateRequest defines model for ChecklistTemplateRequest.
+type ChecklistTemplateRequest struct {
+	Items []string                 `json:"items"`
+	Links *[]ChecklistTemplateLink `json:"links,omitempty"`
+	Name  string                   `json:"name"`
 }
 
 // ChoreAbsence defines model for ChoreAbsence.
@@ -5044,12 +5254,15 @@ type CreateBoardRequest struct {
 type CreateCalendarEventRequest struct {
 	Audience   *CalendarAudience `json:"audience,omitempty"`
 	CalendarId string            `json:"calendarId"`
-	ChangeId   string            `json:"changeId"`
-	End        *string           `json:"end,omitempty"`
-	ExDates    *[]string         `json:"exDates,omitempty"`
-	Location   *string           `json:"location,omitempty"`
-	Notes      *string           `json:"notes,omitempty"`
-	RDates     *[]string         `json:"rDates,omitempty"`
+
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string   `json:"category,omitempty"`
+	ChangeId string    `json:"changeId"`
+	End      *string   `json:"end,omitempty"`
+	ExDates  *[]string `json:"exDates,omitempty"`
+	Location *string   `json:"location,omitempty"`
+	Notes    *string   `json:"notes,omitempty"`
+	RDates   *[]string `json:"rDates,omitempty"`
 
 	// Reminders Minutes before an occurrence starts that a reminder goes out.
 	Reminders *[]int  `json:"reminders,omitempty"`
@@ -5714,7 +5927,10 @@ type EditCalendarEventRequest struct {
 	CalendarId   *string `json:"calendarId,omitempty"`
 
 	// Cancel With scope occurrence, cancel that date.
-	Cancel   *bool   `json:"cancel,omitempty"`
+	Cancel *bool `json:"cancel,omitempty"`
+
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string `json:"category,omitempty"`
 	ChangeId string  `json:"changeId"`
 	End      *string `json:"end,omitempty"`
 	Location *string `json:"location,omitempty"`
@@ -6323,12 +6539,15 @@ type IncomingJourney struct {
 	EtaAt       string `json:"etaAt"`
 
 	// EtaState ok, stale or unavailable; empty without the ETA grant.
-	EtaState    string `json:"etaState"`
-	ExpiresAt   string `json:"expiresAt"`
-	Id          string `json:"id"`
-	StartedAt   string `json:"startedAt"`
-	Traveller   string `json:"traveller"`
-	TravellerId string `json:"travellerId"`
+	EtaState  string `json:"etaState"`
+	ExpiresAt string `json:"expiresAt"`
+	Id        string `json:"id"`
+
+	// NearAt When the traveller came close to the destination; empty without the ETA grant or before then. Never a position.
+	NearAt      *string `json:"nearAt,omitempty"`
+	StartedAt   string  `json:"startedAt"`
+	Traveller   string  `json:"traveller"`
+	TravellerId string  `json:"travellerId"`
 }
 
 // IncomingJourneyList defines model for IncomingJourneyList.
@@ -6402,7 +6621,9 @@ type Journey struct {
 	EtaState    JourneyEtaState    `json:"etaState"`
 	ExpiresAt   string             `json:"expiresAt"`
 	Id          string             `json:"id"`
+	NearAt      *string            `json:"nearAt,omitempty"`
 	PlaceId     string             `json:"placeId"`
+	ProximityM  *int               `json:"proximityM,omitempty"`
 	Recipients  []JourneyRecipient `json:"recipients"`
 	StartedAt   string             `json:"startedAt"`
 	Status      JourneyStatus      `json:"status"`
@@ -6482,6 +6703,18 @@ type LauncherConditions struct {
 
 	// Mode all or any.
 	Mode string `json:"mode"`
+}
+
+// LauncherDayRules Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead.
+type LauncherDayRules struct {
+	Base struct {
+		Bedtime      LauncherBedtime `json:"bedtime"`
+		DailyMinutes *int            `json:"dailyMinutes,omitempty"`
+		School       LauncherSchool  `json:"school"`
+	} `json:"base"`
+
+	// Date The local date the rules are for, like 2026-12-21.
+	Date string `json:"date"`
 }
 
 // LauncherDecision defines model for LauncherDecision.
@@ -6578,6 +6811,16 @@ type LauncherGrantRequest struct {
 	Reason     *string `json:"reason,omitempty"`
 }
 
+// LauncherKindRule defines model for LauncherKindRule.
+type LauncherKindRule struct {
+	Bedtime      *LauncherBedtime `json:"bedtime,omitempty"`
+	DailyMinutes *int             `json:"dailyMinutes,omitempty"`
+
+	// Kind The id of a kind of day.
+	Kind   string          `json:"kind"`
+	School *LauncherSchool `json:"school,omitempty"`
+}
+
 // LauncherLink defines model for LauncherLink.
 type LauncherLink struct {
 	Id    string `json:"id"`
@@ -6591,12 +6834,18 @@ type LauncherPolicy struct {
 	Bedtime      LauncherBedtime   `json:"bedtime"`
 	DailyMinutes *int              `json:"dailyMinutes,omitempty"`
 
+	// Day Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead.
+	Day *LauncherDayRules `json:"day,omitempty"`
+
 	// Default What an app with no rule gets: allowed or blocked.
 	Default string `json:"default"`
 
 	// Essentials Always available. FamLogic, the dialer and emergency calls are always essential.
-	Essentials *[]string      `json:"essentials,omitempty"`
-	School     LauncherSchool `json:"school"`
+	Essentials *[]string `json:"essentials,omitempty"`
+
+	// Kinds Rules for a kind of day, kept for guardians. The device never receives them; it gets today's rules in the fields above.
+	Kinds  *[]LauncherKindRule `json:"kinds,omitempty"`
+	School LauncherSchool      `json:"school"`
 }
 
 // LauncherPolicyView defines model for LauncherPolicyView.
@@ -6748,6 +6997,9 @@ type LocationSettings struct {
 	Battery *bool `json:"battery,omitempty"`
 	Enabled bool  `json:"enabled"`
 	History bool  `json:"history"`
+
+	// HistoryDays How many days my detailed history is kept. 30 when left out; 0 keeps it until I delete it.
+	HistoryDays *int `json:"historyDays,omitempty"`
 
 	// HistoryViewers Membership ids who may replay my past movements. A separate grant from seeing me now.
 	HistoryViewers *[]string                 `json:"historyViewers,omitempty"`
@@ -8352,6 +8604,147 @@ type RoutineStep struct {
 // RoutineStepDurationKind defines model for RoutineStep.DurationKind.
 type RoutineStepDurationKind string
 
+// SafetyAlert defines model for SafetyAlert.
+type SafetyAlert struct {
+	At         string            `json:"at"`
+	Id         string            `json:"id"`
+	Kind       SafetyAlertKind   `json:"kind"`
+	Practice   bool              `json:"practice"`
+	Recipients []SafetyRecipient `json:"recipients"`
+	Ref        string            `json:"ref"`
+	Subject    string            `json:"subject"`
+	SubjectId  string            `json:"subjectId"`
+}
+
+// SafetyAlertKind defines model for SafetyAlert.Kind.
+type SafetyAlertKind string
+
+// SafetyAlertList defines model for SafetyAlertList.
+type SafetyAlertList struct {
+	Alerts []SafetyAlert `json:"alerts"`
+}
+
+// SafetyCheckIn defines model for SafetyCheckIn.
+type SafetyCheckIn struct {
+	// AlertId Empty when I have no primary contacts, so nobody was told.
+	AlertId  string            `json:"alertId"`
+	At       string            `json:"at"`
+	Id       string            `json:"id"`
+	Kind     SafetyCheckInKind `json:"kind"`
+	Note     string            `json:"note"`
+	Practice bool              `json:"practice"`
+}
+
+// SafetyCheckInKind defines model for SafetyCheckIn.Kind.
+type SafetyCheckInKind string
+
+// SafetyCheckInRequest defines model for SafetyCheckInRequest.
+type SafetyCheckInRequest struct {
+	Kind SafetyCheckInRequestKind `json:"kind"`
+	Note *string                  `json:"note,omitempty"`
+
+	// Practice A rehearsal: nothing is sent.
+	Practice *bool `json:"practice,omitempty"`
+}
+
+// SafetyCheckInRequestKind defines model for SafetyCheckInRequest.Kind.
+type SafetyCheckInRequestKind string
+
+// SafetyContact defines model for SafetyContact.
+type SafetyContact struct {
+	MembershipId string            `json:"membershipId"`
+	Name         string            `json:"name"`
+	Role         SafetyContactRole `json:"role"`
+}
+
+// SafetyContactRole defines model for SafetyContact.Role.
+type SafetyContactRole string
+
+// SafetyContactInput defines model for SafetyContactInput.
+type SafetyContactInput struct {
+	MembershipId string                 `json:"membershipId"`
+	Role         SafetyContactInputRole `json:"role"`
+}
+
+// SafetyContactInputRole defines model for SafetyContactInput.Role.
+type SafetyContactInputRole string
+
+// SafetyContactList defines model for SafetyContactList.
+type SafetyContactList struct {
+	Contacts []SafetyContact `json:"contacts"`
+}
+
+// SafetyContactsRequest defines model for SafetyContactsRequest.
+type SafetyContactsRequest struct {
+	Contacts []SafetyContactInput `json:"contacts"`
+}
+
+// SafetyPlan defines model for SafetyPlan.
+type SafetyPlan struct {
+	Days        []int  `json:"days"`
+	EndMin      int    `json:"endMin"`
+	EscalateMin int    `json:"escalateMin"`
+	GraceMin    int    `json:"graceMin"`
+	Id          string `json:"id"`
+	Label       string `json:"label"`
+	Practice    bool   `json:"practice"`
+	SetBy       string `json:"setBy"`
+	SetById     string `json:"setById"`
+	StartMin    int    `json:"startMin"`
+	Subject     string `json:"subject"`
+	SubjectId   string `json:"subjectId"`
+
+	// Today waiting, nudged, arrived, missed or escalated; empty when the window is not today.
+	Today string `json:"today"`
+	Zone  string `json:"zone"`
+}
+
+// SafetyPlanList defines model for SafetyPlanList.
+type SafetyPlanList struct {
+	Plans []SafetyPlan `json:"plans"`
+}
+
+// SafetyPlanRequest defines model for SafetyPlanRequest.
+type SafetyPlanRequest struct {
+	// Days 0 is Sunday.
+	Days   []int `json:"days"`
+	EndMin int   `json:"endMin"`
+
+	// EscalateMin Minutes after the grace period before escalation contacts hear; 0 for none.
+	EscalateMin *int   `json:"escalateMin,omitempty"`
+	GraceMin    *int   `json:"graceMin,omitempty"`
+	Label       string `json:"label"`
+	Practice    *bool  `json:"practice,omitempty"`
+
+	// StartMin Minutes after midnight in the zone.
+	StartMin int `json:"startMin"`
+
+	// Subject Membership id; left out for myself.
+	Subject *string `json:"subject,omitempty"`
+
+	// Zone An IANA time zone name.
+	Zone string `json:"zone"`
+}
+
+// SafetyRecipient defines model for SafetyRecipient.
+type SafetyRecipient struct {
+	// AcknowledgedAt Empty until that person explicitly acknowledged.
+	AcknowledgedAt string              `json:"acknowledgedAt"`
+	MembershipId   string              `json:"membershipId"`
+	Name           string              `json:"name"`
+	Role           SafetyRecipientRole `json:"role"`
+	SentAt         string              `json:"sentAt"`
+
+	// State Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+	State SafetyRecipientState `json:"state"`
+}
+
+// SafetyRecipientRole defines model for SafetyRecipient.Role.
+type SafetyRecipientRole string
+
+// SafetyRecipientState Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+type SafetyRecipientState string
+
 // SaveDisplayProfileRequest defines model for SaveDisplayProfileRequest.
 type SaveDisplayProfileRequest struct {
 	Dimming     DisplayDimming  `json:"dimming"`
@@ -8717,6 +9110,19 @@ type SetCalendarInvitesRequest struct {
 	} `json:"invites"`
 }
 
+// SetCalendarLeaveByRequest defines model for SetCalendarLeaveByRequest.
+type SetCalendarLeaveByRequest struct {
+	// BufferMinutes Default 5.
+	BufferMinutes *int `json:"bufferMinutes,omitempty"`
+
+	// PrepMinutes Default 10.
+	PrepMinutes *int `json:"prepMinutes,omitempty"`
+
+	// SavedTripId One of my saved trips; its minutes are copied.
+	SavedTripId   *string `json:"savedTripId,omitempty"`
+	TravelMinutes *int    `json:"travelMinutes,omitempty"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -8876,8 +9282,11 @@ type StartJourneyRequest struct {
 	ExpiresMinutes *int `json:"expiresMinutes,omitempty"`
 
 	// Minutes My estimate from now, 0 for none yet.
-	Minutes    *int                     `json:"minutes,omitempty"`
-	PlaceId    *string                  `json:"placeId,omitempty"`
+	Minutes *int    `json:"minutes,omitempty"`
+	PlaceId *string `json:"placeId,omitempty"`
+
+	// ProximityM Tell the people with the ETA grant once when I am within this many metres (50 to 5000) of the saved place. 0 or left out is off. They learn only that I am close, never where.
+	ProximityM *int                     `json:"proximityM,omitempty"`
 	Recipients *[]JourneyRecipientInput `json:"recipients,omitempty"`
 }
 
@@ -9797,6 +10206,18 @@ type EditCalendarJSONRequestBody = EditCalendarRequest
 // SetCalendarSharingJSONRequestBody defines body for SetCalendarSharing for application/json ContentType.
 type SetCalendarSharingJSONRequestBody = CalendarSharing
 
+// OfferChecklistTemplatesJSONRequestBody defines body for OfferChecklistTemplates for application/json ContentType.
+type OfferChecklistTemplatesJSONRequestBody = ChecklistTemplateOffersRequest
+
+// CreateChecklistTemplateJSONRequestBody defines body for CreateChecklistTemplate for application/json ContentType.
+type CreateChecklistTemplateJSONRequestBody = ChecklistTemplateRequest
+
+// EditChecklistTemplateJSONRequestBody defines body for EditChecklistTemplate for application/json ContentType.
+type EditChecklistTemplateJSONRequestBody = ChecklistTemplateRequest
+
+// AcceptChecklistTemplateJSONRequestBody defines body for AcceptChecklistTemplate for application/json ContentType.
+type AcceptChecklistTemplateJSONRequestBody = AcceptChecklistTemplateRequest
+
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
 
@@ -9904,6 +10325,9 @@ type PreviewCalendarEventEditJSONRequestBody = EditCalendarEventRequest
 
 // SetCalendarEventInvitesJSONRequestBody defines body for SetCalendarEventInvites for application/json ContentType.
 type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
+
+// SetCalendarEventLeaveByJSONRequestBody defines body for SetCalendarEventLeaveBy for application/json ContentType.
+type SetCalendarEventLeaveByJSONRequestBody = SetCalendarLeaveByRequest
 
 // ChangeCalendarEventRideJSONRequestBody defines body for ChangeCalendarEventRide for application/json ContentType.
 type ChangeCalendarEventRideJSONRequestBody = CalendarRideRequest
@@ -10225,6 +10649,15 @@ type UpdateRoutineJSONRequestBody = RoutineInput
 
 // StartRoutineJSONRequestBody defines body for StartRoutine for application/json ContentType.
 type StartRoutineJSONRequestBody = StartRoutineRequest
+
+// CreateSafetyCheckInJSONRequestBody defines body for CreateSafetyCheckIn for application/json ContentType.
+type CreateSafetyCheckInJSONRequestBody = SafetyCheckInRequest
+
+// SetSafetyContactsJSONRequestBody defines body for SetSafetyContacts for application/json ContentType.
+type SetSafetyContactsJSONRequestBody = SafetyContactsRequest
+
+// CreateSafetyPlanJSONRequestBody defines body for CreateSafetyPlan for application/json ContentType.
+type CreateSafetyPlanJSONRequestBody = SafetyPlanRequest
 
 // SetScreenPinJSONRequestBody defines body for SetScreenPin for application/json ContentType.
 type SetScreenPinJSONRequestBody = SetScreenPinRequest

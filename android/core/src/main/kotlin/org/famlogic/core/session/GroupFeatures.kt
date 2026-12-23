@@ -12,11 +12,14 @@ enum class GroupFeature(val label: String, val hint: String, val area: String? =
     Recipes("Recipes", "Keep and scale recipes", "recipes"),
     Pantry("Pantry", "What is on hand", "pantry"),
     Tools("Tools", "Timers, timelines and more", "tools"),
+    Map("Map", "Who shares where, and your saved places", "map"),
+    DayProfiles("Day profiles", "School days, sick days, custody days and what each means", "dayprofiles"),
     Profiles("Profiles", "People and pets in the family", "profiles"),
     Contacts("Contacts", "Shared address book"),
     Maintenance("Maintenance", "Home, vehicles and renewals", "maintenance"),
     ScreenTime("Screen time", "Devices, app rules and requests for a child's phone", "launcher"),
     Vault("Vault", "Sealed family documents", groupAdminOnly = true),
+    Notifications("Notifications", "Mute, quiet hours and what shows"),
     Export("Export my data", "Download your own records"),
     Appearance("Appearance", "View, theme and colors");
 

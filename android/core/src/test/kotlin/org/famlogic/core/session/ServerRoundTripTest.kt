@@ -495,6 +495,102 @@ class ServerRoundTripTest {
         cal.delete(gid, ev.id)
     }
 
+    // Map: sharing starts off, is switched on with a chosen audience and paused, and a saved place is added and removed.
+    private suspend fun mapRoundTrip(b: ApiBackend, gid: String) {
+        val m = b.map
+        val first = m.settings(gid)
+        assertEquals(false, first.enabled)
+        assertEquals(false, first.sharing)
+        val on = m.saveSettings(gid, first.copy(enabled = true, audience = org.famlogic.core.api.models.LocationSettings.Audience.everyone, precision = org.famlogic.core.api.models.LocationSettings.Precision.city))
+        assertEquals(true, on.enabled)
+        assertEquals("city", on.precision.value)
+        // This phone's position is kept while sharing is on, and not while it is paused.
+        assertEquals(true, m.report(gid, org.famlogic.core.api.models.LocationReading(51.5, -0.12, 10.0, 80, false)))
+        assertEquals(true, org.famlogic.core.map.MapWords.paused(m.pause(gid, 60)))
+        assertEquals(false, m.report(gid, org.famlogic.core.api.models.LocationReading(51.5, -0.12)))
+        assertEquals(false, org.famlogic.core.map.MapWords.paused(m.resume(gid)))
+        m.saveSettings(gid, m.settings(gid).copy(enabled = false))
+        assertEquals(false, m.settings(gid).sharing)
+        val place = m.addPlace(gid, org.famlogic.core.api.models.PlaceRequest("Lake dock", org.famlogic.core.api.models.PlaceRequest.Shape.circle, centre = org.famlogic.core.api.models.PlacePoint(51.5, -0.12), radiusM = 200, shared = true))
+        assertTrue(m.places(gid).any { it.id == place.id && it.shared && it.radiusM == 200 })
+        m.removePlace(gid, place.id)
+        assertTrue(m.places(gid).none { it.id == place.id })
+        assertTrue(m.members(gid).isNotEmpty())
+        // A private zone hides me inside it, and only I see the list.
+        m.addZone(gid, org.famlogic.core.api.models.PrivacyZoneInput("Home", 51.5, -0.12, 150, org.famlogic.core.api.models.PrivacyZoneInput.Mode.hidden))
+        val zone = m.zones(gid).single()
+        assertEquals("Hidden, 150 m", org.famlogic.core.map.ZoneWords.line(zone))
+        assertTrue(m.previewZones(gid, 51.5, -0.12).isNotEmpty())
+        m.removeZone(gid, zone.id)
+        assertTrue(m.zones(gid).isEmpty())
+        // Quick add: the server reads a line and writes nothing; saving uses the normal create calls.
+        val q = b.quickAdd
+        val read = q.preview(gid, "Buy milk tomorrow", "UTC")
+        assertEquals("task", read.destination.value)
+        assertTrue(read.title.contains("milk", ignoreCase = true))
+        val plan = org.famlogic.core.quickadd.QuickDraft.of(read)
+        q.createTask(gid, org.famlogic.core.quickadd.QuickAddPlan.taskBody(plan, java.time.ZoneId.of("UTC"), org.famlogic.core.tasks.newChangeId()))
+        val ev = q.preview(gid, "Dentist 2027-01-08 at 15:00", "UTC")
+        assertEquals("event", ev.destination.value)
+        val cal = q.calendars(gid).first()
+        q.createEvent(gid, org.famlogic.core.quickadd.QuickAddPlan.eventBody(org.famlogic.core.quickadd.QuickDraft.of(ev), cal.id, "UTC", org.famlogic.core.tasks.newChangeId()), emptyList())
+        // An answer deadline on an event, set and removed.
+        val dueEvent = b.calendar.create(gid, org.famlogic.core.quickadd.QuickAddPlan.eventBody(org.famlogic.core.quickadd.QuickDraft("event", "Deadline check", "2027-02-01", "10:00"), cal.id, "UTC", org.famlogic.core.tasks.newChangeId()))
+        assertEquals(null, b.calendar.rsvpBy(gid, dueEvent.id))
+        val due = java.time.OffsetDateTime.parse("2027-01-30T09:00:00Z")
+        assertEquals(due.toInstant(), b.calendar.setRsvpBy(gid, dueEvent.id, due)!!.toInstant())
+        assertEquals(null, b.calendar.setRsvpBy(gid, dueEvent.id, null))
+        // Search finds what was just made, saves a search and forgets it.
+        val sr = b.search
+        assertTrue(sr.modules().isNotEmpty())
+        val found = sr.search("milk", org.famlogic.core.api.models.SearchFilters())
+        assertTrue(found.hits.any { it.title.contains("milk", ignoreCase = true) })
+        sr.save("Milk", "milk", org.famlogic.core.api.models.SearchFilters())
+        val keep = sr.saved().single { it.name == "Milk" }
+        sr.forget(keep.id)
+        assertTrue(sr.saved().none { it.name == "Milk" })
+        assertTrue(sr.recent().any { it.text == "milk" })
+        sr.clearRecent()
+        // Day profiles: make a kind of day, set a weekly rule for me, preview, and remove.
+        val dp = b.dayProfiles
+        dp.makeKind(gid, "School day", "#3366aa")
+        val kinds = dp.kinds(gid)
+        val kind = kinds.profiles.first { it.name == "School day" }
+        val rule = org.famlogic.core.api.models.DayRuleRequest(kind.id, subject = kinds.me, weekdays = listOf(0, 1, 2, 3, 4))
+        assertTrue(dp.preview(gid, org.famlogic.core.api.models.DayPreviewRequest(subject = kinds.me, from = "2027-01-04", days = 7, rule = rule)).changes.isNotEmpty())
+        dp.addRule(gid, rule)
+        val set = dp.assignments(gid, kinds.me).rules.single()
+        assertEquals(listOf(0, 1, 2, 3, 4), set.weekdays)
+        assertEquals(kind.id, dp.days(gid, kinds.me, "2027-01-04", 7).first().profileId)
+        dp.remove(gid, set.id)
+        dp.addAbsence(gid, org.famlogic.core.api.models.AddChoreAbsenceRequest(kinds.me, "2027-01-10", "2027-01-12", "Camp"))
+        val away = dp.absences(gid).single()
+        assertEquals("Camp", away.reason)
+        dp.removeAbsence(gid, away.id)
+        assertTrue(dp.absences(gid).isEmpty())
+        assertTrue(dp.wakeSchedules(gid).isEmpty() && dp.timelines(gid).isEmpty())
+        dp.retireKind(gid, kind.id)
+        // My own notification settings: choose, lock-free reset, and the reminder switches.
+        val st = b.mySettings
+        assertEquals("all", st.list(gid).first { it.key == "notice.mode" }.value)
+        assertTrue(st.homes(gid).isEmpty())
+        assertEquals("muted", st.set(gid, "notice.mode", "muted").value)
+        assertEquals("all", st.reset(gid, "notice.mode").value)
+        assertEquals(false, st.set(gid, "profiles.vaccine_reminders", false).value)
+        // A journey: start, update the estimate, save as a trip, then arrive.
+        val j = b.journeys
+        j.start(gid, org.famlogic.core.api.models.StartJourneyRequest(destination = "Gran's", recipients = emptyList(), minutes = 20))
+        val trip = j.mine(gid).single()
+        assertEquals("Gran's", trip.destination)
+        j.eta(gid, trip.id, 10)
+        j.save(gid, org.famlogic.core.api.models.SaveJourneyRequest("Gran run", destination = "Gran's", recipients = emptyList(), minutes = 20))
+        val saved = j.saved(gid).single()
+        assertEquals("Gran run", saved.name)
+        j.arrive(gid, trip.id)
+        assertTrue(j.mine(gid).isEmpty())
+        j.removeSaved(gid, saved.id)
+    }
+
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
     // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
     // on again brings back exactly the same data.
@@ -527,6 +623,7 @@ class ServerRoundTripTest {
         routineSetupRoundTrip(b, gid, mine)
         calendarConnectionsRoundTrip(b, gid)
         ridesRoundTrip(b, gid)
+        mapRoundTrip(b, gid)
         feedRoundTrip(b, gid, mine)
         mealsRoundTrip(b, gid, mine)
         renewalsAndDocumentsRoundTrip(b, gid)

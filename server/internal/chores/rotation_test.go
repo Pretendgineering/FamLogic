@@ -323,3 +323,36 @@ func TestPreviewTurnsFollowsTheOrderWithoutMovingTheTurn(t *testing.T) {
 		t.Fatalf("an unknown chore: %v", err)
 	}
 }
+
+func TestTheReasonForAnAbsenceIsSeenOnlyByThePersonAndPeopleWhoSetThem(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, err := f.c.AddAbsence(ctx, f.jules, f.caseyMem, "2026-12-21", "2026-12-22", "flu"); err != nil {
+		t.Fatal(err)
+	}
+	reason := func(a Actor) (string, int) {
+		l, err := f.c.Absences(ctx, a)
+		if err != nil || len(l) != 1 {
+			t.Fatalf("absences: %+v %v", l, err)
+		}
+		return l[0].Reason, len(l)
+	}
+	if r, _ := reason(f.casey); r != "flu" {
+		t.Fatalf("the person sees their own reason: %q", r)
+	}
+	if r, _ := reason(f.jules); r != "flu" {
+		t.Fatalf("someone who sets absences sees it: %q", r)
+	}
+	// Someone else's absence: Casey (a child, no assign grant) sees the dates but not why.
+	if _, err := f.c.AddAbsence(ctx, f.jules, f.robinMem, "2026-12-24", "2026-12-26", "custody week"); err != nil {
+		t.Fatal(err)
+	}
+	l, err := f.c.Absences(ctx, f.casey)
+	if err != nil || len(l) != 2 {
+		t.Fatalf("absences: %+v %v", l, err)
+	}
+	for _, x := range l {
+		if x.MemberID == f.robinMem && (x.Reason != "" || x.From != "2026-12-24") {
+			t.Fatalf("a child sees the dates of an adult's absence but not the reason: %+v", x)
+		}
+	}
+}

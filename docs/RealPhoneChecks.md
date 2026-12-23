@@ -59,3 +59,18 @@ Use an Android TV or Google TV device (or a TV box) and the debug build of FamLo
 4. Press Menu or Settings. Check the server address can be changed. Turn the server off for ten minutes. Check the TV shows the page's quiet note or the retry screen, then recovers.
 5. Leave the TV on overnight with a night mode. Check the dimming runs on time and the TV does not go to its own screensaver while a page shows.
 6. Choose Lock and unpair in Family Display. Check the TV goes back to a code and shows nothing private.
+
+## Map and location sharing (S19, QA-MAP)
+
+Use two real phones signed in to two accounts of one test group (one will share, one will look), with location turned on in each phone's settings. Use made-up names only.
+
+1. On the sharing phone open Groups, Map. Check that sharing is off, that no location prompt has appeared, and that the screen says nobody can see where you are.
+2. Turn on "Share my position with this group", choose the other account and a precision, and save. Check that the screen now explains why FamLogic needs the location, and that nothing is asked until you press "Allow location".
+3. Press "Allow location" and choose "While using the app". Check that the banner "Sharing is on" appears, that "Position sent at" shows within a minute, and that the other phone shows "Sharing now" with the right place and battery.
+4. Walk about 100 metres. Check the other phone's position moves within two minutes and is blurred to the precision you chose (a rough area when approximate, only the city when city).
+5. Leave the Map screen and turn the screen off for five minutes. Check the other phone shows "Last seen" and not a live position: this slice reads location only while the Map screen is open.
+6. Press "Pause for an hour". Check the other phone stops getting positions and the sharing phone says so, then resume.
+7. Add a private zone around where you are standing using "Use where I am now for the zone". Check the other phone sees nothing, or only the words you chose, while you are inside, and the usual precision once you leave.
+8. In the phone's own settings, remove the location permission, then reopen Map. Check the screen offers "Allow location" again and sends nothing, with no crash.
+9. Turn the phone's location switch off. Check the screen says it could not find where the phone is, and nothing wrong is shown to the other phone.
+10. Sharing while the app is closed (background location) is a separate choice and is not built yet; when it is, add its steps here: it must ask separately, show a permanent notification while it runs, and stop at once when sharing is switched off.
