@@ -5956,6 +5956,8 @@ Find anything a person may see, across modules and groups, without AI.
 
 **Built in task 2 (Proposed engineering choices):** adapters for Calendar (events; a repeating event is one hit), Recipes (title, ingredients, notes, source), Contacts (names, organisation, title and relationship; a person's own private notes are never searched), Profiles (person and pet cards), Bulletin Board (notices on readable boards, expired ones left out) and Family Feed (the latest 100 readable posts, expired ones left out). Each passes the shared conformance test. The tasks adapter from task 1 searches titles, notes and checklist lines. Still not built: the person filter, attachment filenames and permitted document contents, the screens, Home tile and shortcut.
 
+**Built in task 3 (Proposed engineering choices):** the web Search screen at `#/search?q=...`, opened by a Search button on Home or the slash key (when the person is not typing in a field). One box, a module filter, a group filter when the person is in more than one group, results grouped by module with counts and labelled with their group, a nothing-found line, recent searches (clearable), saved searches (named, removable, rerun under current permissions) and completions from the person's own recent searches. A result switches to its group and opens that module's screen; opening straight to the record, a Home tile, person and date filters on the screen, Android and Steward access are not built.
+
 ##### Functions
 
 - [ ] Search “Toyota” and open a result straight into its own group and module.

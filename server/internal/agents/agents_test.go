@@ -221,3 +221,94 @@ func TestScopesFollowThePerson(t *testing.T) {
 		}
 	}
 }
+
+// The per-use check: every condition is checked each time, a lost right or a stopped
+// credential ends access on the next use, and nothing broader than what was given is allowed.
+func TestAuthorizeEveryUse(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	c, secret, err := f.s.Create(ctx, f.robin, f.in("Helper", Grant{"shopping", "view"}, Grant{"tasks", "view"}))
+	cur := c.ID
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(group, area, action string, allowed bool, reason string) {
+		t.Helper()
+		d, err := f.s.Authorize(ctx, secret, group, area, action)
+		if err != nil || d.Allowed != allowed || d.Reason != reason {
+			t.Fatalf("%s %s %s: %+v %v", group, area, action, d, err)
+		}
+		if allowed && (d.AccountID != f.robin || d.CredentialID != cur) {
+			t.Fatalf("who it acts for: %+v", d)
+		}
+	}
+	want(f.group, "shopping", "view", true, "")
+	want(f.group, "tasks", "view", true, "")
+	// Never more than it was given: another action, another area, a sensitive area.
+	want(f.group, "shopping", "create_shared", false, DenyScope)
+	want(f.group, "calendar", "view", false, DenyScope)
+	want(f.group, "budget", "view", false, DenyScope)
+	want(f.group, "shopping", "delete_shared", false, DenyScope)
+	// Another group, a wrong secret.
+	want("grp_other", "shopping", "view", false, DenyGroup)
+	if d, _ := f.s.Authorize(ctx, secret+"x", f.group, "shopping", "view"); d.Allowed || d.Reason != DenyUnknown {
+		t.Fatalf("a wrong secret: %+v", d)
+	}
+	// Its maker losing the right ends it on the very next use; getting it back restores it.
+	f.revoked["shopping view"] = true
+	want(f.group, "shopping", "view", false, DenyMaker)
+	want(f.group, "tasks", "view", true, "")
+	delete(f.revoked, "shopping view")
+	want(f.group, "shopping", "view", true, "")
+	// An admin elevation is not part of the check: only the ordinary answer counts.
+	// Pause, resume, new secret, revoke.
+	if err := f.s.Suspend(ctx, f.robin, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	want(f.group, "shopping", "view", false, DenySuspended)
+	if err := f.s.Resume(ctx, f.robin, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	want(f.group, "shopping", "view", true, "")
+	old := secret
+	secret, err = f.s.Rotate(ctx, f.robin, c.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := f.s.Authorize(ctx, old, f.group, "shopping", "view"); d.Allowed {
+		t.Fatal("the old secret still worked after a rotate")
+	}
+	want(f.group, "shopping", "view", true, "")
+	// Expiry, then revoke.
+	if err := f.s.Touch(ctx, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.s.List(ctx, f.robin, f.group); l[0].LastUsedAt == nil {
+		t.Fatal("last use was not kept")
+	}
+	if err := f.s.Revoke(ctx, f.robin, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	want(f.group, "shopping", "view", false, DenyRevoked)
+	c2, s2, _ := f.s.Create(ctx, f.robin, f.in("Short", Grant{"tasks", "view"}))
+	secret, cur = s2, c2.ID
+	want(f.group, "tasks", "view", true, "")
+	*f.now = f.now.Add(31 * 24 * time.Hour)
+	want(f.group, "tasks", "view", false, DenyExpired)
+}
+
+// A maker whose account is turned off, or who left the group, takes their credentials with them.
+func TestAuthorizeFollowsTheMaker(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	_, secret, err := f.s.Create(ctx, f.robin, f.in("Helper", Grant{"tasks", "view"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.s.DB.Exec(`UPDATE accounts SET disabled_at = ? WHERE id = ?`, stamp(*f.now), f.robin); err != nil {
+		t.Fatal(err)
+	}
+	if d, _ := f.s.Authorize(ctx, secret, f.group, "tasks", "view"); d.Allowed || d.Reason != DenyAccount {
+		t.Fatalf("a turned-off account: %+v", d)
+	}
+}
