@@ -29,6 +29,7 @@
   import ServerConsole from '../server/ServerConsole.svelte';
   import Tools from '../tools/Tools.svelte';
   import MapScreen from '../map/Map.svelte';
+  import SafetyScreen from '../safety/Safety.svelte';
   import Pantry from '../pantry/Pantry.svelte';
   import Recipes from '../recipes/Recipes.svelte';
   import Meals from '../meals/Meals.svelte';
@@ -284,6 +285,7 @@
       {:else if openFeature === 'tools'}<Tools {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'meals'}<Meals {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'map'}<MapScreen {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'safety'}<SafetyScreen {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'pantry'}<Pantry {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'recipes'}<Recipes {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'profiles'}<Profiles {api} group={active} refresh={changesSeen} />
