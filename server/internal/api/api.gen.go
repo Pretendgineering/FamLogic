@@ -4292,6 +4292,12 @@ type ChangeMaintenanceRuleRequest struct {
 	EveryMeter    *float64 `json:"everyMeter,omitempty"`
 	LeadDays      *int     `json:"leadDays,omitempty"`
 	LeadMeter     *float64 `json:"leadMeter,omitempty"`
+
+	// SeasonFrom Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Leave both out to keep the rule's season; send both empty to clear it.
+	SeasonFrom *string `json:"seasonFrom,omitempty"`
+
+	// SeasonTo End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28).
+	SeasonTo *string `json:"seasonTo,omitempty"`
 }
 
 // ChangeMealRequest defines model for ChangeMealRequest.
@@ -4905,7 +4911,13 @@ type CreateMaintenanceRuleRequest struct {
 	LeadDays   *int      `json:"leadDays,omitempty"`
 	LeadMeter  *float64  `json:"leadMeter,omitempty"`
 	Meter      *string   `json:"meter,omitempty"`
-	Title      string    `json:"title"`
+
+	// SeasonFrom Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Missing means all year.
+	SeasonFrom *string `json:"seasonFrom,omitempty"`
+
+	// SeasonTo End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28).
+	SeasonTo *string `json:"seasonTo,omitempty"`
+	Title    string  `json:"title"`
 }
 
 // CreateMeetingRequest defines model for CreateMeetingRequest.
@@ -6657,7 +6669,13 @@ type MaintenanceRule struct {
 	// Replaces The rule this one took over from, if any.
 	Replaces string `json:"replaces"`
 	Revision int    `json:"revision"`
-	Title    string `json:"title"`
+
+	// SeasonFrom Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Missing means all year.
+	SeasonFrom *string `json:"seasonFrom,omitempty"`
+
+	// SeasonTo End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28).
+	SeasonTo *string `json:"seasonTo,omitempty"`
+	Title    string  `json:"title"`
 }
 
 // MaintenanceSpend defines model for MaintenanceSpend.

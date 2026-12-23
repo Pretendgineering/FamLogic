@@ -8759,6 +8759,10 @@ export interface components {
             effectiveUntil: string;
             /** @description The rule this one took over from, if any. */
             replaces: string;
+            /** @description Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Missing means all year. */
+            seasonFrom?: string;
+            /** @description End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28). */
+            seasonTo?: string;
         };
         MaintenanceCost: {
             id: string;
@@ -8871,6 +8875,10 @@ export interface components {
             /** Format: double */
             leadMeter?: number;
             assignees?: string[];
+            /** @description Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Missing means all year. */
+            seasonFrom?: string;
+            /** @description End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28). */
+            seasonTo?: string;
             changeId: string;
         };
         SetMaintenanceRuleEnabledRequest: {
@@ -8888,6 +8896,10 @@ export interface components {
             leadMeter?: number;
             /** @description A date, today or later. */
             effectiveFrom: string;
+            /** @description Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Leave both out to keep the rule's season; send both empty to clear it. */
+            seasonFrom?: string;
+            /** @description End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28). */
+            seasonTo?: string;
             changeId: string;
         };
         AddMaintenanceReadingRequest: {

@@ -99,9 +99,14 @@ func apiMaintAsset(a maintenance.Asset) MaintenanceAsset {
 }
 
 func apiMaintRule(r maintenance.Rule) MaintenanceRule {
-	return MaintenanceRule{Id: r.ID, Revision: r.Revision, Asset: r.Asset, Title: r.Title, EveryDays: r.EveryDays, Meter: r.Meter, EveryMeter: r.EveryMeter,
+	out := MaintenanceRule{Id: r.ID, Revision: r.Revision, Asset: r.Asset, Title: r.Title, EveryDays: r.EveryDays, Meter: r.Meter, EveryMeter: r.EveryMeter,
 		LeadDays: r.LeadDays, LeadMeter: r.LeadMeter, Enabled: r.Enabled, Assignees: nonNil(r.Assignees),
 		EffectiveFrom: r.EffectiveFrom, EffectiveUntil: r.EffectiveUntil, Replaces: r.Replaces}
+	if r.SeasonFrom != "" {
+		from, to := r.SeasonFrom, r.SeasonTo
+		out.SeasonFrom, out.SeasonTo = &from, &to
+	}
+	return out
 }
 
 func apiMaintEntry(e maintenance.Entry) MaintenanceEntry {
@@ -315,6 +320,12 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 		if in.Assignees != nil {
 			c.Assignees = *in.Assignees
 		}
+		if in.SeasonFrom != nil {
+			c.SeasonFrom = *in.SeasonFrom
+		}
+		if in.SeasonTo != nil {
+			c.SeasonTo = *in.SeasonTo
+		}
 		rule, err := ms.SetRule(r.Context(), a, c)
 		if err != nil {
 			fail(w, err)
@@ -359,6 +370,16 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 		}
 		if in.LeadMeter != nil {
 			c.LeadMeter = *in.LeadMeter
+		}
+		if in.SeasonFrom != nil || in.SeasonTo != nil {
+			se := [2]string{}
+			if in.SeasonFrom != nil {
+				se[0] = *in.SeasonFrom
+			}
+			if in.SeasonTo != nil {
+				se[1] = *in.SeasonTo
+			}
+			c.Season = &se
 		}
 		rule, err := ms.ReplaceRule(r.Context(), a, r.PathValue("ruleId"), in.BaseRevision, c)
 		if err != nil {
