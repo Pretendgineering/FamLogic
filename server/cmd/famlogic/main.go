@@ -21,6 +21,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/agents"
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/api"
+	"github.com/pretendgineering/famlogic/server/internal/away"
 	"github.com/pretendgineering/famlogic/server/internal/backup"
 	"github.com/pretendgineering/famlogic/server/internal/backupdest"
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
@@ -67,6 +68,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/routines"
 	"github.com/pretendgineering/famlogic/server/internal/safefetch"
 	"github.com/pretendgineering/famlogic/server/internal/safety"
+	"github.com/pretendgineering/famlogic/server/internal/screenid"
 	"github.com/pretendgineering/famlogic/server/internal/search"
 	"github.com/pretendgineering/famlogic/server/internal/serverstatus"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
@@ -223,8 +225,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		}
 		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
 	}
-	feedSvc := &feed.Service{Records: recordsSvc}
-	boardSvc := &board.Service{Records: recordsSvc}
+	feedSvc := &feed.Service{Records: recordsSvc, DB: db}
+	boardSvc := &board.Service{Records: recordsSvc, DB: db, Allow: recordsSvc.Allow} // Notify is set below, once the outbox exists
 	albumSvc := &albums.Service{Records: recordsSvc, Files: blobSvc}
 	pollSvc := &polls.Service{Records: recordsSvc, DB: db}
 	calendarSvc.Polls = pollSvc
@@ -236,7 +238,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
-	outbox := &notify.Service{DB: db, Settings: &settings.Service{DB: db, Cat: settingsCat}, Allow: func(ctx context.Context, account, group, area, action string) (bool, error) {
+	awaySvc := &away.Service{DB: db}
+	outbox := &notify.Service{DB: db, Away: awaySvc.At, Settings: &settings.Service{DB: db, Cat: settingsCat}, Allow: func(ctx context.Context, account, group, area, action string) (bool, error) {
 		d, err := policySvc.Check(ctx, account, group, area, action)
 		return d.Allowed, err
 	}}
@@ -307,7 +310,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
-	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
+	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
 		if toolID == timers.Tool {
@@ -315,7 +318,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		}
 		return nil
 	}
-	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow}
+	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow, Away: awaySvc.At}
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc
@@ -323,6 +326,12 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
+	boardSvc.Notify = outbox
+	boardSvc.Events = calendarSvc // a notice linked to an event expires with it
+	boardSvc.Register(jobEngine) // acknowledgement reminders; before the loop starts
+	if err := boardSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "board reminders: %s", err)
+	}
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
 	profileSvc.Register(jobEngine) // size reminders; before the loop starts
 	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
@@ -357,7 +366,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	mealSvc.Rotation = choreSvc
 	pollSvc.Hosts = map[string]polls.HostResolver{"meal": mealSvc}
 	pollSvc.Notify = outbox
-	pollSvc.Destinations = map[string]polls.Destination{"meal": mealDestination{mealSvc}, "calendar": calendarDestination{calendarSvc}}
+	pollSvc.Destinations = map[string]polls.Destination{"meal": mealDestination{mealSvc}, "meal_servings": servingsDestination{mealSvc}, "calendar": calendarDestination{calendarSvc}}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go pollSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "polls: %s\n", err) })
@@ -367,6 +376,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}
 	// Immich sources for picture frames. The demo never reads outside, so it has none.
+	screenIDSvc := &screenid.Service{DB: db}
 	var immichAPI api.ImmichService
 	if !cfg.Demo {
 		immichAPI = &immich.Service{DB: db, Seal: keyring, Albums: albumSvc}
@@ -433,6 +443,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			SearchHistory:      searchHistory,
 			Albums:             albumSvc,
 			Immich:             immichAPI,
+			ScreenIdentity:     screenIDSvc,
 			Polls:              pollSvc,
 			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
 			CalDAV:             &caldav.Handler{Cal: calendarSvc, Auth: ids},

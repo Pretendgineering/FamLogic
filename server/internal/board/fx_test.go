@@ -2,6 +2,7 @@ package board
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -17,6 +18,7 @@ import (
 type fx struct {
 	rs                  *records.Service
 	c                   *Service
+	db                  *sql.DB
 	g                   *groups.Service
 	p                   *policy.Service
 	now                 *time.Time
@@ -80,6 +82,7 @@ func newFx(t *testing.T) (*fx, context.Context) {
 		return d.Allowed, err
 	}
 	f.rs = &records.Service{DB: db, Seal: kr, Now: clock, Allow: allow}
-	f.c = &Service{Records: f.rs, Now: clock}
+	f.db = db
+	f.c = &Service{Records: f.rs, Now: clock, DB: db, Allow: allow}
 	return f, ctx
 }

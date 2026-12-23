@@ -102,6 +102,16 @@ class ApiLauncherBackend(baseUrl: String, client: Call.Factory = ApiClient.defau
                 e.policy.policy.bedtime.let { Bedtime(it.enabled, it.start, it.end, it.windDownMinutes) },
                 e.policy.policy.school.let { School(it.enabled, it.days, it.start, it.end, it.allowApps.orEmpty()) },
                 e.policy.policy.dailyMinutes ?: 0,
+                e.policy.policy.day?.let { d ->
+                    DayRules(
+                        d.date,
+                        BaseRules(
+                            d.base.bedtime.let { Bedtime(it.enabled, it.start, it.end, it.windDownMinutes) },
+                            d.base.school.let { School(it.enabled, it.days, it.start, it.end, it.allowApps.orEmpty()) },
+                            d.base.dailyMinutes ?: 0,
+                        ),
+                    )
+                },
             ),
             e.policy.version,
             Facts(
@@ -197,6 +207,7 @@ class LauncherModel(
                 store.save(snap)
                 _state.update { recompute(it.copy(snapshot = snap, stale = false, error = "", apps = apps)) }
             } catch (e: ShellProblem) {
+                forgetAsked()
                 _state.update { recompute(it.copy(stale = it.snapshot != null)) }
                 problem(e)
             }
@@ -204,7 +215,34 @@ class LauncherModel(
     }
 
     /** Re-works every decision from the held rules and facts and the clock, with no server. Call about each minute. */
-    fun tick() = _state.update { recompute(it) }
+    fun tick() {
+        _state.update { recompute(it) }
+        refreshIfNewDay()
+    }
+
+    private var askedForDay = ""
+
+    /**
+     * The rules held were made for a local date. Once this device's own date moves on, whether at midnight, after a
+     * time-zone or clock change, or after a restart, ask for the new day's rules, whichever way they differ: a
+     * stricter day must arrive as surely as a looser one. Until they do, the rules for the old date fall back to the
+     * usual ones (see [Policy.forDate]). Asks once for each date until an answer comes, then again on the next call
+     * after a failure, so coming back online is enough to catch up.
+     */
+    fun refreshIfNewDay() {
+        val s = _state.value
+        val snap = s.snapshot ?: return
+        if (store.chosen() == null) return
+        val today = now().atZone(ZoneId.of(snap.zone)).toLocalDate().toString()
+        val held = snap.takenAt.atZone(ZoneId.of(snap.zone)).toLocalDate().toString()
+        val ruleDate = snap.policy.day?.date ?: held
+        if ((held == today && ruleDate == today) || askedForDay == today) return
+        askedForDay = today
+        refresh(s.apps)
+    }
+
+    /** A failed ask is tried again at the next call. */
+    private fun forgetAsked() { askedForDay = "" }
 
     /** Adds whole minutes spent in an app on this device today. */
     fun used(app: String, minutes: Int) {

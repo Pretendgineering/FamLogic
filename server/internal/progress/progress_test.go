@@ -90,13 +90,13 @@ func TestStreakIsGentle(t *testing.T) {
 		}
 		return out
 	}
-	if n := streak(e("2026-12-18", "2026-12-19"), "2026-12-20"); n != 2 {
+	if n := streak(e("2026-12-18", "2026-12-19"), "2026-12-20", nil); n != 2 {
 		t.Fatalf("yesterday still counts while today is open: %d", n)
 	}
-	if n := streak(e("2026-12-17", "2026-12-18"), "2026-12-20"); n != 0 {
+	if n := streak(e("2026-12-17", "2026-12-18"), "2026-12-20", nil); n != 0 {
 		t.Fatalf("a run that ended is 0, never negative: %d", n)
 	}
-	if n := streak(nil, "2026-12-20"); n != 0 {
+	if n := streak(nil, "2026-12-20", nil); n != 0 {
 		t.Fatal(n)
 	}
 }
@@ -127,5 +127,34 @@ func TestTurningTheToolOffRefusesEveryCallFromAnOpenEditor(t *testing.T) {
 	f.on = true
 	if got, err := f.c.Get(ctx, f.casey, tr.ID); err != nil || got.Name != "Reading" {
 		t.Fatalf("turning it back on: %+v %v", got, err)
+	}
+}
+
+func TestDaysAwayNeitherCountNorBreakAStreak(t *testing.T) {
+	e := func(days ...string) []Entry {
+		var out []Entry
+		for _, d := range days {
+			out = append(out, Entry{Day: d})
+		}
+		return out
+	}
+	away := func(from, to string) func(string) bool {
+		return func(d string) bool { return d >= from && d <= to }
+	}
+	// Two days of entries, three days away, then today with nothing yet: the run is the two days, not lost.
+	if n := streak(e("2026-12-16", "2026-12-17"), "2026-12-21", away("2026-12-18", "2026-12-20")); n != 2 {
+		t.Fatalf("a trip does not break the run: %d", n)
+	}
+	// Today is itself an away day.
+	if n := streak(e("2026-12-16", "2026-12-17"), "2026-12-19", away("2026-12-18", "2026-12-22")); n != 2 {
+		t.Fatalf("away today keeps the run: %d", n)
+	}
+	// Without being away the same gap ends it.
+	if n := streak(e("2026-12-16", "2026-12-17"), "2026-12-21", nil); n != 0 {
+		t.Fatalf("unexcused days end the run: %d", n)
+	}
+	// An entry on an away day still counts.
+	if n := streak(e("2026-12-17", "2026-12-18"), "2026-12-19", away("2026-12-18", "2026-12-18")); n != 2 {
+		t.Fatalf("an entry made while away counts: %d", n)
 	}
 }

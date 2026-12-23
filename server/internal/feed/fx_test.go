@@ -80,6 +80,6 @@ func newFx(t *testing.T) (*fx, context.Context) {
 		return d.Allowed, err
 	}
 	f.rs = &records.Service{DB: db, Seal: kr, Now: clock, Allow: allow}
-	f.c = &Service{Records: f.rs, Now: clock}
+	f.c = &Service{Records: f.rs, Now: clock, DB: db}
 	return f, ctx
 }

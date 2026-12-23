@@ -8,7 +8,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import PostTalk from './PostTalk.svelte';
-  import { activityHref, activityText, combined, grouped, pageBefore } from './feedscreen';
+  import { activityHref, activityText, combined, filterActivity, filterPosts, filtering, grouped, pageBefore, type ActivityKind } from './feedscreen';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -21,6 +21,7 @@
   let activity = $state<FeedActivity[]>([]);
   let activityNext = $state<number | undefined>(undefined);
   let members = $state<Member[]>([]);
+  let feedWindow = $state<{ activityDays: number; options: number[]; canChange: boolean } | null>(null);
   let loaded = $state(false);
   let more = $state(false);
   let error = $state('');
@@ -30,9 +31,24 @@
   let changeId = newChangeId();
 
   const nameOf = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
-  const days = $derived(grouped(posts));
-  const mixed = $derived(combined(posts, activity));
+  let kinds = $state<ActivityKind[]>([]);
+  let from = $state('');
+  const filter = $derived({ kinds, from });
+  const shownPosts = $derived(filterPosts(posts, filter));
+  const shownActivity = $derived(filterActivity(activity, filter));
+  const kindNames: { id: ActivityKind; label: string }[] = [{ id: 'event', label: 'Events' }, { id: 'notice', label: 'Notices' }, { id: 'task', label: 'Tasks' }];
+  const toggleKind = (k: ActivityKind) => (kinds = kinds.includes(k) ? kinds.filter((x) => x !== k) : [...kinds, k]);
+  const days = $derived(grouped(shownPosts));
+  const mixed = $derived(combined(shownPosts, shownActivity));
   const moreShown = $derived(view === 'posts' ? more : view === 'activity' ? !!activityNext : more || !!activityNext);
+  async function chooseWindow(days: number) {
+    try {
+      feedWindow = await api.setFeedSettings(group.groupId, days);
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not change how far back Activity reaches.';
+    }
+  }
   const when = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   async function load() {
@@ -46,6 +62,7 @@
       members = m.members;
       more = p.posts.filter((x) => !x.pinned).length >= PAGE;
       error = '';
+      api.feedSettings(group.groupId).then((w) => (feedWindow = w)).catch(() => (feedWindow = null));
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load the feed.';
     } finally {
@@ -120,6 +137,15 @@
     <button type="button" aria-pressed={view === 'posts'} onclick={() => (view = 'posts')}>Posts</button>
     <button type="button" aria-pressed={view === 'activity'} onclick={() => (view = 'activity')}>Activity</button>
   </div>
+  <div class="filter" role="group" aria-label="Filter the Feed">
+    {#if view !== 'posts'}
+      {#each kindNames as k (k.id)}
+        <button type="button" aria-pressed={kinds.includes(k.id)} onclick={() => toggleKind(k.id)}>{k.label}</button>
+      {/each}
+    {/if}
+    <label class="since">From <input type="date" bind:value={from} /></label>
+    {#if filtering(filter)}<button type="button" onclick={() => { kinds = []; from = ''; }}>Show everything</button>{/if}
+  </div>
   {#if canPost && view !== 'activity'}<form onsubmit={post}>
     <label for="feed-text">Write a post</label>
     <textarea id="feed-text" rows="3" maxlength="4000" bind:value={text}></textarea>
@@ -129,11 +155,19 @@
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if view === 'activity'}
-    {#if activity.length === 0}
-      <p class="quiet">No activity yet</p>
+    {#if feedWindow?.canChange}
+      <label class="window">Show activity from the last
+        <select value={feedWindow.activityDays} onchange={(e) => void chooseWindow(Number((e.currentTarget as HTMLSelectElement).value))}>
+          {#each feedWindow.options as d (d)}<option value={d}>{d} days</option>{/each}
+        </select>
+      </label>
+      <p class="quiet">This only changes this list. The tasks, events and notices themselves are never deleted.</p>
+    {/if}
+    {#if shownActivity.length === 0}
+      <p class="quiet">{activity.length === 0 ? 'No activity yet' : 'Nothing matches. Change the filter above.'}</p>
     {:else}
       <ul>
-        {#each activity as a (a.seq)}
+        {#each shownActivity as a (a.seq)}
           <li>
             <div class="meta"><span class="quiet">{new Date(a.at).toLocaleDateString([], { day: 'numeric', month: 'short' })} {when(a.at)}</span></div>
             <p class="body">{activityText(a, nameOf(a.actor))}</p>
@@ -142,8 +176,8 @@
         {/each}
       </ul>
     {/if}
-  {:else if (view === 'posts' ? posts.length : posts.length + activity.length) === 0}
-    <p class="quiet">{view === 'posts' ? 'No posts yet' : 'Nothing yet'}</p>
+  {:else if (view === 'posts' ? shownPosts.length : shownPosts.length + shownActivity.length) === 0}
+    <p class="quiet">{filtering(filter) ? 'Nothing matches. Change the filter above.' : view === 'posts' ? 'No posts yet' : 'Nothing yet'}</p>
   {:else if view === 'posts'}
     {#each days as d (d.heading)}
       <h3>{d.heading}</h3>
@@ -183,6 +217,13 @@
 </section>
 
 <style>
+  .filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
+  .filter button { min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-badge); background: var(--c-surface); color: var(--c-text); font: inherit; }
+  .filter button[aria-pressed='true'] { border-color: var(--c-accent); }
+  .since { display: flex; align-items: center; gap: var(--s2); }
+  .since input { font: inherit; min-height: var(--control-min); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  .window { display: grid; gap: var(--s1); margin-bottom: var(--s2); }
+  .window select { font: inherit; min-height: var(--control-min); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: var(--s2); }
   .feed { display: grid; gap: var(--s2); max-width: 40rem; }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
   .top a { color: var(--c-accent); }

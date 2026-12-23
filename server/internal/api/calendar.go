@@ -42,6 +42,11 @@ type CalendarService interface {
 	RSVPBy(ctx context.Context, a records.Actor, eventID string) (time.Time, bool, error)
 	SetRSVPBy(ctx context.Context, a records.Actor, eventID string, due time.Time) error
 	LeaveBy(ctx context.Context, a records.Actor, eventID string) (calendar.LeaveBy, bool, error)
+	Propose(ctx context.Context, a records.Actor, eventID, occurrence, start, end string) (calendar.Proposal, error)
+	Proposals(ctx context.Context, a records.Actor, eventID string) ([]calendar.Proposal, error)
+	VoteProposal(ctx context.Context, a records.Actor, proposalID, vote string) error
+	WithdrawProposal(ctx context.Context, a records.Actor, proposalID string) error
+	ApplyProposal(ctx context.Context, a records.Actor, proposalID string, base int, changeID string) (calendar.Event, error)
 	SetLeaveBy(ctx context.Context, a records.Actor, eventID string, in *calendar.LeaveBy, savedTrip string) (calendar.LeaveBy, error)
 	Hints(ctx context.Context, a records.Actor, from, to time.Time) ([]calendar.Hint, error)
 	Rides(ctx context.Context, a records.Actor, eventID string) ([]calendar.Ride, []calendar.RideLogEntry, error)
@@ -818,6 +823,67 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	route("GET "+g+"/events/{eventId}/proposals", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.Proposals(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarProposalList{Proposals: []CalendarProposal{}}
+		for _, p := range list {
+			out.Proposals = append(out.Proposals, proposalOut(p))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+g+"/events/{eventId}/proposals", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CreateCalendarProposalRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		occ, end := "", ""
+		if in.OccurrenceKey != nil {
+			occ = *in.OccurrenceKey
+		}
+		if in.End != nil {
+			end = *in.End
+		}
+		p, err := cs.Propose(r.Context(), a, r.PathValue("eventId"), occ, in.Start, end)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, proposalOut(p))
+	})
+	route("DELETE "+g+"/proposals/{proposalId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.WithdrawProposal(r.Context(), a, r.PathValue("proposalId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("PUT "+g+"/proposals/{proposalId}/vote", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in VoteCalendarProposalRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := cs.VoteProposal(r.Context(), a, r.PathValue("proposalId"), string(in.Vote)); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+g+"/proposals/{proposalId}/apply", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ApplyCalendarProposalRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		ev, err := cs.ApplyProposal(r.Context(), a, r.PathValue("proposalId"), in.BaseRevision, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiEvent(ev))
+	})
 	route("GET "+g+"/events/{eventId}/leave-by", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		l, ok, err := cs.LeaveBy(r.Context(), a, r.PathValue("eventId"))
 		if err != nil {
@@ -968,4 +1034,28 @@ func rsvpPtr(t time.Time) *time.Time {
 func leaveOut(l calendar.LeaveBy) CalendarLeaveBy {
 	t, p, b := l.TravelMinutes, l.PrepMinutes, l.BufferMinutes
 	return CalendarLeaveBy{TravelMinutes: &t, PrepMinutes: &p, BufferMinutes: &b}
+}
+
+func proposalOut(p calendar.Proposal) CalendarProposal {
+	out := CalendarProposal{Id: p.ID, EventId: p.EventID, Start: p.Start, ProposedBy: p.ProposedBy, CreatedAt: p.CreatedAt, YesCount: p.Yes, NoCount: p.No, MyClash: p.MyClash}
+	if p.Occurrence != "" {
+		o := p.Occurrence
+		out.OccurrenceKey = &o
+	}
+	if p.End != "" {
+		e := p.End
+		out.End = &e
+	}
+	if p.MyVote != "" {
+		v := CalendarProposalMyVote(p.MyVote)
+		out.MyVote = &v
+	}
+	if p.Votes != nil {
+		vs := []CalendarProposalVote{}
+		for _, v := range p.Votes {
+			vs = append(vs, CalendarProposalVote{MemberId: v.MemberID, Vote: CalendarProposalVoteVote(v.Vote), Clash: v.Clash})
+		}
+		out.Votes = &vs
+	}
+	return out
 }

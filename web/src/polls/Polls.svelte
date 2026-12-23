@@ -23,7 +23,7 @@
 
   // Sending a closed poll's result on to the meal plan or a calendar.
   let sending = $state<Poll | null>(null);
-  let sendTo = $state<'meal' | 'calendar'>('meal');
+  let sendTo = $state<'meal' | 'meal_servings' | 'calendar'>('meal');
   let sendOption = $state('');
   let sendDay = $state('');
   let sendSlot = $state('Dinner');
@@ -105,7 +105,9 @@
     sendError = '';
     busy = p.id;
     try {
-      const body = sendTo === 'meal'
+      const body = sendTo === 'meal_servings'
+        ? { destination: 'meal_servings' as const }
+        : sendTo === 'meal'
         ? { destination: 'meal' as const, day: sendDay, slot: sendSlot }
         : { destination: 'calendar' as const, calendarId: sendCalendar, start: sendStart, end: sendEnd || sendStart, zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
       const updated = await api.sendPollResult(group.groupId, p.id, { ...body, ...(sendOption ? { optionId: sendOption } : {}) });
@@ -202,10 +204,13 @@
       </select>
       <label for="send-to">Send it to</label>
       <select id="send-to" bind:value={sendTo}>
+        {#if hostKind === 'meal'}<option value="meal_servings">This meal's servings</option>{/if}
         <option value="meal">The meal plan</option>
         <option value="calendar">A calendar</option>
       </select>
-      {#if sendTo === 'meal'}
+      {#if sendTo === 'meal_servings'}
+        <p class="quiet">The number of people who chose the option above becomes the number of servings for this meal. Nothing else about the meal changes.</p>
+      {:else if sendTo === 'meal'}
         <label for="send-day">Day</label>
         <input id="send-day" type="date" bind:value={sendDay} required />
         <label for="send-slot">Meal</label>
@@ -228,7 +233,7 @@
   {/if}
   {#snippet actions()}
     <Button variant="secondary" onclick={() => { sending = null; }}>Cancel</Button>
-    <Button busy={sending !== null && busy === sending.id} disabled={!sendOption || (sendTo === 'meal' ? !sendDay : !sendCalendar || !sendStart)} onclick={() => void send()}>Send</Button>
+    <Button busy={sending !== null && busy === sending.id} disabled={!sendOption || (sendTo === 'meal_servings' ? false : sendTo === 'meal' ? !sendDay : !sendCalendar || !sendStart)} onclick={() => void send()}>Send</Button>
   {/snippet}
 </Dialog>
 

@@ -38,6 +38,28 @@ Use a real Immich with a shared album of at least 200 pictures, a server you can
 7. Repeat the allow and revoke steps by deleting the source. Check unrelated FamLogic albums keep playing throughout.
 8. Look at the server's responses and logs for the share key; there must be none.
 
+## Identifying at a shared screen (S24, QA-DISPLAY)
+
+Use a paired TV or screen and two accounts in the Cedar test group (one adult, one child).
+
+1. Under Family Display, set a PIN as each account (4 to 8 digits). Check "1234" is refused. In the screen's settings turn on the PIN option and save.
+2. At the screen choose "Who is here?". Check both first names are offered and nobody without a PIN is.
+3. Enter a wrong PIN five times. Check the sixth try with the right PIN is refused for about five minutes, from any screen.
+4. Enter the right PIN. Check only that person's own open tasks show, with nothing from other people, and that a child sees no more than on their own phone.
+5. Leave the screen alone for the idle time. Check it returns to the shared view and none of the person's tasks remain. Touch it during the countdown and check the time is extended, but never past ten minutes.
+6. Press Done and check the same. Remove the PIN on a phone while identified and check the screen returns to the shared view within seconds.
+
+## Android TV app (S24, TV-01)
+
+Use an Android TV or Google TV device (or a TV box) and the debug build of FamLogic TV (`org.famlogic.v1.tv.foss.dev`).
+
+1. Install the APK and open FamLogic from the TV's app row. Check it shows in the row with its banner, and asks for the server address, readable from across the room.
+2. Type the address with the remote and connect. Check the screen shows a code, and pair it from Family Display.
+3. Press left and right and the centre button on the remote. Check pages change and the centre button pauses and resumes. Check the day bar stays visible while pages rotate.
+4. Press Menu or Settings. Check the server address can be changed. Turn the server off for ten minutes. Check the TV shows the page's quiet note or the retry screen, then recovers.
+5. Leave the TV on overnight with a night mode. Check the dimming runs on time and the TV does not go to its own screensaver while a page shows.
+6. Choose Lock and unpair in Family Display. Check the TV goes back to a code and shows nothing private.
+
 ## Map and location sharing (S19, QA-MAP)
 
 Use two real phones signed in to two accounts of one test group (one will share, one will look), with location turned on in each phone's settings. Use made-up names only.
@@ -52,3 +74,10 @@ Use two real phones signed in to two accounts of one test group (one will share,
 8. In the phone's own settings, remove the location permission, then reopen Map. Check the screen offers "Allow location" again and sends nothing, with no crash.
 9. Turn the phone's location switch off. Check the screen says it could not find where the phone is, and nothing wrong is shown to the other phone.
 10. Sharing while the app is closed (background location) is a separate choice and is not built yet; when it is, add its steps here: it must ask separately, show a permanent notification while it runs, and stop at once when sharing is switched off.
+
+## Launcher: new day's rules (S25)
+
+1. On a managed child phone, give tomorrow's kind of day a stricter bedtime than today's. Leave the phone on past midnight with the launcher open. The bedtime shown follows the new day within a minute of midnight.
+2. Turn the phone's data off, cross midnight, then turn it on. The new day's rules arrive without opening the app again.
+3. Change the phone's time zone to one whose date differs. The rules refresh and the bedtime follows the new local day.
+4. Restart the phone after midnight. The launcher shows the new day's rules on first open.

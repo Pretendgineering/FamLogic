@@ -326,3 +326,51 @@ func TestCalendarLeaveByAPI(t *testing.T) {
 		t.Fatal("still set")
 	}
 }
+
+func TestCalendarProposalsAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Robin", "changeId": "c1"}).Body.Bytes(), &cal)
+	var e CalendarEvent
+	_ = json.Unmarshal(do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Party", "start": "2099-12-28T15:00:00", "end": "2099-12-28T16:00:00", "zone": "UTC", "changeId": "e1"}).Body.Bytes(), &e)
+	do(h, "PUT", g+"/events/"+e.Id+"/invites", fx.rt.Token, map[string]any{"invites": []map[string]any{{"member": fx.mem["Jules"]}}})
+	p := g + "/events/" + e.Id + "/proposals"
+	if rec := do(h, "POST", p, fx.jt.Token, map[string]any{"start": "2099-12-28T17:00:00"}); rec.Code != 403 {
+		t.Fatalf("an invitee proposed: %d", rec.Code)
+	}
+	if rec := do(h, "POST", p, fx.rt.Token, map[string]any{"start": "soon"}); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
+	}
+	var pr CalendarProposal
+	rec := do(h, "POST", p, fx.rt.Token, map[string]any{"start": "2099-12-28T17:00:00", "end": "2099-12-28T18:00:00"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &pr)
+	if rec.Code != 201 || pr.Id == "" {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", g+"/proposals/"+pr.Id+"/vote", fx.jt.Token, map[string]any{"vote": "yes"}); rec.Code != 204 {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", g+"/proposals/"+pr.Id+"/vote", fx.ct.Token, map[string]any{"vote": "yes"}); rec.Code == 204 {
+		t.Fatalf("someone not invited voted")
+	}
+	var list CalendarProposalList
+	_ = json.Unmarshal(do(h, "GET", p, fx.rt.Token, nil).Body.Bytes(), &list)
+	if len(list.Proposals) != 1 || list.Proposals[0].YesCount != 1 || list.Proposals[0].Votes == nil {
+		t.Fatalf("%+v", list)
+	}
+	list = CalendarProposalList{}
+	_ = json.Unmarshal(do(h, "GET", p, fx.jt.Token, nil).Body.Bytes(), &list)
+	if len(list.Proposals) != 1 || list.Proposals[0].Votes != nil || list.Proposals[0].MyVote == nil {
+		t.Fatalf("an invitee sees the tally and own answer only: %+v", list)
+	}
+	rec = do(h, "POST", g+"/proposals/"+pr.Id+"/apply", fx.rt.Token, map[string]any{"baseRevision": e.Revision, "changeId": "ap1"})
+	var moved CalendarEvent
+	_ = json.Unmarshal(rec.Body.Bytes(), &moved)
+	if rec.Code != 200 || moved.Start != "2099-12-28T17:00:00" {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", g+"/proposals/"+pr.Id, fx.rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("a closed proposal: %d", rec.Code)
+	}
+}

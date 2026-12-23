@@ -82,6 +82,16 @@ class FakeCalendar(
     override suspend fun members(groupId: String) = cedarMembers.also { check() }
     override suspend fun invites(groupId: String, eventId: String) = inviteList.also { check() }
     var rsvpDue: java.time.OffsetDateTime? = null
+    var leave = org.famlogic.core.api.models.CalendarLeaveBy()
+    var trips = listOf(org.famlogic.core.api.models.SavedJourney("t1", "School run", "Cedar School", "p1", emptyList(), 25))
+    val leaveLog = mutableListOf<String>()
+    override suspend fun leaveBy(groupId: String, eventId: String) = leave
+    override suspend fun setLeaveBy(groupId: String, eventId: String, request: org.famlogic.core.api.models.SetCalendarLeaveByRequest): org.famlogic.core.api.models.CalendarLeaveBy {
+        leaveLog += "${request.travelMinutes}/${request.savedTripId}/${request.prepMinutes}/${request.bufferMinutes}"
+        leave = org.famlogic.core.api.models.CalendarLeaveBy(request.travelMinutes ?: 25, request.prepMinutes, request.bufferMinutes); return leave
+    }
+    override suspend fun clearLeaveBy(groupId: String, eventId: String) { leaveLog += "clear"; leave = org.famlogic.core.api.models.CalendarLeaveBy() }
+    override suspend fun savedTrips(groupId: String) = trips
     override suspend fun rsvpBy(groupId: String, eventId: String) = rsvpDue
     override suspend fun setRsvpBy(groupId: String, eventId: String, dueAt: java.time.OffsetDateTime?): java.time.OffsetDateTime? { rsvpDue = dueAt; return dueAt }
     override suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>): List<org.famlogic.core.api.models.CalendarInvite> {

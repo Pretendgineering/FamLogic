@@ -216,6 +216,28 @@ class CalendarTest {
         assertTrue(e.state.value.done)
     }
 
+    @Test fun `a category is kept short, sent when given and shown again on opening`() {
+        val b = FakeCalendar()
+        val e = editor(b, EventTarget(null, LocalDate.of(2026, 12, 24)))
+        e.title("Ski weekend")
+        e.calendar("cal-1")
+        e.category("x".repeat(60))
+        assertEquals(40, e.state.value.category.length)
+        e.category("  Trip ")
+        e.save()
+        assertEquals("Trip", b.created.single().category)
+        val none = FakeCalendar()
+        val f = editor(none, EventTarget(null, LocalDate.of(2026, 12, 24)))
+        f.title("Dentist"); f.calendar("cal-1"); f.save()
+        assertNull(none.created.single().category)
+        val open = FakeCalendar(event = calEvent(id = "e3", title = "Soccer practice", start = "2026-12-08T17:30:00", end = "2026-12-08T18:30:00").copy(category = "Sport"))
+        val g = editor(open, EventTarget(cedarOccurrences[2], LocalDate.of(2026, 12, 22)))
+        assertEquals("Sport", g.state.value.category)
+        g.category("")
+        g.save()
+        assertEquals("", open.edits.single().category)
+    }
+
     @Test fun `an all-day event ends the day after its last day`() {
         val b = FakeCalendar()
         val e = editor(b, EventTarget(null, LocalDate.of(2026, 12, 24)))
