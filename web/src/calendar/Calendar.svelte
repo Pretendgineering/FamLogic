@@ -204,7 +204,8 @@
   }
   // Birthdays are not a stored calendar: a derived layer with its own colour and on/off switch.
   const BIRTHDAYS = 'layer:birthdays';
-  const colorVar = (calendarId: string) => `var(--ev-${calendarId === BIRTHDAYS ? 'pink' : (colorOf.get(calendarId) ?? 'gray')})`;
+  const DAYS = 'layer:days';
+  const colorVar = (calendarId: string) => `var(--ev-${calendarId === BIRTHDAYS ? 'pink' : calendarId === DAYS ? 'teal' : (colorOf.get(calendarId) ?? 'gray')})`;
   const when = (o: CalendarOccurrence) => (o.allDay ? 'All day' : timeLabel(o.start));
   function pick(o: CalendarOccurrence) {
     if (o.derived) return; // a birthday is not an event: nothing to open or change here
@@ -245,7 +246,7 @@
     </section>
   {/if}
 
-  {#if calendars.length > 0 || occurrences.some((o) => o.derived) || hidden.includes(BIRTHDAYS)}
+  {#if calendars.length > 0 || occurrences.some((o) => o.derived) || hidden.includes(BIRTHDAYS) || hidden.includes(DAYS)}
     <ul class="layers" aria-label="Calendars">
       {#each calendars as c (c.id)}
         <li>
@@ -259,7 +260,16 @@
           {#if c.can.includes('change_sharing') && (!c.readOnly || c.source === 'ics')}<button class="link" type="button" onclick={() => (sharing = c)} aria-label={`Sharing for ${c.name}`}>Sharing</button>{/if}
         </li>
       {/each}
-      {#if occurrences.some((o) => o.derived) || hidden.includes(BIRTHDAYS)}
+      {#if occurrences.some((o) => o.calendarId === DAYS) || hidden.includes(DAYS)}
+        <li>
+          <label>
+            <input type="checkbox" checked={!hidden.includes(DAYS)} onchange={() => toggleLayer(DAYS)} />
+            <span class="dot" style:background={colorVar(DAYS)} aria-hidden="true"></span>
+            Days off and changes
+          </label>
+        </li>
+      {/if}
+      {#if occurrences.some((o) => o.derived && o.calendarId !== DAYS) || hidden.includes(BIRTHDAYS)}
         <li>
           <label>
             <input type="checkbox" checked={!hidden.includes(BIRTHDAYS)} onchange={() => toggleLayer(BIRTHDAYS)} />

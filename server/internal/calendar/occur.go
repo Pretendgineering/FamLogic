@@ -106,6 +106,7 @@ func (s *Service) Occurrences(ctx context.Context, a Actor, from, to time.Time) 
 		}
 	}
 	out = append(out, s.birthdayInstances(ctx, a, from, to)...)
+	out = append(out, s.dayKindInstances(ctx, a, from, to)...)
 	sort.SliceStable(out, func(i, j int) bool {
 		if !out[i].Start.Equal(out[j].Start) {
 			return out[i].Start.Before(out[j].Start)
