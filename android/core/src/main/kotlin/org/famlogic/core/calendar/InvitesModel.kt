@@ -22,6 +22,15 @@ enum class Rsvp(val id: String, val label: String) {
     }
 }
 
+/** "Answer by Mon 28 Dec, 9:00 AM", or empty without a deadline. Same words as web/src/calendar/rsvp.ts. */
+fun answerByText(due: java.time.OffsetDateTime?, zone: java.time.ZoneId = java.time.ZoneId.systemDefault()): String {
+    if (due == null) return ""
+    val t = due.atZoneSameInstant(zone)
+    val day = java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", java.util.Locale.getDefault()).format(t)
+    val time = java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(java.util.Locale.getDefault()).format(t)
+    return "Answer by $day, $time"
+}
+
 data class Answer(val response: Rsvp, val guests: Int)
 
 object RsvpRules {
@@ -63,6 +72,9 @@ data class InvitesState(
     val busy: Boolean = false,
     val error: String = "",
     val saved: String = "",
+    val dueAt: java.time.OffsetDateTime? = null,
+    /** The deadline as typed ("2026-12-28 09:00", in this phone's time); empty for none. */
+    val dueInput: String = "",
 )
 
 /**
@@ -95,6 +107,8 @@ class InvitesModel(
             try {
                 val members = b.members(groupId)
                 fill(b.invites(groupId, eventId), members)
+                val due = b.rsvpBy(groupId, eventId)
+                _state.update { it.copy(dueAt = due, dueInput = dueInput(due)) }
             } catch (p: ShellProblem) {
                 // People who cannot see the list simply get no invitation section.
                 if (p.signedOut) onSignedOut()
@@ -111,6 +125,20 @@ class InvitesModel(
                 loading = false, members = members, list = list, picked = picked, visible = canEdit || mine != null,
                 guests = mine?.let { m -> RsvpRules.answerFor(m, occurrence).guests } ?: 0,
             )
+        }
+    }
+
+    private fun dueInput(due: java.time.OffsetDateTime?) = due?.atZoneSameInstant(zone())?.toLocalDateTime()?.let { WallTime.format(it, false) } ?: ""
+    private fun zone() = java.time.ZoneId.systemDefault()
+    fun dueInput(v: String) = _state.update { it.copy(dueInput = v, saved = "") }
+
+    fun saveDue() {
+        val typed = _state.value.dueInput.trim()
+        val due = if (typed.isEmpty()) null else WallTime.parse(typed, false)?.atZone(zone())?.toOffsetDateTime()
+        if (typed.isNotEmpty() && due == null) { _state.update { it.copy(error = "Enter the time as a date and hours and minutes, such as 2026-12-28 09:00.") }; return }
+        run("Could not save the deadline.") { b ->
+            val next = b.setRsvpBy(groupId, eventId, due)
+            _state.update { it.copy(dueAt = next, dueInput = dueInput(next), saved = if (next != null) "Deadline saved." else "Deadline removed.") }
         }
     }
 

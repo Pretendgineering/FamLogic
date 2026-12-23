@@ -1,0 +1,68 @@
+package org.famlogic.feature.notices
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.famlogic.core.api.models.MySetting
+import org.famlogic.core.notices.SettingsBackend
+import org.famlogic.core.notices.NoticesModel
+import org.famlogic.core.ui.FamTheme
+import org.famlogic.core.ui.UiPrefs
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private fun setting(key: String, value: Any?, type: MySetting.Type = MySetting.Type.string, source: MySetting.Source = MySetting.Source.default, locked: Boolean = false) =
+    MySetting(key, key, type, value, source, locked, emptyList())
+
+private class FakeSettings : SettingsBackend {
+    val log = mutableListOf<String>()
+    var all = mutableMapOf(
+        "notice.mode" to setting("notice.mode", "all"),
+        "notice.preview" to setting("notice.preview", "full", locked = true, source = MySetting.Source.lock),
+        "notice.mute_until" to setting("notice.mute_until", ""),
+        "notice.quiet.enabled" to setting("notice.quiet.enabled", false, MySetting.Type.boolean),
+        "notice.quiet.start" to setting("notice.quiet.start", "22:00"),
+        "notice.quiet.end" to setting("notice.quiet.end", "07:00"),
+        "notice.timezone" to setting("notice.timezone", "UTC"),
+        "profiles.size_reminders" to setting("profiles.size_reminders", true, MySetting.Type.boolean),
+    )
+    override suspend fun list(groupId: String) = all.values.toList()
+    override suspend fun set(groupId: String, key: String, value: Any): MySetting { log += "set $key $value"; val n = all.getValue(key).copy(value = value, source = MySetting.Source.choice); all[key] = n; return n }
+    override suspend fun reset(groupId: String, key: String): MySetting { log += "reset $key"; val n = all.getValue(key).copy(value = "", source = MySetting.Source.default); all[key] = n; return n }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], qualifiers = "w390dp-h3000dp-xxhdpi")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class NoticesCardTest {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun aGroupIsMutedAndALockedChoiceSaysWhoSetIt() {
+        val b = FakeSettings()
+        val model = NoticesModel({ b }, CoroutineScope(Dispatchers.Unconfined), deviceZone = { "Europe/London" })
+        model.open("g1")
+        rule.setContent { FamTheme(UiPrefs(), systemDark = false) { NoticesCard(model, "Cedar family") } }
+        rule.onNodeWithText("Notifications in Cedar family").assertExists()
+        rule.onNodeWithText("Urgent notices, such as an SOS, always come through, even when a group is muted, silent or in quiet hours.").assertExists()
+        rule.onNodeWithText("A Group Admin set this for everyone in Cedar family.").assertExists()
+        rule.onNodeWithText("Important only", substring = true).performClick()
+        rule.waitForIdle()
+        assertEquals("set notice.mode important", b.log.last())
+        rule.onNodeWithText("Mute for 8 hours").performClick()
+        rule.waitForIdle()
+        assertEquals(true, b.log.last().startsWith("set notice.mute_until "))
+        rule.onNodeWithText("Unmute").assertExists()
+        val dir = File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots").apply { mkdirs() }
+        rule.onRoot().captureRoboImage(File(dir, "notifications-phone.png").path)
+    }
+}
