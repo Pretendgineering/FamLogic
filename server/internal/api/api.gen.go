@@ -7529,16 +7529,22 @@ type Place struct {
 	Centre  PlacePoint   `json:"centre"`
 	Color   PlaceColor   `json:"color"`
 	Corners []PlacePoint `json:"corners"`
-	Icon    string       `json:"icon"`
-	Id      string       `json:"id"`
-	Name    string       `json:"name"`
-	OwnerId string       `json:"ownerId"`
+
+	// Home True when the person marked one of their own places as their home.
+	Home    *bool  `json:"home,omitempty"`
+	Icon    string `json:"icon"`
+	Id      string `json:"id"`
+	Name    string `json:"name"`
+	OwnerId string `json:"ownerId"`
 
 	// RadiusM Metres for a circle; 0 for a polygon.
-	RadiusM   int        `json:"radiusM"`
-	Shape     PlaceShape `json:"shape"`
-	Shared    bool       `json:"shared"`
-	UpdatedAt string     `json:"updatedAt"`
+	RadiusM int        `json:"radiusM"`
+	Shape   PlaceShape `json:"shape"`
+	Shared  bool       `json:"shared"`
+
+	// TimeZone The IANA time zone the place is in, such as Europe/London. Empty when unknown.
+	TimeZone  *string `json:"timeZone,omitempty"`
+	UpdatedAt string  `json:"updatedAt"`
 }
 
 // PlaceColor defines model for Place.Color.
@@ -7600,13 +7606,19 @@ type PlaceRequest struct {
 
 	// Corners 3 to 50 corners for a polygon.
 	Corners *[]PlacePoint `json:"corners,omitempty"`
-	Icon    *string       `json:"icon,omitempty"`
-	Name    string        `json:"name"`
+
+	// Home Marks one of the person's own places as their home. Left out keeps it. A shared place cannot be a home.
+	Home *bool   `json:"home,omitempty"`
+	Icon *string `json:"icon,omitempty"`
+	Name string  `json:"name"`
 
 	// RadiusM 25 to 5000 metres. Left out means 150.
 	RadiusM *int              `json:"radiusM,omitempty"`
 	Shape   PlaceRequestShape `json:"shape"`
 	Shared  *bool             `json:"shared,omitempty"`
+
+	// TimeZone An IANA time zone. Left out keeps the saved one; an empty string clears it.
+	TimeZone *string `json:"timeZone,omitempty"`
 }
 
 // PlaceRequestColor defines model for PlaceRequest.Color.

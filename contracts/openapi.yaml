@@ -27771,6 +27771,8 @@ components:
         radiusM: {type: integer, description: "Metres for a circle; 0 for a polygon."}
         corners: {type: array, items: {$ref: '#/components/schemas/PlacePoint'}}
         address: {type: string}
+        timeZone: {type: string, description: "The IANA time zone the place is in, such as Europe/London. Empty when unknown."}
+        home: {type: boolean, description: "True when the person marked one of their own places as their home."}
         canEdit: {type: boolean}
         updatedAt: {type: string}
     PlaceList:
@@ -27791,6 +27793,8 @@ components:
         corners: {type: array, items: {$ref: '#/components/schemas/PlacePoint'}, description: "3 to 50 corners for a polygon."}
         address: {type: string}
         shared: {type: boolean}
+        timeZone: {type: string, description: "An IANA time zone. Left out keeps the saved one; an empty string clears it."}
+        home: {type: boolean, description: "Marks one of the person's own places as their home. Left out keeps it. A shared place cannot be a home."}
     MySetting:
       type: object
       required: [key, label, type, value, source, locked]

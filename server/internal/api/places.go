@@ -23,7 +23,7 @@ func apiPoint(p places.Point) PlacePoint { return PlacePoint{Lat: p.Lat, Lng: p.
 
 func apiPlace(p places.Place) Place {
 	out := Place{Id: p.ID, OwnerId: p.OwnerID, Shared: p.Shared, Name: p.Name, Icon: p.Icon, Color: PlaceColor(p.Color), Shape: PlaceShape(p.Shape),
-		Centre: apiPoint(p.Centre), RadiusM: p.RadiusM, Corners: make([]PlacePoint, 0, len(p.Corners)), Address: p.Address, CanEdit: p.CanEdit, UpdatedAt: p.Updated}
+		Centre: apiPoint(p.Centre), RadiusM: p.RadiusM, Corners: make([]PlacePoint, 0, len(p.Corners)), Address: p.Address, CanEdit: p.CanEdit, UpdatedAt: p.Updated, TimeZone: &p.TimeZone, Home: &p.Home}
 	for _, c := range p.Corners {
 		out.Corners = append(out.Corners, apiPoint(c))
 	}
@@ -53,6 +53,8 @@ func placeInput(r PlaceRequest) places.Input {
 		in.Address = *r.Address
 	}
 	in.Shared = r.Shared != nil && *r.Shared
+	in.TimeZone = r.TimeZone
+	in.Home = r.Home
 	return in
 }
 
