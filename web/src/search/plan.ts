@@ -9,8 +9,8 @@ export function routeFor(h: Pick<Hit, 'module'> & { id?: string; kind?: string }
   switch (h.module) {
     case 'tasks': return one('#/tasks', 'task');
     case 'calendar': return h.kind === 'event' ? one('#/calendar', 'event') : '#/calendar';
-    case 'recipes': return '#/groups/recipes';
-    case 'contacts': return '#/groups/contacts';
+    case 'recipes': return h.kind === 'recipe' ? one('#/groups/recipes', 'recipe') : '#/groups/recipes';
+    case 'contacts': return h.kind === 'contact' ? one('#/groups/contacts', 'contact') : '#/groups/contacts';
     case 'profiles': return '#/groups/profiles';
     case 'board': return '#/board';
     case 'feed': return '#/feed';
