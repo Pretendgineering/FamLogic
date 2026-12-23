@@ -3361,6 +3361,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/tasks/{taskId}/held-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Due times whose reminders for a task were held back for me
+         * @description Only the signed-in person's own, newest first. It says nothing about which kind of day it was.
+         */
+        get: operations["listHeldTaskReminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -11480,6 +11503,12 @@ export interface components {
             ids?: string[];
         };
         Task: {
+            /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             id: string;
             revision: number;
             /**
@@ -11555,6 +11584,12 @@ export interface components {
             activityDays: number;
         };
         CreateTaskRequest: {
+            /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             title: string;
             notes?: string;
             /** @enum {string} */
@@ -11568,6 +11603,12 @@ export interface components {
             changeId: string;
         };
         EditTaskRequest: {
+            /** @description Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Replaces the list. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             baseRevision: number;
             changeId: string;
             title?: string;
@@ -25316,6 +25357,49 @@ export interface operations {
             };
             /** @description The group is archived, or the task changed in a way that could not be merged. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHeldTaskReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due times. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        due: string[];
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such task. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
