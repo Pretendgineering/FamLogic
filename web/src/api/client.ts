@@ -344,6 +344,7 @@ export class Api {
   eventIcs = (groupId: string, eventId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/ics`);
   calendarIcs = (groupId: string, calendarId: string) => this.fetchText(`/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/ics`);
   deleteCalendar = (groupId: string, calendarId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}`);
+  heldReminders = (groupId: string, eventId: string) => this.call<{ days: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/held-reminders`);
   guestLinks = (groupId: string, eventId: string) => this.call<{ links: GuestLink[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests`);
   createGuestLink = (groupId: string, eventId: string, body: { label: string; days: number; showNotes?: boolean; showPlace?: boolean; extraMax?: number; ask?: string }) =>
     this.call<{ link: GuestLink; path: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/guests`, body);

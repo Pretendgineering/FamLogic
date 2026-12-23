@@ -55,6 +55,8 @@ type Service struct {
 	Now     func() time.Time
 	// Notify sends reminders; nil turns them off.
 	Notify Notifier
+	// Kind says a person's kind of day on a date (a membership id and a day); nil means reminders never wait for it.
+	Kind func(ctx context.Context, group, subject, date string) (kind, setBy string, err error)
 	// Trips gives the minutes of one of the actor's saved trips, for leave-by
 	// reminders. Nil turns "use a saved trip" off; typed minutes still work.
 	Trips func(ctx context.Context, a Actor, id string) (int, error)
@@ -320,6 +322,8 @@ type Event struct {
 	Audience  policy.Audience
 	// Reminders are how many minutes before it starts each reminder goes out.
 	Reminders []int
+	// OnlyKinds and ExceptKinds optionally hold a reminder back from a person whose kind of day does not fit (Proposed). Urgent and Safety notices never use them.
+	OnlyKinds, ExceptKinds []string
 	// Extra are properties a calendar app added that FamLogic has no field
 	// for; they are kept and sent back.
 	Extra []string
@@ -345,6 +349,7 @@ type EventInput struct {
 	RDates     []string
 	Audience   *policy.Audience
 	Reminders  []int
+	OnlyKinds, ExceptKinds []string
 	ChangeID   string
 	// UID, Overrides and Extra come from a calendar app (CalDAV); people
 	// making an event in FamLogic leave them empty.
@@ -445,7 +450,7 @@ func (s *Service) CreateEvent(ctx context.Context, a Actor, in EventInput) (Even
 func eventPayload(in EventInput, allDay bool, uid string) map[string]any {
 	return map[string]any{"kind": kindEvent, "uid": uid, "calendar": in.CalendarID, "title": strings.TrimSpace(in.Title), "notes": in.Notes, "location": in.Location,
 		"category": strings.TrimSpace(in.Category), "start": in.Start, "end": in.End, "zone": in.Zone, "allday": allDay, "rule": strings.TrimSpace(in.Rule),
-		"exdates": strList(in.ExDates), "rdates": strList(in.RDates), "overrides": overridesAny(in.Overrides), "follows": in.Audience == nil, "reminders": intsAny(in.Reminders), "extra": strList(in.Extra)}
+		"exdates": strList(in.ExDates), "rdates": strList(in.RDates), "overrides": overridesAny(in.Overrides), "follows": in.Audience == nil, "reminders": intsAny(in.Reminders), "extra": strList(in.Extra), "onlyKinds": strList(in.OnlyKinds), "exceptKinds": strList(in.ExceptKinds)}
 }
 
 func strList(in []string) []any {
@@ -500,6 +505,7 @@ func eventOf(r records.Record) Event {
 	e.AllDay, _ = p["allday"].(bool)
 	e.Follows, _ = p["follows"].(bool)
 	e.Reminders = ints(p, "reminders")
+	e.OnlyKinds, e.ExceptKinds = strs(p, "onlyKinds"), strs(p, "exceptKinds")
 	e.Extra = strs(p, "extra")
 	if e.Private {
 		e.Audience = policy.Audience{Kind: policy.AudiencePrivate}
