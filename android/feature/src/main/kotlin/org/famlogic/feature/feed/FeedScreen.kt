@@ -61,8 +61,8 @@ fun FeedScreen(
             FamChoice("Pin to the top", selected = s.pinned, onSelect = { model.pin(!s.pinned) })
             FamButton("Post", { model.post() }, busy = s.busy, enabled = s.text.isNotBlank() && !s.busy)
         }
-        val shownPosts = FeedWords.filterPosts(s.posts, s.from, zone)
-        val shownActivity = FeedWords.filterActivity(s.activity, s.kinds, s.from, zone)
+        val shownPosts = FeedWords.filterPosts(s.posts, s.from, zone, s.by)
+        val shownActivity = FeedWords.filterActivity(s.activity, s.kinds, s.from, zone, s.by)
         when {
             !s.loaded -> FamText("Loading", color = c.muted)
             s.view == FeedView.Activity -> {
@@ -123,6 +123,11 @@ private fun FeedFilter(s: org.famlogic.core.feed.FeedState, model: FeedModel) {
         if (s.view != FeedView.Posts) for (k in FeedActivity.Kind.entries) FamChoice(FeedWords.kindLabel(k), k in s.kinds, { model.toggleKind(k) })
     }
     org.famlogic.core.ui.FamDateTimeField("From", s.from, model::from, dateOnly = true)
+    FamText("From person", weight = FontWeight.SemiBold)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamChoice("Everyone", s.by.isEmpty(), { model.by("") })
+        for ((id, name) in s.names) FamChoice(name, s.by == id, { model.by(id) })
+    }
     if (s.filtering) FamButton("Show everything", { model.showEverything() }, kind = ButtonKind.Secondary)
 }
 

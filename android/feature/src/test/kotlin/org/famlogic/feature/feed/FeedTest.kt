@@ -249,6 +249,29 @@ class FeedActivityTest {
         assertEquals(3, m.state.value.activity.size)
     }
 
+    @Test fun theFeedCanBeNarrowedToOnePersonWithoutRemovingAnything() {
+        val m = model(FakeFeed())
+        show(m)
+        rule.onNodeWithText("Dentist on Thursday").assertExists()
+        rule.onNodeWithText("Joss Cedar").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Dentist on Thursday").assertExists()
+        rule.onNodeWithText("Soup tonight").assertDoesNotExist()
+        assertEquals(true, m.state.value.filtering)
+        rule.onNodeWithText("Show everything").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Soup tonight").assertExists()
+        assertEquals("", m.state.value.by)
+    }
+
+    @Test fun choosingADayLoadsOlderEntriesUntilItIsOnScreen() {
+        val b = FakeFeed()
+        val m = FeedModel({ b }, CoroutineScope(Dispatchers.Unconfined), page = 1).also { it.open("g1") }
+        m.from("2026-12-21")
+        rule.waitForIdle()
+        assertEquals(true, m.state.value.posts.any { it.id == "p2" })
+    }
+
     @Test fun anEntryOpensTheScreenItsSourceLivesIn() {
         val opened = mutableListOf<String>()
         val m = model(FakeFeed())

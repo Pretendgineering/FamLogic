@@ -76,6 +76,9 @@ internal fun CareCardsScreen(model: CareCardsModel): Boolean {
         val v = look.view
         FamCard(title = v.name) {
             FamText("Care information for ${v.recipient}. Works until ${TaskTime.show(v.expiresAt.toString())}.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            v.hidden?.takeIf { it > 0 }?.let { n ->
+                FamText("This is what ${v.recipient} sees, except ${if (n == 1) "one section" else "$n sections"} you cannot read yourself.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
             if (v.sections.isEmpty()) FamText("Nothing is shared on this card right now.", color = Fam.colors.muted)
             for (sec in v.sections) {
                 FamText(sec.title.ifEmpty { ProfileKinds.info(sec.kind).label }, weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
