@@ -69,6 +69,8 @@
       error = '';
       api.feedSettings(group.groupId).then((w) => (feedWindow = w)).catch(() => (feedWindow = null));
     } catch (e) {
+      // Access taken away: what was on screen goes at once instead of waiting for a reload.
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) { posts = []; activity = []; activityNext = undefined; more = false; canPost = false; canInteract = false; }
       error = e instanceof ApiError ? e.message : 'Could not load the feed.';
     } finally {
       loaded = true;

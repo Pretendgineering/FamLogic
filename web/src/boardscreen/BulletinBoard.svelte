@@ -67,6 +67,8 @@
       notices = r.notices;
       canInteract = r.canInteract;
     } catch (e) {
+      // Access taken away: what was on screen goes at once instead of waiting for a reload.
+      if (e instanceof ApiError && (e.status === 403 || e.status === 404)) { notices = []; archive = null; canInteract = false; }
       fail(e, 'Could not load the notices.');
     }
   }
