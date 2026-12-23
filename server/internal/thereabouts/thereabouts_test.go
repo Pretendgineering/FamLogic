@@ -2,6 +2,7 @@ package thereabouts
 
 import (
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/ids"
 	"testing"
 	"time"
 )
@@ -297,5 +298,72 @@ func TestBatteryIsOffUntilChosenAndFollowsTheLocationAudience(t *testing.T) {
 	people, _ = f.c.People(ctx, f.robin)
 	if len(people) != 1 || people[0].Battery != nil {
 		t.Fatalf("switching it off takes it away at once: %+v", people)
+	}
+}
+
+func addPoint(f *fx, member string, at time.Time) {
+	f.c.DB.Exec(`INSERT INTO location_history (id, membership_id, group_id, sealed, at) VALUES (?, ?, ?, x'00', ?)`, ids.New("lh", at), member, f.group, stamp(at))
+}
+
+func countPoints(f *fx, member string) int {
+	var n int
+	f.c.DB.QueryRow(`SELECT COUNT(*) FROM location_history WHERE membership_id = ?`, member).Scan(&n)
+	return n
+}
+
+func TestPurgeDeletesOnlyWhatIsPastRetentionAndKeepsTheBoundary(t *testing.T) {
+	f, ctx := newFx(t)
+	now := f.now.UTC()
+	limit := now.AddDate(0, 0, -HistoryDays)
+	addPoint(f, f.caseyMem, limit.Add(-time.Minute)) // a minute too old
+	addPoint(f, f.caseyMem, limit)                   // exactly at the limit: kept
+	addPoint(f, f.caseyMem, limit.Add(time.Minute))  // a minute inside
+	addPoint(f, f.caseyMem, now)
+	if err := f.c.Purge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := countPoints(f, f.caseyMem); n != 3 {
+		t.Fatalf("only the point past 30 days goes, got %d left", n)
+	}
+	if err := f.c.Purge(ctx); err != nil || countPoints(f, f.caseyMem) != 3 {
+		t.Fatal("running it again deletes nothing more")
+	}
+}
+
+func TestPurgeHonoursEachPersonsChoiceAndIndefinite(t *testing.T) {
+	f, ctx := newFx(t)
+	now := f.now.UTC()
+	set := on(f, f.robinMem)
+	set.HistoryDays = 7
+	if got, err := f.c.SetSettings(ctx, f.casey, set); err != nil || got.HistoryDays != 7 {
+		t.Fatalf("a shorter retention: %v %+v", err, got)
+	}
+	set.HistoryDays = KeepForever
+	if got, err := f.c.SetSettings(ctx, f.robin, set); err != nil || got.HistoryDays != KeepForever {
+		t.Fatalf("indefinite is an explicit choice: %v %+v", err, got)
+	}
+	for _, m := range []string{f.caseyMem, f.robinMem, f.julesMem} {
+		addPoint(f, m, now.AddDate(0, 0, -8))
+		addPoint(f, m, now.AddDate(0, 0, -29))
+		addPoint(f, m, now.AddDate(0, 0, -31))
+		addPoint(f, m, now.AddDate(0, 0, -400))
+	}
+	if err := f.c.Purge(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if n := countPoints(f, f.caseyMem); n != 0 {
+		t.Fatalf("7 days: everything older than a week goes, got %d", n)
+	}
+	if n := countPoints(f, f.robinMem); n != 4 {
+		t.Fatalf("indefinite keeps everything, got %d", n)
+	}
+	if n := countPoints(f, f.julesMem); n != 2 {
+		t.Fatalf("no choice made means 30 days, got %d", n)
+	}
+	for _, bad := range []int{-2, 366} {
+		set.HistoryDays = bad
+		if _, err := f.c.SetSettings(ctx, f.casey, set); !errors.Is(err, ErrBad) {
+			t.Fatalf("%d is not a valid retention: %v", bad, err)
+		}
 	}
 }

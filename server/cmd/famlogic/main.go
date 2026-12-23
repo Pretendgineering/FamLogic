@@ -291,7 +291,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
 	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
-	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc}
+	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -301,7 +301,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return nil
 	}
 	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow}
-	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
+	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
@@ -319,6 +319,10 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	maintSvc.Register(jobEngine, db, maintenance.TaskCreator{DB: db, Tasks: taskSvc}) // reminder tasks; before the loop starts
 	if err := maintenance.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "maintenance reminders: %s", err)
+	}
+	locationSvc.Register(jobEngine) // history older than each person's retention is deleted daily
+	if err := locationSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "location history purge: %s", err)
 	}
 	journeySvc.Register(jobEngine) // timed-out journeys end and recipients are told; before the loop starts
 	if err := journeySvc.EnsureSource(ctx, jobEngine); err != nil {

@@ -344,6 +344,7 @@ func (s *Service) ResetOccurrence(ctx context.Context, a Actor, id string, base 
 // Patch is a change to a whole series; a nil field is left alone.
 type Patch struct {
 	CalendarID, Title, Notes, Location *string
+	Category                           *string
 	Start, End, Zone, Rule             *string
 	Reminders                          *[]int
 }
@@ -358,6 +359,7 @@ func (p Patch) apply(e Event) Event {
 	set(&e.Title, p.Title)
 	set(&e.Notes, p.Notes)
 	set(&e.Location, p.Location)
+	set(&e.Category, p.Category)
 	set(&e.Start, p.Start)
 	set(&e.End, p.End)
 	set(&e.Zone, p.Zone)
@@ -378,7 +380,7 @@ type Impact struct {
 
 func (e Event) merged(p Patch) (Event, error) {
 	n := p.apply(e)
-	if n.Title = strings.TrimSpace(n.Title); n.Title == "" || !validText(n.Title, 200) || !validText(n.Notes, 20000) || !validText(n.Location, 300) {
+	if n.Title = strings.TrimSpace(n.Title); n.Title == "" || !validText(n.Title, 200) || !validText(n.Notes, 20000) || !validText(n.Location, 300) || !validCategory(n.Category) {
 		return e, fmt.Errorf("%w: give the event a title of up to 200 characters", ErrBad)
 	}
 	allDay, err := checkTimes(n.Start, n.End, n.Zone, n.Rule, n.ExDates, n.RDates)
@@ -447,7 +449,7 @@ func (s *Service) EditSeries(ctx context.Context, a Actor, id string, base int, 
 			kept[k] = v
 		}
 	}
-	patch := map[string]any{"calendar": n.CalendarID, "title": n.Title, "notes": n.Notes, "location": n.Location, "start": n.Start, "end": n.End,
+	patch := map[string]any{"calendar": n.CalendarID, "title": n.Title, "notes": n.Notes, "location": n.Location, "category": strings.TrimSpace(n.Category), "start": n.Start, "end": n.End,
 		"zone": n.Zone, "rule": n.Rule, "overrides": overridesAny(kept), "reminders": intsAny(n.Reminders)}
 	res, err := s.Records.Update(ctx, a, id, base, patch, changeID)
 	if err != nil {
@@ -559,7 +561,7 @@ func (s *Service) EditFuture(ctx context.Context, a Actor, id string, base int, 
 		}
 		class, aud = records.FollowAudience(cal.Owner, calClass(cal), cal.Audience, me)
 	}
-	payload := eventPayload(EventInput{CalendarID: n.CalendarID, Title: n.Title, Notes: n.Notes, Location: n.Location, Start: n.Start, End: n.End, Zone: n.Zone,
+	payload := eventPayload(EventInput{CalendarID: n.CalendarID, Title: n.Title, Notes: n.Notes, Location: n.Location, Category: n.Category, Start: n.Start, End: n.End, Zone: n.Zone,
 		Rule: n.Rule, ExDates: n.ExDates, RDates: n.RDates}, ev.AllDay, ev.UID[:strings.IndexByte(ev.UID+"@", '@')]+"-"+shortHash(changeID)+"@famlogic")
 	payload["overrides"] = overridesAny(moveOv)
 	payload["split_from"] = ev.ID

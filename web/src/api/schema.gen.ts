@@ -3215,6 +3215,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/checklist-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Checklist templates
+         * @description Reusable item lists the group keeps, such as a swim kit, with the links that say when each is offered. Anyone who may see tasks sees them.
+         */
+        get: operations["listChecklistTemplates"];
+        put?: never;
+        /**
+         * Keep a checklist template
+         * @description Needs the right to create shared tasks. A template holds item text only and is never attached to anything by itself.
+         */
+        post: operations["createChecklistTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/checklist-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a checklist template
+         * @description Needs the right to edit shared tasks. Checklists already made from it keep their own copy.
+         */
+        put: operations["editChecklistTemplate"];
+        post?: never;
+        /**
+         * Stop offering a checklist template
+         * @description Needs the right to edit shared tasks. Checklists already made from it are not touched.
+         */
+        delete: operations["retireChecklistTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/checklist-template-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Templates to offer for an event
+         * @description Give what the event is (its series, calendar and category) and get the templates linked to any of them, once each. Nothing is attached; the person decides.
+         */
+        post: operations["offerChecklistTemplates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/checklist-templates/{templateId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a checklist from a template
+         * @description Creates a fresh, unticked checklist for me, or for the member named in `for` (which needs the assign right). The template is unchanged.
+         */
+        post: operations["acceptChecklistTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -10062,6 +10160,40 @@ export interface components {
         TaskList: {
             tasks: components["schemas"]["Task"][];
         };
+        ChecklistTemplateLink: {
+            /** @enum {string} */
+            kind: "event_series" | "event_calendar" | "event_category";
+            value: string;
+        };
+        ChecklistTemplate: {
+            id: string;
+            name: string;
+            items: string[];
+            links: components["schemas"]["ChecklistTemplateLink"][];
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ChecklistTemplateList: {
+            templates: components["schemas"]["ChecklistTemplate"][];
+        };
+        ChecklistTemplateRequest: {
+            name: string;
+            items: string[];
+            links?: components["schemas"]["ChecklistTemplateLink"][];
+        };
+        ChecklistTemplateOffersRequest: {
+            matches: components["schemas"]["ChecklistTemplateLink"][];
+        };
+        AcceptChecklistTemplateRequest: {
+            title?: string;
+            /** @description The membership the checklist is for. Leave out to keep it for me. */
+            for?: string;
+            due?: string;
+            changeId: string;
+        };
         CreateTaskRequest: {
             title: string;
             notes?: string;
@@ -10199,6 +10331,8 @@ export interface components {
             end?: string;
         };
         CalendarEvent: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             id: string;
             revision: number;
             uid: string;
@@ -10228,6 +10362,8 @@ export interface components {
             audience: components["schemas"]["CalendarAudience"];
         };
         CreateCalendarEventRequest: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             calendarId: string;
             title: string;
             notes?: string;
@@ -10244,6 +10380,8 @@ export interface components {
             changeId: string;
         };
         EditCalendarEventRequest: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             /** @enum {string} */
             scope: "series" | "occurrence" | "following";
             /** @description Required for occurrence and following. */
@@ -12029,6 +12167,26 @@ export interface components {
             bedtime: components["schemas"]["LauncherBedtime"];
             school: components["schemas"]["LauncherSchool"];
             dailyMinutes?: number;
+            /** @description Rules for a kind of day, kept for guardians. The device never receives them; it gets today's rules in the fields above. */
+            kinds?: components["schemas"]["LauncherKindRule"][];
+            day?: components["schemas"]["LauncherDayRules"];
+        };
+        LauncherKindRule: {
+            /** @description The id of a kind of day. */
+            kind: string;
+            bedtime?: components["schemas"]["LauncherBedtime"];
+            school?: components["schemas"]["LauncherSchool"];
+            dailyMinutes?: number;
+        };
+        /** @description Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead. */
+        LauncherDayRules: {
+            /** @description The local date the rules are for, like 2026-12-21. */
+            date: string;
+            base: {
+                bedtime: components["schemas"]["LauncherBedtime"];
+                school: components["schemas"]["LauncherSchool"];
+                dailyMinutes?: number;
+            };
         };
         LauncherPolicyView: {
             deviceId: string;
@@ -12317,6 +12475,8 @@ export interface components {
             pausedUntil: string;
             /** @description True while a position is actually being kept and shown. */
             sharing: boolean;
+            /** @description How many days my detailed history is kept. 30 when left out; 0 keeps it until I delete it. */
+            historyDays?: number;
             /** @description Also share my battery level and charging state with the people who see my location. Off until I choose it. */
             battery?: boolean;
         };
@@ -12452,6 +12612,8 @@ export interface components {
             minutes?: number;
             /** @description When it ends by itself, up to 24 hours. Default 180. */
             expiresMinutes?: number;
+            /** @description Tell the people with the ETA grant once when I am within this many metres (50 to 5000) of the saved place. 0 or left out is off. They learn only that I am close, never where. */
+            proximityM?: number;
         };
         SaveJourneyRequest: {
             name: string;
@@ -12474,6 +12636,8 @@ export interface components {
             etaAt: string;
             /** @enum {string} */
             etaState: "ok" | "stale" | "unavailable";
+            proximityM?: number;
+            nearAt?: string;
             recipients: components["schemas"]["JourneyRecipient"][];
         };
         JourneyList: {
@@ -12489,6 +12653,8 @@ export interface components {
             etaAt: string;
             /** @description ok, stale or unavailable; empty without the ETA grant. */
             etaState: string;
+            /** @description When the traveller came close to the destination; empty without the ETA grant or before then. Never a position. */
+            nearAt?: string;
         };
         IncomingJourneyList: {
             journeys: components["schemas"]["IncomingJourney"][];
@@ -22548,6 +22714,362 @@ export interface operations {
                 };
             };
             /** @description No such group or task, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The group is archived, or the task changed in a way that could not be merged. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listChecklistTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplateList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The new template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplate"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplate"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retireChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retired. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    offerChecklistTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistTemplateOffersRequest"];
+            };
+        };
+        responses: {
+            /** @description The templates to offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplateList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    acceptChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptChecklistTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The new checklist. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

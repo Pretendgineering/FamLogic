@@ -33,7 +33,7 @@ func apiLocationSettings(s thereabouts.Settings) LocationSettings {
 		hv = []string{}
 	}
 	return LocationSettings{Enabled: s.Enabled, Audience: LocationSettingsAudience(s.Audience), Viewers: v, Precision: LocationSettingsPrecision(s.Precision),
-		Mode: LocationSettingsMode(s.Mode), Until: s.Until, History: s.History, HistoryViewers: &hv, PausedUntil: s.PausedUntil, Sharing: s.Sharing, Battery: &s.Battery}
+		Mode: LocationSettingsMode(s.Mode), Until: s.Until, History: s.History, HistoryViewers: &hv, PausedUntil: s.PausedUntil, Sharing: s.Sharing, Battery: &s.Battery, HistoryDays: apiHistoryDays(s.HistoryDays)}
 }
 
 func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationService) {
@@ -84,7 +84,7 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 			return
 		}
 		s, err := ls.SetSettings(r.Context(), a, thereabouts.Settings{Enabled: in.Enabled, Audience: string(in.Audience), Viewers: in.Viewers, Precision: string(in.Precision),
-			Mode: string(in.Mode), Until: in.Until, History: in.History, HistoryViewers: derefStrings(in.HistoryViewers), Battery: in.Battery != nil && *in.Battery})
+			Mode: string(in.Mode), Until: in.Until, History: in.History, HistoryViewers: derefStrings(in.HistoryViewers), Battery: in.Battery != nil && *in.Battery, HistoryDays: historyDays(in.HistoryDays)})
 		settings(w, s, err)
 	})
 	route("POST "+base+"/pause", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
@@ -176,4 +176,23 @@ func derefStrings(p *[]string) []string {
 		return nil
 	}
 	return *p
+}
+
+// historyDays reads the optional retention: left out means the 06G default of 30 days, and 0 on the
+// wire is the explicit keep-until-deleted choice.
+func historyDays(p *int) int {
+	switch {
+	case p == nil:
+		return thereabouts.HistoryDays
+	case *p == 0:
+		return thereabouts.KeepForever
+	}
+	return *p
+}
+
+func apiHistoryDays(d int) *int {
+	if d == thereabouts.KeepForever {
+		d = 0
+	}
+	return &d
 }

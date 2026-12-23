@@ -65,6 +65,18 @@ func TestSharedAccessCases(t *testing.T) {
 				p.Apps = nil
 				_ = json.Unmarshal(v, &p.Apps)
 			}
+			if v, ok := over["bedtime"]; ok {
+				_ = json.Unmarshal(v, &p.Bedtime)
+			}
+			if v, ok := over["school"]; ok {
+				_ = json.Unmarshal(v, &p.School)
+			}
+			if v, ok := over["dailyMinutes"]; ok {
+				_ = json.Unmarshal(v, &p.DailyMinutes)
+			}
+			if v, ok := over["day"]; ok {
+				_ = json.Unmarshal(v, &p.Day)
+			}
 		}
 		var facts Facts
 		_ = json.Unmarshal(f.Base.Facts, &facts)

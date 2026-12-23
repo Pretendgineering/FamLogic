@@ -667,6 +667,27 @@ func (e CalendarShareRuleLevel) Valid() bool {
 	}
 }
 
+// Defines values for ChecklistTemplateLinkKind.
+const (
+	EventCalendar ChecklistTemplateLinkKind = "event_calendar"
+	EventCategory ChecklistTemplateLinkKind = "event_category"
+	EventSeries   ChecklistTemplateLinkKind = "event_series"
+)
+
+// Valid indicates whether the value is a known member of the ChecklistTemplateLinkKind enum.
+func (e ChecklistTemplateLinkKind) Valid() bool {
+	switch e {
+	case EventCalendar:
+		return true
+	case EventCategory:
+		return true
+	case EventSeries:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChoreCompletionBonusState.
 const (
 	ChoreCompletionBonusStateDeclined ChoreCompletionBonusState = "declined"
@@ -3583,6 +3604,16 @@ func (e ListTasksParamsTab) Valid() bool {
 	}
 }
 
+// AcceptChecklistTemplateRequest defines model for AcceptChecklistTemplateRequest.
+type AcceptChecklistTemplateRequest struct {
+	ChangeId string  `json:"changeId"`
+	Due      *string `json:"due,omitempty"`
+
+	// For The membership the checklist is for. Leave out to keep it for me.
+	For   *string `json:"for,omitempty"`
+	Title *string `json:"title,omitempty"`
+}
+
 // AcceptInvitationRequest defines model for AcceptInvitationRequest.
 type AcceptInvitationRequest struct {
 	DisplayName string `json:"displayName"`
@@ -4156,6 +4187,9 @@ type CalendarEvent struct {
 	Audience   CalendarAudience `json:"audience"`
 	CalendarId string           `json:"calendarId"`
 
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string `json:"category,omitempty"`
+
 	// End For all-day, the day after the last day. May be empty.
 	End      string   `json:"end"`
 	ExDates  []string `json:"exDates"`
@@ -4569,6 +4603,43 @@ type ChangeMealRequest struct {
 	Servings        *int    `json:"servings,omitempty"`
 	Slot            *string `json:"slot,omitempty"`
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
+}
+
+// ChecklistTemplate defines model for ChecklistTemplate.
+type ChecklistTemplate struct {
+	CreatedAt time.Time               `json:"createdAt"`
+	CreatedBy string                  `json:"createdBy"`
+	Id        string                  `json:"id"`
+	Items     []string                `json:"items"`
+	Links     []ChecklistTemplateLink `json:"links"`
+	Name      string                  `json:"name"`
+	UpdatedAt time.Time               `json:"updatedAt"`
+}
+
+// ChecklistTemplateLink defines model for ChecklistTemplateLink.
+type ChecklistTemplateLink struct {
+	Kind  ChecklistTemplateLinkKind `json:"kind"`
+	Value string                    `json:"value"`
+}
+
+// ChecklistTemplateLinkKind defines model for ChecklistTemplateLink.Kind.
+type ChecklistTemplateLinkKind string
+
+// ChecklistTemplateList defines model for ChecklistTemplateList.
+type ChecklistTemplateList struct {
+	Templates []ChecklistTemplate `json:"templates"`
+}
+
+// ChecklistTemplateOffersRequest defines model for ChecklistTemplateOffersRequest.
+type ChecklistTemplateOffersRequest struct {
+	Matches []ChecklistTemplateLink `json:"matches"`
+}
+
+// ChecklistTemplateRequest defines model for ChecklistTemplateRequest.
+type ChecklistTemplateRequest struct {
+	Items []string                 `json:"items"`
+	Links *[]ChecklistTemplateLink `json:"links,omitempty"`
+	Name  string                   `json:"name"`
 }
 
 // ChoreAbsence defines model for ChoreAbsence.
@@ -5044,12 +5115,15 @@ type CreateBoardRequest struct {
 type CreateCalendarEventRequest struct {
 	Audience   *CalendarAudience `json:"audience,omitempty"`
 	CalendarId string            `json:"calendarId"`
-	ChangeId   string            `json:"changeId"`
-	End        *string           `json:"end,omitempty"`
-	ExDates    *[]string         `json:"exDates,omitempty"`
-	Location   *string           `json:"location,omitempty"`
-	Notes      *string           `json:"notes,omitempty"`
-	RDates     *[]string         `json:"rDates,omitempty"`
+
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string   `json:"category,omitempty"`
+	ChangeId string    `json:"changeId"`
+	End      *string   `json:"end,omitempty"`
+	ExDates  *[]string `json:"exDates,omitempty"`
+	Location *string   `json:"location,omitempty"`
+	Notes    *string   `json:"notes,omitempty"`
+	RDates   *[]string `json:"rDates,omitempty"`
 
 	// Reminders Minutes before an occurrence starts that a reminder goes out.
 	Reminders *[]int  `json:"reminders,omitempty"`
@@ -5708,7 +5782,10 @@ type EditCalendarEventRequest struct {
 	CalendarId   *string `json:"calendarId,omitempty"`
 
 	// Cancel With scope occurrence, cancel that date.
-	Cancel   *bool   `json:"cancel,omitempty"`
+	Cancel *bool `json:"cancel,omitempty"`
+
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string `json:"category,omitempty"`
 	ChangeId string  `json:"changeId"`
 	End      *string `json:"end,omitempty"`
 	Location *string `json:"location,omitempty"`
@@ -6317,12 +6394,15 @@ type IncomingJourney struct {
 	EtaAt       string `json:"etaAt"`
 
 	// EtaState ok, stale or unavailable; empty without the ETA grant.
-	EtaState    string `json:"etaState"`
-	ExpiresAt   string `json:"expiresAt"`
-	Id          string `json:"id"`
-	StartedAt   string `json:"startedAt"`
-	Traveller   string `json:"traveller"`
-	TravellerId string `json:"travellerId"`
+	EtaState  string `json:"etaState"`
+	ExpiresAt string `json:"expiresAt"`
+	Id        string `json:"id"`
+
+	// NearAt When the traveller came close to the destination; empty without the ETA grant or before then. Never a position.
+	NearAt      *string `json:"nearAt,omitempty"`
+	StartedAt   string  `json:"startedAt"`
+	Traveller   string  `json:"traveller"`
+	TravellerId string  `json:"travellerId"`
 }
 
 // IncomingJourneyList defines model for IncomingJourneyList.
@@ -6396,7 +6476,9 @@ type Journey struct {
 	EtaState    JourneyEtaState    `json:"etaState"`
 	ExpiresAt   string             `json:"expiresAt"`
 	Id          string             `json:"id"`
+	NearAt      *string            `json:"nearAt,omitempty"`
 	PlaceId     string             `json:"placeId"`
+	ProximityM  *int               `json:"proximityM,omitempty"`
 	Recipients  []JourneyRecipient `json:"recipients"`
 	StartedAt   string             `json:"startedAt"`
 	Status      JourneyStatus      `json:"status"`
@@ -6476,6 +6558,18 @@ type LauncherConditions struct {
 
 	// Mode all or any.
 	Mode string `json:"mode"`
+}
+
+// LauncherDayRules Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead.
+type LauncherDayRules struct {
+	Base struct {
+		Bedtime      LauncherBedtime `json:"bedtime"`
+		DailyMinutes *int            `json:"dailyMinutes,omitempty"`
+		School       LauncherSchool  `json:"school"`
+	} `json:"base"`
+
+	// Date The local date the rules are for, like 2026-12-21.
+	Date string `json:"date"`
 }
 
 // LauncherDecision defines model for LauncherDecision.
@@ -6572,6 +6666,16 @@ type LauncherGrantRequest struct {
 	Reason     *string `json:"reason,omitempty"`
 }
 
+// LauncherKindRule defines model for LauncherKindRule.
+type LauncherKindRule struct {
+	Bedtime      *LauncherBedtime `json:"bedtime,omitempty"`
+	DailyMinutes *int             `json:"dailyMinutes,omitempty"`
+
+	// Kind The id of a kind of day.
+	Kind   string          `json:"kind"`
+	School *LauncherSchool `json:"school,omitempty"`
+}
+
 // LauncherLink defines model for LauncherLink.
 type LauncherLink struct {
 	Id    string `json:"id"`
@@ -6585,12 +6689,18 @@ type LauncherPolicy struct {
 	Bedtime      LauncherBedtime   `json:"bedtime"`
 	DailyMinutes *int              `json:"dailyMinutes,omitempty"`
 
+	// Day Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead.
+	Day *LauncherDayRules `json:"day,omitempty"`
+
 	// Default What an app with no rule gets: allowed or blocked.
 	Default string `json:"default"`
 
 	// Essentials Always available. FamLogic, the dialer and emergency calls are always essential.
-	Essentials *[]string      `json:"essentials,omitempty"`
-	School     LauncherSchool `json:"school"`
+	Essentials *[]string `json:"essentials,omitempty"`
+
+	// Kinds Rules for a kind of day, kept for guardians. The device never receives them; it gets today's rules in the fields above.
+	Kinds  *[]LauncherKindRule `json:"kinds,omitempty"`
+	School LauncherSchool      `json:"school"`
 }
 
 // LauncherPolicyView defines model for LauncherPolicyView.
@@ -6742,6 +6852,9 @@ type LocationSettings struct {
 	Battery *bool `json:"battery,omitempty"`
 	Enabled bool  `json:"enabled"`
 	History bool  `json:"history"`
+
+	// HistoryDays How many days my detailed history is kept. 30 when left out; 0 keeps it until I delete it.
+	HistoryDays *int `json:"historyDays,omitempty"`
 
 	// HistoryViewers Membership ids who may replay my past movements. A separate grant from seeing me now.
 	HistoryViewers *[]string                 `json:"historyViewers,omitempty"`
@@ -8823,8 +8936,11 @@ type StartJourneyRequest struct {
 	ExpiresMinutes *int `json:"expiresMinutes,omitempty"`
 
 	// Minutes My estimate from now, 0 for none yet.
-	Minutes    *int                     `json:"minutes,omitempty"`
-	PlaceId    *string                  `json:"placeId,omitempty"`
+	Minutes *int    `json:"minutes,omitempty"`
+	PlaceId *string `json:"placeId,omitempty"`
+
+	// ProximityM Tell the people with the ETA grant once when I am within this many metres (50 to 5000) of the saved place. 0 or left out is off. They learn only that I am close, never where.
+	ProximityM *int                     `json:"proximityM,omitempty"`
 	Recipients *[]JourneyRecipientInput `json:"recipients,omitempty"`
 }
 
@@ -9734,6 +9850,18 @@ type EditCalendarJSONRequestBody = EditCalendarRequest
 
 // SetCalendarSharingJSONRequestBody defines body for SetCalendarSharing for application/json ContentType.
 type SetCalendarSharingJSONRequestBody = CalendarSharing
+
+// OfferChecklistTemplatesJSONRequestBody defines body for OfferChecklistTemplates for application/json ContentType.
+type OfferChecklistTemplatesJSONRequestBody = ChecklistTemplateOffersRequest
+
+// CreateChecklistTemplateJSONRequestBody defines body for CreateChecklistTemplate for application/json ContentType.
+type CreateChecklistTemplateJSONRequestBody = ChecklistTemplateRequest
+
+// EditChecklistTemplateJSONRequestBody defines body for EditChecklistTemplate for application/json ContentType.
+type EditChecklistTemplateJSONRequestBody = ChecklistTemplateRequest
+
+// AcceptChecklistTemplateJSONRequestBody defines body for AcceptChecklistTemplate for application/json ContentType.
+type AcceptChecklistTemplateJSONRequestBody = AcceptChecklistTemplateRequest
 
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
