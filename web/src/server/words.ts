@@ -49,6 +49,21 @@ const labels: Record<string, string> = {
   'vault.editor.set': 'Changed who edits the vault',
   'vault.review.resolved': 'Settled a vault review',
   'retention.purged': 'Cleared out old records',
+  'member.suspension.set': 'Suspended or reinstated a member',
+  'member.left': 'A member left the group',
+  'group.archived': 'Archived the group',
+  'group.deletion.requested': 'Asked to delete the group',
+  'group.deletion.approved': 'Approved deleting the group',
+  'group.deletion.cancelled': 'Cancelled deleting the group',
+  'task.restored': 'Restored a task',
+  'task.version.restored': 'Put back an earlier version of a task',
+  'event.restored': 'Restored a calendar event',
+  'operator.restored': 'A backup was put back from the command line',
+  'operator.backup.made': 'A backup was made from the command line',
+  'operator.backup.copied': 'A backup was copied out from the command line',
+  'operator.kit.exported': 'A recovery kit was written from the command line',
+  'operator.kit.imported': 'Keys were put back from a recovery kit',
+  'operator.outbound.released': 'Outgoing messages were released from the command line',
 };
 export const auditLabel = (action: string) => labels[action] ?? action;
 

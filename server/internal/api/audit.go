@@ -64,6 +64,15 @@ func auditRoutes(mux *http.ServeMux, id Identity, as AuditService) {
 var auditedRoutes = map[string]string{
 	"PUT /v1/groups/{groupId}/members/{membershipId}/admin":                                  "member.admin.set",
 	"DELETE /v1/groups/{groupId}/members/{membershipId}":                                     "member.removed",
+	"PUT /v1/groups/{groupId}/members/{membershipId}/suspension":                             "member.suspension.set",
+	"DELETE /v1/groups/{groupId}/membership":                                                 "member.left",
+	"POST /v1/groups/{groupId}/archive":                                                      "group.archived",
+	"POST /v1/groups/{groupId}/deletion":                                                     "group.deletion.requested",
+	"POST /v1/groups/{groupId}/deletion/approve":                                             "group.deletion.approved",
+	"POST /v1/groups/{groupId}/deletion/cancel":                                              "group.deletion.cancelled",
+	"POST /v1/groups/{groupId}/tasks/{taskId}/restore":                                       "task.restored",
+	"POST /v1/groups/{groupId}/tasks/{taskId}/versions/{revision}/restore":                   "task.version.restored",
+	"POST /v1/groups/{groupId}/events/{eventId}/restore":                                     "event.restored",
 	"PUT /v1/groups/{groupId}/members/{membershipId}/preset":                                 "member.preset.set",
 	"POST /v1/groups/{groupId}/members/{membershipId}/overrides/reset":                       "member.overrides.reset",
 	"POST /v1/groups/{groupId}/presets":                                                      "preset.created",
@@ -168,7 +177,7 @@ func auditing(mux *http.ServeMux, id Identity, w AuditWriter) http.Handler {
 			action = sw.action
 		}
 		var target []string
-		for _, k := range []string{"membershipId", "presetId", "credentialId", "messageId", "reportId", "webhookId", "appPasswordId", "id", "invitationId", "cameraId", "displayId", "deviceId", "reviewId"} {
+		for _, k := range []string{"membershipId", "presetId", "credentialId", "taskId", "eventId", "revision", "messageId", "reportId", "webhookId", "appPasswordId", "id", "invitationId", "cameraId", "displayId", "deviceId", "reviewId"} {
 			if v := r.PathValue(k); v != "" {
 				target = append(target, v)
 			}

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"io"
 	"os"
 	"path/filepath"
@@ -64,6 +65,7 @@ func backupCommand(ctx context.Context, in io.Reader, out, errOut io.Writer, arg
 		if err := backup.ReleaseOutbound(ctx, db); err != nil {
 			return fail("%s", err)
 		}
+		leave(layout.Root, "operator.outbound.released", "from the command line")
 		fmt.Fprintln(out, "outbound channels released; reminders and notifications resume")
 		return 0, true
 	}
@@ -91,6 +93,7 @@ func backupCommand(ctx context.Context, in io.Reader, out, errOut io.Writer, arg
 			if err := backup.Create(ctx, db, key, out, src); err != nil {
 				return fail("%s", err)
 			}
+			leave(layout.Root, "operator.backup.copied", "sealed archive written to standard output")
 			return 0, true
 		}
 		p, err := backup.CreateInDir(ctx, db, key, layout.Backups, time.Now(), src)
@@ -98,6 +101,7 @@ func backupCommand(ctx context.Context, in io.Reader, out, errOut io.Writer, arg
 			return fail("%s", err)
 		}
 		fmt.Fprintf(out, "backup written to %s\n", p)
+		leave(layout.Root, "operator.backup.made", "written to the backup folder")
 	case "restore":
 		if len(args) != 2 {
 			return fail("usage: famlogic restore <archive file, or - to read it from standard input>")
@@ -114,6 +118,7 @@ func backupCommand(ctx context.Context, in io.Reader, out, errOut io.Writer, arg
 		if err := backup.Restore(ctx, in2, key, dbPath, src, time.Now()); err != nil {
 			return fail("%s", err)
 		}
+		leave(layout.Root, "operator.restored", "a backup was put back; outbound channels held")
 		fmt.Fprintln(out, "restored. Outbound channels stay held until a Server Admin has reviewed the restore.")
 	}
 	return 0, true
@@ -148,6 +153,7 @@ func kitCommand(in io.Reader, out, errOut io.Writer, args []string, getenv func(
 		if err != nil {
 			return fail("%s", err)
 		}
+		leave(getenv(config.EnvDataDir), "operator.kit.imported", "keys put back from a recovery kit")
 		fmt.Fprintf(errOut, "keys restored from the kit made %s. Now run: famlogic restore <backup file>\n", kit.CreatedAt.Format("2 January 2006"))
 		return 0
 	}
@@ -166,5 +172,12 @@ func kitCommand(in io.Reader, out, errOut io.Writer, args []string, getenv func(
 	if _, err := out.Write(append(kit, '\n')); err != nil {
 		return fail("%s", err)
 	}
+	leave(getenv(config.EnvDataDir), "operator.kit.exported", "a recovery kit was written")
 	return 0
+}
+
+// leave notes a command for the audit log. If it cannot be written the command has still done its work; the operator is told on the error
+// stream by the callers that have one, and otherwise it is simply not noted.
+func leave(dataDir, action, detail string) {
+	_ = audit.LeaveForServer(dataDir, action, detail, time.Now())
 }
