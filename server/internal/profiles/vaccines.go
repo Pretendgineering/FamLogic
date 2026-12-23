@@ -104,7 +104,7 @@ func (s *Service) AddVaccine(ctx context.Context, a Actor, personID string, in V
 		return Vaccine{}, err
 	}
 	res, err := s.Records.CreateGranted(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassSensitive, Audience: aud,
-		Payload: map[string]any{"type": typeVaccine, "person": personID, "name": strings.TrimSpace(in.Name), "given_on": in.GivenOn, "due_on": in.DueOn, "notes": in.Notes},
+		Payload:  map[string]any{"type": typeVaccine, "person": personID, "name": strings.TrimSpace(in.Name), "given_on": in.GivenOn, "due_on": in.DueOn, "notes": in.Notes},
 		ChangeID: in.ChangeID}, "-")
 	if err != nil {
 		return Vaccine{}, err

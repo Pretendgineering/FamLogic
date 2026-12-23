@@ -396,6 +396,34 @@ func (s *Service) Week(ctx context.Context, a records.Actor, from string, days i
 	return out, nil
 }
 
+// PlannedWeeks lists the Mondays of every week that has a planned meal, with no
+// viewer: it is for the vault mirror, and the plan belongs to the whole group.
+func (s *Service) PlannedWeeks(ctx context.Context, groupID string) ([]string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT day FROM meal_entries WHERE group_id = ? AND removed_at IS NULL ORDER BY day`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	seen := map[string]bool{}
+	var out []string
+	for rows.Next() {
+		var day string
+		if err := rows.Scan(&day); err != nil {
+			return nil, err
+		}
+		d, err := time.Parse("2006-01-02", day)
+		if err != nil {
+			continue
+		}
+		mon := d.AddDate(0, 0, -((int(d.Weekday()) + 6) % 7)).Format("2006-01-02")
+		if !seen[mon] {
+			seen[mon] = true
+			out = append(out, mon)
+		}
+	}
+	return out, rows.Err()
+}
+
 // ScreenWeek lists the planned meals for a shared screen. The plan belongs to
 // the whole group, so nothing is private; it runs with no account, so the
 // caller must already have checked that the screen may show meals.
