@@ -118,6 +118,7 @@ class ShellModel(
     val exportData = org.famlogic.core.export.ExportModel({ backend?.export }, scope, onSignedOut = { signedOutElsewhere() })
     val map = org.famlogic.core.map.MapModel({ backend?.map }, scope, onSignedOut = { signedOutElsewhere() })
     val journeys = org.famlogic.core.map.JourneysModel({ backend?.journeys }, scope, onSignedOut = { signedOutElsewhere() })
+    val cameraTile = org.famlogic.core.cameras.CameraTileModel({ backend?.cameras }, scope, onSignedOut = { signedOutElsewhere() })
     val cameras = org.famlogic.core.cameras.CamerasModel({ backend?.cameras }, scope, onSignedOut = { signedOutElsewhere() })
     val vaccines = org.famlogic.core.vaccines.VaccinesModel({ backend?.vaccines }, scope, onSignedOut = { signedOutElsewhere() })
     val vetVisit = org.famlogic.core.vet.VetVisitModel({ backend?.vetVisits }, scope, onSignedOut = { signedOutElsewhere() })
