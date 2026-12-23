@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +109,22 @@ func TestTripsAPI(t *testing.T) {
 	}
 	if rec := do(h, "PUT", g+"/"+tr.Id+"/stop-order", rt1.Token, map[string]any{"stops": []map[string]any{}}); rec.Code != 400 {
 		t.Fatalf("an empty order: %d", rec.Code)
+	}
+	var bk TripBooking
+	rec = do(h, "POST", g+"/"+tr.Id+"/bookings", rt1.Token, map[string]any{"kind": "lodging", "title": "Cabin", "reference": "CONF-77", "changeId": "b1"})
+	read(rec.Body.Bytes(), &bk)
+	if rec.Code != 201 || bk.Reference != "CONF-77" {
+		t.Fatalf("booking: %d %s", rec.Code, rec.Body.String())
+	}
+	// The trip is shared with everyone by now, and Jules still reads no booking.
+	var bl TripBookingList
+	rec = do(h, "GET", g+"/"+tr.Id+"/bookings", jt.Token, nil)
+	read(rec.Body.Bytes(), &bl)
+	if rec.Code != 200 || len(bl.Bookings) != 0 || strings.Contains(rec.Body.String(), "CONF-77") {
+		t.Fatalf("a booking leaked: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", g+"/"+tr.Id+"/booking-readers", jt.Token, map[string]any{"readers": []string{}}); rec.Code != 403 {
+		t.Fatalf("a non-maker picked readers: %d", rec.Code)
 	}
 	if rec := do(h, "PATCH", g+"/"+tr.Id, rt1.Token, map[string]any{"baseRevision": tr.Revision, "changeId": "e1", "name": "Lake trip"}); rec.Code != 200 {
 		t.Fatalf("edit: %d %s", rec.Code, rec.Body.String())

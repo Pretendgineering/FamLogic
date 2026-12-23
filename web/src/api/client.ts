@@ -59,6 +59,7 @@ export type MySetting = components['schemas']['MySetting'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type Trip = components['schemas']['Trip'];
+export type TripBooking = components['schemas']['TripBooking'];
 export type TripStop = components['schemas']['TripStop'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
 export type MaintenanceDueItem = components['schemas']['MaintenanceDueItem'];
@@ -730,6 +731,13 @@ export class Api {
   removeTripStop = (groupId: string, id: string, stopId: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stops/${encodeURIComponent(stopId)}`);
   reorderTripStops = (groupId: string, id: string, stops: { id: string; day: string }[]) =>
     this.call<{ stops: TripStop[] }>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stop-order`, { stops });
+  tripBookings = (groupId: string, id: string) => this.call<{ bookings: TripBooking[] }>('GET', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings`);
+  addTripBooking = (groupId: string, id: string, body: { kind: TripBooking['kind']; title: string; stop?: string; provider?: string; reference?: string; notes?: string; changeId: string }) =>
+    this.call<TripBooking>('POST', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings`, body);
+  editTripBooking = (groupId: string, id: string, bookingId: string, body: { baseRevision: number; changeId: string; kind?: TripBooking['kind']; title?: string; stop?: string; provider?: string; reference?: string; notes?: string }) =>
+    this.call<TripBooking>('PATCH', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings/${encodeURIComponent(bookingId)}`, body);
+  removeTripBooking = (groupId: string, id: string, bookingId: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings/${encodeURIComponent(bookingId)}`);
+  setTripBookingReaders = (groupId: string, id: string, readers: string[]) => this.call<Trip>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/booking-readers`, { readers });
   private mealPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/meals`;
   meals = (groupId: string, from: string, days: number) => this.call<{ meals: Meal[] }>('GET', `${this.mealPath(groupId)}?from=${from}&days=${days}`);
   mealSlots = (groupId: string) => this.call<{ slots: string[] }>('GET', `${this.mealPath(groupId)}/slots`);

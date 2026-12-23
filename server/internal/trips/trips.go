@@ -97,10 +97,13 @@ type Trip struct {
 	Notes       string
 	Travelers   []string // membership ids; the group members on the trip
 	Guests      []string // names of people outside the group, text only
-	Archived    bool
-	Owner       string
-	Audience    policy.Audience
-	UpdatedAt   time.Time
+	// BookingReaders are the people, besides the maker of the trip and of each booking, who may read
+	// its bookings (confirmation numbers and the like). Empty until the maker picks.
+	BookingReaders []string
+	Archived       bool
+	Owner          string
+	Audience       policy.Audience
+	UpdatedAt      time.Time
 }
 
 // TripInput is a new trip.
@@ -166,7 +169,7 @@ func uniq(in []string) []string {
 func tripOf(r records.Record) Trip {
 	return Trip{ID: r.ID, Revision: r.Revision, Name: str(r.Payload, "name"), Destination: str(r.Payload, "destination"),
 		Start: str(r.Payload, "start"), End: str(r.Payload, "end"), Notes: str(r.Payload, "notes"),
-		Travelers: strs(r.Payload["travelers"]), Guests: strs(r.Payload["guests"]), Archived: r.Payload["archived"] == true,
+		Travelers: strs(r.Payload["travelers"]), Guests: strs(r.Payload["guests"]), BookingReaders: strs(r.Payload["bookingReaders"]), Archived: r.Payload["archived"] == true,
 		Owner: r.OwnerID, Audience: r.Audience, UpdatedAt: r.UpdatedAt}
 }
 
@@ -305,6 +308,9 @@ func (s *Service) Edit(ctx context.Context, a Actor, id string, base int, in Tri
 		if err := s.syncTravelers(ctx, a, res.Record, ct.Travelers, uniq(*in.Travelers)); err != nil {
 			return Trip{}, err
 		}
+		if err := s.pruneReaders(ctx, a, id); err != nil {
+			return Trip{}, err
+		}
 	}
 	return s.Get(ctx, a, id)
 }
@@ -401,10 +407,14 @@ func (s *Service) Remove(ctx context.Context, a Actor, id string) error {
 	if err != nil {
 		return err
 	}
+	bs, err := s.bookingRecords(ctx, a, id)
+	if err != nil {
+		return err
+	}
 	if err := s.Records.Delete(ctx, a, id); err != nil {
 		return err
 	}
-	for _, st := range stops {
+	for _, st := range append(stops, bs...) {
 		_ = s.Records.Delete(ctx, a, st.ID)
 	}
 	return nil

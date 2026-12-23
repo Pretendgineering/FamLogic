@@ -4,7 +4,7 @@
   // whole group is a separate, deliberate step. A stop moves by pressing, holding and dragging it
   // (touch: a short hold first), or with Alt and the up and down arrows.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type Trip, type TripStop } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Member, type Trip, type TripBooking, type TripStop } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -30,6 +30,7 @@
   let members = $state<Member[]>([]);
   let open = $state<Trip | null>(null);
   let stops = $state<TripStop[]>([]);
+  let bookings = $state<TripBooking[]>([]);
   let loading = $state(true);
   let error = $state('');
   let busy = $state(false);
@@ -49,6 +50,7 @@
         if (again) {
           open = again;
           stops = (await api.tripStops(group.groupId, again.id)).stops;
+          bookings = (await api.tripBookings(group.groupId, again.id)).bookings;
         } else open = null;
       }
     } catch (e) {
@@ -82,8 +84,10 @@
   async function show(t: Trip) {
     open = t;
     stops = [];
+    bookings = [];
     try {
       stops = (await api.tripStops(group.groupId, t.id)).stops;
+      bookings = (await api.tripBookings(group.groupId, t.id)).bookings;
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load this itinerary.';
     }
@@ -187,6 +191,57 @@
     }, 'Could not move this stop.');
   }
 
+  // Bookings: confirmation numbers. Sealed; only the trip's maker, whoever added one and the
+  // readers the maker picked see them, whatever the trip is shared with.
+  let bookingForm = $state<{ booking: TripBooking | null } | null>(null);
+  let bKind = $state<TripBooking['kind']>('lodging');
+  let bTitle = $state('');
+  let bProvider = $state('');
+  let bRef = $state('');
+  let bStop = $state('');
+  let bNotes = $state('');
+  const bookingKinds: { id: TripBooking['kind']; label: string }[] = [
+    { id: 'transport', label: 'Getting there' },
+    { id: 'lodging', label: 'Place to stay' },
+    { id: 'activity', label: 'Activity' },
+    { id: 'other', label: 'Other' },
+  ];
+  function startBooking(b: TripBooking | null) {
+    bookingForm = { booking: b };
+    bKind = b?.kind ?? 'lodging';
+    bTitle = b?.title ?? '';
+    bProvider = b?.provider ?? '';
+    bRef = b?.reference ?? '';
+    bStop = b?.stop ?? '';
+    bNotes = b?.notes ?? '';
+  }
+  async function saveBooking() {
+    const f = bookingForm;
+    const t = open;
+    bookingForm = null;
+    if (!f || !t) return;
+    const body = { kind: bKind, title: bTitle.trim(), stop: bStop, provider: bProvider, reference: bRef, notes: bNotes };
+    if (f.booking) {
+      const b = f.booking;
+      await act(() => api.editTripBooking(group.groupId, t.id, b.id, { baseRevision: b.revision, changeId: newChangeId(), ...body }), 'Could not save this booking.');
+    } else {
+      await act(() => api.addTripBooking(group.groupId, t.id, { ...body, changeId: newChangeId() }), 'Could not save this booking.');
+    }
+  }
+  async function removeBooking(b: TripBooking) {
+    const t = open;
+    bookingForm = null;
+    if (t) await act(() => api.removeTripBooking(group.groupId, t.id, b.id), 'Could not remove this booking.');
+  }
+  const mine = $derived(open?.owner === group.membershipId);
+  async function toggleReader(id: string) {
+    const t = open;
+    if (!t) return;
+    const now = t.bookingReaders ?? [];
+    const next = now.includes(id) ? now.filter((x) => x !== id) : [...now, id];
+    await act(() => api.setTripBookingReaders(group.groupId, t.id, next), 'Could not change who can read the bookings.');
+  }
+
   // Days shown: every day of a dated trip (so a stop can land on an empty day), plus any other with stops.
   const shown = $derived.by(() => {
     const groups = groupByDay(stops);
@@ -284,6 +339,31 @@
           <Button variant="secondary" onclick={() => (confirmShare = true)}>Share with everyone</Button>
         {/if}
         <Button variant="secondary" onclick={() => (confirmRemove = true)}>Remove trip</Button>
+      </div>
+      <div class="day" data-testid="bookings">
+        <h3 class="dayname">Bookings</h3>
+        <p class="quiet">Confirmation numbers are sealed. Only {mine ? 'you' : named(open.owner)}, the person who added each one and the people picked below can see them, even when the trip is shared with everyone.</p>
+        {#each bookings as b (b.id)}
+          <button type="button" class="stop" onclick={() => startBooking(b)}>
+            <span class="kind">{bookingKinds.find((k) => k.id === b.kind)?.label}</span>
+            <strong>{b.title}</strong>
+            {#if b.provider}<span class="quiet">{b.provider}</span>{/if}
+            {#if b.reference}<span class="quiet">Reference {b.reference}</span>{/if}
+          </button>
+        {:else}
+          <p class="quiet">No bookings you can see.</p>
+        {/each}
+        <Button variant="secondary" onclick={() => startBooking(null)}>Add a booking</Button>
+        {#if mine}
+          <fieldset class="who">
+            <legend>Who else can read the bookings</legend>
+            {#each open.travelers.filter((x) => x !== open!.owner) as id (id)}
+              <label class="check"><input type="checkbox" checked={(open.bookingReaders ?? []).includes(id)} onchange={() => void toggleReader(id)} /> {named(id)}</label>
+            {:else}
+              <p class="quiet">Add travelers to the trip to choose readers.</p>
+            {/each}
+          </fieldset>
+        {/if}
       </div>
       {#each shown as g (g.day)}
         <div class={over === `day|${g.day}` ? 'day over' : 'day'} data-day={g.day}>
@@ -392,6 +472,33 @@
       <Button disabled={!sTitle.trim()} onclick={() => void saveStop()}>Save</Button>
       {#if stopForm?.stop}<Button variant="secondary" onclick={() => void removeStop(stopForm!.stop!)}>Remove</Button>{/if}
       <Button variant="secondary" onclick={() => (stopForm = null)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if bookingForm}
+  <Dialog open={true} title={bookingForm.booking ? 'Change this booking' : 'Add a booking'} onclose={() => (bookingForm = null)}>
+    <label class="f">What kind
+      <select bind:value={bKind}>
+        {#each bookingKinds as k (k.id)}<option value={k.id}>{k.label}</option>{/each}
+      </select>
+    </label>
+    <Field label="Title" bind:value={bTitle} required />
+    <Field label="Company" bind:value={bProvider} />
+    <Field label="Confirmation number" bind:value={bRef} />
+    <label class="f">Goes with this stop
+      <select bind:value={bStop}>
+        <option value="">None</option>
+        {#each stops as s (s.id)}<option value={s.id}>{s.title}</option>{/each}
+      </select>
+    </label>
+    <label class="f">Notes
+      <textarea bind:value={bNotes} maxlength="2000" rows="3"></textarea>
+    </label>
+    {#snippet actions()}
+      <Button disabled={!bTitle.trim()} onclick={() => void saveBooking()}>Save</Button>
+      {#if bookingForm?.booking}<Button variant="secondary" onclick={() => void removeBooking(bookingForm!.booking!)}>Remove</Button>{/if}
+      <Button variant="secondary" onclick={() => (bookingForm = null)}>Cancel</Button>
     {/snippet}
   </Dialog>
 {/if}

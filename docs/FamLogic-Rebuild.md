@@ -2522,6 +2522,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S32 task 1 (23 December 2026).** Trips with ordered stops on the server, API and web: a trip is readable only by its maker and the travelers they name until it is shared with the group on purpose; stops (getting there, place to stay, activity, meal, note) have an optional day and times, are reordered by dragging or Alt and the arrow keys, and follow the trip's audience; people outside the group are names only. Not built yet: bookings and documents, calendar links, packing checklists, the countdown tile and reminders, voting, archive and templates, Android, and anything that calls an outside service.
 
+**Built in S32 task 2 (23 December 2026).** Bookings with confirmation numbers: sealed, each with an audience of its own (the trip's maker, the person who added it and the readers the maker picks from the people on the trip), never following the trip when it is shared or when travelers change, and left out of the itinerary, notices, shared screens and Search. Not built yet: linking a booking to an expense, essentials kept for offline use, travel document files.
+
 #### Acceptance · `QA-TRAVEL` · not run
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.

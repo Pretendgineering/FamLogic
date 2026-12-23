@@ -170,3 +170,79 @@ func TestTripRules(t *testing.T) {
 		t.Fatalf("a removed trip still reads: %v", err)
 	}
 }
+
+// QA-TRAVEL: a traveler sees the shared itinerary without the organizer's confirmation numbers. A
+// booking has its own audience: sharing the trip widely or adding a traveler shows no booking.
+func TestBookingsStayPrivate(t *testing.T) {
+	f, ctx := newFx(t)
+	tr, err := f.t.Create(ctx, f.robin, TripInput{Name: "Coast", Start: "2027-03-01", End: "2027-03-03", Travelers: []string{f.moMem, f.julesMem}, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, _ := f.t.AddStop(ctx, f.robin, tr.ID, StopInput{Day: "2027-03-01", Kind: "lodging", Title: "Inn", ChangeID: cid()})
+	b, err := f.t.AddBooking(ctx, f.robin, tr.ID, BookingInput{Kind: "lodging", Title: "Harbour Inn", Reference: "CONF-4471", Stop: stop.ID, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A traveler reads the trip and the itinerary but no booking, and never the number.
+	if l, err := f.t.Bookings(ctx, f.mo, tr.ID); err != nil || len(l) != 0 {
+		t.Fatalf("a traveler read a booking: %v %v", l, err)
+	}
+	if _, err := f.t.EditBooking(ctx, f.mo, b.ID, b.Revision, BookingEdit{Notes: ptr("x")}, cid()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a traveler edited a booking they cannot see: %v", err)
+	}
+	// Widening the trip to everyone, then adding a traveler, shows nothing.
+	if _, err := f.t.SetAudience(ctx, f.robin, tr.ID, policy.Audience{Kind: policy.AudienceEveryone}); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.t.Bookings(ctx, f.jules, tr.ID); len(l) != 0 {
+		t.Fatalf("sharing the trip showed a booking: %v", l)
+	}
+	if _, err := f.t.SetAudience(ctx, f.robin, tr.ID, policy.Audience{Kind: policy.AudienceSelected, IDs: []string{f.robinMem, f.moMem, f.julesMem}}); err != nil {
+		t.Fatal(err)
+	}
+	// Only the trip's maker picks readers, and only from the people on the trip.
+	if _, err := f.t.SetBookingReaders(ctx, f.mo, tr.ID, []string{f.moMem}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a traveler picked readers: %v", err)
+	}
+	if _, err := f.t.SetBookingReaders(ctx, f.robin, tr.ID, []string{f.caseyMem}); !errors.Is(err, ErrBad) {
+		t.Fatalf("someone off the trip was made a reader: %v", err)
+	}
+	if _, err := f.t.SetBookingReaders(ctx, f.robin, tr.ID, []string{f.moMem}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := f.t.Bookings(ctx, f.mo, tr.ID); err != nil || len(l) != 1 || l[0].Reference != "CONF-4471" {
+		t.Fatalf("a picked reader cannot read: %v %v", l, err)
+	}
+	if l, _ := f.t.Bookings(ctx, f.jules, tr.ID); len(l) != 0 {
+		t.Fatalf("an unpicked traveler reads a booking: %v", l)
+	}
+	// The reference never appears in the itinerary or the trip.
+	if l, _ := f.t.Itinerary(ctx, f.jules, tr.ID); len(l) != 1 || l[0].Notes != "" {
+		t.Fatalf("itinerary: %v", l)
+	}
+	// A reader who leaves the trip loses access; a traveler adds a booking only the maker and they see.
+	cur, _ := f.t.Get(ctx, f.robin, tr.ID)
+	if _, err := f.t.Edit(ctx, f.robin, tr.ID, cur.Revision, TripEdit{Travelers: &[]string{f.julesMem}}, cid()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.Bookings(ctx, f.mo, tr.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a removed traveler still reads bookings: %v", err)
+	}
+	nb, err := f.t.AddBooking(ctx, f.jules, tr.ID, BookingInput{Kind: "transport", Title: "Ferry", Reference: "F-9", ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.t.Bookings(ctx, f.robin, tr.ID); len(l) != 2 {
+		t.Fatalf("the maker should read both bookings: %v", l)
+	}
+	if l, _ := f.t.Bookings(ctx, f.jules, tr.ID); len(l) != 1 || l[0].ID != nb.ID {
+		t.Fatalf("a booking's maker reads their own only: %v", l)
+	}
+	if _, err := f.t.AddBooking(ctx, f.robin, tr.ID, BookingInput{Kind: "other", Title: "x", Stop: "nope", ChangeID: cid()}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a stop that is not on the trip: %v", err)
+	}
+	if err := f.t.Remove(ctx, f.robin, tr.ID); err != nil {
+		t.Fatal(err)
+	}
+}
