@@ -11163,7 +11163,7 @@ export interface components {
         };
         ExportRequest: {
             /** @description What to export. Tasks include checklists, chores and routines. */
-            modules: ("tasks" | "calendars" | "contacts")[];
+            modules: ("tasks" | "calendars" | "contacts" | "albums")[];
             /** @description A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole. */
             from?: string;
             /** @description A day such as 2026-12-31. Limits tasks to those made on or before it. */
@@ -11175,6 +11175,11 @@ export interface components {
                 label: string;
                 formats: string;
                 count: number;
+                /**
+                 * Format: int64
+                 * @description The size of the files, for a part that holds files; left out otherwise.
+                 */
+                bytes?: number;
                 note?: string;
             }[];
             excluded: string[];

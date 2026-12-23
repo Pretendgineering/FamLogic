@@ -1215,6 +1215,7 @@ func (e EditTaskRequestPriority) Valid() bool {
 
 // Defines values for ExportRequestModules.
 const (
+	ExportRequestModulesAlbums    ExportRequestModules = "albums"
 	ExportRequestModulesCalendars ExportRequestModules = "calendars"
 	ExportRequestModulesContacts  ExportRequestModules = "contacts"
 	ExportRequestModulesTasks     ExportRequestModules = "tasks"
@@ -1223,6 +1224,8 @@ const (
 // Valid indicates whether the value is a known member of the ExportRequestModules enum.
 func (e ExportRequestModules) Valid() bool {
 	switch e {
+	case ExportRequestModulesAlbums:
+		return true
 	case ExportRequestModulesCalendars:
 		return true
 	case ExportRequestModulesContacts:
@@ -5109,6 +5112,8 @@ type Error struct {
 type ExportPreview struct {
 	Excluded []string `json:"excluded"`
 	Included []struct {
+		// Bytes The size of the files, for a part that holds files; left out otherwise.
+		Bytes   *int64  `json:"bytes,omitempty"`
 		Count   int     `json:"count"`
 		Formats string  `json:"formats"`
 		Id      string  `json:"id"`

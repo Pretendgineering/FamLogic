@@ -1,0 +1,1 @@
+| 2026-12-23 | S10 task 21 (Proposed engineering choices): My tasks shows an overdue badge, and Upcoming events shows a "to answer" badge for required invitations still awaiting the person's reply for events that have not started; optional invitations never badge; both follow the group's mute through the badge read. | Spec 06D implementation notes; `web/src/home/badges.ts` |
