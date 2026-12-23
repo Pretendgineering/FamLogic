@@ -23,6 +23,9 @@ import org.famlogic.core.tasks.TasksModel
 import org.famlogic.core.tasks.TasksState
 import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.ButtonKind
+import org.famlogic.core.calendar.reminderLabel
+import org.famlogic.core.calendar.reminderOptions
+import org.famlogic.core.calendar.toggleReminder
 import org.famlogic.core.ui.Fam
 import org.famlogic.core.ui.FamBanner
 import org.famlogic.core.ui.FamButton
@@ -52,6 +55,9 @@ fun TaskEditor(state: TasksState, model: TasksModel, editing: Editing) {
     val items = remember(editing) { mutableStateOf(init.items.ifEmpty { emptyList() }) }
     var assignees by remember(editing) { mutableStateOf(init.assignees) }
     var prerequisites by remember(editing) { mutableStateOf(init.prerequisites) }
+    var reminders by remember(editing) { mutableStateOf(init.reminders) }
+    var onlyKinds by remember(editing) { mutableStateOf(init.onlyKinds) }
+    var exceptKinds by remember(editing) { mutableStateOf(init.exceptKinds) }
     val others = state.all.filter { it.id != task?.id && it.status == Task.Status.open }
 
     fun toggle(list: List<String>, id: String) = if (id in list) list - id else list + id
@@ -68,6 +74,18 @@ fun TaskEditor(state: TasksState, model: TasksModel, editing: Editing) {
                 for ((p, label) in priorities) FamButton(label, { priority = p.value }, kind = if (priority == p.value) ButtonKind.Primary else ButtonKind.Secondary)
             }
             FamDateTimeField("Due", due, { due = it; dueError = "" }, error = dueError)
+            if (due.isNotBlank()) {
+                FamText("Remind before it is due", weight = FontWeight.SemiBold)
+                for (m in reminderOptions(reminders)) CheckRow(reminderLabel(m), m in reminders, "Remind $m minutes before") { reminders = toggleReminder(reminders, m, m !in reminders) }
+                if (reminders.isNotEmpty() && state.dayKinds.isNotEmpty()) {
+                    FamText("Only remind people on these kinds of day (none ticked means every day):", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                    for ((id, name) in state.dayKinds) CheckRow(name, id in onlyKinds, "Only remind on $name") { onlyKinds = toggle(onlyKinds, id) }
+                    FamText("Do not remind people on these kinds of day:", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                    for ((id, name) in state.dayKinds) CheckRow(name, id in exceptKinds, "Do not remind on $name") { exceptKinds = toggle(exceptKinds, id) }
+                    FamText("Someone whose kind of day is not known is still reminded.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                }
+                if (state.held.isNotEmpty()) FamText("Held for you because of your kind of day: ${state.held.joinToString(", ") { it.take(10) }}.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
             FamText("Items", weight = FontWeight.SemiBold)
             Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 items.value.forEachIndexed { i, it ->
@@ -94,7 +112,7 @@ fun TaskEditor(state: TasksState, model: TasksModel, editing: Editing) {
                 model.save(
                     TaskDraft(
                         title, notes, Task.Priority.entries.first { it.value == priority }, server,
-                        items.value, assignees, prerequisites,
+                        items.value, assignees, prerequisites, reminders = if (server.isEmpty()) emptyList() else reminders, onlyKinds = onlyKinds, exceptKinds = exceptKinds,
                     ),
                 )
             }, busy = state.saving)
@@ -106,9 +124,9 @@ fun TaskEditor(state: TasksState, model: TasksModel, editing: Editing) {
 }
 
 @Composable
-private fun CheckRow(label: String, checked: Boolean, onToggle: () -> Unit) {
+private fun CheckRow(label: String, checked: Boolean, description: String = label, onToggle: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FamCheckbox(checked, { onToggle() }, label = label)
+        FamCheckbox(checked, { onToggle() }, label = description)
         FamText(label, modifier = Modifier.weight(1f))
     }
 }

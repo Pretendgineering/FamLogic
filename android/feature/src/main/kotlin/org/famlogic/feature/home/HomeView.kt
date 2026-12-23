@@ -117,8 +117,9 @@ private const val HOLD_HINT = "Press and hold a tile, then drag it. With a keybo
  * screen reader actions, add, remove, compact and undo, and the starter picker. The rules live in [HomeEditor].
  */
 @Composable
-fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}, pictures: org.famlogic.core.photos.PicturesModel? = null) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalPictures provides pictures, LocalTileData provides tiles, LocalOpenSearch provides onSearch, LocalNotePicks provides tiles.notePicks) {
+fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}, pictures: org.famlogic.core.photos.PicturesModel? = null, cameraTile: org.famlogic.core.cameras.CameraTileModel? = null) {
+    val cameraPicks = cameraTile?.state?.collectAsState()?.value?.viewable.orEmpty()
+    androidx.compose.runtime.CompositionLocalProvider(LocalCameraTile provides cameraTile, LocalCameraPicks provides cameraPicks, LocalPictures provides pictures, LocalTileData provides tiles, LocalOpenSearch provides onSearch, LocalNotePicks provides tiles.notePicks) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         when (state) {
             HomeState.Loading -> FamSkeleton(lines = 4)
@@ -188,7 +189,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" }
+private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" || it.id == "camera.mine" }
 
 /** The tiles that may be added here. Apps and Folder only where the Launcher is providing them. */
 @Composable
@@ -216,6 +217,14 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
                 for ((v, l) in picks) FamChoice(l, picked == v, { editor.setSetting(item.id, "notice", v) })
                 FamText("A Board note shows live and follows its permissions. Edit it on the Bulletin Board.", style = FamTextStyle.Hint, color = Fam.colors.muted)
             }
+            if (item.tile == "camera.mine") {
+                val picks = LocalCameraPicks.current
+                val chosen = (item.settings["camera"] as? String).orEmpty()
+                FamText("Camera", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                if (picks.isEmpty()) FamText("No cameras are shared with you yet. A Group Admin can share one on the Cameras screen.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                for ((v, l) in picks) FamChoice(l, chosen == v, { editor.setSetting(item.id, "camera", v) })
+                FamText("A picture is read from the camera only when you tap, and is not kept. Only cameras you may view are listed.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
             if (item.tile == "folder") {
                 val tiles = LocalLauncherTiles.current
                 FamField("Folder name", FolderTile.name(item.settings[FolderTile.NAME_KEY] as? String), { editor.setSetting(item.id, FolderTile.NAME_KEY, it.takeIf { v -> v.isNotBlank() && v != FolderTile.DEFAULT_NAME }) })
@@ -223,7 +232,7 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
                 continue
             }
             for (st in settings) {
-                if (st.key == "notice" || (st.key == "text" && picked.isNotEmpty())) continue
+                if (st.key == "notice" || (st.key == "text" && picked.isNotEmpty()) || (item.tile == "camera.mine" && st.key == "camera")) continue
                 val current = item.settings[st.key]
                 when (st.type) {
                     "boolean" -> {
@@ -466,6 +475,7 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "picture_frame" -> PictureFrameTile(item, TileCatalog.find(item.tile)?.empty ?: "")
             "apps" -> LocalLauncherTiles.current?.let { AppsTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
             "folder" -> LocalLauncherTiles.current?.let { FolderTileView(item, it, TileCatalog.find(item.tile)?.empty ?: "") } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
+            "camera.mine" -> CameraTileView(item, LocalCameraTile.current)
             "search" -> SearchTile(item, LocalTileData.current.recentSearches, LocalOpenSearch.current)
             "note" -> {
                 val ref = (item.settings["notice"] as? String)?.takeIf { TileRules.splitNotice(it) != null }

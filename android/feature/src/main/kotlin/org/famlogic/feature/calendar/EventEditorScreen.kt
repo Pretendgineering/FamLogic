@@ -95,6 +95,20 @@ fun EventEditor(editor: EventEditorModel, onClose: () -> Unit) {
                 }
             }
             FamText("Goes to you and to invited people who have not said no, within five minutes of the time.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            if (s.reminders.isNotEmpty() && s.dayKinds.isNotEmpty()) {
+                FamText("Only remind people on these kinds of day (none ticked means every day):", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                for ((id, name) in s.dayKinds) Row(verticalAlignment = Alignment.CenterVertically) {
+                    FamCheckbox(id in s.onlyKinds, { editor.onlyKind(id, it) }, label = "Only remind on $name")
+                    FamText(name, modifier = Modifier.weight(1f))
+                }
+                FamText("Do not remind people on these kinds of day:", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                for ((id, name) in s.dayKinds) Row(verticalAlignment = Alignment.CenterVertically) {
+                    FamCheckbox(id in s.exceptKinds, { editor.exceptKind(id, it) }, label = "Do not remind on $name")
+                    FamText(name, modifier = Modifier.weight(1f))
+                }
+                FamText("Someone whose kind of day is not known is still reminded.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
+            if (s.held.isNotEmpty()) FamText("Held for you because of your kind of day: ${s.held.joinToString(", ")}.", style = FamTextStyle.Hint, color = Fam.colors.muted)
         }
         FamField("Place", s.location, editor::location)
         FamField("Category (optional)", s.category, editor::category)

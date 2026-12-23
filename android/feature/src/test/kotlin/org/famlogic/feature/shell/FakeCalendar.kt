@@ -55,6 +55,10 @@ class FakeCalendar(
     var hiddenNow: List<String> = emptyList()
     var droppedDates: List<String> = emptyList()
     val created = mutableListOf<CreateCalendarEventRequest>()
+    var kinds: List<Pair<String, String>> = emptyList()
+    var held: List<String> = emptyList()
+    override suspend fun dayKinds(groupId: String) = kinds
+    override suspend fun heldReminders(groupId: String, eventId: String) = held
     val edits = mutableListOf<EditCalendarEventRequest>()
     val deleted = mutableListOf<String>()
     val answers = mutableListOf<Pair<String, CalendarRsvpRequest.Response>>()

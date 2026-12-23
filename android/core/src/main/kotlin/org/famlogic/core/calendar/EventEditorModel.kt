@@ -43,6 +43,14 @@ data class EventForm(
     val end: String = "",
     val repeat: RepeatChoice = RepeatChoice.of(""),
     val reminders: List<Int> = emptyList(),
+    /** Kinds of day (id and name) reminders can be limited to; empty when this person may not read them, and then the choices are not offered. */
+    val dayKinds: List<Pair<String, String>> = emptyList(),
+    /** Remind only people on these kinds of day; none ticked means every day. */
+    val onlyKinds: Set<String> = emptySet(),
+    /** Hold reminders back from people on these kinds of day. */
+    val exceptKinds: Set<String> = emptySet(),
+    /** Days this person's own reminders were held for their kind of day. Never names the kind. */
+    val held: List<String> = emptyList(),
     val share: ShareWith = ShareWith.Follow,
     val scope: ChangeScope = ChangeScope.Occurrence,
     val busy: Boolean = false,
@@ -135,6 +143,7 @@ class EventEditorModel(
             )
             scope.launch { open(occurrence) }
         }
+        scope.launch { val k = backend()?.dayKinds(groupId).orEmpty(); _state.update { it.copy(dayKinds = k) } }
     }
 
     private fun LocalDateTime.with(day: LocalDate) = LocalDateTime.of(day, toLocalTime())
@@ -153,9 +162,10 @@ class EventEditorModel(
             _state.update {
                 it.copy(
                     loading = false, event = e, allDay = e.allDay, repeat = RepeatChoice.of(e.rule),
-                    reminders = e.reminders.sorted(), scope = sc, calendarId = e.calendarId, category = e.category.orEmpty(),
+                    reminders = e.reminders.sorted(), onlyKinds = e.onlyKinds.orEmpty().toSet(), exceptKinds = e.exceptKinds.orEmpty().toSet(), scope = sc, calendarId = e.calendarId, category = e.category.orEmpty(),
                 ).withTimes(e)
             }
+            if (e.reminders.isNotEmpty()) { val held = b.heldReminders(groupId, e.id); _state.update { it.copy(held = held) } }
         } catch (p: ShellProblem) {
             if (p.signedOut) onSignedOut()
             _state.update { it.copy(loading = false, loadError = p.message ?: "Could not open that event.") }
@@ -194,6 +204,8 @@ class EventEditorModel(
     fun end(v: String) = _state.update { it.copy(end = v, error = "", warn = "") }
     fun repeat(r: RepeatChoice) = _state.update { it.copy(repeat = r, warn = "") }
     fun share(s: ShareWith) = _state.update { it.copy(share = s) }
+    fun onlyKind(id: String, on: Boolean) = _state.update { it.copy(onlyKinds = if (on) it.onlyKinds + id else it.onlyKinds - id, warn = "") }
+    fun exceptKind(id: String, on: Boolean) = _state.update { it.copy(exceptKinds = if (on) it.exceptKinds + id else it.exceptKinds - id, warn = "") }
     fun remind(minutes: Int, on: Boolean) = _state.update { it.copy(reminders = toggleReminder(it.reminders, minutes, on), warn = "") }
     fun scope(s: ChangeScope) = _state.update { st -> st.copy(scope = s, warn = "").let { n -> st.event?.let { n.withTimes(it) } ?: n } }
 
@@ -256,7 +268,7 @@ class EventEditorModel(
                         CreateCalendarEventRequest(
                             calendarId = s.calendarId, title = s.title.trim(), start = start, zone = viewer.id, changeId = newChangeId(),
                             notes = s.notes, location = s.location, category = s.category.trim().ifEmpty { null }, end = end, rule = s.repeat.rule.ifEmpty { null },
-                            reminders = s.reminders.ifEmpty { null },
+                            reminders = s.reminders.ifEmpty { null }, onlyKinds = s.onlyKinds.toList().ifEmpty { null }, exceptKinds = s.exceptKinds.toList().ifEmpty { null },
                             audience = when (s.share) {
                                 ShareWith.Follow -> null
                                 ShareWith.Me -> CalendarAudience(CalendarAudience.Kind.`private`)
@@ -271,6 +283,8 @@ class EventEditorModel(
                         notes = s.notes, location = s.location, category = s.category.trim(), start = start, end = end,
                         occurrenceKey = if (sc != ChangeScope.Series) key else null,
                         reminders = if (sc != ChangeScope.Occurrence) s.reminders else null,
+                        onlyKinds = if (sc != ChangeScope.Occurrence) s.onlyKinds.toList() else null,
+                        exceptKinds = if (sc != ChangeScope.Occurrence) s.exceptKinds.toList() else null,
                         rule = if (sc != ChangeScope.Occurrence) s.repeat.rule else null,
                         calendarId = if (sc != ChangeScope.Occurrence) s.calendarId else null,
                     )

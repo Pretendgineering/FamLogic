@@ -19,7 +19,7 @@ class GroupFeatureTest {
 
     @Test fun `a group admin sees every part including the vault`() {
         assertEquals(
-            listOf("People", "Meals", "Recipes", "Pantry", "Tools", "Map", "Safety", "DayProfiles", "Profiles", "Contacts", "Maintenance", "Cameras", "ScreenTime", "Vault", "Notifications", "Export", "Appearance"),
+            listOf("People", "Meals", "Recipes", "Pantry", "Tools", "Map", "Safety", "DayProfiles", "Profiles", "Contacts", "Maintenance", "Trips", "Cameras", "ScreenTime", "Vault", "Notifications", "Export", "Appearance"),
             names(true, emptySet()),
         )
     }
