@@ -143,6 +143,8 @@ export type TimelineNow = components['schemas']['TimelineNow'];
 export type TimerResult = components['schemas']['TimerResult'];
 export type TaskTab = 'tasks' | 'checklists' | 'chores' | 'routines';
 export type Calendar = components['schemas']['Calendar'];
+export type CalendarRide = components['schemas']['CalendarRide'];
+export type CalendarRides = components['schemas']['CalendarRides'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
 export type CalendarInvitation = components['schemas']['CalendarInvitation'];
 export type AppPassword = components['schemas']['AppPassword'];
@@ -275,6 +277,9 @@ export class Api {
   calendarSharing = (groupId: string, calendarId: string) => this.call<{ rules: CalendarShareRule[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`);
   setCalendarSharing = (groupId: string, calendarId: string, rules: CalendarShareRule[], changeId: string) =>
     this.call<Calendar>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/calendars/${encodeURIComponent(calendarId)}/sharing`, { rules, changeId });
+  eventRides = (groupId: string, eventId: string) => this.call<CalendarRides>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`);
+  changeRide = (groupId: string, eventId: string, body: { leg: 'dropoff' | 'pickup'; action: 'offer' | 'ask' | 'swap' | 'accept' | 'decline' | 'step_down'; occurrence?: string; member?: string }) =>
+    this.call<CalendarRide>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`, body);
   eventInvites = (groupId: string, eventId: string) => this.call<{ invites: CalendarInvite[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`);
   setEventInvites = (groupId: string, eventId: string, invites: { member: string; required: boolean }[]) =>
     this.call<{ invites: CalendarInvite[] }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/invites`, { invites });

@@ -3540,6 +3540,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/rides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who is driving, and the record of offers and handovers
+         * @description Anyone who can read the event sees its drivers. A driver assignment is a
+         *     responsibility, never a location grant: seeing a driver gives no access
+         *     to where they are. An empty occurrence means every date.
+         */
+        get: operations["listCalendarEventRides"];
+        /**
+         * Offer, ask, swap, answer or step down from a drive
+         * @description `offer` is for the organiser or an invitee, on a ride with no driver and
+         *     no request waiting. `ask` needs the right to edit the event and names
+         *     someone who is the organiser or invited. `swap` is for the person
+         *     driving, naming someone to take it over. Whoever is asked answers with
+         *     `accept` or `decline`; nothing is reassigned until they accept. `step_down`
+         *     is for the person driving. Every change is recorded.
+         */
+        put: operations["changeCalendarEventRide"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/calendar/rides/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** Rides where I have been asked and have not answered */
+        get: operations["listCalendarRidesWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/calendar/invitations": {
         parameters: {
             query?: never;
@@ -9326,6 +9379,48 @@ export interface components {
             guests?: number;
             /** @description The wall-clock start of one date of a repeating event; omit to answer for the whole event. */
             occurrence?: string;
+        };
+        CalendarRide: {
+            eventId: string;
+            /** @description The wall-clock start of one date; empty means every date. */
+            occurrence: string;
+            /** @enum {string} */
+            leg: "dropoff" | "pickup";
+            /** @description Membership id of the person who has said yes; empty while the ride is open. */
+            driver: string;
+            /** @description Membership id of the person asked to take it and not yet answered; empty if none. */
+            asked: string;
+            /** @description Membership id of whoever asked; empty if none. */
+            askedBy: string;
+        };
+        CalendarRideRequest: {
+            /** @enum {string} */
+            leg: "dropoff" | "pickup";
+            /** @enum {string} */
+            action: "offer" | "ask" | "swap" | "accept" | "decline" | "step_down";
+            /** @description One date of a repeating event; omit for every date. */
+            occurrence?: string;
+            /** @description Membership id, for ask and swap. */
+            member?: string;
+        };
+        CalendarRideList: {
+            rides: components["schemas"]["CalendarRide"][];
+        };
+        CalendarRideLogEntry: {
+            /** Format: date-time */
+            at: string;
+            actor: string;
+            occurrence: string;
+            /** @enum {string} */
+            leg: "dropoff" | "pickup";
+            /** @enum {string} */
+            kind: "offer" | "ask" | "accept" | "decline" | "swap" | "step_down";
+            from: string;
+            to: string;
+        };
+        CalendarRides: {
+            rides: components["schemas"]["CalendarRide"][];
+            log: components["schemas"]["CalendarRideLogEntry"][];
         };
         CalendarInvitation: {
             eventId: string;
@@ -22704,6 +22799,159 @@ export interface operations {
                 };
             };
             /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCalendarEventRides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rides and their record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarRides"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, event or ride, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeCalendarEventRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarRideRequest"];
+            };
+        };
+        responses: {
+            /** @description The ride after the change (empty driver and asked when it is open again). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarRide"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, event or ride, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCalendarRidesWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarRideList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, event or ride, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
