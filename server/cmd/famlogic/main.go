@@ -223,7 +223,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
 	}
 	feedSvc := &feed.Service{Records: recordsSvc}
-	boardSvc := &board.Service{Records: recordsSvc}
+	boardSvc := &board.Service{Records: recordsSvc, DB: db, Allow: recordsSvc.Allow} // Notify is set below, once the outbox exists
 	albumSvc := &albums.Service{Records: recordsSvc, Files: blobSvc}
 	pollSvc := &polls.Service{Records: recordsSvc, DB: db}
 	calendarSvc.Polls = pollSvc
@@ -308,6 +308,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
+	boardSvc.Notify = outbox
+	boardSvc.Register(jobEngine) // acknowledgement reminders; before the loop starts
+	if err := boardSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "board reminders: %s", err)
+	}
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
 	profileSvc.Register(jobEngine) // size reminders; before the loop starts
 	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {

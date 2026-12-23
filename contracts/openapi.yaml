@@ -26530,6 +26530,10 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this notice.
+        ackDeadline:
+          type: string
+          format: date-time
+          description: When the author wants acknowledgements by. People who have not yet are reminded in the last day and once it has passed, and the author is told once with a count.
         required:
           type: boolean
           description: The author asked people to acknowledge it. Seeing it never counts as acknowledging.
@@ -26571,6 +26575,10 @@ components:
         expires:
           type: string
           format: date-time
+        ackDeadline:
+          type: string
+          format: date-time
+          description: Needs required reading and a time in the future.
         required:
           type: boolean
           description: Ask people to acknowledge the notice.

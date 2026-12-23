@@ -10978,6 +10978,11 @@ export interface components {
             posted: string;
             /** @description Whether I may remove this notice. */
             canRemove: boolean;
+            /**
+             * Format: date-time
+             * @description When the author wants acknowledgements by. People who have not yet are reminded in the last day and once it has passed, and the author is told once with a count.
+             */
+            ackDeadline?: string;
             /** @description The author asked people to acknowledge it. Seeing it never counts as acknowledging. */
             required: boolean;
             /** @description Whether I have acknowledged it. */
@@ -10998,6 +11003,11 @@ export interface components {
             pinned?: boolean;
             /** Format: date-time */
             expires?: string;
+            /**
+             * Format: date-time
+             * @description Needs required reading and a time in the future.
+             */
+            ackDeadline?: string;
             /** @description Ask people to acknowledge the notice. */
             required?: boolean;
             changeId: string;

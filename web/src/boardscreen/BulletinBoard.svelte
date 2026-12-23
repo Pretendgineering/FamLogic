@@ -31,6 +31,7 @@
   let priority = $state<'urgent' | 'normal' | 'low'>('normal');
   let pinned = $state(false);
   let expires = $state('');
+  let ackBy = $state('');
 
   const board = $derived(boards.find((b) => b.id === current) ?? null);
   const nameOf = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
@@ -105,9 +106,10 @@
         pinned: pinned || undefined,
         required: required || undefined,
         expires: expires ? new Date(expires).toISOString() : undefined,
+        ackDeadline: required && ackBy ? new Date(ackBy).toISOString() : undefined,
         changeId: newChangeId(),
       });
-      title = text = expires = '';
+      title = text = expires = ackBy = '';
       priority = 'normal';
       pinned = false;
       required = false;
@@ -184,6 +186,11 @@
           <label class="check"><input type="checkbox" bind:checked={pinned} /> Pin to the top</label>
           <label class="check"><input type="checkbox" bind:checked={required} /> Ask people to acknowledge it</label>
         </div>
+        {#if required}
+          <label for="notice-ackby">Acknowledge by (optional)</label>
+          <input id="notice-ackby" type="datetime-local" bind:value={ackBy} />
+          <p class="quiet">People who have not acknowledged are reminded in the last day and once it has passed. You are told once, with a count.</p>
+        {/if}
         <label for="notice-expires">Take it down on (optional)</label>
         <input id="notice-expires" type="date" bind:value={expires} />
         <Button type="submit" disabled={busy || !text.trim()}>Post notice</Button>
@@ -203,6 +210,7 @@
               <p class="body">{n.text}</p>
               <div class="meta quiet">{nameOf(n.author)}{#if untilText(n.expires)} · {untilText(n.expires)}{/if}</div>
               {#if n.required}
+                {#if n.ackDeadline}<p class="quiet">Acknowledge by {new Date(n.ackDeadline).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</p>{/if}
                 {#if n.acknowledged}
                   <p class="quiet">You have acknowledged this</p>
                 {:else if canInteract}
