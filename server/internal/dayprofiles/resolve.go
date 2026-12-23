@@ -12,7 +12,10 @@ type Rule struct {
 	ID, Subject, ProfileID string
 	Weekdays               int
 	From, To               string
-	CreatedAt              string
+	// EveryWeeks repeats the rule every that many weeks, counted from the week (Monday to Sunday) of From, so
+	// 2 is every other week. 0 or 1 is every week. It needs From.
+	EveryWeeks int
+	CreatedAt  string
 }
 
 // Override is a temporary assignment for a span of dates. It sits above every rule and leaves them as they are.
@@ -118,6 +121,9 @@ func Resolve(subject, date string, rules []Rule, overrides []Override) Resolutio
 			if r.Weekdays != 0 && r.Weekdays&bit == 0 {
 				continue
 			}
+			if !inWeek(r, t) {
+				continue
+			}
 			dated := 1
 			if r.From != "" || r.To != "" {
 				dated = 0
@@ -162,3 +168,23 @@ func WeekdaysList(mask int) []int {
 func validDay(s string) bool { _, err := time.Parse(day, s); return err == nil }
 
 func cleanName(s string) string { return strings.Join(strings.Fields(s), " ") }
+
+// MaxEveryWeeks bounds how far apart a repeating rule's weeks may be.
+const MaxEveryWeeks = 8
+
+func mondayOf(t time.Time) time.Time {
+	return t.AddDate(0, 0, -((int(t.Weekday()) + 6) % 7))
+}
+
+// inWeek says whether a rule that repeats every few weeks is on in the week of t.
+func inWeek(r Rule, t time.Time) bool {
+	if r.EveryWeeks <= 1 || r.From == "" {
+		return true
+	}
+	from, err := time.Parse(day, r.From)
+	if err != nil {
+		return true
+	}
+	weeks := int(mondayOf(t).Sub(mondayOf(from)).Hours()/24) / 7
+	return weeks >= 0 && weeks%r.EveryWeeks == 0
+}

@@ -177,6 +177,7 @@ type RuleInput struct {
 	Subject, ProfileID string
 	Weekdays           []int
 	From, To           string
+	EveryWeeks         int
 }
 
 // OverrideInput is a new temporary override.
@@ -208,7 +209,14 @@ func (s *Service) toRule(in RuleInput) (Rule, error) {
 	if !ok || (in.From != "" && !validDay(in.From)) || (in.To != "" && !validDay(in.To)) || (in.From != "" && in.To != "" && in.To < in.From) {
 		return Rule{}, fmt.Errorf("%w: weekdays are 0 for Monday to 6 for Sunday, and dates look like 2026-12-25", ErrBad)
 	}
-	return Rule{Subject: in.Subject, ProfileID: in.ProfileID, Weekdays: mask, From: in.From, To: in.To}, nil
+	if in.EveryWeeks < 0 || in.EveryWeeks > MaxEveryWeeks || (in.EveryWeeks > 1 && in.From == "") {
+		return Rule{}, fmt.Errorf("%w: repeating every few weeks needs a first day, and up to %d weeks", ErrBad, MaxEveryWeeks)
+	}
+	weeks := in.EveryWeeks
+	if weeks == 0 {
+		weeks = 1
+	}
+	return Rule{Subject: in.Subject, ProfileID: in.ProfileID, Weekdays: mask, From: in.From, To: in.To, EveryWeeks: weeks}, nil
 }
 
 func (s *Service) toOverride(in OverrideInput) (Override, error) {
@@ -232,8 +240,8 @@ func (s *Service) AddRule(ctx context.Context, a records.Actor, in RuleInput) (R
 		return Rule{}, ErrNotFound
 	}
 	r.ID, r.CreatedAt = ids.New("dr", s.now()), s.now().UTC().Format(time.RFC3339Nano)
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO day_profile_rules (id, group_id, subject_id, profile_id, weekdays, from_day, to_day, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		r.ID, a.GroupID, r.Subject, r.ProfileID, r.Weekdays, r.From, r.To, me, r.CreatedAt)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO day_profile_rules (id, group_id, subject_id, profile_id, weekdays, from_day, to_day, every_weeks, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.ID, a.GroupID, r.Subject, r.ProfileID, r.Weekdays, r.From, r.To, r.EveryWeeks, me, r.CreatedAt)
 	return r, err
 }
 
@@ -278,7 +286,7 @@ func (s *Service) Remove(ctx context.Context, a records.Actor, id string) error 
 
 // load reads the rules and overrides that can apply to a subject (theirs and the group's), for profiles still in use.
 func (s *Service) load(ctx context.Context, group, subject string) ([]Rule, []Override, error) {
-	rr, err := s.DB.QueryContext(ctx, `SELECT r.id, r.subject_id, r.profile_id, r.weekdays, r.from_day, r.to_day, r.created_at FROM day_profile_rules r
+	rr, err := s.DB.QueryContext(ctx, `SELECT r.id, r.subject_id, r.profile_id, r.weekdays, r.from_day, r.to_day, r.every_weeks, r.created_at FROM day_profile_rules r
 		JOIN day_profiles p ON p.id = r.profile_id AND p.retired_at IS NULL WHERE r.group_id = ? AND r.subject_id IN ('', ?)`, group, subject)
 	if err != nil {
 		return nil, nil, err
@@ -287,7 +295,7 @@ func (s *Service) load(ctx context.Context, group, subject string) ([]Rule, []Ov
 	var rules []Rule
 	for rr.Next() {
 		var r Rule
-		if err := rr.Scan(&r.ID, &r.Subject, &r.ProfileID, &r.Weekdays, &r.From, &r.To, &r.CreatedAt); err != nil {
+		if err := rr.Scan(&r.ID, &r.Subject, &r.ProfileID, &r.Weekdays, &r.From, &r.To, &r.EveryWeeks, &r.CreatedAt); err != nil {
 			return nil, nil, err
 		}
 		rules = append(rules, r)

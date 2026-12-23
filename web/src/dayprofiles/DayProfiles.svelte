@@ -26,6 +26,7 @@
   let who = $state('');
   let kindId = $state('');
   let weekdays = $state<boolean[]>([false, false, false, false, false, false, false]);
+  let everyWeeks = $state('1');
   let from = $state('');
   let to = $state('');
   let aboveRules = $state(false);
@@ -76,7 +77,7 @@
 
   // Changing who or what is chosen makes an earlier look out of date.
   $effect(() => {
-    void [who, kindId, weekdays.join(), from, to, aboveRules];
+    void [who, kindId, weekdays.join(), from, to, aboveRules, everyWeeks];
     preview = null;
   });
   let lastWho = '';
@@ -88,7 +89,7 @@
   });
 
   const picked = () => weekdays.flatMap((on, i) => (on ? [i] : []));
-  const ruleBody = () => ({ profileId: kindId, group: forGroup || undefined, subject: forGroup ? undefined : who, weekdays: picked(), ...(from ? { from } : {}), ...(to ? { to } : {}) });
+  const ruleBody = () => ({ profileId: kindId, group: forGroup || undefined, subject: forGroup ? undefined : who, weekdays: picked(), ...(from ? { from } : {}), ...(to ? { to } : {}), ...(from && Number(everyWeeks) > 1 ? { everyWeeks: Number(everyWeeks) } : {}) });
   const overrideBody = () => ({ profileId: kindId, group: forGroup || undefined, subject: forGroup ? undefined : who, from, to: to || from });
   const ready = $derived(!!kindId && (aboveRules ? !!from : true));
 
@@ -122,9 +123,10 @@
     if (kindId === id) kindId = kinds.profiles[0]?.id ?? '';
     await reloadPerson();
   });
-  const when = (a: { weekdays?: number[]; from?: string; to?: string }) => {
+  const when = (a: { weekdays?: number[]; from?: string; to?: string; everyWeeks?: number }) => {
     const wd = a.weekdays && a.weekdays.length ? a.weekdays.map((d) => dayNames[d]).join(', ') : 'Every day';
-    return `${wd}${a.from ? ` from ${a.from}` : ''}${a.to ? ` to ${a.to}` : ''}`;
+    const rep = a.everyWeeks && a.everyWeeks > 1 ? (a.everyWeeks === 2 ? ', every other week' : `, every ${a.everyWeeks} weeks`) : '';
+    return `${wd}${rep}${a.from ? ` from ${a.from}` : ''}${a.to ? ` to ${a.to}` : ''}`;
   };
   const label = (r?: { profileId?: string }) => (r?.profileId ? nameOf(r.profileId) : 'Nothing set');
 </script>
@@ -211,6 +213,16 @@
         <Field label={aboveRules ? 'First day' : 'From (optional)'} type="date" bind:value={from} />
         <Field label={aboveRules ? 'Last day (optional)' : 'To (optional)'} type="date" bind:value={to} />
       </div>
+      {#if !aboveRules && from}
+        <label class="f">Repeats
+          <select bind:value={everyWeeks}>
+            <option value="1">Every week</option>
+            <option value="2">Every other week, counting the week of the first day</option>
+            <option value="3">Every 3 weeks</option>
+            <option value="4">Every 4 weeks</option>
+          </select>
+        </label>
+      {/if}
       {#if preview}
         <h3>What would change in the next 14 days</h3>
         {#if preview.changes.length === 0}

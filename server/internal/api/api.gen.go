@@ -6055,9 +6055,11 @@ type DayResolutionSource string
 
 // DayRule defines model for DayRule.
 type DayRule struct {
-	From      *string `json:"from,omitempty"`
-	Id        string  `json:"id"`
-	ProfileId string  `json:"profileId"`
+	// EveryWeeks Repeats every that many weeks, counted from the week of the first day. 1 is every week.
+	EveryWeeks *int    `json:"everyWeeks,omitempty"`
+	From       *string `json:"from,omitempty"`
+	Id         string  `json:"id"`
+	ProfileId  string  `json:"profileId"`
 
 	// Subject A membership id; left out for the whole group.
 	Subject *string `json:"subject,omitempty"`
@@ -6069,9 +6071,11 @@ type DayRule struct {
 
 // DayRuleRequest defines model for DayRuleRequest.
 type DayRuleRequest struct {
-	From      *string `json:"from,omitempty"`
-	Group     *bool   `json:"group,omitempty"`
-	ProfileId string  `json:"profileId"`
+	// EveryWeeks Every that many weeks from the week of the first day, which it then needs. Left out is every week.
+	EveryWeeks *int    `json:"everyWeeks,omitempty"`
+	From       *string `json:"from,omitempty"`
+	Group      *bool   `json:"group,omitempty"`
+	ProfileId  string  `json:"profileId"`
 
 	// Subject A membership id. Left out with group true means the whole group; left out otherwise means me.
 	Subject  *string `json:"subject,omitempty"`
@@ -6490,6 +6494,56 @@ type ElevationStatus struct {
 	Elevated  bool       `json:"elevated"`
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 	GroupId   *string    `json:"groupId,omitempty"`
+}
+
+// EmergencyCard defines model for EmergencyCard.
+type EmergencyCard struct {
+	Allergies    []string `json:"allergies"`
+	Conditions   []string `json:"conditions"`
+	Exists       bool     `json:"exists"`
+	LockScreen   bool     `json:"lockScreen"`
+	Medications  []string `json:"medications"`
+	MembershipId string   `json:"membershipId"`
+	Mine         bool     `json:"mine"`
+	Name         string   `json:"name"`
+	Notes        string   `json:"notes"`
+	UpdatedAt    string   `json:"updatedAt"`
+
+	// Viewers Only on my own card.
+	Viewers *[]SafetyPerson `json:"viewers,omitempty"`
+
+	// Views Only on my own card: each read by someone else, newest first.
+	Views *[]EmergencyCardView `json:"views,omitempty"`
+}
+
+// EmergencyCardInput defines model for EmergencyCardInput.
+type EmergencyCardInput struct {
+	Allergies *[]string `json:"allergies,omitempty"`
+
+	// Conditions Up to 20 short items.
+	Conditions *[]string `json:"conditions,omitempty"`
+
+	// LockScreen Whether a phone may show the card on its lock screen, where supported.
+	LockScreen  *bool     `json:"lockScreen,omitempty"`
+	Medications *[]string `json:"medications,omitempty"`
+
+	// Notes Up to 500 characters.
+	Notes *string `json:"notes,omitempty"`
+
+	// Viewers Membership ids allowed to read the card.
+	Viewers *[]string `json:"viewers,omitempty"`
+}
+
+// EmergencyCardView defines model for EmergencyCardView.
+type EmergencyCardView struct {
+	At       string `json:"at"`
+	Viewer   string `json:"viewer"`
+	ViewerId string `json:"viewerId"`
+}
+
+// EmergencyPeopleList defines model for EmergencyPeopleList.
+type EmergencyPeopleList struct {
+	People []SafetyPerson `json:"people"`
 }
 
 // EndMeetingRequest defines model for EndMeetingRequest.
@@ -9202,6 +9256,12 @@ type SafetyNudgeRequest struct {
 // SafetyNudgeRequestKind defines model for SafetyNudgeRequest.Kind.
 type SafetyNudgeRequestKind string
 
+// SafetyPerson defines model for SafetyPerson.
+type SafetyPerson struct {
+	MembershipId string `json:"membershipId"`
+	Name         string `json:"name"`
+}
+
 // SafetyPlan defines model for SafetyPlan.
 type SafetyPlan struct {
 	Days        []int  `json:"days"`
@@ -11383,6 +11443,9 @@ type CreateSafetyCheckInJSONRequestBody = SafetyCheckInRequest
 
 // SetSafetyContactsJSONRequestBody defines body for SetSafetyContacts for application/json ContentType.
 type SetSafetyContactsJSONRequestBody = SafetyContactsRequest
+
+// SaveMyEmergencyCardJSONRequestBody defines body for SaveMyEmergencyCard for application/json ContentType.
+type SaveMyEmergencyCardJSONRequestBody = EmergencyCardInput
 
 // SendSafetyNudgeJSONRequestBody defines body for SendSafetyNudge for application/json ContentType.
 type SendSafetyNudgeJSONRequestBody = SafetyNudgeRequest
