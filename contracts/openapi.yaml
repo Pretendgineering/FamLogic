@@ -17102,6 +17102,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display/announcements:
+    get:
+      operationId: getDisplayAnnouncements
+      summary: Announcements on a screen
+      description: >-
+        Called with the screen's own token. Answers only if the screen may show the Bulletin Board.
+        Lists notices on boards shared with the whole group that are urgent or marked required reading,
+        not expired, urgent first. Showing one never counts as acknowledging it. Authors and
+        acknowledgements are left out.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardNoticeList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/displays/{displayId}/pairing:
     parameters:
       - name: groupId

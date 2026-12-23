@@ -6596,6 +6596,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/display/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Announcements on a screen
+         * @description Called with the screen's own token. Answers only if the screen may show the Bulletin Board. Lists notices on boards shared with the whole group that are urgent or marked required reading, not expired, urgent first. Showing one never counts as acknowledging it. Authors and acknowledgements are left out.
+         */
+        get: operations["getDisplayAnnouncements"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/displays/{displayId}/pairing": {
         parameters: {
             query?: never;
@@ -32062,6 +32082,44 @@ export interface operations {
                 };
             };
             /** @description This screen has no day bar. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardNoticeList"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not show that. */
             404: {
                 headers: {
                     [name: string]: unknown;
