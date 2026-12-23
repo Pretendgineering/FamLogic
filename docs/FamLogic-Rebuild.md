@@ -2549,6 +2549,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S32 task 8 (23 December 2026).** Trip archive on the web: a trip's maker (and anyone who may edit it) can archive it from the trip, which keeps the trip with its stops, bookings, packing lists and votes but takes it off the list into an "Archived trips" fold, out of the Countdown tile and out of reminders; "Bring this trip back" undoes it. Archiving does not change who can see the trip and does not remove its calendar entry. Not built: reusable trip templates, a tile bound to one chosen trip.
 
+**Built in S32 task 9 (23 December 2026).** Reusable trips (**Proposed**, an engineering choice: a trip is its own template, with no separate template record): "Plan a trip like this" on any trip the person can read, archived or not, makes a new trip with the same place, notes and itinerary, each stop's day moved by the distance between the old and new first day (a stop that would fall outside the new dates, or any stop when no dates are given, comes across unscheduled with its times cleared). It never brings bookings or confirmation numbers, the travelers or guests, votes, packing lists or the calendar entry, and the new trip is readable only by its maker and the travelers named for it. Repeating the same request makes no second trip or stop. Not built: a tile bound to one chosen trip, Android.
+
 #### Acceptance · `QA-TRAVEL` · not run
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.

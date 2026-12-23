@@ -30,6 +30,7 @@ type TripService interface {
 	EditBooking(ctx context.Context, a records.Actor, id string, base int, in trips.BookingEdit, changeID string) (trips.Booking, error)
 	RemoveBooking(ctx context.Context, a records.Actor, id string) error
 	SetBookingReaders(ctx context.Context, a records.Actor, tripID string, readers []string) (trips.Trip, error)
+	Copy(ctx context.Context, a records.Actor, fromID string, in trips.CopyInput) (trips.Trip, error)
 	StartPacking(ctx context.Context, a records.Actor, tripID, templateID string, forMembers []string, changeID string) (trips.Packing, error)
 	Packing(ctx context.Context, a records.Actor, tripID string) ([]trips.Packing, error)
 	AddToCalendar(ctx context.Context, a records.Actor, tripID, calendarID, zone string) (trips.CalendarLink, error)
@@ -130,6 +131,25 @@ func tripRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TripService) {
 			c.Guests = *in.Guests
 		}
 		t, err := ts.Create(r.Context(), a, c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiTrip(t))
+	})
+	route("POST "+base+"/{tripId}/copy", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CopyTripRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := trips.CopyInput{Name: in.Name, Start: deref(in.Start), End: deref(in.End), ChangeID: in.ChangeId}
+		if in.Travelers != nil {
+			c.Travelers = *in.Travelers
+		}
+		if in.Guests != nil {
+			c.Guests = *in.Guests
+		}
+		t, err := ts.Copy(r.Context(), a, r.PathValue("tripId"), c)
 		if err != nil {
 			fail(w, err)
 			return

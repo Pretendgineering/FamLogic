@@ -781,6 +781,8 @@ export class Api {
   private tripPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/trips`;
   trips = (groupId: string) => this.call<{ trips: Trip[] }>('GET', this.tripPath(groupId));
   createTrip = (groupId: string, body: { name: string; destination?: string; start?: string; end?: string; notes?: string; travelers?: string[]; guests?: string[]; changeId: string }) => this.call<Trip>('POST', this.tripPath(groupId), body);
+  copyTrip = (groupId: string, id: string, body: { name: string; start?: string; end?: string; travelers?: string[]; guests?: string[]; changeId: string }) =>
+    this.call<Trip>('POST', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/copy`, body);
   editTrip = (groupId: string, id: string, body: { baseRevision: number; changeId: string; name?: string; destination?: string; start?: string; end?: string; notes?: string; travelers?: string[]; guests?: string[]; archived?: boolean }) =>
     this.call<Trip>('PATCH', `${this.tripPath(groupId)}/${encodeURIComponent(id)}`, body);
   removeTrip = (groupId: string, id: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}`);
