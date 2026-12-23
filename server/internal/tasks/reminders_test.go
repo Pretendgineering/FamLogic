@@ -50,3 +50,23 @@ func TestATaskReminderGoesOnceAndIsHeldForADayThatDoesNotFit(t *testing.T) {
 		t.Fatal("six reminders should be refused")
 	}
 }
+
+func TestTheDueDayFollowsThePersonsHomeZone(t *testing.T) {
+	f, ctx := newFx(t)
+	log := &noticeLog{}
+	f.t.Notify = log
+	var asked string
+	f.t.Kind = func(_ context.Context, _, _, day string) (string, string, error) {
+		asked = day
+		return "kind_school", "", nil
+	}
+	f.t.Zone = func(context.Context, string, string) string { return "America/Los_Angeles" }
+	// 02:00 UTC on the 29th is still the evening of the 28th in Los Angeles.
+	if _, err := f.t.Create(ctx, f.robin, CreateInput{Title: "Evening job", Due: "2026-12-29T02:00:00Z", Reminders: []int{60}, ExceptKinds: []string{"kind_school"}, ChangeID: "z1"}); err != nil {
+		t.Fatal(err)
+	}
+	at, _ := time.Parse(time.RFC3339, "2026-12-29T01:30:00Z")
+	if _, err := f.t.SweepReminders(ctx, at); err != nil || asked != "2026-12-28" || len(log.got) != 0 {
+		t.Fatalf("day asked %q, sent %d, %v", asked, len(log.got), err)
+	}
+}

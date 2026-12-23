@@ -105,6 +105,8 @@ type Service struct {
 	// Notify sends reminders; nil turns them off. Kind says a person's kind of day on a date; nil means reminders never wait for it.
 	Notify Notifier
 	Kind   func(ctx context.Context, group, subject, date string) (kind, setBy string, err error)
+	// Zone is a person's home time zone (an IANA name); nil or empty means UTC. It decides which day a due time falls on for that person.
+	Zone func(ctx context.Context, group, member string) string
 }
 
 func (s *Service) now() time.Time {

@@ -175,6 +175,8 @@ type Service struct {
 	// Kind says which kind of day (a day profile id) a date is for a person, or "" when none applies. Nil
 	// means none ever does, so a chore limited to some kinds of day is never made.
 	Kind func(ctx context.Context, group, subject, date string) (string, string, error)
+	// Zone is a person's home time zone, used to work out their today; nil means UTC.
+	Zone func(ctx context.Context, group, member string) string
 }
 
 // Actor is who is acting, in one group.
