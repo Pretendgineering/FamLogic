@@ -84,3 +84,39 @@ func TestContainsForCirclesAndPolygons(t *testing.T) {
 		t.Fatal("the middle is in; outside either way is out")
 	}
 }
+
+// A place can carry the time zone it is in and be marked as someone's home. A client that
+// does not know these fields never clears them by saving; an unknown zone and a shared home
+// are refused.
+func TestPlaceTimeZoneAndHome(t *testing.T) {
+	f, ctx := newFx(t)
+	zone, yes := "Europe/London", true
+	h, err := f.c.Create(ctx, f.casey, Input{Name: "Home", Shape: Circle, Centre: home, TimeZone: &zone, Home: &yes})
+	if err != nil || h.TimeZone != "Europe/London" || !h.Home {
+		t.Fatalf("make a home: %+v %v", h, err)
+	}
+	// Saving without the fields (an older client) keeps both.
+	h, err = f.c.Update(ctx, f.casey, h.ID, Input{Name: "Home again", Shape: Circle, Centre: home})
+	if err != nil || h.TimeZone != "Europe/London" || !h.Home || h.Name != "Home again" {
+		t.Fatalf("an older client cleared them: %+v %v", h, err)
+	}
+	// An empty zone clears it; the home mark can be lifted.
+	empty, no := "", false
+	h, err = f.c.Update(ctx, f.casey, h.ID, Input{Name: "Home again", Shape: Circle, Centre: home, TimeZone: &empty, Home: &no})
+	if err != nil || h.TimeZone != "" || h.Home {
+		t.Fatalf("clearing: %+v %v", h, err)
+	}
+	bad := "Mars/Base"
+	if _, err := f.c.Create(ctx, f.casey, Input{Name: "X", Shape: Circle, Centre: home, TimeZone: &bad}); !errors.Is(err, ErrBad) {
+		t.Fatalf("an unknown zone: %v", err)
+	}
+	if _, err := f.c.Create(ctx, f.robin, Input{Name: "School", Shape: Circle, Centre: home, Shared: true, Home: &yes}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a shared home: %v", err)
+	}
+	// Two homes are allowed (shared custody).
+	a, _ := f.c.Create(ctx, f.casey, Input{Name: "Mum's", Shape: Circle, Centre: home, Home: &yes})
+	b, _ := f.c.Create(ctx, f.casey, Input{Name: "Dad's", Shape: Circle, Centre: home, Home: &yes})
+	if !a.Home || !b.Home {
+		t.Fatalf("two homes: %+v %+v", a, b)
+	}
+}

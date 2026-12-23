@@ -51,7 +51,12 @@ type Schedule struct {
 	TravelZone string         `json:"travelZone,omitempty"`
 	Days       map[int]Day    `json:"days"`
 	Exceptions map[string]Day `json:"exceptions,omitempty"`
-	CanEdit    bool           `json:"canEdit"`
+	// KindDays are times for a kind of day, by profile id. Only people who can edit see them.
+	KindDays map[string]Day `json:"kindDays,omitempty"`
+	// Resolved are the times that apply on the next days because of a kind of day, by local date. It names no
+	// kind, so any device that can read the clock can run it offline without learning what someone's day is.
+	Resolved map[string]Day `json:"resolved,omitempty"`
+	CanEdit  bool           `json:"canEdit"`
 }
 
 // Input saves a schedule.
@@ -64,6 +69,8 @@ type Input struct {
 	HomeZone   string
 	TravelZone string
 	Days       map[int]Day
+	// KindDays replaces the times for kinds of day; nil leaves them as they are, empty clears them.
+	KindDays map[string]Day
 }
 
 // State is what the clock says at an instant.
@@ -105,7 +112,11 @@ func Compute(s Schedule, at time.Time) (State, error) {
 	local := at.In(loc)
 	day := (int(local.Weekday()) + 6) % 7
 	d, ok := s.Days[day]
-	if x, has := s.Exceptions[local.Format("2006-01-02")]; has {
+	date := local.Format("2006-01-02")
+	if x, has := s.Resolved[date]; has {
+		d, ok = x, true
+	}
+	if x, has := s.Exceptions[date]; has {
 		d, ok = x, true
 	}
 	if !ok {
@@ -135,7 +146,13 @@ type Service struct {
 	Allow   records.Authorize
 	Enabled func(ctx context.Context, groupID, toolID string) (bool, error)
 	Clock   func() time.Time
+	// Kinds says which kind of day each of the next days is for a person (profile ids by date). Nil means no
+	// day profiles: nothing is looked up and the clock runs from its weekday times.
+	Kinds func(ctx context.Context, groupID, subject, from string, days int) (map[string]string, error)
 }
+
+// lookahead is how many days of kinds are resolved into a schedule.
+const lookahead = 14
 
 func (s *Service) now() time.Time {
 	if s.Clock != nil {
@@ -198,6 +215,15 @@ func (s *Service) Save(ctx context.Context, a records.Actor, in Input) (Schedule
 			return Schedule{}, err
 		}
 	}
+	for pid, d := range in.KindDays {
+		if err := check(d); err != nil {
+			return Schedule{}, err
+		}
+		var k int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM day_profiles WHERE id = ? AND group_id = ? AND retired_at IS NULL`, pid, a.GroupID).Scan(&k); err != nil || k != 1 {
+			return Schedule{}, fmt.Errorf("%w: that kind of day does not exist", ErrBad)
+		}
+	}
 	var n int
 	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, in.SubjectID, a.GroupID).Scan(&n); err != nil || n != 1 {
 		return Schedule{}, ErrNotFound
@@ -231,6 +257,16 @@ func (s *Service) Save(ctx context.Context, a records.Actor, in Input) (Schedule
 	for wd, d := range in.Days {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO wake_days (schedule_id, weekday, nearly, wake, bedtime) VALUES (?, ?, ?, ?, ?)`, in.ID, wd, d.Nearly, d.Wake, d.Bedtime); err != nil {
 			return Schedule{}, err
+		}
+	}
+	if in.KindDays != nil {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM wake_kind_days WHERE schedule_id = ?`, in.ID); err != nil {
+			return Schedule{}, err
+		}
+		for pid, d := range in.KindDays {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO wake_kind_days (schedule_id, profile_id, nearly, wake, bedtime) VALUES (?, ?, ?, ?, ?)`, in.ID, pid, d.Nearly, d.Wake, d.Bedtime); err != nil {
+				return Schedule{}, err
+			}
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -278,7 +314,57 @@ func (s *Service) load(ctx context.Context, groupID, id string) (Schedule, error
 		}
 		sc.Exceptions[day] = d
 	}
-	return sc, rows.Err()
+	if err := rows.Err(); err != nil {
+		return Schedule{}, err
+	}
+	return sc, s.applyKinds(ctx, groupID, &sc)
+}
+
+// applyKinds reads the times for kinds of day and works out which of the next days they apply to. With none
+// set (every group that has not used day profiles) it does no more than one small read.
+func (s *Service) applyKinds(ctx context.Context, groupID string, sc *Schedule) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT k.profile_id, k.nearly, k.wake, k.bedtime FROM wake_kind_days k
+		JOIN day_profiles p ON p.id = k.profile_id AND p.retired_at IS NULL WHERE k.schedule_id = ?`, sc.ID)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var pid string
+		var d Day
+		if err := rows.Scan(&pid, &d.Nearly, &d.Wake, &d.Bedtime); err != nil {
+			return err
+		}
+		if sc.KindDays == nil {
+			sc.KindDays = map[string]Day{}
+		}
+		sc.KindDays[pid] = d
+	}
+	if err := rows.Err(); err != nil || len(sc.KindDays) == 0 || s.Kinds == nil {
+		return err
+	}
+	zone := sc.HomeZone
+	if sc.TravelZone != "" {
+		zone = sc.TravelZone
+	}
+	loc, err := time.LoadLocation(zone)
+	if err != nil {
+		return nil
+	}
+	from := s.now().In(loc).Format("2006-01-02")
+	kinds, err := s.Kinds(ctx, groupID, sc.SubjectID, from, lookahead)
+	if err != nil {
+		return err
+	}
+	for date, pid := range kinds {
+		if d, ok := sc.KindDays[pid]; ok {
+			if sc.Resolved == nil {
+				sc.Resolved = map[string]Day{}
+			}
+			sc.Resolved[date] = d
+		}
+	}
+	return nil
 }
 
 // Get returns one schedule. A child sees only their own; editors see all.
@@ -297,6 +383,9 @@ func (s *Service) Get(ctx context.Context, a records.Actor, id string) (Schedule
 	sc.CanEdit = s.may(ctx, a, "create_shared")
 	if sc.SubjectID != me && !sc.CanEdit {
 		return Schedule{}, ErrNotFound
+	}
+	if !sc.CanEdit {
+		sc.KindDays = nil
 	}
 	return sc, nil
 }
@@ -422,7 +511,7 @@ func (s *Service) ScreenSchedules(ctx context.Context, groupID string) ([]Schedu
 		if err != nil {
 			return nil, err
 		}
-		sc.SubjectID, sc.Exceptions, sc.CanEdit = "", map[string]Day{}, false
+		sc.SubjectID, sc.Exceptions, sc.KindDays, sc.CanEdit = "", map[string]Day{}, nil, false
 		out = append(out, sc)
 	}
 	return out, nil

@@ -15782,6 +15782,113 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timelines/{timelineId}/kind-assignments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: timelineId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTimelineKindAssignments
+      summary: Who follows a timeline on which kinds of day
+      description: Needs the assign grant.
+      tags: [timelines]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimelineKindAssignments'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timelines are switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/timelines/{timelineId}/kind-assignments/{subject}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: timelineId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: subject
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: assignTimelineKinds
+      summary: Set the kinds of day someone follows a timeline on
+      description: Kinds are ids of kinds of day. An empty list stops it. A person follows one timeline per kind, ahead of their weekday timeline. Oneself needs create_personal, anyone else assign.
+      tags: [timelines]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetTimelineKindAssignmentRequest'
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Timelines are switched off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/recipes:
     parameters:
       - name: groupId
@@ -27213,6 +27320,14 @@ components:
         exceptions:
           type: object
           additionalProperties: {$ref: '#/components/schemas/WakeDay'}
+        kindDays:
+          type: object
+          description: Times for a kind of day, keyed by the kind's id. Only people who can edit see them.
+          additionalProperties: {$ref: '#/components/schemas/WakeDay'}
+        resolved:
+          type: object
+          description: Times that apply on the next 14 days because of a kind of day, keyed by local date, like exceptions. It names no kind.
+          additionalProperties: {$ref: '#/components/schemas/WakeDay'}
         canEdit: {type: boolean}
     WakeScheduleList:
       type: object
@@ -27231,6 +27346,10 @@ components:
         travelZone: {type: string, description: Empty turns travel mode off}
         days:
           type: object
+          additionalProperties: {$ref: '#/components/schemas/WakeDay'}
+        kindDays:
+          type: object
+          description: Times for a kind of day, keyed by the kind's id. Left out keeps what is set; an empty object clears it.
           additionalProperties: {$ref: '#/components/schemas/WakeDay'}
     WakeState:
       type: object
@@ -27289,6 +27408,18 @@ components:
       required: [weekdays]
       properties:
         weekdays: {type: array, items: {type: integer}}
+    SetTimelineKindAssignmentRequest:
+      type: object
+      required: [kinds]
+      properties:
+        kinds: {type: array, items: {type: string}}
+    TimelineKindAssignments:
+      type: object
+      required: [assignments]
+      properties:
+        assignments:
+          type: object
+          additionalProperties: {type: array, items: {type: string}}
     TimelineAssignments:
       type: object
       required: [assignments]
@@ -28107,6 +28238,8 @@ components:
         radiusM: {type: integer, description: "Metres for a circle; 0 for a polygon."}
         corners: {type: array, items: {$ref: '#/components/schemas/PlacePoint'}}
         address: {type: string}
+        timeZone: {type: string, description: "The IANA time zone the place is in, such as Europe/London. Empty when unknown."}
+        home: {type: boolean, description: "True when the person marked one of their own places as their home."}
         canEdit: {type: boolean}
         updatedAt: {type: string}
     PlaceList:
@@ -28127,6 +28260,8 @@ components:
         corners: {type: array, items: {$ref: '#/components/schemas/PlacePoint'}, description: "3 to 50 corners for a polygon."}
         address: {type: string}
         shared: {type: boolean}
+        timeZone: {type: string, description: "An IANA time zone. Left out keeps the saved one; an empty string clears it."}
+        home: {type: boolean, description: "Marks one of the person's own places as their home. Left out keeps it. A shared place cannot be a home."}
     MySetting:
       type: object
       required: [key, label, type, value, source, locked]

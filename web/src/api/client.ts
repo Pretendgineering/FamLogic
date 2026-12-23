@@ -752,6 +752,10 @@ export class Api {
   timelineAssignments = (groupId: string, id: string) => this.call<{ assignments: Record<string, number[]> }>('GET', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/assignments`);
   assignTimeline = (groupId: string, id: string, subject: string, weekdays: number[]) =>
     this.call<void>('PUT', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/assignments/${encodeURIComponent(subject)}`, { weekdays });
+  saveWakeSchedule = (groupId: string, id: string, b: components['schemas']['SaveWakeScheduleRequest']) => this.call<WakeSchedule>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/wake-schedules/${encodeURIComponent(id)}`, b);
+  timelineKindAssignments = (groupId: string, id: string) => this.call<{ assignments: Record<string, string[]> }>('GET', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/kind-assignments`);
+  assignTimelineKinds = (groupId: string, id: string, subject: string, kinds: string[]) =>
+    this.call<void>('PUT', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/kind-assignments/${encodeURIComponent(subject)}`, { kinds });
   timerPresets = (groupId: string) => this.call<{ presets: TimerPreset[] }>('GET', `${this.timerPath(groupId)}/presets`);
   saveTimerPreset = (groupId: string, name: string, durationSecs: number) => this.call<TimerPreset>('POST', `${this.timerPath(groupId)}/presets`, { name, durationSecs });
   deleteTimerPreset = (groupId: string, id: string) => this.call<void>('DELETE', `${this.timerPath(groupId)}/presets/${encodeURIComponent(id)}`);

@@ -227,6 +227,11 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val wantsMeeting = homeItems.any { it.tile == "next_meeting" }
         LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting) }
         val tiles by model.tileData.state.collectAsState()
+        var quickOpen by rememberSaveable { mutableStateOf(false) }
+        if (quickOpen) {
+            LaunchedEffect(active.groupId) { model.quickAdd.open(active.groupId) }
+            org.famlogic.feature.quickadd.QuickAddCard(model.quickAdd, onClose = { quickOpen = false })
+        } else FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Secondary)
         HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {
@@ -356,6 +361,17 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         GroupFeature.Maintenance -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
+        }
+        GroupFeature.Map -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.map.open(active.groupId, active.membershipId) }
+            org.famlogic.feature.map.MapCard(model.map, org.famlogic.feature.map.rememberPhoneLocation())
+            val mapState by model.map.state.collectAsState()
+            LaunchedEffect(active.groupId, mapState.members, LocalChangesSeen.current) { model.journeys.open(active.groupId, active.membershipId, mapState.members) }
+            org.famlogic.feature.map.JourneysCard(model.journeys, mapState.places)
+        }
+        GroupFeature.Notifications -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.notices.open(active.groupId) }
+            org.famlogic.feature.notices.NoticesCard(model.notices, active.groupName)
         }
         GroupFeature.Export -> {
             LaunchedEffect(active.groupId) { model.exportData.open(active.groupId) }

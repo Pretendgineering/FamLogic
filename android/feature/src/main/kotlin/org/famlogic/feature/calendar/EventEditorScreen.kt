@@ -120,6 +120,7 @@ fun InvitesSection(model: org.famlogic.core.calendar.InvitesModel, hasDate: Bool
     val c = Fam.colors
     FamText("Invitations", style = FamTextStyle.Card)
     if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+    if (s.dueAt != null && !model.canEdit) FamText(org.famlogic.core.calendar.answerByText(s.dueAt), style = FamTextStyle.Hint, color = c.muted)
     model.mine?.let { mine ->
         val current = model.current()
         FamText("You are invited${if (mine.required) " and are needed there" else ""}. Your answer: ${current.label}")
@@ -150,6 +151,8 @@ fun InvitesSection(model: org.famlogic.core.calendar.InvitesModel, hasDate: Bool
                 FamText("Needed", modifier = Modifier.weight(1f))
             }
         }
+        org.famlogic.core.ui.FamDateTimeField("Answer by (optional)", s.dueInput, model::dueInput)
+        FamButton(if (s.dueInput.isBlank()) "No deadline" else "Save deadline", model::saveDue, kind = ButtonKind.Secondary, busy = s.busy)
         FamButton("Save invitations", model::save, kind = ButtonKind.Secondary, busy = s.busy)
         if (s.saved.isNotEmpty()) FamText(s.saved, style = FamTextStyle.Hint, color = c.muted, modifier = Modifier.semantics { contentDescription = s.saved })
         FamText("Invited people can open this event but not the rest of its calendar. Who it is shared with is set separately.", style = FamTextStyle.Hint, color = c.muted)

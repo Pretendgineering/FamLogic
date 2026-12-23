@@ -67,8 +67,12 @@ type Place struct {
 	RadiusM int     `json:"radiusM"`
 	Corners []Point `json:"corners"`
 	Address string  `json:"address"`
-	CanEdit bool    `json:"canEdit"`
-	Updated string  `json:"updatedAt"`
+	// TimeZone is the IANA zone the place is in, empty when unknown. Home marks one of a
+	// person's own places as where they live.
+	TimeZone string `json:"timeZone"`
+	Home     bool   `json:"home"`
+	CanEdit  bool   `json:"canEdit"`
+	Updated  string `json:"updatedAt"`
 }
 
 // Input makes or changes a place. For a polygon the centre is worked out from the corners.
@@ -82,6 +86,10 @@ type Input struct {
 	Corners []Point
 	Address string
 	Shared  bool
+	// TimeZone and Home are left alone when nil, so a client that does not know them never
+	// clears them by saving.
+	TimeZone *string
+	Home     *bool
 }
 
 // Service keeps places.
@@ -130,6 +138,21 @@ func (in *Input) check() error {
 		ok = ok || c == in.Color
 	}
 	if !ok {
+		return ErrBad
+	}
+	if in.TimeZone != nil {
+		z := strings.TrimSpace(*in.TimeZone)
+		if z != "" {
+			if len(z) > 64 {
+				return ErrBad
+			}
+			if _, err := time.LoadLocation(z); err != nil {
+				return ErrBad
+			}
+		}
+		in.TimeZone = &z
+	}
+	if in.Home != nil && *in.Home && in.Shared {
 		return ErrBad
 	}
 	switch in.Shape {
@@ -187,8 +210,15 @@ func (s *Service) Create(ctx context.Context, a records.Actor, in Input) (Place,
 	corners, _ := json.Marshal(nonNil(in.Corners))
 	at := s.now().UTC().Format(time.RFC3339Nano)
 	id := ids.New("pl", s.now())
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO places (id, group_id, owner_id, audience, name, icon, color, shape, lat, lng, radius_m, polygon, address, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, a.GroupID, me, audience, in.Name, in.Icon, in.Color, in.Shape, in.Centre.Lat, in.Centre.Lng, in.RadiusM, string(corners), in.Address, at, at)
+	zone, home := "", 0
+	if in.TimeZone != nil {
+		zone = *in.TimeZone
+	}
+	if in.Home != nil && *in.Home {
+		home = 1
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO places (id, group_id, owner_id, audience, name, icon, color, shape, lat, lng, radius_m, polygon, address, time_zone, home, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, a.GroupID, me, audience, in.Name, in.Icon, in.Color, in.Shape, in.Centre.Lat, in.Centre.Lng, in.RadiusM, string(corners), in.Address, zone, home, at, at)
 	if err != nil {
 		return Place{}, err
 	}
@@ -202,15 +232,17 @@ func nonNil(p []Point) []Point {
 	return p
 }
 
-const cols = `id, owner_id, audience, name, icon, color, shape, lat, lng, radius_m, polygon, address, updated_at`
+const cols = `id, owner_id, audience, name, icon, color, shape, lat, lng, radius_m, polygon, address, time_zone, home, updated_at`
 
 func (s *Service) scan(ctx context.Context, a records.Actor, me string, row interface{ Scan(...any) error }) (Place, error) {
 	var p Place
 	var audience, corners string
-	if err := row.Scan(&p.ID, &p.OwnerID, &audience, &p.Name, &p.Icon, &p.Color, &p.Shape, &p.Centre.Lat, &p.Centre.Lng, &p.RadiusM, &corners, &p.Address, &p.Updated); err != nil {
+	var home int
+	if err := row.Scan(&p.ID, &p.OwnerID, &audience, &p.Name, &p.Icon, &p.Color, &p.Shape, &p.Centre.Lat, &p.Centre.Lng, &p.RadiusM, &corners, &p.Address, &p.TimeZone, &home, &p.Updated); err != nil {
 		return Place{}, err
 	}
 	p.Shared = audience == "group"
+	p.Home = home == 1
 	p.Corners = []Point{}
 	if err := json.Unmarshal([]byte(corners), &p.Corners); err != nil {
 		return Place{}, err
@@ -304,8 +336,19 @@ func (s *Service) Update(ctx context.Context, a records.Actor, id string, in Inp
 		return Place{}, ErrBad
 	}
 	corners, _ := json.Marshal(nonNil(in.Corners))
-	_, err = s.DB.ExecContext(ctx, `UPDATE places SET name = ?, icon = ?, color = ?, shape = ?, lat = ?, lng = ?, radius_m = ?, polygon = ?, address = ?, updated_at = ? WHERE id = ?`,
-		in.Name, in.Icon, in.Color, in.Shape, in.Centre.Lat, in.Centre.Lng, in.RadiusM, string(corners), in.Address, s.now().UTC().Format(time.RFC3339Nano), id)
+	zone, home := p.TimeZone, p.Home
+	if in.TimeZone != nil {
+		zone = *in.TimeZone
+	}
+	if in.Home != nil {
+		home = *in.Home
+	}
+	h := 0
+	if home {
+		h = 1
+	}
+	_, err = s.DB.ExecContext(ctx, `UPDATE places SET name = ?, icon = ?, color = ?, shape = ?, lat = ?, lng = ?, radius_m = ?, polygon = ?, address = ?, time_zone = ?, home = ?, updated_at = ? WHERE id = ?`,
+		in.Name, in.Icon, in.Color, in.Shape, in.Centre.Lat, in.Centre.Lng, in.RadiusM, string(corners), in.Address, zone, h, s.now().UTC().Format(time.RFC3339Nano), id)
 	if err != nil {
 		return Place{}, err
 	}
