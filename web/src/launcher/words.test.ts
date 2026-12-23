@@ -11,6 +11,9 @@ describe('screen time words', () => {
   it('summarises a rule', () => {
     expect(ruleWords({ app: 'games', access: 'approval', dailyMinutes: 30 })).toBe('Needs a guardian to approve, 30 minutes a day');
   });
+  it('says set times', () => {
+    expect(ruleWords({ app: 'games', access: 'allowed', windows: [{ days: [0, 1, 2, 3, 4], start: 960, end: 1140 }] })).toBe('Allowed, only weekdays 16:00 to 19:00');
+  });
   it('tidies a draft before saving', () => {
     const p = draftOf(emptyPolicy());
     p.apps.push({ app: '  ', access: 'allowed' }, { app: ' games ', label: ' ', access: 'blocked', dailyMinutes: 0, conditions: { mode: 'all', items: [] } });
