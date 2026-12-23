@@ -104,7 +104,7 @@ func assignedVia(v string) *ChoreOccurrenceAssignedVia {
 
 func apiOccurrence(o chores.Occurrence) ChoreOccurrence {
 	out := ChoreOccurrence{Id: o.ID, ChoreId: o.ChoreID, Title: o.Title, Key: o.Key, Assignee: optional(o.Assignee), Mode: modePtr(o.Mode), Stars: bonusPtr(o.Stars), Bonus: bonusPtr(o.Bonus), AssignedVia: assignedVia(o.AssignedVia), SubstituteFor: optional(o.SubstituteFor), Status: ChoreOccurrenceStatus(o.Status),
-		StartsAt: o.StartsAt, DueAt: o.DueAt, OpensAt: o.OpensAt}
+		StartsAt: o.StartsAt, DueAt: o.DueAt, OpensAt: o.OpensAt, Note: optional(o.Note)}
 	if o.Completion != nil {
 		c := o.Completion
 		out.Completion = &ChoreCompletion{Id: c.ID, Performers: nonNil(c.Performers), RecordedBy: c.RecordedBy, OnBehalf: c.OnBehalf, Note: optional(c.Note), At: c.At, BonusStars: bonusPtr(c.BonusStars), Stars: bonusPtr(c.Stars), StarsState: stateOf[ChoreCompletionStarsState](c.StarsState), BonusState: stateOf[ChoreCompletionBonusState](c.BonusState)}

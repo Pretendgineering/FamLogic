@@ -46,7 +46,7 @@ func dateOf(key string) string {
 }
 
 // SkippedForDay is the history note on an occurrence that was made as skipped because nobody's kind of day fit.
-const SkippedForDay = "skipped: nobody's kind of day fits this chore today"
+const SkippedForDay = "Skipped: nobody was available."
 
 // makeSkipped records an occurrence nobody's day fits: skipped, not open and not missed, so it adds no overdue
 // mark and no lost streak, and it shows with its reason to people who look at the chore's history.

@@ -3,6 +3,7 @@ package chores
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -483,6 +484,19 @@ func TestWhenNobodysDayFitsTheOccurrenceIsSkippedWithANoteAndTheTurnDoesNotMove(
 	var note string
 	if err := f.db.QueryRow(`SELECT h.note FROM chore_history h JOIN chore_occurrences o ON o.id = h.occurrence_id WHERE o.chore_id = ? AND o.status = 'skipped' AND h.action = 'skipped'`, id).Scan(&note); err != nil || note != SkippedForDay {
 		t.Fatalf("the reason is on the occurrence: %q %v", note, err)
+	}
+	list, err := f.c.List(t.Context(), f.jules, "done", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown string
+	for _, o := range list {
+		if o.Status == StatusSkipped {
+			shown = o.Note
+		}
+	}
+	if shown != "Skipped: nobody was available." || strings.Contains(strings.ToLower(shown), "kind of day") {
+		t.Fatalf("the list says why without naming a kind of day: %q", shown)
 	}
 	// Day 1 Robin, the holiday skipped without moving the turn, day 3 Casey (not Robin again).
 	if got := f.names(f.assignees(t, id)); !eq(got, []string{"robin", "-", "casey"}) {

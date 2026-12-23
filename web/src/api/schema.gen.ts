@@ -12148,6 +12148,8 @@ export interface components {
             note?: string;
         };
         ChoreOccurrence: {
+            /** @description Why the system skipped it, in plain words. Never names a kind of day. */
+            note?: string;
             id: string;
             choreId: string;
             title: string;

@@ -29188,6 +29188,9 @@ components:
       type: object
       required: [id, choreId, title, key, status, startsAt, dueAt, opensAt]
       properties:
+        note:
+          type: string
+          description: Why the system skipped it, in plain words. Never names a kind of day.
         id:
           type: string
         choreId:

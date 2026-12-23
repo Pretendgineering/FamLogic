@@ -565,6 +565,10 @@ func (s *Service) List(ctx context.Context, a Actor, tab string, mine bool) ([]O
 		if err != nil {
 			return nil, err
 		}
+		if h.Status == StatusSkipped {
+			// A skip the system made says why, in the list. A person's own reason stays in the history.
+			_ = s.DB.QueryRowContext(ctx, `SELECT note FROM chore_history WHERE occurrence_id = ? AND action = 'skipped' AND by = 'system' ORDER BY seq DESC LIMIT 1`, h.ID).Scan(&h.Note)
+		}
 		out = append(out, h)
 	}
 	return out, nil

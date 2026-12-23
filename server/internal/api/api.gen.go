@@ -5270,7 +5270,10 @@ type ChoreOccurrence struct {
 	Id         string               `json:"id"`
 	Key        string               `json:"key"`
 	Mode       *ChoreOccurrenceMode `json:"mode,omitempty"`
-	OpensAt    string               `json:"opensAt"`
+
+	// Note Why the system skipped it, in plain words. Never names a kind of day.
+	Note    *string `json:"note,omitempty"`
+	OpensAt string  `json:"opensAt"`
 
 	// Stars What each performer earns for it.
 	Stars    *int                  `json:"stars,omitempty"`

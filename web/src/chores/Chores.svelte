@@ -228,7 +228,7 @@
               <span>{whoFor(o, me, names)}</span>
               {#if o.status === 'open'}<span>Due {showTime(o.dueAt)}</span>{/if}
               {#if o.status === 'missed'}<span>Missed</span>{/if}
-              {#if o.status === 'skipped'}<span>Skipped</span>{/if}
+              {#if o.status === 'skipped'}<span>{o.note ?? 'Skipped'}</span>{/if}
               {#if o.status === 'open' && o.stars}<span>{o.stars} {o.stars === 1 ? 'star' : 'stars'}</span>{/if}
               {#if o.status === 'open' && o.bonus}<span class="chip">Bonus {o.bonus}</span>{/if}
               {#if o.completion}<span>Done by {o.completion.performers.map((id) => names.get(id) ?? 'Someone').join(', ')}</span>{/if}

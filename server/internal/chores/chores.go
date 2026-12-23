@@ -158,6 +158,9 @@ type Occurrence struct {
 	OpensAt       string      `json:"opensAt"`
 	Completion    *Completion `json:"completion,omitempty"`
 	History       []Entry     `json:"history,omitempty"`
+	// Note says why an occurrence the system skipped was skipped, so it reads in the list without opening the
+	// history. It never names a kind of day.
+	Note string `json:"note,omitempty"`
 }
 
 // Service runs chores.
