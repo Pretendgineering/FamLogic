@@ -7982,6 +7982,286 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/checklist-templates:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChecklistTemplates
+      summary: Checklist templates
+      description: Reusable item lists the group keeps, such as a swim kit, with the links that say when each is offered. Anyone who may see tasks sees them.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The templates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistTemplateList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or template, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createChecklistTemplate
+      summary: Keep a checklist template
+      description: Needs the right to create shared tasks. A template holds item text only and is never attached to anything by itself.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChecklistTemplateRequest'
+      responses:
+        '201':
+          description: The new template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistTemplate'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or template, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/checklist-templates/{templateId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: editChecklistTemplate
+      summary: Replace a checklist template
+      description: Needs the right to edit shared tasks. Checklists already made from it keep their own copy.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChecklistTemplateRequest'
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistTemplate'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or template, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireChecklistTemplate
+      summary: Stop offering a checklist template
+      description: Needs the right to edit shared tasks. Checklists already made from it are not touched.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Retired.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or template, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/checklist-template-offers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: offerChecklistTemplates
+      summary: Templates to offer for an event
+      description: Give what the event is (its series, calendar and category) and get the templates linked to any of them, once each. Nothing is attached; the person decides.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChecklistTemplateOffersRequest'
+      responses:
+        '200':
+          description: The templates to offer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChecklistTemplateList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or template, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/checklist-templates/{templateId}/accept:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: templateId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: acceptChecklistTemplate
+      summary: Make a checklist from a template
+      description: Creates a fresh, unticked checklist for me, or for the member named in `for` (which needs the assign right). The template is unchanged.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptChecklistTemplateRequest'
+      responses:
+        '201':
+          description: The new checklist.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Task'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or template, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The group is archived, or the task changed in a way that could not be merged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks/{taskId}:
     parameters:
       - name: groupId
@@ -24832,6 +25112,82 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Task'
+    ChecklistTemplateLink:
+      type: object
+      required: [kind, value]
+      properties:
+        kind:
+          type: string
+          enum: [event_series, event_calendar, event_category]
+        value:
+          type: string
+    ChecklistTemplate:
+      type: object
+      required: [id, name, items, links, createdBy, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        items:
+          type: array
+          items:
+            type: string
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistTemplateLink'
+        createdBy:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ChecklistTemplateList:
+      type: object
+      required: [templates]
+      properties:
+        templates:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistTemplate'
+    ChecklistTemplateRequest:
+      type: object
+      required: [name, items]
+      properties:
+        name:
+          type: string
+        items:
+          type: array
+          items:
+            type: string
+        links:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistTemplateLink'
+    ChecklistTemplateOffersRequest:
+      type: object
+      required: [matches]
+      properties:
+        matches:
+          type: array
+          items:
+            $ref: '#/components/schemas/ChecklistTemplateLink'
+    AcceptChecklistTemplateRequest:
+      type: object
+      required: [changeId]
+      properties:
+        title:
+          type: string
+        for:
+          type: string
+          description: The membership the checklist is for. Leave out to keep it for me.
+        due:
+          type: string
+        changeId:
+          type: string
     CreateTaskRequest:
       type: object
       required: [title, changeId]
