@@ -162,7 +162,7 @@ func (s *Service) remind(ctx context.Context, group string, t Task, due time.Tim
 	if err := s.DB.QueryRowContext(ctx, `SELECT account_id FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, member, group).Scan(&account); err != nil {
 		return 0, nil // someone who has left is not reminded
 	}
-	held := !t.followsDay(s.kindFor(ctx, group, member, due.UTC().Format("2006-01-02")))
+	held := !t.followsDay(s.kindFor(ctx, group, member, due.In(s.zoneOf(ctx, group, member)).Format("2006-01-02")))
 	h := 0
 	if held {
 		h = 1
@@ -205,4 +205,16 @@ func (s *Service) HeldReminders(ctx context.Context, a Actor, taskID string) ([]
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// zoneOf is the person's home time zone, UTC when unknown.
+func (s *Service) zoneOf(ctx context.Context, group, member string) *time.Location {
+	if s.Zone != nil {
+		if z := s.Zone(ctx, group, member); z != "" {
+			if l, err := time.LoadLocation(z); err == nil {
+				return l
+			}
+		}
+	}
+	return time.UTC
 }

@@ -91,6 +91,8 @@ type Service struct {
 	Clock   func() time.Time
 	// Away says whether a member is away on a date. Nil means nobody is: streaks run as before.
 	Away func(ctx context.Context, group, member string, at time.Time) bool
+	// Zone is a person's home time zone, used to work out their today; nil means UTC.
+	Zone func(ctx context.Context, group, member string) string
 }
 
 func (s *Service) now() time.Time {
@@ -228,7 +230,7 @@ func (s *Service) fill(ctx context.Context, a records.Actor, me string, t *Track
 		return err
 	}
 	t.Current, t.Fraction, t.Reached = summarize(*t)
-	today := s.now().UTC().Format("2006-01-02")
+	today := s.today(ctx, a.GroupID, me)
 	t.Streak = streak(t.Entries, today, func(day string) bool {
 		d, err := time.Parse("2006-01-02", day)
 		return err == nil && s.Away != nil && s.Away(ctx, a.GroupID, t.OwnerID, d)
@@ -443,7 +445,7 @@ func (s *Service) AddEntry(ctx context.Context, a records.Actor, id, day string,
 	if err != nil {
 		return Tracker{}, err
 	}
-	today := s.now().UTC().Format("2006-01-02")
+	today := s.today(ctx, a.GroupID, me)
 	if day == "" {
 		day = today
 	}
@@ -474,4 +476,17 @@ func (s *Service) RemoveEntry(ctx context.Context, a records.Actor, id, entryID 
 		return Tracker{}, ErrNotFound
 	}
 	return s.Get(ctx, a, id)
+}
+
+// today is the person's own date in their home time zone, UTC when unknown.
+func (s *Service) today(ctx context.Context, group, member string) string {
+	loc := time.UTC
+	if s.Zone != nil {
+		if z := s.Zone(ctx, group, member); z != "" {
+			if l, err := time.LoadLocation(z); err == nil {
+				loc = l
+			}
+		}
+	}
+	return s.now().In(loc).Format("2006-01-02")
 }

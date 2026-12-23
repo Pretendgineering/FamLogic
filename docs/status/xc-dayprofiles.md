@@ -3,3 +3,5 @@
 Piece 14: reminders before a task is due (up to five, assignees or owner), with only on or not on kinds of day and held reminders shown to the person (migration `task_reminders`, additive).
 
 Piece 12: event reminders can follow each person's kind of day (only on or never on), held reminders shown to the person, unknown kinds still reminded (migration `calendar_reminder_kinds`, additive). Task reminders do not exist yet.
+
+Piece 15: a person's today and a task's due day follow their home time zone (the zone of a place they marked as home), not UTC, for task reminders, returning early from time away, progress trackers and outside calendar times without a zone.
