@@ -492,15 +492,11 @@ func TestHomeBadgesFollowMute(t *testing.T) {
 
 func TestHomePageRules(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "h.db"))
+	db, err := testdb.Open(filepath.Join(dir, "h.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	ms, _ := migrate.Embedded()
-	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
-		t.Fatal(err)
-	}
 	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
 	ctx := context.Background()
 	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
