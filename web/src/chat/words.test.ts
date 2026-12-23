@@ -68,3 +68,14 @@ describe('attachments words', () => {
     expect(sizeLabel(3 * 1024 * 1024)).toBe('3.0 MB');
   });
 });
+
+import { isoToLocal, scheduledStateLine, whenToIso } from './words';
+describe('scheduled words', () => {
+  it('turns a local time into an ISO time and back, and rejects nonsense', () => {
+    const iso = whenToIso('2026-12-24T09:30');
+    expect(iso).toMatch(/^2026-12-24T|^2026-12-23T/);
+    expect(isoToLocal(iso)).toBe('2026-12-24T09:30');
+    expect(whenToIso('')).toBe('');
+    expect(scheduledStateLine('held')).toContain('look at it');
+  });
+});

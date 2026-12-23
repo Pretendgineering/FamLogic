@@ -389,9 +389,13 @@ const (
 // Register adds the sweep handler. Call it before the engine's loop starts.
 func (s *Service) Register(e *jobs.Engine) {
 	e.Register(JobKind, func(ctx context.Context, r jobs.Run) error { return s.Sweep(ctx) })
+	registerScheduled(e, s)
 }
 
 // EnsureSource keeps the sweep running hourly. Missed runs collapse into one.
 func (s *Service) EnsureSource(ctx context.Context, e *jobs.Engine) error {
+	if err := s.ensureScheduledSource(ctx, e); err != nil {
+		return err
+	}
 	return e.Put(ctx, jobs.Source{Key: JobKey, Kind: JobKind, Start: "2026-01-01T00:00:00", Zone: "UTC", Rule: "FREQ=DAILY;BYHOUR=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23;BYMINUTE=17", CatchUp: jobs.RunOnce, Grace: time.Hour})
 }

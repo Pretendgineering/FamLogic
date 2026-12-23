@@ -30,6 +30,7 @@ const convs = () => [
   { id: 'c2', kind: 'direct', title: '', participants: [{ membershipId: 'm2', name: 'Casey' }, { membershipId: 'm3', name: 'Sam' }], mine: false, viaSupervision: true, supervised: true, supervisedBy: ['Robin'], createdAt: '', lastAt: '' },
 ];
 let blockedNow = false;
+let schedNow = null;
 let pinNow = false;
 let log = [{ id: 'x1', senderId: 'm2', sender: 'Casey', kind: 'message', text: 'Pizza tonight?', sentAt: '2026-12-23T10:00:00.000Z', mine: false }];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
@@ -62,6 +63,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/pins') return json({ pins: pinNow ? [{ id: 'pin1', message: log[0], shared: true, pinnedBy: 'Robin', createdAt: new Date().toISOString() }] : [] });
   if (u.pathname === '/v1/groups/g1/chat/pins') { const b = req.postDataJSON(); pinNow = true; calls.push(`PIN ${b.messageId} ${b.shared}${b.expiresAt ? ' expires' : ''}`); return json({ id: 'pin1' }, 201); }
   if (u.pathname === '/v1/groups/g1/chat/pins/pin1') { pinNow = false; calls.push('UNPIN'); return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/chat/scheduled') { if (req.method() === 'POST') { const b = req.postDataJSON(); schedNow = { id: 'sch1', conversationId: b.conversationId, text: b.text, sendAt: b.sendAt, state: 'pending' }; calls.push(`SCHEDULE ${b.text}`); return json(schedNow, 201); } return json({ scheduled: schedNow ? [schedNow] : [] }); }
+  if (u.pathname === '/v1/groups/g1/chat/scheduled/sch1') { calls.push(req.method() === 'DELETE' ? 'SCHEDCANCEL' : 'SCHEDEDIT'); if (req.method() === 'DELETE') schedNow = null; return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/blocks') return json({ blocked: blockedNow ? [{ membershipId: 'm2', name: 'Casey' }] : [] });
   if (u.pathname === '/v1/groups/g1/chat/blocks/m2') { const b = req.postDataJSON(); blockedNow = b.blocked; calls.push(`BLOCK ${b.blocked}`); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/moderators') return json({ moderators: [{ membershipId: 'm1', name: 'Robin' }] });
@@ -111,6 +114,15 @@ await page.getByRole('textbox', { name: 'Why are you reporting it' }).fill('Not 
 await page.getByRole('button', { name: 'Send report' }).click();
 await page.waitForSelector('text=Reported. Only the people chosen to review reports will see it.');
 check(calls.includes('REPORT Not kind'), 'a report was sent');
+await page.getByRole('textbox', { name: 'Message' }).fill('Happy birthday');
+await page.getByLabel('Send later (optional)').fill('2027-01-05T08:00');
+check((await text()).includes('if the people who would receive it have changed'), 'scheduling explains the check at delivery');
+await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+await page.waitForSelector('text=Scheduled messages');
+check(calls.includes('SCHEDULE Happy birthday') && (await text()).includes('Waiting for its time'), 'a message was scheduled and listed');
+await page.getByRole('button', { name: 'Cancel this message' }).click();
+await page.waitForFunction(() => !document.body.innerText.includes('Waiting for its time'));
+check(calls.includes('SCHEDCANCEL'), 'cancelling was sent');
 const pizza = page.getByRole('listitem').filter({ hasText: 'Pizza tonight?' });
 await pizza.getByRole('button', { name: 'Pin', exact: true }).click();
 await page.getByRole('spinbutton').fill('3');

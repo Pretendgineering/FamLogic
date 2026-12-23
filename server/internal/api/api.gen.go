@@ -5721,6 +5721,35 @@ type ChatReviewRead struct {
 	Reviewer string `json:"reviewer"`
 }
 
+// ChatScheduleNew defines model for ChatScheduleNew.
+type ChatScheduleNew struct {
+	// ConversationId Needed when scheduling, ignored when changing.
+	ConversationId *string `json:"conversationId,omitempty"`
+
+	// SendAt RFC 3339.
+	SendAt string `json:"sendAt"`
+	Text   string `json:"text"`
+}
+
+// ChatScheduled defines model for ChatScheduled.
+type ChatScheduled struct {
+	ConversationId string `json:"conversationId"`
+	Id             string `json:"id"`
+
+	// Reason Why it is held or failed, in plain words.
+	Reason *string `json:"reason,omitempty"`
+	SendAt string  `json:"sendAt"`
+
+	// State pending, held (waiting for the sender to look at it) or failed.
+	State string `json:"state"`
+	Text  string `json:"text"`
+}
+
+// ChatScheduledList defines model for ChatScheduledList.
+type ChatScheduledList struct {
+	Scheduled []ChatScheduled `json:"scheduled"`
+}
+
 // ChatSend defines model for ChatSend.
 type ChatSend struct {
 	// AttachmentIds Files uploaded first with the purpose chat. Pictures are cleaned of location and camera details on upload.
@@ -12302,6 +12331,12 @@ type PinChatMessageJSONRequestBody = ChatPinNew
 
 // ResolveChatReportJSONRequestBody defines body for ResolveChatReport for application/json ContentType.
 type ResolveChatReportJSONRequestBody = ChatResolve
+
+// ScheduleChatMessageJSONRequestBody defines body for ScheduleChatMessage for application/json ContentType.
+type ScheduleChatMessageJSONRequestBody = ChatScheduleNew
+
+// EditChatScheduledJSONRequestBody defines body for EditChatScheduled for application/json ContentType.
+type EditChatScheduledJSONRequestBody = ChatScheduleNew
 
 // SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
 type SetChatSupervisionJSONRequestBody = ChatSupervisionSet
