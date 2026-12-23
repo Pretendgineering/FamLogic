@@ -27483,6 +27483,140 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/pins:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChatPins
+      summary: Pinned messages in a conversation
+      description: "My own pins and the ones for everyone, only for messages I can read now. Nothing for a message deleted for everyone or past its expiry."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The pins.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatPinList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/pins:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: pinChatMessage
+      summary: Pin a message
+      description: "A pin points at a message and keeps no copy. A pin for everyone is for anyone taking part in a direct or group conversation, and for Group Admins in the family channel."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatPinNew'
+      responses:
+        '201':
+          description: Pinned.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatPinCreated'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/pins/{pinId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: pinId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: unpinChatMessage
+      summary: Remove a pin
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/contacts:
     parameters:
       - name: groupId
@@ -36335,6 +36469,33 @@ components:
       required: [blocked]
       properties:
         blocked: {type: boolean}
+    ChatPinNew:
+      type: object
+      required: [messageId, shared]
+      properties:
+        messageId: {type: string}
+        shared: {type: boolean, description: "true pins for everyone in the conversation, false only for me."}
+        expiresAt: {type: string, description: "Optional end time, RFC 3339, at most a year ahead."}
+    ChatPinCreated:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string}
+    ChatPin:
+      type: object
+      required: [id, message, shared, pinnedBy, createdAt]
+      properties:
+        id: {type: string}
+        message: {$ref: '#/components/schemas/ChatMessage'}
+        shared: {type: boolean}
+        pinnedBy: {type: string}
+        createdAt: {type: string}
+        expiresAt: {type: string}
+    ChatPinList:
+      type: object
+      required: [pins]
+      properties:
+        pins: {type: array, items: {$ref: '#/components/schemas/ChatPin'}}
     ChatModeratorSet:
       type: object
       required: [reviewer]
