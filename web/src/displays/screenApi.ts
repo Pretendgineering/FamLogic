@@ -3,7 +3,7 @@
 // the screen routes, which send only what a wall may show (title and time for
 // the calendar, no cooks or recipe links for meals). The group id is ignored:
 // a screen belongs to one group, and the server knows which.
-import { Api, ApiError, type Album, type AlbumPhoto, type Board, type BoardNotice, type CalendarOccurrence, type MaintenanceDueItem, type Meal, type Task, type TaskTab, type Timeline, type Profile, type WakeSchedule, type WakeState } from '../api/client';
+import { Api, ApiError, type Album, type FeedPost, type AlbumPhoto, type Board, type BoardNotice, type CalendarOccurrence, type MaintenanceDueItem, type Meal, type Task, type TaskTab, type Timeline, type Profile, type WakeSchedule, type WakeState } from '../api/client';
 
 export class ScreenApi extends Api {
   override calendarOccurrences = (_groupId: string, from: string, to: string) =>
@@ -18,6 +18,7 @@ export class ScreenApi extends Api {
   override wakeNow = (_groupId: string, scheduleId: string) => this.call<WakeState>('GET', `/v1/display/wake-schedules/${encodeURIComponent(scheduleId)}/now`);
   // Only checklists exist on a wall; a screen never reads other kinds of task.
   override tasks = (_groupId: string, _tab: TaskTab) => this.call<{ tasks: Task[] }>('GET', '/v1/display/checklists');
+  override feedPosts = (_groupId: string) => this.call<{ posts: FeedPost[]; canPost: boolean; canInteract: boolean }>('GET', '/v1/display/feed/posts');
   override maintenanceDue = (_groupId: string) => this.call<{ items: MaintenanceDueItem[] }>('GET', '/v1/display/maintenance/due');
   // The albums this screen was given, and their pictures. A picture is fetched with the
   // screen's own token; if it was taken off the screen the server answers not found.

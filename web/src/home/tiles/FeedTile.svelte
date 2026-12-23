@@ -15,7 +15,8 @@
   async function load() {
     const results = await Promise.allSettled(
       sources.map(async (g) => {
-        const [p, m] = await Promise.all([api.feedPosts(g.groupId, undefined, 2), api.members(g.groupId)]);
+        // A shared screen is told first names with the posts and cannot read the member list.
+        const [p, m] = await Promise.all([api.feedPosts(g.groupId, undefined, 2), readOnly ? Promise.resolve({ members: [] as Member[] }) : api.members(g.groupId)]);
         return p.posts.map((x): Shown => ({ ...x, group: g.groupName, names: m.members }));
       }),
     );
@@ -32,7 +33,7 @@
       void load();
     }
   });
-  const nameOf = (p: Shown) => p.names.find((m) => m.membershipId === p.author)?.displayName ?? 'Someone';
+  const nameOf = (p: Shown) => p.authorName ?? p.names.find((m) => m.membershipId === p.author)?.displayName ?? 'Someone';
   const shown = $derived(list.slice(0, w >= 4 ? 2 : 1));
 </script>
 

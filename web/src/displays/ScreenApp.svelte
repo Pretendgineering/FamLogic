@@ -9,6 +9,7 @@
   import UpcomingEvents from '../home/tiles/UpcomingEvents.svelte';
   import MealsToday from '../home/tiles/MealsToday.svelte';
   import BoardTile from '../home/tiles/BoardTile.svelte';
+  import FeedTile from '../home/tiles/FeedTile.svelte';
   import FamilyMembers from '../home/tiles/FamilyMembers.svelte';
   import WakeClock from '../home/tiles/WakeClock.svelte';
   import ChecklistsOpen from '../home/tiles/ChecklistsOpen.svelte';
@@ -216,6 +217,8 @@
               <MealsToday readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('meals')} title={tileLabel('meals')} />
             {:else if it.tile === 'board'}
               <BoardTile readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('board')} title={tileLabel('board')} />
+            {:else if it.tile === 'feed'}
+              <FeedTile readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('feed')} title={tileLabel('feed')} />
             {:else if it.tile === 'family_members'}
               <FamilyMembers readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('family_members')} title={tileLabel('family_members')} />
             {:else if it.tile === 'wake_up_clock'}

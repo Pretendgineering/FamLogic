@@ -157,6 +157,9 @@ type Deps struct {
 	Feed FeedService
 	// Board serves the Bulletin Board. Nil leaves it off.
 	Board BoardService
+	// Immich serves the server admin's allow-list of outside addresses and Immich
+	// sources for picture frames. Nil leaves them off.
+	Immich ImmichService
 	// Albums serves photo albums and the pictures a paired screen shows. Nil leaves them off.
 	Albums AlbumService
 	// Polls serves shared polls. Nil leaves them off.
@@ -289,7 +292,14 @@ func Handler(d Deps) http.Handler {
 			launcherRoutes(mux, d.Identity, d.Groups, d.Launcher)
 		}
 		if d.Displays != nil {
-			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: d.Albums, Timelines: d.Timelines})
+			var pictures any = d.Albums
+			if d.Immich != nil {
+				pictures = d.Immich
+			}
+			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: pictures, Timelines: d.Timelines, Feed: d.Feed})
+		}
+		if d.Immich != nil && d.Albums != nil && d.Groups != nil {
+			immichRoutes(mux, d.Identity, d.Groups, d.Albums, d.Immich)
 		}
 		if d.Displays != nil && d.Groups != nil {
 			displayRoutes(mux, d.Identity, d.Groups, d.Displays)

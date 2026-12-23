@@ -74,3 +74,32 @@ func TestPostsReadWriteAndRemovalFollowPermissions(t *testing.T) {
 		t.Fatalf("%+v", got)
 	}
 }
+
+func TestScreenPostsGiveFirstNamesOnlyAndNothingElse(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, err := f.rs.DB.Exec(`UPDATE memberships SET display_name = 'Robin Hartwell' WHERE id = ?`, f.robinMem); err != nil {
+		t.Fatal(err)
+	}
+	exp := f.now.Add(time.Hour).Format(time.RFC3339)
+	for i, in := range []PostInput{{Text: "Pizza on Friday", ChangeID: "s1"}, {Text: "Pinned", Pinned: true, ChangeID: "s2"}, {Text: "Short lived", Expires: exp, ChangeID: "s3"}} {
+		if _, err := f.c.CreatePost(ctx, f.robin, in); err != nil {
+			t.Fatalf("%d: %v", i, err)
+		}
+	}
+	got, err := f.c.ScreenPosts(ctx, f.group)
+	if err != nil || len(got) != 3 || got[0].Text != "Pinned" {
+		t.Fatalf("%+v %v", got, err)
+	}
+	for _, p := range got {
+		if p.Author != "" || p.AuthorName != "Robin" || p.CanRemove || p.Comments != 0 || len(p.Reactions) != 0 {
+			t.Fatalf("a screen was told too much: %+v", p)
+		}
+	}
+	*f.now = f.now.Add(2 * time.Hour)
+	if got, _ := f.c.ScreenPosts(ctx, f.group); len(got) != 2 {
+		t.Fatalf("an expired post stays on screen: %+v", got)
+	}
+	if got, _ := f.c.ScreenPosts(ctx, "grp_other"); len(got) != 0 {
+		t.Fatal("another group's posts")
+	}
+}
