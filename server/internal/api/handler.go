@@ -348,7 +348,7 @@ func Handler(d Deps) http.Handler {
 			if d.Immich != nil {
 				pictures = d.Immich
 			}
-			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: pictures, Timelines: d.Timelines, Feed: d.Feed, Identity: d.ScreenIdentity})
+			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: pictures, Timelines: d.Timelines, Feed: d.Feed, Identity: d.ScreenIdentity, Cameras: d.Cameras})
 		}
 		if d.ScreenIdentity != nil && d.Groups != nil {
 			screenPinRoutes(mux, d.Identity, d.Groups, d.ScreenIdentity)

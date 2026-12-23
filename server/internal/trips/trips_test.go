@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/polls"
 )
 
 var chg int
@@ -354,5 +355,47 @@ func TestPackingAndCalendar(t *testing.T) {
 	}
 	if _, ok, _ := f.t.Calendar(ctx, f.robin, tr.ID); ok {
 		t.Fatal("the link stayed")
+	}
+}
+
+type fakePolls struct{ got []string }
+
+func (p *fakePolls) Realign(_ context.Context, group, hostID string, info polls.HostInfo) (int, error) {
+	p.got = append(p.got, hostID+"|"+string(info.Audience.Kind)+"|"+strings.Join(info.Audience.IDs, ","))
+	return 1, nil
+}
+
+// A vote on where to go hangs off the trip and follows it: a person taken off the trip, or a trip
+// narrowed to its travelers, loses the poll.
+func TestTripPollsFollowTheTrip(t *testing.T) {
+	f, ctx := newFx(t)
+	pl := &fakePolls{}
+	f.t.Polls = pl
+	tr, err := f.t.Create(ctx, f.robin, TripInput{Name: "Coast", Start: "2027-03-01", End: "2027-03-03", Travelers: []string{f.moMem}, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.SetAudience(ctx, f.robin, tr.ID, policy.Audience{Kind: policy.AudienceEveryone}); err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.got) != 1 || pl.got[0] != tr.ID+"|everyone|" {
+		t.Fatalf("sharing with everyone: %v", pl.got)
+	}
+	pl.got = nil
+	if _, err := f.t.SetAudience(ctx, f.robin, tr.ID, policy.Audience{Kind: policy.AudienceSelected, IDs: []string{f.robinMem, f.moMem}}); err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.got) != 1 || !strings.HasPrefix(pl.got[0], tr.ID+"|selected|") {
+		t.Fatalf("narrowing the trip: %v", pl.got)
+	}
+	// Taking a traveler off the trip realigns the polls too.
+	pl.got = nil
+	cur, _ := f.t.Get(ctx, f.robin, tr.ID)
+	none := []string{}
+	if _, err := f.t.Edit(ctx, f.robin, tr.ID, cur.Revision, TripEdit{Travelers: &none}, cid()); err != nil {
+		t.Fatal(err)
+	}
+	if len(pl.got) != 1 {
+		t.Fatalf("editing travelers: %v", pl.got)
 	}
 }

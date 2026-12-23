@@ -263,6 +263,27 @@ tiles:
     empty: Search everything you can open
     denied: Search needs no permission
     easy: true
+  - id: camera
+    label: Camera
+    sizes: [2x2, 4x2]
+    minimum: 2x2
+    essential:
+      2x2: The camera's name and a button to show a picture
+      4x2: The picture when asked for or on the refresh you chose, with the time it was taken
+    empty: Choose a camera in the tile's settings
+    denied: You cannot see this camera
+    easy: false
+    settings:
+      - { key: camera, label: Camera, type: string, default: "" }
+      - key: refresh
+        label: Refresh the picture
+        type: choice
+        default: "off"
+        options:
+          - { value: "off", label: Only when I tap }
+          - { value: "30", label: Every 30 seconds }
+          - { value: "60", label: Every minute }
+          - { value: "300", label: Every 5 minutes }
   - id: board
     label: Bulletin Board
     module: board
@@ -331,3 +352,25 @@ tiles:
     settings:
       - { key: name, label: Folder name, type: string, default: Folder }
       - { key: apps, label: Apps in this folder, type: string, default: "" }
+  - id: cameras
+    label: Cameras
+    module: cameras
+    clients: [web]
+    sizes: [2x2, 4x2, 4x4]
+    minimum: 2x2
+    essential:
+      2x2: A picture from the first camera this screen may show
+      4x2: Pictures from up to two cameras this screen may show
+      4x4: Pictures from up to four cameras this screen may show
+    empty: No cameras to show
+    denied: This screen may not show cameras
+    settings:
+      - key: seconds
+        label: Update every
+        type: choice
+        default: "10"
+        options:
+          - { value: "5", label: 5 seconds }
+          - { value: "10", label: 10 seconds }
+          - { value: "30", label: 30 seconds }
+          - { value: "60", label: A minute }

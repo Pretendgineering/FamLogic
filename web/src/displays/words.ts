@@ -29,6 +29,7 @@ export const viewerModules: { id: string; label: string }[] = [
   { id: 'profiles', label: 'Family members' },
   { id: 'wakeclock', label: 'Wake Up Clock' },
   { id: 'photos', label: 'Photos' },
+  { id: 'cameras', label: 'Cameras' },
 ];
 
 export function moduleWords(modules: string[]): string {

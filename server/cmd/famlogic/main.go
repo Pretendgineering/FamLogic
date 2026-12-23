@@ -215,7 +215,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if !cfg.Demo { // the demo never reads outside calendars
 		fetcher = &safefetch.Fetcher{}
 	}
-	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: fetcher} // Notify is set below, once the outbox exists
+	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: fetcher} // Notify and Kind are set below, once the outbox exists
 	if cfg.Demo {
 		// Reminders, jobs and the vault stay paused for the life of the demo, and a fresh family is made.
 		if _, err := db.ExecContext(ctx, `INSERT INTO instance_state (key, value, changed_at) VALUES ('outbound_hold', 'demo', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`, time.Now().UTC().Format(time.RFC3339Nano)); err != nil {
@@ -274,6 +274,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	dayProfileSvc := &dayprofiles.Service{DB: db, Allow: recordsSvc.Allow}
+	calendarSvc.Kind = dayProfileSvc.KindOn
 	exportSvc := &export.Service{Tasks: taskSvc, Calendars: calendarSvc, Contacts: profileSvc, Albums: albumSvc, Files: blobSvc, Meetings: meetingSvc, Member: recordsSvc.MembershipOf}
 	dayProfileKinds := (&dayprofiles.Service{DB: db, Allow: taskSvc.Allow}).KindsFor
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Kinds: dayProfileKinds}
@@ -292,7 +293,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}}
 	searchHistory := &search.History{DB: db}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
-	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}}
+	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}

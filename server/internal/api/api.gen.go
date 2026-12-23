@@ -4792,11 +4792,17 @@ type CalendarEvent struct {
 	Category *string `json:"category,omitempty"`
 
 	// End For all-day, the day after the last day. May be empty.
-	End      string   `json:"end"`
-	ExDates  []string `json:"exDates"`
-	Id       string   `json:"id"`
-	Location string   `json:"location"`
-	Notes    string   `json:"notes"`
+	End     string   `json:"end"`
+	ExDates []string `json:"exDates"`
+
+	// ExceptKinds Optional. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+	Id          string    `json:"id"`
+	Location    string    `json:"location"`
+	Notes       string    `json:"notes"`
+
+	// OnlyKinds Optional. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded.
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
 
 	// Overrides Single-date edits, keyed by the occurrence's wall-clock start.
 	Overrides map[string]CalendarOverride `json:"overrides"`
@@ -5937,9 +5943,15 @@ type CreateCalendarEventRequest struct {
 	ChangeId string    `json:"changeId"`
 	End      *string   `json:"end,omitempty"`
 	ExDates  *[]string `json:"exDates,omitempty"`
-	Location *string   `json:"location,omitempty"`
-	Notes    *string   `json:"notes,omitempty"`
-	RDates   *[]string `json:"rDates,omitempty"`
+
+	// ExceptKinds Optional. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+	Location    *string   `json:"location,omitempty"`
+	Notes       *string   `json:"notes,omitempty"`
+
+	// OnlyKinds Optional. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded.
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
+	RDates    *[]string `json:"rDates,omitempty"`
 
 	// Reminders Minutes before an occurrence starts that a reminder goes out.
 	Reminders *[]int  `json:"reminders,omitempty"`
@@ -6308,6 +6320,9 @@ type DayProfile struct {
 	Icon     string `json:"icon"`
 	Id       string `json:"id"`
 	Name     string `json:"name"`
+
+	// Packing A packing note for a change of home. Given only to people who may set days.
+	Packing *string `json:"packing,omitempty"`
 }
 
 // DayProfileDays defines model for DayProfileDays.
@@ -6338,6 +6353,9 @@ type DayProfileRequest struct {
 	Handover *bool   `json:"handover,omitempty"`
 	Icon     *string `json:"icon,omitempty"`
 	Name     string  `json:"name"`
+
+	// Packing A packing note to take along, such as "Swim kit, school bag, charger". Left out on a save it stays as it was; an empty one clears it.
+	Packing *string `json:"packing,omitempty"`
 }
 
 // DayResolution defines model for DayResolution.
@@ -6349,6 +6367,9 @@ type DayResolution struct {
 	Conflict bool      `json:"conflict"`
 	Date     string    `json:"date"`
 	Others   *[]string `json:"others,omitempty"`
+
+	// Packing The kind's packing note, for people who may read the day.
+	Packing *string `json:"packing,omitempty"`
 
 	// ProfileId Left out when no kind of day applies.
 	ProfileId *string             `json:"profileId,omitempty"`
@@ -6670,11 +6691,17 @@ type EditCalendarEventRequest struct {
 	Category *string `json:"category,omitempty"`
 	ChangeId string  `json:"changeId"`
 	End      *string `json:"end,omitempty"`
-	Location *string `json:"location,omitempty"`
-	Notes    *string `json:"notes,omitempty"`
+
+	// ExceptKinds Replaces the list (series and following scopes). An empty list clears it. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+	Location    *string   `json:"location,omitempty"`
+	Notes       *string   `json:"notes,omitempty"`
 
 	// OccurrenceKey Required for occurrence and following.
 	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
+
+	// OnlyKinds Replaces the list (series and following scopes). An empty list clears it. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded.
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
 
 	// Reminders Replaces the reminders (series and following scopes). An empty list turns them off.
 	Reminders *[]int `json:"reminders,omitempty"`
@@ -10086,6 +10113,17 @@ type SchoolImportResult struct {
 type SchoolSpan struct {
 	From string `json:"from"`
 	To   string `json:"to"`
+}
+
+// ScreenCamera defines model for ScreenCamera.
+type ScreenCamera struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ScreenCameraList defines model for ScreenCameraList.
+type ScreenCameraList struct {
+	Cameras []ScreenCamera `json:"cameras"`
 }
 
 // ScreenIdentifyRequest defines model for ScreenIdentifyRequest.

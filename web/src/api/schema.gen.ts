@@ -4791,6 +4791,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/held-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Days on which my reminders for an event were held back
+         * @description Only the signed-in person's own days, newest first. A reminder is held when its event names kinds of day that do not fit that person's day. It says nothing about which kind of day it was.
+         */
+        get: operations["listHeldEventReminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/events/{eventId}": {
         parameters: {
             query?: never;
@@ -8274,6 +8297,48 @@ export interface paths {
          * @description It goes to the recycle bin and stops showing at once, on screens too.
          */
         delete: operations["deleteAlbumPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/cameras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cameras a screen may show
+         * @description Called with the screen's own token. Answers only if the screen's settings list cameras. Lists only the cameras an admin granted to this one screen, with their names and nothing else.
+         */
+        get: operations["getDisplayCameras"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/cameras/{cameraId}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One picture from a camera on a screen
+         * @description Called with the screen's own token. A picture only if this screen was granted this camera; any other screen is told it does not exist, and a grant taken back stops the next picture. Sent with no-store and never kept.
+         */
+        get: operations["getDisplayCameraSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -11839,6 +11904,10 @@ export interface components {
             private: boolean;
             /** @description Minutes before an occurrence starts that a reminder goes out, each different, up to a week. Reminders reach the organiser and the invitees who have not declined, within five minutes of their time. */
             reminders: number[];
+            /** @description Optional. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             audience: components["schemas"]["CalendarAudience"];
         };
         CreateCalendarEventRequest: {
@@ -11856,6 +11925,10 @@ export interface components {
             rDates?: string[];
             /** @description Minutes before an occurrence starts that a reminder goes out. */
             reminders?: number[];
+            /** @description Optional. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             audience?: components["schemas"]["CalendarAudience"];
             changeId: string;
         };
@@ -11883,6 +11956,10 @@ export interface components {
             rule?: string;
             /** @description Replaces the reminders (series and following scopes). An empty list turns them off. */
             reminders?: number[];
+            /** @description Replaces the list (series and following scopes). An empty list clears it. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Replaces the list (series and following scopes). An empty list clears it. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
         };
         CalendarEventEdit: {
             event: components["schemas"]["CalendarEvent"];
@@ -12497,6 +12574,13 @@ export interface components {
         };
         AllowOutboundHostRequest: {
             host: string;
+        };
+        ScreenCamera: {
+            id: string;
+            name: string;
+        };
+        ScreenCameraList: {
+            cameras: components["schemas"]["ScreenCamera"][];
         };
         ScreenPinStatus: {
             set: boolean;
@@ -14590,6 +14674,8 @@ export interface components {
             icon: string;
             /** @description A change into or out of this kind of day is a change of home, reminded the day before. */
             handover?: boolean;
+            /** @description A packing note for a change of home. Given only to people who may set days. */
+            packing?: string;
         };
         DayProfileList: {
             profiles: components["schemas"]["DayProfile"][];
@@ -14608,6 +14694,8 @@ export interface components {
             icon?: string;
             /** @description Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was. */
             handover?: boolean;
+            /** @description A packing note to take along, such as "Swim kit, school bag, charger". Left out on a save it stays as it was; an empty one clears it. */
+            packing?: string;
         };
         DayRule: {
             id: string;
@@ -14687,6 +14775,8 @@ export interface components {
             /** @description Two assignments of the same strength disagreed; the newest won. */
             conflict: boolean;
             others?: string[];
+            /** @description The kind's packing note, for people who may read the day. */
+            packing?: string;
         };
         DayProfileDays: {
             days: components["schemas"]["DayResolution"][];
@@ -30293,6 +30383,49 @@ export interface operations {
             };
         };
     };
+    listHeldEventReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        days: string[];
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getCalendarEvent: {
         parameters: {
             query?: never;
@@ -41855,6 +41988,102 @@ export interface operations {
             };
             /** @description No such group, album or photo, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayCameras: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenCameraList"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not show that. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayCameraSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such camera for this screen. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Asked again too soon. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The camera could not be reached. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

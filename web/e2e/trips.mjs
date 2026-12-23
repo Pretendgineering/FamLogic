@@ -55,6 +55,7 @@ await page.route('**/v1/**', (route) => {
   if (p === '/v1/groups/g1/invitations') return json({ invitations: [] });
   if (p === '/v1/groups/g1/profiles') return json({ profiles: [] });
   if (p === '/v1/groups/g1/contacts') return json({ contacts: [] });
+  if (p === '/v1/groups/g1/polls') { calls.push(`polls ${u.searchParams.get('hostId')}`); return json({ polls: [], canMake: true }); }
   const base = '/v1/groups/g1/trips';
   if (p === base && req.method() === 'GET') return json({ trips });
   if (p === base && req.method() === 'POST') { calls.push(`trip ${body.name} ${body.start}..${body.end} ${(body.travelers ?? []).join('+')} ${(body.guests ?? []).join('+')}`); trips = [trip(body)]; return json(trips[0], 201); }
@@ -87,6 +88,8 @@ await page.fill('dialog[open] input >> nth=-1', 'Aunt Wren, Uncle Fir');
 if (shots) await page.screenshot({ path: path.join(shots, 'trip-new-phone.png') });
 await page.click('dialog[open] button:has-text("Save")');
 await page.waitForSelector('[data-testid=who-sees]');
+await page.waitForSelector('[data-testid=votes] button:has-text("Make a poll")');
+check(calls.some((c) => /^polls t\d*/.test(c) || c.startsWith('polls ')), 'the trip asks for its own polls: ' + calls.join(','));
 check(calls.includes('trip Lake weekend 2027-02-12..2027-02-14 m2 Aunt Wren+Uncle Fir'), `the trip was sent: ${calls.join(' | ')}`);
 check((await page.textContent('[data-testid=who-sees]')).includes('Only Robin, Mo can see this trip'), 'a new trip says only its maker and travelers see it');
 // stops

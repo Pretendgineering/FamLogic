@@ -45,7 +45,7 @@ func apiDayOverride(o dayprofiles.Override) DayOverride {
 }
 
 func apiDayResolution(r dayprofiles.Resolution) DayResolution {
-	out := DayResolution{Date: r.Date, ProfileId: optional(r.ProfileID), Source: DayResolutionSource(r.Source), Conflict: r.Conflict, By: optional(r.By)}
+	out := DayResolution{Date: r.Date, ProfileId: optional(r.ProfileID), Source: DayResolutionSource(r.Source), Conflict: r.Conflict, By: optional(r.By), Packing: optional(r.Packing)}
 	if r.Scope != "" {
 		sc := DayResolutionScope(r.Scope)
 		out.Scope = &sc
@@ -110,7 +110,7 @@ func dayProfilesRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DayProfile
 		canMake, canAssign, canSetMine := ds.Abilities(r.Context(), a)
 		out := DayProfileList{Profiles: make([]DayProfile, 0, len(list)), Me: me, CanMake: canMake, CanAssign: canAssign, CanSetMine: &canSetMine}
 		for _, p := range list {
-			out.Profiles = append(out.Profiles, DayProfile{Id: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, Handover: &p.Handover})
+			out.Profiles = append(out.Profiles, DayProfile{Id: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, Handover: &p.Handover, Packing: optional(p.Packing)})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -120,12 +120,12 @@ func dayProfilesRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DayProfile
 			if !decode(w, r, &in) {
 				return
 			}
-			p, err := ds.SaveProfile(r.Context(), a, dayprofiles.ProfileInput{ID: idFrom(r), Name: in.Name, Color: in.Color, Icon: str(in.Icon), Handover: in.Handover})
+			p, err := ds.SaveProfile(r.Context(), a, dayprofiles.ProfileInput{ID: idFrom(r), Name: in.Name, Color: in.Color, Icon: str(in.Icon), Handover: in.Handover, Packing: in.Packing})
 			if err != nil {
 				fail(w, err)
 				return
 			}
-			writeJSON(w, status, DayProfile{Id: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, Handover: &p.Handover})
+			writeJSON(w, status, DayProfile{Id: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, Handover: &p.Handover, Packing: optional(p.Packing)})
 		}
 	}
 	route("POST "+base+"/kinds", true, save(http.StatusCreated, func(*http.Request) string { return "" }))

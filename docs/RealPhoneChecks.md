@@ -95,3 +95,20 @@ Use two real phones signed in to two accounts of one test group (one will share,
 2. Set it to show the whole picture, then to shuffled. The picture is no longer cropped, and the order changes.
 3. Sign in as a member who can see no albums. The tile says "No pictures to show".
 4. Turn off the connection. The tile says "Loading" for a picture it cannot fetch and carries on when the connection is back.
+
+
+## Upcoming events widget on another launcher (XC-ANDROID)
+
+1. On a phone with another launcher, add the FamLogic Upcoming events widget. It asks whether to show event titles. Leave it ticked: the next events appear with Today, Tomorrow or the day, and the time in the phone's style.
+2. Add a second widget and untick the box. It shows only the times, and the first widget is unchanged.
+3. Sign out of FamLogic. At the next update both widgets say to sign in and show no events.
+4. Sign in as a member who may not see a calendar's events. Those events never appear.
+5. Turn the phone dark. The widget turns dark. Remove a widget and add another: it asks again.
+
+## Cameras on a shared screen (S24 and S33)
+
+1. Register a camera that gives a still picture. Give the kitchen screen a Cameras tile, tick Cameras for that screen, and allow the camera for that screen under Cameras, Who can view. The kitchen screen shows the camera's name and a picture that updates at the chosen interval.
+2. The living room screen, with the same tile but no permission for the camera, says "No cameras to show".
+3. Take the camera's permission back for the kitchen screen. Within one update the picture is gone and the camera's name too.
+4. Turn the camera off. The tile says there is no picture right now and recovers when the camera is back.
+5. Leave the screen's page. Nothing from the camera stays in the browser's storage or cache.

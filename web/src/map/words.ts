@@ -62,3 +62,21 @@ export function batteryLine(p: Pick<LocationPerson, 'battery'>): string {
   if (!b) return '';
   return `Battery ${b.percent}%${b.charging ? ', charging' : ''}`;
 }
+
+/** The retention choices for my own detailed history. 0 is kept until I delete it. */
+export const historyKeepChoices: { days: number; label: string }[] = [
+  { days: 7, label: '7 days' },
+  { days: 30, label: '30 days' },
+  { days: 90, label: '90 days' },
+  { days: 365, label: 'A year' },
+  { days: 0, label: 'Until I delete it' },
+];
+
+const historyPrecisionWords: Record<string, string> = { exact: 'exact', approximate: 'approximate', city: 'town only' };
+
+/** One replayed point as a line of words. Coordinates are shown at the precision they were shared at. */
+export function historyLine(p: { at: string; lat: number; lng: number; precision: string }): string {
+  const t = new Date(p.at).toISOString().slice(11, 16);
+  const places = p.precision === 'exact' ? 5 : p.precision === 'approximate' ? 3 : 1;
+  return `${t} UTC, ${p.lat.toFixed(places)}, ${p.lng.toFixed(places)} (${historyPrecisionWords[p.precision] ?? p.precision})`;
+}
