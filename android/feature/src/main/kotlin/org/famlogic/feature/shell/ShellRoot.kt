@@ -222,7 +222,10 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
         LaunchedEffect(active.groupId, active.membershipId, LocalChangesSeen.current) { model.tasks.refreshMine(active.groupId, active.membershipId) }
         val lookAhead = ((home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items?.firstOrNull { it.tile == "calendar" }?.settings ?: emptyMap()).let { org.famlogic.core.home.TileRules.lookAhead(it) }
-        LaunchedEffect(active.groupId, active.membershipId, lookAhead, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead) }
+        val homeItems = (home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items.orEmpty()
+        val wantsCountdown = homeItems.any { it.tile == "countdown" }
+        val wantsMeeting = homeItems.any { it.tile == "next_meeting" }
+        LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting) }
         val tiles by model.tileData.state.collectAsState()
         HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
@@ -344,7 +347,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Profiles -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.profiles.open(active.groupId) }
-            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards, dietary = model.dietary)
+            org.famlogic.feature.profiles.ProfilesCard(model.profiles, careCards = model.careCards, dietary = model.dietary, vaccines = model.vaccines, vet = model.vetVisit)
         }
         GroupFeature.Contacts -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.contacts.open(active.groupId, active.membershipId) }

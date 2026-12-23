@@ -32,6 +32,8 @@ import okhttp3.Call
 /** What Family Meetings need from the server. The server decides who may run a meeting and who may take a job. */
 interface MeetingsBackend {
     suspend fun list(groupId: String): List<Meeting>
+    /** The next family meeting that has not ended, or null when none is planned. */
+    suspend fun next(groupId: String): Meeting? = null
     suspend fun members(groupId: String): Map<String, String>
     suspend fun create(groupId: String, title: String, scheduled: String, topics: List<String>): Meeting
     suspend fun start(groupId: String, meetingId: String): Meeting
@@ -69,6 +71,7 @@ class ApiMeetingsBackend(baseUrl: String, client: Call.Factory = ApiClient.defau
     private val groups = GroupsApi(baseUrl, client)
     private val chores = ChoresApi(baseUrl, client)
     override suspend fun list(groupId: String) = guarded { api.listMeetings(groupId).meetings }
+    override suspend fun next(groupId: String) = guarded { api.getNextMeeting(groupId).meeting }
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members.associate { it.membershipId to it.displayName } }
     override suspend fun create(groupId: String, title: String, scheduled: String, topics: List<String>) = guarded {
         api.createMeeting(groupId, CreateMeetingRequest(title, newChangeId(), scheduled.ifBlank { null }, topics.map { MeetingItemInput(title = it) }))

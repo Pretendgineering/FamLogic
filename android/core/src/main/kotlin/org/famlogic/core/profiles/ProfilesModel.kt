@@ -231,6 +231,16 @@ class ProfilesModel(
             _state.update { it.copy(busy = false) }
         }
     }
+    /** Reads the care history again, after something outside the model (a vet visit) added to it. */
+    fun reloadCare() {
+        val g = groupId ?: return
+        val pet = _state.value.open?.profile ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            val care = runCatching { b.care(g, pet.id) }.getOrNull() ?: return@launch
+            _state.update { if (it.open?.profile?.id == pet.id) it.copy(care = care) else it }
+        }
+    }
     fun cancelRecent() = _state.update { it.copy(recent = null) }
 
     fun name(id: String) = _state.value.names[id] ?: "someone"
