@@ -6,6 +6,7 @@
   import Button from '../ui/Button.svelte';
   import Banner from '../ui/Banner.svelte';
   import BackupDestinations from './BackupDestinations.svelte';
+  import MapServicesAdmin from './MapServicesAdmin.svelte';
 
   let { api, group }: { api: Api; group: GroupMembership } = $props();
   let status = $state<ServerStatus | null>(null);
@@ -92,7 +93,10 @@
   {/if}
 </Card>
 
-{#if status}<BackupDestinations {api} changed={() => api.serverStatus().then((s) => (status = s)).catch(() => {})} />{/if}
+{#if status}
+  <BackupDestinations {api} changed={() => api.serverStatus().then((s) => (status = s)).catch(() => {})} />
+  <MapServicesAdmin {api} />
+{/if}
 
 <style>
   form {

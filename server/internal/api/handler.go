@@ -126,6 +126,8 @@ type Deps struct {
 	Location LocationService
 	// PlaceReminders serves personal place reminders. Nil leaves them off.
 	PlaceReminders PlaceReminderService
+	// MapServices serves the outside map services, off until a server admin switches them on. Nil leaves them off.
+	MapServices MapServicesService
 	// Journeys serves "I'm leaving now" and ETA sharing. Nil leaves them off.
 	Journeys JourneyService
 	// Blobs serves file uploads and downloads. Nil leaves them off.
@@ -263,6 +265,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.PlaceReminders != nil && d.Groups != nil {
 			placeReminderRoutes(mux, d.Identity, d.Groups, d.PlaceReminders)
+		}
+		if d.MapServices != nil && d.Groups != nil {
+			mapServiceRoutes(mux, d.Identity, d.Groups, d.MapServices)
 		}
 		if d.Journeys != nil && d.Groups != nil {
 			journeyRoutes(mux, d.Identity, d.Groups, d.Journeys)

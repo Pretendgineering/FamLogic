@@ -13,3 +13,11 @@ docker compose down          # data stays in the volume
 The image is built from `server/Dockerfile`, with the repository root as the build context (`docker build -f server/Dockerfile .`), so the web app is built and served from the same container (static binary on a distroless base, runs as a non-root user). Its health check runs `famlogic --healthcheck`. Nothing is pushed anywhere from here; publishing images belongs to a later, owner-approved slice. TrueNAS notes come later.
 
 For a step-by-step home install, with backup, restore and updating, see [`docs/Install.md`](../docs/Install.md).
+
+## Optional: your own map servers
+
+Map pictures and address search are off until a Group Admin with Server Admin Mode switches them on under This server. By default they use the public OpenStreetMap servers, which are for light use. A larger family should run its own and set, before starting the server:
+
+- `FAMLOGIC_TILE_URL`, the tile address with `{z}`, `{x}` and `{y}` in it.
+- `FAMLOGIC_TILE_ATTRIBUTION`, the credit line shown under the map.
+- `FAMLOGIC_SEARCH_URL`, the address-search service (a Nominatim server).
