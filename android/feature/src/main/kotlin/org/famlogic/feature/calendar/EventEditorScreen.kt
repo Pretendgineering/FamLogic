@@ -93,6 +93,7 @@ fun EventEditor(editor: EventEditorModel, onClose: () -> Unit) {
             FamText("Goes to you and to invited people who have not said no, within five minutes of the time.", style = FamTextStyle.Hint, color = Fam.colors.muted)
         }
         FamField("Place", s.location, editor::location)
+        FamField("Category (optional)", s.category, editor::category)
         FamField("Notes", s.notes, editor::notes, singleLine = false)
         if (loaded == null) {
             FamText("Share with", weight = FontWeight.SemiBold)
@@ -100,6 +101,7 @@ fun EventEditor(editor: EventEditorModel, onClose: () -> Unit) {
         }
         editor.invites?.let { InvitesSection(it, editor.hasDate) }
         editor.rides?.let { RidesSection(it, editor.hasDate) }
+        editor.leaveBy?.let { LeaveBySection(it) }
         if (s.warn.isNotEmpty()) FamBanner(BannerKind.Warn, s.warn)
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2)), modifier = Modifier.padding(top = Fam.space(2))) {
@@ -198,4 +200,31 @@ fun RidesSection(model: org.famlogic.core.calendar.RidesModel, hasDate: Boolean)
         for (e in s.data.log) FamText(org.famlogic.core.calendar.RideWords.logLine(e, model::nameOf), style = FamTextStyle.Hint, color = c.muted)
     }
     FamText(org.famlogic.core.calendar.RideWords.PRIVACY, style = FamTextStyle.Hint, color = c.muted)
+}
+
+/** When to leave (06Q): minutes to get there, typed or taken from a saved trip, time to get ready and time to spare. No location is read. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun LeaveBySection(model: org.famlogic.core.calendar.LeaveByModel) {
+    val s by model.state.collectAsState()
+    if (s.loading || (!model.canEdit && s.current.travelMinutes == null)) return
+    FamText("When to leave", style = FamTextStyle.Card)
+    org.famlogic.core.calendar.LeaveByWords.text(s.current).takeIf { it.isNotEmpty() }?.let { FamText(it, color = Fam.colors.muted) }
+    if (!model.canEdit) return
+    if (s.trips.isNotEmpty()) {
+        FamText("Use a saved trip", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            FamChoice("Type the minutes", s.trip.isEmpty(), { model.trip("") })
+            for (j in s.trips) FamChoice("${j.name} (${j.minutes} min)", s.trip == j.id, { model.trip(j.id) })
+        }
+    }
+    if (s.trip.isEmpty()) FamField("Minutes to get there", s.travel, model::travel)
+    FamField("Minutes to get ready (10 if empty)", s.prep, model::prep)
+    FamField("Minutes to spare (5 if empty)", s.buffer, model::buffer)
+    if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+    if (s.saved.isNotEmpty()) FamBanner(BannerKind.Info, s.saved)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamButton("Save when to leave", { model.save() }, kind = ButtonKind.Secondary, busy = s.busy)
+        if (s.current.travelMinutes != null) FamButton("Remove", { model.clear() }, kind = ButtonKind.Secondary, enabled = !s.busy)
+    }
 }

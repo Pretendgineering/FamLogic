@@ -540,6 +540,12 @@ class ServerRoundTripTest {
         val due = java.time.OffsetDateTime.parse("2027-01-30T09:00:00Z")
         assertEquals(due.toInstant(), b.calendar.setRsvpBy(gid, dueEvent.id, due)!!.toInstant())
         assertEquals(null, b.calendar.setRsvpBy(gid, dueEvent.id, null))
+        assertEquals(null, b.calendar.leaveBy(gid, dueEvent.id).travelMinutes)
+        val leave = b.calendar.setLeaveBy(gid, dueEvent.id, org.famlogic.core.api.models.SetCalendarLeaveByRequest(travelMinutes = 20, prepMinutes = 10))
+        assertEquals("20 min to get there, 10 min to get ready, 5 min to spare.", org.famlogic.core.calendar.LeaveByWords.text(leave))
+        b.calendar.clearLeaveBy(gid, dueEvent.id)
+        assertEquals(null, b.calendar.leaveBy(gid, dueEvent.id).travelMinutes)
+        assertTrue(b.calendar.savedTrips(gid).isEmpty())
         // Search finds what was just made, saves a search and forgets it.
         val sr = b.search
         assertTrue(sr.modules().isNotEmpty())
