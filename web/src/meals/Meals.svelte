@@ -10,7 +10,8 @@
   import { amount } from '../recipes/words';
   import Polls from '../polls/Polls.svelte';
   import Dietary from './Dietary.svelte';
-  import { dayLabel, iso, nudge, weekDays, weekStart } from './weeks';
+  import { recipeChanges } from './compare';
+  import { addDays, dayLabel, iso, nudge, weekDays, weekStart } from './weeks';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
   let members = $state<Member[]>([]);
@@ -39,6 +40,9 @@
   let detail = $state<Meal | null>(null);
   let detailServings = $state('');
   let detailCook = $state('');
+  let changes = $state<string[] | null>(null);
+  let leftDay = $state('');
+  let leftSlot = $state('');
 
   async function load() {
     try {
@@ -129,6 +133,27 @@
     detail = m;
     detailServings = String(m.servings);
     detailCook = m.cookId ?? '';
+    changes = null;
+    leftDay = addDays(m.day, 1);
+    leftSlot = slots.includes('Lunch') ? 'Lunch' : (slots[0] ?? '');
+  }
+  async function compareRecipe() {
+    const m = detail;
+    if (!m?.recipeId || !m.recipeRev) return;
+    try {
+      const [was, now] = await Promise.all([api.recipe(group.groupId, m.recipeId, m.recipeRev), api.recipe(group.groupId, m.recipeId)]);
+      changes = recipeChanges(was, now);
+    } catch {
+      changes = null;
+      error = 'Could not compare the recipe versions.';
+    }
+  }
+  // Leftovers are their own meal on a later day. They add no ingredients and say nothing about who ate the first dinner.
+  async function planLeftovers() {
+    const m = detail;
+    detail = null;
+    if (!m || !leftDay || !leftSlot) return;
+    await act('leftovers', () => api.planMeal(group.groupId, { day: leftDay, slot: leftSlot, title: `Leftover ${m.title}`, servings: m.servings, leftoverOf: m.id }));
   }
   async function saveDetail() {
     const m = detail;
@@ -317,7 +342,13 @@
 {#if detail}
   <Dialog open={true} title={detail.title} onclose={() => (detail = null)}>
     <p class="quiet">{detail.slot} on {dayLabel(detail.day)}{detail.recipeRev ? `, recipe version ${detail.recipeRev}` : ''}</p>
-    {#if detail.newerRev}<p>The recipe has a newer version ({detail.newerRev}). This meal keeps version {detail.recipeRev} until you update it.</p>{/if}
+    {#if detail.newerRev}<p>The recipe has a newer version ({detail.newerRev}). This meal keeps version {detail.recipeRev} until you update it.</p>
+      <Button variant="secondary" onclick={() => void compareRecipe()}>See what changed</Button>
+      {#if changes}
+        {#if changes.length === 0}<p class="quiet">Nothing a cook would notice has changed.</p>
+        {:else}<ul class="changes">{#each changes as c (c)}<li>{c}</li>{/each}</ul>{/if}
+      {/if}
+    {/if}
     <label class="f">Servings
       <input type="number" min="1" max="200" bind:value={detailServings} />
     </label>
@@ -327,6 +358,19 @@
         {#each members.filter((m) => !m.suspended) as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}
       </select>
     </label>
+    {#if !detail.leftoverOf}
+      <fieldset class="left">
+        <legend>Plan the leftovers</legend>
+        <label class="f">Day
+          <input type="date" bind:value={leftDay} min={detail.day} />
+        </label>
+        <label class="f">Meal
+          <select bind:value={leftSlot}>{#each slots as sl (sl)}<option value={sl}>{sl}</option>{/each}</select>
+        </label>
+        <Button variant="secondary" disabled={!leftDay || !leftSlot} onclick={() => void planLeftovers()}>Plan leftovers</Button>
+        <p class="quiet">Leftovers add nothing to the shopping list.</p>
+      </fieldset>
+    {/if}
     {#if detail}<Dietary {api} {group} ingredients={(recipes.find((r) => r.id === detail?.recipeId)?.ingredients ?? []).map((g) => g.name)} />{/if}
     {#if detail}<Polls {api} {group} hostId={detail.id} hostKind="meal" {members} />{/if}
     {#snippet actions()}
@@ -341,6 +385,9 @@
 {/if}
 
 <style>
+  .changes { margin: 0; padding-left: var(--s4, 1.25rem); }
+  .left { display: grid; gap: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2); margin: 0; }
+  .left legend { padding: 0 var(--s1); }
   .meals { display: grid; gap: var(--s3); min-width: 0; }
   .nav { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
   .day { display: grid; gap: var(--s1); min-width: 0; }

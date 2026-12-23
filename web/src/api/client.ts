@@ -916,6 +916,7 @@ export class Api {
   recipes = (groupId: string) => this.call<{ recipes: Recipe[] }>('GET', this.recipePath(groupId));
   saveRecipe = (groupId: string, id: string | null, body: { title: string; servings: number; shared: boolean; ingredients: RecipeIngredient[]; steps: string[]; source?: string; notes?: string }) =>
     id ? this.call<Recipe>('PUT', `${this.recipePath(groupId)}/${encodeURIComponent(id)}`, body) : this.call<Recipe>('POST', this.recipePath(groupId), body);
+  recipe = (groupId: string, id: string, rev?: number) => this.call<Recipe>('GET', `${this.recipePath(groupId)}/${encodeURIComponent(id)}${rev ? `?rev=${rev}` : ''}`);
   retireRecipe = (groupId: string, id: string) => this.call<void>('DELETE', `${this.recipePath(groupId)}/${encodeURIComponent(id)}`);
   scaleRecipe = (groupId: string, id: string, servings: number) => this.call<{ servings: number; ingredients: RecipeIngredient[] }>('GET', `${this.recipePath(groupId)}/${encodeURIComponent(id)}/scaled?servings=${servings}`);
   private timerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timers`;
