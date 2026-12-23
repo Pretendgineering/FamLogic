@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	"github.com/pretendgineering/famlogic/server/internal/pantry"
-	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 // Cookable is how well the pantry covers one recipe.

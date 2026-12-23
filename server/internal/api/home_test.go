@@ -12,13 +12,13 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 	"github.com/pretendgineering/famlogic/server/internal/tiles"
 )
 
 func TestHomeLayouts(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "h.db"))
+	db, err := testdb.Open(filepath.Join(dir, "h.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func TestHomeLayouts(t *testing.T) {
 
 func TestHomeRefusesInvalidLayouts(t *testing.T) {
 	dir := t.TempDir()
-	db, _ := store.Open(filepath.Join(dir, "h.db"))
+	db, _ := testdb.Open(filepath.Join(dir, "h.db"))
 	defer db.Close()
 	ms, _ := migrate.Embedded()
 	migrate.Up(db, ms, dir, time.Now)
@@ -161,7 +161,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "m.db"))
+	db, err := testdb.Open(filepath.Join(dir, "m.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -287,7 +287,7 @@ func TestHomeStartersAndManagedHome(t *testing.T) {
 // app cannot wipe them), cleared by an empty list, and bounded.
 func TestHomePageNames(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "h.db"))
+	db, err := testdb.Open(filepath.Join(dir, "h.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func TestHomePageNames(t *testing.T) {
 // it back once the tool is on.
 func TestHomeStartersLeaveOutToolsThatAreOff(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "h.db"))
+	db, err := testdb.Open(filepath.Join(dir, "h.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestHomeStartersLeaveOutToolsThatAreOff(t *testing.T) {
 
 func TestHomeStartersLeaveOutTilesThePersonCannotView(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "h.db"))
+	db, err := testdb.Open(filepath.Join(dir, "h.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +451,7 @@ func TestHomeStartersLeaveOutTilesThePersonCannotView(t *testing.T) {
 
 func TestHomeBadgesFollowMute(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "h.db"))
+	db, err := testdb.Open(filepath.Join(dir, "h.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

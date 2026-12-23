@@ -13,7 +13,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 const pw = "correct horse battery"
@@ -21,7 +21,7 @@ const pw = "correct horse battery"
 func setup(t *testing.T) (http.Handler, *identity.Service) {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "f.db"))
+	db, err := testdb.Open(filepath.Join(dir, "f.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +137,7 @@ func TestSigningOutOthersOnlyTouchesThisAccount(t *testing.T) {
 
 func TestSetupOverHTTP(t *testing.T) {
 	dir := t.TempDir()
-	db, _ := store.Open(filepath.Join(dir, "f.db"))
+	db, _ := testdb.Open(filepath.Join(dir, "f.db"))
 	t.Cleanup(func() { db.Close() })
 	ms, _ := migrate.Embedded()
 	migrate.Up(db, ms, dir, time.Now)
@@ -219,7 +219,7 @@ func TestWrongCodesGetThrottledOverHTTP(t *testing.T) {
 
 func TestSetupNeedsTheSetupPassword(t *testing.T) {
 	dir := t.TempDir()
-	db, _ := store.Open(filepath.Join(dir, "f.db"))
+	db, _ := testdb.Open(filepath.Join(dir, "f.db"))
 	t.Cleanup(func() { db.Close() })
 	ms, _ := migrate.Embedded()
 	migrate.Up(db, ms, dir, time.Now)

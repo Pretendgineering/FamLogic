@@ -30,6 +30,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import java.time.Instant
 import kotlinx.coroutines.delay
+import org.famlogic.core.carmode.ApiCarBackend
+import org.famlogic.core.carmode.CarFunction
+import org.famlogic.core.carmode.CarHomeModel
 import org.famlogic.core.launcher.ApiLauncherBackend
 import org.famlogic.core.launcher.AppInfo
 import org.famlogic.core.launcher.Drawer
@@ -46,6 +49,7 @@ import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamTheme
 import org.famlogic.feature.launcher.AppDrawer
 import org.famlogic.feature.launcher.CalmPage
+import org.famlogic.feature.launcher.CarHome
 import org.famlogic.feature.launcher.ChooseDevice
 import org.famlogic.feature.shell.ShellRoot
 
@@ -79,6 +83,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         scope = viewModelScope,
         onSignedOut = { shell.start() },
     )
+    val car = CarHomeModel(backend = { settings.serverUrl?.let { ApiCarBackend(it) } }, scope = viewModelScope)
     val drawerStore = PrefsDrawerStore(app)
 
     init { shell.start() }
@@ -138,6 +143,18 @@ class LauncherActivity : ComponentActivity() {
         startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    /** The car screen's controls. Each one still goes through the same gate as every other way of opening an app. */
+    private fun openCar(f: CarFunction) {
+        if (!vm.car.state.value.car.gate(f).allowed) return
+        when (f) {
+            CarFunction.Calls -> open(AppInfo("dialer", "Phone"))
+            CarFunction.Navigation -> runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+            else -> Unit
+        }
+    }
+
     @Composable
     private fun LauncherRoot() {
         val shell by vm.shell.state.collectAsState()
@@ -145,6 +162,15 @@ class LauncherActivity : ComponentActivity() {
         var apps by remember { mutableStateOf(false) }
         var prefs by remember { mutableStateOf(vm.drawerStore.load()) }
         var skipped by remember { mutableStateOf(false) }
+        var famlogic by remember { mutableStateOf(false) }
+        val car by vm.car.state.collectAsState()
+        val snap = l.snapshot
+        // A car screen asks the server who may drive and what stays open; a head unit restart always starts as driving.
+        LaunchedEffect(snap?.groupId, snap?.deviceId) {
+            vm.car.reconnected()
+            if (snap != null) vm.car.load(snap.groupId, snap.deviceId)
+        }
+        LaunchedEffect(Unit) { while (true) { delay(5_000); vm.car.tick() } }
         val main = shell.screen as? Screen.Main
         // Time moves rules: bedtime, a block ending, an allowance running out. Re-work them each minute from what is held.
         LaunchedEffect(Unit) {
@@ -163,12 +189,13 @@ class LauncherActivity : ComponentActivity() {
                         BackHandler { apps = false }
                         AppDrawer(vm.launcher, prefs, ::open, { prefs = it; vm.drawerStore.save(it) })
                     }
+                    car.active && !famlogic -> CarHome(vm.car, onOpen = ::openCar, onFamLogic = { famlogic = true })
                     l.global.bedtime || l.global.windDown -> CalmPage(if (l.global.bedtime) "It is bedtime." else "Bedtime is soon.") { apps = false }
                     main != null && !l.chosen && !skipped && shell.activeGroupId != null ->
                         ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(), onSkip = { skipped = true })
                     else -> CompositionLocalProvider(LocalLauncherTiles provides tiles) { ShellRoot(vm.shell) }
                 }
-                if (main != null && !apps) {
+                if (main != null && !apps && !(car.active && !famlogic)) {
                     FamButton("Apps", { apps = true }, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 88.dp), kind = ButtonKind.Primary)
                 }
             }

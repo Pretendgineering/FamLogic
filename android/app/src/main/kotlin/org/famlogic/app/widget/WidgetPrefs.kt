@@ -8,5 +8,7 @@ class WidgetPrefs(context: Context) {
 
     fun showTitles(id: Int) = p.getBoolean("titles.$id", true)
     fun setShowTitles(id: Int, on: Boolean) { p.edit().putBoolean("titles.$id", on).apply() }
-    fun forget(ids: IntArray) { p.edit().apply { ids.forEach { remove("titles.$it") } }.apply() }
+    fun forget(ids: IntArray) { p.edit().apply { ids.forEach { remove("titles.$it"); remove("task_titles.$it") } }.apply() }
+    fun showTaskTitles(id: Int) = p.getBoolean("task_titles.$id", true)
+    fun setShowTaskTitles(id: Int, on: Boolean) { p.edit().putBoolean("task_titles.$id", on).apply() }
 }

@@ -16,7 +16,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/journal"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 type evFx struct {
@@ -32,7 +32,7 @@ type evFx struct {
 func newEvFx(t *testing.T) *evFx {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "e.db"))
+	db, err := testdb.Open(filepath.Join(dir, "e.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

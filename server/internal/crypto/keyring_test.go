@@ -12,6 +12,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 var ctx = context.Background()
@@ -23,7 +24,7 @@ func testDB(t *testing.T) (string, *sql.DB) {
 	t.Helper()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "famlogic.db")
-	db, err := store.Open(path)
+	db, err := testdb.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}

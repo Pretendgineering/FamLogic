@@ -68,6 +68,7 @@ type Scope struct {
 var ActionLabels = map[string]string{
 	"view":          "Read",
 	"interact":      "Tick off and reply",
+	"complete":      "Tick off",
 	"create_shared": "Add",
 	"edit_own":      "Change what it added",
 	"edit_shared":   "Change anything shared",
@@ -79,7 +80,7 @@ var actionOrder = []string{"view", "interact", "create_shared", "edit_own", "edi
 // profiles and anything about children are left out on purpose: they need their own grant the
 // specification has not defined. Deleting, sharing, exporting and managing are never offered.
 var scopes = []Scope{
-	{"tasks", "Tasks and checklists", actionOrder},
+	{"tasks", "Tasks and checklists", []string{"view", "complete", "create_shared", "edit_own", "edit_shared"}}, // tasks have no "interact": ticking off is "complete"
 	{"shopping", "Shopping lists", actionOrder},
 	{"calendar", "Calendar", actionOrder},
 	{"pantry", "Pantry", actionOrder},

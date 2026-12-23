@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 // Cheap parameters keep the tests fast; production uses DefaultParams.
@@ -17,7 +17,7 @@ var testParams = Params{Memory: 8, Time: 1, Threads: 1}
 func testService(t *testing.T) *Service {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "f.db"))
+	db, err := testdb.Open(filepath.Join(dir, "f.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

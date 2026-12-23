@@ -15,13 +15,13 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
-	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 func TestAgentKeysOnTasks(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "t.db"))
+	db, err := testdb.Open(filepath.Join(dir, "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +62,7 @@ func TestAgentKeysOnTasks(t *testing.T) {
 	}
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
 	as := &agents.Service{DB: db, Allow: agents.Allow(allow)}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Tasks: &tasks.Service{DB: db, Records: rs, Allow: allow}, Agents: as, AgentAuth: as})
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Tasks: &tasks.Service{DB: db, Records: rs, Allow: allow}, Agents: as, AgentAuth: as, MCP: as})
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	base := "/v1/groups/" + cedar.GroupID + "/tasks"
 	keys := "/v1/groups/" + cedar.GroupID + "/agent-credentials"
@@ -144,5 +144,133 @@ func TestAgentKeysOnTasks(t *testing.T) {
 	do(h, "POST", keys+"/"+id+"/revoke", rt.Token, nil)
 	if rec := do(h, "GET", base+"?tab=tasks", readKey, nil); rec.Code != 401 {
 		t.Fatalf("a revoked key: %d", rec.Code)
+	}
+
+	// Ticking off: a key with the Tick off grant ticks an item and completes a task; the record says so.
+	tickKey := mk(map[string]string{"area": "tasks", "action": "complete"})
+	var gl Task
+	rec = do(h, "POST", base, rt.Token, map[string]any{"title": "Groceries", "items": []string{"Milk", "Eggs"}, "audience": map[string]any{"kind": "everyone"}, "changeId": "g1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &gl)
+	if rec.Code != 201 || len(gl.Items) != 2 {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
+	}
+	item := base + "/" + gl.Id + "/items/" + gl.Items[0].Id
+	if rec := do(h, "PUT", item, readKey, map[string]any{"baseRevision": gl.Revision, "done": true, "changeId": "i0"}); rec.Code != 401 && rec.Code != 403 {
+		t.Fatalf("a Read key ticking: %d", rec.Code)
+	}
+	rec = do(h, "PUT", item, tickKey, map[string]any{"baseRevision": gl.Revision, "done": true, "changeId": "i1"})
+	var ticked Task
+	_ = json.Unmarshal(rec.Body.Bytes(), &ticked)
+	if rec.Code != 200 || !ticked.Items[0].Done || ticked.Items[0].Via == nil || *ticked.Items[0].Via != "AI and API access: Helper" {
+		t.Fatalf("a key ticking: %d %s", rec.Code, rec.Body.String())
+	}
+	// A person ticking leaves no label.
+	rec = do(h, "PUT", base+"/"+gl.Id+"/items/"+gl.Items[1].Id, rt.Token, map[string]any{"baseRevision": ticked.Revision, "done": true, "changeId": "i2"})
+	var both Task
+	_ = json.Unmarshal(rec.Body.Bytes(), &both)
+	if rec.Code != 200 || both.Items[1].Via != nil {
+		t.Fatalf("a person ticking: %d %s", rec.Code, rec.Body.String())
+	}
+	// Finishing over a task's prerequisites is never an agent's call; plain completion is fine and shows.
+	if rec := do(h, "POST", base+"/"+gl.Id+"/complete", tickKey, map[string]any{"baseRevision": both.Revision, "changeId": "c0", "overrideReason": "I say so"}); rec.Code != 403 {
+		t.Fatalf("a key overriding: %d", rec.Code)
+	}
+	rec = do(h, "POST", base+"/"+gl.Id+"/complete", tickKey, map[string]any{"baseRevision": both.Revision, "changeId": "c1"})
+	var done Task
+	_ = json.Unmarshal(rec.Body.Bytes(), &done)
+	last := done.History[len(done.History)-1]
+	if rec.Code != 200 || last.Via == nil || *last.Via != "AI and API access: Helper" {
+		t.Fatalf("a key completing: %d %s", rec.Code, rec.Body.String())
+	}
+	// Changing a task is still a person's: no other write accepts a key.
+	if rec := do(h, "PATCH", base+"/"+gl.Id, tickKey, map[string]any{"baseRevision": done.Revision, "changeId": "e1", "title": "x"}); rec.Code != 401 {
+		t.Fatalf("a key editing: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/"+gl.Id, tickKey, nil); rec.Code != 401 {
+		t.Fatalf("a key deleting: %d", rec.Code)
+	}
+
+	// The same operations over MCP, never wider: a tool shows only for a grant the key holds, every call
+	// runs the same checks, and what it writes carries the same label.
+	mcpKey := mk(map[string]string{"area": "tasks", "action": "view"}, map[string]string{"area": "tasks", "action": "complete"})
+	rpc := func(token string, id int, method string, params any) (int, map[string]any) {
+		body := map[string]any{"jsonrpc": "2.0", "method": method}
+		if id > 0 {
+			body["id"] = id
+		}
+		if params != nil {
+			body["params"] = params
+		}
+		rec := do(h, "POST", "/v1/mcp", token, body)
+		var out map[string]any
+		_ = json.Unmarshal(rec.Body.Bytes(), &out)
+		return rec.Code, out
+	}
+	if code, _ := rpc("", 1, "initialize", nil); code != 401 {
+		t.Fatalf("MCP without a key: %d", code)
+	}
+	if code, _ := rpc(rt.Token, 1, "initialize", nil); code != 401 {
+		t.Fatalf("MCP with a person's sign-in: %d", code)
+	}
+	if code, out := rpc(mcpKey, 1, "initialize", nil); code != 200 || out["result"] == nil {
+		t.Fatalf("initialize: %d %v", code, out)
+	}
+	if code, _ := rpc(mcpKey, 0, "notifications/initialized", nil); code != 202 {
+		t.Fatalf("a notification: %d", code)
+	}
+	names := func(token string) string {
+		_, out := rpc(token, 2, "tools/list", nil)
+		var ns []string
+		if res, ok := out["result"].(map[string]any); ok {
+			for _, t := range res["tools"].([]any) {
+				ns = append(ns, t.(map[string]any)["name"].(string))
+			}
+		}
+		return strings.Join(ns, ",")
+	}
+	if got := names(mcpKey); got != "list_tasks,get_task,tick_item,complete_task" {
+		t.Fatalf("tools for a view and tick key: %s", got)
+	}
+	viewOnly := mk(map[string]string{"area": "tasks", "action": "view"})
+	if got := names(viewOnly); got != "list_tasks,get_task" {
+		t.Fatalf("tools for a read key: %s", got)
+	}
+	if got := names(otherKey); got != "" {
+		t.Fatalf("tools for a key with no task grant: %q", got)
+	}
+	call := func(token, name string, args map[string]any) map[string]any {
+		_, out := rpc(token, 3, "tools/call", map[string]any{"name": name, "arguments": args})
+		res, _ := out["result"].(map[string]any)
+		return res
+	}
+	var g2 Task
+	rec = do(h, "POST", base, rt.Token, map[string]any{"title": "Pack", "items": []string{"Socks"}, "audience": map[string]any{"kind": "everyone"}, "changeId": "m1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &g2)
+	res := call(mcpKey, "list_tasks", map[string]any{"tab": "checklists"})
+	if res == nil || res["isError"] == true || !strings.Contains(res["content"].([]any)[0].(map[string]any)["text"].(string), "Pack") {
+		t.Fatalf("list_tasks: %v", res)
+	}
+	if res := call(viewOnly, "tick_item", map[string]any{"id": g2.Id, "itemId": g2.Items[0].Id, "done": true, "baseRevision": g2.Revision, "changeId": "m2"}); res == nil || res["isError"] != true {
+		t.Fatalf("a read key ticking over MCP: %v", res)
+	}
+	res = call(mcpKey, "tick_item", map[string]any{"id": g2.Id, "itemId": g2.Items[0].Id, "done": true, "baseRevision": g2.Revision, "changeId": "m3"})
+	if res == nil || res["isError"] == true || !strings.Contains(res["content"].([]any)[0].(map[string]any)["text"].(string), "AI and API access: Helper") {
+		t.Fatalf("tick_item over MCP: %v", res)
+	}
+	if res := call(mcpKey, "tick_item", map[string]any{"id": g2.Id, "itemId": g2.Items[0].Id, "done": false, "baseRevision": g2.Revision, "changeId": "m4"}); res["isError"] != true {
+		t.Fatalf("a stale revision was accepted: %v", res)
+	}
+	if _, out := rpc(mcpKey, 4, "tools/call", map[string]any{"name": "delete_task", "arguments": map[string]any{}}); out["error"] == nil {
+		t.Fatalf("an unknown tool was accepted: %v", out)
+	}
+	// A maker who loses the right loses the tool at once.
+	if err := ps.SetPreset(ctx, jules.ID, cedar.GroupID, mem["Robin"], "friend"); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(mcpKey); got != "" {
+		t.Fatalf("tools after the maker lost the right: %q", got)
+	}
+	if res := call(mcpKey, "list_tasks", nil); res == nil || res["isError"] != true {
+		t.Fatalf("a call after the maker lost the right: %v", res)
 	}
 }

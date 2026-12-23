@@ -105,6 +105,13 @@ Use two real phones signed in to two accounts of one test group (one will share,
 4. Sign in as a member who may not see a calendar's events. Those events never appear.
 5. Turn the phone dark. The widget turns dark. Remove a widget and add another: it asks again.
 
+## Tasks and chores widget on another launcher (XC-ANDROID)
+
+1. Add the FamLogic Tasks and chores widget. It asks whether to show task titles. Leave it ticked: your open tasks and chores appear, overdue first, then by due time, with those that have no due time last.
+2. Add a second widget and untick the box. It shows only when each is due and whether it is a task or a chore.
+3. Tick a task off in FamLogic. At the next update it leaves the widget. A task assigned to someone else, a checklist and a routine never appear.
+4. Sign out of FamLogic. At the next update the widget says to sign in and shows nothing. Turn the phone dark: the widget turns dark. Tap the widget: FamLogic opens.
+
 ## Cameras on a shared screen (S24 and S33)
 
 1. Register a camera that gives a still picture. Give the kitchen screen a Cameras tile, tick Cameras for that screen, and allow the camera for that screen under Cameras, Who can view. The kitchen screen shows the camera's name and a picture that updates at the chosen interval.

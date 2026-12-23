@@ -10,7 +10,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 type fx struct {
@@ -25,7 +25,7 @@ type fx struct {
 func newFx(t *testing.T) (*fx, context.Context) {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "n.db"))
+	db, err := testdb.Open(filepath.Join(dir, "n.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

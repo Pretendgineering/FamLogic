@@ -30,6 +30,7 @@
   import Tools from '../tools/Tools.svelte';
   import MapScreen from '../map/Map.svelte';
   import SafetyScreen from '../safety/Safety.svelte';
+  import ChatScreen from '../chat/Chat.svelte';
   import Pantry from '../pantry/Pantry.svelte';
   import Recipes from '../recipes/Recipes.svelte';
   import Meals from '../meals/Meals.svelte';
@@ -42,7 +43,7 @@
   import Displays from '../displays/Displays.svelte';
   import Cameras from '../cameras/Cameras.svelte';
   import ScreenTime from '../launcher/ScreenTime.svelte';
-  import { assetFromHash, featureFromHash, featureHash, features, visibleFeatures, type FeatureId } from '../shell/features';
+  import { assetFromHash, featureFromHash, featureHash, features, groupedFeatures, visibleFeatures, type FeatureId } from '../shell/features';
 
   let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
 
@@ -287,6 +288,7 @@
       {:else if openFeature === 'tools'}<Tools {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'meals'}<Meals {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'map'}<MapScreen {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'chat'}<ChatScreen {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'safety'}<SafetyScreen {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'pantry'}<Pantry {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'recipes'}<Recipes {api} group={active} refresh={changesSeen} />
@@ -308,11 +310,14 @@
     {/key}
   {:else}
     <Card title="Open a part of {active.groupName}">
-      <ul class="features">
-        {#each listed as f (f.id)}
-          <li><a class="feature" href={featureHash(f.id)}><span class="fname">{f.label}</span><span class="fhint">{f.hint}</span></a></li>
-        {/each}
-      </ul>
+      {#each groupedFeatures(listed) as h (h.id)}
+        <h3 class="fhead">{h.label}</h3>
+        <ul class="features">
+          {#each h.items as f (f.id)}
+            <li><a class="feature" href={featureHash(f.id)}><span class="fname">{f.label}</span><span class="fhint">{f.hint}</span></a></li>
+          {/each}
+        </ul>
+      {/each}
     </Card>
   {/if}
   </div>
@@ -365,6 +370,7 @@
   .back { display: inline-flex; align-items: center; min-height: var(--control-min); color: var(--c-text); text-decoration: underline; }
   .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
   .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s2) var(--s3); border: 1px solid var(--c-line); border-radius: var(--r-tile); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }
+  .fhead { margin: var(--s3) 0 var(--s2); font-size: var(--font-hint); color: var(--c-muted); font-weight: 600; }
   .fname { font-weight: 600; }
   .fhint { color: var(--c-muted); font-size: var(--font-hint); }
   .status {

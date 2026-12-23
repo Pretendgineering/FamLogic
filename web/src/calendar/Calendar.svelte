@@ -3,7 +3,8 @@
   // a switch for each calendar layer. Hiding a layer is remembered for this member on
   // every device and never changes who may see an event.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type Calendar, type CalendarInvitation, type CalendarColor, type CalendarOccurrence, type GroupMembership, type Member, type RoutineScheduleEntry, type CalendarHint } from '../api/client';
+  import { Api, ApiError, type Calendar, type CalendarInvitation, type CalendarColor, type CalendarOccurrence, type GroupMembership, type Member, type RoutineScheduleEntry, type CalendarHint, type PermissionEntry } from '../api/client';
+  import { allowed } from '../chores/stars';
   import { fileNameOf, saveText } from '../lib/download';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
@@ -63,6 +64,13 @@
   let calColor = $state<CalendarColor>('blue');
   let busy = $state(false);
 
+  // Making or following a calendar needs the group's Calendar rule. Until it is known the buttons show; the server decides either way.
+  let perms = $state<PermissionEntry[] | null>(null);
+  onMount(() => {
+    void api.permissions(group.groupId, group.membershipId).then((p) => (perms = p.entries)).catch(() => (perms = null));
+  });
+  const canMakeCalendar = $derived(perms === null || allowed(perms, 'calendar', 'create_personal'));
+  const canShareNewCalendar = $derived(perms === null || allowed(perms, 'calendar', 'create_shared'));
   const addable = $derived(calendars.some((c) => !c.readOnly && c.can.includes('add_items')));
   const colorOf = $derived(new Map(calendars.map((c) => [c.id, c.color])));
   const visible = $derived(occurrences.filter((o) => !hidden.includes(o.calendarId)));
@@ -282,8 +290,10 @@
   {/if}
   <div class="row">
     {#if addable}<Button onclick={() => (editing = { occurrence: null, day: view === 'month' || view === 'agenda' ? todayKey() : anchor })}>Add event</Button>{/if}
-    <Button variant="secondary" onclick={() => (addingCalendar = !addingCalendar)}>{addingCalendar ? 'Cancel' : 'New calendar'}</Button>
-    <Button variant="secondary" onclick={() => (following = true)}>Follow a calendar</Button>
+    {#if canMakeCalendar}
+      <Button variant="secondary" onclick={() => (addingCalendar = !addingCalendar)}>{addingCalendar ? 'Cancel' : 'New calendar'}</Button>
+      <Button variant="secondary" onclick={() => (following = true)}>Follow a calendar</Button>
+    {/if}
     {#if view !== 'month'}<Button variant="secondary" onclick={toggleHints}>{showHints ? 'Hide heads-ups' : 'Show heads-ups'}</Button>{/if}
     {#if view === 'day'}<Button variant="secondary" onclick={toggleRoutines}>{showRoutines ? 'Hide routines' : 'Show routines'}</Button>{/if}
     <Button variant="secondary" onclick={() => (feedsOpen = true)}>Feeds</Button>
@@ -302,7 +312,7 @@
           </label>
         {/each}
       </fieldset>
-      <label class="check"><input type="checkbox" bind:checked={calShared} /> Share with everyone in the group</label>
+      {#if canShareNewCalendar}<label class="check"><input type="checkbox" bind:checked={calShared} /> Share with everyone in the group</label>{/if}
       <p class="quiet">{calShared ? 'Everyone can see it and add events. Change this per person under Sharing.' : 'Only you can see it. Share one event from it, or the whole calendar under Sharing.'}</p>
       <Button type="submit" {busy}>Create calendar</Button>
     </form>
