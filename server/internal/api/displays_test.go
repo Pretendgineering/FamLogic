@@ -189,7 +189,7 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(mux, "GET", "/v1/display/meals?from=2026-12-24&days=1", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Soup") {
 		t.Fatalf("the screen's meals: %d %s", rec.Code, rec.Body.String())
 	}
-	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles", "/v1/display/checklists", "/v1/display/maintenance/due", "/v1/display/albums", "/v1/display/photos", "/v1/display/photos/blob_1/file"} {
+	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/announcements", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles", "/v1/display/checklists", "/v1/display/maintenance/due", "/v1/display/albums", "/v1/display/photos", "/v1/display/photos/blob_1/file"} {
 		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 404 {
 			t.Fatalf("%s is not shown by this screen: %d", p, rec.Code)
 		}
@@ -198,7 +198,7 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(h, "PUT", g+"/displays/"+disp.Id, jt.Token, sc); rec.Code != 200 {
 		t.Fatalf("allow board, wake clock and family: %d %s", rec.Code, rec.Body.String())
 	}
-	for p, want := range map[string]string{"/v1/display/boards": "Kitchen", "/v1/display/boards/b1/notices": "Recycling", "/v1/display/wake-schedules": "Casey", "/v1/display/wake-schedules/w1/now": "Casey", "/v1/display/profiles": "Pip", "/v1/display/checklists": "Groceries", "/v1/display/maintenance/due": "MOT"} {
+	for p, want := range map[string]string{"/v1/display/boards": "Kitchen", "/v1/display/boards/b1/notices": "Recycling", "/v1/display/announcements": "Back door", "/v1/display/wake-schedules": "Casey", "/v1/display/wake-schedules/w1/now": "Casey", "/v1/display/profiles": "Pip", "/v1/display/checklists": "Groceries", "/v1/display/maintenance/due": "MOT"} {
 		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("%s: %d %s", p, rec.Code, rec.Body.String())
 		}
@@ -262,6 +262,9 @@ type fakeScreenBoard struct{}
 
 func (fakeScreenBoard) ScreenBoards(context.Context, string) ([]board.Board, error) {
 	return []board.Board{{ID: "b1", Name: "Kitchen"}}, nil
+}
+func (fakeScreenBoard) ScreenAnnouncements(context.Context, string) ([]board.Notice, error) {
+	return []board.Notice{{ID: "n9", BoardID: "b1", Text: "Back door is stuck", Priority: "urgent", Required: true, Posted: time.Now()}}, nil
 }
 func (fakeScreenBoard) ScreenNotices(context.Context, string, string) ([]board.Notice, error) {
 	return []board.Notice{{ID: "n1", BoardID: "b1", Text: "Recycling is Thursday", Priority: "normal", Posted: time.Now()}}, nil

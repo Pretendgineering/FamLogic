@@ -59,9 +59,10 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/display/photos') return json({ photos: [{ id: 'ph1', revision: 1, albumId: 'al1', fileId: 'blob_a', caption: 'Beach day', taken: '', added: new Date().toISOString(), canRemove: false }] });
   if (u.pathname === '/v1/display/photos/blob_a/file') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
   if (u.pathname === '/v1/display/timeline') return json({ id: 'tl1', ownerId: '', name: 'School day', zone: 'UTC', audience: 'group', rev: 1, canEdit: false, blocks: [{ start: 0, end: 360, label: 'Sleep', emoji: 'Z', color: '#1d3557' }, { start: 360, end: 1320, label: 'Day', emoji: 'D', color: '#ffd166' }, { start: 1320, end: 0, label: 'Night', emoji: 'N', color: '#1d3557' }] });
+  if (u.pathname === '/v1/display/announcements') return json({ notices: [{ id: 'n9', revision: 1, boardId: 'b1', author: '', title: 'Back door', text: 'The back door is stuck, use the front', priority: 'urgent', pinned: false, posted: new Date().toISOString(), canRemove: false, required: true, acknowledged: false, acknowledgedBy: [] }], canInteract: false });
   if (u.pathname === '/v1/display/screen') {
     if (locked) return json({ error: 'this screen is not paired' }, 401);
-    return json({ display: { id: 'ds1', name: 'Kitchen TV', room: 'Kitchen' }, profile, viewer: { modules: ['meals'], addGroceries: false, timers: false }, at: new Date().toISOString() });
+    return json({ display: { id: 'ds1', name: 'Kitchen TV', room: 'Kitchen' }, profile, viewer: { modules: ['meals', 'board'], addGroceries: false, timers: false }, at: new Date().toISOString() });
   }
   return route.abort();
 });
@@ -94,6 +95,7 @@ await page.waitForSelector('text=Pip');
 await page.waitForSelector('text=Still sleeping');
 await page.waitForSelector('text=Oat milk');
 await page.waitForSelector('text=Annual test');
+check(await page.locator('.announce').count() === 1 && (await page.locator('.announce').textContent()).includes('Urgent') && (await page.locator('.announce').textContent()).includes('back door is stuck'), 'an urgent announcement breaks into every page and says it is urgent in words');
 await page.waitForSelector('img[alt="Beach day"]');
 check(sent.some((x) => x.includes('/v1/display/photos/blob_a/file Bearer dsp_abc')), 'the picture frame fetches pictures with the screen token');
 check((await page.locator('img[alt="Beach day"]').getAttribute('src')).startsWith('blob:'), 'a picture is held in memory, not on a public address');
