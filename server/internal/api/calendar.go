@@ -1037,7 +1037,7 @@ func leaveOut(l calendar.LeaveBy) CalendarLeaveBy {
 }
 
 func proposalOut(p calendar.Proposal) CalendarProposal {
-	out := CalendarProposal{Id: p.ID, EventId: p.EventID, Start: p.Start, ProposedBy: p.ProposedBy, CreatedAt: p.CreatedAt, Yes: p.Yes, No: p.No, MyClash: p.MyClash}
+	out := CalendarProposal{Id: p.ID, EventId: p.EventID, Start: p.Start, ProposedBy: p.ProposedBy, CreatedAt: p.CreatedAt, YesCount: p.Yes, NoCount: p.No, MyClash: p.MyClash}
 	if p.Occurrence != "" {
 		o := p.Occurrence
 		out.OccurrenceKey = &o

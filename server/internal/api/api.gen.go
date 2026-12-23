@@ -4454,7 +4454,7 @@ type CalendarProposal struct {
 	// MyClash The new time overlaps something on my own calendar.
 	MyClash bool                    `json:"myClash"`
 	MyVote  *CalendarProposalMyVote `json:"myVote,omitempty"`
-	No      int                     `json:"no"`
+	NoCount int                     `json:"noCount"`
 
 	// OccurrenceKey The date of a repeating event it is for; empty for a single event.
 	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
@@ -4464,8 +4464,8 @@ type CalendarProposal struct {
 	Start string `json:"start"`
 
 	// Votes Who answered what. Only for those who may edit the event or organise it.
-	Votes *[]CalendarProposalVote `json:"votes,omitempty"`
-	Yes   int                     `json:"yes"`
+	Votes    *[]CalendarProposalVote `json:"votes,omitempty"`
+	YesCount int                     `json:"yesCount"`
 }
 
 // CalendarProposalMyVote defines model for CalendarProposal.MyVote.

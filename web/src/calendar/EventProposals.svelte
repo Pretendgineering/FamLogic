@@ -97,7 +97,7 @@
     {#each list as p (p.id)}
       <div class="one">
         <strong>{timeText(p.start, p.end)}</strong>
-        <span class="quiet">{standing({ yes: p.yes, no: p.no, myVote: p.myVote, myClash: p.myClash })}</span>
+        <span class="quiet">{standing({ yes: p.yesCount, no: p.noCount, myVote: p.myVote, myClash: p.myClash })}</span>
         {#if p.votes && p.votes.length > 0}
           <ul>
             {#each p.votes as v (v.memberId)}<li>{nameOf(v.memberId)}: {v.vote}{v.clash ? ', overlaps something of theirs' : ''}</li>{/each}

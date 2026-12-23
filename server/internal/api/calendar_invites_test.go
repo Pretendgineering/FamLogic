@@ -356,7 +356,7 @@ func TestCalendarProposalsAPI(t *testing.T) {
 	}
 	var list CalendarProposalList
 	_ = json.Unmarshal(do(h, "GET", p, fx.rt.Token, nil).Body.Bytes(), &list)
-	if len(list.Proposals) != 1 || list.Proposals[0].Yes != 1 || list.Proposals[0].Votes == nil {
+	if len(list.Proposals) != 1 || list.Proposals[0].YesCount != 1 || list.Proposals[0].Votes == nil {
 		t.Fatalf("%+v", list)
 	}
 	list = CalendarProposalList{}

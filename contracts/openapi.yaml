@@ -26181,11 +26181,11 @@ components:
       required: [memberId, vote, clash]
       properties:
         memberId: {type: string}
-        vote: {type: string, enum: [yes, no]}
+        vote: {type: string, enum: ['yes', 'no']}
         clash: {type: boolean, description: The new time overlaps something on their own calendar. Never says what.}
     CalendarProposal:
       type: object
-      required: [id, eventId, start, proposedBy, createdAt, yes, no, myClash]
+      required: [id, eventId, start, proposedBy, createdAt, yesCount, noCount, myClash]
       properties:
         id: {type: string}
         eventId: {type: string}
@@ -26194,9 +26194,9 @@ components:
         end: {type: string}
         proposedBy: {type: string}
         createdAt: {type: string, format: date-time}
-        yes: {type: integer}
-        no: {type: integer}
-        myVote: {type: string, enum: [yes, no]}
+        yesCount: {type: integer}
+        noCount: {type: integer}
+        myVote: {type: string, enum: ['yes', 'no']}
         myClash: {type: boolean, description: The new time overlaps something on my own calendar.}
         votes:
           type: array
@@ -26222,7 +26222,7 @@ components:
       type: object
       required: [vote]
       properties:
-        vote: {type: string, enum: [yes, no]}
+        vote: {type: string, enum: ['yes', 'no']}
     ApplyCalendarProposalRequest:
       type: object
       required: [baseRevision, changeId]

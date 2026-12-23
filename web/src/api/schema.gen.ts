@@ -10677,8 +10677,8 @@ export interface components {
             proposedBy: string;
             /** Format: date-time */
             createdAt: string;
-            yes: number;
-            no: number;
+            yesCount: number;
+            noCount: number;
             /** @enum {string} */
             myVote?: "yes" | "no";
             /** @description The new time overlaps something on my own calendar. */
