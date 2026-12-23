@@ -1,0 +1,192 @@
+package export
+
+import (
+	"archive/zip"
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"io"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/profiles"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
+)
+
+type fakeTasks struct{ byTab map[string][]tasks.Task }
+
+func (f fakeTasks) List(_ context.Context, _ records.Actor, tab string) ([]tasks.Task, error) {
+	return f.byTab[tab], nil
+}
+
+type fakeCals struct{ err error }
+
+func (f fakeCals) ListCalendars(context.Context, records.Actor) ([]calendar.Calendar, error) {
+	return []calendar.Calendar{{ID: "cal_1", Name: "Cedar family", Owner: "mem_jules"}, {ID: "cal_2", Name: "Cedar family", Owner: "mem_sam"}}, nil
+}
+func (f fakeCals) CalendarICS(_ context.Context, _ records.Actor, id string) (string, error) {
+	if f.err != nil {
+		return "", f.err
+	}
+	return "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n" + id, nil
+}
+
+type fakeContacts struct{}
+
+func (fakeContacts) Contacts(context.Context, records.Actor) ([]profiles.Contact, error) {
+	return []profiles.Contact{{ID: "c1", Name: "Vet"}, {ID: "c2", Name: "Plumber"}}, nil
+}
+func (fakeContacts) ExportVCard(_ context.Context, _ records.Actor, id string, withNotes bool) (string, error) {
+	if !withNotes {
+		return "", errors.New("the person's own notes belong in their own export")
+	}
+	return "BEGIN:VCARD\r\nFN:" + id + "\r\nEND:VCARD\r\n", nil
+}
+
+func day(s string) time.Time { t, _ := time.Parse("2006-01-02", s); return t }
+
+func svc() *Service {
+	return &Service{
+		Tasks: fakeTasks{byTab: map[string][]tasks.Task{
+			"tasks": {
+				{ID: "t1", Kind: "single", Title: "Mine, early", Status: "open", Owner: "mem_jules", CreatedAt: day("2026-12-01")},
+				{ID: "t2", Kind: "single", Title: "Sam's shared", Status: "open", Owner: "mem_sam", CreatedAt: day("2026-12-20"), Notes: "line one\nline two"},
+			},
+			"chores": {{ID: "t3", Kind: "chore", Title: "Water, the \"plants\"", Status: "done", Owner: "mem_sam", CreatedAt: day("2026-12-21")}},
+		}},
+		Calendars: fakeCals{}, Contacts: fakeContacts{},
+		Member: func(context.Context, records.Actor) (string, error) { return "mem_jules", nil },
+		Now:    func() time.Time { return day("2026-12-23") },
+	}
+}
+
+func build(t *testing.T, s *Service, r Request) map[string][]byte {
+	t.Helper()
+	var buf bytes.Buffer
+	if err := s.Write(context.Background(), records.Actor{AccountID: "acc", GroupID: "g"}, r, &buf); err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]byte{}
+	for _, f := range zr.File {
+		rc, _ := f.Open()
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		out[f.Name] = b
+	}
+	return out
+}
+
+func TestEveryFileIsListedWithItsChecksum(t *testing.T) {
+	files := build(t, svc(), Request{Modules: []string{ModTasks, ModCalendars, ModContacts}})
+	var man struct {
+		Files []fileEntry `json:"files"`
+	}
+	if err := json.Unmarshal(files["manifest.json"], &man); err != nil {
+		t.Fatal(err)
+	}
+	listed := map[string]bool{}
+	for _, f := range man.Files {
+		listed[f.Path] = true
+		sum := sha256.Sum256(files[f.Path])
+		if hex.EncodeToString(sum[:]) != f.SHA256 || len(files[f.Path]) != f.Size {
+			t.Errorf("%s does not match its manifest line", f.Path)
+		}
+	}
+	for name := range files {
+		if name != "manifest.json" && !listed[name] {
+			t.Errorf("%s is in the zip but not in the manifest", name)
+		}
+	}
+	for _, want := range []string{"index.html", "README.txt", "tasks/tasks.json", "tasks/tasks.csv", "calendars/Cedar family.ics", "calendars/Cedar family (2).ics", "contacts/contacts.vcf"} {
+		if !listed[want] {
+			t.Errorf("missing %s", want)
+		}
+	}
+}
+
+func TestTasksAreMarkedYoursOrSharedAndCsvIsQuoted(t *testing.T) {
+	files := build(t, svc(), Request{Modules: []string{ModTasks}})
+	var got []taskOut
+	if err := json.Unmarshal(files["tasks/tasks.json"], &got); err != nil {
+		t.Fatal(err)
+	}
+	vis := map[string]string{}
+	for _, o := range got {
+		vis[o.ID] = o.Visibility
+	}
+	if vis["t1"] != "yours" || vis["t2"] != "shared with you" || vis["t3"] != "shared with you" {
+		t.Fatalf("visibility: %v", vis)
+	}
+	if !strings.Contains(string(files["tasks/tasks.csv"]), `"Water, the ""plants"""`) || !strings.Contains(string(files["tasks/tasks.csv"]), "\"line one\nline two\"") {
+		t.Fatalf("csv quoting:\n%s", files["tasks/tasks.csv"])
+	}
+}
+
+func TestDatesLimitTasksButNotCalendars(t *testing.T) {
+	s := svc()
+	p, err := s.Preview(context.Background(), records.Actor{}, Request{Modules: []string{ModTasks, ModCalendars}, From: "2026-12-10"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p.Included[0].Count != 2 || p.Included[1].Count != 2 || p.Included[0].Note == "" || p.Included[1].Note == "" {
+		t.Fatalf("preview: %+v", p.Included)
+	}
+	files := build(t, s, Request{Modules: []string{ModTasks}, To: "2026-12-05"})
+	if strings.Contains(string(files["tasks/tasks.json"]), "Sam's shared") || !strings.Contains(string(files["tasks/tasks.json"]), "Mine, early") {
+		t.Fatalf("dates: %s", files["tasks/tasks.json"])
+	}
+}
+
+func TestOnlyWhatWasAskedForIsRead(t *testing.T) {
+	files := build(t, svc(), Request{Modules: []string{ModContacts}})
+	for name := range files {
+		if strings.HasPrefix(name, "tasks/") || strings.HasPrefix(name, "calendars/") {
+			t.Errorf("%s was not asked for", name)
+		}
+	}
+	if !strings.Contains(string(files["contacts/contacts.vcf"]), "FN:c2") {
+		t.Fatal("contacts missing")
+	}
+}
+
+func TestBadRequestsAreRefused(t *testing.T) {
+	s := svc()
+	for _, r := range []Request{{}, {Modules: []string{"health"}}, {Modules: []string{ModTasks}, From: "yesterday"}} {
+		if _, err := s.Preview(context.Background(), records.Actor{}, r); !errors.Is(err, ErrBad) {
+			t.Errorf("%+v: %v", r, err)
+		}
+	}
+	s.Contacts = nil
+	if _, err := s.Preview(context.Background(), records.Actor{}, Request{Modules: []string{ModContacts}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a module the server lacks: %v", err)
+	}
+}
+
+func TestAReadFailureStopsTheExportInsteadOfWritingAShortOne(t *testing.T) {
+	s := svc()
+	s.Calendars = fakeCals{err: errors.New("no")}
+	var buf bytes.Buffer
+	if err := s.Write(context.Background(), records.Actor{}, Request{Modules: []string{ModCalendars}}, &buf); err == nil {
+		t.Fatal("a calendar that could not be read was skipped quietly")
+	}
+}
+
+func TestThePreviewNamesWhatIsLeftOut(t *testing.T) {
+	p, _ := svc().Preview(context.Background(), records.Actor{}, Request{Modules: []string{ModTasks}})
+	joined := strings.Join(p.Excluded, "|")
+	for _, w := range []string{"private records", "Passwords", "Encryption keys"} {
+		if !strings.Contains(joined, w) {
+			t.Errorf("exclusions lack %q", w)
+		}
+	}
+}
