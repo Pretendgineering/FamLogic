@@ -2,7 +2,7 @@
   // Add an event, or change one. For a repeating event the person first says how
   // much to change: this date, this and the ones after it, or all of them.
   import { untrack } from 'svelte';
-  import { Api, ApiError, type Calendar, type CalendarEvent, type CalendarOccurrence, type Member } from '../api/client';
+  import { Api, ApiError, type Calendar, type CalendarEvent, type CalendarOccurrence, type ChecklistTemplate, type Member } from '../api/client';
   import { fileNameOf, saveText } from '../lib/download';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
@@ -12,6 +12,9 @@
   import EventInvites from './EventInvites.svelte';
   import EventRides from './EventRides.svelte';
   import EventLeaveBy from './EventLeaveBy.svelte';
+  import EventProposals from './EventProposals.svelte';
+  import EventChecklistOffers from './EventChecklistOffers.svelte';
+  import { offerMatches } from './offers';
   import Polls from '../polls/Polls.svelte';
   import { localZone } from './dates';
   import { fromInput, plusHour, reminderChoices, reminderLabel, repeatIdOf, repeats, ruleOf, toggleReminder, toInput } from './rules';
@@ -30,6 +33,7 @@
   const init = untrack(() => occurrence);
   const writable = $derived(calendars.filter((c) => !c.readOnly && (c.can.includes('add_items') || c.id === init?.calendarId)));
   let loaded = $state<CalendarEvent | null>(null);
+  let offers = $state<{ title: string; templates: ChecklistTemplate[] } | null>(null);
   let pollMembers = $state<Member[]>([]);
   // Names for the poll's voters; a failure only means a voter shows as Someone.
   $effect(() => {
@@ -139,7 +143,7 @@
     busy = true;
     try {
       if (!loaded) {
-        await api.createCalendarEvent(groupId, {
+        const made = await api.createCalendarEvent(groupId, {
           calendarId,
           title: title.trim(),
           notes,
@@ -153,6 +157,16 @@
           audience: share === 'follow' ? undefined : { kind: share === 'me' ? 'private' : 'everyone' },
           changeId: newChangeId(),
         });
+        // Checklists the family linked to this kind of event are offered once, before closing.
+        try {
+          const found = (await api.offerChecklistTemplates(groupId, offerMatches(made))).templates;
+          if (found.length > 0) {
+            offers = { title: made.title, templates: found };
+            return;
+          }
+        } catch {
+          // no offers is the same as none to offer
+        }
       } else {
         const body = patchBody(recurring ? scope : 'series') as Parameters<Api['editCalendarEvent']>[2];
         if (recurring && scope === 'series' && !confirmedDrop) {
@@ -211,6 +225,9 @@
 <Dialog open={true} title={init ? 'Change event' : 'Add event'} {onclose}>
   {#snippet children()}
     {#if loadError}<Banner kind="error">{loadError}</Banner>{/if}
+    {#if offers}
+      <EventChecklistOffers {api} {groupId} title={offers.title} templates={offers.templates} ondone={onsaved} />
+    {:else}
     <form onsubmit={(e) => { e.preventDefault(); void save(); }}>
       {#if recurring}
         <fieldset>
@@ -273,9 +290,11 @@
       {#if warn}<Banner kind="warn">{warn}</Banner>{/if}
       {#if error}<Banner kind="error">{error}</Banner>{/if}
     </form>
+    {/if}
     {#if loaded}
       <EventInvites {api} {groupId} eventId={loaded.id} {me} owner={loaded.owner} canEdit={loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)} occurrence={key || null} />
       <EventRides {api} {groupId} eventId={loaded.id} {me} canEdit={loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)} occurrence={key || null} />
+      <EventProposals {api} {groupId} eventId={loaded.id} {me} canEdit={loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)} occurrence={recurring ? key || null : null} allDay={loaded.allDay} start={loaded.start} end={loaded.end ?? ''} revision={loaded.revision} onapplied={onsaved} />
       <EventLeaveBy {api} {groupId} eventId={loaded.id} canEdit={loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)} />
       {#key loaded.id}<Polls {api} group={{ groupId }} hostId={loaded.id} members={pollMembers} />{/key}
     {/if}

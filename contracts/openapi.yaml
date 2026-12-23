@@ -10869,6 +10869,242 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/proposals:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendarEventProposals
+      summary: Open proposed times for an event
+      description: Anyone who can read the event may ask. Each proposal shows the tally, my own answer, and whether the new time overlaps something on my own calendar (a yes or no, never what it is). Who answered what is listed only for those who may edit the event or organise it.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarProposalList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: proposeCalendarEventTime
+      summary: Propose another time for an event
+      description: Needs the right to edit the event. For a repeating event name the date with occurrenceKey. Nothing changes until the proposal is applied. Up to 5 are open at once.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCalendarProposalRequest'
+      responses:
+        '201':
+          description: The proposal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarProposal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/proposals/{proposalId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: proposalId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: withdrawCalendarProposal
+      summary: Withdraw a proposed time
+      description: The person who proposed it, or anyone who may edit the event.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Withdrawn.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/proposals/{proposalId}/vote:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: proposalId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: voteCalendarProposal
+      summary: Answer a proposed time
+      description: Invitees only. Saves yes or no along with whether the new time overlaps something on my own calendar; only that yes or no is kept, never what it overlaps.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VoteCalendarProposalRequest'
+      responses:
+        '204':
+          description: Saved.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/proposals/{proposalId}/apply:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: proposalId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: applyCalendarProposal
+      summary: Move the event to a proposed time
+      description: Needs the right to edit the event. Changes that date to the proposed time as a normal edit and closes the proposals for that date.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplyCalendarProposalRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarEvent'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The event changed since the revision given.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/events/{eventId}/leave-by:
     parameters:
       - name: groupId
@@ -25940,6 +26176,59 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarHint'
+    CalendarProposalVote:
+      type: object
+      required: [memberId, vote, clash]
+      properties:
+        memberId: {type: string}
+        vote: {type: string, enum: [yes, no]}
+        clash: {type: boolean, description: The new time overlaps something on their own calendar. Never says what.}
+    CalendarProposal:
+      type: object
+      required: [id, eventId, start, proposedBy, createdAt, yes, no, myClash]
+      properties:
+        id: {type: string}
+        eventId: {type: string}
+        occurrenceKey: {type: string, description: The date of a repeating event it is for; empty for a single event.}
+        start: {type: string, description: Wall-clock start in the event's own zone.}
+        end: {type: string}
+        proposedBy: {type: string}
+        createdAt: {type: string, format: date-time}
+        yes: {type: integer}
+        no: {type: integer}
+        myVote: {type: string, enum: [yes, no]}
+        myClash: {type: boolean, description: The new time overlaps something on my own calendar.}
+        votes:
+          type: array
+          description: Who answered what. Only for those who may edit the event or organise it.
+          items:
+            $ref: '#/components/schemas/CalendarProposalVote'
+    CalendarProposalList:
+      type: object
+      required: [proposals]
+      properties:
+        proposals:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarProposal'
+    CreateCalendarProposalRequest:
+      type: object
+      required: [start]
+      properties:
+        occurrenceKey: {type: string}
+        start: {type: string}
+        end: {type: string}
+    VoteCalendarProposalRequest:
+      type: object
+      required: [vote]
+      properties:
+        vote: {type: string, enum: [yes, no]}
+    ApplyCalendarProposalRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision: {type: integer}
+        changeId: {type: string}
     CalendarLeaveBy:
       type: object
       properties:
