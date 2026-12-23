@@ -21,7 +21,7 @@
     const ok = results.filter((r): r is PromiseFulfilledResult<Shown[]> => r.status === 'fulfilled');
     failed = ok.length === 0;
     list = ok.flatMap((r) => r.value).sort((a, b) => (a.dueAt < b.dueAt ? -1 : 1));
-    badgeIn = await badgeGroups(api, sources);
+    badgeIn = readOnly ? new Set() : await badgeGroups(api, sources); // a shared screen has no person to badge, and reads no group route
     loaded = true;
   }
   onMount(() => void load());

@@ -22,7 +22,7 @@
     const ok = results.filter((r): r is PromiseFulfilledResult<DueRow[]> => r.status === 'fulfilled');
     failed = ok.length === 0;
     rows = sortDue(ok.flatMap((r) => r.value));
-    badgeIn = await badgeGroups(api, sources);
+    badgeIn = readOnly ? new Set() : await badgeGroups(api, sources); // a shared screen has no person to badge, and reads no group route
     loaded = true;
   }
   onMount(() => void load());
