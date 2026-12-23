@@ -5518,6 +5518,16 @@ type ChatMessageList struct {
 	Messages []ChatMessage `json:"messages"`
 }
 
+// ChatModeratorList defines model for ChatModeratorList.
+type ChatModeratorList struct {
+	Moderators []ChatPerson `json:"moderators"`
+}
+
+// ChatModeratorSet defines model for ChatModeratorSet.
+type ChatModeratorSet struct {
+	Reviewer bool `json:"reviewer"`
+}
+
 // ChatPerson defines model for ChatPerson.
 type ChatPerson struct {
 	MembershipId string `json:"membershipId"`
@@ -5550,8 +5560,14 @@ type ChatReport struct {
 	ResolvedAt   string `json:"resolvedAt"`
 	ResolvedBy   string `json:"resolvedBy"`
 
+	// Reviewers Only on a report just made: how many people can review it.
+	Reviewers *int `json:"reviewers,omitempty"`
+
 	// State open, dismissed or removed.
 	State string `json:"state"`
+
+	// TalkTo Only on a report just made with nobody to review it: Group Admins to talk to instead.
+	TalkTo *[]string `json:"talkTo,omitempty"`
 }
 
 // ChatReportList defines model for ChatReportList.
@@ -12093,6 +12109,9 @@ type ReactToChatMessageJSONRequestBody = ChatReact
 
 // ReportChatMessageJSONRequestBody defines body for ReportChatMessage for application/json ContentType.
 type ReportChatMessageJSONRequestBody = ChatReportRequest
+
+// SetChatModeratorJSONRequestBody defines body for SetChatModerator for application/json ContentType.
+type SetChatModeratorJSONRequestBody = ChatModeratorSet
 
 // ResolveChatReportJSONRequestBody defines body for ResolveChatReport for application/json ContentType.
 type ResolveChatReportJSONRequestBody = ChatResolve
