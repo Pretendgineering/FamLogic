@@ -31,6 +31,7 @@ type ChoreService interface {
 	Substitute(ctx context.Context, a records.Actor, taskID, key, member string) error
 	AddAbsence(ctx context.Context, a records.Actor, member, from, until, reason string) (chores.Absence, error)
 	RemoveAbsence(ctx context.Context, a records.Actor, id string) error
+	ReturnEarly(ctx context.Context, a records.Actor, id, day string) error
 	Absences(ctx context.Context, a records.Actor) ([]chores.Absence, error)
 	Pending(ctx context.Context, a records.Actor) ([]chores.PendingCredit, error)
 	Fairness(ctx context.Context, a records.Actor, weekOf, measure string) (chores.Fairness, error)
@@ -407,6 +408,25 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			return
 		}
 		if err := cs.RemoveAbsence(r.Context(), a, r.PathValue("absenceId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/chores/absences/{absenceId}/return", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in ReturnFromChoreAbsenceRequest
+		if r.ContentLength != 0 && !decode(w, r, &in) {
+			return
+		}
+		day := ""
+		if in.Day != nil {
+			day = *in.Day
+		}
+		if err := cs.ReturnEarly(r.Context(), a, r.PathValue("absenceId"), day); err != nil {
 			fail(w, err)
 			return
 		}

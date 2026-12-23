@@ -13092,6 +13092,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/absences/{absenceId}/return:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: absenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: returnFromChoreAbsence
+      summary: Come back early
+      description: Ends the time away from a day (today when none is given). The person who is away may do this for themselves; otherwise it needs the assign grant.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnFromChoreAbsenceRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or absence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/claim:
     parameters:
       - name: groupId
@@ -27991,6 +28043,12 @@ components:
           type: string
         member:
           type: string
+    ReturnFromChoreAbsenceRequest:
+      type: object
+      properties:
+        day:
+          type: string
+          description: The first day back, like 2026-12-24. Today when left out.
     ChoreAbsence:
       type: object
       required: [id, memberId, from, until]

@@ -406,6 +406,47 @@ func (s *Service) RemoveAbsence(ctx context.Context, a Actor, id string) error {
 	return nil
 }
 
+// ReturnEarly ends time away from the given day (today when empty): that day and the days after are
+// normal again, and the days already gone stay as they were. An absence that had not started yet is taken
+// back. The person who is away may do this for themselves; otherwise it needs the assign grant. Nothing about
+// the reason changes.
+func (s *Service) ReturnEarly(ctx context.Context, a Actor, id, day string) error {
+	me, err := s.membership(ctx, a)
+	if err != nil {
+		return err
+	}
+	if day == "" {
+		day = s.now().UTC().Format("2006-01-02")
+	}
+	if !validDate(day) {
+		return fmt.Errorf("%w: give a date like 2026-12-24", ErrBad)
+	}
+	var member, from, until string
+	if err := s.DB.QueryRowContext(ctx, `SELECT member_id, from_date, until_date FROM chore_absences WHERE id = ? AND group_id = ?`, id, a.GroupID).Scan(&member, &from, &until); err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrNotFound
+		}
+		return err
+	}
+	if member != me {
+		if ok, err := s.may(ctx, a, "assign"); err != nil {
+			return err
+		} else if !ok {
+			return ErrNotAllowed
+		}
+	}
+	if day > until {
+		return fmt.Errorf("%w: that time away has already ended", ErrBad)
+	}
+	if day <= from {
+		_, err = s.DB.ExecContext(ctx, `DELETE FROM chore_absences WHERE id = ? AND group_id = ?`, id, a.GroupID)
+		return err
+	}
+	d, _ := time.Parse("2006-01-02", day)
+	_, err = s.DB.ExecContext(ctx, `UPDATE chore_absences SET until_date = ? WHERE id = ? AND group_id = ?`, d.AddDate(0, 0, -1).Format("2006-01-02"), id, a.GroupID)
+	return err
+}
+
 // Absences lists who is away, soonest first. Everyone in the group sees the dates, because the rotation
 // shows who is passed over. The reason (an illness, a custody week) is seen only by the person themselves and
 // by people who may set absences (assign).
