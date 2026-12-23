@@ -65,7 +65,19 @@ const labels: Record<string, string> = {
   'operator.kit.imported': 'Keys were put back from a recovery kit',
   'operator.outbound.released': 'Outgoing messages were released from the command line',
 };
-export const auditLabel = (action: string) => labels[action] ?? action;
+/** An ordinary delete is recorded as delete.<operationId>, for example delete.retireRecipe. It reads as Removed: recipe. */
+const deleted = (action: string) => {
+  if (!action.startsWith('delete.')) return '';
+  const words = action
+    .slice('delete.'.length)
+    .replace(/^(delete|retire|remove|revoke|archive|cancel|withdraw|unpair|clear)/, '')
+    .replace(/([A-Z])/g, ' $1')
+    .trim()
+    .toLowerCase();
+  return `Removed: ${words || 'a record'}`;
+};
+export const auditLabel = (action: string) => labels[action] ?? (deleted(action) || action);
+export const isDeletion = (action: string) => action.startsWith('delete.') || action.endsWith('.deleted') || action === 'member.removed';
 
 /** The honest statement about what the log can and cannot do. Shown with the log. */
 export const auditStatement =

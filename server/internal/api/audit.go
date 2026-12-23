@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -61,7 +62,71 @@ func auditRoutes(mux *http.ServeMux, id Identity, as AuditService) {
 
 // auditedRoutes lists the changes and reads that are put on the record once they succeed. The words are fixed so a reader meets the same
 // ones every time. Each entry says what was done, by whom and to which ids, never what was inside: the detail is the route, not the body.
+// pathNames finds the ids in a route pattern, so every id in the path becomes part of the entry's target.
+var pathNames = regexp.MustCompile(`\{(\w+)\}`)
+
 var auditedRoutes = map[string]string{
+	"DELETE /v1/server/backup-destinations/{destinationId}":                                  "delete.deleteBackupDestination",
+	"DELETE /v1/server/webhook-hosts/{host}":                                                 "delete.removeWebhookHost",
+	"DELETE /v1/groups/{groupId}/meetings/{meetingId}":                                       "delete.deleteMeeting",
+	"DELETE /v1/groups/{groupId}/dietary-tags/{tagId}":                                       "delete.deleteDietaryTag",
+	"DELETE /v1/groups/{groupId}/maintenance/assets/{assetId}/fuel/{fillId}":                 "delete.removeFillUp",
+	"DELETE /v1/groups/{groupId}/maintenance/assets/{assetId}/documents/{documentId}":        "delete.removeMaintenanceDocument",
+	"DELETE /v1/groups/{groupId}/profiles/{profileId}":                                       "delete.deleteProfile",
+	"DELETE /v1/groups/{groupId}/profile-vaccines/{vaccineId}":                               "delete.deleteProfileVaccine",
+	"DELETE /v1/groups/{groupId}/profile-sections/{sectionId}":                               "delete.deleteProfileSection",
+	"DELETE /v1/groups/{groupId}/contacts/{contactId}":                                       "delete.deleteContact",
+	"DELETE /v1/groups/{groupId}/day-profiles/kinds/{profileId}":                             "delete.retireDayProfile",
+	"DELETE /v1/groups/{groupId}/day-profiles/assignments/{assignmentId}":                    "delete.removeDayAssignment",
+	"DELETE /v1/groups/{groupId}/checklist-templates/{templateId}":                           "delete.retireChecklistTemplate",
+	"DELETE /v1/groups/{groupId}/snoozes/{snoozeId}":                                         "delete.cancelReminderSnooze",
+	"DELETE /v1/groups/{groupId}/tasks/{taskId}":                                             "delete.deleteTask",
+	"DELETE /v1/groups/{groupId}/feed/comments/{commentId}":                                  "delete.deleteFeedComment",
+	"DELETE /v1/groups/{groupId}/feed/posts/{postId}":                                        "delete.deleteFeedPost",
+	"DELETE /v1/groups/{groupId}/polls/{pollId}":                                             "delete.deletePoll",
+	"DELETE /v1/groups/{groupId}/boards/{boardId}":                                           "delete.deleteBoard",
+	"DELETE /v1/groups/{groupId}/notices/{noticeId}":                                         "delete.deleteBoardNotice",
+	"DELETE /v1/groups/{groupId}/calendars/{calendarId}":                                     "delete.deleteCalendar",
+	"DELETE /v1/groups/{groupId}/proposals/{proposalId}":                                     "delete.withdrawCalendarProposal",
+	"DELETE /v1/groups/{groupId}/events/{eventId}/guests/{linkId}":                           "delete.revokeGuestLink",
+	"DELETE /v1/groups/{groupId}/calendar/feeds/{feedId}":                                    "delete.revokeCalendarFeed",
+	"DELETE /v1/groups/{groupId}/events/{eventId}":                                           "delete.deleteCalendarEvent",
+	"DELETE /v1/groups/{groupId}/tasks/{taskId}/chore":                                       "delete.retireChore",
+	"DELETE /v1/groups/{groupId}/chores/absences/{absenceId}":                                "delete.removeChoreAbsence",
+	"DELETE /v1/groups/{groupId}/rewards/catalog/{itemId}":                                   "delete.retireReward",
+	"DELETE /v1/groups/{groupId}/rewards/habits/{habitId}":                                   "delete.retireHabit",
+	"DELETE /v1/groups/{groupId}/routines/{routineId}":                                       "delete.retireRoutine",
+	"DELETE /v1/groups/{groupId}/wake-schedules/{scheduleId}":                                "delete.retireWakeSchedule",
+	"DELETE /v1/groups/{groupId}/blobs/{blobId}":                                             "delete.deleteBlob",
+	"DELETE /v1/groups/{groupId}/timelines/{timelineId}":                                     "delete.retireTimeline",
+	"DELETE /v1/groups/{groupId}/recipes/{recipeId}":                                         "delete.retireRecipe",
+	"DELETE /v1/groups/{groupId}/trips/{tripId}":                                             "delete.removeTrip",
+	"DELETE /v1/groups/{groupId}/trips/{tripId}/stops/{stopId}":                              "delete.removeTripStop",
+	"DELETE /v1/groups/{groupId}/trips/{tripId}/bookings/{bookingId}":                        "delete.removeTripBooking",
+	"DELETE /v1/groups/{groupId}/trips/{tripId}/calendar":                                    "delete.removeTripFromCalendar",
+	"DELETE /v1/groups/{groupId}/meals/{mealId}":                                             "delete.removeMeal",
+	"DELETE /v1/groups/{groupId}/pantry/{itemId}":                                            "delete.retirePantryItem",
+	"DELETE /v1/groups/{groupId}/progress/{trackerId}":                                       "delete.archiveTracker",
+	"DELETE /v1/groups/{groupId}/progress/{trackerId}/entries/{entryId}":                     "delete.removeTrackerEntry",
+	"DELETE /v1/groups/{groupId}/timers/presets/{presetId}":                                  "delete.deleteTimerPreset",
+	"DELETE /v1/groups/{groupId}/display-profiles/{profileId}":                               "delete.retireDisplayProfile",
+	"DELETE /v1/groups/{groupId}/cameras/{cameraId}":                                         "delete.deleteCamera",
+	"DELETE /v1/groups/{groupId}/cameras/frigate":                                            "delete.removeFrigate",
+	"DELETE /v1/groups/{groupId}/immich-sources/{sourceId}":                                  "delete.deleteImmichSource",
+	"DELETE /v1/server/outbound-hosts/{host}":                                                "delete.removeOutboundHost",
+	"DELETE /v1/groups/{groupId}/shared-screen-pin":                                          "delete.clearScreenPin",
+	"DELETE /v1/groups/{groupId}/albums/{albumId}":                                           "delete.deleteAlbum",
+	"DELETE /v1/groups/{groupId}/album-photos/{photoId}":                                     "delete.deleteAlbumPhoto",
+	"DELETE /v1/groups/{groupId}/displays/{displayId}/pairing":                               "delete.unpairDisplay",
+	"DELETE /v1/groups/{groupId}/displays/{displayId}":                                       "delete.retireDisplay",
+	"DELETE /v1/groups/{groupId}/launcher/devices/{deviceId}":                                "delete.retireLauncherDevice",
+	"DELETE /v1/groups/{groupId}/places/{placeId}":                                           "delete.archivePlace",
+	"DELETE /v1/groups/{groupId}/place-reminders/{reminderId}":                               "delete.removePlaceReminder",
+	"DELETE /v1/groups/{groupId}/journeys/saved/{savedId}":                                   "delete.removeSavedJourney",
+	"DELETE /v1/groups/{groupId}/privacy-zones/{zoneId}":                                     "delete.removePrivacyZone",
+	"DELETE /v1/groups/{groupId}/safety/plans/{planId}":                                      "delete.removeSafetyPlan",
+	"DELETE /v1/groups/{groupId}/safety/emergency":                                           "delete.removeMyEmergencyCard",
+	"DELETE /v1/groups/{groupId}/chat/messages/{messageId}":                                  "delete.deleteChatMessage",
 	"PUT /v1/groups/{groupId}/members/{membershipId}/admin":                                  "member.admin.set",
 	"DELETE /v1/groups/{groupId}/members/{membershipId}":                                     "member.removed",
 	"PUT /v1/groups/{groupId}/members/{membershipId}/suspension":                             "member.suspension.set",
@@ -177,9 +242,11 @@ func auditing(mux *http.ServeMux, id Identity, w AuditWriter) http.Handler {
 			action = sw.action
 		}
 		var target []string
-		for _, k := range []string{"membershipId", "presetId", "credentialId", "taskId", "eventId", "revision", "messageId", "reportId", "webhookId", "appPasswordId", "id", "invitationId", "cameraId", "displayId", "deviceId", "reviewId"} {
-			if v := r.PathValue(k); v != "" {
-				target = append(target, v)
+		for _, m := range pathNames.FindAllStringSubmatch(pattern, -1) {
+			if m[1] != "groupId" {
+				if v := r.PathValue(m[1]); v != "" {
+					target = append(target, v)
+				}
 			}
 		}
 		w.RecordLater(context.WithoutCancel(r.Context()), audit.Entry{Group: r.PathValue("groupId"), Actor: p.AccountID, DeviceID: p.DeviceID, Action: action, Target: strings.Join(target, "/"), Detail: pattern})

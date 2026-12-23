@@ -5,11 +5,13 @@
   import Banner from '../ui/Banner.svelte';
   import Card from '../ui/Card.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
-  import { auditLabel, auditStatement } from './words';
+  import { auditLabel, auditStatement, isDeletion } from './words';
 
   let { api }: { api: Api } = $props();
   let log = $state<AuditLog | null>(null);
   let error = $state('');
+  let show = $state<'all' | 'deletions' | 'other'>('all');
+  const shown = $derived((log?.entries ?? []).filter((e) => show === 'all' || (show === 'deletions') === isDeletion(e.action)));
   const when = (iso: string) => new Date(iso).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
   onMount(() => {
@@ -32,8 +34,16 @@
     {#if log.entries.length === 0}
       <EmptyState what="Nothing has been recorded yet." />
     {:else}
+      <label class="quiet">Show
+        <select bind:value={show}>
+          <option value="all">Everything</option>
+          <option value="deletions">Deletions only</option>
+          <option value="other">Everything except deletions</option>
+        </select>
+      </label>
+      {#if shown.length === 0}<EmptyState what="Nothing here matches." />{/if}
       <ul class="entries">
-        {#each log.entries as e (e.id)}
+        {#each shown as e (e.id)}
           <li>
             <strong>{auditLabel(e.action)}</strong>
             <span class="quiet">{when(e.at)}{e.actor ? `, by ${e.actor}` : ''}{e.subject ? `, about ${e.subject}` : ''}{e.late ? ', written afterwards' : ''}</span>
