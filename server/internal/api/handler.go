@@ -118,6 +118,8 @@ type Deps struct {
 	Timers TimerService
 	// Progress serves the Progress Tracker. Nil leaves it off.
 	Progress ProgressService
+	// Export serves Export My Data. Nil leaves it off.
+	Export ExportService
 	// Places serves saved places on the map. Nil leaves them off.
 	Places PlacesService
 	// Location serves location sharing. Nil leaves it off.
@@ -252,6 +254,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Chores != nil && d.Groups != nil {
 			choreRoutes(mux, d.Identity, d.Groups, d.Chores)
+		}
+		if d.Export != nil && d.Groups != nil {
+			exportRoutes(mux, d.Identity, d.Groups, d.Export)
 		}
 		if d.Progress != nil && d.Groups != nil {
 			progressRoutes(mux, d.Identity, d.Groups, d.Progress)

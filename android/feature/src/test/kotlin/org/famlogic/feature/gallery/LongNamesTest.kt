@@ -15,12 +15,21 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.famlogic.core.api.models.Contact
+import org.famlogic.core.board.BoardModel
+import org.famlogic.core.feed.FeedModel
+import org.famlogic.core.recipes.RecipesModel
 import org.famlogic.core.profiles.ContactsModel
 import org.famlogic.core.profiles.ProfilesModel
 import org.famlogic.core.tasks.TasksModel
 import org.famlogic.core.ui.FamTheme
 import org.famlogic.core.ui.UiMode
 import org.famlogic.core.ui.UiPrefs
+import org.famlogic.feature.board.BoardScreen
+import org.famlogic.feature.board.FakeBoard
+import org.famlogic.feature.feed.FakeFeed
+import org.famlogic.feature.feed.FeedScreen
+import org.famlogic.feature.recipes.FakeRecipes
+import org.famlogic.feature.recipes.RecipesCard
 import org.famlogic.feature.profiles.ContactsCard
 import org.famlogic.feature.profiles.FakeContacts
 import org.famlogic.feature.profiles.FakeProfiles
@@ -103,5 +112,32 @@ class LongNamesTest {
         val m = ProfilesModel({ b }, scope).also { it.open("g1") }
         start { ProfilesCard(m, { LocalDate.of(2026, 12, 22) }, null) }
         look("long-profiles")
+    }
+
+    @Test fun `feed posts with a long unbroken line and a long address stay on screen`() {
+        val b = FakeFeed()
+        b.all.replaceAll { it.copy(text = long.repeat(3) + " https://example.invalid/" + long + "/" + long + " and then " + sentence) }
+        val m = FeedModel({ b }, scope, page = 30).also { it.open("g1") }
+        start { FeedScreen(m, {}, java.time.ZoneOffset.UTC, { LocalDate.of(2026, 12, 22) }) }
+        look("long-feed")
+    }
+
+    @Test fun `board notices with long titles and text stay on screen`() {
+        val b = FakeBoard()
+        b.all.replaceAll { it.copy(title = "$sentence $long".take(118), text = long.repeat(2)) }
+        b.boards.replaceAll { it.copy(name = sentence.take(78)) }
+        val m = BoardModel({ b }, scope).also { it.open("g1") }
+        start { BoardScreen(m, {}) }
+        look("long-board")
+    }
+
+    @Test fun `recipes with long titles and ingredients stay on screen`() {
+        val b = FakeRecipes()
+        b.recipes = b.recipes.map { r -> r.copy(title = "$sentence $long".take(118), ingredients = r.ingredients.map { it.copy(name = long) }, steps = listOf(sentence)) }
+        val m = RecipesModel({ b }, scope).also { it.open("g1") }
+        start { RecipesCard(m) }
+        look("long-recipes")
+        m.toggle(m.state.value.list.first())
+        look("long-recipe-open")
     }
 }

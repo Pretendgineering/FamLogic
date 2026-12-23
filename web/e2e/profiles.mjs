@@ -38,6 +38,7 @@ async function start(width, scheme) {
   const page = await ctx.newPage();
   const db = [card({ name: 'Robin', member: 'm1', mine: true, emoji: '🌲', color: '#bcd9c4', pronouns: 'she/her', birthday: '1988-05-14' }), card({ name: 'Casey', member: 'm2', emoji: '🚲', color: '#f3d9a4', birthday: '2016-04-09' }), card({ name: 'Pip', emoji: '🐣', color: '#f4c6c6', birthday: '2026-03-02' }), card({ name: 'Rex', species: 'Dog', emoji: '🐕', color: '#d9c7a8' })];
   const care = [];
+  const vaccines = [];
   const secs = [
     sec('p2', { kind: 'sizes', fields: [{ id: 'f1', label: 'Shoe size', value: '3', updatedAt: ago(70) }, { id: 'f2', label: 'Shirt size', value: '10', updatedAt: ago(3) }] }),
     sec('p2', { kind: 'health', sensitive: true, audience: { kind: 'selected', ids: ['m1'] }, fields: [{ id: 'f3', label: 'Allergies', value: 'Peanuts', updatedAt: ago(30) }] }),
@@ -120,6 +121,13 @@ async function start(width, scheme) {
       const e = { id: `pc${care.length + 1}`, kind: 'other', note: `Vet visit · ${body.note}`, by: 'm2', at: new Date().toISOString() };
       care.push(e);
       return json({ entry: e, event: body.next ? 'ev1' : undefined }, 201);
+    }
+    if (sub === 'vaccines') {
+      if (req.method() === 'GET') return json({ vaccines });
+      calls.push(`vaccine ${body.name} due=${body.dueOn}`);
+      const v = { id: `vx${vaccines.length + 1}`, profileId: p.id, revision: 1, name: body.name, givenOn: body.givenOn ?? '', dueOn: body.dueOn ?? '', notes: body.notes ?? '', audience: { kind: 'everyone' }, owner: 'm2' };
+      vaccines.push(v);
+      return json(v, 201);
     }
     if (sub === 'photo') { calls.push(`photo ${body.blobId}`); p.photo = body.blobId; p.photoRevision = (p.photoRevision ?? 0) + 1; p.revision++; return json(p); }
     if (sub === 'memorial') { p.memorial = body.memorial; p.revision++; return json(p); }
@@ -271,6 +279,14 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   await vdlg.getByRole('button', { name: 'Record the visit' }).click();
   await page.waitForFunction(() => !document.querySelector('dialog[open]'));
   check(calls.includes('visit Booster given next=2027-01-12/cal1'), `calls: ${calls}`);
+  await box(page).getByRole('button', { name: 'Add a vaccination' }).click();
+  const xdlg = page.locator('dialog[open]');
+  await xdlg.getByLabel('Vaccine').fill('Rabies');
+  await xdlg.getByLabel('Next due').fill('2020-01-01');
+  await xdlg.getByRole('button', { name: 'Keep' }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('Rabies') && document.body.innerText.includes('overdue'));
+  check(calls.includes('vaccine Rabies due=2020-01-01'), `calls: ${calls}`);
+  if (shots) await box(page).screenshot({ path: path.join(shots, 'pet-vaccines-phone.png') });
   await box(page).getByRole('button', { name: 'Make a memorial' }).click();
   await page.waitForFunction(() => document.body.innerText.includes('memorial profile'));
   check((await box(page).locator('.care .btns').count()) === 0, 'care buttons showed on a memorial');

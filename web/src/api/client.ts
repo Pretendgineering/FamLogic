@@ -12,6 +12,8 @@ export type RecoveryKitStatus = components['schemas']['RecoveryKitStatus'];
 export type Elevation = components['schemas']['Elevation'];
 export type ServerStatus = components['schemas']['ServerStatus'];
 export type ServerHealth = components['schemas']['ServerHealth'];
+export type ExportRequest = components['schemas']['ExportRequest'];
+export type ExportPreview = components['schemas']['ExportPreview'];
 export type BackupDestination = components['schemas']['BackupDestination'];
 export type BackupDestinationInput = components['schemas']['BackupDestinationInput'];
 export type Me = components['schemas']['Me'];
@@ -40,6 +42,7 @@ export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
 export type WakeSchedule = components['schemas']['WakeSchedule'];
 export type WakeState = components['schemas']['WakeState'];
+export type ProfileVaccine = components['schemas']['ProfileVaccine'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
@@ -373,6 +376,10 @@ export class Api {
   editProfile = (groupId: string, id: string, body: components['schemas']['EditProfileRequest']) => this.call<Profile>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}`, body);
   deleteProfile = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}`);
   linkProfile = (groupId: string, id: string, baseRevision: number, member: string, changeId: string) => this.call<Profile>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/link`, { baseRevision, member, changeId });
+  profileVaccines = (groupId: string, id: string) => this.call<{ vaccines: ProfileVaccine[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/vaccines`);
+  addProfileVaccine = (groupId: string, id: string, body: components['schemas']['CreateProfileVaccineRequest']) => this.call<ProfileVaccine>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/vaccines`, body);
+  editProfileVaccine = (groupId: string, vaccineId: string, body: components['schemas']['EditProfileVaccineRequest']) => this.call<ProfileVaccine>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/profile-vaccines/${encodeURIComponent(vaccineId)}`, body);
+  removeProfileVaccine = (groupId: string, vaccineId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/profile-vaccines/${encodeURIComponent(vaccineId)}`);
   addProfileSection = (groupId: string, id: string, body: components['schemas']['CreateProfileSectionRequest']) => this.call<ProfileSection>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/sections`, body);
   editProfileSection = (groupId: string, sectionId: string, body: components['schemas']['EditProfileSectionRequest']) => this.call<ProfileSection>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/profile-sections/${encodeURIComponent(sectionId)}`, body);
   deleteProfileSection = (groupId: string, sectionId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/profile-sections/${encodeURIComponent(sectionId)}`);
@@ -436,6 +443,22 @@ export class Api {
     const data = (await res.json().catch(() => null)) as { id?: string; error?: string } | null;
     if (!res.ok || !data?.id) throw new ApiError(data?.error ?? 'Could not store the file.', res.status, data);
     return { id: data.id };
+  }
+  previewExport = (groupId: string, r: ExportRequest) => this.call<ExportPreview>('POST', `/v1/groups/${encodeURIComponent(groupId)}/exports/preview`, r);
+  /** Makes Export My Data as a zip, to save. */
+  async makeExport(groupId: string, r: ExportRequest): Promise<Blob> {
+    const t = this.token();
+    let res: Response;
+    try {
+      res = await this.fetcher(`/v1/groups/${encodeURIComponent(groupId)}/exports`, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(t ? { Authorization: `Bearer ${t}` } : {}) }, body: JSON.stringify(r) });
+    } catch {
+      throw new ApiError('Cannot reach the server. Check the connection and try again.', 0);
+    }
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new ApiError(data?.error ?? 'Could not make the export.', res.status, data);
+    }
+    return res.blob();
   }
   /** Fetches a stored file with the person's sign-in, to open or save it. */
   async downloadBlob(groupId: string, blobId: string): Promise<Blob> {

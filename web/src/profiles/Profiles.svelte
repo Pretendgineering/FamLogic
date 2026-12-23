@@ -12,6 +12,7 @@
   import SectionEditor from './SectionEditor.svelte';
   import CareCards from './CareCards.svelte';
   import PetCare from './PetCare.svelte';
+  import Vaccines from './Vaccines.svelte';
   import DietaryTags from './DietaryTags.svelte';
   import { newChangeId } from '../lib/ids';
   import { ageOn, birthdayText, missingKinds, sectionTitle, shownName, updatedAgo, type SectionKind } from './kinds';
@@ -154,6 +155,8 @@
         {/if}
       </section>
     {/each}
+
+    {#key p.id}<Vaccines {api} groupId={group.groupId} person={p} {refresh} />{/key}
 
     {#if !p.species}{#key p.id}<DietaryTags {api} groupId={group.groupId} person={p} {refresh} />{/key}{/if}
 

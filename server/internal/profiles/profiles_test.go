@@ -841,3 +841,81 @@ func TestVetVisitLogsOnceAndOffersACalendarEntry(t *testing.T) {
 		t.Fatalf("a visit for a person: %v", err)
 	}
 }
+
+// A vaccination is its own sealed record: not a section, so a client that does
+// not know about vaccines never sees it and never drops it, and its reminder
+// goes only to people who can read it, never names the vaccine, and fires once.
+func TestVaccinesAndTheirReminders(t *testing.T) {
+	f, ctx := newFx(t)
+	rex, err := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Rex", Species: "dog"}, ChangeID: "v0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.AddVaccine(ctx, f.robin, rex.ID, VaccineInput{Name: "Rabies", GivenOn: "2026-03-01", DueOn: "2025-01-01", ChangeID: "v1"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("due before given: %v", err)
+	}
+	if _, err := f.t.AddVaccine(ctx, f.robin, rex.ID, VaccineInput{Name: "Rabies", DueOn: "soon", ChangeID: "v1"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("bad date: %v", err)
+	}
+	v, err := f.t.AddVaccine(ctx, f.robin, rex.ID, VaccineInput{Name: "Rabies", GivenOn: "2025-12-30", DueOn: "2026-12-30", ChangeID: "v2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The teenager may not change anyone's card, so cannot add or read it; it is not a section.
+	if _, err := f.t.AddVaccine(ctx, f.casey, rex.ID, VaccineInput{Name: "Lyme", ChangeID: "v3"}); err == nil {
+		t.Fatal("a teenager added a vaccine to a pet's card")
+	}
+	if list, err := f.t.Vaccines(ctx, f.casey, rex.ID); err != nil || len(list) != 0 {
+		t.Fatalf("teenager sees %d vaccines (%v)", len(list), err)
+	}
+	if list, _ := f.t.Vaccines(ctx, f.jules, rex.ID); len(list) != 1 || list[0].Name != "Rabies" {
+		t.Fatalf("adult sees %+v", list)
+	}
+	d, _ := f.t.Get(ctx, f.robin, rex.ID)
+	for _, sec := range d.Sections {
+		if sec.Kind == "vaccines" || strings.Contains(sec.Title, "Rabies") {
+			t.Fatalf("a vaccine appeared as a section: %+v", sec)
+		}
+	}
+	// Reminders: ten days before is inside the two-week lead; the notice names the card, never the vaccine.
+	fn := &fakeNotify{}
+	cat, _ := settings.Load()
+	st := &settings.Service{DB: f.t.DB, Cat: cat}
+	f.t.Notify, f.t.Settings = fn, st
+	due := time.Date(2026, 12, 30, 7, 0, 0, 0, time.UTC)
+	if n, _ := f.t.SweepVaccines(ctx, due.AddDate(0, 0, -20)); n != 0 {
+		t.Fatalf("too early: %d", n)
+	}
+	if err := st.Set(ctx, VaccineSetting, f.group, f.robinMem, "acc_robin", false); err != nil {
+		t.Fatal(err)
+	}
+	n, err := f.t.SweepVaccines(ctx, due.AddDate(0, 0, -10))
+	if err != nil || n == 0 || len(fn.sent["acc_robin"]) != 0 || len(fn.sent["acc_casey"]) != 0 || len(fn.sent["acc_mo"]) != 0 {
+		t.Fatalf("first sweep: %d %v %v", n, err, fn.sent)
+	}
+	for _, ref := range fn.sent["acc_jules"] {
+		if ref != rex.ID {
+			t.Fatalf("notice names %q", ref)
+		}
+	}
+	if n, _ := f.t.SweepVaccines(ctx, due.AddDate(0, 0, -9)); n != 0 {
+		t.Fatalf("told twice: %d", n)
+	}
+	if n, _ := f.t.SweepVaccines(ctx, due.AddDate(0, 0, 3)); n == 0 {
+		t.Fatal("no overdue reminder")
+	}
+	if n, _ := f.t.SweepVaccines(ctx, due.AddDate(0, 0, 4)); n != 0 {
+		t.Fatalf("overdue told twice: %d", n)
+	}
+	// A new due date starts again.
+	next := "2027-12-30"
+	if _, err := f.t.EditVaccine(ctx, f.robin, v.ID, v.Revision, VaccineEdit{DueOn: &next}, "v4"); err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.t.SweepVaccines(ctx, time.Date(2027, 12, 20, 7, 0, 0, 0, time.UTC)); n == 0 {
+		t.Fatal("a new due date did not start new reminders")
+	}
+	if err := f.t.DeleteVaccine(ctx, f.casey, v.ID); err == nil {
+		t.Fatal("a teenager removed a vaccine")
+	}
+}
