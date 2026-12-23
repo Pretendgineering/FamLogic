@@ -3409,6 +3409,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/snoozes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My snoozed reminders
+         * @description Only the signed-in person's own, soonest first. Snoozing changes only the person's own reminder; shared due dates and other people's reminders are unchanged.
+         */
+        get: operations["listReminderSnoozes"];
+        put?: never;
+        /**
+         * Put my reminder for a task or event off until a time
+         * @description The reminder returns at that time as an ordinary notice, once. Only a task or an event the person can read can be snoozed; nothing in Safety can. The time must be from now up to 30 days ahead, and a person may have 50 waiting at once.
+         */
+        post: operations["snoozeReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/snoozes/{snoozeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                snoozeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel one of my snoozes */
+        delete: operations["cancelReminderSnooze"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks/{taskId}/held-reminders": {
         parameters: {
             query?: never;
@@ -5362,6 +5408,26 @@ export interface paths {
         get: operations["getStarLedger"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/mcp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Model Context Protocol door for agent credentials
+         * @description One JSON-RPC 2.0 message per request (initialize, ping, tools/list, tools/call). Only an agent credential works here, never a person's sign-in, and the group is the credential's own. A tool is listed and callable only while the credential holds its grant and its maker still holds the right; each call runs the same checks and the same service as the matching HTTP route, as the maker, and what it writes is marked as made through the credential.
+         */
+        post: operations["mcpCall"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10072,6 +10138,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chat/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My conversations
+         * @description The group channel, every conversation I am in, and any I can read only through Chat Supervision. Supervision is shown to everyone in a conversation, including people who join later.
+         */
+        get: operations["listChatConversations"];
+        put?: never;
+        /**
+         * Start a conversation
+         * @description Direct with one person, private with several. A person who may only message approved contacts needs approval first, and nobody can start a conversation with them unapproved; joining a group never opens a way to message a child.
+         */
+        post: operations["startChatConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a conversation
+         * @description Newest first, only what I may read: my own history window, plus supervised periods for a guardian. Message bodies are sealed on the server but not end-to-end encrypted, and an elevated Server Admin read is possible and audited.
+         */
+        get: operations["listChatMessages"];
+        put?: never;
+        /**
+         * Send a message
+         * @description Only people in the conversation send. A guardian reading through supervision cannot write.
+         */
+        post: operations["sendChatMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/supervision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Chat Supervision I run and who supervises me
+         * @description As a guardian, my own intervals. For everyone, who currently supervises me. Nothing is covert.
+         */
+        get: operations["getChatSupervision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/supervision/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn Chat Supervision on or off for a member
+         * @description Only a guardian who is also a Group Admin. Turning it on never exposes earlier messages, and each change leaves a permanent notice in every conversation the person is in.
+         */
+        put: operations["setChatSupervision"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Approve or remove a contact
+         * @description Only a guardian who is also a Group Admin. Approval lets someone who may only message approved contacts message this person.
+         */
+        put: operations["setChatContact"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10788,6 +10974,8 @@ export interface components {
             done: boolean;
             /** @description Membership id of who checked it. Empty while unchecked. */
             by?: string;
+            /** @description Names the agent credential that checked it, when a credential and not the person directly did. */
+            via?: string;
             /** @description When it was checked. */
             at?: string;
         };
@@ -10810,6 +10998,8 @@ export interface components {
             action: "created" | "completed" | "reopened" | "assigned" | "overridden" | "converted" | "restored";
             /** @description The reason, for an override. */
             note?: string;
+            /** @description Names the agent credential the change came through, when it was not the person directly. */
+            via?: string;
         };
         /** @enum {string} */
         ProfileKind: "contact" | "family" | "health" | "school" | "likes" | "routines" | "sizes" | "gifts" | "custom" | "identity" | "feeding" | "vet";
@@ -11888,6 +12078,21 @@ export interface components {
         };
         SetFeedSettingsRequest: {
             activityDays: number;
+        };
+        ReminderSnooze: {
+            id: string;
+            recordRef: string;
+            /** Format: date-time */
+            wakeAt: string;
+        };
+        ReminderSnoozeList: {
+            snoozes: components["schemas"]["ReminderSnooze"][];
+        };
+        SnoozeReminderRequest: {
+            /** @description The id of the task or event whose reminder is put off. */
+            recordRef: string;
+            /** Format: date-time */
+            until: string;
         };
         CreateTaskRequest: {
             /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
@@ -15324,6 +15529,70 @@ export interface components {
             at: string;
             /** @description False when older than three minutes: the last position from outside the person's private zones. */
             live: boolean;
+        };
+        ChatPerson: {
+            membershipId: string;
+            name: string;
+        };
+        ChatConversation: {
+            id: string;
+            /** @description channel, direct or multi. */
+            kind: string;
+            title: string;
+            participants: components["schemas"]["ChatPerson"][];
+            mine: boolean;
+            /** @description I can read it only through Chat Supervision, and cannot write. */
+            viaSupervision: boolean;
+            supervised: boolean;
+            /** @description Names of guardians currently supervising someone in it. */
+            supervisedBy: string[];
+            createdAt: string;
+            lastAt: string;
+        };
+        ChatConversationList: {
+            conversations: components["schemas"]["ChatConversation"][];
+        };
+        ChatStart: {
+            title?: string;
+            /** @description Membership ids, one for a direct conversation or several for a private one. */
+            with: string[];
+        };
+        ChatSend: {
+            text: string;
+        };
+        ChatMessage: {
+            id: string;
+            senderId: string;
+            sender: string;
+            /** @description message, or system for a permanent notice. */
+            kind: string;
+            text: string;
+            sentAt: string;
+            mine: boolean;
+        };
+        ChatMessageList: {
+            messages: components["schemas"]["ChatMessage"][];
+        };
+        ChatInterval: {
+            id: string;
+            supervised: components["schemas"]["ChatPerson"];
+            guardian: components["schemas"]["ChatPerson"];
+            startAt: string;
+            /** @description Empty while supervision is on. */
+            endAt: string;
+        };
+        ChatSupervision: {
+            mine: components["schemas"]["ChatInterval"][];
+            of: components["schemas"]["ChatInterval"][];
+        };
+        ChatSupervisionSet: {
+            supervised: boolean;
+        };
+        ChatContactSet: {
+            /** @description The person who may only message approved contacts. */
+            membershipId: string;
+            contactId: string;
+            approved: boolean;
         };
     };
     responses: never;
@@ -25945,6 +26214,129 @@ export interface operations {
             };
         };
     };
+    listReminderSnoozes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waiting snoozes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSnoozeList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    snoozeReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnoozeReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description Snoozed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSnooze"];
+                };
+            };
+            /** @description The time is not allowed, or too many are waiting. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such task or event for this person. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelReminderSnooze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                snoozeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled. The reminder does not come back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such waiting snooze of yours. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listHeldTaskReminders: {
         parameters: {
             query?: never;
@@ -32453,6 +32845,56 @@ export interface operations {
             };
             /** @description Not found, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    mcpCall: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    jsonrpc: "2.0";
+                    id?: unknown;
+                    method: string;
+                    params?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description A JSON-RPC result or error. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description A notification, accepted. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in with an active agent credential. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -48028,6 +48470,404 @@ export interface operations {
                 };
             };
             /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listChatConversations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatConversationList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startChatConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatStart"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatConversation"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listChatMessages: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessageList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sendChatMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSend"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatMessage"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getChatSupervision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSupervision"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setChatSupervision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSupervisionSet"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatInterval"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not read it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setChatContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatContactSet"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not read it. */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -17,7 +17,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 	"github.com/pretendgineering/famlogic/server/internal/vault"
 )
 
@@ -25,7 +25,7 @@ import (
 // section stays out of reach of a child.
 func TestProfilesAPI(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "p.db"))
+	db, err := testdb.Open(filepath.Join(dir, "p.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +341,7 @@ func TestProfilesAPI(t *testing.T) {
 // an edit made with no editor set shows up as a review item that can be resolved.
 func TestVaultSettingsAPI(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "v.db"))
+	db, err := testdb.Open(filepath.Join(dir, "v.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

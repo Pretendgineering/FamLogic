@@ -70,6 +70,17 @@ type Service struct {
 // Actor is who is acting, in one group.
 type Actor struct{ AccountID, GroupID string }
 
+type viaKey struct{}
+
+// WithVia marks a request as made through an agent credential (named by via), so what it writes can say
+// so. The person is still the actor; this only labels the way in.
+func WithVia(ctx context.Context, via string) context.Context {
+	return context.WithValue(ctx, viaKey{}, via)
+}
+
+// Via is the label set by WithVia, or empty for a person acting directly.
+func Via(ctx context.Context) string { v, _ := ctx.Value(viaKey{}).(string); return v }
+
 // Record is a record as its reader sees it.
 type Record struct {
 	ID, GroupID, Family, OwnerID, CreatedBy, Class string

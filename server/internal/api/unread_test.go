@@ -11,12 +11,12 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 func TestUnreadCountsAndOpen(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "u.db"))
+	db, err := testdb.Open(filepath.Join(dir, "u.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

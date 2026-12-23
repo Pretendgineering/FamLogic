@@ -12,7 +12,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 type fx struct {
@@ -28,7 +28,7 @@ func newFx(t *testing.T) *fx {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := store.Open(filepath.Join(l.DB, "famlogic.db"))
+	db, err := testdb.Open(filepath.Join(l.DB, "famlogic.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

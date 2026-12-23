@@ -18,7 +18,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/immich"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/records"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 // onlyJules lets one account make shared albums, as an adult preset would.
@@ -34,7 +34,7 @@ func (o onlyJules) Can(_ context.Context, a records.Actor) (bool, bool, error) {
 func TestImmichRoutes(t *testing.T) {
 	dir := t.TempDir()
 	l, _ := datadir.Prepare(filepath.Join(dir, "data"))
-	db, _ := store.Open(filepath.Join(l.DB, "f.db"))
+	db, _ := testdb.Open(filepath.Join(l.DB, "f.db"))
 	t.Cleanup(func() { db.Close() })
 	ms, _ := migrate.Embedded()
 	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {

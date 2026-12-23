@@ -13,14 +13,14 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 // An adult makes a read-only credential and sees it; a child cannot; nothing sensitive or
 // destructive can be given; the secret shows once; only the owner can stop it.
 func TestAgentCredentialsAPI(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "g.db"))
+	db, err := testdb.Open(filepath.Join(dir, "g.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

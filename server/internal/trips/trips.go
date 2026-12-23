@@ -11,6 +11,7 @@ package trips
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
@@ -57,6 +58,9 @@ type Service struct {
 	// Polls re-aligns the polls on a trip (a vote on where to go) when its travelers change, so a person
 	// taken off the trip loses its polls. Nil leaves polls off.
 	Polls PollRealigner
+	// DB and Notify are used only by the pre-trip reminder sweep; without them it does nothing.
+	DB     *sql.DB
+	Notify Notifier
 }
 
 // PollRealigner makes the polls hanging off a record follow that record's audience.
