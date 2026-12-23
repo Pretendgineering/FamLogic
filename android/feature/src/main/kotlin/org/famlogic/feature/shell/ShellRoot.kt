@@ -254,7 +254,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         // A search result for the Board or the Feed asks Home to open that screen.
         val wanted by model.openHome.collectAsState()
         LaunchedEffect(wanted) {
-            when (wanted) { "board" -> boardOpen = true; "feed" -> feedOpen = true }
+            when (wanted) { "board" -> boardOpen = true; "feed" -> feedOpen = true; "quick" -> quickOpen = true }
             if (wanted != null) { searchOpen = false; model.openHome.value = null }
         }
         if (searchOpen) {

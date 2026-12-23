@@ -64,6 +64,11 @@ var relationProtected = map[string]string{
 	"cameras":      "a viewing grant for one person and one camera; admin is not a grant",
 	"vault":        "sealed documents follow the vault's own readers",
 	"journal":      "a personal journal is its owner's",
+	"kudos":        "a private kudos is read only by its giver and its receiver",
+	"agents":       "a credential belongs to the person who made it; only they can list, pause, revoke or renew it",
+	"webhooks":     "a webhook belongs to its credential's maker, and each delivery rechecks who may see the record",
+	"maintenance":  "costs follow their own grant and an asset follows its audience; the vault mirror takes only what everyone may read",
+	"meetings":     "a meeting follows its audience; the vault mirror takes minutes of what everyone may read",
 }
 
 var adminBranch = regexp.MustCompile(`is_group_admin|IsGroupAdmin|\.admin\b|\.Admin\b`)
@@ -119,6 +124,11 @@ func TestTheTestsNamedAsProofOfAnAdminLimitStillExist(t *testing.T) {
 		"TestAPrivateTrackerIsOnlyItsOwnersAndACountAddsUp",
 		"TestBookingsStayPrivate",
 		"TestOnlyTheChosenViewersSeeAndOnlyAtTheChosenPrecision",
+		"TestAGroupAdminWhoIsNotNamedReadsNoPrivateProfileData",
+		"TestAGroupAdminWhoDidNotMakeACredentialCannotSeeOrChangeIt",
+		"TestKudosAndStars",
+		"TestOwnerOnlyAndTest",
+		"TestMirrorsOnlySharedTasks",
 	} {
 		if !strings.Contains(src.String(), "func "+name+"(") {
 			t.Errorf("the proof test %s no longer exists", name)

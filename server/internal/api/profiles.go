@@ -64,6 +64,10 @@ func apiCareCard(c profiles.CareCard, now time.Time) CareCard {
 
 func apiCareView(v profiles.CareView) CareCardView {
 	out := CareCardView{Name: v.Name, Recipient: v.Recipient, ExpiresAt: v.ExpiresAt, AllowPrint: v.AllowPrint}
+	if v.Hidden > 0 {
+		h := v.Hidden
+		out.Hidden = &h
+	}
 	out.Sections = make([]struct {
 		Fields []struct {
 			Label string `json:"label"`

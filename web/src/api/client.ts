@@ -883,6 +883,8 @@ export class Api {
   reviewChat = (groupId: string, id: string) => this.call<ChatReview>('GET', `${this.chatPath(groupId)}/reports/${encodeURIComponent(id)}`);
   resolveChat = (groupId: string, id: string, remove: boolean) => this.call<ChatReport>('POST', `${this.chatPath(groupId)}/reports/${encodeURIComponent(id)}/resolve`, { remove });
   chatModerators = (groupId: string) => this.call<{ moderators: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/moderators`);
+  chatBlocks = (groupId: string) => this.call<{ blocked: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/blocks`);
+  setChatBlock = (groupId: string, membershipId: string, blocked: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/blocks/${encodeURIComponent(membershipId)}`, { blocked });
   setChatModerator = (groupId: string, membershipId: string, reviewer: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/moderators/${encodeURIComponent(membershipId)}`, { reviewer });
   chatSupervision = (groupId: string) => this.call<ChatSupervision>('GET', `${this.chatPath(groupId)}/supervision`);
   setChatSupervision = (groupId: string, membershipId: string, on: boolean) => this.call<unknown>('PUT', `${this.chatPath(groupId)}/supervision/${encodeURIComponent(membershipId)}`, { supervised: on });
