@@ -3409,6 +3409,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/snoozes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My snoozed reminders
+         * @description Only the signed-in person's own, soonest first. Snoozing changes only the person's own reminder; shared due dates and other people's reminders are unchanged.
+         */
+        get: operations["listReminderSnoozes"];
+        put?: never;
+        /**
+         * Put my reminder for a task or event off until a time
+         * @description The reminder returns at that time as an ordinary notice, once. Only a task or an event the person can read can be snoozed; nothing in Safety can. The time must be from now up to 30 days ahead, and a person may have 50 waiting at once.
+         */
+        post: operations["snoozeReminder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/snoozes/{snoozeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                snoozeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Cancel one of my snoozes */
+        delete: operations["cancelReminderSnooze"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks/{taskId}/held-reminders": {
         parameters: {
             query?: never;
@@ -12007,6 +12053,21 @@ export interface components {
         };
         SetFeedSettingsRequest: {
             activityDays: number;
+        };
+        ReminderSnooze: {
+            id: string;
+            recordRef: string;
+            /** Format: date-time */
+            wakeAt: string;
+        };
+        ReminderSnoozeList: {
+            snoozes: components["schemas"]["ReminderSnooze"][];
+        };
+        SnoozeReminderRequest: {
+            /** @description The id of the task or event whose reminder is put off. */
+            recordRef: string;
+            /** Format: date-time */
+            until: string;
         };
         CreateTaskRequest: {
             /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
@@ -26119,6 +26180,129 @@ export interface operations {
             };
             /** @description The group is archived, or the task changed in a way that could not be merged. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listReminderSnoozes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waiting snoozes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSnoozeList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    snoozeReminder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SnoozeReminderRequest"];
+            };
+        };
+        responses: {
+            /** @description Snoozed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReminderSnooze"];
+                };
+            };
+            /** @description The time is not allowed, or too many are waiting. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such task or event for this person. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelReminderSnooze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                snoozeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled. The reminder does not come back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such waiting snooze of yours. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

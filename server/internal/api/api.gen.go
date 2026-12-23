@@ -9361,6 +9361,18 @@ type RedeemPairingCodeRequest struct {
 // RedeemPairingCodeRequestDeviceKind defines model for RedeemPairingCodeRequest.DeviceKind.
 type RedeemPairingCodeRequestDeviceKind string
 
+// ReminderSnooze defines model for ReminderSnooze.
+type ReminderSnooze struct {
+	Id        string    `json:"id"`
+	RecordRef string    `json:"recordRef"`
+	WakeAt    time.Time `json:"wakeAt"`
+}
+
+// ReminderSnoozeList defines model for ReminderSnoozeList.
+type ReminderSnoozeList struct {
+	Snoozes []ReminderSnooze `json:"snoozes"`
+}
+
 // RenewMaintenanceRenewalRequest defines model for RenewMaintenanceRenewalRequest.
 type RenewMaintenanceRenewalRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -10652,6 +10664,13 @@ type ShareTimerRequestLevel string
 // SkipChoreRequest defines model for SkipChoreRequest.
 type SkipChoreRequest struct {
 	Reason *string `json:"reason,omitempty"`
+}
+
+// SnoozeReminderRequest defines model for SnoozeReminderRequest.
+type SnoozeReminderRequest struct {
+	// RecordRef The id of the task or event whose reminder is put off.
+	RecordRef string    `json:"recordRef"`
+	Until     time.Time `json:"until"`
 }
 
 // StartJourneyRequest defines model for StartJourneyRequest.
@@ -12319,6 +12338,9 @@ type RespondSafetySosJSONRequestBody = SafetySosRespondRequest
 
 // SetScreenPinJSONRequestBody defines body for SetScreenPin for application/json ContentType.
 type SetScreenPinJSONRequestBody = SetScreenPinRequest
+
+// SnoozeReminderJSONRequestBody defines body for SnoozeReminder for application/json ContentType.
+type SnoozeReminderJSONRequestBody = SnoozeReminderRequest
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest

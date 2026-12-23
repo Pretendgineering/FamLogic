@@ -116,6 +116,8 @@ type Deps struct {
 	Vault VaultService
 	// Chores serves chores and their occurrences. Nil leaves them off.
 	Chores ChoreService
+	// Snoozes serves a person's own snoozed reminders. Nil leaves them off.
+	Snoozes SnoozeService
 	// Timers serves timers and stopwatches. Nil leaves them off.
 	Timers TimerService
 	// Progress serves the Progress Tracker. Nil leaves it off.
@@ -334,6 +336,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Places != nil && d.Groups != nil {
 			placeRoutes(mux, d.Identity, d.Groups, d.Places)
+		}
+		if d.Snoozes != nil && d.Groups != nil {
+			snoozeRoutes(mux, d.Identity, d.Groups, d.Snoozes)
 		}
 		if d.Timers != nil && d.Groups != nil {
 			timerRoutes(mux, d.Identity, d.Groups, d.Timers)
