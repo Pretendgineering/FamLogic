@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { ApiError, type DisplayScreen, type GroupMembership } from '../api/client';
+  import { ApiError, type DisplayScreen, type GroupMembership, type Timeline } from '../api/client';
+  import { activeBlock, minuteIn, segments } from './daybar';
   import { ScreenApi } from './screenApi';
   import { clearToken, clearWaiting, pageIndex, readToken, readWaiting, saveToken, saveWaiting, type Waiting } from '../lib/screen';
   import { isNight, pinnedIndex } from './schedule';
@@ -13,6 +14,7 @@
   import ChecklistsOpen from '../home/tiles/ChecklistsOpen.svelte';
   import ShoppingList from '../home/tiles/ShoppingList.svelte';
   import MaintenanceDue from '../home/tiles/MaintenanceDue.svelte';
+  import PictureFrame from './PictureFrame.svelte';
   import catalogFile from '../home/catalog.gen.json';
 
   // A shared screen: TV, wall tablet or counter display. It signs in as itself,
@@ -80,10 +82,24 @@
     }
   }
 
+  let dayBar = $state<Timeline | null>(null);
+  async function loadDayBar(sc: DisplayScreen) {
+    if (!sc.profile?.timeline.enabled || !sc.profile.timeline.timelineId) {
+      dayBar = null;
+      return;
+    }
+    try {
+      dayBar = await api.displayTimeline();
+    } catch {
+      dayBar = null;
+    }
+  }
+
   async function refresh() {
     if (!token) return;
     try {
       screen = await api.displayScreen();
+      await loadDayBar(screen);
       refreshNo += 1;
       message = '';
     } catch (e) {
@@ -144,7 +160,9 @@
   });
   onDestroy(() => timers.forEach(clearInterval));
 
-  const minuteOfDay = $derived(now.getHours() * 60 + now.getMinutes());
+  const minuteOfDay = $derived(dayBar ? minuteIn(dayBar.zone, now) : now.getHours() * 60 + now.getMinutes());
+  const pieces = $derived(dayBar ? segments(dayBar.blocks) : []);
+  const current = $derived(dayBar ? activeBlock(dayBar.blocks, minuteOfDay) : null);
 </script>
 
 <svelte:window onkeydown={key} onpointerdown={touch} />
@@ -192,6 +210,8 @@
               <ShoppingList readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('shopping')} title={tileLabel('shopping')} list={typeof it.settings?.list === 'string' ? it.settings.list : ''} />
             {:else if it.tile === 'maintenance'}
               <MaintenanceDue readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('maintenance')} title={tileLabel('maintenance')} />
+            {:else if it.tile === 'picture_frame'}
+              <PictureFrame {api} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('picture_frame')} title={tileLabel('picture_frame')} seconds={Number(it.settings?.seconds) || 15} fit={typeof it.settings?.fit === 'string' ? it.settings.fit : 'cover'} order={typeof it.settings?.order === 'string' ? it.settings.order : 'sequential'} />
             {:else}
               <h2>{tileLabel(it.tile)}</h2>
               <p>Still being built for screens.</p>
@@ -200,9 +220,23 @@
         {/each}
       </div>
       {#if profile.timeline.enabled}
-        <div class="bar" role="img" aria-label="The day so far">
-          <div class="fill" style:width="{(minuteOfDay / 1440) * 100}%"></div>
-          {#if profile.timeline.ticks}{#each [0, 6, 12, 18, 24] as h (h)}<span class="tick" style:left="{(h / 24) * 100}%"></span>{/each}{/if}
+        <div class="barwrap" data-edge={profile.timeline.edge}>
+          {#if dayBar}
+            <span class="travel" style:left="{Math.min(92, Math.max(8, (minuteOfDay / 1440) * 100))}%">{current ? `${current.emoji ?? ''} ${current.label}`.trim() : 'Free time'}</span>
+          {/if}
+          <div class="bar" role="img" aria-label={dayBar ? `${dayBar.name}: ${current ? current.label : 'free time'} now` : 'The day so far'}>
+            {#if dayBar}
+              {#each pieces as p, i (i)}
+                <span class="block" style:left="{p.left}%" style:width="{p.width}%" style:background={p.color} style:color={p.ink}>
+                  {#if p.width > 7}{p.emoji} {profile.timeline.size === 'small' ? '' : p.label}{/if}
+                </span>
+              {/each}
+              <span class="now" style:left="{(minuteOfDay / 1440) * 100}%"></span>
+            {:else}
+              <div class="fill" style:width="{(minuteOfDay / 1440) * 100}%"></div>
+            {/if}
+            {#if profile.timeline.ticks}{#each [0, 6, 12, 18, 24] as h (h)}<span class="tick" style:left="{(h / 24) * 100}%"></span>{/each}{/if}
+          </div>
         </div>
       {/if}
       {#if profile.pages.length > 1}
@@ -227,11 +261,18 @@
   .frame[data-edge='top'] { grid-template-rows: auto 1fr; }
   .stage { display: grid; gap: var(--s2); padding: var(--s3); min-height: 0; min-width: 0; }
   .frame[data-edge='top'] .stage { grid-row: 2; }
-  .frame[data-edge='top'] .bar { grid-row: 1; }
+  .frame[data-edge='top'] .barwrap { grid-row: 1; }
   .tile { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s3); min-width: 0; min-height: 0; overflow: hidden; }
   .tile h2 { margin: 0; font-size: 2em; }
   .tile p { margin: var(--s1) 0 0; color: var(--c-muted); }
-  .bar { position: relative; height: 0.9em; margin: 0 var(--s3) var(--s2); background: var(--c-surface-2); border-radius: var(--r-tile); overflow: hidden; }
+  .barwrap { position: relative; margin: 0 var(--s3) var(--s2); padding-top: 1.4em; }
+  .barwrap[data-edge='top'] { padding-top: 0; padding-bottom: 1.4em; }
+  .travel { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; font-size: 0.9em; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-field); padding: 0 var(--s2); }
+  .barwrap[data-edge='top'] .travel { top: auto; bottom: 0; }
+  .bar { position: relative; height: 0.9em; background: var(--c-surface-2); border-radius: var(--r-tile); overflow: hidden; }
+  .frame[data-size='medium'] .bar { height: 1.8em; }
+  .block { position: absolute; top: 0; bottom: 0; display: grid; place-items: center; font-size: 0.8em; overflow: hidden; white-space: nowrap; }
+  .now { position: absolute; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: var(--c-text); box-shadow: 0 0 0 1px var(--c-surface); }
   .frame[data-size='small'] .bar { height: 0.5em; }
   .frame[data-size='large'] .bar { height: 1.4em; }
   .fill { position: absolute; inset: 0 auto 0 0; background: var(--c-accent, var(--c-text)); }

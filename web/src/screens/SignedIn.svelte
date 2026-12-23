@@ -4,7 +4,7 @@
   import { chooseActive, loadActive, saveActive, usable, whyUnavailable } from '../lib/groups';
   import { Feed } from '../lib/feed';
   import { Live, type LiveState } from '../lib/live';
-  import { browserStorage, Outbox, sealedStorage } from '../lib/outbox';
+  import { offlineChanges } from '../lib/offlineChanges';
   import OfflineBanner from './OfflineBanner.svelte';
   import Card from '../ui/Card.svelte';
   import Field from '../ui/Field.svelte';
@@ -52,7 +52,7 @@
   let changesSeen = $state(0);
   let browserOnline = $state(navigator.onLine);
   let pending = $state(0);
-  let outbox: Outbox | null = null;
+  const cleanups: (() => void)[] = [];
   const offline = $derived(!browserOnline || liveState === 'offline');
 
   let feed: Feed | null = null;
@@ -163,30 +163,41 @@
 
   async function countPending() {
     try {
-      if (!outbox) {
-        const { storage, key } = await browserStorage('famlogic-outbox');
-        outbox = new Outbox(sealedStorage(storage, key));
-      }
-      pending = await outbox.pendingCount();
+      pending = await offlineChanges.pendingCount();
     } catch {
       /* the outbox is unavailable in this browser; the count stays at zero */
     }
   }
+  // Send what waited while there was no connection, then show the result.
+  async function sendWaiting() {
+    try {
+      const r = await offlineChanges.flush(api);
+      if (r.sent) myTaskChanges++;
+    } finally {
+      await countPending();
+    }
+  }
 
-  const goOnline = () => (browserOnline = true);
+  const goOnline = () => {
+    browserOnline = true;
+    void sendWaiting();
+  };
   const goOffline = () => (browserOnline = false);
 
   onMount(() => {
     window.addEventListener('hashchange', onHash);
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
-    void countPending();
+    void sendWaiting();
+    const stopQueue = offlineChanges.subscribe(() => void countPending());
+    cleanups.push(stopQueue);
     void refresh().then(() => {
       startLive();
       if (activeId) void feed?.catchUp(activeId).catch(() => {});
     });
   });
   onDestroy(() => {
+    for (const f of cleanups) f();
     live?.stop();
     window.removeEventListener('hashchange', onHash);
     window.removeEventListener('online', goOnline);

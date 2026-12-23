@@ -12,3 +12,4 @@
 | S10 task 16 | Starters leave out tiles of a tool that is off (Wake Up Clock). Starters do not yet leave out tiles for modules the person cannot view (done in task 18). |
 | S10 task 17 | Web uses tablet and desktop width once signed in (Home and the calendar full width, other screens 40rem). Not yet checked with a real tablet or a desktop browser by a person. |
 | S10 task 18 | Starters leave out tiles of an area the person cannot view, so the first Home has no tile that cannot load. Gallery previews show the description under each size, not clipped inside it. |
+| S10 task 19 | Action badges (overdue) on My chores and Maintenance due, with a symbol and words, following the person's mute. Other tiles, and calendar invitations waiting for a reply, are still to do. |

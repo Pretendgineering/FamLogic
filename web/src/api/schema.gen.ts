@@ -285,6 +285,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/home/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether Home tiles may show action badges in this group
+         * @description An action badge marks only what needs this person (overdue, or waiting
+         *     on them), never an ordinary list or an unread count. `action` is false
+         *     when the person has muted the group, including a temporary mute that is
+         *     still running, so a muted group raises no action badge (IDEA-024).
+         */
+        get: operations["homeBadges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/members/{membershipId}/home": {
         parameters: {
             query: {
@@ -6531,6 +6554,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/display/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The day bar on a screen
+         * @description Called with the screen's own token. Answers with the Timeline shared with the group that this screen's profile names for its day bar, as it stands now. Owner, any waiting change, linked routines and edit rights are left out. A screen with no day bar, or one naming a Timeline that is not shared with the whole group, gets not found.
+         */
+        get: operations["getDisplayTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/displays/{displayId}/pairing": {
         parameters: {
             query?: never;
@@ -7196,6 +7239,10 @@ export interface components {
             id: string;
             label: string;
             tiles: components["schemas"]["HomeStarterTile"][];
+        };
+        HomeBadges: {
+            /** @description Whether tiles may show action badges in this group. */
+            action: boolean;
         };
         HomeStarters: {
             suggested: string;
@@ -11419,6 +11466,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeStarters"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description My membership here is suspended or the group is being deleted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    homeBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeBadges"];
                 };
             };
             /** @description Not signed in. */
@@ -31855,6 +31951,44 @@ export interface operations {
                 };
             };
             /** @description This screen does not show that. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen has no day bar. */
             404: {
                 headers: {
                     [name: string]: unknown;
