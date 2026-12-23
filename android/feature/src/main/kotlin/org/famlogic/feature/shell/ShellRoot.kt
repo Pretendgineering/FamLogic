@@ -419,6 +419,8 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             org.famlogic.feature.safety.SafetyCard(model.safety)
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.emergency.open(active.groupId) }
             val safetyState by model.safety.state.collectAsState()
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.safeJourney.open(active.groupId) }
+            org.famlogic.feature.safety.SafeJourneyBlock(model.safeJourney, model.safety.others(safetyState))
             org.famlogic.feature.safety.EmergencyCardBlock(model.emergency, model.safety.others(safetyState))
         }
         GroupFeature.DayProfiles -> {
