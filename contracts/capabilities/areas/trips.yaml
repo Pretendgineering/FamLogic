@@ -1,0 +1,16 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Trip Planner (S32, spec 06S). A trip starts private to its maker and the travelers they pick;
+# widening it is a deliberate step. Preset values are Proposed: adults plan trips and edit shared ones,
+# teenagers plan their own, older children and grandparents view the trips they are on, younger children
+# and friends see nothing.
+id: trips
+label: "Trips"
+order: 62
+actions: [view, create_shared, edit_own, edit_shared, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, create_shared, edit_own, edit_shared, delete_own, restore]
+  teenager: [view, create_shared, edit_own, delete_own]
+  older_child: [view]
+  grandparent: [view]
