@@ -99,6 +99,47 @@ class CalendarTest {
         shown("Ada's recital", 1)
     }
 
+    private fun hint(kind: org.famlogic.core.api.models.CalendarHint.Kind, member: String? = "m-2", other: String? = null, leg: org.famlogic.core.api.models.CalendarHint.Leg? = null) =
+        org.famlogic.core.api.models.CalendarHint(kind, "e1", "2026-12-23T16:00:00", "Ada's recital", java.time.OffsetDateTime.parse("2026-12-23T16:00:00Z"), leg = leg, member = member, other = other)
+
+    @Test fun `heads-ups read as one plain sentence each`() {
+        val name = { id: String -> if (id == "m-2") "Jonas" else "Someone" }
+        fun say(h: org.famlogic.core.api.models.CalendarHint, me: String = "m-g1") = org.famlogic.core.calendar.CalendarHintWords.text(h, name, me)
+        assertEquals("Ada's recital: nobody is driving the drop-off yet", say(hint(org.famlogic.core.api.models.CalendarHint.Kind.ride_open, null, leg = org.famlogic.core.api.models.CalendarHint.Leg.dropoff)))
+        assertEquals("Ada's recital: Jonas has been asked to drive the pickup and has not answered", say(hint(org.famlogic.core.api.models.CalendarHint.Kind.ride_asked, leg = org.famlogic.core.api.models.CalendarHint.Leg.pickup)))
+        assertEquals("Ada's recital: you have been asked to drive the pickup and have not answered", say(hint(org.famlogic.core.api.models.CalendarHint.Kind.ride_asked, "m-g1", leg = org.famlogic.core.api.models.CalendarHint.Leg.pickup)))
+        assertEquals("Ada's recital: Jonas is driving the drop-off close to a drive for Soccer", say(hint(org.famlogic.core.api.models.CalendarHint.Kind.driver_clash, other = "Soccer", leg = org.famlogic.core.api.models.CalendarHint.Leg.dropoff)))
+        assertEquals("Ada's recital: You are driving the drop-off while you are at Soccer", say(hint(org.famlogic.core.api.models.CalendarHint.Kind.driver_busy, "m-g1", "Soccer", org.famlogic.core.api.models.CalendarHint.Leg.dropoff)))
+        assertEquals("Ada's recital: Morning routine is due while Jonas is there", say(hint(org.famlogic.core.api.models.CalendarHint.Kind.routine_clash, other = "Morning routine")))
+    }
+
+    @Test fun `heads-ups and routines show on the day view and the switches are remembered`() {
+        val b = FakeCalendar().apply {
+            hintList = listOf(hint(org.famlogic.core.api.models.CalendarHint.Kind.ride_open, null, leg = org.famlogic.core.api.models.CalendarHint.Leg.dropoff))
+            routineList = listOf(org.famlogic.core.api.models.RoutineScheduleEntry("r1", "Morning routine", "", listOf("m-2"), "UTC", "2026-12-23T07:00:00", java.time.OffsetDateTime.parse("2026-12-23T07:00:00Z"), java.time.OffsetDateTime.parse("2026-12-23T07:30:00Z")))
+        }
+        val saved = mutableListOf<Pair<Boolean, Boolean>>()
+        val m = CalendarModel({ b }, CoroutineScope(Dispatchers.Unconfined), utc, DayOfWeek.MONDAY, { today }, CalView.Month, onSwitches = { h, r -> saved += h to r }).also { it.open("g1", "m-g1") }
+        show(m)
+        rule.waitForIdle()
+        assertEquals(emptyList<String>(), b.advice)
+        rule.onNodeWithText("Hide heads-ups").assertDoesNotExist()
+        m.openDay(LocalDate.of(2026, 12, 23))
+        rule.waitForIdle()
+        assertEquals(listOf("hints"), b.advice)
+        rule.onNodeWithText("Heads-up").assertExists()
+        rule.onNodeWithText("! Ada's recital: nobody is driving the drop-off yet").assertExists()
+        rule.onNodeWithText("Routines").assertDoesNotExist()
+        rule.onNodeWithText("Show routines").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText(org.famlogic.core.calendar.CalDates.time(java.time.OffsetDateTime.parse("2026-12-23T07:00:00Z"), utc) + "  Morning routine (Jonas)").assertExists()
+        assertEquals(listOf(true to true), saved)
+        rule.onNodeWithText("Hide heads-ups").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Heads-up").assertDoesNotExist()
+        assertEquals(listOf(true to true, false to true), saved)
+    }
+
     @Test fun `hiding a calendar hides its events and is remembered on the server`() {
         val b = FakeCalendar()
         val m = model(b, CalView.Agenda)

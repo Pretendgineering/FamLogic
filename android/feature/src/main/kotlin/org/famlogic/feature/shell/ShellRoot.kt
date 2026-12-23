@@ -165,6 +165,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
             model.rewards.open(id, state.active?.membershipId.orEmpty())
             model.fairness.open(id, state.active?.membershipId.orEmpty())
             model.routines.open(id, state.active?.membershipId.orEmpty())
+            model.templates.open(id)
         }
     }
     LaunchedEffect(state.activeGroupId, state.section, LocalChangesSeen.current) {
@@ -182,7 +183,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
         Section.Tasks -> {
             if (active == null) NoGroupYet() else {
                 val tasks by model.tasks.state.collectAsState()
-                TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores, model.rewards, model.fairness) }, routines = { org.famlogic.feature.tasks.RoutinesPanel(model.routines) })
+                TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores, model.rewards, model.fairness) }, routines = { org.famlogic.feature.tasks.RoutinesPanel(model.routines) }, templates = { org.famlogic.feature.tasks.TemplatesPanel(model.templates, tasks.members) })
             }
         }
         Section.Groups -> GroupsSection(state, model, me.username, systemDark)
@@ -395,6 +396,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             val mapState by model.map.state.collectAsState()
             LaunchedEffect(active.groupId, mapState.members, LocalChangesSeen.current) { model.journeys.open(active.groupId, active.membershipId, mapState.members) }
             org.famlogic.feature.map.JourneysCard(model.journeys, mapState.places)
+        }
+        GroupFeature.Safety -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.safety.open(active.groupId, active.membershipId) }
+            org.famlogic.feature.safety.SafetyCard(model.safety)
         }
         GroupFeature.DayProfiles -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.dayProfiles.open(active.groupId) }

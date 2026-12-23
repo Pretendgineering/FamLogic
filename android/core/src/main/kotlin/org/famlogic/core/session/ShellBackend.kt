@@ -50,6 +50,8 @@ interface ShellBackend {
     val quickAdd: org.famlogic.core.quickadd.QuickAddBackend get() = org.famlogic.core.quickadd.NoQuickAddBackend
     val dayProfiles: org.famlogic.core.dayprofiles.DayProfilesBackend get() = org.famlogic.core.dayprofiles.NoDayProfilesBackend
     val search: org.famlogic.core.search.SearchBackend get() = org.famlogic.core.search.NoSearchBackend
+    val templates: org.famlogic.core.tasks.TemplatesBackend get() = org.famlogic.core.tasks.NoTemplatesBackend
+    val safety: org.famlogic.core.safety.SafetyBackend get() = org.famlogic.core.safety.NoSafetyBackend
     val vault: org.famlogic.core.vault.VaultBackend get() = org.famlogic.core.vault.NoVaultBackend
     val mySettings: org.famlogic.core.notices.SettingsBackend get() = org.famlogic.core.notices.NoSettingsBackend
     val pantry: org.famlogic.core.pantry.PantryBackend get() = org.famlogic.core.pantry.NoPantryBackend
@@ -136,6 +138,8 @@ class ApiBackend(
     override val quickAdd = org.famlogic.core.quickadd.ApiQuickAddBackend(baseUrl, client)
     override val dayProfiles = org.famlogic.core.dayprofiles.ApiDayProfilesBackend(baseUrl, client)
     override val search = org.famlogic.core.search.ApiSearchBackend(baseUrl, client)
+    override val templates = org.famlogic.core.tasks.ApiTemplatesBackend(baseUrl, client)
+    override val safety = org.famlogic.core.safety.ApiSafetyBackend(baseUrl, client)
     override val vault = org.famlogic.core.vault.ApiVaultBackend(baseUrl, client)
     override val mySettings = org.famlogic.core.notices.ApiSettingsBackend(baseUrl, client)
     override val pantry = org.famlogic.core.pantry.ApiPantryBackend(baseUrl, client)

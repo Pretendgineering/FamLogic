@@ -19,6 +19,13 @@ class SharedPrefsSettings(context: Context) : DeviceSettings {
         get() = p.getString("calendarView", null)
         set(v) { p.edit().putString("calendarView", v).apply() }
 
+    override var calendarHints: Boolean
+        get() = p.getBoolean("calendarHints", true)
+        set(v) { p.edit().putBoolean("calendarHints", v).apply() }
+    override var calendarRoutines: Boolean
+        get() = p.getBoolean("calendarRoutines", false)
+        set(v) { p.edit().putBoolean("calendarRoutines", v).apply() }
+
     override var heldCards: String?
         get() = p.getString("heldCards", null)
         set(v) { p.edit().putString("heldCards", v).apply() }

@@ -54,7 +54,7 @@ val taskTabs = listOf(
 /** Tasks, Checklists, Chores and Routines: four views of the same records. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun TasksScreen(state: TasksState, model: TasksModel, groupName: String, chores: (@Composable () -> Unit)? = null, routines: (@Composable () -> Unit)? = null) {
+fun TasksScreen(state: TasksState, model: TasksModel, groupName: String, chores: (@Composable () -> Unit)? = null, routines: (@Composable () -> Unit)? = null, templates: (@Composable () -> Unit)? = null) {
     val converting = state.converting
     if (converting != null) {
         ConvertCard(converting, model)
@@ -99,6 +99,7 @@ fun TasksScreen(state: TasksState, model: TasksModel, groupName: String, chores:
                 for (t in state.shown) TaskCard(t, state, model)
             }
         }
+        if (state.tab == TaskTab.Checklists && templates != null) templates()
     }
 }
 
