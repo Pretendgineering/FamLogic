@@ -81,6 +81,9 @@ class FakeCalendar(
     val savedInvites = mutableListOf<List<Pair<String, Boolean>>>()
     override suspend fun members(groupId: String) = cedarMembers.also { check() }
     override suspend fun invites(groupId: String, eventId: String) = inviteList.also { check() }
+    var rsvpDue: java.time.OffsetDateTime? = null
+    override suspend fun rsvpBy(groupId: String, eventId: String) = rsvpDue
+    override suspend fun setRsvpBy(groupId: String, eventId: String, dueAt: java.time.OffsetDateTime?): java.time.OffsetDateTime? { rsvpDue = dueAt; return dueAt }
     override suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>): List<org.famlogic.core.api.models.CalendarInvite> {
         check(); savedInvites += invites
         inviteList = invites.map { (m, r) -> invite(m, r) }

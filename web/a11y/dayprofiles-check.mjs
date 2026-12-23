@@ -21,8 +21,14 @@ await page.getByLabel('Thursday').check();
 await page.getByLabel('Friday').check();
 await page.getByRole('button', { name: 'See what changes' }).click();
 await page.getByText('What would change in the next 14 days').waitFor();
-await page.getByRole('button', { name: 'Save' }).click();
+await page.getByRole('button', { name: 'Save', exact: true }).first().click();
 await page.getByText('School day: Monday, Tuesday').waitFor();
+// A wake clock exists (made by the drill's caller): set its times for Sick day and see them saved.
+await page.getByText('What a kind of day changes').waitFor();
+const sickBox = page.locator('fieldset', { has: page.locator('legend', { hasText: 'Sick day' }) }).first();
+await sickBox.getByLabel('Time to get up').fill('09:30');
+await sickBox.getByRole('button', { name: 'Save' }).click();
+await sickBox.getByText('Set for this kind of day.').waitFor();
 await page.screenshot({ path: `${process.env.SHOTS ?? '/tmp'}/dayprofiles.png`, fullPage: true });
 await browser.close();
 console.log('DAY PROFILES SCREEN PASSED');

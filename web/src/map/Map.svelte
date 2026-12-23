@@ -152,6 +152,9 @@
   let pLng = $state('');
   let pRadius = $state('150');
   let pShared = $state(false);
+  let pHome = $state(false);
+  // The zone is this device's until changed, so a place saved here is in the zone it is saved from.
+  let pZone = $state((() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } })());
   const pReady = $derived(pName.trim() !== '' && parseCoord(pLat, 90) !== undefined && parseCoord(pLng, 180) !== undefined && Number.isInteger(Number(pRadius)) && Number(pRadius) >= 25 && Number(pRadius) <= 5000);
   function useHere() {
     navigator.geolocation?.getCurrentPosition(
@@ -164,7 +167,7 @@
     );
   }
   async function addPlace() {
-    await act('place', () => api.savePlace(group.groupId, { name: pName.trim(), shape: 'circle', centre: { lat: parseCoord(pLat, 90)!, lng: parseCoord(pLng, 180)! }, radiusM: Number(pRadius), shared: pShared }), 'Place saved.');
+    await act('place', () => api.savePlace(group.groupId, { name: pName.trim(), shape: 'circle', centre: { lat: parseCoord(pLat, 90)!, lng: parseCoord(pLng, 180)! }, radiusM: Number(pRadius), shared: pShared, ...(pZone.trim() ? { timeZone: pZone.trim() } : {}), ...(pHome && !pShared ? { home: true } : {}) }), 'Place saved.');
     adding = false;
     pName = pLat = pLng = '';
     pRadius = '150';
@@ -284,7 +287,9 @@
       <p class="quiet">Only the words you type are sent to the address search service.</p>
     {/if}
     <label class="f">Radius in metres, 25 to 5000 <input inputmode="numeric" bind:value={pRadius} /></label>
+    <label class="f">Time zone (optional) <input bind:value={pZone} maxlength="64" placeholder="Europe/London" /></label>
     <label class="check"><input type="checkbox" bind:checked={pShared} /> Share this place with the group</label>
+    {#if !pShared}<label class="check"><input type="checkbox" bind:checked={pHome} /> This is my home. Quiet hours use its time zone.</label>{/if}
     {#snippet actions()}
       <Button disabled={!pReady || busy === 'place'} onclick={() => void addPlace()}>Save place</Button>
       <Button variant="secondary" onclick={() => (adding = false)}>Cancel</Button>
