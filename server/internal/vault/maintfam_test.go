@@ -17,7 +17,7 @@ func TestAssetNoteIsReadOnlyAndLeavesCostsOut(t *testing.T) {
 	if err := f.e.SetEditor(ctx, f.group, "acc_robin"); err != nil {
 		t.Fatal(err)
 	}
-	house, err := ms.CreateAsset(ctx, f.jules, maintenance.AssetInput{Kind: "home", Name: "Cedar house", Location: "12 Cedar Lane", Fields: []maintenance.Field{{Label: "Boiler", Value: "Combi, 2019"}}, ChangeID: "a1"})
+	house, err := ms.CreateAsset(ctx, f.jules, maintenance.AssetInput{Kind: "home", Name: "Cedar house", Location: "the back room", Fields: []maintenance.Field{{Label: "Boiler", Value: "Combi, 2019"}}, ChangeID: "a1"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestAssetNoteIsReadOnlyAndLeavesCostsOut(t *testing.T) {
 	f.sync(t)
 	p := f.path("Maintenance", "Cedar house.md")
 	note := read(t, p)
-	for _, want := range []string{"type: asset", "Where: 12 Cedar Lane", "- Boiler: Combi, 2019", "- Clean gutters: every 180 days (only 10-01 to 11-30)", "- 2026-10-12: Gutters cleared"} {
+	for _, want := range []string{"type: asset", "Where: the back room", "- Boiler: Combi, 2019", "- Clean gutters: every 180 days (only 10-01 to 11-30)", "- 2026-10-12: Gutters cleared"} {
 		if !strings.Contains(note, want) {
 			t.Fatalf("missing %q in:\n%s", want, note)
 		}
