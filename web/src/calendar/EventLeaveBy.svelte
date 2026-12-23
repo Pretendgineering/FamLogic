@@ -38,7 +38,8 @@
   });
 
   async function save() {
-    const f = readForm(travel, prep, buffer, trip);
+    const text = (v: unknown) => (v === null || v === undefined ? '' : String(v)); // number inputs bind numbers
+    const f = readForm(text(travel), text(prep), text(buffer), trip);
     if (!f.ok) {
       error = f.error;
       return;

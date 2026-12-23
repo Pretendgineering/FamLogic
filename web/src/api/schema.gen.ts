@@ -4241,6 +4241,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Open proposed times for an event
+         * @description Anyone who can read the event may ask. Each proposal shows the tally, my own answer, and whether the new time overlaps something on my own calendar (a yes or no, never what it is). Who answered what is listed only for those who may edit the event or organise it.
+         */
+        get: operations["listCalendarEventProposals"];
+        put?: never;
+        /**
+         * Propose another time for an event
+         * @description Needs the right to edit the event. For a repeating event name the date with occurrenceKey. Nothing changes until the proposal is applied. Up to 5 are open at once.
+         */
+        post: operations["proposeCalendarEventTime"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/proposals/{proposalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw a proposed time
+         * @description The person who proposed it, or anyone who may edit the event.
+         */
+        delete: operations["withdrawCalendarProposal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/proposals/{proposalId}/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Answer a proposed time
+         * @description Invitees only. Saves yes or no along with whether the new time overlaps something on my own calendar; only that yes or no is kept, never what it overlaps.
+         */
+        put: operations["voteCalendarProposal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/proposals/{proposalId}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move the event to a proposed time
+         * @description Needs the right to edit the event. Changes that date to the proposed time as a normal edit and closes the proposals for that date.
+         */
+        post: operations["applyCalendarProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/events/{eventId}/leave-by": {
         parameters: {
             query?: never;
@@ -10837,6 +10933,49 @@ export interface components {
         };
         CalendarHints: {
             hints: components["schemas"]["CalendarHint"][];
+        };
+        CalendarProposalVote: {
+            memberId: string;
+            /** @enum {string} */
+            vote: "yes" | "no";
+            /** @description The new time overlaps something on their own calendar. Never says what. */
+            clash: boolean;
+        };
+        CalendarProposal: {
+            id: string;
+            eventId: string;
+            /** @description The date of a repeating event it is for; empty for a single event. */
+            occurrenceKey?: string;
+            /** @description Wall-clock start in the event's own zone. */
+            start: string;
+            end?: string;
+            proposedBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            yesCount: number;
+            noCount: number;
+            /** @enum {string} */
+            myVote?: "yes" | "no";
+            /** @description The new time overlaps something on my own calendar. */
+            myClash: boolean;
+            /** @description Who answered what. Only for those who may edit the event or organise it. */
+            votes?: components["schemas"]["CalendarProposalVote"][];
+        };
+        CalendarProposalList: {
+            proposals: components["schemas"]["CalendarProposal"][];
+        };
+        CreateCalendarProposalRequest: {
+            occurrenceKey?: string;
+            start: string;
+            end?: string;
+        };
+        VoteCalendarProposalRequest: {
+            /** @enum {string} */
+            vote: "yes" | "no";
+        };
+        ApplyCalendarProposalRequest: {
+            baseRevision: number;
+            changeId: string;
         };
         CalendarLeaveBy: {
             travelMinutes?: number;
@@ -26864,6 +27003,291 @@ export interface operations {
             };
             /** @description No such group, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCalendarEventProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarProposalList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    proposeCalendarEventTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCalendarProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description The proposal. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarProposal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    withdrawCalendarProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    voteCalendarProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoteCalendarProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    applyCalendarProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                proposalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyCalendarProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarEvent"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The event changed since the revision given. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
