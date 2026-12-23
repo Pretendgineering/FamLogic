@@ -2526,6 +2526,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S32 task 3 (23 December 2026).** Packing lists made from a checklist template for the people on the trip (or privately), kept in Tasks and linked from the trip; and a trip with dates put on a calendar as one all-day entry carrying only its name and dates, readable by the trip's own readers and kept in step with it. Not built yet: per-stop calendar entries with a preview, the countdown tile and reminders.
 
+**Built in S32 task 4 (23 December 2026).** A vote on where to go: the trip hosts shared polls, which follow the trip's audience (everyone, or the owner and travelers) and are re-aligned whenever travelers or sharing change, so a person taken off the trip loses its votes. A closed poll does not change the trip by itself. Not built yet: the countdown tile and reminders, document expiry reminders, archive and templates.
+
 #### Acceptance · `QA-TRAVEL` · not run
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.
