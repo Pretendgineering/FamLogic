@@ -70,7 +70,7 @@ fun MapCard(model: MapModel, phone: PhoneLocation = NoPhoneLocation) {
             FamText(bits.joinToString(". "), style = FamTextStyle.Hint, color = c.muted)
         }
 
-        s.draft?.let { d -> Sharing(model, d) }
+        s.draft?.let { d -> Sharing(model, d, phone) }
 
         FamText("Places", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         if (s.loaded && s.places.isEmpty()) FamText("No saved places yet.", style = FamTextStyle.Hint, color = c.muted)
@@ -141,8 +141,9 @@ private fun PrivateZones(model: MapModel, phone: PhoneLocation) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Sharing(model: MapModel, d: LocationSettings) {
+private fun Sharing(model: MapModel, d: LocationSettings, phone: PhoneLocation) {
     val s by model.state.collectAsState()
+    val scope = rememberCoroutineScope()
     val set = s.settings
     val c = Fam.colors
     FamText("My sharing", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
@@ -173,6 +174,7 @@ private fun Sharing(model: MapModel, d: LocationSettings) {
                 FamButton("Pause for an hour", { model.pause(60) }, kind = ButtonKind.Secondary, enabled = s.busy.isEmpty())
                 FamButton("Pause for 4 hours", { model.pause(240) }, kind = ButtonKind.Secondary, enabled = s.busy.isEmpty())
             }
+            if (phone.allowed) FamButton("Send my position now", { scope.launch { model.report(phone.fix()) } }, kind = ButtonKind.Secondary, enabled = s.busy.isEmpty())
         }
     }
     if (set?.sharing == true) {

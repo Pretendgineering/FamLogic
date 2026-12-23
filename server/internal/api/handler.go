@@ -255,6 +255,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks)
+			if tt, ok := d.Tasks.(TemplateService); ok {
+				templateRoutes(mux, d.Identity, d.Groups, tt)
+			}
 		}
 		if d.Profiles != nil && d.Groups != nil {
 			profileRoutes(mux, d.Identity, d.Groups, d.Profiles)

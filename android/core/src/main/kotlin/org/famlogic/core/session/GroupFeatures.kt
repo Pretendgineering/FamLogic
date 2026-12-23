@@ -13,6 +13,7 @@ enum class GroupFeature(val label: String, val hint: String, val area: String? =
     Pantry("Pantry", "What is on hand", "pantry"),
     Tools("Tools", "Timers, timelines and more", "tools"),
     Map("Map", "Who shares where, and your saved places", "map"),
+    DayProfiles("Day profiles", "School days, sick days, custody days and what each means", "dayprofiles"),
     Profiles("Profiles", "People and pets in the family", "profiles"),
     Contacts("Contacts", "Shared address book"),
     Maintenance("Maintenance", "Home, vehicles and renewals", "maintenance"),

@@ -17,6 +17,8 @@
   import Calendar from '../calendar/Calendar.svelte';
   import Nav from '../shell/Nav.svelte';
   import FamilyFeed from '../feedscreen/FamilyFeed.svelte';
+  import Search from '../search/Search.svelte';
+  import { isSearchHash, isShortcut, queryFromHash, routeFor, type Hit } from '../search/plan';
   import BulletinBoard from '../boardscreen/BulletinBoard.svelte';
   import { fromHash, toHash, type Section } from '../shell/sections';
   import People from '../people/People.svelte';
@@ -71,6 +73,9 @@
   const isBoard = (h: string) => /^#\/board(\/|\?|$)/.test(h);
   let feedOpen = $state(isFeed(location.hash));
   let boardOpen = $state(isBoard(location.hash));
+  // Universal Search opens at #/search?q=...; it also opens with the slash key.
+  let searchOpen = $state(isSearchHash(location.hash));
+  let hashNow = $state(location.hash);
   let feature = $state<FeatureId | null>(featureFromHash(location.hash));
   let viewable = $state<Set<string>>(new Set());
   const onHash = () => {
@@ -78,7 +83,20 @@
     feature = featureFromHash(location.hash);
     feedOpen = isFeed(location.hash);
     boardOpen = isBoard(location.hash);
+    searchOpen = isSearchHash(location.hash);
+    hashNow = location.hash;
   };
+  const onKey = (e: KeyboardEvent) => {
+    if (isShortcut(e)) {
+      e.preventDefault();
+      location.hash = '#/search';
+    }
+  };
+  // A result opens in its own group, on its module's screen.
+  async function openHit(h: Hit) {
+    if (h.groupId !== activeId) await open(h.groupId);
+    location.hash = routeFor(h);
+  }
   function go(s: Section) {
     location.hash = toHash(s);
   }
@@ -191,6 +209,7 @@
 
   onMount(() => {
     window.addEventListener('hashchange', onHash);
+    window.addEventListener('keydown', onKey);
     window.addEventListener('online', goOnline);
     window.addEventListener('offline', goOffline);
     void sendWaiting();
@@ -205,6 +224,7 @@
     for (const f of cleanups) f();
     live?.stop();
     window.removeEventListener('hashchange', onHash);
+    window.removeEventListener('keydown', onKey);
     window.removeEventListener('online', goOnline);
     window.removeEventListener('offline', goOffline);
   });
@@ -241,7 +261,10 @@
 {#if !loading && active}
   <!-- Home and the calendar use the full width; lists and forms stay a readable width. -->
   <div class={shown === 'home' || shown === 'calendar' ? undefined : 'measure'}>
-  {#if shown === 'home' && boardOpen}
+  {#if searchOpen}
+    <p><a class="back" href="#/home">Back to Home</a></p>
+    {#key hashNow}<Search {api} groups={groups.filter(usable)} initialQuery={queryFromHash(hashNow)} onopen={openHit} />{/key}
+  {:else if shown === 'home' && boardOpen}
     {#key active.groupId}<BulletinBoard {api} group={active} refresh={changesSeen} />{/key}
   {:else if shown === 'home' && feedOpen}
     {#key active.groupId}<FamilyFeed {api} group={active} refresh={changesSeen} />{/key}

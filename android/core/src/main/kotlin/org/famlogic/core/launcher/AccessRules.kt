@@ -47,7 +47,23 @@ data class Policy(
     val bedtime: Bedtime = Bedtime(),
     val school: School = School(),
     val dailyMinutes: Int = 0,
-)
+    /** Set by the server when these rules are a kind of day's. It names no kind; see [forDate]. */
+    val day: DayRules? = null,
+) {
+    /**
+     * The policy to use on a local date (yyyy-MM-dd). Rules made for another date are replaced by the usual
+     * ones they carry, so a looser day never outlasts its date on a device that could not refresh.
+     */
+    fun forDate(date: String): Policy {
+        val d = day ?: return this
+        if (d.date == date) return this
+        return copy(bedtime = d.base.bedtime, school = d.base.school, dailyMinutes = d.base.dailyMinutes, day = null)
+    }
+}
+
+data class BaseRules(val bedtime: Bedtime = Bedtime(), val school: School = School(), val dailyMinutes: Int = 0)
+
+data class DayRules(val date: String, val base: BaseRules)
 
 data class Resp(val kind: String, val id: String, val title: String, val done: Boolean)
 
@@ -111,7 +127,10 @@ object AccessRules {
         return false
     }
 
-    fun globalState(p: Policy, i: Inputs): GlobalState {
+    private fun localDate(i: Inputs) = i.now.atZone(i.zone).toLocalDate().toString()
+
+    fun globalState(policy: Policy, i: Inputs): GlobalState {
+        val p = policy.forDate(localDate(i))
         val (day, min) = clock(i)
         var bedtime = false
         var windDown = false
@@ -180,7 +199,8 @@ object AccessRules {
         return runCatching { i.now.isBefore(Instant.parse(g.until)) }.getOrDefault(false)
     }
 
-    fun decide(p: Policy, app: String, i: Inputs): Decision {
+    fun decide(policy: Policy, app: String, i: Inputs): Decision {
+        val p = policy.forDate(localDate(i))
         if (isEssential(p, app)) return Decision(app, allowed = true, essential = true)
         if (i.grants.any { it.kind == "temporary" && (it.app.isEmpty() || it.app == app) && active(it, i) }) return Decision(app, allowed = true)
         val (day, min) = clock(i)

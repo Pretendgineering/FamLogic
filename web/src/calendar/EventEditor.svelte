@@ -39,6 +39,7 @@
   let title = $state(init?.title ?? '');
   let notes = $state(init?.notes ?? '');
   let location = $state(init?.location ?? '');
+  let category = $state('');
   let calendarId = $state(untrack(() => init?.calendarId ?? (writable.length === 1 ? writable[0].id : '')));
   let allDay = $state(init?.allDay ?? false);
   let start = $state('');
@@ -62,6 +63,7 @@
         try {
           const e = await api.calendarEvent(groupId, init.eventId);
           loaded = e;
+          category = e.category ?? '';
           allDay = e.allDay;
           repeat = repeatIdOf(e.rule);
           customRule = e.rule;
@@ -118,7 +120,7 @@
   const endIn = (e: string) => (allDay && e ? shift(e, -1, true) : e);
 
   function patchBody(scopeName: 'series' | 'occurrence' | 'following') {
-    const body: Record<string, unknown> = { scope: scopeName, baseRevision: loaded!.revision, changeId: newChangeId(), title: title.trim(), notes, location, start: fromInput(start, allDay), end: endOut };
+    const body: Record<string, unknown> = { scope: scopeName, baseRevision: loaded!.revision, changeId: newChangeId(), title: title.trim(), notes, location, category, start: fromInput(start, allDay), end: endOut };
     if (scopeName !== 'occurrence') {
       body.reminders = reminders;
       body.rule = ruleOf(repeat, customRule);
@@ -141,6 +143,7 @@
           title: title.trim(),
           notes,
           location,
+          category: category.trim() || undefined,
           start: fromInput(start, allDay),
           end: endOut,
           zone,
@@ -255,6 +258,7 @@
         </fieldset>
       {/if}
       <label class="f">Place<input bind:value={location} maxlength="300" /></label>
+      <label class="f">Category (optional)<input bind:value={category} maxlength="40" /></label>
       <label class="f">Notes<textarea bind:value={notes} rows="3"></textarea></label>
       {#if !loaded}
         <label class="f">Share with

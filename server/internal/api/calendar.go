@@ -165,7 +165,14 @@ func apiEvent(e calendar.Event) CalendarEvent {
 	}
 	return CalendarEvent{Id: e.ID, Revision: e.Revision, Uid: e.UID, CalendarId: e.CalendarID, Title: e.Title, Notes: e.Notes, Location: e.Location, Start: e.Start, End: e.End,
 		Zone: e.Zone, AllDay: e.AllDay, Rule: e.Rule, ExDates: nonNil(e.ExDates), RDates: nonNil(e.RDates), Overrides: ov, SplitFrom: e.SplitFrom, Owner: e.Owner,
-		Private: e.Private, Audience: apiAudience(e.Audience), Reminders: nonNilInts(e.Reminders)}
+		Private: e.Private, Audience: apiAudience(e.Audience), Reminders: nonNilInts(e.Reminders), Category: catPtr(e.Category)}
+}
+
+func catPtr(c string) *string {
+	if c == "" {
+		return nil
+	}
+	return &c
 }
 
 func nonNilInts(l []int) []int {
@@ -616,7 +623,7 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 			return
 		}
 		e := calendar.EventInput{CalendarID: in.CalendarId, Title: in.Title, Start: in.Start, Zone: in.Zone, Audience: audience(in.Audience), ChangeID: in.ChangeId}
-		for dst, src := range map[*string]*string{&e.Notes: in.Notes, &e.Location: in.Location, &e.End: in.End, &e.Rule: in.Rule} {
+		for dst, src := range map[*string]*string{&e.Notes: in.Notes, &e.Location: in.Location, &e.End: in.End, &e.Rule: in.Rule, &e.Category: in.Category} {
 			if src != nil {
 				*dst = *src
 			}
@@ -646,7 +653,7 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		writeJSON(w, http.StatusOK, apiEvent(e))
 	})
 	patchOf := func(in EditCalendarEventRequest) calendar.Patch {
-		return calendar.Patch{CalendarID: in.CalendarId, Title: in.Title, Notes: in.Notes, Location: in.Location, Start: in.Start, End: in.End, Zone: in.Zone, Rule: in.Rule, Reminders: in.Reminders}
+		return calendar.Patch{CalendarID: in.CalendarId, Title: in.Title, Notes: in.Notes, Location: in.Location, Category: in.Category, Start: in.Start, End: in.End, Zone: in.Zone, Rule: in.Rule, Reminders: in.Reminders}
 	}
 	route("PATCH "+g+"/events/{eventId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var in EditCalendarEventRequest

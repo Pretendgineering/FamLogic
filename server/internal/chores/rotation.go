@@ -406,9 +406,16 @@ func (s *Service) RemoveAbsence(ctx context.Context, a Actor, id string) error {
 	return nil
 }
 
-// Absences lists who is away, soonest first.
+// Absences lists who is away, soonest first. Everyone in the group sees the dates, because the rotation
+// shows who is passed over. The reason (an illness, a custody week) is seen only by the person themselves and
+// by people who may set absences (assign).
 func (s *Service) Absences(ctx context.Context, a Actor) ([]Absence, error) {
-	if _, err := s.membership(ctx, a); err != nil {
+	me, err := s.membership(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	seeReasons, err := s.may(ctx, a, "assign")
+	if err != nil {
 		return nil, err
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, member_id, from_date, until_date, reason FROM chore_absences WHERE group_id = ? ORDER BY from_date, id`, a.GroupID)
@@ -421,6 +428,9 @@ func (s *Service) Absences(ctx context.Context, a Actor) ([]Absence, error) {
 		var x Absence
 		if err := rows.Scan(&x.ID, &x.MemberID, &x.From, &x.Until, &x.Reason); err != nil {
 			return nil, err
+		}
+		if !seeReasons && x.MemberID != me {
+			x.Reason = ""
 		}
 		out = append(out, x)
 	}

@@ -77,6 +77,8 @@ type Journey struct {
 	ExpiresAt   string      `json:"expiresAt"`
 	EtaAt       string      `json:"etaAt"`
 	EtaState    string      `json:"etaState"`
+	ProximityM  int         `json:"proximityM"`
+	NearAt      string      `json:"nearAt"`
 	Recipients  []Recipient `json:"recipients"`
 }
 
@@ -90,6 +92,8 @@ type Incoming struct {
 	ExpiresAt   string `json:"expiresAt"`
 	EtaAt       string `json:"etaAt"`
 	EtaState    string `json:"etaState"` // ok, stale, unavailable, or "" without the ETA grant
+	// NearAt is when the traveller came close to the destination, shown only with the ETA grant; never a position.
+	NearAt string `json:"nearAt"`
 }
 
 // Input starts a journey.
@@ -99,6 +103,7 @@ type Input struct {
 	Recipients    []RecipientInput
 	Minutes       int // ETA from now, 0 for none yet
 	ExpiresMinute int // 0 for the default
+	ProximityM    int // 0 for no "nearly there" notice; otherwise 50 to 5000 metres, with a saved place as the destination
 }
 
 // RecipientInput names a person and what they may see.
@@ -264,8 +269,11 @@ func (s *Service) Start(ctx context.Context, a records.Actor, in Input) (Journey
 		return Journey{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO journeys (id, group_id, owner, destination, place_id, status, started_at, expires_at, eta_at, eta_updated_at, eta_told_at) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?)`,
-		id, a.GroupID, me, label, placeID, stamp(now), stamp(now.Add(time.Duration(in.ExpiresMinute)*time.Minute)), eta, etaUpd, eta); err != nil {
+	if in.ProximityM != 0 && (in.ProximityM < 50 || in.ProximityM > 5000 || placeID == "") {
+		return Journey{}, ErrBad
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO journeys (id, group_id, owner, destination, place_id, status, started_at, expires_at, eta_at, eta_updated_at, eta_told_at, proximity_m) VALUES (?, ?, ?, ?, ?, 'active', ?, ?, ?, ?, ?, ?)`,
+		id, a.GroupID, me, label, placeID, stamp(now), stamp(now.Add(time.Duration(in.ExpiresMinute)*time.Minute)), eta, etaUpd, eta, in.ProximityM); err != nil {
 		return Journey{}, err
 	}
 	for _, r := range rec {
@@ -300,8 +308,8 @@ func etaState(etaAt, updated string, now time.Time) string {
 func (s *Service) get(ctx context.Context, id, owner string) (Journey, error) {
 	var j Journey
 	var upd string
-	err := s.DB.QueryRowContext(ctx, `SELECT id, destination, place_id, status, started_at, expires_at, eta_at, eta_updated_at FROM journeys WHERE id = ? AND owner = ?`, id, owner).
-		Scan(&j.ID, &j.Destination, &j.PlaceID, &j.Status, &j.StartedAt, &j.ExpiresAt, &j.EtaAt, &upd)
+	err := s.DB.QueryRowContext(ctx, `SELECT id, destination, place_id, status, started_at, expires_at, eta_at, eta_updated_at, proximity_m, near_at FROM journeys WHERE id = ? AND owner = ?`, id, owner).
+		Scan(&j.ID, &j.Destination, &j.PlaceID, &j.Status, &j.StartedAt, &j.ExpiresAt, &j.EtaAt, &upd, &j.ProximityM, &j.NearAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Journey{}, ErrNotFound
 	}
@@ -512,7 +520,7 @@ func (s *Service) Incoming(ctx context.Context, a records.Actor) ([]Incoming, er
 	if err := s.Sweep(ctx); err != nil {
 		return nil, err
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT j.id, m.display_name, j.owner, j.destination, j.started_at, j.expires_at, j.eta_at, j.eta_updated_at, r.eta
+	rows, err := s.DB.QueryContext(ctx, `SELECT j.id, m.display_name, j.owner, j.destination, j.started_at, j.expires_at, j.eta_at, j.eta_updated_at, r.eta, j.near_at
 		FROM journeys j JOIN journey_recipients r ON r.journey_id = j.id JOIN memberships m ON m.id = j.owner
 		WHERE r.membership_id = ? AND j.group_id = ? AND j.status = 'active' AND m.removed_at IS NULL ORDER BY j.started_at, j.id`, me, a.GroupID)
 	if err != nil {
@@ -524,13 +532,13 @@ func (s *Service) Incoming(ctx context.Context, a records.Actor) ([]Incoming, er
 		var x Incoming
 		var upd string
 		var eta int
-		if err := rows.Scan(&x.ID, &x.Traveller, &x.TravellerID, &x.Destination, &x.StartedAt, &x.ExpiresAt, &x.EtaAt, &upd, &eta); err != nil {
+		if err := rows.Scan(&x.ID, &x.Traveller, &x.TravellerID, &x.Destination, &x.StartedAt, &x.ExpiresAt, &x.EtaAt, &upd, &eta, &x.NearAt); err != nil {
 			return nil, err
 		}
 		if eta == 1 {
 			x.EtaState = etaState(x.EtaAt, upd, s.now())
 		} else {
-			x.EtaAt = ""
+			x.EtaAt, x.NearAt = "", ""
 		}
 		out = append(out, x)
 	}

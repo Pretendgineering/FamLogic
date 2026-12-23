@@ -88,7 +88,7 @@ await page.route('**/v1/**', (route) => {
       journeys.push({ id: 'j1', destination: body.destination, placeId: '', status: 'active', startedAt: '2026-12-23T10:00:00Z', expiresAt: '2026-12-23T13:00:00Z', etaAt: new Date(Date.now() + body.minutes * 60000).toISOString(), etaState: body.minutes ? 'ok' : 'unavailable', recipients: (body.recipients ?? []).map((r) => ({ ...r, name: 'Casey' })) });
       return json(journeys.at(-1), 201);
     }
-    if (a === 'incoming') return json({ journeys: [{ id: 'j9', traveller: 'Sam', travellerId: 'm3', destination: 'School', startedAt: '2026-12-23T10:00:00Z', expiresAt: '2026-12-23T13:00:00Z', etaAt: new Date(Date.now() + 12 * 60000).toISOString(), etaState: 'ok' }] });
+    if (a === 'incoming') return json({ journeys: [{ id: 'j9', traveller: 'Sam', travellerId: 'm3', destination: 'School', startedAt: '2026-12-23T10:00:00Z', expiresAt: '2026-12-23T13:00:00Z', etaAt: new Date(Date.now() + 12 * 60000).toISOString(), etaState: 'ok', nearAt: '2026-12-23T10:30:00Z' }] });
     if (a === 'saved') return json({ journeys: [] });
     if (b === 'arrive') { journeys[0].status = 'arrived'; calls.push('ARRIVE'); return json(journeys[0]); }
   }
@@ -131,6 +131,7 @@ check(calls.includes('PLACE Gran 51.52,-0.2 150 false'), 'the place was saved wi
 await page.waitForSelector('.map >> text=Gran');
 const jtext = async () => await page.locator('section[aria-label=Journeys]').innerText();
 await page.waitForSelector('text=Sam is going to School');
+check((await jtext()).includes('Nearly there.'), 'a nearly-there notice shows in words, never a position');
 check((await jtext()).includes('About 12 minutes') || (await jtext()).includes('About 11 minutes'), 'an incoming estimate is in words');
 await page.getByRole('button', { name: 'I am leaving now' }).waitFor();
 check(await page.getByRole('button', { name: 'I am leaving now' }).isDisabled(), 'a journey without a destination could be started');

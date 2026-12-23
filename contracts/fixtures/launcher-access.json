@@ -116,6 +116,22 @@
      "expect": {"allowed": true}},
     {"title": "the same zone moves the clock: 22:30 in Auckland is already past bedtime on 26 December UTC morning",
      "at": "2026-12-26T09:30:00Z", "app": "homework", "zone": "Pacific/Auckland",
-     "expect": {"allowed": false, "codes": ["bedtime"]}}
+     "expect": {"allowed": false, "codes": ["bedtime"]}},
+    {"title": "a holiday's rules (school hours off) apply on the date they are for",
+     "at": "2026-12-21T10:00:00Z", "app": "camera",
+     "policy": {"default": "allowed", "school": {"enabled": false, "days": [0,1,2,3,4], "start": 510, "end": 900}, "day": {"date": "2026-12-21", "base": {"bedtime": {"enabled": true, "start": 1230, "end": 420, "windDownMinutes": 30}, "school": {"enabled": true, "days": [0,1,2,3,4], "start": 510, "end": 900, "allowApps": ["homework"]}, "dailyMinutes": 90}}},
+     "expect": {"allowed": true}},
+    {"title": "the next day, a phone that could not refresh falls back to the usual rules, so school hours close the app again",
+     "at": "2026-12-22T10:00:00Z", "app": "camera",
+     "policy": {"default": "allowed", "school": {"enabled": false, "days": [0,1,2,3,4], "start": 510, "end": 900}, "day": {"date": "2026-12-21", "base": {"bedtime": {"enabled": true, "start": 1230, "end": 420, "windDownMinutes": 30}, "school": {"enabled": true, "days": [0,1,2,3,4], "start": 510, "end": 900, "allowApps": ["homework"]}, "dailyMinutes": 90}}},
+     "expect": {"allowed": false, "codes": ["school_hours"], "global": {"school": true}}},
+    {"title": "the date is the device's local date: 09:00 in Auckland on 21 December is still the holiday",
+     "at": "2026-12-20T20:00:00Z", "app": "camera", "zone": "Pacific/Auckland",
+     "policy": {"default": "allowed", "school": {"enabled": false, "days": [0,1,2,3,4], "start": 510, "end": 900}, "day": {"date": "2026-12-21", "base": {"bedtime": {"enabled": true, "start": 1230, "end": 420, "windDownMinutes": 30}, "school": {"enabled": true, "days": [0,1,2,3,4], "start": 510, "end": 900, "allowApps": ["homework"]}, "dailyMinutes": 90}}},
+     "expect": {"allowed": true}},
+    {"title": "and 09:30 in Auckland the next morning is not, the usual rules are back",
+     "at": "2026-12-21T20:30:00Z", "app": "camera", "zone": "Pacific/Auckland",
+     "policy": {"default": "allowed", "school": {"enabled": false, "days": [0,1,2,3,4], "start": 510, "end": 900}, "day": {"date": "2026-12-21", "base": {"bedtime": {"enabled": true, "start": 1230, "end": 420, "windDownMinutes": 30}, "school": {"enabled": true, "days": [0,1,2,3,4], "start": 510, "end": 900, "allowApps": ["homework"]}, "dailyMinutes": 90}}},
+     "expect": {"allowed": false, "codes": ["school_hours"]}}
   ]
 }

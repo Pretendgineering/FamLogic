@@ -379,6 +379,22 @@ export class Api {
     this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/send`, body);
   deletePoll = (groupId: string, pollId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}`);
   previewQuickAdd = (groupId: string, text: string, zone: string) => this.call<components['schemas']['QuickAddPreview']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/quickadd/preview`, { text, zone });
+  search = (q: string, f: { modules?: string[]; kinds?: string[]; groups?: string[]; from?: string; to?: string } = {}) => {
+    const p = new URLSearchParams({ q });
+    for (const m of f.modules ?? []) p.append('module', m);
+    for (const k of f.kinds ?? []) p.append('kind', k);
+    for (const g of f.groups ?? []) p.append('group', g);
+    if (f.from) p.set('from', f.from);
+    if (f.to) p.set('to', f.to);
+    return this.call<components['schemas']['SearchResult']>('GET', `/v1/search?${p}`);
+  };
+  searchModules = () => this.call<components['schemas']['SearchModuleList']>('GET', '/v1/search/modules');
+  suggestSearch = (q: string) => this.call<components['schemas']['SearchSuggestions']>('GET', `/v1/search/suggest?q=${encodeURIComponent(q)}`);
+  recentSearches = () => this.call<components['schemas']['SavedSearchList']>('GET', '/v1/search/recent');
+  clearRecentSearches = () => this.call<void>('DELETE', '/v1/search/recent');
+  savedSearches = () => this.call<components['schemas']['SavedSearchList']>('GET', '/v1/search/saved');
+  saveSearch = (name: string, text: string, filters: components['schemas']['SearchFilters']) => this.call<components['schemas']['SavedSearch']>('POST', '/v1/search/saved', { name, text, filters });
+  forgetSearch = (id: string) => this.call<void>('DELETE', `/v1/search/saved/${encodeURIComponent(id)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
@@ -752,6 +768,9 @@ export class Api {
   timelineAssignments = (groupId: string, id: string) => this.call<{ assignments: Record<string, number[]> }>('GET', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/assignments`);
   assignTimeline = (groupId: string, id: string, subject: string, weekdays: number[]) =>
     this.call<void>('PUT', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/assignments/${encodeURIComponent(subject)}`, { weekdays });
+  choreAbsences = (groupId: string) => this.call<{ absences: components['schemas']['ChoreAbsence'][] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/chores/absences`);
+  addChoreAbsence = (groupId: string, b: { memberId: string; from: string; until: string; reason?: string }) => this.call<components['schemas']['ChoreAbsence']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/chores/absences`, b);
+  removeChoreAbsence = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/chores/absences/${encodeURIComponent(id)}`);
   saveWakeSchedule = (groupId: string, id: string, b: components['schemas']['SaveWakeScheduleRequest']) => this.call<WakeSchedule>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/wake-schedules/${encodeURIComponent(id)}`, b);
   timelineKindAssignments = (groupId: string, id: string) => this.call<{ assignments: Record<string, string[]> }>('GET', `${this.timelinePath(groupId)}/${encodeURIComponent(id)}/kind-assignments`);
   assignTimelineKinds = (groupId: string, id: string, subject: string, kinds: string[]) =>

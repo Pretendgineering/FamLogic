@@ -49,6 +49,8 @@ const (
 	MaxPause  = 24 * time.Hour
 	// HistoryDays is how long detailed points are kept (06G default), and HistoryGap the least time between two kept points.
 	HistoryDays = 30
+	// KeepForever is the explicit indefinite-retention choice for HistoryDays.
+	KeepForever = -1
 	HistoryGap  = 20 * time.Second
 )
 
@@ -71,6 +73,9 @@ type Settings struct {
 	// HistoryViewers are the people who may replay my past movements; it is a separate grant from seeing me now.
 	HistoryViewers []string `json:"historyViewers"`
 	PausedUntil    string   `json:"pausedUntil"`
+	// HistoryDays is how many days detailed points are kept. Zero (not chosen) means the 30-day default;
+	// KeepForever is the explicit choice to keep them until the person deletes them.
+	HistoryDays int `json:"historyDays"`
 	// Battery is its own choice: when on, the people who see me also see my battery level and whether it is charging.
 	Battery bool `json:"battery"`
 	// Sharing is true while a position is actually being kept and shown.
@@ -156,9 +161,17 @@ type Service struct {
 	// Observer sees each valid reading of a person at their own exact position, sharing or not, so personal place
 	// reminders work without sharing with anyone. It must never store the position.
 	Observer Observer
+	// Near is told of each reading that no private zone restricts, sharing or not, so a journey's "nearly there" notice
+	// follows the same zone rules as sharing. Nil leaves it off.
+	Near Nearby
 	// Zones applies private zones before anything is kept for history or shown. Nil means none.
 	Zones Zones
 	Clock func() time.Time
+}
+
+// Nearby is told of a reading outside every restricting zone.
+type Nearby interface {
+	Near(ctx context.Context, a records.Actor, member string, pt places.Point) error
 }
 
 // Observer is told of each reading.
@@ -199,14 +212,17 @@ func (s *Service) active(set Settings) bool {
 }
 
 func (s *Service) load(ctx context.Context, me string) (Settings, error) {
-	set := Settings{Audience: Selected, Precision: Approximate, Mode: Indefinite, Viewers: []string{}}
+	set := Settings{Audience: Selected, Precision: Approximate, Mode: Indefinite, Viewers: []string{}, HistoryDays: HistoryDays}
 	var enabled, history, battery int
-	err := s.DB.QueryRowContext(ctx, `SELECT enabled, audience, precision, mode, until_at, history, paused_until, battery FROM location_sharing WHERE membership_id = ?`, me).
-		Scan(&enabled, &set.Audience, &set.Precision, &set.Mode, &set.Until, &history, &set.PausedUntil, &battery)
+	err := s.DB.QueryRowContext(ctx, `SELECT enabled, audience, precision, mode, until_at, history, paused_until, battery, history_days FROM location_sharing WHERE membership_id = ?`, me).
+		Scan(&enabled, &set.Audience, &set.Precision, &set.Mode, &set.Until, &history, &set.PausedUntil, &battery, &set.HistoryDays)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return set, err
 	}
 	set.Enabled, set.History, set.Battery = enabled == 1, history == 1, battery == 1
+	if set.HistoryDays == 0 {
+		set.HistoryDays = KeepForever
+	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT viewer_id FROM location_viewers WHERE membership_id = ? ORDER BY viewer_id`, me)
 	if err != nil {
 		return set, err
@@ -277,6 +293,15 @@ func (s *Service) SetSettings(ctx context.Context, a records.Actor, in Settings)
 	if err != nil {
 		return Settings{}, err
 	}
+	days := in.HistoryDays
+	switch {
+	case days == 0:
+		days = HistoryDays
+	case days == KeepForever:
+		days = 0 // stored as 0: no limit
+	case days < 0 || days > 365:
+		return Settings{}, ErrBad
+	}
 	hviewers, err := s.others(ctx, a, me, in.HistoryViewers)
 	if err != nil {
 		return Settings{}, err
@@ -309,7 +334,7 @@ func (s *Service) SetSettings(ctx context.Context, a records.Actor, in Settings)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM location_viewers WHERE membership_id = ?`, me); err != nil {
 		return Settings{}, err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE location_sharing SET battery = ? WHERE membership_id = ?`, b2i(in.Battery), me); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE location_sharing SET battery = ?, history_days = ? WHERE membership_id = ?`, b2i(in.Battery), days, me); err != nil {
 		return Settings{}, err
 	}
 	for _, v := range viewers {
@@ -417,6 +442,19 @@ func (s *Service) Report(ctx context.Context, a records.Actor, p Position) (bool
 	if s.Observer != nil {
 		if err := s.Observer.Observe(ctx, a, me, places.Point{Lat: p.Lat, Lng: p.Lng}); err != nil {
 			return false, err
+		}
+	}
+	if s.Near != nil {
+		var restricted Restriction
+		if s.Zones != nil {
+			if restricted, err = s.Zones.Restrict(ctx, a.GroupID, me, p.Lat, p.Lng); err != nil {
+				return false, err
+			}
+		}
+		if restricted.Mode == "" {
+			if err := s.Near.Near(ctx, a, me, places.Point{Lat: p.Lat, Lng: p.Lng}); err != nil {
+				return false, err
+			}
 		}
 	}
 	if !set.Sharing {
@@ -630,8 +668,50 @@ func (s *Service) record(ctx context.Context, a records.Actor, me string, raw []
 	if _, err := s.DB.ExecContext(ctx, `INSERT INTO location_history (id, membership_id, group_id, sealed, at) VALUES (?, ?, ?, ?, ?)`, ids.New("lh", s.now()), me, a.GroupID, sealed, stamp(parse(at))); err != nil {
 		return err
 	}
-	_, err = s.DB.ExecContext(ctx, `DELETE FROM location_history WHERE membership_id = ? AND at < ?`, me, stamp(s.now().AddDate(0, 0, -HistoryDays)))
+	return s.purgeMember(ctx, me)
+}
+
+// purgeMember removes one person's points that are past their own retention. Points exactly at the
+// limit are kept; only older ones go. A retention of 0 keeps everything.
+func (s *Service) purgeMember(ctx context.Context, me string) error {
+	days := HistoryDays
+	err := s.DB.QueryRowContext(ctx, `SELECT history_days FROM location_sharing WHERE membership_id = ?`, me).Scan(&days)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if days == 0 {
+		return nil
+	}
+	_, err = s.DB.ExecContext(ctx, `DELETE FROM location_history WHERE membership_id = ? AND at < ?`, me, stamp(s.now().AddDate(0, 0, -days)))
 	return err
+}
+
+// Purge applies every person's retention, including people who stopped sharing and so never record
+// another point. It deletes only what is past its limit.
+func (s *Service) Purge(ctx context.Context) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT membership_id FROM location_history`)
+	if err != nil {
+		return err
+	}
+	var members []string
+	for rows.Next() {
+		var m string
+		if err := rows.Scan(&m); err != nil {
+			rows.Close()
+			return err
+		}
+		members = append(members, m)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, m := range members {
+		if err := s.purgeMember(ctx, m); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Point is one point of history as a reader may see it: blurred to the owner's precision.

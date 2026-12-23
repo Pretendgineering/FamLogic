@@ -1,10 +1,13 @@
 package privacyzones
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/places"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/thereabouts"
 )
 
@@ -151,5 +154,32 @@ func TestPreviewSaysWhatPeopleWouldSee(t *testing.T) {
 	got, _ = f.c.Preview(ctx, f.casey, baseLat+1, baseLng, thereabouts.Approximate)
 	if got != "A rough area (about 1 km)." {
 		t.Fatal(got)
+	}
+}
+
+type nearRecorder struct{ calls int }
+
+func (n *nearRecorder) Near(_ context.Context, _ records.Actor, _ string, _ places.Point) error {
+	n.calls++
+	return nil
+}
+
+func TestNearlyThereFollowsTheSameZoneRulesAsSharing(t *testing.T) {
+	f, ctx := newFx(t)
+	rec := &nearRecorder{}
+	f.loc.Near = rec
+	f.c.Create(ctx, f.casey, Input{Name: "Gran's house", Lat: baseLat, Lng: baseLng, RadiusM: 200, Mode: thereabouts.ZoneHidden})
+	f.loc.Report(ctx, f.casey, at(0.0005)) // inside a hidden zone, not sharing at all
+	if rec.calls != 0 {
+		t.Fatal("inside a hidden zone nothing about being close is worked out")
+	}
+	f.c.Create(ctx, f.casey, Input{Name: "Gym", Lat: baseLat + 0.1, Lng: baseLng, RadiusM: 200, Mode: thereabouts.ZoneCity})
+	f.loc.Report(ctx, f.casey, at(0.1))
+	if rec.calls != 0 {
+		t.Fatal("any restricting zone, even city only, holds it back")
+	}
+	f.loc.Report(ctx, f.casey, at(0.05))
+	if rec.calls != 1 {
+		t.Fatalf("outside every zone it is worked out, with sharing off: %d", rec.calls)
 	}
 }

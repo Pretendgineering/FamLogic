@@ -38,6 +38,10 @@ class AccessRulesTest {
                 val o = obj(over)
                 o["default"]?.let { policy = policy.copy(default = it as String) }
                 o["apps"]?.let { policy = policy.copy(apps = list(it).map { a -> conv<AppRule>(a) }) }
+                o["bedtime"]?.let { policy = policy.copy(bedtime = conv(it)) }
+                o["school"]?.let { policy = policy.copy(school = conv(it)) }
+                o["dailyMinutes"]?.let { policy = policy.copy(dailyMinutes = num(it)) }
+                o["day"]?.let { policy = policy.copy(day = conv(it)) }
             }
             val facts: Facts = conv(obj(base["facts"]) + obj(c["facts"]))
             val zone = ZoneId.of((c["zone"] ?: base["zone"]) as String)
