@@ -65,7 +65,7 @@ await page.route('**/v1/**', (route) => {
   if (p === base.replace('/assets', '/documents') && req.method() === 'GET') { calls.push(`library ${u.searchParams.get('q') ?? ''}`); return json({ documents: [{ id: 'd1', revision: 1, assets: ['a1', 'a2'], title: 'Owner manual', category: 'manual', tags: ['wagon'], url: 'https://cars.example/manual', blob: '', notes: '', receipt: false }] }); }
   if (p === base && req.method() === 'GET') return json({ assets });
   if (p === base && req.method() === 'POST') { calls.push(`asset ${body.name}`); assets = [car]; return json(car, 201); }
-  if (p === base + '/a1' && req.method() === 'PATCH') { calls.push(`edit a1 home=${body.parent} name=${body.name}`); return json({ ...car, revision: 2, parent: body.parent }); }
+  if (p === base + '/a1' && req.method() === 'PATCH') { calls.push(`edit a1 home=${body.parent} name=${body.name} archived=${body.archived}`); if (body.archived !== undefined) car.archived = body.archived; return json({ ...car, revision: 2, parent: body.parent ?? car.parent }); }
   if (p === base + '/a1' && req.method() === 'GET') {
     return json({ asset: car, rules: [], history, due: [{ rule: { id: 'r1', revision: 1, asset: 'a1', title: 'Oil change', everyDays: 0, meter: 'mt1', everyMeter: 10000, leadDays: 0, leadMeter: 500, enabled: true, assignees: [], effectiveFrom: '', effectiveUntil: '', replaces: '' }, dueAtTotal: 60000, remaining: 400, overdue: false, soon: true }], spend: { visible: true, byCurrency: history.length ? { USD: 62000 } : {} } });
   }
@@ -169,8 +169,16 @@ await box.locator('button:has-text("Change")').first().click();
 await dlg.getByLabel('Which home').selectOption('a2');
 await dlg.locator('button:has-text("Save")').click();
 await page.waitForFunction(() => !document.querySelector('dialog[open]'));
-check(calls.includes('edit a1 home=a2 name=Cedar wagon'), `calls: ${calls}`);
-await box.locator('button:has-text("All assets")').click();
+check(calls.includes('edit a1 home=a2 name=Cedar wagon archived=undefined'), `calls: ${calls}`);
+// Archiving takes it off the list; it can be brought back with everything it had.
+await box.locator('button:has-text("Change")').first().click();
+await dlg.locator('button:has-text("Archive")').click();
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+check(calls.includes('edit a1 home=undefined name=undefined archived=true'), `calls: ${calls}`);
+await box.locator('button:has-text("Archived (1)")').click();
+await box.locator('li:has-text("Cedar wagon") button:has-text("Bring back")').click();
+await box.locator('button:has-text("Cedar wagon")').first().waitFor();
+check(calls.includes('edit a1 home=undefined name=undefined archived=false'), `calls: ${calls}`);
 await box.locator('button:has-text("All documents")').click();
 await box.locator('li:has-text("Owner manual")').filter({ hasText: 'Cedar wagon, Cedar house' }).waitFor();
 check(calls.includes('library '), `calls: ${calls}`);
