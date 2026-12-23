@@ -175,3 +175,47 @@ func TestFollowOutsideCalendarAPI(t *testing.T) {
 		t.Fatalf("unfollow: %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestCalendarRidesAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Robin", "changeId": "c1"}).Body.Bytes(), &cal)
+	var e CalendarEvent
+	_ = json.Unmarshal(do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Soccer", "start": "2026-12-28T16:00:00", "zone": "UTC", "changeId": "e1"}).Body.Bytes(), &e)
+	do(h, "PUT", g+"/events/"+e.Id+"/invites", fx.rt.Token, map[string]any{"invites": []map[string]any{{"member": fx.mem["Jules"]}}})
+	rides := g + "/events/" + e.Id + "/rides"
+	if rec := do(h, "PUT", rides, fx.ct.Token, map[string]any{"leg": "pickup", "action": "offer"}); rec.Code != 404 {
+		t.Fatalf("a stranger offered: %d", rec.Code)
+	}
+	var r CalendarRide
+	rec := do(h, "PUT", rides, fx.jt.Token, map[string]any{"leg": "pickup", "action": "offer"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &r)
+	if rec.Code != 200 || r.Driver != fx.mem["Jules"] {
+		t.Fatalf("offer: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", rides, fx.rt.Token, map[string]any{"leg": "pickup", "action": "offer"}); rec.Code != 400 {
+		t.Fatalf("second offer: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", rides, fx.rt.Token, map[string]any{"leg": "dropoff", "action": "ask", "member": fx.mem["Jules"]}); rec.Code != 200 {
+		t.Fatalf("ask: %d %s", rec.Code, rec.Body.String())
+	}
+	var w CalendarRideList
+	rec = do(h, "GET", g+"/calendar/rides/waiting", fx.jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &w)
+	if rec.Code != 200 || len(w.Rides) != 1 || w.Rides[0].Leg != "dropoff" {
+		t.Fatalf("waiting: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", rides, fx.jt.Token, map[string]any{"leg": "dropoff", "action": "accept"}); rec.Code != 200 {
+		t.Fatalf("accept: %d", rec.Code)
+	}
+	var all CalendarRides
+	rec = do(h, "GET", rides, fx.rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &all)
+	if rec.Code != 200 || len(all.Rides) != 2 || len(all.Log) != 3 {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", rides, "", nil); rec.Code != 401 {
+		t.Fatalf("signed out: %d", rec.Code)
+	}
+}

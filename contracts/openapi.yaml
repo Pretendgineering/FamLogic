@@ -9214,6 +9214,135 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/rides:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendarEventRides
+      summary: Who is driving, and the record of offers and handovers
+      description: |
+        Anyone who can read the event sees its drivers. A driver assignment is a
+        responsibility, never a location grant: seeing a driver gives no access
+        to where they are. An empty occurrence means every date.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The rides and their record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRides'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, event or ride, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: changeCalendarEventRide
+      summary: Offer, ask, swap, answer or step down from a drive
+      description: |
+        `offer` is for the organiser or an invitee, on a ride with no driver and
+        no request waiting. `ask` needs the right to edit the event and names
+        someone who is the organiser or invited. `swap` is for the person
+        driving, naming someone to take it over. Whoever is asked answers with
+        `accept` or `decline`; nothing is reassigned until they accept. `step_down`
+        is for the person driving. Every change is recorded.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarRideRequest'
+      responses:
+        '200':
+          description: The ride after the change (empty driver and asked when it is open again).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRide'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, event or ride, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendar/rides/waiting:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendarRidesWaiting
+      summary: Rides where I have been asked and have not answered
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The rides.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRideList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, event or ride, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/invitations:
     parameters:
       - name: groupId
@@ -19025,6 +19154,499 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/journeys:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMyJourneys
+      summary: My active journeys
+      description: Only mine. A journey that timed out is over and is not listed.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JourneyList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: startJourney
+      summary: I am leaving now
+      description: Starts a journey. Each recipient gets departure notice, ETA or both, never a position. The ETA is my own estimate in minutes; no routing service is used.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartJourneyRequest'
+      responses:
+        '201':
+          description: Started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Journey'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/journeys/incoming:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listIncomingJourneys
+      summary: Journeys I am told about
+      description: Active journeys of others. An ETA shows only with the ETA grant. No position is ever returned.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IncomingJourneyList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/journeys/saved:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSavedJourneys
+      summary: My saved trips
+      description: Only mine.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedJourneyList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: saveJourney
+      summary: Save a trip to start again in one tap
+      description: Keeps the destination, recipients and usual minutes.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveJourneyRequest'
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SavedJourney'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/journeys/saved/{savedId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: savedId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeSavedJourney
+      summary: Delete a saved trip
+      description: Only my own.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/journeys/saved/{savedId}/start:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: savedId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: startSavedJourney
+      summary: Start a saved trip
+      description: People who have left the group are skipped.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Started.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Journey'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/journeys/{journeyId}/eta:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: setJourneyEta
+      summary: Give a new estimate
+      description: Minutes from now. A delay of 10 minutes or more tells the people with the ETA grant.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JourneyEtaRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Journey'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That journey has already ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/journeys/{journeyId}/arrive:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: arriveJourney
+      summary: I got there
+      description: Ends the journey and tells the recipients.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Journey'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That journey has already ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/journeys/{journeyId}/cancel:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: cancelJourney
+      summary: I am not going
+      description: Ends the journey and tells the recipients.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Journey'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: That journey has already ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
 components:
   securitySchemes:
@@ -22543,6 +23165,55 @@ components:
         occurrence:
           type: string
           description: The wall-clock start of one date of a repeating event; omit to answer for the whole event.
+    CalendarRide:
+      type: object
+      required: [eventId, occurrence, leg, driver, asked, askedBy]
+      properties:
+        eventId: {type: string}
+        occurrence: {type: string, description: "The wall-clock start of one date; empty means every date."}
+        leg: {type: string, enum: [dropoff, pickup]}
+        driver: {type: string, description: "Membership id of the person who has said yes; empty while the ride is open."}
+        asked: {type: string, description: "Membership id of the person asked to take it and not yet answered; empty if none."}
+        askedBy: {type: string, description: "Membership id of whoever asked; empty if none."}
+    CalendarRideRequest:
+      type: object
+      required: [leg, action]
+      properties:
+        leg: {type: string, enum: [dropoff, pickup]}
+        action: {type: string, enum: [offer, ask, swap, accept, decline, step_down]}
+        occurrence: {type: string, description: "One date of a repeating event; omit for every date."}
+        member: {type: string, description: "Membership id, for ask and swap."}
+    CalendarRideList:
+      type: object
+      required: [rides]
+      properties:
+        rides:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarRide'
+    CalendarRideLogEntry:
+      type: object
+      required: [at, actor, occurrence, leg, kind, from, to]
+      properties:
+        at: {type: string, format: date-time}
+        actor: {type: string}
+        occurrence: {type: string}
+        leg: {type: string, enum: [dropoff, pickup]}
+        kind: {type: string, enum: [offer, ask, accept, decline, swap, step_down]}
+        from: {type: string}
+        to: {type: string}
+    CalendarRides:
+      type: object
+      required: [rides, log]
+      properties:
+        rides:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarRide'
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarRideLogEntry'
     CalendarInvitation:
       type: object
       required: [eventId, title, start, zone, allDay, required, response]
@@ -25029,7 +25700,7 @@ components:
         modules:
           type: array
           minItems: 1
-          items: {type: string, enum: [tasks, calendars, contacts]}
+          items: {type: string, enum: [tasks, calendars, contacts, albums]}
           description: "What to export. Tasks include checklists, chores and routines."
         from: {type: string, description: "A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole."}
         to: {type: string, description: "A day such as 2026-12-31. Limits tasks to those made on or before it."}
@@ -25047,7 +25718,95 @@ components:
               label: {type: string}
               formats: {type: string}
               count: {type: integer}
+              bytes: {type: integer, format: int64, description: "The size of the files, for a part that holds files; left out otherwise."}
               note: {type: string}
         excluded:
           type: array
           items: {type: string}
+    JourneyRecipientInput:
+      type: object
+      required: [member, departure, eta]
+      properties:
+        member: {type: string}
+        departure: {type: boolean}
+        eta: {type: boolean}
+    JourneyRecipient:
+      type: object
+      required: [member, name, departure, eta]
+      properties:
+        member: {type: string}
+        name: {type: string}
+        departure: {type: boolean}
+        eta: {type: boolean}
+    StartJourneyRequest:
+      type: object
+      properties:
+        destination: {type: string, description: "A name for where I am going. Ignored when a place is chosen."}
+        placeId: {type: string}
+        recipients: {type: array, items: {$ref: '#/components/schemas/JourneyRecipientInput'}}
+        minutes: {type: integer, description: "My estimate from now, 0 for none yet."}
+        expiresMinutes: {type: integer, description: "When it ends by itself, up to 24 hours. Default 180."}
+    SaveJourneyRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        destination: {type: string}
+        placeId: {type: string}
+        recipients: {type: array, items: {$ref: '#/components/schemas/JourneyRecipientInput'}}
+        minutes: {type: integer}
+    JourneyEtaRequest:
+      type: object
+      required: [minutes]
+      properties:
+        minutes: {type: integer}
+    Journey:
+      type: object
+      required: [id, destination, placeId, status, startedAt, expiresAt, etaAt, etaState, recipients]
+      properties:
+        id: {type: string}
+        destination: {type: string}
+        placeId: {type: string}
+        status: {type: string, enum: [active, arrived, cancelled, expired]}
+        startedAt: {type: string}
+        expiresAt: {type: string}
+        etaAt: {type: string}
+        etaState: {type: string, enum: [ok, stale, unavailable]}
+        recipients: {type: array, items: {$ref: '#/components/schemas/JourneyRecipient'}}
+    JourneyList:
+      type: object
+      required: [journeys]
+      properties:
+        journeys: {type: array, items: {$ref: '#/components/schemas/Journey'}}
+    IncomingJourney:
+      type: object
+      required: [id, traveller, travellerId, destination, startedAt, expiresAt, etaAt, etaState]
+      properties:
+        id: {type: string}
+        traveller: {type: string}
+        travellerId: {type: string}
+        destination: {type: string}
+        startedAt: {type: string}
+        expiresAt: {type: string}
+        etaAt: {type: string}
+        etaState: {type: string, description: "ok, stale or unavailable; empty without the ETA grant."}
+    IncomingJourneyList:
+      type: object
+      required: [journeys]
+      properties:
+        journeys: {type: array, items: {$ref: '#/components/schemas/IncomingJourney'}}
+    SavedJourney:
+      type: object
+      required: [id, name, destination, placeId, recipients, minutes]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        destination: {type: string}
+        placeId: {type: string}
+        recipients: {type: array, items: {$ref: '#/components/schemas/JourneyRecipientInput'}}
+        minutes: {type: integer}
+    SavedJourneyList:
+      type: object
+      required: [journeys]
+      properties:
+        journeys: {type: array, items: {$ref: '#/components/schemas/SavedJourney'}}

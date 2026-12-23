@@ -126,6 +126,8 @@ type Deps struct {
 	Location LocationService
 	// PlaceReminders serves personal place reminders. Nil leaves them off.
 	PlaceReminders PlaceReminderService
+	// Journeys serves "I'm leaving now" and ETA sharing. Nil leaves them off.
+	Journeys JourneyService
 	// Blobs serves file uploads and downloads. Nil leaves them off.
 	Blobs BlobService
 	// BlobMaxBytes is the largest upload; 0 means the default.
@@ -261,6 +263,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.PlaceReminders != nil && d.Groups != nil {
 			placeReminderRoutes(mux, d.Identity, d.Groups, d.PlaceReminders)
+		}
+		if d.Journeys != nil && d.Groups != nil {
+			journeyRoutes(mux, d.Identity, d.Groups, d.Journeys)
 		}
 		if d.Location != nil && d.Groups != nil {
 			locationRoutes(mux, d.Identity, d.Groups, d.Location)

@@ -373,6 +373,120 @@ func (e CalendarInviteResponse) Valid() bool {
 	}
 }
 
+// Defines values for CalendarRideLeg.
+const (
+	CalendarRideLegDropoff CalendarRideLeg = "dropoff"
+	CalendarRideLegPickup  CalendarRideLeg = "pickup"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideLeg enum.
+func (e CalendarRideLeg) Valid() bool {
+	switch e {
+	case CalendarRideLegDropoff:
+		return true
+	case CalendarRideLegPickup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRideLogEntryKind.
+const (
+	CalendarRideLogEntryKindAccept   CalendarRideLogEntryKind = "accept"
+	CalendarRideLogEntryKindAsk      CalendarRideLogEntryKind = "ask"
+	CalendarRideLogEntryKindDecline  CalendarRideLogEntryKind = "decline"
+	CalendarRideLogEntryKindOffer    CalendarRideLogEntryKind = "offer"
+	CalendarRideLogEntryKindStepDown CalendarRideLogEntryKind = "step_down"
+	CalendarRideLogEntryKindSwap     CalendarRideLogEntryKind = "swap"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideLogEntryKind enum.
+func (e CalendarRideLogEntryKind) Valid() bool {
+	switch e {
+	case CalendarRideLogEntryKindAccept:
+		return true
+	case CalendarRideLogEntryKindAsk:
+		return true
+	case CalendarRideLogEntryKindDecline:
+		return true
+	case CalendarRideLogEntryKindOffer:
+		return true
+	case CalendarRideLogEntryKindStepDown:
+		return true
+	case CalendarRideLogEntryKindSwap:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRideLogEntryLeg.
+const (
+	CalendarRideLogEntryLegDropoff CalendarRideLogEntryLeg = "dropoff"
+	CalendarRideLogEntryLegPickup  CalendarRideLogEntryLeg = "pickup"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideLogEntryLeg enum.
+func (e CalendarRideLogEntryLeg) Valid() bool {
+	switch e {
+	case CalendarRideLogEntryLegDropoff:
+		return true
+	case CalendarRideLogEntryLegPickup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRideRequestAction.
+const (
+	CalendarRideRequestActionAccept   CalendarRideRequestAction = "accept"
+	CalendarRideRequestActionAsk      CalendarRideRequestAction = "ask"
+	CalendarRideRequestActionDecline  CalendarRideRequestAction = "decline"
+	CalendarRideRequestActionOffer    CalendarRideRequestAction = "offer"
+	CalendarRideRequestActionStepDown CalendarRideRequestAction = "step_down"
+	CalendarRideRequestActionSwap     CalendarRideRequestAction = "swap"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideRequestAction enum.
+func (e CalendarRideRequestAction) Valid() bool {
+	switch e {
+	case CalendarRideRequestActionAccept:
+		return true
+	case CalendarRideRequestActionAsk:
+		return true
+	case CalendarRideRequestActionDecline:
+		return true
+	case CalendarRideRequestActionOffer:
+		return true
+	case CalendarRideRequestActionStepDown:
+		return true
+	case CalendarRideRequestActionSwap:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRideRequestLeg.
+const (
+	CalendarRideRequestLegDropoff CalendarRideRequestLeg = "dropoff"
+	CalendarRideRequestLegPickup  CalendarRideRequestLeg = "pickup"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideRequestLeg enum.
+func (e CalendarRideRequestLeg) Valid() bool {
+	switch e {
+	case CalendarRideRequestLegDropoff:
+		return true
+	case CalendarRideRequestLegPickup:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarRsvpRequestResponse.
 const (
 	CalendarRsvpRequestResponseAttending    CalendarRsvpRequestResponse = "attending"
@@ -1215,6 +1329,7 @@ func (e EditTaskRequestPriority) Valid() bool {
 
 // Defines values for ExportRequestModules.
 const (
+	ExportRequestModulesAlbums    ExportRequestModules = "albums"
 	ExportRequestModulesCalendars ExportRequestModules = "calendars"
 	ExportRequestModulesContacts  ExportRequestModules = "contacts"
 	ExportRequestModulesTasks     ExportRequestModules = "tasks"
@@ -1223,6 +1338,8 @@ const (
 // Valid indicates whether the value is a known member of the ExportRequestModules enum.
 func (e ExportRequestModules) Valid() bool {
 	switch e {
+	case ExportRequestModulesAlbums:
+		return true
 	case ExportRequestModulesCalendars:
 		return true
 	case ExportRequestModulesContacts:
@@ -1513,6 +1630,51 @@ func (e JoinWithInvitationRequestDeviceKind) Valid() bool {
 	case JoinDeviceKindTablet:
 		return true
 	case JoinDeviceKindWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JourneyEtaState.
+const (
+	JourneyEtaStateOk          JourneyEtaState = "ok"
+	JourneyEtaStateStale       JourneyEtaState = "stale"
+	JourneyEtaStateUnavailable JourneyEtaState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the JourneyEtaState enum.
+func (e JourneyEtaState) Valid() bool {
+	switch e {
+	case JourneyEtaStateOk:
+		return true
+	case JourneyEtaStateStale:
+		return true
+	case JourneyEtaStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for JourneyStatus.
+const (
+	JourneyStatusActive    JourneyStatus = "active"
+	JourneyStatusArrived   JourneyStatus = "arrived"
+	JourneyStatusCancelled JourneyStatus = "cancelled"
+	JourneyStatusExpired   JourneyStatus = "expired"
+)
+
+// Valid indicates whether the value is a known member of the JourneyStatus enum.
+func (e JourneyStatus) Valid() bool {
+	switch e {
+	case JourneyStatusActive:
+		return true
+	case JourneyStatusArrived:
+		return true
+	case JourneyStatusCancelled:
+		return true
+	case JourneyStatusExpired:
 		return true
 	default:
 		return false
@@ -2595,16 +2757,16 @@ func (e SendPollRequestDestination) Valid() bool {
 
 // Defines values for ServerHealthState.
 const (
-	Attention ServerHealthState = "attention"
-	Ok        ServerHealthState = "ok"
+	ServerHealthStateAttention ServerHealthState = "attention"
+	ServerHealthStateOk        ServerHealthState = "ok"
 )
 
 // Valid indicates whether the value is a known member of the ServerHealthState enum.
 func (e ServerHealthState) Valid() bool {
 	switch e {
-	case Attention:
+	case ServerHealthStateAttention:
 		return true
-	case Ok:
+	case ServerHealthStateOk:
 		return true
 	default:
 		return false
@@ -3760,6 +3922,72 @@ type CalendarOverride struct {
 	Notes     *string `json:"notes,omitempty"`
 	Start     *string `json:"start,omitempty"`
 	Title     *string `json:"title,omitempty"`
+}
+
+// CalendarRide defines model for CalendarRide.
+type CalendarRide struct {
+	// Asked Membership id of the person asked to take it and not yet answered; empty if none.
+	Asked string `json:"asked"`
+
+	// AskedBy Membership id of whoever asked; empty if none.
+	AskedBy string `json:"askedBy"`
+
+	// Driver Membership id of the person who has said yes; empty while the ride is open.
+	Driver  string          `json:"driver"`
+	EventId string          `json:"eventId"`
+	Leg     CalendarRideLeg `json:"leg"`
+
+	// Occurrence The wall-clock start of one date; empty means every date.
+	Occurrence string `json:"occurrence"`
+}
+
+// CalendarRideLeg defines model for CalendarRide.Leg.
+type CalendarRideLeg string
+
+// CalendarRideList defines model for CalendarRideList.
+type CalendarRideList struct {
+	Rides []CalendarRide `json:"rides"`
+}
+
+// CalendarRideLogEntry defines model for CalendarRideLogEntry.
+type CalendarRideLogEntry struct {
+	Actor      string                   `json:"actor"`
+	At         time.Time                `json:"at"`
+	From       string                   `json:"from"`
+	Kind       CalendarRideLogEntryKind `json:"kind"`
+	Leg        CalendarRideLogEntryLeg  `json:"leg"`
+	Occurrence string                   `json:"occurrence"`
+	To         string                   `json:"to"`
+}
+
+// CalendarRideLogEntryKind defines model for CalendarRideLogEntry.Kind.
+type CalendarRideLogEntryKind string
+
+// CalendarRideLogEntryLeg defines model for CalendarRideLogEntry.Leg.
+type CalendarRideLogEntryLeg string
+
+// CalendarRideRequest defines model for CalendarRideRequest.
+type CalendarRideRequest struct {
+	Action CalendarRideRequestAction `json:"action"`
+	Leg    CalendarRideRequestLeg    `json:"leg"`
+
+	// Member Membership id, for ask and swap.
+	Member *string `json:"member,omitempty"`
+
+	// Occurrence One date of a repeating event; omit for every date.
+	Occurrence *string `json:"occurrence,omitempty"`
+}
+
+// CalendarRideRequestAction defines model for CalendarRideRequest.Action.
+type CalendarRideRequestAction string
+
+// CalendarRideRequestLeg defines model for CalendarRideRequest.Leg.
+type CalendarRideRequestLeg string
+
+// CalendarRides defines model for CalendarRides.
+type CalendarRides struct {
+	Log   []CalendarRideLogEntry `json:"log"`
+	Rides []CalendarRide         `json:"rides"`
 }
 
 // CalendarRsvpRequest defines model for CalendarRsvpRequest.
@@ -5064,6 +5292,8 @@ type Error struct {
 type ExportPreview struct {
 	Excluded []string `json:"excluded"`
 	Included []struct {
+		// Bytes The size of the files, for a part that holds files; left out otherwise.
+		Bytes   *int64  `json:"bytes,omitempty"`
 		Count   int     `json:"count"`
 		Formats string  `json:"formats"`
 		Id      string  `json:"id"`
@@ -5490,6 +5720,25 @@ type ImportContactsRequest struct {
 	Vcard  string `json:"vcard"`
 }
 
+// IncomingJourney defines model for IncomingJourney.
+type IncomingJourney struct {
+	Destination string `json:"destination"`
+	EtaAt       string `json:"etaAt"`
+
+	// EtaState ok, stale or unavailable; empty without the ETA grant.
+	EtaState    string `json:"etaState"`
+	ExpiresAt   string `json:"expiresAt"`
+	Id          string `json:"id"`
+	StartedAt   string `json:"startedAt"`
+	Traveller   string `json:"traveller"`
+	TravellerId string `json:"travellerId"`
+}
+
+// IncomingJourneyList defines model for IncomingJourneyList.
+type IncomingJourneyList struct {
+	Journeys []IncomingJourney `json:"journeys"`
+}
+
 // Invitation defines model for Invitation.
 type Invitation struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -5547,6 +5796,50 @@ type JoinWithInvitationResponse struct {
 	ExpiresAt  time.Time       `json:"expiresAt"`
 	Membership GroupMembership `json:"membership"`
 	Token      string          `json:"token"`
+}
+
+// Journey defines model for Journey.
+type Journey struct {
+	Destination string             `json:"destination"`
+	EtaAt       string             `json:"etaAt"`
+	EtaState    JourneyEtaState    `json:"etaState"`
+	ExpiresAt   string             `json:"expiresAt"`
+	Id          string             `json:"id"`
+	PlaceId     string             `json:"placeId"`
+	Recipients  []JourneyRecipient `json:"recipients"`
+	StartedAt   string             `json:"startedAt"`
+	Status      JourneyStatus      `json:"status"`
+}
+
+// JourneyEtaState defines model for Journey.EtaState.
+type JourneyEtaState string
+
+// JourneyStatus defines model for Journey.Status.
+type JourneyStatus string
+
+// JourneyEtaRequest defines model for JourneyEtaRequest.
+type JourneyEtaRequest struct {
+	Minutes int `json:"minutes"`
+}
+
+// JourneyList defines model for JourneyList.
+type JourneyList struct {
+	Journeys []Journey `json:"journeys"`
+}
+
+// JourneyRecipient defines model for JourneyRecipient.
+type JourneyRecipient struct {
+	Departure bool   `json:"departure"`
+	Eta       bool   `json:"eta"`
+	Member    string `json:"member"`
+	Name      string `json:"name"`
+}
+
+// JourneyRecipientInput defines model for JourneyRecipientInput.
+type JourneyRecipientInput struct {
+	Departure bool   `json:"departure"`
+	Eta       bool   `json:"eta"`
+	Member    string `json:"member"`
 }
 
 // LauncherAppRule defines model for LauncherAppRule.
@@ -7293,6 +7586,15 @@ type SaveHomeRequest struct {
 	PageRows  int       `json:"pageRows"`
 }
 
+// SaveJourneyRequest defines model for SaveJourneyRequest.
+type SaveJourneyRequest struct {
+	Destination *string                  `json:"destination,omitempty"`
+	Minutes     *int                     `json:"minutes,omitempty"`
+	Name        string                   `json:"name"`
+	PlaceId     *string                  `json:"placeId,omitempty"`
+	Recipients  *[]JourneyRecipientInput `json:"recipients,omitempty"`
+}
+
 // SaveLauncherDeviceRequest defines model for SaveLauncherDeviceRequest.
 type SaveLauncherDeviceRequest struct {
 	Level     string  `json:"level"`
@@ -7380,6 +7682,21 @@ type SaveWakeScheduleRequest struct {
 
 	// TravelZone Empty turns travel mode off
 	TravelZone *string `json:"travelZone,omitempty"`
+}
+
+// SavedJourney defines model for SavedJourney.
+type SavedJourney struct {
+	Destination string                  `json:"destination"`
+	Id          string                  `json:"id"`
+	Minutes     int                     `json:"minutes"`
+	Name        string                  `json:"name"`
+	PlaceId     string                  `json:"placeId"`
+	Recipients  []JourneyRecipientInput `json:"recipients"`
+}
+
+// SavedJourneyList defines model for SavedJourneyList.
+type SavedJourneyList struct {
+	Journeys []SavedJourney `json:"journeys"`
 }
 
 // ScaledIngredients defines model for ScaledIngredients.
@@ -7619,6 +7936,20 @@ type ShareTimerRequestLevel string
 // SkipChoreRequest defines model for SkipChoreRequest.
 type SkipChoreRequest struct {
 	Reason *string `json:"reason,omitempty"`
+}
+
+// StartJourneyRequest defines model for StartJourneyRequest.
+type StartJourneyRequest struct {
+	// Destination A name for where I am going. Ignored when a place is chosen.
+	Destination *string `json:"destination,omitempty"`
+
+	// ExpiresMinutes When it ends by itself, up to 24 hours. Default 180.
+	ExpiresMinutes *int `json:"expiresMinutes,omitempty"`
+
+	// Minutes My estimate from now, 0 for none yet.
+	Minutes    *int                     `json:"minutes,omitempty"`
+	PlaceId    *string                  `json:"placeId,omitempty"`
+	Recipients *[]JourneyRecipientInput `json:"recipients,omitempty"`
 }
 
 // StartRoutineRequest defines model for StartRoutineRequest.
@@ -8535,6 +8866,9 @@ type PreviewCalendarEventEditJSONRequestBody = EditCalendarEventRequest
 // SetCalendarEventInvitesJSONRequestBody defines body for SetCalendarEventInvites for application/json ContentType.
 type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
 
+// ChangeCalendarEventRideJSONRequestBody defines body for ChangeCalendarEventRide for application/json ContentType.
+type ChangeCalendarEventRideJSONRequestBody = CalendarRideRequest
+
 // AnswerCalendarEventInviteJSONRequestBody defines body for AnswerCalendarEventInvite for application/json ContentType.
 type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
 
@@ -8555,6 +8889,15 @@ type PutHomeJSONRequestBody = SaveHomeRequest
 
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = CreateInvitationRequest
+
+// StartJourneyJSONRequestBody defines body for StartJourney for application/json ContentType.
+type StartJourneyJSONRequestBody = StartJourneyRequest
+
+// SaveJourneyJSONRequestBody defines body for SaveJourney for application/json ContentType.
+type SaveJourneyJSONRequestBody = SaveJourneyRequest
+
+// SetJourneyEtaJSONRequestBody defines body for SetJourneyEta for application/json ContentType.
+type SetJourneyEtaJSONRequestBody = JourneyEtaRequest
 
 // CreateLauncherDeviceJSONRequestBody defines body for CreateLauncherDevice for application/json ContentType.
 type CreateLauncherDeviceJSONRequestBody = SaveLauncherDeviceRequest
