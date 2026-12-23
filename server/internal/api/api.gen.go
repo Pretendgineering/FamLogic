@@ -193,6 +193,27 @@ func (e AgentEventKind) Valid() bool {
 	}
 }
 
+// Defines values for AnswerHomeOfferRequestAction.
+const (
+	AnswerHomeOfferRequestActionAccept   AnswerHomeOfferRequestAction = "accept"
+	AnswerHomeOfferRequestActionDecline  AnswerHomeOfferRequestAction = "decline"
+	AnswerHomeOfferRequestActionWithdraw AnswerHomeOfferRequestAction = "withdraw"
+)
+
+// Valid indicates whether the value is a known member of the AnswerHomeOfferRequestAction enum.
+func (e AnswerHomeOfferRequestAction) Valid() bool {
+	switch e {
+	case AnswerHomeOfferRequestActionAccept:
+		return true
+	case AnswerHomeOfferRequestActionDecline:
+		return true
+	case AnswerHomeOfferRequestActionWithdraw:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupDestinationLastState.
 const (
 	BackupStateNever          BackupDestinationLastState = "never"
@@ -2008,6 +2029,30 @@ func (e HomePageRulesMode) Valid() bool {
 	case Off:
 		return true
 	case Suggest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HomeShareSummaryState.
+const (
+	HomeShareSummaryStateAccepted  HomeShareSummaryState = "accepted"
+	HomeShareSummaryStateDeclined  HomeShareSummaryState = "declined"
+	HomeShareSummaryStatePending   HomeShareSummaryState = "pending"
+	HomeShareSummaryStateWithdrawn HomeShareSummaryState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the HomeShareSummaryState enum.
+func (e HomeShareSummaryState) Valid() bool {
+	switch e {
+	case HomeShareSummaryStateAccepted:
+		return true
+	case HomeShareSummaryStateDeclined:
+		return true
+	case HomeShareSummaryStatePending:
+		return true
+	case HomeShareSummaryStateWithdrawn:
 		return true
 	default:
 		return false
@@ -4249,6 +4294,24 @@ func (e ListChoreOccurrencesParamsTab) Valid() bool {
 	}
 }
 
+// Defines values for ListHomeOffersParamsBox.
+const (
+	In  ListHomeOffersParamsBox = "in"
+	Out ListHomeOffersParamsBox = "out"
+)
+
+// Valid indicates whether the value is a known member of the ListHomeOffersParamsBox enum.
+func (e ListHomeOffersParamsBox) Valid() bool {
+	switch e {
+	case In:
+		return true
+	case Out:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PreviewPrivacyZonesParamsPrecision.
 const (
 	PreviewPrivacyZonesParamsPrecisionApproximate PreviewPrivacyZonesParamsPrecision = "approximate"
@@ -4595,6 +4658,14 @@ type AlbumPhotoList struct {
 type AllowOutboundHostRequest struct {
 	Host string `json:"host"`
 }
+
+// AnswerHomeOfferRequest defines model for AnswerHomeOfferRequest.
+type AnswerHomeOfferRequest struct {
+	Action AnswerHomeOfferRequestAction `json:"action"`
+}
+
+// AnswerHomeOfferRequestAction defines model for AnswerHomeOfferRequest.Action.
+type AnswerHomeOfferRequestAction string
 
 // AnswerLauncherRequest defines model for AnswerLauncherRequest.
 type AnswerLauncherRequest struct {
@@ -7811,6 +7882,27 @@ type HomeLayout struct {
 	Version   int64          `json:"version"`
 }
 
+// HomeLayoutPackage defines model for HomeLayoutPackage.
+type HomeLayoutPackage struct {
+	Columns int `json:"columns"`
+
+	// Format Always famlogic-home-layout.
+	Format   string `json:"format"`
+	PageRows int    `json:"pageRows"`
+	Pages    []struct {
+		Items []struct {
+			Col      int             `json:"col"`
+			H        int             `json:"h"`
+			Row      int             `json:"row"`
+			Settings *map[string]any `json:"settings,omitempty"`
+			Tile     string          `json:"tile"`
+			W        int             `json:"w"`
+		} `json:"items"`
+		Name *string `json:"name,omitempty"`
+	} `json:"pages"`
+	Version int `json:"version"`
+}
+
 // HomePageRule Opens a page when every condition given holds. Leave out days to mean every day.
 type HomePageRule struct {
 	Days *[]HomePageRuleDays `json:"days,omitempty"`
@@ -7842,6 +7934,37 @@ type HomePageRules struct {
 
 // HomePageRulesMode off runs nothing; suggest offers the page; automatic opens it on launch or on return to Home.
 type HomePageRulesMode string
+
+// HomeShareList defines model for HomeShareList.
+type HomeShareList struct {
+	Items []HomeShareSummary `json:"items"`
+}
+
+// HomeSharePackage defines model for HomeSharePackage.
+type HomeSharePackage struct {
+	Package HomeLayoutPackage `json:"package"`
+	Summary HomeShareSummary  `json:"summary"`
+}
+
+// HomeShareSummary defines model for HomeShareSummary.
+type HomeShareSummary struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// From The sending membership, for an offer.
+	From     *string                `json:"from,omitempty"`
+	FromName *string                `json:"fromName,omitempty"`
+	Id       string                 `json:"id"`
+	Name     string                 `json:"name"`
+	Pages    int                    `json:"pages"`
+	State    *HomeShareSummaryState `json:"state,omitempty"`
+	Tiles    int                    `json:"tiles"`
+
+	// To The receiving membership, for an offer.
+	To *string `json:"to,omitempty"`
+}
+
+// HomeShareSummaryState defines model for HomeShareSummary.State.
+type HomeShareSummaryState string
 
 // HomeStarter defines model for HomeStarter.
 type HomeStarter struct {
@@ -9098,6 +9221,15 @@ type OfferChoreTradeRequest struct {
 	ChangeId  string  `json:"changeId"`
 	Note      *string `json:"note,omitempty"`
 	Recipient string  `json:"recipient"`
+}
+
+// OfferHomeLayoutRequest defines model for OfferHomeLayoutRequest.
+type OfferHomeLayoutRequest struct {
+	Name    string            `json:"name"`
+	Package HomeLayoutPackage `json:"package"`
+
+	// To The membership id of the person to offer it to.
+	To string `json:"to"`
 }
 
 // OpenCareCardRequest defines model for OpenCareCardRequest.
@@ -10524,6 +10656,12 @@ type SaveHomeRequest struct {
 
 	// PageRules Which of the person's own pages opens first by weekday, time or kind of day. They only choose a page; they never move a tile. On save, leaving this out keeps the rules already stored; mode off with no rules clears them.
 	PageRules *HomePageRules `json:"pageRules,omitempty"`
+}
+
+// SaveHomeTemplateRequest defines model for SaveHomeTemplateRequest.
+type SaveHomeTemplateRequest struct {
+	Name    string            `json:"name"`
+	Package HomeLayoutPackage `json:"package"`
 }
 
 // SaveJourneyRequest defines model for SaveJourneyRequest.
@@ -12003,6 +12141,14 @@ type PutHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// ListHomeOffersParams defines parameters for ListHomeOffers.
+type ListHomeOffersParams struct {
+	Box *ListHomeOffersParamsBox `form:"box,omitempty" json:"box,omitempty"`
+}
+
+// ListHomeOffersParamsBox defines parameters for ListHomeOffers.
+type ListHomeOffersParamsBox string
+
 // ListKudosParams defines parameters for ListKudos.
 type ListKudosParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -12505,6 +12651,15 @@ type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest
+
+// OfferHomeLayoutJSONRequestBody defines body for OfferHomeLayout for application/json ContentType.
+type OfferHomeLayoutJSONRequestBody = OfferHomeLayoutRequest
+
+// AnswerHomeOfferJSONRequestBody defines body for AnswerHomeOffer for application/json ContentType.
+type AnswerHomeOfferJSONRequestBody = AnswerHomeOfferRequest
+
+// SaveHomeTemplateJSONRequestBody defines body for SaveHomeTemplate for application/json ContentType.
+type SaveHomeTemplateJSONRequestBody = SaveHomeTemplateRequest
 
 // AddImmichSourceJSONRequestBody defines body for AddImmichSource for application/json ContentType.
 type AddImmichSourceJSONRequestBody = AddImmichSourceRequest

@@ -571,3 +571,100 @@ func TestHomePageRules(t *testing.T) {
 		t.Fatalf("off with rules: %d", c)
 	}
 }
+
+// Personal templates and layout offers: structure only, private to their owner or recipient, and an offer changes
+// nothing for its recipient until they answer.
+func TestHomeShareAPI(t *testing.T) {
+	dir := t.TempDir()
+	db, err := testdb.Open(filepath.Join(dir, "h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	ctx := context.Background()
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	robin, _ := svc.CreateAccount(ctx, "Robin", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
+	rm, err := gs.Accept(ctx, robin.ID, inv.Token, "Robin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cat, _ := tiles.Load()
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Home: &homelayout.Service{DB: db, Tiles: cat}})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
+	g := "/v1/groups/" + cedar.GroupID + "/home"
+	pkg := map[string]any{"format": "famlogic-home-layout", "version": 1, "columns": 4, "pageRows": 6, "pages": []any{map[string]any{"name": "Morning", "items": []any{
+		map[string]any{"tile": "clock", "w": 2, "h": 1, "col": 0, "row": 0},
+		map[string]any{"tile": "note", "w": 2, "h": 1, "col": 0, "row": 1, "settings": map[string]any{"text": "Pin is 1234"}},
+	}}}}
+	if rec := do(h, "GET", g+"/templates", "", nil); rec.Code != 401 {
+		t.Fatalf("%d", rec.Code)
+	}
+	rec := do(h, "POST", g+"/templates", jt.Token, map[string]any{"name": "Weekday", "package": pkg})
+	var sum HomeShareSummary
+	_ = json.Unmarshal(rec.Body.Bytes(), &sum)
+	if rec.Code != 201 || sum.Pages != 1 || sum.Tiles != 2 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "GET", g+"/templates/"+sum.Id, jt.Token, nil)
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), "1234") {
+		t.Fatalf("a private note's words were kept: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", g+"/templates/"+sum.Id, rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("someone else read my template: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/templates", jt.Token, map[string]any{"name": "Bad", "package": map[string]any{"format": "nope", "version": 1, "columns": 4, "pageRows": 6, "pages": []any{}}}); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
+	}
+
+	// An offer to Robin changes nothing until Robin answers.
+	rec = do(h, "POST", g+"/offers", jt.Token, map[string]any{"to": rm.MembershipID, "name": "School week", "package": pkg})
+	var offer HomeShareSummary
+	_ = json.Unmarshal(rec.Body.Bytes(), &offer)
+	if rec.Code != 201 || offer.State == nil || *offer.State != "pending" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/offers", jt.Token, map[string]any{"to": cedar.MembershipID, "name": "Self", "package": pkg}); rec.Code != 403 {
+		t.Fatalf("to myself: %d", rec.Code)
+	}
+	var in HomeShareList
+	rec = do(h, "GET", g+"/offers", rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &in)
+	if rec.Code != 200 || len(in.Items) != 1 || in.Items[0].FromName == nil || *in.Items[0].FromName != "Jules" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", g+"/offers?box=sideways", rt.Token, nil); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"?surface=phone&mode=standard", rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("Robin's own Home changed: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/offers/"+offer.Id, rt.Token, nil); rec.Code != 200 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/offers/"+offer.Id+"/answer", jt.Token, map[string]any{"action": "accept"}); rec.Code != 403 {
+		t.Fatalf("the sender accepted: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/offers/"+offer.Id+"/answer", rt.Token, map[string]any{"action": "maybe"}); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/offers/"+offer.Id+"/answer", rt.Token, map[string]any{"action": "decline"}); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/offers/"+offer.Id+"/answer", rt.Token, map[string]any{"action": "accept"}); rec.Code != 409 {
+		t.Fatalf("answered twice: %d", rec.Code)
+	}
+	var out HomeShareList
+	rec = do(h, "GET", g+"/offers?box=out", jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if len(out.Items) != 1 || out.Items[0].State == nil || *out.Items[0].State != "declined" {
+		t.Fatalf("%s", rec.Body)
+	}
+	if rec := do(h, "DELETE", g+"/templates/"+sum.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+}

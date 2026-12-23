@@ -524,6 +524,372 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/home/templates:
+    get:
+      operationId: listHomeTemplates
+      summary: My own Home layout templates
+      description: Personal templates are structure only and belong to me alone.
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: My templates, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeShareList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: My membership here is suspended or the group is being deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: saveHomeTemplate
+      summary: Keep a layout as a personal template
+      description: The package is checked against the tile catalog and stripped of private targets, a note's words, launcher apps and data sources before it is stored.
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveHomeTemplateRequest'
+      responses:
+        '201':
+          description: The template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeShareSummary'
+        '400':
+          description: The package or name is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: My membership here is suspended or the group is being deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: I already keep the most templates allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/home/templates/{templateId}:
+    get:
+      operationId: getHomeTemplate
+      summary: One of my templates with its layout package
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeSharePackage'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHomeTemplate
+      summary: Delete one of my templates
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: templateId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/home/offers:
+    get:
+      operationId: listHomeOffers
+      summary: Layouts sent to me, or that I sent
+      description: With box in (the default), the layouts waiting for me to answer. With box out, everything I sent and what became of it.
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: box
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [in, out]
+      responses:
+        '200':
+          description: The offers, newest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeShareList'
+        '400':
+          description: Box must be in or out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: My membership here is suspended or the group is being deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: offerHomeLayout
+      summary: Offer a layout to another member
+      description: Changes nothing for them until they preview it and add it themselves. A person can have a few offers waiting at a time.
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OfferHomeLayoutRequest'
+      responses:
+        '201':
+          description: The offer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeShareSummary'
+        '400':
+          description: The package or name is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: I cannot offer a layout to myself, or my membership here is suspended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: This person already has layouts waiting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/home/offers/{offerId}:
+    get:
+      operationId: getHomeOffer
+      summary: One offer with its layout package, for its sender or recipient
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: offerId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The offer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeSharePackage'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such offer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/home/offers/{offerId}/answer:
+    post:
+      operationId: answerHomeOffer
+      summary: Accept or decline an offer, or withdraw one I sent
+      description: Accepting only records the answer. The pages are added by my own client through the ordinary layout save, so a locked Home stays locked.
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: offerId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnswerHomeOfferRequest'
+      responses:
+        '204':
+          description: Recorded.
+        '400':
+          description: Action must be accept, decline or withdraw.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: This answer is not mine to give.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such offer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Already answered.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/home/starters:
     get:
       operationId: homeStarters
@@ -28759,6 +29125,114 @@ components:
       required: [action]
       properties:
         action: {type: boolean, description: Whether tiles may show action badges in this group.}
+    HomeLayoutPackage:
+      type: object
+      required: [format, version, columns, pageRows, pages]
+      properties:
+        format:
+          type: string
+          description: Always famlogic-home-layout.
+        version:
+          type: integer
+        columns:
+          type: integer
+        pageRows:
+          type: integer
+        pages:
+          type: array
+          items:
+            type: object
+            required: [items]
+            properties:
+              name:
+                type: string
+              items:
+                type: array
+                items:
+                  type: object
+                  required: [tile, w, h, col, row]
+                  properties:
+                    tile:
+                      type: string
+                    w:
+                      type: integer
+                    h:
+                      type: integer
+                    col:
+                      type: integer
+                    row:
+                      type: integer
+                    settings:
+                      type: object
+                      additionalProperties: true
+    HomeShareSummary:
+      type: object
+      required: [id, name, pages, tiles, createdAt]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        pages:
+          type: integer
+        tiles:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        from:
+          type: string
+          description: The sending membership, for an offer.
+        fromName:
+          type: string
+        to:
+          type: string
+          description: The receiving membership, for an offer.
+        state:
+          type: string
+          enum: [pending, accepted, declined, withdrawn]
+    HomeShareList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HomeShareSummary'
+    HomeSharePackage:
+      type: object
+      required: [summary, package]
+      properties:
+        summary:
+          $ref: '#/components/schemas/HomeShareSummary'
+        package:
+          $ref: '#/components/schemas/HomeLayoutPackage'
+    SaveHomeTemplateRequest:
+      type: object
+      required: [name, package]
+      properties:
+        name:
+          type: string
+        package:
+          $ref: '#/components/schemas/HomeLayoutPackage'
+    OfferHomeLayoutRequest:
+      type: object
+      required: [to, name, package]
+      properties:
+        to:
+          type: string
+          description: The membership id of the person to offer it to.
+        name:
+          type: string
+        package:
+          $ref: '#/components/schemas/HomeLayoutPackage'
+    AnswerHomeOfferRequest:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [accept, decline, withdraw]
     HomeStarters:
       type: object
       required: [suggested, templates]
