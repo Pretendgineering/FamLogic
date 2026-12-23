@@ -13813,6 +13813,8 @@ export interface components {
             icon: string;
             /** @description A change into or out of this kind of day is a change of home, reminded the day before. */
             handover?: boolean;
+            /** @description A packing note for a change of home. Given only to people who may set days. */
+            packing?: string;
         };
         DayProfileList: {
             profiles: components["schemas"]["DayProfile"][];
@@ -13831,6 +13833,8 @@ export interface components {
             icon?: string;
             /** @description Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was. */
             handover?: boolean;
+            /** @description A packing note to take along, such as "Swim kit, school bag, charger". Left out on a save it stays as it was; an empty one clears it. */
+            packing?: string;
         };
         DayRule: {
             id: string;
@@ -13910,6 +13914,8 @@ export interface components {
             /** @description Two assignments of the same strength disagreed; the newest won. */
             conflict: boolean;
             others?: string[];
+            /** @description The kind's packing note, for people who may read the day. */
+            packing?: string;
         };
         DayProfileDays: {
             days: components["schemas"]["DayResolution"][];

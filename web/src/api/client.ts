@@ -545,7 +545,7 @@ export class Api {
   private dp = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/day-profiles`;
   dayKinds = (groupId: string) => this.call<DayProfileList>('GET', `${this.dp(groupId)}/kinds`);
   makeDayKind = (groupId: string, b: { name: string; color: string; icon?: string; handover?: boolean }) => this.call<components['schemas']['DayProfile']>('POST', `${this.dp(groupId)}/kinds`, b);
-  saveDayKind = (groupId: string, id: string, b: { name: string; color: string; icon?: string; handover?: boolean }) => this.call<components['schemas']['DayProfile']>('PUT', `${this.dp(groupId)}/kinds/${encodeURIComponent(id)}`, b);
+  saveDayKind = (groupId: string, id: string, b: { name: string; color: string; icon?: string; handover?: boolean; packing?: string }) => this.call<components['schemas']['DayProfile']>('PUT', `${this.dp(groupId)}/kinds/${encodeURIComponent(id)}`, b);
   retireDayKind = (groupId: string, id: string) => this.call<void>('DELETE', `${this.dp(groupId)}/kinds/${encodeURIComponent(id)}`);
   dayAssignments = (groupId: string, subject: string) => this.call<DayAssignments>('GET', `${this.dp(groupId)}/assignments?subject=${encodeURIComponent(subject)}`);
   addDayRule = (groupId: string, b: DayRuleRequest) => this.call<components['schemas']['DayRule']>('POST', `${this.dp(groupId)}/rules`, b);

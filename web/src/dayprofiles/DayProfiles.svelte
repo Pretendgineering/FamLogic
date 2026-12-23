@@ -129,6 +129,10 @@
     await api.saveDayKind(group.groupId, p.id, { name: p.name, color: p.color, icon: p.icon, handover: !p.handover });
     kinds = await api.dayKinds(group.groupId);
   });
+  const savePacking = (p: { id: string; name: string; color: string; icon?: string }, text: string) => guard(async () => {
+    await api.saveDayKind(group.groupId, p.id, { name: p.name, color: p.color, icon: p.icon, packing: text.trim() });
+    kinds = await api.dayKinds(group.groupId);
+  });
   const when = (a: { weekdays?: number[]; from?: string; to?: string; everyWeeks?: number }) => {
     const wd = a.weekdays && a.weekdays.length ? a.weekdays.map((d) => dayNames[d]).join(', ') : 'Every day';
     const rep = a.everyWeeks && a.everyWeeks > 1 ? (a.everyWeeks === 2 ? ', every other week' : `, every ${a.everyWeeks} weeks`) : '';
@@ -152,6 +156,11 @@
         {#each kinds.profiles as p (p.id)}
           <li><span class="dot" style:background={p.color}></span>{p.name}
             {#if p.handover}<span class="tag">Change of home</span>{/if}
+            {#if p.handover && kinds.canAssign}
+              <label class="packing">Packing note
+                <input value={p.packing ?? ''} maxlength="500" placeholder="Swim kit, school bag, charger" onchange={(e) => void savePacking(p, (e.currentTarget as HTMLInputElement).value)} />
+              </label>
+            {/if}
             {#if kinds.canMake}<Button variant="secondary" disabled={busy} onclick={() => void toggleHandover(p)}>{p.handover ? 'Not a change of home' : 'Make a change of home'}</Button>{/if}
             {#if kinds.canMake}<Button variant="secondary" disabled={busy} onclick={() => void retire(p.id)}>Remove</Button>{/if}
           </li>
@@ -184,7 +193,7 @@
       <h3>The next 14 days</h3>
       <ul class="days">
         {#each days as d (d.date)}
-          <li><span class="d">{d.date}</span> {label(d)}{#if d.conflict} <span class="warn">Two settings disagree here; the newest is used.</span>{/if}</li>
+          <li><span class="d">{d.date}</span> {label(d)}{#if d.packing} <span class="pack">Pack: {d.packing}</span>{/if}{#if d.conflict} <span class="warn">Two settings disagree here; the newest is used.</span>{/if}</li>
         {/each}
       </ul>
     {/if}
@@ -274,4 +283,6 @@
   h3 { margin: var(--s3) 0 var(--s1); }
   .quiet { color: var(--c-muted); }
   .tag { margin: 0 var(--s2); padding: 0 var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-badge); font-size: var(--font-hint); color: var(--c-muted); }
+  .packing { display: grid; gap: var(--s1); margin: var(--s1) 0; }
+  .pack { color: var(--c-muted); }
 </style>

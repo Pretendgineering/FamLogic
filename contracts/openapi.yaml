@@ -31212,6 +31212,9 @@ components:
         handover:
           type: boolean
           description: A change into or out of this kind of day is a change of home, reminded the day before.
+        packing:
+          type: string
+          description: A packing note for a change of home. Given only to people who may set days.
     DayProfileList:
       type: object
       required: [profiles, me, canMake, canAssign]
@@ -31233,6 +31236,10 @@ components:
         handover:
           type: boolean
           description: Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was.
+        packing:
+          type: string
+          maxLength: 500
+          description: A packing note to take along, such as "Swim kit, school bag, charger". Left out on a save it stays as it was; an empty one clears it.
     DayRule:
       type: object
       required: [id, profileId, weekdays]
@@ -31334,6 +31341,7 @@ components:
         by: {type: string, description: "The rule or override that decided."}
         conflict: {type: boolean, description: "Two assignments of the same strength disagreed; the newest won."}
         others: {type: array, items: {type: string}}
+        packing: {type: string, description: "The kind's packing note, for people who may read the day."}
     DayProfileDays:
       type: object
       required: [days]
