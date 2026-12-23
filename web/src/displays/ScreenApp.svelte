@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { ApiError, type DisplayScreen, type GroupMembership, type Timeline } from '../api/client';
+  import { ApiError, type BoardNotice, type DisplayScreen, type GroupMembership, type Timeline } from '../api/client';
   import { activeBlock, minuteIn, segments } from './daybar';
   import { ScreenApi } from './screenApi';
   import { clearToken, clearWaiting, pageIndex, readToken, readWaiting, saveToken, saveWaiting, type Waiting } from '../lib/screen';
@@ -82,6 +82,20 @@
     }
   }
 
+  let announcements = $state<BoardNotice[]>([]);
+  let announceAt = $state(0);
+  async function loadAnnouncements(sc: DisplayScreen) {
+    if (!sc.viewer.modules.includes('board')) {
+      announcements = [];
+      return;
+    }
+    try {
+      announcements = (await api.displayAnnouncements()).notices;
+    } catch {
+      announcements = [];
+    }
+  }
+  const announcement = $derived(announcements.length ? announcements[announceAt % announcements.length] : null);
   let dayBar = $state<Timeline | null>(null);
   async function loadDayBar(sc: DisplayScreen) {
     if (!sc.profile?.timeline.enabled || !sc.profile.timeline.timelineId) {
@@ -100,6 +114,7 @@
     try {
       screen = await api.displayScreen();
       await loadDayBar(screen);
+      await loadAnnouncements(screen);
       refreshNo += 1;
       message = '';
     } catch (e) {
@@ -151,6 +166,7 @@
     timers.push(setInterval(() => (now = new Date()), 1000));
     timers.push(setInterval(() => void poll(), 3000));
     timers.push(setInterval(() => void refresh(), 60_000));
+    timers.push(setInterval(() => (announceAt += 1), 12_000));
     timers.push(
       setInterval(() => {
         const m = profile?.dimming.dimAfterMinutes ?? 0;
@@ -239,6 +255,13 @@
           </div>
         </div>
       {/if}
+      {#if announcement}
+        <aside class="announce" data-urgent={announcement.priority === 'urgent'} aria-live="polite">
+          <strong>{announcement.priority === 'urgent' ? 'Urgent' : 'To read'}{announcement.title ? `: ${announcement.title}` : ''}</strong>
+          <span>{announcement.text}</span>
+          {#if announcements.length > 1}<small>{(announceAt % announcements.length) + 1} of {announcements.length}</small>{/if}
+        </aside>
+      {/if}
       {#if profile.pages.length > 1}
         <p class="where">{page.name}{paused ? ', paused' : ''}</p>
       {/if}
@@ -277,6 +300,9 @@
   .frame[data-size='large'] .bar { height: 1.4em; }
   .fill { position: absolute; inset: 0 auto 0 0; background: var(--c-accent, var(--c-text)); }
   .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-line); }
+  .announce { position: absolute; left: var(--s3); right: var(--s3); top: var(--s3); display: grid; gap: var(--s1); background: var(--c-surface); border: 3px solid var(--c-text); border-radius: var(--r-tile); padding: var(--s3); font-size: 1.6em; box-shadow: 0 0.2em 1em rgba(0, 0, 0, 0.3); overflow-wrap: anywhere; }
+  .announce[data-urgent='true'] { border-width: 6px; }
+  .announce small { color: var(--c-muted); font-size: 0.6em; }
   .where { position: absolute; right: var(--s3); top: var(--s2); margin: 0; color: var(--c-muted); font-size: 0.9em; }
   .dim { position: absolute; inset: 0; background: #000; opacity: 0.6; pointer-events: none; }
   .off { position: absolute; inset: 0; background: #000; }

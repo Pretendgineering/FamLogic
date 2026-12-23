@@ -216,3 +216,36 @@ func TestAScreenSeesOnlySharedBoardsAndNoticesWithoutWhoWroteThem(t *testing.T) 
 		t.Fatalf("another group's board is never shown: %v", err)
 	}
 }
+
+func TestAScreenAnnouncementsAreUrgentOrRequiredNoticesOnSharedBoards(t *testing.T) {
+	f, ctx := newFx(t)
+	fam, _ := f.c.CreateBoard(ctx, f.robin, BoardInput{Name: "Kitchen", Audience: everyone(), ChangeID: "b1"})
+	mine, _ := f.c.CreateBoard(ctx, f.robin, BoardInput{Name: "Private", ChangeID: "b2"})
+	mk := func(in NoticeInput) Notice {
+		t.Helper()
+		n, err := f.c.CreateNotice(ctx, f.robin, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	mk(NoticeInput{BoardID: fam.ID, Text: "Recycling is Thursday", ChangeID: "n1"})
+	req := mk(NoticeInput{BoardID: fam.ID, Text: "Parents evening Friday", Required: true, ChangeID: "n2"})
+	*f.now = f.now.Add(time.Minute)
+	urg := mk(NoticeInput{BoardID: fam.ID, Text: "Back door sticks", Priority: PriorityUrgent, ChangeID: "n3"})
+	mk(NoticeInput{BoardID: mine.ID, Text: "Gift list", Priority: PriorityUrgent, Required: true, ChangeID: "n4"})
+	mk(NoticeInput{BoardID: fam.ID, Text: "Gone soon", Required: true, Expires: f.now.Add(time.Hour).Format(time.RFC3339), ChangeID: "n5"})
+	*f.now = f.now.Add(2 * time.Hour)
+	got, err := f.c.ScreenAnnouncements(ctx, f.group)
+	if err != nil || len(got) != 2 || got[0].ID != urg.ID || got[1].ID != req.ID {
+		t.Fatalf("urgent first, then required; plain, private and expired ones never: %+v %v", got, err)
+	}
+	for _, n := range got {
+		if n.Author != "" || n.Acknowledged || len(n.AcknowledgedBy) != 0 || n.CanRemove {
+			t.Fatalf("authors and acknowledgements stay off the wall: %+v", n)
+		}
+	}
+	if other, _ := f.c.ScreenAnnouncements(ctx, "grp_other"); len(other) != 0 {
+		t.Fatalf("another group's announcements are never shown: %+v", other)
+	}
+}

@@ -232,7 +232,7 @@ func (s *Service) setStatus(ctx context.Context, a Actor, id string, base int, c
 		patch["completed_at"] = ""
 		patch["completed_by"] = ""
 	}
-	res, err := s.Records.UpdateGranted(ctx, a, id, base, patch, changeID, "complete")
+	res, err := s.Records.UpdateStrict(ctx, a, id, base, patch, changeID, "complete")
 	if err != nil {
 		return Task{}, err
 	}

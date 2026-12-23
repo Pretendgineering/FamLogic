@@ -495,6 +495,22 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 			}
 			writeJSON(w, http.StatusOK, out)
 		}))
+		if an, ok := rd.Board.(interface {
+			ScreenAnnouncements(ctx context.Context, groupID string) ([]board.Notice, error)
+		}); ok {
+			mux.HandleFunc("GET /v1/display/announcements", guard("board", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+				list, err := an.ScreenAnnouncements(r.Context(), sc.GroupID)
+				if err != nil {
+					fail(w, err)
+					return
+				}
+				out := BoardNoticeList{Notices: make([]BoardNotice, 0, len(list))}
+				for _, n := range list {
+					out.Notices = append(out.Notices, apiNotice(n))
+				}
+				writeJSON(w, http.StatusOK, out)
+			}))
+		}
 		mux.HandleFunc("GET /v1/display/boards/{boardId}/notices", guard("board", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
 			list, err := b.ScreenNotices(r.Context(), sc.GroupID, r.PathValue("boardId"))
 			if err != nil {

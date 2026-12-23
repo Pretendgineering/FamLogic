@@ -2682,7 +2682,7 @@ export interface paths {
         put?: never;
         /**
          * Complete a task
-         * @description Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once and a stale baseRevision is merged by the record store.
+         * @description Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once. A change made against an older version is merged when nobody else changed the same thing; if someone did, nothing is written and the answer is 409 with the reason, so the person can look again and choose.
          */
         post: operations["completeTask"];
         delete?: never;
@@ -2774,7 +2774,7 @@ export interface paths {
         get?: never;
         /**
          * Tick or untick one checklist item
-         * @description Anyone who may complete the task may tick it. The item records who ticked it and when.
+         * @description Anyone who may complete the task may tick it. The item records who ticked it and when. A tick or untick made against an older version is refused with 409 and the reason when someone else changed the list since, and nothing is written.
          */
         put: operations["setTaskItem"];
         post?: never;
@@ -6588,6 +6588,26 @@ export interface paths {
          * @description Called with the screen's own token. Answers with the Timeline shared with the group that this screen's profile names for its day bar, as it stands now. Owner, any waiting change, linked routines and edit rights are left out. A screen with no day bar, or one naming a Timeline that is not shared with the whole group, gets not found.
          */
         get: operations["getDisplayTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Announcements on a screen
+         * @description Called with the screen's own token. Answers only if the screen may show the Bulletin Board. Lists notices on boards shared with the whole group that are urgent or marked required reading, not expired, urgent first. Showing one never counts as acknowledging it. Authors and acknowledgements are left out.
+         */
+        get: operations["getDisplayAnnouncements"];
         put?: never;
         post?: never;
         delete?: never;
@@ -32062,6 +32082,44 @@ export interface operations {
                 };
             };
             /** @description This screen has no day bar. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardNoticeList"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not show that. */
             404: {
                 headers: {
                     [name: string]: unknown;

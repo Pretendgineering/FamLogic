@@ -31,4 +31,6 @@ export class ScreenApi extends Api {
   }
   // The Timeline the screen's own profile names for its day bar; not found when there is none.
   displayTimeline = () => this.call<Timeline>('GET', '/v1/display/timeline');
+  // Urgent or required-reading notices on shared boards. Seeing one here never acknowledges it.
+  displayAnnouncements = () => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', '/v1/display/announcements');
 }

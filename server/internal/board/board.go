@@ -441,3 +441,42 @@ func (s *Service) ScreenNotices(ctx context.Context, groupID, boardID string) ([
 	})
 	return out, nil
 }
+
+// ScreenAnnouncements lists what should break into a shared screen: notices on boards
+// shared with the whole group that are urgent or marked required reading, not yet
+// expired, urgent first and then newest first. Showing one never counts as
+// acknowledging it, and nothing about who wrote it or who acknowledged it is
+// included. It runs with no account, so the caller must already have checked that
+// the screen may show the Bulletin Board.
+func (s *Service) ScreenAnnouncements(ctx context.Context, groupID string) ([]Notice, error) {
+	boards, err := s.ScreenBoards(ctx, groupID)
+	if err != nil {
+		return nil, err
+	}
+	var out []Notice
+	for _, b := range boards {
+		ns, err := s.ScreenNotices(ctx, groupID, b.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, n := range ns {
+			// ScreenNotices blanks Required, so read it from the record again.
+			r, err := s.Records.GetUnfiltered(ctx, groupID, n.ID)
+			if err != nil {
+				continue
+			}
+			required, _ := r.Payload["required"].(bool)
+			if required || n.Priority == PriorityUrgent {
+				n.Required = required
+				out = append(out, n)
+			}
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if (out[i].Priority == PriorityUrgent) != (out[j].Priority == PriorityUrgent) {
+			return out[i].Priority == PriorityUrgent
+		}
+		return out[i].Posted.After(out[j].Posted)
+	})
+	return out, nil
+}

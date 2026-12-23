@@ -6697,7 +6697,7 @@ paths:
     post:
       operationId: completeTask
       summary: Complete a task
-      description: Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once and a stale baseRevision is merged by the record store.
+      description: Marks it done. It needs the complete grant and being an assignee when people are assigned; it never grants the right to create or edit tasks A task is a record, so a repeated changeId is applied once. A change made against an older version is merged when nobody else changed the same thing; if someone did, nothing is written and the answer is 409 with the reason, so the person can look again and choose.
       tags: [tasks]
       security:
         - bearerAuth: []
@@ -6950,7 +6950,7 @@ paths:
     put:
       operationId: setTaskItem
       summary: Tick or untick one checklist item
-      description: Anyone who may complete the task may tick it. The item records who ticked it and when.
+      description: Anyone who may complete the task may tick it. The item records who ticked it and when. A tick or untick made against an older version is refused with 409 and the reason when someone else changed the list since, and nothing is written.
       tags: [tasks]
       security:
         - bearerAuth: []
@@ -17098,6 +17098,37 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: This screen has no day bar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/announcements:
+    get:
+      operationId: getDisplayAnnouncements
+      summary: Announcements on a screen
+      description: >-
+        Called with the screen's own token. Answers only if the screen may show the Bulletin Board.
+        Lists notices on boards shared with the whole group that are urgent or marked required reading,
+        not expired, urgent first. Showing one never counts as acknowledging it. Authors and
+        acknowledgements are left out.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardNoticeList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
           content:
             application/json:
               schema:
