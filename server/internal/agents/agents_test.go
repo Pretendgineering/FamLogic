@@ -312,3 +312,31 @@ func TestAuthorizeFollowsTheMaker(t *testing.T) {
 		t.Fatalf("a turned-off account: %+v", d)
 	}
 }
+
+// A credential belongs to its maker alone. A Group Admin who did not make it cannot see it, pause it,
+// revoke it, give it a new secret or turn it back on, because stopping or changing a key is the
+// maker's act and Group Admin status is not a way around that.
+func TestAGroupAdminWhoDidNotMakeACredentialCannotSeeOrChangeIt(t *testing.T) {
+	f := setup(t)
+	ctx := context.Background()
+	c, secret, err := f.s.Create(ctx, f.robin, f.in("Shopping helper", Grant{"shopping", "view"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l, err := f.s.List(ctx, f.jules, f.group); err != nil || len(l) != 0 {
+		t.Fatalf("a Group Admin who is not the maker listed %v %v", l, err)
+	}
+	for name, do := range map[string]func() error{
+		"suspend": func() error { return f.s.Suspend(ctx, f.jules, c.ID) },
+		"resume":  func() error { return f.s.Resume(ctx, f.jules, c.ID) },
+		"revoke":  func() error { return f.s.Revoke(ctx, f.jules, c.ID) },
+		"rotate":  func() error { _, err := f.s.Rotate(ctx, f.jules, c.ID); return err },
+	} {
+		if err := do(); !errors.Is(err, ErrNotFound) {
+			t.Fatalf("%s by a Group Admin who is not the maker: %v", name, err)
+		}
+	}
+	if d, err := f.s.Authorize(ctx, secret, f.group, "shopping", "view"); err != nil || !d.Allowed {
+		t.Fatalf("the credential was changed by someone else: %+v %v", d, err)
+	}
+}

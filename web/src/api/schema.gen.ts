@@ -12354,6 +12354,8 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
             allowPrint: boolean;
+            /** @description In a manager's preview only. How many chosen sections are left out because that manager may not read them. Absent when none. */
+            hidden?: number;
             sections: {
                 kind: components["schemas"]["ProfileKind"];
                 title: string;

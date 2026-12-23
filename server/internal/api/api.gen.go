@@ -5446,9 +5446,12 @@ type CareCardPick struct {
 type CareCardView struct {
 	AllowPrint bool      `json:"allowPrint"`
 	ExpiresAt  time.Time `json:"expiresAt"`
-	Name       string    `json:"name"`
-	Recipient  string    `json:"recipient"`
-	Sections   []struct {
+
+	// Hidden In a manager's preview only. How many chosen sections are left out because that manager may not read them. Absent when none.
+	Hidden    *int   `json:"hidden,omitempty"`
+	Name      string `json:"name"`
+	Recipient string `json:"recipient"`
+	Sections  []struct {
 		Fields []struct {
 			Label string `json:"label"`
 			Value string `json:"value"`
