@@ -25,9 +25,10 @@
 
   // The dialog is opened fresh for one tile, so its starting values are read once.
   const init = untrack(() => ({ tile, groups, settings, group }));
-  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board' && d.key !== 'list' && d.key !== 'notice');
+  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board' && d.key !== 'list' && d.key !== 'notice' && d.key !== 'camera');
   const hasBoard = (init.tile.settings ?? []).some((d) => d.key === 'board');
   const hasNotice = (init.tile.settings ?? []).some((d) => d.key === 'notice');
+  const hasCamera = (init.tile.settings ?? []).some((d) => d.key === 'camera');
   const hasList = (init.tile.settings ?? []).some((d) => d.key === 'list');
   const live = init.groups.filter(usable);
 
@@ -38,6 +39,7 @@
   let boards = $state<Board[]>([]);
   let checklists = $state<{ id: string; title: string }[]>([]);
   let notes = $state<{ value: string; label: string }[]>([]);
+  let cams = $state<{ id: string; name: string }[]>([]);
 
   $effect(() => {
     if (hasBoard && mode === 'active') void api.boards(group.groupId).then((r) => (boards = r.boards)).catch(() => (boards = []));
@@ -55,6 +57,11 @@
         notes = [];
       }
     })();
+  });
+
+  // Cameras this person may view, to pick one for a Camera tile.
+  $effect(() => {
+    if (hasCamera) void api.cameras(group.groupId).then((r) => (cams = r.cameras.filter((c) => c.canView).map((c) => ({ id: c.id, name: c.name })))).catch(() => (cams = []));
   });
 
   $effect(() => {
@@ -80,6 +87,8 @@
     if (hasBoard && mode === 'active' && typeof b === 'string' && b) out.board = b;
     const nt = values.notice;
     if (hasNotice && typeof nt === 'string' && nt) out.notice = nt;
+    const cm = values.camera;
+    if (hasCamera && typeof cm === 'string' && cm) out.camera = cm;
     const l = values.list;
     if (hasList && typeof l === 'string' && l) out.list = l;
     out = Object.keys(out).length ? out : undefined;
@@ -109,6 +118,20 @@
         </label>
       {/if}
     {/each}
+
+    {#if hasCamera}
+      {#if cams.length > 0}
+        <label>Camera
+          <select value={String(values.camera ?? '')} onchange={(e) => set('camera', e.currentTarget.value)}>
+            <option value="">Choose a camera</option>
+            {#each cams as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+          </select>
+        </label>
+        <p class="hint">A picture is read from the camera only when you tap, and is not kept. Only cameras you may view are listed.</p>
+      {:else}
+        <p class="hint">No cameras are shared with you yet. A Group Admin can share one on the Cameras screen.</p>
+      {/if}
+    {/if}
 
     {#if hasNotice && notes.length > 0}
       <label>Show a Board note
