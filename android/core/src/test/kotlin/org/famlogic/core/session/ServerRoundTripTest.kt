@@ -553,6 +553,15 @@ class ServerRoundTripTest {
         assertEquals(3, b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Checklists).first { it.title == "Swim kit" }.items.size)
         b.templates.retire(gid, tpl.id)
         assertTrue(b.templates.list(gid).isEmpty())
+        // Safety: a rehearsal sends nothing, an arrival window is kept and removed.
+        val checked = b.safety.checkIn(gid, org.famlogic.core.api.models.SafetyCheckInRequest(org.famlogic.core.api.models.SafetyCheckInRequest.Kind.safe, "", true))
+        assertEquals("", checked.alertId)
+        assertTrue(b.safety.contacts(gid).isEmpty())
+        val arrival = b.safety.addPlan(gid, org.famlogic.core.api.models.SafetyPlanRequest("School", listOf(1, 2, 3), 900, 960, "UTC", graceMin = 15, escalateMin = 0, practice = true))
+        assertEquals("School", b.safety.plans(gid).single().label)
+        assertEquals("Monday, Tuesday, Wednesday, 15:00 to 16:00, practice", org.famlogic.core.safety.SafetyWords.planLine(arrival).substringBefore(". Today"))
+        b.safety.removePlan(gid, arrival.id)
+        assertTrue(b.safety.plans(gid).isEmpty() && b.safety.alerts(gid).isEmpty())
         // Search finds what was just made, saves a search and forgets it.
         val sr = b.search
         assertTrue(sr.modules().isNotEmpty())
