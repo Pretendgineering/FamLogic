@@ -345,6 +345,20 @@ func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (No
 // Notices lists a board's notices this member may read: pinned first, then by
 // priority, then newest first. An expired notice is left out; it stays stored.
 func (s *Service) Notices(ctx context.Context, a Actor, boardID string) ([]Notice, error) {
+	return s.list(ctx, a, boardID, false)
+}
+
+// MaxArchive is how many archived notices one ask returns.
+const MaxArchive = 100
+
+// Archived lists the notices on a board that have expired, newest first, for the members who may read
+// them. Expiring never deletes a notice, so this is where it can still be read. A notice whose linked
+// event was removed is left out, as it is from the live list.
+func (s *Service) Archived(ctx context.Context, a Actor, boardID string) ([]Notice, error) {
+	return s.list(ctx, a, boardID, true)
+}
+
+func (s *Service) list(ctx context.Context, a Actor, boardID string, archived bool) ([]Notice, error) {
 	if _, _, err := s.board(ctx, a, boardID); err != nil {
 		return nil, err
 	}
@@ -388,12 +402,23 @@ func (s *Service) Notices(ctx context.Context, a Actor, boardID string) ([]Notic
 		if gone := s.applyEvent(ctx, a.GroupID, &n); gone {
 			continue
 		}
+		expired := false
 		if n.Expires != "" {
 			if t, err := time.Parse(time.RFC3339, n.Expires); err == nil && !t.After(now) {
-				continue
+				expired = true
 			}
 		}
+		if expired != archived {
+			continue
+		}
 		out = append(out, n)
+	}
+	if archived {
+		sort.SliceStable(out, func(i, j int) bool { return out[i].Posted.After(out[j].Posted) })
+		if len(out) > MaxArchive {
+			out = out[:MaxArchive]
+		}
+		return out, nil
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Pinned != out[j].Pinned {
