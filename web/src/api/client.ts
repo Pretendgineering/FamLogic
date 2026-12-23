@@ -42,6 +42,7 @@ export type Task = components['schemas']['Task'];
 export type Profile = components['schemas']['Profile'];
 export type WakeSchedule = components['schemas']['WakeSchedule'];
 export type WakeState = components['schemas']['WakeState'];
+export type ProfileVaccine = components['schemas']['ProfileVaccine'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
@@ -375,6 +376,10 @@ export class Api {
   editProfile = (groupId: string, id: string, body: components['schemas']['EditProfileRequest']) => this.call<Profile>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}`, body);
   deleteProfile = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}`);
   linkProfile = (groupId: string, id: string, baseRevision: number, member: string, changeId: string) => this.call<Profile>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/link`, { baseRevision, member, changeId });
+  profileVaccines = (groupId: string, id: string) => this.call<{ vaccines: ProfileVaccine[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/vaccines`);
+  addProfileVaccine = (groupId: string, id: string, body: components['schemas']['CreateProfileVaccineRequest']) => this.call<ProfileVaccine>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/vaccines`, body);
+  editProfileVaccine = (groupId: string, vaccineId: string, body: components['schemas']['EditProfileVaccineRequest']) => this.call<ProfileVaccine>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/profile-vaccines/${encodeURIComponent(vaccineId)}`, body);
+  removeProfileVaccine = (groupId: string, vaccineId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/profile-vaccines/${encodeURIComponent(vaccineId)}`);
   addProfileSection = (groupId: string, id: string, body: components['schemas']['CreateProfileSectionRequest']) => this.call<ProfileSection>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/sections`, body);
   editProfileSection = (groupId: string, sectionId: string, body: components['schemas']['EditProfileSectionRequest']) => this.call<ProfileSection>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/profile-sections/${encodeURIComponent(sectionId)}`, body);
   deleteProfileSection = (groupId: string, sectionId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/profile-sections/${encodeURIComponent(sectionId)}`);
