@@ -42,7 +42,7 @@ type CalendarService interface {
 	RSVPBy(ctx context.Context, a records.Actor, eventID string) (time.Time, bool, error)
 	SetRSVPBy(ctx context.Context, a records.Actor, eventID string, due time.Time) error
 	LeaveBy(ctx context.Context, a records.Actor, eventID string) (calendar.LeaveBy, bool, error)
-	Propose(ctx context.Context, a records.Actor, eventID, occurrence, start, end string) (calendar.Proposal, error)
+	Propose(ctx context.Context, a records.Actor, eventID, occurrence, start, end string, allDates bool) (calendar.Proposal, error)
 	Proposals(ctx context.Context, a records.Actor, eventID string) ([]calendar.Proposal, error)
 	VoteProposal(ctx context.Context, a records.Actor, proposalID, vote string) error
 	WithdrawProposal(ctx context.Context, a records.Actor, proposalID string) error
@@ -847,7 +847,7 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		if in.End != nil {
 			end = *in.End
 		}
-		p, err := cs.Propose(r.Context(), a, r.PathValue("eventId"), occ, in.Start, end)
+		p, err := cs.Propose(r.Context(), a, r.PathValue("eventId"), occ, in.Start, end, in.AllDates != nil && *in.AllDates)
 		if err != nil {
 			fail(w, err)
 			return
@@ -1038,6 +1038,10 @@ func leaveOut(l calendar.LeaveBy) CalendarLeaveBy {
 
 func proposalOut(p calendar.Proposal) CalendarProposal {
 	out := CalendarProposal{Id: p.ID, EventId: p.EventID, Start: p.Start, ProposedBy: p.ProposedBy, CreatedAt: p.CreatedAt, YesCount: p.Yes, NoCount: p.No, MyClash: p.MyClash}
+	if p.AllDates {
+		t := true
+		out.AllDates = &t
+	}
 	if p.Occurrence != "" {
 		o := p.Occurrence
 		out.OccurrenceKey = &o

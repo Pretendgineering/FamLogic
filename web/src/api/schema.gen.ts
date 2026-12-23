@@ -11205,6 +11205,8 @@ export interface components {
             eventId: string;
             /** @description The date of a repeating event it is for; empty for a single event. */
             occurrenceKey?: string;
+            /** @description Every date of the repeating event moves to the proposed time of day. */
+            allDates?: boolean;
             /** @description Wall-clock start in the event's own zone. */
             start: string;
             end?: string;
@@ -11225,6 +11227,8 @@ export interface components {
         };
         CreateCalendarProposalRequest: {
             occurrenceKey?: string;
+            /** @description For a repeating event, change the time of day of every date, not just this one. The start must keep the same day as occurrenceKey. */
+            allDates?: boolean;
             start: string;
             end?: string;
         };
