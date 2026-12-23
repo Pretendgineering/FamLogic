@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -52,6 +53,11 @@ class FakePolls : PollsBackend {
         return poll(pollId, "What for dinner?", mine = choices, visible = true, canClose = true, allowAdd = true).also { polls = listOf(it) }
     }
     override suspend fun addOption(groupId: String, pollId: String, text: String): Poll { log += "add $text"; return polls.first() }
+    override suspend fun calendars(groupId: String) = listOf("c1" to "Family")
+    override suspend fun send(groupId: String, pollId: String, request: org.famlogic.core.api.models.SendPollRequest): Poll {
+        log += "send ${request.destination.value} option=${request.optionId} day=${request.day} slot=${request.slot} cal=${request.calendarId} start=${request.start} end=${request.end}"
+        return polls.first().copy(sentTo = listOf(if (request.destination.value == "calendar") "calendar" else "meal"))
+    }
     override suspend fun close(groupId: String, pollId: String): Poll { log += "close $pollId"; return polls.first().copy(closed = true, canClose = false, canVote = false, resultsVisible = true) }
 }
 
@@ -93,6 +99,43 @@ class PollsTest {
         rule.onNodeWithText("Make poll").performClick()
         rule.waitForIdle()
         assertEquals("create Movie night? [Comedy, Drama] multiple=false", b.log.last())
+    }
+
+    @Test fun `a closed poll sends its winner on to the meal plan or a calendar`() {
+        val b = FakePolls()
+        b.polls = listOf(poll("p1", "What for dinner?", visible = true, canClose = true).copy(closed = true))
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Send the result on").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("This meal's servings").assertDoesNotExist()
+        rule.onNodeWithText("Send").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Day").performTextReplacement("2026-12-25")
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals("send meal option=o1 day=2026-12-25 slot=Dinner cal=null start=null end=null", b.log.last())
+        rule.onNodeWithText("Sent to the meal plan.").assertExists()
+        m.startSend(b.polls.first())
+        m.editSend { it.copy(to = "calendar", start = "2026-12-25 18:00") }
+        rule.waitForIdle()
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals("send calendar option=o1 day=null slot=null cal=c1 start=2026-12-25T18:00:00 end=2026-12-25T18:00:00", b.log.last())
+    }
+
+    @Test fun `a poll on a meal can set that meal's servings`() {
+        val b = FakePolls()
+        b.polls = listOf(poll("p1", "How many?", visible = true, canClose = true).copy(closed = true))
+        val m = PollsModel({ b }, CoroutineScope(Dispatchers.Unconfined)).also { it.open("g1", "ml1", "meal") }
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Send the result on").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("This meal's servings").performClick()
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals("send meal_servings option=o1 day=null slot=null cal=null start=null end=null", b.log.last())
     }
 
     @Test fun `a person who cannot make polls and sees none gets nothing`() {

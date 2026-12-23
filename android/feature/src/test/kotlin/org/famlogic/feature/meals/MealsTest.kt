@@ -15,6 +15,7 @@ import org.famlogic.core.api.models.Meal
 import org.famlogic.core.api.models.MealPreviewLine
 import org.famlogic.core.api.models.PlanMealRequest
 import org.famlogic.core.meals.MealCook
+import org.famlogic.core.meals.MealIdea
 import org.famlogic.core.meals.MealRecipe
 import org.famlogic.core.meals.MealWords
 import org.famlogic.core.meals.MealsBackend
@@ -53,6 +54,7 @@ class FakeMeals : MealsBackend by NoMealsBackend {
     }
     override suspend fun remove(groupId: String, mealId: String) { log += "remove $mealId"; all.removeAll { it.id == mealId } }
     override suspend fun recipes(groupId: String) = listOf(MealRecipe("rc1", "Pasta"))
+    override suspend fun ideas(groupId: String, day: LocalDate) = listOf(MealIdea("Pasta", "rc1", 3), MealIdea("Soup", null, 1))
     override suspend fun cooks(groupId: String) = listOf(MealCook("m-g1", "Mira Cedar"), MealCook("m-g2", "Joss Cedar"))
 }
 
@@ -94,6 +96,22 @@ class MealsTest {
         rule.onNodeWithContentDescription("What is it").performTextReplacement("Soup")
         rule.onNodeWithText("Plan it").performClick()
         assertEquals(listOf("plan 2026-12-21 Lunch title=Soup recipe=null servings=4"), b.log)
+    }
+
+    @Test fun mealsHadBeforeFillInThePlan() {
+        val b = FakeMeals()
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MealsCard(m) } }
+        rule.onNodeWithText("Plan Lunch on Mon 21 Dec").performClick()
+        rule.onNodeWithText("Had before").assertExists()
+        rule.onNodeWithText("Soup").performClick()
+        rule.onNodeWithText("Plan it").performClick()
+        assertEquals(listOf("plan 2026-12-21 Lunch title=Soup recipe=null servings=4"), b.log)
+        b.log.clear()
+        rule.onNodeWithText("Plan Dinner on Mon 21 Dec").performClick()
+        rule.onNodeWithText("Pasta (3)").performClick()
+        rule.onNodeWithText("Plan it").performClick()
+        assertEquals(listOf("plan 2026-12-21 Dinner title=null recipe=rc1 servings=4"), b.log)
     }
 
     @Test fun planningAMealFromARecipe() {
