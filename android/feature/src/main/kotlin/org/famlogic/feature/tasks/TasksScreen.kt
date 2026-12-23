@@ -60,6 +60,7 @@ fun TasksScreen(state: TasksState, model: TasksModel, groupName: String, chores:
         ConvertCard(converting, model)
         return
     }
+    state.snoozing?.let { SnoozePanel(it, model); return }
     val editing = state.editing
     if (editing != null) {
         TaskEditor(state, model, editing)
@@ -187,6 +188,7 @@ private fun TaskCard(t: Task, state: TasksState, model: TasksModel) {
                 }
             }
         }
+        if (!done && t.kind == Task.Kind.single) FamButton("Snooze", { model.startSnooze(t) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Snooze ${t.title}" })
         FamButton("Change", { model.edit(Editing.Existing(t)) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Change ${t.title}" })
     }
 }

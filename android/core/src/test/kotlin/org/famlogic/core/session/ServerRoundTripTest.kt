@@ -680,6 +680,8 @@ class ServerRoundTripTest {
         tripsRoundTrip(b, gid, mine)
         taskRemindersRoundTrip(b, gid)
         emergencyAndSafeJourneyRoundTrip(b, gid)
+        cameraAlertsRoundTrip(b, gid)
+        snoozeRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1059,6 +1061,30 @@ class ServerRoundTripTest {
         assertEquals(listOf(15, 60), edited.reminders!!.sorted())
         assertTrue(t.heldReminders(gid, made.id).isEmpty())
         t.delete(gid, made.id)
+    }
+
+    private suspend fun snoozeRoundTrip(b: ApiBackend, gid: String) {
+        val t = b.tasks.create(gid, org.famlogic.core.tasks.TaskDraft(title = "Water the ferns"))
+        val until = java.time.OffsetDateTime.now().plusHours(2).withNano(0)
+        b.tasks.snooze(gid, t.id, until)
+        val mine = b.tasks.snoozes(gid).filter { it.recordRef == t.id }
+        assertEquals(1, mine.size)
+        b.tasks.cancelSnooze(gid, mine.single().id)
+        assertEquals(0, b.tasks.snoozes(gid).count { it.recordRef == t.id })
+        assertEquals("in1h,evening,tomorrow,weekend", b.tasks.snoozeShortcuts(gid))
+        b.tasks.setSnoozeShortcuts(gid, "in3h,weekend")
+        assertEquals("in3h,weekend", b.tasks.snoozeShortcuts(gid))
+    }
+
+    private suspend fun cameraAlertsRoundTrip(b: ApiBackend, gid: String) {
+        val before = b.cameras.alerts(gid)
+        assertEquals(true, before != null)
+        val saved = b.cameras.setAlerts(gid, org.famlogic.core.api.models.CameraAlertPrefs(enabled = true, labels = listOf("person", "car")))
+        assertEquals(true, saved.enabled)
+        assertEquals(setOf("person", "car"), b.cameras.alerts(gid)!!.labels.toSet())
+        // Frigate is not connected on a fresh server, and the admin can read that.
+        assertEquals(false, b.cameras.frigate(gid)!!.connected)
+        b.cameras.setAlerts(gid, org.famlogic.core.api.models.CameraAlertPrefs(enabled = false, labels = emptyList()))
     }
 
     private suspend fun emergencyAndSafeJourneyRoundTrip(b: ApiBackend, gid: String) {

@@ -418,7 +418,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             org.famlogic.feature.trips.TripsCard(model.trips, model.tripPolls)
         }
         GroupFeature.Cameras -> {
-            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId, active.isGroupAdmin) }
             org.famlogic.feature.cameras.CamerasCard(model.cameras, active.isGroupAdmin)
         }
         GroupFeature.Map -> {
