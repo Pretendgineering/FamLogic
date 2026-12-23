@@ -34,6 +34,7 @@ import org.famlogic.core.carmode.ApiCarBackend
 import org.famlogic.core.carmode.CarFunction
 import org.famlogic.core.carmode.CarHomeModel
 import org.famlogic.core.launcher.ApiLauncherBackend
+import org.famlogic.core.maintenance.ApiMaintenanceBackend
 import org.famlogic.core.launcher.AppInfo
 import org.famlogic.core.launcher.Drawer
 import org.famlogic.core.launcher.DrawerPrefs
@@ -83,7 +84,7 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         scope = viewModelScope,
         onSignedOut = { shell.start() },
     )
-    val car = CarHomeModel(backend = { settings.serverUrl?.let { ApiCarBackend(it) } }, scope = viewModelScope)
+    val car = CarHomeModel(backend = { settings.serverUrl?.let { ApiCarBackend(it) } }, scope = viewModelScope, maintenance = { settings.serverUrl?.let { ApiMaintenanceBackend(it) } })
     val drawerStore = PrefsDrawerStore(app)
 
     init { shell.start() }
