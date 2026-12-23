@@ -188,6 +188,25 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err := auditSvc.ImportEarlier(ctx); err != nil {
 		return fail(1, "audit log: %s", err)
 	}
+	// Commands run from the terminal leave a line; the log takes them now and again every minute while the server runs.
+	if _, err := auditSvc.ConsumePending(ctx, layout.Root); err != nil {
+		fmt.Fprintf(errOut, "audit log: %s\n", err)
+	}
+	go func() {
+		t := time.NewTicker(time.Minute)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-t.C:
+				if _, err := auditSvc.ConsumePending(ctx, layout.Root); err != nil && ctx.Err() == nil {
+					fmt.Fprintf(errOut, "audit log: %s\n", err)
+				}
+				auditSvc.Flush(ctx)
+			}
+		}
+	}()
 	if need, err := ids.SetupNeeded(ctx); err == nil && need {
 		if cfg.Demo {
 			// the demo builds its own family below

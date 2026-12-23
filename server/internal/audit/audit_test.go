@@ -127,3 +127,32 @@ func TestSafetyNeverWaitsOnTheLog(t *testing.T) {
 		t.Fatalf("marked late: %+v", list)
 	}
 }
+
+func TestCommandsRunFromTheTerminalReachTheLogWithTheirOwnTimes(t *testing.T) {
+	s, _ := newSvc(t)
+	ctx := context.Background()
+	dir := t.TempDir()
+	when := time.Date(2026, 12, 20, 9, 30, 0, 0, time.UTC)
+	if err := LeaveForServer(dir, "operator.restored", "a backup was put back", when); err != nil {
+		t.Fatal(err)
+	}
+	if err := LeaveForServer(dir, "operator.kit.exported", "a recovery kit was written", when.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := s.ConsumePending(ctx, dir); err != nil || n != 2 {
+		t.Fatalf("both are taken: %d %v", n, err)
+	}
+	if n, _ := s.ConsumePending(ctx, dir); n != 0 {
+		t.Fatalf("never twice: %d", n)
+	}
+	list, _ := s.List(ctx, Filter{})
+	if len(list) != 2 || list[1].Action != "operator.restored" || !list[1].At.Equal(when) {
+		t.Fatalf("with the time the command ran: %+v", list)
+	}
+	if _, broken, _ := s.Check(ctx); broken != "" {
+		t.Fatal("they chain")
+	}
+	if err := LeaveForServer("", "x", "y", when); err != nil {
+		t.Fatalf("no folder, nothing to write: %v", err)
+	}
+}
