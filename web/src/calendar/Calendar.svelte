@@ -19,6 +19,7 @@
   import FollowCalendar from './FollowCalendar.svelte';
   import CalendarSharing from './CalendarSharing.svelte';
   import EventEditor from './EventEditor.svelte';
+  import { wantedRecord } from '../search/plan';
   import { hintText, hintsOn } from './hints';
   import { addDays, byDay, dayLabel, localFirstDay, localMidnight, monthGrid, monthLabel, moveAnchor, range, timeLabel, todayKey, weekDays, type View } from './dates';
 
@@ -119,6 +120,13 @@
     }
   }
   onMount(load);
+  // A search result opens its event straight away (#/calendar?event=...), once.
+  onMount(() => {
+    const id = wantedRecord(location.hash, 'event');
+    if (!id) return;
+    history.replaceState(null, '', '#/calendar');
+    editing = { occurrence: { eventId: id, calendarId: '', occurrenceKey: '', title: '', notes: '', location: '', zone: '', start: '', end: '', allDay: false, recurring: false, moved: false } as CalendarOccurrence, day: todayKey() };
+  });
   // Moving the window, or a change elsewhere, reloads what is shown.
   let seen = untrack(() => refresh);
   $effect(() => {

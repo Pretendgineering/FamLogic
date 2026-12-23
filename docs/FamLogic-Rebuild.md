@@ -1389,6 +1389,8 @@ Acceptance example: a combined Home calendar shows authorized Cedar and Lake eve
 
 **Added in XC-SEARCH task 4 (Proposed engineering choices):** a Search tile (`search`, 2x1, 2x2, 4x2): a search box that opens Universal Search with the words typed, and with room the person's last three recent searches. It needs no permission and holds no data.
 
+**Added in XC-SEARCH task 5 (Proposed engineering choices):** a task or calendar event result opens that record itself (`#/tasks?task=<id>`, `#/calendar?event=<id>`), inside the result's own group; the screen reads the id once and the address returns to the plain screen. Other modules open their own screen until they have an addressable record view.
+
 **Built in S10 task 10 (Proposed engineering choices):** the `routines` Home tile (My routines) lists the routines that include the viewer, in start order, across the chosen groups, each group read through its own permissions. It opens Tasks. Reference sheets and retired routines are left out.
 
 **Built in S10 task 11 (Proposed engineering choices):** a shopping list is an ordinary checklist (S11), so there is no second list model. The `checklists` tile shows how many lines are open across the chosen groups and, when taller, each open checklist with its first lines. The `shopping` tile shows the open lines of one checklist in the active group: the one chosen in its settings, else the first whose title mentions shopping or groceries, else the first checklist. Both are read-only and open Tasks. A group-level "this is the shopping list" setting is left to the meals work.
