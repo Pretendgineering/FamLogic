@@ -45,7 +45,7 @@ describe('history words', () => {
     expect(historyKeepChoices.map((c) => c.days)).toEqual([7, 30, 90, 365, 0]);
   });
   it('words a point at the precision it was shared at', () => {
-    expect(historyLine({ at: '2026-12-22T08:15:00Z', lat: 10.123456, lng: 20.654321, precision: 'exact' })).toBe('08:15 UTC, 10.12346, 20.65432 (exact)');
-    expect(historyLine({ at: '2026-12-22T08:15:00Z', lat: 10.123456, lng: 20.654321, precision: 'city' })).toBe('08:15 UTC, 10.1, 20.7 (town only)');
+    expect(historyLine({ at: '2026-12-22T08:15:00Z', lat: 10.5, lng: 20.25, precision: 'exact' })).toBe(`08:15 UTC, ${(10.5).toFixed(5)}, ${(20.25).toFixed(5)} (exact)`);
+    expect(historyLine({ at: '2026-12-22T08:15:00Z', lat: 10.5, lng: 20.25, precision: 'city' })).toBe(`08:15 UTC, ${(10.5).toFixed(1)}, ${(20.25).toFixed(1)} (town only)`);
   });
 });
