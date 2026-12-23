@@ -11,6 +11,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Field from '../ui/Field.svelte';
+  import Polls from '../polls/Polls.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import { newChangeId } from '../lib/ids';
   import { groupByDay, moveStop, nudgeStop, tripDays, type Placed } from './itinerary';
@@ -413,6 +414,11 @@
           <p class="quiet">The entry shows only the name and the dates, never the places or bookings.</p>
           <Button disabled={!calChoice} onclick={() => void putOnCalendar()}>Put on the calendar</Button>
         {/if}
+      </div>
+      <div class="day" data-testid="votes">
+        <h3 class="dayname">Votes</h3>
+        <p class="quiet">Ask the {open.audience.kind === 'everyone' ? 'group' : 'travelers'} to choose, for example where to go. Only the people who can see the trip can see or answer a vote.</p>
+        <Polls {api} {group} hostId={open.id} {members} />
       </div>
       <div class="day" data-testid="bookings">
         <h3 class="dayname">Bookings</h3>

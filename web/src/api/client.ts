@@ -453,6 +453,7 @@ export class Api {
   acceptChecklistTemplate = (groupId: string, id: string, body: components['schemas']['AcceptChecklistTemplateRequest']) =>
     this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}/accept`, body);
   createTask = (groupId: string, body: components['schemas']['CreateTaskRequest']) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks`, body);
+  heldTaskReminders = (groupId: string, taskId: string) => this.call<{ due: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/held-reminders`);
   editTask = (groupId: string, taskId: string, body: components['schemas']['EditTaskRequest']) => this.call<Task>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`, body);
   completeTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/complete`, { baseRevision, changeId });
   reopenTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/reopen`, { baseRevision, changeId });
@@ -832,6 +833,8 @@ export class Api {
   addPrivacyZone = (groupId: string, body: PrivacyZoneInput) => this.call<PrivacyZone>('POST', this.zonePath(groupId), body);
   removePrivacyZone = (groupId: string, id: string) => this.call<void>('DELETE', `${this.zonePath(groupId)}/${encodeURIComponent(id)}`);
   previewPrivacyZones = (groupId: string, lat: number, lng: number, precision: string) => this.call<{ text: string }>('GET', `${this.zonePath(groupId)}/preview?lat=${lat}&lng=${lng}&precision=${encodeURIComponent(precision)}`);
+  locationHistory = (groupId: string, person: string, day: string) => this.call<{ points: { at: string; lat: number; lng: number; accuracyM: number; precision: 'exact' | 'approximate' | 'city' }[] }>('GET', `${this.locationPath(groupId)}/history?person=${encodeURIComponent(person)}&day=${encodeURIComponent(day)}`);
+  deleteLocationHistory = (groupId: string, from = '') => this.call<void>('DELETE', `${this.locationPath(groupId)}/history${from ? `?from=${encodeURIComponent(from)}` : ''}`);
   locationPeople = (groupId: string) => this.call<{ people: LocationPerson[] }>('GET', `${this.locationPath(groupId)}/people`);
   locationViewers = (groupId: string) => this.call<{ viewers: LocationViewer[] }>('GET', `${this.locationPath(groupId)}/viewers`);
   whatCanIMake = (groupId: string, servings = 0) => this.call<{ recipes: MealCookable[] }>('GET', `${this.mealPath(groupId)}/what-can-i-make${servings > 0 ? `?servings=${servings}` : ''}`);

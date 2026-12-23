@@ -83,14 +83,17 @@ type Task struct {
 	Items         []Item
 	Recurrence    *Recurrence
 	Prerequisites []string
-	Owner         string
-	Private       bool
-	Audience      policy.Audience
-	CompletedAt   string
-	CompletedBy   string
-	History       []Entry
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
+	// Reminders are minutes before the due time; OnlyKinds and ExceptKinds optionally hold a reminder back from someone whose kind of day does not fit (Proposed).
+	Reminders              []int
+	OnlyKinds, ExceptKinds []string
+	Owner                  string
+	Private                bool
+	Audience               policy.Audience
+	CompletedAt            string
+	CompletedBy            string
+	History                []Entry
+	CreatedAt              time.Time
+	UpdatedAt              time.Time
 }
 
 // Service stores and changes tasks.
@@ -99,6 +102,9 @@ type Service struct {
 	Records *records.Service
 	Allow   records.Authorize
 	Now     func() time.Time
+	// Notify sends reminders; nil turns them off. Kind says a person's kind of day on a date; nil means reminders never wait for it.
+	Notify Notifier
+	Kind   func(ctx context.Context, group, subject, date string) (kind, setBy string, err error)
 }
 
 func (s *Service) now() time.Time {
@@ -137,13 +143,15 @@ func KindOf(hasRecurrence bool, items int) string {
 
 // CreateInput is a new task. Only the title is required.
 type CreateInput struct {
-	Title      string
-	Notes      string
-	Priority   string
-	Start, Due string
-	Assignees  []string
-	Items      []string
-	Recurrence *Recurrence
+	Title                  string
+	Notes                  string
+	Priority               string
+	Start, Due             string
+	Assignees              []string
+	Items                  []string
+	Recurrence             *Recurrence
+	Reminders              []int
+	OnlyKinds, ExceptKinds []string
 	// Audience is nil for a private task when nobody is assigned. Anything shared
 	// is named here, or follows from assigning people.
 	Audience *policy.Audience
@@ -169,6 +177,9 @@ func (in CreateInput) check() error {
 	}
 	if in.Priority != "" && !priorities[in.Priority] {
 		return fmt.Errorf("%w: priority is low, normal, high or urgent", ErrBad)
+	}
+	if err := checkReminders(in.Reminders); err != nil {
+		return err
 	}
 	if !validTime(in.Start) || !validTime(in.Due) {
 		return fmt.Errorf("%w: dates must look like 2026-12-25T09:00:00Z", ErrBad)
@@ -256,6 +267,7 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Task, er
 	payload := map[string]any{
 		"title": strings.TrimSpace(in.Title), "notes": in.Notes, "priority": pri, "status": StatusOpen,
 		"start": in.Start, "due": in.Due, "assignees": toAny(assignees), "prerequisites": []any{},
+		"reminders": intsAny(in.Reminders), "onlyKinds": toAny(in.OnlyKinds), "exceptKinds": toAny(in.ExceptKinds),
 		"history": []any{entry(s.now(), me, "created")},
 	}
 	var items []any

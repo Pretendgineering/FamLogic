@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/polls"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
@@ -53,6 +54,27 @@ type Service struct {
 	// Lists makes packing checklists in Tasks, and Events puts a trip on a calendar. Nil leaves each off.
 	Lists  Lists
 	Events Events
+	// Polls re-aligns the polls on a trip (a vote on where to go) when its travelers change, so a person
+	// taken off the trip loses its polls. Nil leaves polls off.
+	Polls PollRealigner
+}
+
+// PollRealigner makes the polls hanging off a record follow that record's audience.
+type PollRealigner interface {
+	Realign(ctx context.Context, group, hostID string, info polls.HostInfo) (int, error)
+}
+
+// realignPolls makes a trip's polls follow its audience as it now stands.
+func (s *Service) realignPolls(ctx context.Context, group, tripID string) error {
+	if s.Polls == nil {
+		return nil
+	}
+	r, err := s.Records.GetUnfiltered(ctx, group, tripID)
+	if err != nil {
+		return nil // the trip is gone; nothing to follow
+	}
+	_, err = s.Polls.Realign(ctx, group, tripID, polls.HostInfo{Owner: r.OwnerID, Class: r.Class, Audience: r.Audience})
+	return err
 }
 
 func validText(s string, max int) bool {
@@ -321,6 +343,9 @@ func (s *Service) Edit(ctx context.Context, a Actor, id string, base int, in Tri
 			return Trip{}, err
 		}
 	}
+	if err := s.realignPolls(ctx, a.GroupID, id); err != nil {
+		return Trip{}, err
+	}
 	s.resync(ctx, a, id)
 	return s.Get(ctx, a, id)
 }
@@ -403,6 +428,9 @@ func (s *Service) SetAudience(ctx context.Context, a Actor, id string, aud polic
 		return Trip{}, err
 	}
 	if err := s.alignStops(ctx, a, id); err != nil {
+		return Trip{}, err
+	}
+	if err := s.realignPolls(ctx, a.GroupID, id); err != nil {
 		return Trip{}, err
 	}
 	s.resync(ctx, a, id)

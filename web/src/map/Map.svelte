@@ -11,6 +11,7 @@
   import Journeys from './Journeys.svelte';
   import MapPicture from './MapPicture.svelte';
   import type { Pt } from './tiles';
+  import History from './History.svelte';
   import PrivacyZones from './PrivacyZones.svelte';
   import { batteryLine, parseCoord, placeLine, precisionWords, stateLine, whereLine } from './words';
 
@@ -268,6 +269,8 @@
 </Card>
 
 <PrivacyZones {api} {group} />
+
+<History {api} {group} {members} />
 
 <Journeys {api} {group} {members} {places} {refresh} />
 

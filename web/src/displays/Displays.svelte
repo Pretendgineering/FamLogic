@@ -467,6 +467,9 @@
           <p class="quiet">No shared albums yet. Make one under Picture frame albums.</p>
         {/if}
       {/if}
+      {#if screen.modules.includes('cameras')}
+        <p class="quiet">A screen shows only the cameras an admin has allowed for this screen, under Cameras, Who can view.</p>
+      {/if}
       <label class="check"><input type="checkbox" bind:checked={screen.addGroceries} /> They can add groceries to the household list</label>
       <label class="check"><input type="checkbox" bind:checked={screen.timers} /> They can start and stop timers</label>
       <label class="check"><input type="checkbox" bind:checked={screen.identify} /> People can enter their own PIN to see their own tasks for a short time</label>

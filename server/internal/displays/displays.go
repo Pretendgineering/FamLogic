@@ -466,7 +466,7 @@ func (s *Service) RetireProfile(ctx context.Context, a records.Actor, id string)
 }
 
 func cleanViewer(v Viewer) (Viewer, error) {
-	known := map[string]bool{"calendar": true, "meals": true, "weather": true, "timers": true, "tasks": true, "chores": true, "routines": true, "board": true, "feed": true, "shopping": true, "recipes": true, "maintenance": true, "profiles": true, "wakeclock": true, "photos": true, "contacts": true}
+	known := map[string]bool{"calendar": true, "meals": true, "weather": true, "timers": true, "tasks": true, "chores": true, "routines": true, "board": true, "feed": true, "shopping": true, "recipes": true, "maintenance": true, "profiles": true, "wakeclock": true, "photos": true, "contacts": true, "cameras": true}
 	seen := map[string]bool{}
 	out := []string{}
 	for _, m := range v.Modules {

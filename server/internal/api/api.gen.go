@@ -6086,16 +6086,25 @@ type CreateProfileVaccineRequest struct {
 
 // CreateTaskRequest defines model for CreateTaskRequest.
 type CreateTaskRequest struct {
-	Assignees *[]string                  `json:"assignees,omitempty"`
-	Audience  *TaskAudience              `json:"audience,omitempty"`
-	ChangeId  string                     `json:"changeId"`
-	Due       *string                    `json:"due,omitempty"`
-	Items     *[]string                  `json:"items,omitempty"`
-	Notes     *string                    `json:"notes,omitempty"`
+	Assignees *[]string     `json:"assignees,omitempty"`
+	Audience  *TaskAudience `json:"audience,omitempty"`
+	ChangeId  string        `json:"changeId"`
+	Due       *string       `json:"due,omitempty"`
+
+	// ExceptKinds Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+	Items       *[]string `json:"items,omitempty"`
+	Notes       *string   `json:"notes,omitempty"`
+
+	// OnlyKinds Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+	OnlyKinds *[]string                  `json:"onlyKinds,omitempty"`
 	Priority  *CreateTaskRequestPriority `json:"priority,omitempty"`
-	Repeat    *TaskRepeat                `json:"repeat,omitempty"`
-	Start     *string                    `json:"start,omitempty"`
-	Title     string                     `json:"title"`
+
+	// Reminders Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+	Reminders *[]int      `json:"reminders,omitempty"`
+	Repeat    *TaskRepeat `json:"repeat,omitempty"`
+	Start     *string     `json:"start,omitempty"`
+	Title     string      `json:"title"`
 }
 
 // CreateTaskRequestPriority defines model for CreateTaskRequest.Priority.
@@ -6698,14 +6707,23 @@ type EditTaskRequest struct {
 	ChangeId     string `json:"changeId"`
 
 	// ClearRepeat Take the repeat off. Cannot be sent together with repeat.
-	ClearRepeat *bool                    `json:"clearRepeat,omitempty"`
-	Due         *string                  `json:"due,omitempty"`
-	Items       *[]TaskItemInput         `json:"items,omitempty"`
-	Notes       *string                  `json:"notes,omitempty"`
-	Priority    *EditTaskRequestPriority `json:"priority,omitempty"`
-	Repeat      *TaskRepeat              `json:"repeat,omitempty"`
-	Start       *string                  `json:"start,omitempty"`
-	Title       *string                  `json:"title,omitempty"`
+	ClearRepeat *bool   `json:"clearRepeat,omitempty"`
+	Due         *string `json:"due,omitempty"`
+
+	// ExceptKinds Replaces the list. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string        `json:"exceptKinds,omitempty"`
+	Items       *[]TaskItemInput `json:"items,omitempty"`
+	Notes       *string          `json:"notes,omitempty"`
+
+	// OnlyKinds Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+	OnlyKinds *[]string                `json:"onlyKinds,omitempty"`
+	Priority  *EditTaskRequestPriority `json:"priority,omitempty"`
+
+	// Reminders Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+	Reminders *[]int      `json:"reminders,omitempty"`
+	Repeat    *TaskRepeat `json:"repeat,omitempty"`
+	Start     *string     `json:"start,omitempty"`
+	Title     *string     `json:"title,omitempty"`
 }
 
 // EditTaskRequestPriority defines model for EditTaskRequest.Priority.
@@ -10023,6 +10041,17 @@ type SchoolSpan struct {
 	To   string `json:"to"`
 }
 
+// ScreenCamera defines model for ScreenCamera.
+type ScreenCamera struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ScreenCameraList defines model for ScreenCameraList.
+type ScreenCameraList struct {
+	Cameras []ScreenCamera `json:"cameras"`
+}
+
 // ScreenIdentifyRequest defines model for ScreenIdentifyRequest.
 type ScreenIdentifyRequest struct {
 	MembershipId string `json:"membershipId"`
@@ -10416,23 +10445,32 @@ type Task struct {
 	CompletedAt string       `json:"completedAt"`
 	CompletedBy string       `json:"completedBy"`
 	Due         string       `json:"due"`
-	History     []TaskEntry  `json:"history"`
-	Id          string       `json:"id"`
-	Items       []TaskItem   `json:"items"`
+
+	// ExceptKinds Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
+	ExceptKinds *[]string   `json:"exceptKinds,omitempty"`
+	History     []TaskEntry `json:"history"`
+	Id          string      `json:"id"`
+	Items       []TaskItem  `json:"items"`
 
 	// Kind Worked out from the repeat and the items, never set directly.
-	Kind          TaskKind     `json:"kind"`
-	Notes         string       `json:"notes"`
+	Kind  TaskKind `json:"kind"`
+	Notes string   `json:"notes"`
+
+	// OnlyKinds Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+	OnlyKinds     *[]string    `json:"onlyKinds,omitempty"`
 	Owner         string       `json:"owner"`
 	Prerequisites []string     `json:"prerequisites"`
 	Priority      TaskPriority `json:"priority"`
 	Private       bool         `json:"private"`
-	Repeat        *TaskRepeat  `json:"repeat,omitempty"`
-	Revision      int          `json:"revision"`
-	Start         string       `json:"start"`
-	Status        TaskStatus   `json:"status"`
-	Title         string       `json:"title"`
-	Waiting       TaskWaiting  `json:"waiting"`
+
+	// Reminders Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+	Reminders *[]int      `json:"reminders,omitempty"`
+	Repeat    *TaskRepeat `json:"repeat,omitempty"`
+	Revision  int         `json:"revision"`
+	Start     string      `json:"start"`
+	Status    TaskStatus  `json:"status"`
+	Title     string      `json:"title"`
+	Waiting   TaskWaiting `json:"waiting"`
 }
 
 // TaskKind Worked out from the repeat and the items, never set directly.

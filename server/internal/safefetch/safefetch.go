@@ -244,6 +244,20 @@ func (f *Fetcher) Check(raw string) (*url.URL, error) { return f.normalizeFor(ra
 // to read and close, with the same address rules as Get on every step, redirects
 // included. A reply that is not 200 is an error. The caller limits what it reads.
 func (f *Fetcher) Open(ctx context.Context, raw string, header http.Header) (*http.Response, error) {
+	res, err := f.Do(ctx, raw, header)
+	if err != nil {
+		return nil, err
+	}
+	if res.StatusCode != http.StatusOK {
+		res.Body.Close()
+		return nil, fmt.Errorf("the address answered with error %d", res.StatusCode)
+	}
+	return res, nil
+}
+
+// Do is Open for a caller that wants to see any reply, such as a sign-in challenge, not only a
+// 200. The address rules are the same on every step. The caller reads and closes the body.
+func (f *Fetcher) Do(ctx context.Context, raw string, header http.Header) (*http.Response, error) {
 	u, err := f.normalizeFor(raw)
 	if err != nil {
 		return nil, err
@@ -265,10 +279,6 @@ func (f *Fetcher) Open(ctx context.Context, raw string, header http.Header) (*ht
 			return nil, ErrRefused
 		}
 		return nil, fmt.Errorf("could not reach that address")
-	}
-	if res.StatusCode != http.StatusOK {
-		res.Body.Close()
-		return nil, fmt.Errorf("the address answered with error %d", res.StatusCode)
 	}
 	return res, nil
 }
