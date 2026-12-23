@@ -45,7 +45,7 @@ func (s *Service) Register(e *jobs.Engine) {
 // EnsureSource creates or refreshes the hourly sweep.
 func (s *Service) EnsureSource(ctx context.Context, e *jobs.Engine) error {
 	return e.Put(ctx, jobs.Source{Key: SweepSourceKey, Kind: SweepKind, Start: "2026-01-05T00:30:00", Zone: "UTC",
-		Rule: "FREQ=HOURLY;BYMINUTE=30", CatchUp: jobs.RunOnce, Grace: 2 * time.Hour})
+		Rule: "FREQ=DAILY;BYHOUR=0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23;BYMINUTE=30", CatchUp: jobs.RunOnce, Grace: 2 * time.Hour})
 }
 
 type person struct{ id, account string }
