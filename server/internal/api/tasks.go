@@ -95,7 +95,10 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
 		var res *policy.ResolutionError
+		var cf *records.ConflictError
 		switch {
+		case errors.As(err, &cf):
+			writeError(w, http.StatusConflict, cf.Error())
 		case errors.Is(err, tasks.ErrBlocked):
 			writeError(w, http.StatusConflict, "this task is waiting on others")
 		case errors.Is(err, tasks.ErrNotFound):
