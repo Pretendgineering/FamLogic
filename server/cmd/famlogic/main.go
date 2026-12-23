@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"io"
 	"net"
 	"net/http"
@@ -47,6 +48,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/immich"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
 	"github.com/pretendgineering/famlogic/server/internal/journeys"
+	"github.com/pretendgineering/famlogic/server/internal/kudos"
 	"github.com/pretendgineering/famlogic/server/internal/launcher"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/maintenance"
@@ -176,11 +178,16 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return 0
 	}
 
+	auditSvc := &audit.Service{DB: db}
 	ids, err := identity.NewService(db, identity.Params{}, time.Now)
 	if err != nil {
 		return fail(1, "%s", err)
 	}
 	ids.Sealer = keyring
+	ids.Audit = auditSvc
+	if err := auditSvc.ImportEarlier(ctx); err != nil {
+		return fail(1, "audit log: %s", err)
+	}
 	if need, err := ids.SetupNeeded(ctx); err == nil && need {
 		if cfg.Demo {
 			// the demo builds its own family below
@@ -341,6 +348,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc, Kind: dayProfileSvc.KindOn, Zone: placeSvc.HomeZone}
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
+	kudosSvc := &kudos.Service{DB: db, Allow: recordsSvc.Allow, Stars: kudosStars{rewardSvc}, Feed: kudosFeed{feedSvc}}
 	calendarSvc.Notify = outbox
 	taskSvc.Notify = outbox
 	snoozeSvc := &snooze.Service{DB: db, Notify: outbox, Resolve: func(ctx context.Context, a records.Actor, ref string) (string, error) {
@@ -461,12 +469,13 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	vaultRunner := &vault.Runner{Engine: vaultEngine, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }, Logf: func(f string, a ...any) { fmt.Fprintf(errOut, f+"\n", a...) }}
 	go vaultRunner.Run(ctx)
 	go hookSvc.Run(ctx)
-	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, blobSvc, errOut)
+	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db, Audit: auditSvc}, blobSvc, errOut)
 	srv := &http.Server{
 		Handler: api.Handler(api.Deps{
 			Version:      version.Version,
 			Checks:       checks(db, layout),
 			Identity:     ids,
+			Audit:        auditSvc,
 			Groups:       groupSvc,
 			Policy:       policySvc,
 			Live:         live.Source{DB: db},
@@ -522,6 +531,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Tools:              toolSvc,
 			Calendar:           calendarSvc,
 			Feed:               feedSvc,
+			Kudos:              kudosSvc,
 			Board:              boardSvc,
 			Search:             searchSvc,
 			SearchHistory:      searchHistory,
@@ -731,6 +741,32 @@ func (b birthdayDates) SignificantDates(ctx context.Context, groupID, viewer str
 		out = append(out, calendar.SignificantDate{Key: d.Key, Title: d.Title, Kind: d.Kind, Month: d.Month, Day: d.Day, Year: d.Year, SubjectRef: d.SubjectRef})
 	}
 	return out, nil
+}
+
+// kudosStars lets a kudos credit and correct stars through the rewards service's own manual
+// adjustment, so the right to adjust, the audit entry and the never-edit-history rule stay with rewards.
+type kudosStars struct{ r *rewards.Service }
+
+func (k kudosStars) Award(ctx context.Context, a records.Actor, member string, amount int, reason, changeID string) (string, error) {
+	e, err := k.r.Adjust(ctx, a, member, amount, reason, changeID)
+	return e.ID, err
+}
+
+func (k kudosStars) Reverse(ctx context.Context, a records.Actor, entryID, reason string) (string, error) {
+	e, err := k.r.Reverse(ctx, a, entryID, reason)
+	return e.ID, err
+}
+
+// kudosFeed puts a public kudos in the Family Feed as its giver.
+type kudosFeed struct{ f *feed.Service }
+
+func (k kudosFeed) CanPost(ctx context.Context, a records.Actor) (bool, error) {
+	return k.f.CanPost(ctx, a)
+}
+
+func (k kudosFeed) Post(ctx context.Context, a records.Actor, text, changeID string) (string, error) {
+	p, err := k.f.CreatePost(ctx, a, feed.PostInput{Text: text, ChangeID: changeID})
+	return p.ID, err
 }
 
 // meetingStars lets a meeting give stars through the rewards service's own manual

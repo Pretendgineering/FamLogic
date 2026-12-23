@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"time"
 )
 
@@ -26,6 +27,8 @@ var ErrBadInput = errors.New("retention: unknown category or days out of range")
 type Service struct {
 	DB  *sql.DB
 	Now func() time.Time
+	// Audit, when set, has its oldest entries removed past the audit period too.
+	Audit *audit.Service
 }
 
 func (s *Service) now() time.Time {
@@ -132,5 +135,13 @@ func (s *Service) Purge(ctx context.Context) (Result, error) {
 		}
 		res.Audit += n
 	}
-	return res, tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return res, err
+	}
+	if s.Audit != nil {
+		n, err := s.Audit.Purge(ctx, now, set[Audit])
+		res.Audit += n
+		return res, err
+	}
+	return res, nil
 }
