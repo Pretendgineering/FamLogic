@@ -13,6 +13,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/cameras"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
@@ -370,10 +371,16 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 	return out
 }
 
+// screenCameras is what a screen needs from the cameras service.
+type screenCameras interface {
+	ScreenCameras(ctx context.Context, groupID, displayID string) ([]cameras.ScreenCamera, error)
+	ScreenSnapshot(ctx context.Context, groupID, displayID, cameraID string) (cameras.Snapshot, error)
+}
+
 // ScreenReaders are the services a screen may read from. Each is held as `any`,
 // and a route exists only for a service that has its Screen methods.
 type ScreenReaders struct {
-	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums, Timelines, Feed, Identity any
+	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums, Timelines, Feed, Identity, Cameras any
 }
 
 // displayScreenRoutes serves the screens themselves. They sign in with no
@@ -701,6 +708,37 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 				return
 			}
 			serveScreenPicture(w, b, rc)
+		}))
+	}
+	if cm, ok := rd.Cameras.(screenCameras); ok {
+		// A screen shows a camera only when an admin granted that one screen that one camera, and only
+		// if its own settings list cameras too. Both the list and the picture come from the grant, so
+		// taking it back stops the next picture. The picture is never kept.
+		mux.HandleFunc("GET /v1/display/cameras", guard("cameras", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := cm.ScreenCameras(r.Context(), sc.GroupID, sc.Display.ID)
+			if err != nil {
+				cameraFail(w, err)
+				return
+			}
+			out := ScreenCameraList{Cameras: make([]ScreenCamera, 0, len(list))}
+			for _, c := range list {
+				out.Cameras = append(out.Cameras, ScreenCamera{Id: c.ID, Name: c.Name})
+			}
+			writeJSON(w, http.StatusOK, out)
+		}))
+		mux.HandleFunc("GET /v1/display/cameras/{cameraId}/snapshot", guard("cameras", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			snap, err := cm.ScreenSnapshot(r.Context(), sc.GroupID, sc.Display.ID, r.PathValue("cameraId"))
+			if err != nil {
+				cameraFail(w, err)
+				return
+			}
+			h := w.Header()
+			h.Set("Content-Type", snap.ContentType)
+			h.Set("X-Content-Type-Options", "nosniff")
+			h.Set("Content-Security-Policy", "default-src 'none'; sandbox")
+			h.Set("Cache-Control", "private, no-store")
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write(snap.Data)
 		}))
 	}
 	if pp, ok := rd.People.(interface {

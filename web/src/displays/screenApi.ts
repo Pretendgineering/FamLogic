@@ -33,6 +33,14 @@ export class ScreenApi extends Api {
     if (!res.ok) throw new ApiError('Could not open the picture.', res.status);
     return res.blob();
   }
+  // The cameras an admin granted to this one screen, and a picture from one. A picture is never kept.
+  displayCameras = () => this.call<{ cameras: { id: string; name: string }[] }>('GET', '/v1/display/cameras');
+  async cameraSnapshot(cameraId: string): Promise<Blob> {
+    const t = this.token();
+    const res = await this.fetcher(`/v1/display/cameras/${encodeURIComponent(cameraId)}/snapshot`, { headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: 'no-store' });
+    if (!res.ok) throw new ApiError('Could not read the camera.', res.status);
+    return res.blob();
+  }
   // The Timeline the screen's own profile names for its day bar; not found when there is none.
   displayTimeline = () => this.call<Timeline>('GET', '/v1/display/timeline');
   // Urgent or required-reading notices on shared boards. Seeing one here never acknowledges it.
