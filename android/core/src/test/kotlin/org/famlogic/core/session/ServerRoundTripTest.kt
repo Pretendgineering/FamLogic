@@ -685,6 +685,7 @@ class ServerRoundTripTest {
         chatRoundTrip(b, gid)
         homeRulesRoundTrip(b, gid)
         choreDaysRoundTrip(b, gid)
+        kudosRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1078,6 +1079,17 @@ class ServerRoundTripTest {
         assertEquals(before.stars, after.stars)
         assertEquals(before.rule, after.rule)
         assertTrue(b.chores.dayKinds(gid).size >= 0)
+    }
+
+    private suspend fun kudosRoundTrip(b: ApiBackend, gid: String) {
+        // Nobody has been thanked yet, and nothing waits; a private thank-you with no stars shows up for its giver.
+        assertTrue(b.kudos.mine(gid).isEmpty())
+        assertTrue(b.kudos.waiting(gid).isEmpty())
+        val noor = b.people.members(gid).first { it.displayName == "Noor" }
+        b.kudos.give(gid, noor.membershipId, "Helped with the bins", 0, true, org.famlogic.core.tasks.newChangeId())
+        val given = b.kudos.mine(gid).single()
+        assertEquals("Helped with the bins", given.note)
+        assertEquals(true, given.`private`)
     }
 
     private suspend fun homeRulesRoundTrip(b: ApiBackend, gid: String) {

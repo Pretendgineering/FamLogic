@@ -220,7 +220,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     }
     if (active != null && feedOpen) {
         LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.feed.open(active.groupId) }
-        org.famlogic.feature.feed.FeedScreen(model.feed, onBack = { feedOpen = false }, polls = model.feedPolls, onOpen = { kind ->
+        LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.kudos.open(active.groupId) }
+        org.famlogic.feature.feed.FeedScreen(model.feed, onBack = { feedOpen = false }, polls = model.feedPolls, kudos = model.kudos, me = active.membershipId, onOpen = { kind ->
             feedOpen = false
             when (kind) {
                 org.famlogic.core.api.models.FeedActivity.Kind.event -> model.go(Section.Calendar)

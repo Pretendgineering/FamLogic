@@ -71,6 +71,7 @@ interface ShellBackend {
     val pictures: org.famlogic.core.photos.PicturesBackend get() = org.famlogic.core.photos.NoPicturesBackend
     val meals: org.famlogic.core.meals.MealsBackend get() = org.famlogic.core.meals.NoMealsBackend
     val feed: org.famlogic.core.feed.FeedBackend get() = org.famlogic.core.feed.NoFeedBackend
+    val kudos: org.famlogic.core.kudos.KudosBackend get() = org.famlogic.core.kudos.NoKudosBackend
     val recipes: org.famlogic.core.recipes.RecipesBackend get() = org.famlogic.core.recipes.NoRecipesBackend
     val maintenance: org.famlogic.core.maintenance.MaintenanceBackend get() = org.famlogic.core.maintenance.NoMaintenanceBackend
     val screenTime: org.famlogic.core.screentime.ScreenTimeBackend get() = org.famlogic.core.screentime.NoScreenTimeBackend
@@ -174,6 +175,7 @@ class ApiBackend(
     override val pictures = org.famlogic.core.photos.ApiPicturesBackend(baseUrl, client)
     override val meals = org.famlogic.core.meals.ApiMealsBackend(baseUrl, client)
     override val feed = org.famlogic.core.feed.ApiFeedBackend(baseUrl, client)
+    override val kudos = org.famlogic.core.kudos.ApiKudosBackend(baseUrl, client)
     override val recipes = org.famlogic.core.recipes.ApiRecipesBackend(baseUrl, client)
     override val maintenance = org.famlogic.core.maintenance.ApiMaintenanceBackend(baseUrl, client)
     override val screenTime = org.famlogic.core.screentime.ApiScreenTimeBackend(baseUrl, client)
