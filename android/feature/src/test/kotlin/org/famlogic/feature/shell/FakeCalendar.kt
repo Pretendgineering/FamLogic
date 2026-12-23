@@ -82,6 +82,20 @@ class FakeCalendar(
     override suspend fun members(groupId: String) = cedarMembers.also { check() }
     override suspend fun invites(groupId: String, eventId: String) = inviteList.also { check() }
     var rsvpDue: java.time.OffsetDateTime? = null
+    var offerList = emptyList<org.famlogic.core.api.models.ChecklistTemplate>()
+    val offerLog = mutableListOf<String>()
+    override suspend fun offers(groupId: String, matches: List<org.famlogic.core.api.models.ChecklistTemplateLink>): List<org.famlogic.core.api.models.ChecklistTemplate> { offerLog += "ask " + matches.joinToString { "${it.kind.value}:${it.value}" }; return offerList }
+    override suspend fun acceptOffer(groupId: String, templateId: String, title: String) { offerLog += "accept $templateId $title" }
+    var proposalList = emptyList<org.famlogic.core.api.models.CalendarProposal>()
+    val proposalLog = mutableListOf<String>()
+    override suspend fun proposals(groupId: String, eventId: String) = proposalList
+    override suspend fun propose(groupId: String, eventId: String, request: org.famlogic.core.api.models.CreateCalendarProposalRequest): org.famlogic.core.api.models.CalendarProposal {
+        proposalLog += "propose ${request.start} ${request.end} ${request.occurrenceKey}"
+        return org.famlogic.core.api.models.CalendarProposal("pr9", eventId, request.start, "m-g1", java.time.OffsetDateTime.parse("2026-12-23T08:00:00Z"), 0, 0, false, request.occurrenceKey, request.end).also { proposalList = proposalList + it }
+    }
+    override suspend fun voteProposal(groupId: String, proposalId: String, vote: org.famlogic.core.api.models.VoteCalendarProposalRequest.Vote) { proposalLog += "vote $proposalId ${vote.value}" }
+    override suspend fun withdrawProposal(groupId: String, proposalId: String) { proposalLog += "withdraw $proposalId"; proposalList = proposalList.filter { it.id != proposalId } }
+    override suspend fun applyProposal(groupId: String, proposalId: String, request: org.famlogic.core.api.models.ApplyCalendarProposalRequest): org.famlogic.core.api.models.CalendarEvent { proposalLog += "apply $proposalId ${request.baseRevision}"; return event }
     var hintList = emptyList<org.famlogic.core.api.models.CalendarHint>()
     var routineList = emptyList<org.famlogic.core.api.models.RoutineScheduleEntry>()
     val advice = mutableListOf<String>()
