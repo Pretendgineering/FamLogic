@@ -570,6 +570,11 @@ class ServerRoundTripTest {
         assertEquals("Monday, Tuesday, Wednesday, 15:00 to 16:00, practice", org.famlogic.core.safety.SafetyWords.planLine(arrival).substringBefore(". Today"))
         b.safety.removePlan(gid, arrival.id)
         assertTrue(b.safety.plans(gid).isEmpty() && b.safety.alerts(gid).isEmpty())
+        // A practice SOS is listed and ended, and sends nothing; nudges and lifts start empty.
+        val sos = b.safety.startSos(gid, "Practice", true)
+        assertTrue(sos.practice && b.safety.sos(gid).any { it.id == sos.id })
+        b.safety.resolveSos(gid, sos.id)
+        assertTrue(b.safety.nudges(gid).isEmpty() && b.safety.rides(gid).isEmpty())
         // Search finds what was just made, saves a search and forgets it.
         val sr = b.search
         assertTrue(sr.modules().isNotEmpty())
