@@ -26,7 +26,7 @@ enum class Surface(val id: String) {
 /** [settings] are this tile's own settings (as the catalog declares them); kept as they are so a client never drops what another set. */
 data class TileItem(val id: String, val tile: String, val w: Int, val h: Int, val col: Int, val row: Int, val settings: Map<String, Any> = emptyMap())
 
-data class HomeGrid(val columns: Int, val pageRows: Int, val items: List<TileItem>, val pageNames: List<String> = emptyList()) {
+data class HomeGrid(val columns: Int, val pageRows: Int, val items: List<TileItem>, val pageNames: List<String> = emptyList(), val pageRules: PageRules? = null) {
     /** A page's own name, or "Page N" when it has none. */
     fun pageLabel(page: Int): String = pageNames.getOrNull(page)?.trim().orEmpty().ifEmpty { "Page ${page + 1}" }
 

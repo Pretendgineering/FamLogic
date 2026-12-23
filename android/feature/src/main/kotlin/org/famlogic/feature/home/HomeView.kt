@@ -94,6 +94,9 @@ import java.time.format.FormatStyle
 import kotlinx.coroutines.delay
 import org.famlogic.core.api.models.GroupMembership
 import org.famlogic.core.home.HomeGrid
+import org.famlogic.core.home.PageRule
+import org.famlogic.core.home.PageRules
+import org.famlogic.core.home.PageRulesLogic
 import org.famlogic.core.board.BoardState
 import org.famlogic.core.feed.FeedState
 import org.famlogic.core.home.TileCatalog
@@ -117,8 +120,9 @@ private const val HOLD_HINT = "Press and hold a tile, then drag it. With a keybo
  * screen reader actions, add, remove, compact and undo, and the starter picker. The rules live in [HomeEditor].
  */
 @Composable
-fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}, pictures: org.famlogic.core.photos.PicturesModel? = null) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalPictures provides pictures, LocalTileData provides tiles, LocalOpenSearch provides onSearch, LocalNotePicks provides tiles.notePicks) {
+fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}, pictures: org.famlogic.core.photos.PicturesModel? = null, cameraTile: org.famlogic.core.cameras.CameraTileModel? = null) {
+    val cameraPicks = cameraTile?.state?.collectAsState()?.value?.viewable.orEmpty()
+    androidx.compose.runtime.CompositionLocalProvider(LocalCameraTile provides cameraTile, LocalCameraPicks provides cameraPicks, LocalPictures provides pictures, LocalTileData provides tiles, LocalOpenSearch provides onSearch, LocalNotePicks provides tiles.notePicks) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         when (state) {
             HomeState.Loading -> FamSkeleton(lines = 4)
@@ -151,6 +155,29 @@ private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMe
     val pages = state.shown.pages
     val pageTops = remember(pages) { List(pages) { BringIntoViewRequester() } }
     val toPage = rememberCoroutineScope()
+    // Pages by time of day: applied when Home opens and when the person comes back to it, never while arranging, and they never move a tile.
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { editor.applyRules() }
+    androidx.compose.runtime.DisposableEffect(owner, editor) {
+        var first = true
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_START) { if (first) first = false else editor.applyRules() } }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    androidx.compose.runtime.LaunchedEffect(state.goTo, pageTops) {
+        val p = state.goTo ?: return@LaunchedEffect
+        pageTops.getOrNull(p)?.bringIntoView()
+        editor.wentTo()
+    }
+    state.suggestion?.let { p ->
+        if (!state.arranging) Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2)), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+            FamText("Open ${state.shown.pageLabel(p)}?")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("Go to ${state.shown.pageLabel(p)}", editor::acceptSuggestion, kind = ButtonKind.Secondary)
+                FamButton("Not now", editor::dismissSuggestion, kind = ButtonKind.Secondary)
+            }
+        }
+    }
     if (!state.choosing && pages > 1) {
         // Jump to a page by its name; the page tops are plain targets in the grid, so this works the same by touch and by screen reader.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2)), modifier = Modifier.semantics { contentDescription = "Home pages" }) {
@@ -161,6 +188,7 @@ private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMe
         FamText(HOLD_HINT, style = FamTextStyle.Hint, color = Fam.colors.muted)
         TileGallery(state, editor)
         PageNames(state, editor)
+        PageRulesCard(state, editor)
         TileSettings(state, editor)
     }
     if (state.shown.items.isEmpty() && !state.choosing) {
@@ -188,7 +216,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" }
+private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" || it.id == "camera.mine" }
 
 /** The tiles that may be added here. Apps and Folder only where the Launcher is providing them. */
 @Composable
@@ -216,6 +244,14 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
                 for ((v, l) in picks) FamChoice(l, picked == v, { editor.setSetting(item.id, "notice", v) })
                 FamText("A Board note shows live and follows its permissions. Edit it on the Bulletin Board.", style = FamTextStyle.Hint, color = Fam.colors.muted)
             }
+            if (item.tile == "camera.mine") {
+                val picks = LocalCameraPicks.current
+                val chosen = (item.settings["camera"] as? String).orEmpty()
+                FamText("Camera", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                if (picks.isEmpty()) FamText("No cameras are shared with you yet. A Group Admin can share one on the Cameras screen.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                for ((v, l) in picks) FamChoice(l, chosen == v, { editor.setSetting(item.id, "camera", v) })
+                FamText("A picture is read from the camera only when you tap, and is not kept. Only cameras you may view are listed.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
             if (item.tile == "folder") {
                 val tiles = LocalLauncherTiles.current
                 FamField("Folder name", FolderTile.name(item.settings[FolderTile.NAME_KEY] as? String), { editor.setSetting(item.id, FolderTile.NAME_KEY, it.takeIf { v -> v.isNotBlank() && v != FolderTile.DEFAULT_NAME }) })
@@ -223,7 +259,7 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
                 continue
             }
             for (st in settings) {
-                if (st.key == "notice" || (st.key == "text" && picked.isNotEmpty())) continue
+                if (st.key == "notice" || (st.key == "text" && picked.isNotEmpty()) || (item.tile == "camera.mine" && st.key == "camera")) continue
                 val current = item.settings[st.key]
                 when (st.type) {
                     "boolean" -> {
@@ -279,6 +315,60 @@ private fun TileGallery(state: HomeState.Ready, editor: HomeEditor) {
         }
         FamButton("Close", { open = false }, kind = ButtonKind.Secondary)
     }
+}
+
+/** Choose which of the person's pages opens first by day, time or kind of day (Proposed, as on the web). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun PageRulesCard(state: HomeState.Ready, editor: HomeEditor) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val kinds by editor.kinds.collectAsState()
+    val now = state.grid.pageRules ?: PageRules()
+    val total = minOf(maxOf(state.grid.pages, 1), HomeGrid.MAX_PAGE_NAMES)
+    FamButton(if (open) "Hide pages by time of day" else "Pages by time of day", { open = !open; if (!open) Unit else editor.loadKinds() }, kind = ButtonKind.Secondary)
+    if (!open) return
+    FamCard(title = "Pages by time of day") {
+        FamText("Choose which of your pages opens first by day, time or kind of day. This only picks a page when Home opens or you come back to it. It never moves a tile, and you can always switch page yourself.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        FamText("When it applies", weight = FontWeight.SemiBold)
+        for ((id, label) in PageRulesLogic.MODES) FamChoice(label, now.mode == id, { editor.setRules(now.copy(mode = id)) })
+        fun edit(i: Int, f: (PageRule) -> PageRule) = editor.setRules(now.copy(rules = now.rules.mapIndexed { j, r -> if (j == i) f(r) else r }))
+        for ((i, r) in now.rules.withIndex()) {
+            FamText("Rule ${i + 1}", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            FamText("Open", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for (p in 0 until maxOf(total, r.page + 1)) FamButton(state.grid.pageLabel(p), { edit(i) { it.copy(page = p) } }, kind = if (r.page == p) ButtonKind.Primary else ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Rule ${i + 1} opens ${state.grid.pageLabel(p)}" + if (r.page == p) ", chosen" else "" })
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for ((d, label) in PageRulesLogic.DAYS) FamButton(label, { edit(i) { x -> x.copy(days = PageRulesLogic.DAYS.map { it.first }.filter { id -> if (id == d) id !in x.days else id in x.days }) } }, kind = if (d in r.days) ButtonKind.Primary else ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Rule ${i + 1} on $label" + if (d in r.days) ", chosen" else "" })
+            }
+            var from by androidx.compose.runtime.saveable.rememberSaveable(i, r.from) { androidx.compose.runtime.mutableStateOf(r.from.orEmpty()) }
+            var to by androidx.compose.runtime.saveable.rememberSaveable(i, r.to) { androidx.compose.runtime.mutableStateOf(r.to.orEmpty()) }
+            FamField("Rule ${i + 1} from (such as 06:30)", from, { v -> from = v; applyTimes(editor, now, i, v, to) })
+            FamField("Rule ${i + 1} to (such as 08:30)", to, { v -> to = v; applyTimes(editor, now, i, from, v) })
+            if (kinds.isNotEmpty()) {
+                FamText("Kind of day", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("Any", { edit(i) { it.copy(kind = null) } }, kind = if (r.kind == null) ButtonKind.Primary else ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Rule ${i + 1} any kind of day" + if (r.kind == null) ", chosen" else "" })
+                    for ((id, name) in kinds) FamButton(name, { edit(i) { it.copy(kind = id) } }, kind = if (r.kind == id) ButtonKind.Primary else ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Rule ${i + 1} on $name days" + if (r.kind == id) ", chosen" else "" })
+                }
+            }
+            FamText(PageRulesLogic.describe(r, kinds.firstOrNull { it.first == r.kind }?.second), style = FamTextStyle.Hint, color = Fam.colors.muted)
+            FamButton("Remove rule ${i + 1}", { editor.setRules(now.copy(rules = now.rules.filterIndexed { j, _ -> j != i })) }, kind = ButtonKind.Secondary)
+        }
+        if (now.rules.size < PageRulesLogic.MAX_RULES) FamButton("Add a rule", { editor.setRules(PageRules(if (now.mode == "off") "suggest" else now.mode, now.rules + PageRulesLogic.newRule(minOf(1, maxOf(total - 1, 0))))) }, kind = ButtonKind.Secondary)
+    }
+}
+
+/** Sets a rule's window once both times read as HH:MM; clears it when both are emptied. A single valid time stands for both, as on the web. */
+private fun applyTimes(editor: HomeEditor, rules: PageRules, i: Int, from: String, to: String) {
+    val a = PageRulesLogic.time(from)
+    val b = PageRulesLogic.time(to)
+    val next = when {
+        from.isEmpty() && to.isEmpty() -> rules.rules[i].copy(from = null, to = null)
+        a != null && b != null -> rules.rules[i].copy(from = a, to = b)
+        else -> return
+    }
+    editor.setRules(rules.copy(rules = rules.rules.mapIndexed { j, r -> if (j == i) next else r }))
 }
 
 /** Optional names for the Home's pages; an empty name means "Page N". */
@@ -466,6 +556,7 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "picture_frame" -> PictureFrameTile(item, TileCatalog.find(item.tile)?.empty ?: "")
             "apps" -> LocalLauncherTiles.current?.let { AppsTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
             "folder" -> LocalLauncherTiles.current?.let { FolderTileView(item, it, TileCatalog.find(item.tile)?.empty ?: "") } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
+            "camera.mine" -> CameraTileView(item, LocalCameraTile.current)
             "search" -> SearchTile(item, LocalTileData.current.recentSearches, LocalOpenSearch.current)
             "note" -> {
                 val ref = (item.settings["notice"] as? String)?.takeIf { TileRules.splitNotice(it) != null }

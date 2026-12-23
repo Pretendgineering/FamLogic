@@ -38,6 +38,7 @@ async function start(width, scheme) {
   const page = await ctx.newPage();
   const creds = [];
   const calls = [];
+  const hooks = [];
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const req = route.request();
@@ -51,6 +52,22 @@ async function start(width, scheme) {
     if (u.pathname === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, managed: false, items: [] });
     if (u.pathname === '/v1/groups/g1/home/starters') return route.abort();
     if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ entries: [{ area: 'api', action: 'view', allowed: true }] });
+    const wh = u.pathname.match(/^\/v1\/groups\/g1\/agent-credentials\/([^/]+)\/webhooks(?:\/([^/]+)(?:\/([^/]+))?)?$/);
+    if (wh) {
+      const kindsAll = ['task.completed', 'task.created'];
+      if (!wh[2] && req.method() === 'GET') return json({ webhooks: hooks, kinds: kindsAll });
+      if (!wh[2] && req.method() === 'POST') {
+        const b = req.postDataJSON();
+        calls.push(`webhook ${b.url} ${b.kinds.join(',')}`);
+        if (!b.url.startsWith('https://hooks.cedar.example')) return json({ error: 'a server admin has not listed that address yet' }, 409);
+        const w = { id: 'whk' + (hooks.length + 1), url: b.url, kinds: b.kinds, createdAt: new Date().toISOString(), paused: false, pausedWhy: '', lastResult: '' };
+        hooks.push(w);
+        return json({ webhook: w, secret: 'whs_SIGNINGSECRET0000' }, 201);
+      }
+      const w = hooks.find((x) => x.id === wh[2]);
+      if (wh[3] === 'test') { w.lastAt = new Date().toISOString(); w.lastResult = 'delivered'; calls.push('webhook test'); return json({ result: 'delivered' }); }
+      if (req.method() === 'DELETE') { hooks.splice(hooks.indexOf(w), 1); calls.push('webhook delete'); return route.fulfill({ status: 204 }); }
+    }
     const m = u.pathname.match(/^\/v1\/groups\/g1\/agent-credentials(?:\/([^/]+)\/([^/]+))?$/);
     if (m) {
       if (!m[1] && req.method() === 'GET') return json({ credentials: [...creds].reverse(), scopes });
@@ -102,6 +119,26 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   check((await b.innerText()).includes('Shopping lists: Read'), 'the grant was not listed in words');
   check((await b.innerText()).includes('Never used'), 'last use was missing');
   await shot(page, 'agents-list-phone');
+  await b.locator('summary', { hasText: 'Webhooks' }).click();
+  await b.getByText('No webhooks.').waitFor();
+  const text = await b.innerText();
+  check(text.includes('It never receives the task itself, only its id'), 'it did not say what the address learns');
+  await b.getByLabel('Address to tell').fill('https://elsewhere.example/in');
+  await b.getByRole('button', { name: 'Add a webhook' }).click();
+  await b.getByText('has not listed that address').waitFor();
+  await b.getByLabel('Address to tell').fill('https://hooks.cedar.example/in');
+  await b.getByRole('button', { name: 'Add a webhook' }).click();
+  await page.waitForSelector('dialog[open]:has-text("Keep this signing secret now")');
+  check((await page.locator('dialog').innerText()).includes('whs_SIGNING'), 'the signing secret was not shown');
+  await page.getByRole('button', { name: 'I have kept it' }).click();
+  await b.getByText('https://hooks.cedar.example/in').waitFor();
+  check(!(await b.innerText()).includes('whs_SIGNING'), 'the signing secret was shown again');
+  await b.getByRole('button', { name: 'Send a test' }).click();
+  await b.getByText('Test: delivered').waitFor();
+  await shot(page, 'agents-webhooks-phone');
+  await b.getByRole('button', { name: 'Remove' }).first().click();
+  await b.getByText('No webhooks.').waitFor();
+  check(calls.includes('webhook test') && calls.includes('webhook delete'), `calls: ${calls}`);
   await b.getByRole('button', { name: 'Pause' }).click();
   await b.getByRole('button', { name: 'Resume' }).waitFor();
   await b.getByRole('button', { name: 'Revoke' }).click();
@@ -123,4 +160,4 @@ if (failures.length) {
   console.error(`${failures.length} AI and API access problems:\n` + failures.join('\n'));
   process.exit(1);
 }
-console.log('AI and API access checks passed: empty, nothing chosen, secret once, words for grants, pause, revoke');
+console.log('AI and API access checks passed: empty, nothing chosen, secret once, words for grants, pause, revoke, webhooks');

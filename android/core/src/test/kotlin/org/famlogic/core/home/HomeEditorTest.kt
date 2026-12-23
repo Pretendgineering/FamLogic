@@ -45,6 +45,8 @@ class HomeEditorTest {
             return baseVersion + 1
         }
         override suspend fun starters(groupId: String) = offer
+        var dayKinds = org.famlogic.core.session.DayKindsToday()
+        override suspend fun dayKindsToday(groupId: String, today: String) = dayKinds
     }
 
     private val two = HomeGrid(4, 6, listOf(TileItem("a", "clock", 2, 1, 0, 0), TileItem("b", "group.summary", 2, 1, 2, 0)))
@@ -187,5 +189,67 @@ class HomeEditorTest {
         e.remove("a")
         assertTrue(e.ready().grid.items.isEmpty())
         assertEquals(2, b.saves.size)
+    }
+
+    private val three = HomeGrid(4, 2, listOf(TileItem("a", "clock", 2, 1, 0, 0), TileItem("b", "group.summary", 2, 1, 2, 2), TileItem("c", "clock", 2, 1, 0, 4)))
+    private val monday = java.time.LocalDateTime.of(2026, 12, 21, 7, 0)
+
+    @Test fun `rules open the chosen page on their own when set to automatic`() {
+        val rules = PageRules("automatic", listOf(PageRule(1, listOf("mon"), "06:30", "08:30")))
+        val e = editor(Backend(SavedHome(3, false, three.copy(pageRules = rules))))
+        e.load("g", Surface.Phone, UiMode.Standard)
+        e.applyRules(monday)
+        assertEquals(1, e.ready().goTo)
+        assertNull(e.ready().suggestion)
+        e.wentTo()
+        assertNull(e.ready().goTo)
+    }
+
+    @Test fun `suggest only offers the page, and not now drops it`() {
+        val rules = PageRules("suggest", listOf(PageRule(2, listOf("mon"))))
+        val e = editor(Backend(SavedHome(3, false, three.copy(pageRules = rules))))
+        e.load("g", Surface.Phone, UiMode.Standard)
+        e.applyRules(monday)
+        assertEquals(2, e.ready().suggestion)
+        assertNull(e.ready().goTo)
+        e.dismissSuggestion()
+        assertNull(e.ready().suggestion)
+        e.applyRules(monday)
+        e.acceptSuggestion()
+        assertEquals(2, e.ready().goTo)
+    }
+
+    @Test fun `rules never apply while arranging and never move a tile`() {
+        val rules = PageRules("automatic", listOf(PageRule(1, listOf("mon"))))
+        val b = Backend(SavedHome(3, false, three.copy(pageRules = rules)))
+        val e = editor(b)
+        e.load("g", Surface.Phone, UiMode.Standard)
+        e.arrange(true)
+        e.applyRules(monday)
+        assertNull(e.ready().goTo)
+        assertEquals(three.items, e.ready().grid.items)
+    }
+
+    @Test fun `a rule that names a kind of day waits for the day's kind`() {
+        val rules = PageRules("automatic", listOf(PageRule(1, kind = "k_holiday")))
+        val b = Backend(SavedHome(3, false, three.copy(pageRules = rules)))
+        val e = editor(b)
+        e.load("g", Surface.Phone, UiMode.Standard)
+        e.applyRules(monday)
+        assertNull(e.ready().goTo)
+        b.dayKinds = org.famlogic.core.session.DayKindsToday(listOf("k_holiday" to "Holiday"), "k_holiday")
+        e.applyRules(monday)
+        assertEquals(1, e.ready().goTo)
+    }
+
+    @Test fun `changing the rules saves them with the layout, and off with none removes them`() {
+        val b = Backend(SavedHome(3, false, three))
+        val e = editor(b)
+        e.load("g", Surface.Phone, UiMode.Standard)
+        e.setRules(PageRules("suggest", listOf(PageRule(1, listOf("sat")))))
+        assertEquals("suggest", b.saves.last().second.pageRules?.mode)
+        assertEquals(three.items, b.saves.last().second.items)
+        e.setRules(PageRules("off"))
+        assertNull(e.ready().grid.pageRules)
     }
 }

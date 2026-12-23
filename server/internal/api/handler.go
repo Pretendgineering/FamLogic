@@ -142,6 +142,8 @@ type Deps struct {
 	AwayShared func(ctx context.Context, group string, members []string, at time.Time) map[string]string
 	// Agents manages agent credentials. Nil leaves it off.
 	Agents AgentService
+	// Webhooks is outgoing webhooks for agent credentials; nil leaves the routes out.
+	Webhooks WebhookService
 	// AgentAuth accepts an agent credential on the few routes that opt in. Nil refuses every credential.
 	AgentAuth AgentAuth
 	// MCP serves the Model Context Protocol door for agent credentials. Nil leaves it off.
@@ -327,6 +329,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Agents != nil && d.Groups != nil {
 			agentRoutes(mux, d.Identity, d.Groups, d.Agents)
+		}
+		if d.Webhooks != nil && d.Groups != nil {
+			webhookRoutes(mux, d.Identity, d.Groups, d.Webhooks)
 		}
 		if d.Settings != nil && d.Groups != nil {
 			mySettingsRoutes(mux, d.Identity, d.Groups, d.Settings)

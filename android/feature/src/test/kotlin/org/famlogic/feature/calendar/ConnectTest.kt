@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -95,6 +97,14 @@ class ConnectTest {
         rule.onNodeWithContentDescription("Stop Kitchen display").performClick()
         rule.waitForIdle()
         assertEquals("stopfeed f1", b.log.last())
+    }
+
+    @Test fun `following an outside calendar is offered only when the Calendar rule allows creating one`() {
+        val m = ConnectModel({ ConnectFake() }, CoroutineScope(Dispatchers.Unconfined), "g1", cedarCalendars, {})
+        rule.setContent { androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.shell.LocalMay provides { area, action -> !(area == "calendar" && action != "view") }) { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ConnectScreen(m) {} } } } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Feeds").assertExists()
+        rule.onAllNodesWithText("Follow a calendar").assertCountEquals(0)
     }
 
     @Test fun `following an outside calendar needs a name and a link`() {

@@ -34,6 +34,9 @@ import org.famlogic.core.carmode.ApiCarBackend
 import org.famlogic.core.carmode.CarFunction
 import org.famlogic.core.carmode.CarHomeModel
 import org.famlogic.core.launcher.ApiLauncherBackend
+import org.famlogic.core.maintenance.ApiMaintenanceBackend
+import org.famlogic.core.map.ApiJourneysBackend
+import org.famlogic.core.tasks.ApiTasksBackend
 import org.famlogic.core.launcher.AppInfo
 import org.famlogic.core.launcher.Drawer
 import org.famlogic.core.launcher.DrawerPrefs
@@ -83,7 +86,9 @@ class LauncherViewModel(app: Application) : AndroidViewModel(app) {
         scope = viewModelScope,
         onSignedOut = { shell.start() },
     )
-    val car = CarHomeModel(backend = { settings.serverUrl?.let { ApiCarBackend(it) } }, scope = viewModelScope)
+    val car = CarHomeModel(backend = { settings.serverUrl?.let { ApiCarBackend(it) } }, scope = viewModelScope, maintenance = { settings.serverUrl?.let { ApiMaintenanceBackend(it) } },
+        journeys = { settings.serverUrl?.let { ApiJourneysBackend(it) } },
+        names = { g -> settings.serverUrl?.let { url -> ApiTasksBackend(url).members(g).associate { it.membershipId to it.displayName } }.orEmpty() })
     val drawerStore = PrefsDrawerStore(app)
 
     init { shell.start() }
@@ -189,7 +194,7 @@ class LauncherActivity : ComponentActivity() {
                         BackHandler { apps = false }
                         AppDrawer(vm.launcher, prefs, ::open, { prefs = it; vm.drawerStore.save(it) })
                     }
-                    car.active && !famlogic -> CarHome(vm.car, onOpen = ::openCar, onFamLogic = { famlogic = true })
+                    car.active && !famlogic -> CarHome(vm.car, accountName = main?.me?.username ?: "this account", onOpen = ::openCar, onFamLogic = { famlogic = true })
                     l.global.bedtime || l.global.windDown -> CalmPage(if (l.global.bedtime) "It is bedtime." else "Bedtime is soon.") { apps = false }
                     main != null && !l.chosen && !skipped && shell.activeGroupId != null ->
                         ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(), onSkip = { skipped = true })

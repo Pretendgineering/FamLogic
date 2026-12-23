@@ -102,7 +102,7 @@ export function withReaction(list: FeedReaction[], kind: FeedReactionKind, on: b
 export type ActivityKind = FeedActivity['kind'];
 
 /** What the person has chosen to look at: which kinds of activity, and nothing older than a day. */
-export type FeedFilter = { kinds: ActivityKind[]; from: string };
+export type FeedFilter = { kinds: ActivityKind[]; from: string; by: string };
 
 /** The day (yyyy-mm-dd, local) a time falls on. */
 const dayOf = (iso: string) => {
@@ -112,13 +112,21 @@ const dayOf = (iso: string) => {
 
 /** Keeps only the activity of chosen kinds (all when none chosen) on or after the day. Hides, never removes. */
 export function filterActivity(list: FeedActivity[], f: FeedFilter): FeedActivity[] {
-  return list.filter((a) => (f.kinds.length === 0 || f.kinds.includes(a.kind)) && (!f.from || dayOf(a.at) >= f.from));
+  return list.filter((a) => (f.kinds.length === 0 || f.kinds.includes(a.kind)) && (!f.from || dayOf(a.at) >= f.from) && (!f.by || a.actor === f.by));
 }
 
 /** Keeps only posts on or after the day. */
 export function filterPosts(list: FeedPost[], f: FeedFilter): FeedPost[] {
-  return list.filter((p) => !f.from || dayOf(p.posted) >= f.from);
+  return list.filter((p) => (!f.from || dayOf(p.posted) >= f.from) && (!f.by || p.author === f.by));
 }
 
 /** Whether any filter is on, to say so on screen. */
-export const filtering = (f: FeedFilter) => f.kinds.length > 0 || f.from !== '';
+export const filtering = (f: FeedFilter) => f.kinds.length > 0 || f.from !== '' || f.by !== '';
+
+/** The day of the oldest unpinned post or the oldest activity row loaded for the view, or '' when nothing is loaded. */
+export function oldestDay(posts: FeedPost[], activity: FeedActivity[], view: 'combined' | 'posts' | 'activity'): string {
+  const days: string[] = [];
+  if (view !== 'activity') for (const p of posts) if (!p.pinned) days.push(dayOf(p.posted));
+  if (view !== 'posts') for (const a of activity) days.push(dayOf(a.at));
+  return days.length ? days.reduce((a, b) => (a < b ? a : b)) : '';
+}

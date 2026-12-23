@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.famlogic.core.api.models.Member
 import org.famlogic.core.api.models.Task
+import org.famlogic.core.calendar.WallTime
 import org.famlogic.core.session.ShellProblem
 
 /** The task being edited: a new one, or an existing one. */
@@ -58,6 +59,12 @@ data class TasksState(
     val converting: ConvertState? = null,
     /** Titles of new tasks kept on this device until the connection returns. */
     val waitingNew: List<String> = emptyList(),
+    /** Kinds of day (id and name) reminders can be limited to; empty when this person may not read them, and then the choices are not offered. */
+    val dayKinds: List<Pair<String, String>> = emptyList(),
+    /** Due times whose reminders were held for this person's kind of day. Never names the kind. */
+    val held: List<String> = emptyList(),
+    /** The Snooze panel, when open for a task. */
+    val snoozing: SnoozeState? = null,
 ) {
     val shown: List<Task> get() = all.filter { TaskTab.of(it.kind) == tab }
     val who: Map<String, String> get() = members.associate { it.membershipId to it.displayName }
@@ -74,6 +81,9 @@ class TasksModel(
     private val onSignedOut: () -> Unit = {},
     /** Where a change waits when there is no connection; null when nothing can wait. */
     private val queue: TaskQueue? = null,
+    /** The person's own zone and clock; snooze shortcuts are worked out on the device. */
+    private val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    private val clock: () -> java.time.Instant = java.time.Instant::now,
 ) {
     private val _state = MutableStateFlow(TasksState())
     val state: StateFlow<TasksState> = _state
@@ -169,7 +179,17 @@ class TasksModel(
         change { b, g -> b.delete(g, task.id) }
     }
 
-    fun edit(e: Editing?) = _state.update { it.copy(editing = e, editorError = "", confirmDelete = null) }
+    fun edit(e: Editing?) {
+        _state.update { it.copy(editing = e, editorError = "", confirmDelete = null, held = emptyList()) }
+        val g = groupId ?: return
+        if (e == null) return
+        scope.launch {
+            val b = backend() ?: return@launch
+            val kinds = b.dayKinds(g)
+            val held = (e as? Editing.Existing)?.task?.takeIf { !it.reminders.isNullOrEmpty() }?.let { b.heldReminders(g, it.id) }.orEmpty()
+            _state.update { if (it.editing == e) it.copy(dayKinds = kinds, held = held) else it }
+        }
+    }
 
     /** Save the editor. Closes it when the server accepts the change. */
     fun save(draft: TaskDraft) {
@@ -218,6 +238,96 @@ class TasksModel(
     private fun keep(q: TaskQueue, g: String, change: TaskChange) {
         q.add(g, change)
         _state.update { it.copy(all = TaskOverlay.apply(it.all, listOf(change)), waitingNew = it.waitingNew + TaskOverlay.newTitles(listOf(change))) }
+    }
+
+    // Snooze
+
+    private fun snooze(f: (SnoozeState) -> SnoozeState) = _state.update { st -> st.snoozing?.let { st.copy(snoozing = f(it)) } ?: st }
+
+    fun startSnooze(task: Task) {
+        val g = groupId ?: return
+        _state.update { it.copy(snoozing = SnoozeState(task), editing = null) }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val mine = b.snoozes(g).filter { it.recordRef == task.id }
+                val value = b.snoozeShortcuts(g)
+                snooze { it.copy(loaded = true, mine = mine, value = value) }
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                snooze { it.copy(loaded = true, error = p.message ?: "Could not open this.") }
+            }
+        }
+    }
+
+    fun closeSnooze() = _state.update { it.copy(snoozing = null) }
+    fun snoozeCustom(v: String) = snooze { it.copy(custom = v) }
+
+    /** Puts my reminder off until a shortcut's time, worked out now in my zone. */
+    fun snoozeWith(shortcutId: String) {
+        val s = SnoozeShortcuts.ALL.firstOrNull { it.id == shortcutId } ?: return
+        snoozeUntil(s.at(clock().atZone(zone)).toOffsetDateTime())
+    }
+
+    /** Puts my reminder off until the typed date and time in my zone; says so when it cannot be read. */
+    fun snoozeCustomTime() {
+        val at = WallTime.parse(_state.value.snoozing?.custom.orEmpty(), false)
+        if (at == null) { snooze { it.copy(error = "Enter a date and time, such as 2026-12-24 18:00.") }; return }
+        snoozeUntil(at.atZone(zone).toOffsetDateTime())
+    }
+
+    private fun snoozeUntil(until: java.time.OffsetDateTime) {
+        val g = groupId ?: return
+        val task = _state.value.snoozing?.task ?: return
+        snooze { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.snooze(g, task.id, until)
+                _state.update { it.copy(snoozing = null) }
+                load()
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                snooze { it.copy(busy = false, error = p.message ?: "Could not snooze that.") }
+            }
+        }
+    }
+
+    fun cancelSnooze(id: String) {
+        val g = groupId ?: return
+        snooze { it.copy(error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.cancelSnooze(g, id)
+                snooze { it.copy(mine = it.mine.filter { m -> m.id != id }) }
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                snooze { it.copy(error = p.message ?: "Could not cancel that.") }
+            }
+        }
+    }
+
+    fun editShortcuts(on: Boolean) = snooze { it.copy(editing = on, picked = if (on) it.list.map { s -> s.id } else it.picked) }
+    fun togglePicked(id: String) = snooze { it.copy(picked = if (id in it.picked) it.picked - id else it.picked + id) }
+
+    fun saveShortcuts() {
+        val g = groupId ?: return
+        val st = _state.value.snoozing ?: return
+        // Keep my order for the ones still ticked, then add newly ticked ones after.
+        val keep = st.picked.filter { id -> st.list.any { it.id == id } } + st.picked.filter { id -> st.list.none { it.id == id } }
+        val v = SnoozeShortcuts.toValue(SnoozeShortcuts.chosen(keep.joinToString(",")))
+        snooze { it.copy(error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.setSnoozeShortcuts(g, v)
+                snooze { it.copy(value = v, editing = false) }
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                snooze { it.copy(error = p.message ?: "Could not save your shortcuts.") }
+            }
+        }
     }
 
     // Convert

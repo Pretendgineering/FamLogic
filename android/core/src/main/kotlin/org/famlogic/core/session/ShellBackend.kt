@@ -18,6 +18,9 @@ import org.famlogic.core.home.TileItem
 import org.famlogic.core.ui.UiMode
 
 /** What the screens need from the server, in one place, so the screens never touch the network code. */
+/** The kinds of day a rule can name, and the kind today is for the person. */
+data class DayKindsToday(val kinds: List<Pair<String, String>> = emptyList(), val today: String? = null)
+
 interface ShellBackend {
     /** Polls on a board or a planned meal. */
     val polls: org.famlogic.core.polls.PollsBackend get() = org.famlogic.core.polls.NoPollsBackend
@@ -25,6 +28,8 @@ interface ShellBackend {
     val managedHome: org.famlogic.core.home.ManagedHomeBackend get() = org.famlogic.core.home.NoManagedHomeBackend
     /** The permission areas this person may view in a group, from their effective permissions. */
     suspend fun viewableAreas(groupId: String, membershipId: String): Set<String> = emptySet()
+    /** Every "area.action" this person is allowed in the group, or null when it cannot be read (then nothing is hidden; the server still refuses). */
+    suspend fun permittedActions(groupId: String, membershipId: String): Set<String>? = null
     /** Tasks, checklists, chores and routines of the groups this person is in. */
     val tasks: org.famlogic.core.tasks.TasksBackend
     val calendar: org.famlogic.core.calendar.CalendarBackend
@@ -40,6 +45,8 @@ interface ShellBackend {
     val dietary: org.famlogic.core.dietary.DietaryBackend get() = org.famlogic.core.dietary.NoDietaryBackend
     /** Whether action badges may show for this group (false when the person has muted it). */
     suspend fun homeBadges(groupId: String): Boolean = false
+    /** The kinds of day (id and name) and the kind today is for this person, for Home's page rules. Empty when they cannot be read. */
+    suspend fun dayKindsToday(groupId: String, today: String): DayKindsToday = DayKindsToday()
     val map: org.famlogic.core.map.MapBackend get() = org.famlogic.core.map.NoMapBackend
     val journeys: org.famlogic.core.map.JourneysBackend get() = org.famlogic.core.map.NoJourneysBackend
     val export: org.famlogic.core.export.ExportBackend get() = org.famlogic.core.export.NoExportBackend
@@ -54,6 +61,8 @@ interface ShellBackend {
     val templates: org.famlogic.core.tasks.TemplatesBackend get() = org.famlogic.core.tasks.NoTemplatesBackend
     val safety: org.famlogic.core.safety.SafetyBackend get() = org.famlogic.core.safety.NoSafetyBackend
     val safeJourney: org.famlogic.core.safety.SafeJourneyBackend get() = org.famlogic.core.safety.NoSafeJourneyBackend
+    val trips: org.famlogic.core.trips.TripsBackend get() = org.famlogic.core.trips.NoTripsBackend
+    val chat: org.famlogic.core.chat.ChatBackend get() = org.famlogic.core.chat.NoChatBackend
     val emergency: org.famlogic.core.safety.EmergencyBackend get() = org.famlogic.core.safety.NoEmergencyBackend
     val vault: org.famlogic.core.vault.VaultBackend get() = org.famlogic.core.vault.NoVaultBackend
     val mySettings: org.famlogic.core.notices.SettingsBackend get() = org.famlogic.core.notices.NoSettingsBackend
@@ -112,11 +121,14 @@ class ApiBackend(
 ) : ShellBackend {
     private val session = SessionManager(baseUrl, store, client, deviceName)
     private val groupsApi = GroupsApi(baseUrl, client)
+    private val dayProfilesApi = org.famlogic.core.api.apis.DayprofilesApi(baseUrl, client)
     private val delivery = DeliveryApi(baseUrl, client)
     private val homeApi = HomeApi(baseUrl, client)
     private val policyApi = org.famlogic.core.api.apis.PolicyApi(baseUrl, client)
     override suspend fun viewableAreas(groupId: String, membershipId: String): Set<String> =
         policyApi.effectivePermissions(groupId, membershipId).propertyEntries.filter { it.action == "view" && it.allowed }.map { it.area }.toSet()
+    override suspend fun permittedActions(groupId: String, membershipId: String): Set<String>? =
+        policyApi.effectivePermissions(groupId, membershipId).propertyEntries.filter { it.allowed }.map { it.area + "." + it.action }.toSet()
     override val managedHome = org.famlogic.core.home.ApiManagedHomeBackend(baseUrl, client)
     override val polls = org.famlogic.core.polls.ApiPollsBackend(baseUrl, client)
     override val tasks = org.famlogic.core.tasks.ApiTasksBackend(baseUrl, client)
@@ -131,6 +143,12 @@ class ApiBackend(
     override val timelines = org.famlogic.core.timelines.ApiTimelinesBackend(baseUrl, client)
     override val meetings = org.famlogic.core.meetings.ApiMeetingsBackend(baseUrl, client)
     override val dietary = org.famlogic.core.dietary.ApiDietaryBackend(baseUrl, client)
+    override suspend fun dayKindsToday(groupId: String, today: String): DayKindsToday = try {
+        val list = dayProfilesApi.listDayProfiles(groupId)
+        DayKindsToday(list.profiles.map { it.id to it.name }, dayProfilesApi.dayProfileDays(groupId, today, list.me, 1).days.firstOrNull()?.profileId)
+    } catch (e: Exception) {
+        DayKindsToday() // without the day's kind, only rules that need it stay quiet
+    }
     override suspend fun homeBadges(groupId: String) = try { homeApi.homeBadges(groupId).action } catch (e: ClientException) { false } catch (e: java.io.IOException) { false }
     override val map = org.famlogic.core.map.ApiMapBackend(baseUrl, client)
     override val journeys = org.famlogic.core.map.ApiJourneysBackend(baseUrl, client)
@@ -146,6 +164,8 @@ class ApiBackend(
     override val templates = org.famlogic.core.tasks.ApiTemplatesBackend(baseUrl, client)
     override val safety = org.famlogic.core.safety.ApiSafetyBackend(baseUrl, client)
     override val safeJourney = org.famlogic.core.safety.ApiSafeJourneyBackend(baseUrl, client)
+    override val trips = org.famlogic.core.trips.ApiTripsBackend(baseUrl, client)
+    override val chat = org.famlogic.core.chat.ApiChatBackend(baseUrl, client)
     override val emergency = org.famlogic.core.safety.ApiEmergencyBackend(baseUrl, client)
     override val vault = org.famlogic.core.vault.ApiVaultBackend(baseUrl, client)
     override val mySettings = org.famlogic.core.notices.ApiSettingsBackend(baseUrl, client)
@@ -192,7 +212,7 @@ class ApiBackend(
             HomeApi.SurfaceGetHome.entries.first { it.value == surface.id },
             HomeApi.ModeGetHome.entries.first { it.value == mode.id },
         )
-        SavedHome(r.version, r.managed, HomeGrid(r.columns, r.pageRows, r.items.map { TileItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.orEmpty()) }, r.pageNames.orEmpty()))
+        SavedHome(r.version, r.managed, HomeGrid(r.columns, r.pageRows, r.items.map { TileItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.orEmpty()) }, r.pageNames.orEmpty(), r.pageRules?.let { pr -> org.famlogic.core.home.PageRules(pr.mode.value, pr.rules.map { x -> org.famlogic.core.home.PageRule(x.page, x.days.orEmpty().map { d -> d.value }, x.from, x.to, x.kind) }) }))
     } catch (e: ClientException) {
         if (e.statusCode == 404) null else throw ShellProblem(ApiProblem.message(e))
     } catch (e: IOException) {
@@ -204,7 +224,17 @@ class ApiBackend(
             groupId,
             HomeApi.SurfacePutHome.entries.first { it.value == surface.id },
             HomeApi.ModePutHome.entries.first { it.value == mode.id },
-            SaveHomeRequest(baseVersion, grid.columns, grid.pageRows, grid.items.map { HomeItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.ifEmpty { null }) }, pageNames = grid.pageNames),
+            SaveHomeRequest(baseVersion, grid.columns, grid.pageRows, grid.items.map { HomeItem(it.id, it.tile, it.w, it.h, it.col, it.row, it.settings.ifEmpty { null }) }, pageNames = grid.pageNames,
+                pageRules = (grid.pageRules ?: org.famlogic.core.home.PageRules()).let { pr ->
+                    // A rule with nothing to hold on is kept on screen to finish, but is not sent.
+                    org.famlogic.core.api.models.HomePageRules(
+                        org.famlogic.core.api.models.HomePageRules.Mode.entries.first { m -> m.value == pr.mode },
+                        pr.rules.filter { org.famlogic.core.home.PageRulesLogic.isComplete(it) }.map { x ->
+                            org.famlogic.core.api.models.HomePageRule(x.page, days = x.days.map { d -> org.famlogic.core.api.models.HomePageRule.Days.entries.first { e -> e.value == d } }.ifEmpty { null }, from = x.from, to = x.to, kind = x.kind)
+                        },
+                    )
+                },
+            ),
         ).version
     } catch (e: ClientException) {
         throw when (e.statusCode) {

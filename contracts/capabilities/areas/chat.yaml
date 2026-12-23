@@ -2,7 +2,9 @@
 # group channel and in conversations they are in. "message_anyone" is who may start a direct or private
 # conversation with anyone; people without it (children) may only message approved contacts, which a
 # guardian approves. "supervise" lets an authorised guardian who is also a Group Admin read, and only for a
-# member they were designated for, only for messages sent while supervision was on.
+# member they were designated for, only for messages sent while supervision was on. Reviewing reported
+# messages is not a policy action: a Group Admin holds every grant automatically, so reviewers are named
+# explicitly (chat_moderators) and nobody is one until named (spec 06L).
 id: chat
 label: "Chat"
 order: 180

@@ -15,7 +15,8 @@ describe('chat words', () => {
   });
   it('does not claim end-to-end encryption', () => {
     expect(sealedStatement).toContain('not end-to-end encrypted');
-    expect(sealedStatement).toContain('audit');
+    expect(sealedStatement).toContain('can read private conversations');
+    expect(sealedStatement).not.toContain('audit');
     expect(sentAt('2026-12-23T10:05:00.000Z')).toBe('2026-12-23 10:05 UTC');
   });
 });
@@ -40,5 +41,20 @@ describe('editing and deleting words', () => {
   it('shows unread counts only when there are some', () => {
     expect(unreadLabel(0)).toBe('');
     expect(unreadLabel(3)).toBe(' (3 unread)');
+  });
+});
+
+describe('report words', () => {
+  it('names the reviewers, or says plainly that nobody has been chosen', async () => {
+    const { reportExplainer, reportStateLine, noReviewerLine } = await import('./words');
+    expect(reportExplainer(['Pat'])).toContain('Pat is chosen to review reports');
+    expect(reportExplainer(['Pat', 'Jules'])).toContain('Pat and Jules are chosen');
+    expect(reportExplainer([])).toContain('Nobody in this group has been chosen to review reports yet');
+    expect(reportExplainer([])).toContain('kept while the report is open');
+    expect(noReviewerLine(['Sam'])).toContain('Talk to Sam, who is a Group Admin here');
+    expect(noReviewerLine([])).toContain('an adult you trust in person');
+    expect(reportStateLine('open')).toBe('Waiting for review');
+    expect(reportStateLine('removed')).toBe('Message removed for everyone');
+    expect(reportStateLine('dismissed')).toBe('Dismissed');
   });
 });

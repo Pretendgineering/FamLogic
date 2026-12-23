@@ -60,6 +60,15 @@ fun CamerasCard(model: CamerasModel, isGroupAdmin: Boolean) {
             FamButton("Done", model::closeViewers)
             return@Column
         }
+        if (s.disconnecting) {
+            FamText("Disconnect Frigate?", weight = FontWeight.SemiBold)
+            FamText(CameraWords.DISCONNECT_ABOUT)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("Keep it", model::keepFrigate, kind = ButtonKind.Secondary)
+                FamButton("Disconnect", model::confirmDisconnect)
+            }
+            return@Column
+        }
         val r = s.removing
         if (r != null) {
             FamText("Remove this camera?", weight = FontWeight.SemiBold)
@@ -72,6 +81,9 @@ fun CamerasCard(model: CamerasModel, isGroupAdmin: Boolean) {
         }
         if (s.cameras.isEmpty()) FamText(if (isGroupAdmin) CameraWords.NONE_ADMIN else CameraWords.NONE, style = FamTextStyle.Hint, color = c.muted)
         for (cam in s.cameras) CameraRow(model, cam, s.pictures[cam.id], s.notes[cam.id].orEmpty(), s.busy == "show:${cam.id}", isGroupAdmin)
+        s.alerts?.let { prefs -> if (s.cameras.any { it.canView }) MyAlerts(model, prefs, s.alertError) }
+        val fr = s.frigate
+        if (isGroupAdmin && s.cameras.isNotEmpty() && fr != null) FrigateSection(model, s, fr)
         if (isGroupAdmin) {
             FamText("Add a camera", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
             FamText("Give the address that answers with one picture. The server admin must have listed its address first. The password stays on the server.", style = FamTextStyle.Hint, color = c.muted)
@@ -82,6 +94,49 @@ fun CamerasCard(model: CamerasModel, isGroupAdmin: Boolean) {
             FamField("Password", f.password, { model.editForm(f.copy(password = it)) }, password = true)
             FamButton("Add camera", model::add, busy = s.busy == "add", enabled = f.valid && s.busy != "add")
         }
+    }
+}
+
+/** The person's own choice to be told when a camera sees something, and about what. */
+@Composable
+private fun MyAlerts(model: CamerasModel, prefs: org.famlogic.core.api.models.CameraAlertPrefs, error: String) {
+    val c = Fam.colors
+    FamText("My alerts", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    FamText(CameraWords.ALERTS_ABOUT, style = FamTextStyle.Hint, color = c.muted)
+    if (error.isNotEmpty()) FamBanner(BannerKind.Error, error)
+    FamCheckbox(prefs.enabled, { model.setAlerts(it, prefs.labels) }, "Alert me when a camera sees something")
+    FamText("Alert me when a camera sees something")
+    if (prefs.enabled) {
+        FamText("Tell me about", weight = FontWeight.SemiBold)
+        for (k in CameraWords.kindsToShow(prefs.labels)) {
+            FamCheckbox(k in prefs.labels, { model.setAlerts(true, CameraWords.toggleKind(prefs.labels, k, it)) }, CameraWords.kindLabel(k))
+            FamText(CameraWords.kindLabel(k))
+        }
+    }
+}
+
+/** Group Admin: connect Frigate and match each camera to its name there. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FrigateSection(model: CamerasModel, s: org.famlogic.core.cameras.CamerasState, fr: org.famlogic.core.api.models.CameraFrigate) {
+    val c = Fam.colors
+    FamText("Camera alerts from Frigate", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    if (s.frigateError.isNotEmpty()) FamBanner(BannerKind.Error, s.frigateError)
+    if (fr.connected) {
+        FamText(CameraWords.frigateConnected(fr.host.orEmpty()), style = FamTextStyle.Hint, color = c.muted)
+        if (fr.status == org.famlogic.core.api.models.CameraFrigate.Status.offline) FamBanner(BannerKind.Warn, CameraWords.FRIGATE_OFFLINE)
+        for (cam in s.cameras) {
+            FamField("${cam.name}: name in Frigate", s.matches[cam.id].orEmpty(), { model.editMatch(cam.id, it) })
+            FamButton("Save match for ${cam.name}", { model.saveMatch(cam.id) }, kind = ButtonKind.Secondary)
+        }
+        FamButton("Disconnect Frigate", model::askDisconnect, kind = ButtonKind.Secondary)
+    } else {
+        FamText(CameraWords.FRIGATE_ABOUT, style = FamTextStyle.Hint, color = c.muted)
+        val f = s.frigateForm
+        FamField("Frigate address", f.address, { model.editFrigate(f.copy(address = it)) })
+        FamField("Frigate username (if it asks)", f.username, { model.editFrigate(f.copy(username = it)) })
+        FamField("Frigate password", f.password, { model.editFrigate(f.copy(password = it)) }, password = true)
+        FamButton("Connect Frigate", model::connectFrigate, busy = s.busy == "frigate", enabled = f.valid && s.busy != "frigate")
     }
 }
 

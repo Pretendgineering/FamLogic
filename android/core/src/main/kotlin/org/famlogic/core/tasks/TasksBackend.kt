@@ -45,14 +45,31 @@ data class TaskDraft(
     val items: List<DraftItem> = emptyList(),
     val assignees: List<String> = emptyList(),
     val prerequisites: List<String> = emptyList(),
+    /** Minutes before it is due that a reminder goes out; up to five. */
+    val reminders: List<Int> = emptyList(),
+    /** Remind only people on these kinds of day; none means every day. */
+    val onlyKinds: List<String> = emptyList(),
+    /** Hold reminders back from people on these kinds of day. */
+    val exceptKinds: List<String> = emptyList(),
 ) {
     companion object {
-        fun of(t: Task) = TaskDraft(t.title, t.notes, t.priority, t.due, t.items.map { DraftItem(it.id, it.text, it.done) }, t.assignees, t.prerequisites)
+        fun of(t: Task) = TaskDraft(t.title, t.notes, t.priority, t.due, t.items.map { DraftItem(it.id, it.text, it.done) }, t.assignees, t.prerequisites, t.reminders.orEmpty().sorted(), t.onlyKinds.orEmpty(), t.exceptKinds.orEmpty())
     }
 }
 
 /** What the tasks screens need from the server. */
 interface TasksBackend {
+    /** Kinds of day (id and name) a reminder can be limited to; empty for someone who may not read them. */
+    suspend fun dayKinds(groupId: String): List<Pair<String, String>> = emptyList()
+    /** Due times whose reminders were held back for this person's kind of day. */
+    suspend fun heldReminders(groupId: String, taskId: String): List<String> = emptyList()
+    /** My own waiting snoozes (a snooze puts only my reminder off). */
+    suspend fun snoozes(groupId: String): List<org.famlogic.core.api.models.ReminderSnooze> = emptyList()
+    suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun cancelSnooze(groupId: String, snoozeId: String) { throw ShellProblem("This cannot be done yet.") }
+    /** The saved `snooze.shortcuts` setting, or null when never chosen. */
+    suspend fun snoozeShortcuts(groupId: String): String? = null
+    suspend fun setSnoozeShortcuts(groupId: String, value: String) { throw ShellProblem("This cannot be done yet.") }
     suspend fun list(groupId: String, tab: TaskTab): List<Task>
     suspend fun members(groupId: String): List<Member>
     suspend fun create(groupId: String, draft: TaskDraft): Task
@@ -76,7 +93,7 @@ sealed interface TaskChange {
 fun newChangeId(): String = UUID.randomUUID().toString()
 
 /** The real thing, over the generated client. Every change carries a fresh change id so a repeated send is applied once. */
-class ApiTasksBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : TasksBackend {
+class ApiTasksBackend(private val baseUrl: String, private val client: Call.Factory = ApiClient.defaultClient) : TasksBackend {
     private val api = TasksApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
 
@@ -84,6 +101,16 @@ class ApiTasksBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
         guarded { api.listTasks(groupId, TasksApi.TabListTasks.entries.first { it.value == tab.id }).tasks }
 
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
+    private val settings = org.famlogic.core.api.apis.SettingsApi(baseUrl, client)
+    override suspend fun snoozes(groupId: String) = guarded { api.listReminderSnoozes(groupId).snoozes }
+    override suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) {
+        guarded { api.snoozeReminder(groupId, org.famlogic.core.api.models.SnoozeReminderRequest(recordRef = taskId, until = until)) }
+    }
+    override suspend fun cancelSnooze(groupId: String, snoozeId: String) { guarded { api.cancelReminderSnooze(groupId, snoozeId) } }
+    override suspend fun snoozeShortcuts(groupId: String) = guarded { settings.listMySettings(groupId).settings.firstOrNull { it.key == SnoozeShortcuts.KEY }?.value as? String }
+    override suspend fun setSnoozeShortcuts(groupId: String, value: String) { guarded { settings.setMySetting(groupId, SnoozeShortcuts.KEY, org.famlogic.core.api.models.SetMySettingRequest(value)) } }
+    override suspend fun dayKinds(groupId: String) = runCatching { org.famlogic.core.api.apis.DayprofilesApi(baseUrl, client).listDayProfiles(groupId).profiles.map { it.id to it.name } }.getOrDefault(emptyList())
+    override suspend fun heldReminders(groupId: String, taskId: String) = runCatching { api.listHeldTaskReminders(groupId, taskId).due }.getOrDefault(emptyList())
 
     override suspend fun create(groupId: String, draft: TaskDraft): Task = guarded {
         val items = draft.items.map { it.text.trim() }.filter { it.isNotEmpty() }
@@ -97,6 +124,9 @@ class ApiTasksBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
                 due = draft.due.ifEmpty { null },
                 assignees = draft.assignees.ifEmpty { null },
                 items = items.ifEmpty { null },
+                reminders = draft.reminders.takeIf { draft.due.isNotEmpty() && it.isNotEmpty() },
+                onlyKinds = draft.onlyKinds.ifEmpty { null },
+                exceptKinds = draft.exceptKinds.ifEmpty { null },
             ),
         )
         if (draft.prerequisites.isNotEmpty()) t = api.setTaskPrerequisites(groupId, t.id, SetPrerequisitesRequest(t.revision, newChangeId(), draft.prerequisites))
@@ -108,7 +138,10 @@ class ApiTasksBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
         val next = draft.items.filter { it.text.isNotBlank() }.map { TaskItemInput(text = it.text.trim(), done = it.done, id = it.id) }
         val itemsChanged = next.map { Triple(it.id, it.text, it.done) } != cur.items.map { Triple<String?, String, Boolean>(it.id, it.text, it.done) }
         val title = draft.title.trim()
-        val changed = title != cur.title || draft.notes != cur.notes || draft.priority != cur.priority || draft.due != cur.due || itemsChanged
+        val remindersChanged = draft.reminders != cur.reminders.orEmpty().sorted()
+        val onlyChanged = draft.onlyKinds.sorted() != cur.onlyKinds.orEmpty().sorted()
+        val exceptChanged = draft.exceptKinds.sorted() != cur.exceptKinds.orEmpty().sorted()
+        val changed = title != cur.title || draft.notes != cur.notes || draft.priority != cur.priority || draft.due != cur.due || itemsChanged || remindersChanged || onlyChanged || exceptChanged
         if (changed) {
             cur = api.editTask(
                 groupId, cur.id,
@@ -119,6 +152,9 @@ class ApiTasksBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
                     priority = draft.priority.takeIf { it != cur.priority }?.let { p -> EditTaskRequest.Priority.entries.first { it.value == p.value } },
                     due = draft.due.takeIf { it != cur.due },
                     items = next.takeIf { itemsChanged },
+                    reminders = draft.reminders.takeIf { remindersChanged },
+                    onlyKinds = draft.onlyKinds.takeIf { onlyChanged },
+                    exceptKinds = draft.exceptKinds.takeIf { exceptChanged },
                 ),
             )
         }

@@ -20,6 +20,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.famlogic.core.session.ShellProblem
+import org.famlogic.core.api.models.Task
 import org.famlogic.core.tasks.Editing
 import org.famlogic.core.tasks.TaskTab
 import org.famlogic.core.tasks.TasksModel
@@ -43,7 +44,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w390dp-h1400dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "w390dp-h3600dp-xxhdpi")
 class TasksTest {
     @get:Rule val rule = createComposeRule()
     init { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC")) }
@@ -148,6 +149,35 @@ class TasksTest {
         rule.waitForIdle()
         assertTrue(backend.created.isEmpty())
         rule.onNodeWithText("Write the due time like 2026-12-24 18:00", substring = true).assertExists()
+    }
+
+    @Test fun remindersCanBeLimitedToKindsOfDayAndTheHeldDaysShowWithoutNamingAKind() {
+        val backend = FakeTasks()
+        backend.kinds = listOf("k1" to "School day", "k2" to "Sick day")
+        backend.held = listOf("2026-12-24T09:00:00Z")
+        val m = model(backend)
+        val t1 = cedarTasks.first { it.id == "t1" }.copy(reminders = listOf(15), onlyKinds = listOf("k1"))
+        m.edit(Editing.Existing(t1))
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Held for you because of your kind of day: 2026-12-24.").assertExists()
+        rule.onNodeWithContentDescription("Do not remind on Sick day").performClick()
+        rule.onNodeWithContentDescription("Remind 60 minutes before").performClick()
+        rule.onAllNodesWithText("Save").filterToClickable().performClick()
+        rule.waitForIdle()
+        val d = backend.edits.single()
+        assertEquals(listOf(15, 60), d.reminders)
+        assertEquals(listOf("k1"), d.onlyKinds)
+        assertEquals(listOf("k2"), d.exceptKinds)
+    }
+
+    @Test fun noKindChoicesAreOfferedWhenKindsOfDayCannotBeRead() {
+        val m = model(FakeTasks())
+        m.edit(Editing.Existing(cedarTasks.first { it.id == "t1" }.copy(reminders = listOf(15))))
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Remind before it is due").assertExists()
+        rule.onNodeWithText("Do not remind people on these kinds of day:").assertDoesNotExist()
     }
 
     private fun targets(mode: UiMode, min: androidx.compose.ui.unit.Dp) {
@@ -257,6 +287,42 @@ class TasksTest {
         assertEquals(listOf<org.famlogic.core.tasks.TaskChange>(org.famlogic.core.tasks.TaskChange.Create("Buy stamps", emptyList())), kept)
         assertShown("Buy stamps", 1)
         assertShown("Waiting to send", 1)
+    }
+
+
+    @Test fun `snoozing a task puts only my reminder off until a shortcut's time`() {
+        val b = FakeTasks()
+        val zone = java.time.ZoneId.of("UTC")
+        val m = TasksModel({ b }, CoroutineScope(Dispatchers.Unconfined), zone = zone, clock = { java.time.Instant.parse("2026-12-23T10:00:00Z") }).also { it.open("g1") }
+        show(m)
+        rule.waitForIdle()
+        val title = b.tasks.first { it.kind == Task.Kind.single && it.status != Task.Status.done }
+        rule.onNodeWithContentDescription("Snooze ${title.title}").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Only your own reminder moves. The due date and everyone else's reminders stay as they are.").assertExists()
+        rule.onNodeWithText("This evening").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(title.id to java.time.OffsetDateTime.parse("2026-12-23T18:00:00Z")), b.snoozed)
+    }
+
+    @Test fun `a waiting snooze can be cancelled and my shortcuts changed`() {
+        val b = FakeTasks()
+        val title = b.tasks.first { it.kind == Task.Kind.single && it.status != Task.Status.done }
+        b.waiting = listOf(org.famlogic.core.api.models.ReminderSnooze("sn1", title.id, java.time.OffsetDateTime.parse("2026-12-24T08:00:00Z")))
+        val m = TasksModel({ b }, CoroutineScope(Dispatchers.Unconfined), zone = java.time.ZoneId.of("UTC")).also { it.open("g1") }
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Snooze ${title.title}").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Snoozed until Thu 24 Dec, 8:00 AM").assertExists()
+        rule.onNodeWithText("Cancel snooze").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Cancel snooze").assertDoesNotExist()
+        rule.onNodeWithText("Change my shortcuts").performClick()
+        rule.onNodeWithContentDescription("Next week").performClick()
+        rule.onNodeWithText("Save my list").performClick()
+        rule.waitForIdle()
+        assertEquals("in1h,evening,tomorrow,weekend,nextweek", b.shortcuts)
     }
 }
 

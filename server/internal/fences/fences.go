@@ -82,6 +82,8 @@ type Service struct {
 	Places Places
 	Notify Notifier
 	Clock  func() time.Time
+	// OnArrive, when set, is told of every settled arrival (account and place), for things that wait for one, such as a snooze.
+	OnArrive func(ctx context.Context, group, account, place string) error
 }
 
 func (s *Service) now() time.Time {
@@ -237,6 +239,11 @@ func (s *Service) Observe(ctx context.Context, a records.Actor, member string, p
 		dir := Leave
 		if now == 1 {
 			dir = Arrive
+		}
+		if dir == Arrive && s.OnArrive != nil {
+			if err := s.OnArrive(ctx, a.GroupID, a.AccountID, pl.ID); err != nil {
+				return err
+			}
 		}
 		if err := s.fire(ctx, a, member, pl.ID, dir); err != nil {
 			return err

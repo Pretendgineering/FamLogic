@@ -48,7 +48,20 @@ val cedarTasks = listOf(
 class FakeTasks(var tasks: List<Task> = cedarTasks) : TasksBackend {
     var failWith: ShellProblem? = null
     val created = mutableListOf<TaskDraft>()
+    val edits = mutableListOf<TaskDraft>()
+    var kinds: List<Pair<String, String>> = emptyList()
+    var held: List<String> = emptyList()
+    override suspend fun dayKinds(groupId: String) = kinds
+    override suspend fun heldReminders(groupId: String, taskId: String) = held
     val deleted = mutableListOf<String>()
+    val snoozed = mutableListOf<Pair<String, java.time.OffsetDateTime>>()
+    var waiting = listOf<org.famlogic.core.api.models.ReminderSnooze>()
+    var shortcuts: String? = null
+    override suspend fun snoozes(groupId: String) = waiting
+    override suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) { check(); snoozed += taskId to until }
+    override suspend fun cancelSnooze(groupId: String, snoozeId: String) { waiting = waiting.filter { it.id != snoozeId } }
+    override suspend fun snoozeShortcuts(groupId: String) = shortcuts
+    override suspend fun setSnoozeShortcuts(groupId: String, value: String) { shortcuts = value }
 
     private fun check() { failWith?.let { throw it } }
 
@@ -62,7 +75,7 @@ class FakeTasks(var tasks: List<Task> = cedarTasks) : TasksBackend {
         return t
     }
     override suspend fun edit(groupId: String, current: Task, draft: TaskDraft): Task {
-        check()
+        check(); edits += draft
         val t = current.copy(title = draft.title.trim(), notes = draft.notes, priority = draft.priority, due = draft.due, assignees = draft.assignees)
         tasks = tasks.map { if (it.id == t.id) t else it }
         return t

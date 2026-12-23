@@ -5551,6 +5551,16 @@ type ChatMessageList struct {
 	Messages []ChatMessage `json:"messages"`
 }
 
+// ChatModeratorList defines model for ChatModeratorList.
+type ChatModeratorList struct {
+	Moderators []ChatPerson `json:"moderators"`
+}
+
+// ChatModeratorSet defines model for ChatModeratorSet.
+type ChatModeratorSet struct {
+	Reviewer bool `json:"reviewer"`
+}
+
 // ChatPerson defines model for ChatPerson.
 type ChatPerson struct {
 	MembershipId string `json:"membershipId"`
@@ -5569,6 +5579,65 @@ type ChatReaction struct {
 	Count int    `json:"count"`
 	Emoji string `json:"emoji"`
 	Mine  bool   `json:"mine"`
+}
+
+// ChatReport defines model for ChatReport.
+type ChatReport struct {
+	// Conversation The kind of conversation: channel, direct or multi. Never who is in it.
+	Conversation string `json:"conversation"`
+	CreatedAt    string `json:"createdAt"`
+	Id           string `json:"id"`
+	MessageId    string `json:"messageId"`
+	Reason       string `json:"reason"`
+	Reporter     string `json:"reporter"`
+	ResolvedAt   string `json:"resolvedAt"`
+	ResolvedBy   string `json:"resolvedBy"`
+
+	// Reviewers Only on a report just made: how many people can review it.
+	Reviewers *int `json:"reviewers,omitempty"`
+
+	// State open, dismissed or removed.
+	State string `json:"state"`
+
+	// TalkTo Only on a report just made with nobody to review it: Group Admins to talk to instead.
+	TalkTo *[]string `json:"talkTo,omitempty"`
+}
+
+// ChatReportList defines model for ChatReportList.
+type ChatReportList struct {
+	Reports []ChatReport `json:"reports"`
+}
+
+// ChatReportRequest defines model for ChatReportRequest.
+type ChatReportRequest struct {
+	// Reason Up to 500 characters.
+	Reason string `json:"reason"`
+}
+
+// ChatResolve defines model for ChatResolve.
+type ChatResolve struct {
+	// Remove true removes the message for everyone, false dismisses the report.
+	Remove bool `json:"remove"`
+}
+
+// ChatReview defines model for ChatReview.
+type ChatReview struct {
+	Deleted bool `json:"deleted"`
+
+	// Held false once the 30 day hold ended and the content was emptied.
+	Held     bool             `json:"held"`
+	Reads    []ChatReviewRead `json:"reads"`
+	Report   ChatReport       `json:"report"`
+	Sender   string           `json:"sender"`
+	SentAt   string           `json:"sentAt"`
+	Text     string           `json:"text"`
+	Versions []ChatVersion    `json:"versions"`
+}
+
+// ChatReviewRead defines model for ChatReviewRead.
+type ChatReviewRead struct {
+	At       string `json:"at"`
+	Reviewer string `json:"reviewer"`
 }
 
 // ChatSend defines model for ChatSend.
@@ -6462,6 +6531,12 @@ type CreateTripStopRequest struct {
 
 // CreateTripStopRequestKind defines model for CreateTripStopRequest.Kind.
 type CreateTripStopRequestKind string
+
+// CreateWebhookRequest defines model for CreateWebhookRequest.
+type CreateWebhookRequest struct {
+	Kinds []string `json:"kinds"`
+	Url   string   `json:"url"`
+}
 
 // CreatedCareCard defines model for CreatedCareCard.
 type CreatedCareCard struct {
@@ -9541,9 +9616,14 @@ type RedeemPairingCodeRequestDeviceKind string
 
 // ReminderSnooze defines model for ReminderSnooze.
 type ReminderSnooze struct {
-	Id        string    `json:"id"`
-	RecordRef string    `json:"recordRef"`
-	WakeAt    time.Time `json:"wakeAt"`
+	Id string `json:"id"`
+
+	// PlaceId Set when the reminder comes back on arrival at this saved place.
+	PlaceId   *string `json:"placeId,omitempty"`
+	RecordRef string  `json:"recordRef"`
+
+	// WakeAt When it comes back; for a snooze that waits for a place, the latest it waits.
+	WakeAt time.Time `json:"wakeAt"`
 }
 
 // ReminderSnoozeList defines model for ReminderSnoozeList.
@@ -10852,9 +10932,14 @@ type SkipChoreRequest struct {
 
 // SnoozeReminderRequest defines model for SnoozeReminderRequest.
 type SnoozeReminderRequest struct {
+	// PlaceId A saved place the person can see. The reminder comes back when they arrive there, or at until if they have not.
+	PlaceId *string `json:"placeId,omitempty"`
+
 	// RecordRef The id of the task or event whose reminder is put off.
-	RecordRef string    `json:"recordRef"`
-	Until     time.Time `json:"until"`
+	RecordRef string `json:"recordRef"`
+
+	// Until When it comes back; with a placeId, the latest it waits for the person to arrive.
+	Until time.Time `json:"until"`
 }
 
 // StartJourneyRequest defines model for StartJourneyRequest.
@@ -11570,6 +11655,40 @@ type WakeStateState string
 // WakeStateSymbol defines model for WakeState.Symbol.
 type WakeStateSymbol string
 
+// Webhook defines model for Webhook.
+type Webhook struct {
+	CreatedAt time.Time  `json:"createdAt"`
+	Id        string     `json:"id"`
+	Kinds     []string   `json:"kinds"`
+	LastAt    *time.Time `json:"lastAt,omitempty"`
+
+	// LastResult What the last try ended in, in plain words.
+	LastResult string `json:"lastResult"`
+	Paused     bool   `json:"paused"`
+	PausedWhy  string `json:"pausedWhy"`
+	Url        string `json:"url"`
+}
+
+// WebhookCreated defines model for WebhookCreated.
+type WebhookCreated struct {
+	// Secret Shown once.
+	Secret  string  `json:"secret"`
+	Webhook Webhook `json:"webhook"`
+}
+
+// WebhookList defines model for WebhookList.
+type WebhookList struct {
+	// Kinds The kinds of event a webhook can ask for.
+	Kinds    []string  `json:"kinds"`
+	Webhooks []Webhook `json:"webhooks"`
+}
+
+// WebhookTestResult defines model for WebhookTestResult.
+type WebhookTestResult struct {
+	// Result delivered, or why it was not.
+	Result string `json:"result"`
+}
+
 // GetDisplayCalendarParams defines parameters for GetDisplayCalendar.
 type GetDisplayCalendarParams struct {
 	From time.Time `form:"from" json:"from"`
@@ -11966,6 +12085,9 @@ type CreateGroupJSONRequestBody = CreateGroupRequest
 // CreateAgentCredentialJSONRequestBody defines body for CreateAgentCredential for application/json ContentType.
 type CreateAgentCredentialJSONRequestBody = CreateAgentCredentialRequest
 
+// CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
+type CreateWebhookJSONRequestBody = CreateWebhookRequest
+
 // CreateAlbumJSONRequestBody defines body for CreateAlbum for application/json ContentType.
 type CreateAlbumJSONRequestBody = CreateAlbumRequest
 
@@ -12025,6 +12147,15 @@ type EditChatMessageJSONRequestBody = ChatEdit
 
 // ReactToChatMessageJSONRequestBody defines body for ReactToChatMessage for application/json ContentType.
 type ReactToChatMessageJSONRequestBody = ChatReact
+
+// ReportChatMessageJSONRequestBody defines body for ReportChatMessage for application/json ContentType.
+type ReportChatMessageJSONRequestBody = ChatReportRequest
+
+// SetChatModeratorJSONRequestBody defines body for SetChatModerator for application/json ContentType.
+type SetChatModeratorJSONRequestBody = ChatModeratorSet
+
+// ResolveChatReportJSONRequestBody defines body for ResolveChatReport for application/json ContentType.
+type ResolveChatReportJSONRequestBody = ChatResolve
 
 // SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
 type SetChatSupervisionJSONRequestBody = ChatSupervisionSet
@@ -12712,6 +12843,9 @@ type SetMapServicesJSONRequestBody = MapServicesRequest
 
 // AllowOutboundHostJSONRequestBody defines body for AllowOutboundHost for application/json ContentType.
 type AllowOutboundHostJSONRequestBody = AllowOutboundHostRequest
+
+// AllowWebhookHostJSONRequestBody defines body for AllowWebhookHost for application/json ContentType.
+type AllowWebhookHostJSONRequestBody = AllowOutboundHostRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest

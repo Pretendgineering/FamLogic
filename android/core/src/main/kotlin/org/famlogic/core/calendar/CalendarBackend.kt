@@ -37,6 +37,10 @@ interface CalendarBackend {
     suspend fun invitations(groupId: String): List<CalendarInvitation>
     suspend fun answer(groupId: String, eventId: String, response: CalendarRsvpRequest.Response)
     suspend fun event(groupId: String, eventId: String): CalendarEvent
+    /** Kinds of day (id and name) a reminder can be limited to; empty for someone who may not read them. */
+    suspend fun dayKinds(groupId: String): List<Pair<String, String>> = emptyList()
+    /** Days on which this person's reminders for an event were held back for their kind of day. */
+    suspend fun heldReminders(groupId: String, eventId: String): List<String> = emptyList()
     suspend fun members(groupId: String): List<Member>
     suspend fun sharing(groupId: String, calendarId: String): List<CalendarShareRule>
     suspend fun setSharing(groupId: String, calendarId: String, rules: List<CalendarShareRule>, changeId: String): Calendar
@@ -107,6 +111,8 @@ class ApiCalendarBackend(private val baseUrl: String, private val client: Call.F
     override suspend fun answer(groupId: String, eventId: String, response: CalendarRsvpRequest.Response) =
         guarded { api.answerCalendarEventInvite(groupId, eventId, CalendarRsvpRequest(response)) }
     override suspend fun event(groupId: String, eventId: String) = guarded { api.getCalendarEvent(groupId, eventId) }
+    override suspend fun dayKinds(groupId: String) = runCatching { org.famlogic.core.api.apis.DayprofilesApi(baseUrl, client).listDayProfiles(groupId).profiles.map { it.id to it.name } }.getOrDefault(emptyList())
+    override suspend fun heldReminders(groupId: String, eventId: String) = runCatching { api.listHeldEventReminders(groupId, eventId).days }.getOrDefault(emptyList())
     override suspend fun sharing(groupId: String, calendarId: String) = guarded { api.getCalendarSharing(groupId, calendarId).rules }
     override suspend fun setSharing(groupId: String, calendarId: String, rules: List<CalendarShareRule>, changeId: String) =
         guarded { api.setCalendarSharing(groupId, calendarId, CalendarSharing(rules, changeId)) }

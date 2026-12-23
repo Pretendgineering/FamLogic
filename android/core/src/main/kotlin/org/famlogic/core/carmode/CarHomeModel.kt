@@ -9,6 +9,8 @@ import okhttp3.Call
 import org.famlogic.core.api.apis.LauncherApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
+import org.famlogic.core.maintenance.MaintenanceBackend
+import org.famlogic.core.map.JourneysBackend
 
 /** What a guardian saved for one car screen: who may drive and what stays open while driving. */
 data class CarProfile(val vehicleId: String, val drivers: List<Driver>, val openWhileDriving: Set<CarFunction>)
@@ -64,33 +66,52 @@ class CarHomeModel(
     private val backend: () -> CarBackend?,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    maintenance: () -> MaintenanceBackend? = { null },
+    journeys: () -> JourneysBackend? = { null },
+    names: suspend (String) -> Map<String, String> = { emptyMap() },
 ) {
     private val _state = MutableStateFlow(CarHomeState())
     val state: StateFlow<CarHomeState> = _state
+    /** Maintenance, fuel and the driver card of the car's vehicle. Filled only while parked, emptied the moment it is not. */
+    val parked = CarParkedModel(maintenance, scope)
+    /** Telling people I left and my ETA for a trip. Never a position; off unless chosen for each trip. */
+    val trips = CarTripModel(journeys, scope, names)
+    private var currentGroup = ""
+
+    /** Every change of state ends here, so the parked-only data can never outlive being parked. */
+    private fun mutate(change: (CarHomeState) -> CarHomeState) {
+        val before = _state.value
+        val after = change(before)
+        _state.value = after
+        val wasParked = before.car.effective == DriveState.Parked
+        val isParked = after.active && after.car.effective == DriveState.Parked
+        if (isParked && !wasParked) after.profile?.let { parked.load(currentGroup, it.vehicleId) }
+        if (!isParked && wasParked) parked.clear()
+    }
 
     fun load(groupId: String, deviceId: String) {
         val b = backend() ?: return
         scope.launch {
             when (val r = b.profile(groupId, deviceId)) {
-                is CarLookup.Car -> _state.update { s ->
+                is CarLookup.Car -> { currentGroup = groupId; trips.load(groupId); mutate { s ->
                     val keep = s.car.driver?.takeIf { d -> r.profile.drivers.any { it.membershipId == d.membershipId } }
                     s.copy(active = true, profile = r.profile, car = s.car.chooseDriver(keep).withRestrictions(CarRestrictions(r.profile.openWhileDriving)))
-                }
-                CarLookup.NotCar -> _state.value = CarHomeState()
+                } }
+                CarLookup.NotCar -> { trips.clear(); mutate { CarHomeState() } }
                 CarLookup.Unreachable -> Unit
             }
         }
     }
 
-    fun chooseDriver(membershipId: String?) = _state.update { s ->
+    fun chooseDriver(membershipId: String?) = mutate { s ->
         val d = s.profile?.drivers?.firstOrNull { it.membershipId == membershipId }
         s.copy(car = s.car.chooseDriver(d))
     }
 
-    fun confirmParked() = _state.update { it.copy(car = it.car.confirmParked(clock())) }
-    fun sample(x: Sample) = _state.update { it.copy(car = it.car.sample(x)) }
-    fun tick() = _state.update { it.copy(car = it.car.tick(clock())) }
+    fun confirmParked() = mutate { it.copy(car = it.car.confirmParked(clock())) }
+    fun sample(x: Sample) = mutate { it.copy(car = it.car.sample(x)) }
+    fun tick() = mutate { it.copy(car = it.car.tick(clock())) }
     fun notified(count: Int) = _state.update { it.copy(car = it.car.notified(count)) }
     /** The head unit reconnected or restarted: driving again until parked is proven. */
-    fun reconnected() = _state.update { it.copy(car = it.car.reset()) }
+    fun reconnected() = mutate { it.copy(car = it.car.reset()) }
 }

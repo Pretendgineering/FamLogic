@@ -251,6 +251,13 @@ class CalendarTest {
         assertFalse(m.state.value.addingCalendar)
     }
 
+    @Test fun `a new calendar is offered only when the Calendar rule allows creating one`() {
+        val m = model(FakeCalendar())
+        rule.setContent { androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.shell.LocalMay provides { area, action -> !(area == "calendar" && action != "view") }) { FamTheme(UiPrefs()) { val s by m.state.collectAsState(); CalendarScreen(s, m, "Cedar family") { today } } } }
+        rule.waitForIdle()
+        shown("New calendar", 0)
+    }
+
     @Test fun `adding an event sends wall-clock times in the viewer's zone`() {
         val b = FakeCalendar()
         val e = editor(b, EventTarget(null, LocalDate.of(2026, 12, 24)))
@@ -407,6 +414,36 @@ class CalendarTest {
         val r = b.edits.single()
         assertEquals("FREQ=MONTHLY;BYDAY=2SA", r.rule)
         assertEquals(listOf(7, 60), r.reminders)
+    }
+
+    @Test fun `reminders can be limited to kinds of day and a person sees the days held for them`() {
+        val b = FakeCalendar(event = calEvent(rule = "FREQ=WEEKLY", reminders = listOf(15)).copy(onlyKinds = listOf("k-school")))
+        b.kinds = listOf("k-school" to "School day", "k-sick" to "Sick day")
+        b.held = listOf("2026-12-24")
+        val e = editor(b, EventTarget(cedarOccurrences[0], LocalDate.of(2026, 12, 23)))
+        e.scope(ChangeScope.Series)
+        assertEquals(setOf("k-school"), e.state.value.onlyKinds)
+        assertEquals(listOf("School day", "Sick day"), e.state.value.dayKinds.map { it.second })
+        assertEquals(listOf("2026-12-24"), e.state.value.held)
+        e.exceptKind("k-sick", true)
+        e.onlyKind("k-school", false)
+        e.save(confirmedDrop = true)
+        val r = b.edits.single()
+        assertEquals(emptyList<String>(), r.onlyKinds)
+        assertEquals(listOf("k-sick"), r.exceptKinds)
+    }
+
+    @Test fun `no kinds are offered or sent when kinds of day cannot be read`() {
+        val b = FakeCalendar()
+        val e = editor(b, EventTarget(null, LocalDate.of(2026, 12, 24)))
+        e.title("Picnic")
+        e.calendar("cal-1")
+        e.remind(15, true)
+        e.save()
+        val r = b.created.single()
+        assertEquals(emptyList<Pair<String, String>>(), e.state.value.dayKinds)
+        assertNull(r.onlyKinds)
+        assertNull(r.exceptKinds)
     }
 
     @Test fun `targets are big enough in both modes`() {

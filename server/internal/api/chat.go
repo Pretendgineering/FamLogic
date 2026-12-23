@@ -26,6 +26,20 @@ type ChatService interface {
 	Versions(ctx context.Context, a records.Actor, id string) ([]chat.Version, error)
 	React(ctx context.Context, a records.Actor, id, emoji string, on bool) (chat.Message, error)
 	MarkRead(ctx context.Context, a records.Actor, conv string) error
+	ReportMessage(ctx context.Context, a records.Actor, id, reason string) (chat.Report, error)
+	Reports(ctx context.Context, a records.Actor) ([]chat.Report, error)
+	Review(ctx context.Context, a records.Actor, id string) (chat.Review, error)
+	Resolve(ctx context.Context, a records.Actor, id string, remove bool) (chat.Report, error)
+	Moderators(ctx context.Context, a records.Actor) ([]chat.Person, error)
+	SetModerator(ctx context.Context, a records.Actor, who string, on bool) error
+}
+
+func apiChatReport(r chat.Report) ChatReport {
+	var talk *[]string
+	if r.Reviewers != nil {
+		talk = &r.TalkTo
+	}
+	return ChatReport{Id: r.ID, MessageId: r.MessageID, Conversation: r.Conversation, Reporter: r.Reporter, Reason: r.Reason, CreatedAt: r.CreatedAt, State: r.State, ResolvedBy: r.ResolvedBy, ResolvedAt: r.ResolvedAt, Reviewers: r.Reviewers, TalkTo: talk}
 }
 
 func apiChatConversation(c chat.Conversation) ChatConversation {
@@ -184,6 +198,80 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 	})
 	route("POST "+base+"/conversations/{conversationId}/read", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := cs.MarkRead(r.Context(), a, r.PathValue("conversationId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+base+"/messages/{messageId}/report", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatReportRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		rep, err := cs.ReportMessage(r.Context(), a, r.PathValue("messageId"), in.Reason)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiChatReport(rep))
+	})
+	route("GET "+base+"/reports", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.Reports(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatReportList{Reports: make([]ChatReport, 0, len(list))}
+		for _, x := range list {
+			out.Reports = append(out.Reports, apiChatReport(x))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("GET "+base+"/reports/{reportId}", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		rv, err := cs.Review(r.Context(), a, r.PathValue("reportId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatReview{Report: apiChatReport(rv.Report), Sender: rv.Sender, SentAt: rv.SentAt, Text: rv.Text, Deleted: rv.Deleted, Held: rv.Held, Versions: make([]ChatVersion, 0, len(rv.Versions)), Reads: make([]ChatReviewRead, 0, len(rv.Reads))}
+		for _, v := range rv.Versions {
+			out.Versions = append(out.Versions, ChatVersion{Text: v.Text, ReplacedAt: v.ReplacedAt})
+		}
+		for _, x := range rv.Reads {
+			out.Reads = append(out.Reads, ChatReviewRead{Reviewer: x.Reviewer, At: x.At})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/reports/{reportId}/resolve", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatResolve
+		if !decode(w, r, &in) {
+			return
+		}
+		rep, err := cs.Resolve(r.Context(), a, r.PathValue("reportId"), in.Remove)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiChatReport(rep))
+	})
+	route("GET "+base+"/moderators", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		ms, err := cs.Moderators(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatModeratorList{Moderators: make([]ChatPerson, 0, len(ms))}
+		for _, p := range ms {
+			out.Moderators = append(out.Moderators, ChatPerson{MembershipId: p.MembershipID, Name: p.Name})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+base+"/moderators/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatModeratorSet
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := cs.SetModerator(r.Context(), a, r.PathValue("membershipId"), in.Reviewer); err != nil {
 			fail(w, err)
 			return
 		}
