@@ -38,7 +38,7 @@ var (
 	ErrNotAllowed = records.ErrNotAllowed
 	ErrNotFound   = records.ErrNotFound
 	// ErrOff means the group has switched the tool off.
-	ErrOff = errors.New("timers are switched off for this group")
+	ErrOff = errors.New("Timers are switched off for this group.")
 	// ErrState means the action does not fit the timer's state.
 	ErrState = errors.New("that cannot be done to a timer in this state")
 )

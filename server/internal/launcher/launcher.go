@@ -25,7 +25,7 @@ var (
 	ErrNotAllowed = records.ErrNotAllowed
 	ErrNotFound   = records.ErrNotFound
 	ErrConflict   = errors.New("the rules changed since you opened them")
-	ErrOff        = errors.New("Screen time is switched off for this group")
+	ErrOff        = errors.New("Screen time is switched off for this group.")
 )
 
 // Device is one phone, tablet or head unit running the Launcher.
