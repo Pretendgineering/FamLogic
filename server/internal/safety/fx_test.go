@@ -26,7 +26,13 @@ type fx struct {
 	robinMem, julesMem string
 	patMem             string
 	sent               []told
+	inZone             func(lat, lng float64) bool // the test's private zone, if any
 	group              string
+}
+
+// Inside is the fixture's private zone.
+func (f *fx) Inside(_ context.Context, _, _ string, lat, lng float64) (bool, error) {
+	return f.inZone != nil && f.inZone(lat, lng), nil
 }
 
 func (f *fx) Notify(_ context.Context, n notify.Notice) (notify.Outcome, int, error) {
@@ -88,6 +94,8 @@ func newFx(t *testing.T) (*fx, context.Context) {
 	f := &fx{now: &now, db: db, group: cedar.GroupID, robinMem: m.MembershipID, julesMem: cedar.MembershipID, patMem: pm.MembershipID,
 		pat:   records.Actor{AccountID: "acc_pat", GroupID: cedar.GroupID},
 		robin: records.Actor{AccountID: "acc_robin", GroupID: cedar.GroupID}, jules: records.Actor{AccountID: "acc_jules", GroupID: cedar.GroupID}}
-	f.c = &Service{DB: db, Allow: allow, Notify: f, Seal: kr, Clock: clock}
+	f.c = &Service{DB: db, Allow: allow, Notify: f, Seal: kr, Zones: f, Clock: clock}
 	return f, ctx
 }
+
+func (f *fx) tick(d time.Duration) { *f.now = f.now.Add(d) }

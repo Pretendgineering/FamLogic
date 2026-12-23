@@ -25544,6 +25544,118 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/sos/{sosId}/position:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sosId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: shareSafetySosPosition
+      summary: Add where I am to my SOS
+      description: "The current reading and, if the phone has one, its last reading from before. A reading inside any of my private zones is dropped without saying so, and what my contacts see is the newest reading from outside, labelled last known once older than three minutes. Ends with the SOS. Never on a practice SOS."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyPositionReport'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetySos'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/journeys/{journeyId}/position:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: shareSafeJourneyPosition
+      summary: Add where I am to my journey
+      description: "Only for a journey started with shareLocation. The same zone rule as an SOS. Only I and the people who acknowledged watching see it, and only while the journey is active."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyPositionReport'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourney'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -33076,6 +33188,8 @@ components:
     SafetySosRequest:
       type: object
       properties:
+        position: {$ref: '#/components/schemas/SafetyFix'}
+        lastKnown: {$ref: '#/components/schemas/SafetyFix'}
         note: {type: string}
         practice: {type: boolean, description: "A rehearsal: recorded, sent to nobody."}
     SafetySosRespondRequest:
@@ -33109,6 +33223,7 @@ components:
         lastSentAt: {type: string}
         resolvedAt: {type: string}
         recipients: {type: array, items: {$ref: '#/components/schemas/SafetySosRecipient'}, description: "Empty when I have no contacts, so nobody was told."}
+        position: {$ref: '#/components/schemas/SafetyPosition'}
     SafetySosList:
       type: object
       required: [sos]
@@ -33161,6 +33276,7 @@ components:
       type: object
       required: [durationMin]
       properties:
+        shareLocation: {type: boolean, description: "Let the people who acknowledge watching see where I am while the journey is active."}
         destination: {type: string, description: "A label of up to 80 characters; never coordinates."}
         durationMin: {type: integer}
         checkInEveryMin: {type: integer, description: "0 for none, otherwise 5 minutes or more and no longer than the journey."}
@@ -33201,8 +33317,32 @@ components:
         mine: {type: boolean}
         watching: {type: string, description: "waiting until someone acknowledges, then watched; nobody when none were asked."}
         watchers: {type: array, items: {$ref: '#/components/schemas/SafeJourneyWatcher'}}
+        shareLocation: {type: boolean}
+        position: {$ref: '#/components/schemas/SafetyPosition'}
     SafeJourneyList:
       type: object
       required: [journeys]
       properties:
         journeys: {type: array, items: {$ref: '#/components/schemas/SafeJourney'}}
+    SafetyFix:
+      type: object
+      required: [lat, lng]
+      properties:
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        accuracyM: {type: number, format: double}
+        at: {type: string, description: "When it was taken, RFC 3339. Left out means now."}
+    SafetyPositionReport:
+      type: object
+      properties:
+        position: {$ref: '#/components/schemas/SafetyFix'}
+        lastKnown: {$ref: '#/components/schemas/SafetyFix'}
+    SafetyPosition:
+      type: object
+      required: [lat, lng, accuracyM, at, live]
+      properties:
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+        accuracyM: {type: number, format: double}
+        at: {type: string}
+        live: {type: boolean, description: "False when older than three minutes: the last position from outside the person's private zones."}

@@ -9781,6 +9781,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/safety/sos/{sosId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add where I am to my SOS
+         * @description The current reading and, if the phone has one, its last reading from before. A reading inside any of my private zones is dropped without saying so, and what my contacts see is the newest reading from outside, labelled last known once older than three minutes. Ends with the SOS. Never on a practice SOS.
+         */
+        post: operations["shareSafetySosPosition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/position": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add where I am to my journey
+         * @description Only for a journey started with shareLocation. The same zone rule as an SOS. Only I and the people who acknowledged watching see it, and only while the journey is active.
+         */
+        post: operations["shareSafeJourneyPosition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -14746,6 +14792,8 @@ export interface components {
             rides: components["schemas"]["SafetyRide"][];
         };
         SafetySosRequest: {
+            position?: components["schemas"]["SafetyFix"];
+            lastKnown?: components["schemas"]["SafetyFix"];
             note?: string;
             /** @description A rehearsal: recorded, sent to nobody. */
             practice?: boolean;
@@ -14783,6 +14831,7 @@ export interface components {
             resolvedAt: string;
             /** @description Empty when I have no contacts, so nobody was told. */
             recipients: components["schemas"]["SafetySosRecipient"][];
+            position?: components["schemas"]["SafetyPosition"];
         };
         SafetySosList: {
             sos: components["schemas"]["SafetySos"][];
@@ -14828,6 +14877,8 @@ export interface components {
             views?: components["schemas"]["EmergencyCardView"][];
         };
         SafeJourneyInput: {
+            /** @description Let the people who acknowledge watching see where I am while the journey is active. */
+            shareLocation?: boolean;
             /** @description A label of up to 80 characters; never coordinates. */
             destination?: string;
             durationMin: number;
@@ -14869,9 +14920,36 @@ export interface components {
             /** @description waiting until someone acknowledges, then watched; nobody when none were asked. */
             watching: string;
             watchers: components["schemas"]["SafeJourneyWatcher"][];
+            shareLocation?: boolean;
+            position?: components["schemas"]["SafetyPosition"];
         };
         SafeJourneyList: {
             journeys: components["schemas"]["SafeJourney"][];
+        };
+        SafetyFix: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: double */
+            accuracyM?: number;
+            /** @description When it was taken, RFC 3339. Left out means now. */
+            at?: string;
+        };
+        SafetyPositionReport: {
+            position?: components["schemas"]["SafetyFix"];
+            lastKnown?: components["schemas"]["SafetyFix"];
+        };
+        SafetyPosition: {
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            /** Format: double */
+            accuracyM: number;
+            at: string;
+            /** @description False when older than three minutes: the last position from outside the person's private zones. */
+            live: boolean;
         };
     };
     responses: never;
@@ -46666,6 +46744,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    shareSafetySosPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyPositionReport"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    shareSafeJourneyPosition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyPositionReport"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Not signed in. */

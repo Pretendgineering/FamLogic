@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine, watchingLine } from './words';
+import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine, watchingLine, positionLine } from './words';
 
 describe('safety words', () => {
   it('reads and writes times', () => {
@@ -35,5 +35,18 @@ describe('safety words', () => {
     expect(watchingLine({ watching: 'nobody', watchers: [] })).toBe('Nobody was asked to watch.');
     expect(watchingLine({ watching: 'waiting', watchers: [{ name: 'Jules', state: 'requested' }] })).toBe('Waiting for someone to watch.');
     expect(watchingLine({ watching: 'watched', watchers: [{ name: 'Jules', state: 'acknowledged' }, { name: 'Pat', state: 'requested' }] })).toBe('Watched by Jules.');
+  });
+});
+
+describe('positionLine', () => {
+  const p = { lat: 10.5, lng: 20.25, accuracyM: 12, at: '2026-12-23T10:00:00Z', live: true };
+  const spot = `${(10.5).toFixed(5)}, ${(20.25).toFixed(5)}`;
+  it('says now for a fresh reading', () => {
+    expect(positionLine(p, () => '10:00')).toBe(`Where they are now: ${spot}, within about 12 metres, as of 10:00.`);
+  });
+  it('calls an older reading the last known one and never says why', () => {
+    const line = positionLine({ ...p, live: false }, () => '09:50');
+    expect(line).toBe(`Last known position: ${spot}, within about 12 metres, from 09:50. They may be somewhere else now.`);
+    expect(line).not.toMatch(/zone|hidden|private/i);
   });
 });

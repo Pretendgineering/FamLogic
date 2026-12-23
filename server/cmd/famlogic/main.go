@@ -312,6 +312,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return 0, calendar.ErrNotFound
 	}
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
+	safetySvc.Zones = zoneInside{zoneSvc}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
@@ -339,7 +340,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
 	dayProfileSvc.Notify = outbox
 	dayProfileSvc.Register(jobEngine) // handover reminders; before the loop starts
-	profileSvc.Register(jobEngine) // size reminders; before the loop starts
+	profileSvc.Register(jobEngine)    // size reminders; before the loop starts
 	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
 		return fail(1, "profile size reminders: %s", err)
 	}
@@ -671,4 +672,13 @@ func (c calendarDays) DaysShown(ctx context.Context, a calendar.Actor, from, to 
 		out = append(out, calendar.DayShown{Date: x.Date, Title: x.Person + ": " + x.Kind, SubjectRef: x.Subject})
 	}
 	return out, nil
+}
+
+// zoneInside tells the Safety service whether a reading falls in any of a person's private zones, whatever the
+// zone's mode: an SOS or a journey never shares a position from inside one.
+type zoneInside struct{ z *privacyzones.Service }
+
+func (a zoneInside) Inside(ctx context.Context, group, member string, lat, lng float64) (bool, error) {
+	r, err := a.z.Restrict(ctx, group, member, lat, lng)
+	return r.Mode != "", err
 }

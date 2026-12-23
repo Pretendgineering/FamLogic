@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/records"
@@ -32,6 +33,8 @@ type SafetyService interface {
 	SOSList(ctx context.Context, a records.Actor) ([]safety.SOS, error)
 	RespondSOS(ctx context.Context, a records.Actor, id, response string, etaMin int) (safety.SOS, error)
 	ResolveSOS(ctx context.Context, a records.Actor, id string) (safety.SOS, error)
+	ShareSOSPosition(ctx context.Context, a records.Actor, id string, current, lastKnown *safety.Fix) (safety.SOS, error)
+	ShareJourneyPosition(ctx context.Context, a records.Actor, id string, current, lastKnown *safety.Fix) (safety.Journey, error)
 	SaveCard(ctx context.Context, a records.Actor, in safety.CardInput) (safety.Card, error)
 	MyCard(ctx context.Context, a records.Actor) (safety.Card, error)
 	CardOf(ctx context.Context, a records.Actor, owner string) (safety.Card, error)
@@ -234,7 +237,37 @@ func safetyRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SafetyService) 
 			fail(w, err)
 			return
 		}
+		if in.Position != nil || in.LastKnown != nil {
+			// The SOS is already sent; a position that cannot be added must not turn that into a failure.
+			if y, perr := ss.ShareSOSPosition(r.Context(), a, x.ID, apiFix(in.Position), apiFix(in.LastKnown)); perr == nil {
+				x = y
+			}
+		}
 		writeJSON(w, http.StatusCreated, apiSOS(x))
+	})
+	route("POST "+base+"/sos/{sosId}/position", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafetyPositionReport
+		if !decode(w, r, &in) {
+			return
+		}
+		x, err := ss.ShareSOSPosition(r.Context(), a, r.PathValue("sosId"), apiFix(in.Position), apiFix(in.LastKnown))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSOS(x))
+	})
+	route("POST "+base+"/journeys/{journeyId}/position", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafetyPositionReport
+		if !decode(w, r, &in) {
+			return
+		}
+		j, err := ss.ShareJourneyPosition(r.Context(), a, r.PathValue("journeyId"), apiFix(in.Position), apiFix(in.LastKnown))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSafeJourney(j))
 	})
 	route("POST "+base+"/sos/{sosId}/respond", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var in SafetySosRespondRequest
@@ -332,7 +365,7 @@ func safetyRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SafetyService) 
 			ws = *in.Watchers
 		}
 		j, err := ss.StartJourney(r.Context(), a, safety.JourneyInput{Destination: derefString(in.Destination), DurationMin: in.DurationMin, CheckInEvery: derefInt(in.CheckInEveryMin),
-			GraceMin: derefInt(in.GraceMin), Watchers: ws, Practice: in.Practice != nil && *in.Practice})
+			GraceMin: derefInt(in.GraceMin), Watchers: ws, Practice: in.Practice != nil && *in.Practice, ShareLocation: in.ShareLocation != nil && *in.ShareLocation})
 		if err != nil {
 			fail(w, err)
 			return
@@ -445,11 +478,35 @@ func apiRide(r safety.Ride) SafetyRide {
 	return out
 }
 
+func apiFix(f *SafetyFix) *safety.Fix {
+	if f == nil {
+		return nil
+	}
+	out := safety.Fix{Lat: f.Lat, Lng: f.Lng}
+	if f.AccuracyM != nil {
+		out.AccuracyM = *f.AccuracyM
+	}
+	if f.At != nil {
+		if t, err := time.Parse(time.RFC3339, *f.At); err == nil {
+			out.At = t
+		}
+	}
+	return &out
+}
+
+func apiPosition(p *safety.Position) *SafetyPosition {
+	if p == nil {
+		return nil
+	}
+	return &SafetyPosition{Lat: p.Lat, Lng: p.Lng, AccuracyM: p.AccuracyM, At: p.At, Live: p.Live}
+}
+
 func apiSOS(x safety.SOS) SafetySos {
 	out := SafetySos{Id: x.ID, Subject: x.Subject, SubjectId: x.SubjectID, Note: x.Note, Practice: x.Practice, State: SafetySosState(x.State), At: x.At, LastSentAt: x.LastSentAt, ResolvedAt: x.ResolvedAt, Recipients: make([]SafetySosRecipient, 0, len(x.Recipients))}
 	for _, r := range x.Recipients {
 		out.Recipients = append(out.Recipients, SafetySosRecipient{MembershipId: r.MembershipID, Name: r.Name, State: SafetySosRecipientState(r.State), SentAt: r.SentAt, Response: r.Response, EtaMin: r.EtaMin, AnsweredAt: r.AnsweredAt})
 	}
+	out.Position = apiPosition(x.Position)
 	return out
 }
 
@@ -475,6 +532,8 @@ func apiSafeJourney(j safety.Journey) SafeJourney {
 	for _, w := range j.Watchers {
 		out.Watchers = append(out.Watchers, SafeJourneyWatcher{MembershipId: w.MembershipID, Name: w.Name, State: w.State, RequestedAt: w.RequestedAt, AcknowledgedAt: w.AcknowledgedAt})
 	}
+	out.ShareLocation = &j.ShareLocation
+	out.Position = apiPosition(j.Position)
 	return out
 }
 

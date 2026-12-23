@@ -9422,17 +9422,19 @@ type RoutineStepDurationKind string
 
 // SafeJourney defines model for SafeJourney.
 type SafeJourney struct {
-	CheckInEveryMin int    `json:"checkInEveryMin"`
-	ClosedAt        string `json:"closedAt"`
-	Destination     string `json:"destination"`
-	ExpiresAt       string `json:"expiresAt"`
-	Extensions      int    `json:"extensions"`
-	GraceMin        int    `json:"graceMin"`
-	Id              string `json:"id"`
-	Mine            bool   `json:"mine"`
-	NextCheckInAt   string `json:"nextCheckInAt"`
-	Practice        bool   `json:"practice"`
-	StartedAt       string `json:"startedAt"`
+	CheckInEveryMin int             `json:"checkInEveryMin"`
+	ClosedAt        string          `json:"closedAt"`
+	Destination     string          `json:"destination"`
+	ExpiresAt       string          `json:"expiresAt"`
+	Extensions      int             `json:"extensions"`
+	GraceMin        int             `json:"graceMin"`
+	Id              string          `json:"id"`
+	Mine            bool            `json:"mine"`
+	NextCheckInAt   string          `json:"nextCheckInAt"`
+	Position        *SafetyPosition `json:"position,omitempty"`
+	Practice        bool            `json:"practice"`
+	ShareLocation   *bool           `json:"shareLocation,omitempty"`
+	StartedAt       string          `json:"startedAt"`
 
 	// State active, arrived, ended or missed.
 	State     string               `json:"state"`
@@ -9461,6 +9463,9 @@ type SafeJourneyInput struct {
 	// GraceMin 0 for the default of 10, up to 60.
 	GraceMin *int  `json:"graceMin,omitempty"`
 	Practice *bool `json:"practice,omitempty"`
+
+	// ShareLocation Let the people who acknowledge watching see where I am while the journey is active.
+	ShareLocation *bool `json:"shareLocation,omitempty"`
 
 	// Watchers Membership ids asked to watch.
 	Watchers *[]string `json:"watchers,omitempty"`
@@ -9557,6 +9562,16 @@ type SafetyContactsRequest struct {
 	Contacts []SafetyContactInput `json:"contacts"`
 }
 
+// SafetyFix defines model for SafetyFix.
+type SafetyFix struct {
+	AccuracyM *float64 `json:"accuracyM,omitempty"`
+
+	// At When it was taken, RFC 3339. Left out means now.
+	At  *string `json:"at,omitempty"`
+	Lat float64 `json:"lat"`
+	Lng float64 `json:"lng"`
+}
+
 // SafetyNudge defines model for SafetyNudge.
 type SafetyNudge struct {
 	At     string          `json:"at"`
@@ -9641,6 +9656,23 @@ type SafetyPlanRequest struct {
 	Zone string `json:"zone"`
 }
 
+// SafetyPosition defines model for SafetyPosition.
+type SafetyPosition struct {
+	AccuracyM float64 `json:"accuracyM"`
+	At        string  `json:"at"`
+	Lat       float64 `json:"lat"`
+
+	// Live False when older than three minutes: the last position from outside the person's private zones.
+	Live bool    `json:"live"`
+	Lng  float64 `json:"lng"`
+}
+
+// SafetyPositionReport defines model for SafetyPositionReport.
+type SafetyPositionReport struct {
+	LastKnown *SafetyFix `json:"lastKnown,omitempty"`
+	Position  *SafetyFix `json:"position,omitempty"`
+}
+
 // SafetyRecipient defines model for SafetyRecipient.
 type SafetyRecipient struct {
 	// AcknowledgedAt Empty until that person explicitly acknowledged.
@@ -9721,11 +9753,12 @@ type SafetyRideRequest struct {
 
 // SafetySos defines model for SafetySos.
 type SafetySos struct {
-	At         string `json:"at"`
-	Id         string `json:"id"`
-	LastSentAt string `json:"lastSentAt"`
-	Note       string `json:"note"`
-	Practice   bool   `json:"practice"`
+	At         string          `json:"at"`
+	Id         string          `json:"id"`
+	LastSentAt string          `json:"lastSentAt"`
+	Note       string          `json:"note"`
+	Position   *SafetyPosition `json:"position,omitempty"`
+	Practice   bool            `json:"practice"`
 
 	// Recipients Empty when I have no contacts, so nobody was told.
 	Recipients []SafetySosRecipient `json:"recipients"`
@@ -9763,7 +9796,9 @@ type SafetySosRecipientState string
 
 // SafetySosRequest defines model for SafetySosRequest.
 type SafetySosRequest struct {
-	Note *string `json:"note,omitempty"`
+	LastKnown *SafetyFix `json:"lastKnown,omitempty"`
+	Note      *string    `json:"note,omitempty"`
+	Position  *SafetyFix `json:"position,omitempty"`
 
 	// Practice A rehearsal: recorded, sent to nobody.
 	Practice *bool `json:"practice,omitempty"`
@@ -11918,6 +11953,9 @@ type StartSafeJourneyJSONRequestBody = SafeJourneyInput
 // ExtendSafeJourneyJSONRequestBody defines body for ExtendSafeJourney for application/json ContentType.
 type ExtendSafeJourneyJSONRequestBody = SafeJourneyExtend
 
+// ShareSafeJourneyPositionJSONRequestBody defines body for ShareSafeJourneyPosition for application/json ContentType.
+type ShareSafeJourneyPositionJSONRequestBody = SafetyPositionReport
+
 // SendSafetyNudgeJSONRequestBody defines body for SendSafetyNudge for application/json ContentType.
 type SendSafetyNudgeJSONRequestBody = SafetyNudgeRequest
 
@@ -11935,6 +11973,9 @@ type EndSafetyRideJSONRequestBody = SafetyRideEndRequest
 
 // StartSafetySosJSONRequestBody defines body for StartSafetySos for application/json ContentType.
 type StartSafetySosJSONRequestBody = SafetySosRequest
+
+// ShareSafetySosPositionJSONRequestBody defines body for ShareSafetySosPosition for application/json ContentType.
+type ShareSafetySosPositionJSONRequestBody = SafetyPositionReport
 
 // RespondSafetySosJSONRequestBody defines body for RespondSafetySos for application/json ContentType.
 type RespondSafetySosJSONRequestBody = SafetySosRespondRequest
