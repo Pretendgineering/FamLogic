@@ -10,6 +10,7 @@
   import { defaultLayout } from './defaults';
   import { placeStarter } from './starters';
   import TileGallery from './TileGallery.svelte';
+  import LayoutFiles from './LayoutFiles.svelte';
   import QuickAdd from '../quickadd/QuickAdd.svelte';
   import { pageLabel, withPageName, MAX_PAGE_NAME } from './pages';
   import { DAYS, describeRule, localDate, MAX_RULES, newRule, pickPage, ruleIsComplete, usesKind, withRules } from './pagerules';
@@ -453,6 +454,7 @@
         </label>
       {/each}
     </fieldset>
+    <LayoutFiles {layout} pages={total} catalog={catalog.map((t) => ({ id: t.id, sizes: t.sizes }))} onadd={(next, said) => commit(next, said)} />
   {/if}
 
   {#if arranging && !loading}
