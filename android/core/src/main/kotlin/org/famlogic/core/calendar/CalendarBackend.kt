@@ -56,6 +56,10 @@ interface CalendarBackend {
     suspend fun clearLeaveBy(groupId: String, eventId: String): Unit = error("no server")
     /** My saved trips with a known time, to copy the minutes from. */
     suspend fun savedTrips(groupId: String): List<org.famlogic.core.api.models.SavedJourney> = emptyList()
+    /** Checklist templates the family linked to this kind of event (its series, calendar or category). Nothing is attached. */
+    suspend fun offers(groupId: String, matches: List<org.famlogic.core.api.models.ChecklistTemplateLink>): List<org.famlogic.core.api.models.ChecklistTemplate> = emptyList()
+    /** Makes a fresh, unticked checklist for me from a template. */
+    suspend fun acceptOffer(groupId: String, templateId: String, title: String): Unit = error("no server")
     /** Other times proposed for an event, the answers to them, and moving the event to one. */
     suspend fun proposals(groupId: String, eventId: String): List<org.famlogic.core.api.models.CalendarProposal> = emptyList()
     suspend fun propose(groupId: String, eventId: String, request: org.famlogic.core.api.models.CreateCalendarProposalRequest): org.famlogic.core.api.models.CalendarProposal = error("no server")
@@ -147,6 +151,8 @@ class ApiCalendarBackend(private val baseUrl: String, private val client: Call.F
     override suspend fun setLeaveBy(groupId: String, eventId: String, request: org.famlogic.core.api.models.SetCalendarLeaveByRequest) = guarded { api.setCalendarEventLeaveBy(groupId, eventId, request) }
     override suspend fun clearLeaveBy(groupId: String, eventId: String) { guarded { api.clearCalendarEventLeaveBy(groupId, eventId) } }
     override suspend fun savedTrips(groupId: String) = guarded { org.famlogic.core.api.apis.MapApi(baseUrl, client).listSavedJourneys(groupId).journeys }
+    override suspend fun offers(groupId: String, matches: List<org.famlogic.core.api.models.ChecklistTemplateLink>) = guarded { org.famlogic.core.api.apis.TasksApi(baseUrl, client).offerChecklistTemplates(groupId, org.famlogic.core.api.models.ChecklistTemplateOffersRequest(matches)).templates }
+    override suspend fun acceptOffer(groupId: String, templateId: String, title: String) { guarded { org.famlogic.core.api.apis.TasksApi(baseUrl, client).acceptChecklistTemplate(groupId, templateId, org.famlogic.core.api.models.AcceptChecklistTemplateRequest(changeId = org.famlogic.core.tasks.newChangeId(), title = title)) } }
     override suspend fun proposals(groupId: String, eventId: String) = guarded { api.listCalendarEventProposals(groupId, eventId).proposals }
     override suspend fun propose(groupId: String, eventId: String, request: org.famlogic.core.api.models.CreateCalendarProposalRequest) = guarded { api.proposeCalendarEventTime(groupId, eventId, request) }
     override suspend fun voteProposal(groupId: String, proposalId: String, vote: org.famlogic.core.api.models.VoteCalendarProposalRequest.Vote) { guarded { api.voteCalendarProposal(groupId, proposalId, org.famlogic.core.api.models.VoteCalendarProposalRequest(vote)) } }

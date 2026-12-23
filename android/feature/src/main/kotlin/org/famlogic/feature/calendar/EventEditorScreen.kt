@@ -63,6 +63,7 @@ fun EventEditor(editor: EventEditorModel, onClose: () -> Unit) {
             FamSkeleton(lines = 3)
             return@FamCard
         }
+        s.offers?.let { OffersSection(editor, it); return@FamCard }
         if (s.recurring) {
             FamText("This event repeats. Change", weight = FontWeight.SemiBold)
             for (sc in ChangeScope.entries) FamChoice(sc.label, s.scope == sc, { editor.scope(sc) })
@@ -258,4 +259,25 @@ fun ProposalsSection(model: org.famlogic.core.calendar.ProposalsModel) {
         FamButton("Propose this time", { model.propose() }, kind = ButtonKind.Secondary, busy = s.busy)
     }
     if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+}
+
+/** After a new event is saved: checklists the family linked to this kind of event. Nothing is added until the person says yes. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OffersSection(editor: EventEditorModel, o: org.famlogic.core.calendar.ChecklistOffers) {
+    FamText("Add a checklist for ${o.title}?", style = FamTextStyle.Card)
+    for (t in o.templates) {
+        FamText(t.name, weight = FontWeight.SemiBold)
+        FamText(org.famlogic.core.calendar.OfferWords.things(t.items.size), style = FamTextStyle.Hint, color = Fam.colors.muted)
+        when (t.id) {
+            in o.added -> FamText("Added to your tasks.", color = Fam.colors.muted)
+            in o.skipped -> FamText("Skipped.", color = Fam.colors.muted)
+            else -> FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("Add it", { editor.addOffer(t) }, enabled = !o.busy, modifier = Modifier.semantics { contentDescription = "Add ${t.name}" })
+                FamButton("Not now", { editor.skipOffer(t) }, kind = ButtonKind.Secondary, enabled = !o.busy, modifier = Modifier.semantics { contentDescription = "Not now, ${t.name}" })
+            }
+        }
+    }
+    if (o.error.isNotEmpty()) FamBanner(BannerKind.Error, o.error)
+    FamButton("Done", { editor.finishOffers() }, kind = if (o.open.isEmpty()) ButtonKind.Primary else ButtonKind.Secondary)
 }

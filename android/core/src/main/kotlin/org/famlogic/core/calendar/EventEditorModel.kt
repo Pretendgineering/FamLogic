@@ -50,8 +50,33 @@ data class EventForm(
     val warn: String = "",
     val confirmDelete: Boolean = false,
     val done: Boolean = false,
+    /** Checklists the family linked to this kind of event, offered once after a new event is saved. */
+    val offers: ChecklistOffers? = null,
 ) {
     val recurring: Boolean get() = event?.let { it.rule.isNotEmpty() || it.rDates.isNotEmpty() } ?: false
+}
+
+/** Checklists offered for a new event. Nothing is added until the person says yes. */
+data class ChecklistOffers(
+    val title: String,
+    val templates: List<org.famlogic.core.api.models.ChecklistTemplate>,
+    val added: Set<String> = emptySet(),
+    val skipped: Set<String> = emptySet(),
+    val busy: Boolean = false,
+    val error: String = "",
+) {
+    val open: List<org.famlogic.core.api.models.ChecklistTemplate> get() = templates.filter { it.id !in added && it.id !in skipped }
+}
+
+object OfferWords {
+    /** What an event is, as the offers ask for it: its series, its calendar and its category. */
+    fun matches(e: CalendarEvent): List<org.famlogic.core.api.models.ChecklistTemplateLink> = buildList {
+        val kind = org.famlogic.core.api.models.ChecklistTemplateLink.Kind.values()
+        if (e.uid.isNotEmpty()) add(org.famlogic.core.api.models.ChecklistTemplateLink(kind.first { it.value == "event_series" }, e.uid))
+        if (e.calendarId.isNotEmpty()) add(org.famlogic.core.api.models.ChecklistTemplateLink(kind.first { it.value == "event_calendar" }, e.calendarId))
+        e.category?.trim()?.takeIf { it.isNotEmpty() }?.let { add(org.famlogic.core.api.models.ChecklistTemplateLink(kind.first { it.value == "event_category" }, it)) }
+    }
+    fun things(n: Int) = "$n ${if (n == 1) "thing" else "things"}"
 }
 
 /**
@@ -195,6 +220,23 @@ class EventEditorModel(
         _state.update { it.copy(busy = false, error = p.message ?: fallback) }
     }
 
+    fun addOffer(t: org.famlogic.core.api.models.ChecklistTemplate) {
+        val o = _state.value.offers ?: return
+        _state.update { it.copy(offers = o.copy(busy = true, error = "")) }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.acceptOffer(groupId, t.id, "${t.name}: ${o.title}")
+                _state.update { it.copy(offers = it.offers?.let { c -> c.copy(busy = false, added = c.added + t.id) }) }
+            } catch (p: ShellProblem) {
+                if (p.signedOut) onSignedOut()
+                _state.update { it.copy(offers = it.offers?.copy(busy = false, error = p.message ?: "Could not add that checklist.")) }
+            }
+        }
+    }
+    fun skipOffer(t: org.famlogic.core.api.models.ChecklistTemplate) = _state.update { it.copy(offers = it.offers?.let { c -> c.copy(skipped = c.skipped + t.id) }) }
+    fun finishOffers() = _state.update { it.copy(done = true) }
+
     fun save(confirmedDrop: Boolean = false) {
         val s = _state.value
         if (s.busy || s.loading) return
@@ -208,7 +250,7 @@ class EventEditorModel(
             val b = backend() ?: return@launch
             try {
                 val e = s.event
-                if (e == null) {
+                val made: CalendarEvent? = if (e == null) {
                     b.create(
                         groupId,
                         CreateCalendarEventRequest(
@@ -245,6 +287,15 @@ class EventEditorModel(
                         }
                     }
                     b.edit(groupId, e.id, req)
+                    null
+                }
+                if (made != null) {
+                    // Checklists the family linked to this kind of event are offered once, before closing. No offers is the same as none to offer.
+                    val found = try { b.offers(groupId, OfferWords.matches(made)) } catch (_: ShellProblem) { emptyList() }
+                    if (found.isNotEmpty()) {
+                        _state.update { it.copy(busy = false, offers = ChecklistOffers(made.title, found)) }
+                        return@launch
+                    }
                 }
                 _state.update { it.copy(busy = false, done = true) }
             } catch (p: ShellProblem) {

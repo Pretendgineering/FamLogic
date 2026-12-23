@@ -82,6 +82,10 @@ class FakeCalendar(
     override suspend fun members(groupId: String) = cedarMembers.also { check() }
     override suspend fun invites(groupId: String, eventId: String) = inviteList.also { check() }
     var rsvpDue: java.time.OffsetDateTime? = null
+    var offerList = emptyList<org.famlogic.core.api.models.ChecklistTemplate>()
+    val offerLog = mutableListOf<String>()
+    override suspend fun offers(groupId: String, matches: List<org.famlogic.core.api.models.ChecklistTemplateLink>): List<org.famlogic.core.api.models.ChecklistTemplate> { offerLog += "ask " + matches.joinToString { "${it.kind.value}:${it.value}" }; return offerList }
+    override suspend fun acceptOffer(groupId: String, templateId: String, title: String) { offerLog += "accept $templateId $title" }
     var proposalList = emptyList<org.famlogic.core.api.models.CalendarProposal>()
     val proposalLog = mutableListOf<String>()
     override suspend fun proposals(groupId: String, eventId: String) = proposalList

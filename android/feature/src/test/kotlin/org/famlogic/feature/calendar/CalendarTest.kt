@@ -279,6 +279,31 @@ class CalendarTest {
         assertEquals("", open.edits.single().category)
     }
 
+    @Test fun `checklists linked to a new event are offered once and added only on a yes`() {
+        val at = java.time.OffsetDateTime.parse("2026-12-20T08:00:00Z")
+        fun tpl(id: String, name: String) = org.famlogic.core.api.models.ChecklistTemplate(id, name, listOf("Towel", "Goggles"), emptyList(), "m-1", at, at)
+        val b = FakeCalendar(event = calEvent(id = "e9", title = "Swim lesson").copy(category = "Swimming")).apply { offerList = listOf(tpl("t1", "Swim kit"), tpl("t2", "Pool rules")) }
+        val e = editor(b, EventTarget(null, LocalDate.of(2026, 12, 24)))
+        e.title("Swim lesson"); e.calendar("cal-1"); e.category("Swimming")
+        e.save()
+        assertFalse(e.state.value.done)
+        val o = e.state.value.offers!!
+        assertEquals("Swim lesson", o.title)
+        assertTrue(b.offerLog.single().startsWith("ask event_series:") && b.offerLog.single().endsWith("event_category:Swimming"))
+        e.addOffer(o.templates[0])
+        assertEquals("accept t1 Swim kit: Swim lesson", b.offerLog.last())
+        e.skipOffer(o.templates[1])
+        assertTrue(e.state.value.offers!!.open.isEmpty())
+        assertEquals(2, b.offerLog.size)
+        e.finishOffers()
+        assertTrue(e.state.value.done)
+        assertEquals("2 things", org.famlogic.core.calendar.OfferWords.things(2))
+        val none = FakeCalendar()
+        val f = editor(none, EventTarget(null, LocalDate.of(2026, 12, 24)))
+        f.title("Dentist"); f.calendar("cal-1"); f.save()
+        assertTrue(f.state.value.done)
+    }
+
     @Test fun `an all-day event ends the day after its last day`() {
         val b = FakeCalendar()
         val e = editor(b, EventTarget(null, LocalDate.of(2026, 12, 24)))

@@ -555,6 +555,10 @@ class ServerRoundTripTest {
         assertEquals("Swimming", org.famlogic.core.tasks.TemplateWords.categories(b.templates.save(gid, tpl.id, org.famlogic.core.api.models.ChecklistTemplateRequest("Swim kit", listOf("Towel", "Goggles", "Cap"), tpl.links))))
         b.templates.start(gid, tpl.id, null)
         assertEquals(3, b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Checklists).first { it.title == "Swim kit" }.items.size)
+        val link = org.famlogic.core.api.models.ChecklistTemplateLink(org.famlogic.core.api.models.ChecklistTemplateLink.Kind.event_category, "Swimming")
+        assertEquals(listOf("Swim kit"), b.calendar.offers(gid, listOf(link)).map { it.name })
+        assertTrue(b.calendar.offers(gid, listOf(link.copy(value = "Chess"))).isEmpty())
+        b.calendar.acceptOffer(gid, tpl.id, "Swim kit: Lesson")
         b.templates.retire(gid, tpl.id)
         assertTrue(b.templates.list(gid).isEmpty())
         // Safety: a rehearsal sends nothing, an arrival window is kept and removed.
