@@ -8538,6 +8538,106 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/snoozes:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listReminderSnoozes
+      summary: My snoozed reminders
+      description: |
+        Only the signed-in person's own, soonest first. Snoozing changes only the person's own reminder; shared due dates and other people's reminders are unchanged.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The waiting snoozes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderSnoozeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: snoozeReminder
+      summary: Put my reminder for a task or event off until a time
+      description: |
+        The reminder returns at that time as an ordinary notice, once. Only a task or an event the person can read can be snoozed; nothing in Safety can. The time must be from now up to 30 days ahead, and a person may have 50 waiting at once.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnoozeReminderRequest'
+      responses:
+        '201':
+          description: Snoozed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderSnooze'
+        '400':
+          description: The time is not allowed, or too many are waiting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such task or event for this person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/snoozes/{snoozeId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: snoozeId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: cancelReminderSnooze
+      summary: Cancel one of my snoozes
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Cancelled. The reminder does not come back.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such waiting snooze of yours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks/{taskId}/held-reminders:
     parameters:
       - name: groupId
@@ -30121,6 +30221,35 @@ components:
       properties:
         activityDays:
           type: integer
+    ReminderSnooze:
+      type: object
+      required: [id, recordRef, wakeAt]
+      properties:
+        id:
+          type: string
+        recordRef:
+          type: string
+        wakeAt:
+          type: string
+          format: date-time
+    ReminderSnoozeList:
+      type: object
+      required: [snoozes]
+      properties:
+        snoozes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReminderSnooze'
+    SnoozeReminderRequest:
+      type: object
+      required: [recordRef, until]
+      properties:
+        recordRef:
+          type: string
+          description: The id of the task or event whose reminder is put off.
+        until:
+          type: string
+          format: date-time
     CreateTaskRequest:
       type: object
       required: [title, changeId]
