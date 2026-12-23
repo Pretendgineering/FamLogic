@@ -12,13 +12,14 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 func fresh(t *testing.T) (*sql.DB, string) {
 	t.Helper()
 	dir := t.TempDir()
 	p := filepath.Join(dir, "famlogic.db")
-	db, err := store.Open(p)
+	db, err := testdb.Open(p)
 	if err != nil {
 		t.Fatal(err)
 	}

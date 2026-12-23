@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 var now = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
@@ -18,7 +18,7 @@ var now = time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
 func testDB(t *testing.T) *sql.DB {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "f.db"))
+	db, err := testdb.Open(filepath.Join(dir, "f.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
