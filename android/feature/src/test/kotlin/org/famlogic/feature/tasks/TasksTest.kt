@@ -20,6 +20,7 @@ import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.famlogic.core.session.ShellProblem
+import org.famlogic.core.api.models.Task
 import org.famlogic.core.tasks.Editing
 import org.famlogic.core.tasks.TaskTab
 import org.famlogic.core.tasks.TasksModel
@@ -286,6 +287,42 @@ class TasksTest {
         assertEquals(listOf<org.famlogic.core.tasks.TaskChange>(org.famlogic.core.tasks.TaskChange.Create("Buy stamps", emptyList())), kept)
         assertShown("Buy stamps", 1)
         assertShown("Waiting to send", 1)
+    }
+
+
+    @Test fun `snoozing a task puts only my reminder off until a shortcut's time`() {
+        val b = FakeTasks()
+        val zone = java.time.ZoneId.of("UTC")
+        val m = TasksModel({ b }, CoroutineScope(Dispatchers.Unconfined), zone = zone, clock = { java.time.Instant.parse("2026-12-23T10:00:00Z") }).also { it.open("g1") }
+        show(m)
+        rule.waitForIdle()
+        val title = b.tasks.first { it.kind == Task.Kind.single && it.status != Task.Status.done }
+        rule.onNodeWithContentDescription("Snooze ${title.title}").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Only your own reminder moves. The due date and everyone else's reminders stay as they are.").assertExists()
+        rule.onNodeWithText("This evening").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(title.id to java.time.OffsetDateTime.parse("2026-12-23T18:00:00Z")), b.snoozed)
+    }
+
+    @Test fun `a waiting snooze can be cancelled and my shortcuts changed`() {
+        val b = FakeTasks()
+        val title = b.tasks.first { it.kind == Task.Kind.single && it.status != Task.Status.done }
+        b.waiting = listOf(org.famlogic.core.api.models.ReminderSnooze("sn1", title.id, java.time.OffsetDateTime.parse("2026-12-24T08:00:00Z")))
+        val m = TasksModel({ b }, CoroutineScope(Dispatchers.Unconfined), zone = java.time.ZoneId.of("UTC")).also { it.open("g1") }
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Snooze ${title.title}").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Snoozed until Thu 24 Dec, 8:00 AM").assertExists()
+        rule.onNodeWithText("Cancel snooze").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Cancel snooze").assertDoesNotExist()
+        rule.onNodeWithText("Change my shortcuts").performClick()
+        rule.onNodeWithContentDescription("Next week").performClick()
+        rule.onNodeWithText("Save my list").performClick()
+        rule.waitForIdle()
+        assertEquals("in1h,evening,tomorrow,weekend,nextweek", b.shortcuts)
     }
 }
 

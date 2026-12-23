@@ -14,6 +14,10 @@ import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.infrastructure.ServerException
 import org.famlogic.core.api.models.AddCameraRequest
 import org.famlogic.core.api.models.Camera
+import org.famlogic.core.api.models.CameraAlertPrefs
+import org.famlogic.core.api.models.CameraFrigate
+import org.famlogic.core.api.models.MatchFrigateRequest
+import org.famlogic.core.api.models.SetFrigateRequest
 import org.famlogic.core.api.models.Member
 import org.famlogic.core.session.ApiProblem
 import org.famlogic.core.session.ShellProblem
@@ -35,6 +39,15 @@ interface CamerasBackend {
     suspend fun revoke(groupId: String, cameraId: String, membershipId: String)
     /** One picture read from the camera just now, as image bytes. Throws [SnapshotRefused]. Never written to disk past this call. */
     suspend fun snapshot(groupId: String, cameraId: String): ByteArray
+    /** This person's own alert choices, or null when the server has no alerts (the section then does not appear). */
+    suspend fun alerts(groupId: String): CameraAlertPrefs? = null
+    suspend fun setAlerts(groupId: String, prefs: CameraAlertPrefs): CameraAlertPrefs = prefs
+    /** How Frigate is connected (Group Admin), or null when the server has none. */
+    suspend fun frigate(groupId: String): CameraFrigate? = null
+    suspend fun connectFrigate(groupId: String, address: String, username: String, password: String): CameraFrigate = error("no server")
+    /** The camera's name in Frigate; empty clears the match. */
+    suspend fun matchFrigate(groupId: String, cameraId: String, name: String) {}
+    suspend fun disconnectFrigate(groupId: String) {}
 }
 
 object NoCamerasBackend : CamerasBackend {
@@ -61,6 +74,15 @@ class ApiCamerasBackend(baseUrl: String, client: Call.Factory = ApiClient.defaul
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
     override suspend fun grant(groupId: String, cameraId: String, membershipId: String) { guarded { api.grantCameraView(groupId, cameraId, membershipId) } }
     override suspend fun revoke(groupId: String, cameraId: String, membershipId: String) { guarded { api.revokeCameraView(groupId, cameraId, membershipId) } }
+
+    // A server without alerts answers 404 for both reads: the section simply does not appear.
+    override suspend fun alerts(groupId: String): CameraAlertPrefs? = try { guarded { api.getCameraAlerts(groupId) } } catch (e: ShellProblem) { if (e.signedOut) throw e else null }
+    override suspend fun setAlerts(groupId: String, prefs: CameraAlertPrefs) = guarded { api.setCameraAlerts(groupId, prefs) }
+    override suspend fun frigate(groupId: String): CameraFrigate? = try { guarded { api.getFrigate(groupId) } } catch (e: ShellProblem) { if (e.signedOut) throw e else null }
+    override suspend fun connectFrigate(groupId: String, address: String, username: String, password: String) =
+        guarded { api.setFrigate(groupId, SetFrigateRequest(address = address.trim(), username = username.takeIf { it.isNotEmpty() }, password = password.takeIf { username.isNotEmpty() })) }
+    override suspend fun matchFrigate(groupId: String, cameraId: String, name: String) { guarded { api.matchFrigateCamera(groupId, cameraId, MatchFrigateRequest(name.trim())) } }
+    override suspend fun disconnectFrigate(groupId: String) { guarded { api.removeFrigate(groupId) } }
 
     override suspend fun snapshot(groupId: String, cameraId: String): ByteArray {
         try {
@@ -111,7 +133,21 @@ data class CamerasState(
     val viewing: CameraViewing? = null,
     val removing: Camera? = null,
     val error: String = "",
+    /** This person's alert choices; null when the server has none, so the section does not appear. */
+    val alerts: CameraAlertPrefs? = null,
+    val alertError: String = "",
+    /** How Frigate is connected, for a Group Admin; null when not read or not offered. */
+    val frigate: CameraFrigate? = null,
+    val frigateError: String = "",
+    /** What each camera is called in Frigate, as being typed. */
+    val matches: Map<String, String> = emptyMap(),
+    val frigateForm: FrigateForm = FrigateForm(),
+    val disconnecting: Boolean = false,
 )
+
+data class FrigateForm(val address: String = "", val username: String = "", val password: String = "") {
+    val valid get() = address.isNotBlank()
+}
 
 /** Words shared with the web screen (web/src/cameras/Cameras.svelte). */
 object CameraWords {
@@ -121,6 +157,18 @@ object CameraWords {
     const val NONE_ADMIN = "No cameras yet. Add one below."
     const val NONE = "No cameras are shared with you yet. A Group Admin can share one."
     fun taken(time: String) = "Snapshot taken at $time. This is not live video."
+    const val ALERTS_ABOUT = "When a camera you can view sees something, you can be told. The notice names the camera and carries no picture. Only cameras your group admin has matched to Frigate send alerts."
+    const val FRIGATE_ABOUT = "Give Frigate's address, such as http://192.168.1.5:5000. The server admin must have listed it first. Nothing is stored from Frigate; the server only asks it for new events. The password stays on the server."
+    fun frigateConnected(host: String) = "Connected to $host. Match each camera to its name in Frigate; a camera with no match sends no alerts."
+    const val FRIGATE_OFFLINE = "Frigate could not be reached. The server will keep trying."
+    const val DISCONNECT_ABOUT = "Camera alerts stop and the matches are forgotten. The cameras and everyone's viewing grants stay."
+
+    /** The kinds of object people most often want alerts for, in the order shown. Frigate may report others. */
+    val ALERT_KINDS = listOf("person", "car", "dog", "cat", "package", "bicycle")
+    fun kindLabel(kind: String): String = kind.replace('_', ' ').replaceFirstChar { it.uppercase() }
+    /** Every kind to show as a tick: the usual ones, then any other the person already picked. */
+    fun kindsToShow(picked: List<String>): List<String> = ALERT_KINDS + picked.filter { it !in ALERT_KINDS }
+    fun toggleKind(picked: List<String>, kind: String, on: Boolean): List<String> = picked.filter { it != kind }.let { if (on) it + kind else it }
 }
 
 /**
@@ -138,9 +186,12 @@ class CamerasModel(
     private var groupId: String? = null
     private val clock = DateTimeFormatter.ofPattern("h:mm a")
 
-    fun open(groupId: String) {
+    private var admin = false
+
+    fun open(groupId: String, isGroupAdmin: Boolean = false) {
         if (this.groupId != groupId) _state.value = CamerasState()
         this.groupId = groupId
+        admin = isGroupAdmin
         reload()
     }
 
@@ -157,8 +208,91 @@ class CamerasModel(
                 val list = b.list(g)
                 // A camera that is no longer yours leaves the screen at once, picture and all.
                 _state.update { s -> s.copy(cameras = list, loaded = true, error = "", pictures = s.pictures.filterKeys { id -> list.any { it.id == id && it.canView } }) }
+                loadAlerts(b, g, list)
             } catch (e: ShellProblem) {
                 fail(e, "Could not load cameras.")
+            }
+        }
+    }
+
+    private suspend fun loadAlerts(b: CamerasBackend, g: String, list: List<Camera>) {
+        try {
+            val prefs = b.alerts(g)
+            val fr = if (admin) b.frigate(g) else null
+            val named = fr?.matches?.associate { it.cameraId to it.frigateName }.orEmpty()
+            _state.update { it.copy(alerts = prefs, frigate = fr, matches = list.associate { c -> c.id to named[c.id].orEmpty() }) }
+        } catch (e: ShellProblem) {
+            if (e.signedOut) onSignedOut()
+        }
+    }
+
+    /** Saves this person's alert choices; the screen shows what the server kept. */
+    fun setAlerts(enabled: Boolean, labels: List<String>) {
+        val g = groupId ?: return
+        _state.update { it.copy(alertError = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val saved = b.setAlerts(g, CameraAlertPrefs(enabled = enabled, labels = labels))
+                _state.update { it.copy(alerts = saved) }
+            } catch (e: ShellProblem) {
+                if (e.signedOut) onSignedOut()
+                _state.update { it.copy(alertError = e.message ?: "Could not save your alert choices.") }
+            }
+        }
+    }
+
+    fun editFrigate(f: FrigateForm) = _state.update { it.copy(frigateForm = f) }
+    fun editMatch(cameraId: String, name: String) = _state.update { it.copy(matches = it.matches + (cameraId to name.take(120))) }
+
+    fun connectFrigate() {
+        val g = groupId ?: return
+        val f = _state.value.frigateForm
+        if (!f.valid) return
+        _state.update { it.copy(busy = "frigate", frigateError = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.connectFrigate(g, f.address, f.username, f.password)
+                _state.update { it.copy(busy = "", frigateForm = FrigateForm()) }
+                reload()
+            } catch (e: ShellProblem) {
+                if (e.signedOut) onSignedOut()
+                _state.update { it.copy(busy = "", frigateError = e.message ?: "Could not connect Frigate.") }
+            }
+        }
+    }
+
+    fun saveMatch(cameraId: String) {
+        val g = groupId ?: return
+        val name = _state.value.matches[cameraId].orEmpty()
+        _state.update { it.copy(frigateError = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.matchFrigate(g, cameraId, name)
+                reload()
+            } catch (e: ShellProblem) {
+                if (e.signedOut) onSignedOut()
+                _state.update { it.copy(frigateError = e.message ?: "Could not save this match.") }
+            }
+        }
+    }
+
+    fun askDisconnect() = _state.update { it.copy(disconnecting = true) }
+    fun keepFrigate() = _state.update { it.copy(disconnecting = false) }
+
+    fun confirmDisconnect() {
+        val g = groupId ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.disconnectFrigate(g)
+                _state.update { it.copy(disconnecting = false, matches = emptyMap()) }
+                reload()
+            } catch (e: ShellProblem) {
+                if (e.signedOut) onSignedOut()
+                _state.update { it.copy(disconnecting = false, frigateError = e.message ?: "Could not disconnect Frigate.") }
             }
         }
     }

@@ -413,12 +413,17 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
+        GroupFeature.Chat -> {
+            val mayModerate = state.permitted?.contains("chat.moderate") == true
+            LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
+            org.famlogic.feature.chat.ChatCard(model.chat)
+        }
         GroupFeature.Trips -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.trips.open(active.groupId, active.membershipId) }
             org.famlogic.feature.trips.TripsCard(model.trips, model.tripPolls)
         }
         GroupFeature.Cameras -> {
-            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId, active.isGroupAdmin) }
             org.famlogic.feature.cameras.CamerasCard(model.cameras, active.isGroupAdmin)
         }
         GroupFeature.Map -> {

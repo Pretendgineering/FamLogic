@@ -1,5 +1,7 @@
 package org.famlogic.core.home
 
+import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -37,6 +39,10 @@ sealed interface HomeState {
         val starterChoice: String? = null,
         val notice: Notice? = null,
         val announce: String = "",
+        /** A page the person's rules offer (Suggest). Nothing moves until they accept. */
+        val suggestion: Int? = null,
+        /** A page to scroll to now (the rules chose it, or the person accepted a suggestion); the screen clears it once it has gone there. */
+        val goTo: Int? = null,
     ) : HomeState {
         val choosing: Boolean get() = starters != null
         val chosenStarter: Starter? get() = starters?.templates?.firstOrNull { it.id == starterChoice }
@@ -66,6 +72,10 @@ class HomeEditor(
     private var dirty = false
     private var saveJob: Job? = null
     private var loadJob: Job? = null
+
+    /** The kinds of day (id and name) a page rule can name; empty until asked for, or when they cannot be read. */
+    private val _kinds = MutableStateFlow<List<Pair<String, String>>>(emptyList())
+    val kinds: StateFlow<List<Pair<String, String>>> = _kinds
 
     private fun ready() = _state.value as? HomeState.Ready
     private fun edit(f: (HomeState.Ready) -> HomeState.Ready) = _state.update { if (it is HomeState.Ready) f(it) else it }
@@ -201,6 +211,43 @@ class HomeEditor(
         val next = r.grid.withPageName(page, name)
         if (next != r.grid) commit(next, "${next.pageLabel(page)} named.")
     }
+
+    // ---- pages by time of day ----------------------------------------------
+
+    /** Replaces the page rules; off with no rules goes back to having none. */
+    fun setRules(next: PageRules) {
+        val r = ready() ?: return
+        val rules = next.copy(rules = next.rules.take(PageRulesLogic.MAX_RULES).map { it.copy(page = it.page.coerceIn(0, HomeGrid.MAX_PAGE_NAMES - 1)) })
+        commit(r.grid.copy(pageRules = if (rules.mode == "off" && rules.rules.isEmpty()) null else rules), "Page rules changed.")
+    }
+
+    fun loadKinds() {
+        val g = key?.first ?: return
+        scope.launch { backend()?.let { _kinds.value = it.dayKindsToday(g, LocalDate.now().toString()).kinds } }
+    }
+
+    /**
+     * Applies the rules now: Automatic scrolls to the page, Suggest offers it. Called when Home opens and when the person returns to it,
+     * never while arranging or choosing a starter, and it never moves a tile.
+     */
+    fun applyRules(now: LocalDateTime = LocalDateTime.now()) {
+        val r = ready() ?: return
+        edit { it.copy(suggestion = null) }
+        val rules = r.grid.pageRules
+        if (rules == null || rules.mode == "off" || r.arranging || r.choosing || r.shown.pages < 2) return
+        val g = key?.first ?: return
+        scope.launch {
+            val kind = if (PageRulesLogic.usesKind(rules)) backend()?.dayKindsToday(g, now.toLocalDate().toString())?.today else null
+            val cur = ready() ?: return@launch
+            if (cur.arranging || cur.choosing) return@launch
+            val page = PageRulesLogic.pick(cur.grid.pageRules, now, kind, cur.shown.pages) ?: return@launch
+            edit { if (rules.mode == "automatic") it.copy(goTo = page) else it.copy(suggestion = page) }
+        }
+    }
+
+    fun acceptSuggestion() = edit { it.copy(goTo = it.suggestion, suggestion = null) }
+    fun dismissSuggestion() = edit { it.copy(suggestion = null) }
+    fun wentTo() = edit { it.copy(goTo = null) }
 
     private fun commit(next: HomeGrid, said: String) {
         edit { it.copy(undo = it.undo + it.grid, grid = next, preview = null, announce = said) }

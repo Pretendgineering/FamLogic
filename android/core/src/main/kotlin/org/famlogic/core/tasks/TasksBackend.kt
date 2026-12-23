@@ -63,6 +63,13 @@ interface TasksBackend {
     suspend fun dayKinds(groupId: String): List<Pair<String, String>> = emptyList()
     /** Due times whose reminders were held back for this person's kind of day. */
     suspend fun heldReminders(groupId: String, taskId: String): List<String> = emptyList()
+    /** My own waiting snoozes (a snooze puts only my reminder off). */
+    suspend fun snoozes(groupId: String): List<org.famlogic.core.api.models.ReminderSnooze> = emptyList()
+    suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun cancelSnooze(groupId: String, snoozeId: String) { throw ShellProblem("This cannot be done yet.") }
+    /** The saved `snooze.shortcuts` setting, or null when never chosen. */
+    suspend fun snoozeShortcuts(groupId: String): String? = null
+    suspend fun setSnoozeShortcuts(groupId: String, value: String) { throw ShellProblem("This cannot be done yet.") }
     suspend fun list(groupId: String, tab: TaskTab): List<Task>
     suspend fun members(groupId: String): List<Member>
     suspend fun create(groupId: String, draft: TaskDraft): Task
@@ -94,6 +101,14 @@ class ApiTasksBackend(private val baseUrl: String, private val client: Call.Fact
         guarded { api.listTasks(groupId, TasksApi.TabListTasks.entries.first { it.value == tab.id }).tasks }
 
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
+    private val settings = org.famlogic.core.api.apis.SettingsApi(baseUrl, client)
+    override suspend fun snoozes(groupId: String) = guarded { api.listReminderSnoozes(groupId).snoozes }
+    override suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) {
+        guarded { api.snoozeReminder(groupId, org.famlogic.core.api.models.SnoozeReminderRequest(recordRef = taskId, until = until)) }
+    }
+    override suspend fun cancelSnooze(groupId: String, snoozeId: String) { guarded { api.cancelReminderSnooze(groupId, snoozeId) } }
+    override suspend fun snoozeShortcuts(groupId: String) = guarded { settings.listMySettings(groupId).settings.firstOrNull { it.key == SnoozeShortcuts.KEY }?.value as? String }
+    override suspend fun setSnoozeShortcuts(groupId: String, value: String) { guarded { settings.setMySetting(groupId, SnoozeShortcuts.KEY, org.famlogic.core.api.models.SetMySettingRequest(value)) } }
     override suspend fun dayKinds(groupId: String) = runCatching { org.famlogic.core.api.apis.DayprofilesApi(baseUrl, client).listDayProfiles(groupId).profiles.map { it.id to it.name } }.getOrDefault(emptyList())
     override suspend fun heldReminders(groupId: String, taskId: String) = runCatching { api.listHeldTaskReminders(groupId, taskId).due }.getOrDefault(emptyList())
 

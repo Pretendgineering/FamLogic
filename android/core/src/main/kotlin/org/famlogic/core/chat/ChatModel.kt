@@ -1,0 +1,289 @@
+package org.famlogic.core.chat
+
+import java.io.IOException
+import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import okhttp3.Call
+import org.famlogic.core.api.apis.ChatApi
+import org.famlogic.core.api.apis.GroupsApi
+import org.famlogic.core.api.infrastructure.ApiClient
+import org.famlogic.core.api.infrastructure.ClientException
+import org.famlogic.core.api.models.ChatContactSet
+import org.famlogic.core.api.models.ChatConversation
+import org.famlogic.core.api.models.ChatEdit
+import org.famlogic.core.api.models.ChatMessage
+import org.famlogic.core.api.models.ChatReact
+import org.famlogic.core.api.models.ChatReport
+import org.famlogic.core.api.models.ChatReportRequest
+import org.famlogic.core.api.models.ChatResolve
+import org.famlogic.core.api.models.ChatReview
+import org.famlogic.core.api.models.ChatSend
+import org.famlogic.core.api.models.ChatStart
+import org.famlogic.core.api.models.ChatSupervision
+import org.famlogic.core.api.models.ChatSupervisionSet
+import org.famlogic.core.api.models.ChatVersion
+import org.famlogic.core.api.models.Member
+import org.famlogic.core.session.ApiProblem
+import org.famlogic.core.session.ShellProblem
+
+/** What the Chat screen needs from the server. The server decides who may read, write, react, report and review. */
+interface ChatBackend {
+    suspend fun members(groupId: String): List<Member> = emptyList()
+    suspend fun conversations(groupId: String): List<ChatConversation> = emptyList()
+    /** Newest first, as the server sends them. */
+    suspend fun messages(groupId: String, conversationId: String): List<ChatMessage> = emptyList()
+    suspend fun markRead(groupId: String, conversationId: String) {}
+    suspend fun send(groupId: String, conversationId: String, text: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun start(groupId: String, with: List<String>, title: String): ChatConversation = throw ShellProblem("This cannot be done yet.")
+    suspend fun edit(groupId: String, messageId: String, text: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun delete(groupId: String, messageId: String, everyone: Boolean) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun react(groupId: String, messageId: String, emoji: String, active: Boolean) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun versions(groupId: String, messageId: String): List<ChatVersion> = emptyList()
+    suspend fun report(groupId: String, messageId: String, reason: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun reports(groupId: String): List<ChatReport> = emptyList()
+    suspend fun review(groupId: String, reportId: String): ChatReview = throw ShellProblem("This cannot be done yet.")
+    suspend fun resolve(groupId: String, reportId: String, remove: Boolean) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun supervision(groupId: String): ChatSupervision? = null
+    suspend fun setSupervision(groupId: String, membershipId: String, on: Boolean) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun approveContact(groupId: String, membershipId: String, contactId: String) { throw ShellProblem("This cannot be done yet.") }
+}
+
+object NoChatBackend : ChatBackend
+
+class ApiChatBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : ChatBackend {
+    private val api = ChatApi(baseUrl, client)
+    private val groups = GroupsApi(baseUrl, client)
+
+    override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
+    override suspend fun conversations(groupId: String) = guarded { api.listChatConversations(groupId).conversations }
+    override suspend fun messages(groupId: String, conversationId: String) = guarded { api.listChatMessages(groupId, conversationId).messages }
+    override suspend fun markRead(groupId: String, conversationId: String) { guarded { api.markChatRead(groupId, conversationId) } }
+    override suspend fun send(groupId: String, conversationId: String, text: String) { guarded { api.sendChatMessage(groupId, conversationId, ChatSend(text)) } }
+    override suspend fun start(groupId: String, with: List<String>, title: String) = guarded { api.startChatConversation(groupId, ChatStart(with = with, title = title.takeIf { it.isNotEmpty() })) }
+    override suspend fun edit(groupId: String, messageId: String, text: String) { guarded { api.editChatMessage(groupId, messageId, ChatEdit(text)) } }
+    override suspend fun delete(groupId: String, messageId: String, everyone: Boolean) {
+        guarded { api.deleteChatMessage(groupId, messageId, if (everyone) ChatApi.ScopeDeleteChatMessage.everyone else ChatApi.ScopeDeleteChatMessage.me) }
+    }
+    override suspend fun react(groupId: String, messageId: String, emoji: String, active: Boolean) { guarded { api.reactToChatMessage(groupId, messageId, ChatReact(emoji, active)) } }
+    override suspend fun versions(groupId: String, messageId: String) = guarded { api.chatMessageVersions(groupId, messageId).versions }
+    override suspend fun report(groupId: String, messageId: String, reason: String) { guarded { api.reportChatMessage(groupId, messageId, ChatReportRequest(reason)) } }
+    override suspend fun reports(groupId: String) = guarded { api.chatReports(groupId).reports }
+    override suspend fun review(groupId: String, reportId: String) = guarded { api.reviewChatReport(groupId, reportId) }
+    override suspend fun resolve(groupId: String, reportId: String, remove: Boolean) { guarded { api.resolveChatReport(groupId, reportId, ChatResolve(remove)) } }
+    override suspend fun supervision(groupId: String) = guarded { api.getChatSupervision(groupId) }
+    override suspend fun setSupervision(groupId: String, membershipId: String, on: Boolean) { guarded { api.setChatSupervision(groupId, membershipId, ChatSupervisionSet(on)) } }
+    override suspend fun approveContact(groupId: String, membershipId: String, contactId: String) { guarded { api.setChatContact(groupId, ChatContactSet(membershipId = membershipId, contactId = contactId, approved = true)) } }
+
+    private suspend fun <T> guarded(block: suspend () -> T): T = try {
+        block()
+    } catch (e: IOException) {
+        throw ShellProblem("Cannot reach the server. Check the connection and try again.", offline = true)
+    } catch (e: ClientException) {
+        throw if (e.statusCode == 401) ShellProblem("You were signed out. Sign in again.", signedOut = true) else ShellProblem(ApiProblem.message(e), conflict = e.statusCode == 409)
+    }
+}
+
+/** The message being edited, deleted or reported (only one thing at a time is open). */
+sealed interface ChatAction {
+    data class Edit(val messageId: String, val text: String) : ChatAction
+    data class Delete(val messageId: String) : ChatAction
+    data class Report(val messageId: String, val reason: String = "") : ChatAction
+}
+
+data class ChatState(
+    val loaded: Boolean = false,
+    val members: List<Member> = emptyList(),
+    val conversations: List<ChatConversation> = emptyList(),
+    val openId: String = "",
+    /** Oldest first, for reading top to bottom. */
+    val messages: List<ChatMessage> = emptyList(),
+    val text: String = "",
+    val withIds: Set<String> = emptySet(),
+    val title: String = "",
+    val supervision: ChatSupervision? = null,
+    val contactWho: String = "",
+    val contactWith: String = "",
+    val busy: String = "",
+    val action: ChatAction? = null,
+    val versions: Map<String, List<ChatVersion>> = emptyMap(),
+    val canModerate: Boolean = false,
+    val reports: List<ChatReport> = emptyList(),
+    val review: ChatReview? = null,
+    val note: String = "",
+    val error: String = "",
+) {
+    val current: ChatConversation? get() = conversations.firstOrNull { it.id == openId }
+}
+
+/**
+ * Chat: the group channel, direct conversations and private ones. Supervision is shown to everyone in a conversation, and a guardian who
+ * reads through supervision cannot write. Messages are sealed on the server but not end-to-end encrypted, and the screen says so.
+ * Behaviour only; the screen shows [state] and calls these.
+ */
+class ChatModel(
+    private val backend: () -> ChatBackend?,
+    private val scope: CoroutineScope,
+    private val onSignedOut: () -> Unit = {},
+    private val clock: () -> Instant = Instant::now,
+) {
+    private val _state = MutableStateFlow(ChatState())
+    val state: StateFlow<ChatState> = _state
+    private var groupId: String? = null
+    private var me = ""
+    private var isAdmin = false
+    private var moderator = false
+
+    val myId: String get() = me
+    val now: Instant get() = clock()
+
+    /** [mayModerate] is the person's Chat rule for reviewing reports; the server still decides. */
+    fun open(groupId: String, membershipId: String, isGroupAdmin: Boolean, mayModerate: Boolean) {
+        if (this.groupId != groupId) _state.value = ChatState()
+        this.groupId = groupId; me = membershipId; isAdmin = isGroupAdmin; moderator = mayModerate
+        reload()
+    }
+
+    fun clear() { groupId = null; _state.value = ChatState() }
+
+    fun reload() { scope.launch { load() } }
+
+    private fun fail(e: ShellProblem, fallback: String) {
+        if (e.signedOut) onSignedOut()
+        _state.update { it.copy(busy = "", loaded = true, error = e.message ?: fallback) }
+    }
+
+    private suspend fun load() {
+        val g = groupId ?: return
+        val b = backend() ?: return
+        try {
+            val members = b.members(g)
+            val conversations = b.conversations(g)
+            val sup = b.supervision(g)
+            val reports = if (moderator) runCatching { b.reports(g) }.getOrDefault(emptyList()) else emptyList()
+            _state.update { s ->
+                s.copy(
+                    loaded = true, members = members, conversations = conversations, supervision = sup, canModerate = moderator, reports = reports,
+                    openId = s.openId.ifEmpty { conversations.firstOrNull()?.id.orEmpty() },
+                )
+            }
+            loadMessages()
+        } catch (e: ShellProblem) {
+            fail(e, "Could not load chat.")
+        }
+    }
+
+    private suspend fun loadMessages() {
+        val g = groupId ?: return
+        val b = backend() ?: return
+        val id = _state.value.openId
+        if (id.isEmpty()) return
+        try {
+            val list = b.messages(g, id).reversed()
+            _state.update { it.copy(messages = list, error = "") }
+            val here = _state.value.conversations.firstOrNull { it.id == id }
+            if (here != null && !here.viaSupervision && (here.unread ?: 0) > 0) {
+                b.markRead(g, id)
+                _state.update { s -> s.copy(conversations = s.conversations.map { if (it.id == id) it.copy(unread = 0) else it }) }
+            }
+        } catch (e: ShellProblem) {
+            fail(e, "Could not load messages.")
+        }
+    }
+
+    /** Runs one change, then reloads. [done] is the line shown afterwards. */
+    private fun act(key: String, done: String, fallback: String, block: suspend (ChatBackend, String) -> Unit) {
+        val g = groupId ?: return
+        _state.update { it.copy(busy = key, error = "", note = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                block(b, g)
+                _state.update { it.copy(busy = "", note = done) }
+                load()
+            } catch (e: ShellProblem) {
+                fail(e, fallback)
+            }
+        }
+    }
+
+    fun openConversation(id: String) {
+        _state.update { it.copy(openId = id, messages = emptyList(), action = null, note = "") }
+        scope.launch { loadMessages() }
+    }
+
+    fun editText(v: String) = _state.update { it.copy(text = v.take(4000)) }
+    fun send() {
+        val s = _state.value
+        val t = s.text.trim()
+        if (t.isEmpty() || s.openId.isEmpty()) return
+        act("send", "", "Could not send this message.") { b, g -> b.send(g, s.openId, t); _state.update { it.copy(text = "") } }
+    }
+
+    fun toggleWith(id: String, on: Boolean) = _state.update { it.copy(withIds = if (on) it.withIds + id else it.withIds - id) }
+    fun editTitle(v: String) = _state.update { it.copy(title = v.take(60)) }
+    fun start() {
+        val s = _state.value
+        if (s.withIds.isEmpty()) return
+        act("start", "Started.", "Could not start this conversation.") { b, g ->
+            val c = b.start(g, s.withIds.toList(), if (s.withIds.size > 1) s.title.trim() else "")
+            _state.update { it.copy(openId = c.id, withIds = emptySet(), title = "") }
+        }
+    }
+
+    // Edit, delete, report
+
+    fun startEdit(m: ChatMessage) = _state.update { it.copy(action = ChatAction.Edit(m.id, m.text)) }
+    fun editing(v: String) = _state.update { st -> (st.action as? ChatAction.Edit)?.let { st.copy(action = it.copy(text = v.take(4000))) } ?: st }
+    fun saveEdit() {
+        val a = _state.value.action as? ChatAction.Edit ?: return
+        act("e${a.messageId}", "Edited.", "Could not edit this message.") { b, g -> b.edit(g, a.messageId, a.text); _state.update { it.copy(action = null, versions = it.versions - a.messageId) } }
+    }
+
+    fun askDelete(m: ChatMessage) = _state.update { it.copy(action = ChatAction.Delete(m.id)) }
+    fun delete(m: ChatMessage, everyone: Boolean) =
+        act("d${m.id}", if (everyone) "Deleted for everyone." else "Hidden from your view.", "Could not delete this message.") { b, g -> b.delete(g, m.id, everyone); _state.update { it.copy(action = null) } }
+
+    fun askReport(m: ChatMessage) = _state.update { it.copy(action = ChatAction.Report(m.id)) }
+    fun reason(v: String) = _state.update { st -> (st.action as? ChatAction.Report)?.let { st.copy(action = it.copy(reason = v.take(500))) } ?: st }
+    fun sendReport() {
+        val a = _state.value.action as? ChatAction.Report ?: return
+        act("p${a.messageId}", "Reported. Only people allowed to review reports will see it.", "Could not send this report.") { b, g -> b.report(g, a.messageId, a.reason); _state.update { it.copy(action = null) } }
+    }
+    fun cancelAction() = _state.update { it.copy(action = null) }
+
+    fun react(m: ChatMessage, emoji: String) {
+        val on = !(m.reactions.orEmpty()).any { it.emoji == emoji && it.mine }
+        act("r${m.id}", "", "Could not react to this message.") { b, g -> b.react(g, m.id, emoji, on) }
+    }
+
+    fun showVersions(m: ChatMessage) = act("v${m.id}", "", "Could not load earlier versions.") { b, g ->
+        val v = b.versions(g, m.id)
+        _state.update { it.copy(versions = it.versions + (m.id to v)) }
+    }
+
+    // Reports (people allowed to review them)
+
+    fun openReview(r: ChatReport) = act("o${r.id}", "", "Could not open this report.") { b, g -> val rv = b.review(g, r.id); _state.update { it.copy(review = rv) } }
+    fun resolve(r: ChatReport, remove: Boolean) =
+        act("x${r.id}", if (remove) "Removed for everyone." else "Report dismissed.", "Could not close this report.") { b, g -> b.resolve(g, r.id, remove); _state.update { it.copy(review = null) } }
+    fun closeReview() = _state.update { it.copy(review = null) }
+
+    // Supervision and approved contacts (Group Admin)
+
+    fun supervisedNow(membershipId: String) = _state.value.supervision?.mine.orEmpty().any { it.supervised.membershipId == membershipId && it.endAt.isEmpty() }
+    fun setSupervision(membershipId: String, on: Boolean) =
+        act("s$membershipId", if (on) "Supervision is on." else "Supervision is off.", "Could not change supervision.") { b, g -> b.setSupervision(g, membershipId, on) }
+    fun pickChild(id: String) = _state.update { it.copy(contactWho = id) }
+    fun pickContact(id: String) = _state.update { it.copy(contactWith = id) }
+    fun approveContact() {
+        val s = _state.value
+        if (s.contactWho.isEmpty() || s.contactWith.isEmpty()) return
+        act("ok", "Approved.", "Could not approve this contact.") { b, g -> b.approveContact(g, s.contactWho, s.contactWith) }
+    }
+
+    val admin: Boolean get() = isAdmin
+}
