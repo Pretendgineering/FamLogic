@@ -65,7 +65,10 @@ interface TasksBackend {
     suspend fun heldReminders(groupId: String, taskId: String): List<String> = emptyList()
     /** My own waiting snoozes (a snooze puts only my reminder off). */
     suspend fun snoozes(groupId: String): List<org.famlogic.core.api.models.ReminderSnooze> = emptyList()
-    suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) { throw ShellProblem("This cannot be done yet.") }
+    /** With a [placeId], the reminder comes back on arrival at that saved place, or at [until] if the person has not arrived. */
+    suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime, placeId: String? = null) { throw ShellProblem("This cannot be done yet.") }
+    /** The saved places I can see, as id and name; empty when there are none or they cannot be read. */
+    suspend fun places(groupId: String): List<Pair<String, String>> = emptyList()
     suspend fun cancelSnooze(groupId: String, snoozeId: String) { throw ShellProblem("This cannot be done yet.") }
     /** The saved `snooze.shortcuts` setting, or null when never chosen. */
     suspend fun snoozeShortcuts(groupId: String): String? = null
@@ -103,9 +106,10 @@ class ApiTasksBackend(private val baseUrl: String, private val client: Call.Fact
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
     private val settings = org.famlogic.core.api.apis.SettingsApi(baseUrl, client)
     override suspend fun snoozes(groupId: String) = guarded { api.listReminderSnoozes(groupId).snoozes }
-    override suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) {
-        guarded { api.snoozeReminder(groupId, org.famlogic.core.api.models.SnoozeReminderRequest(recordRef = taskId, until = until)) }
+    override suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime, placeId: String?) {
+        guarded { api.snoozeReminder(groupId, org.famlogic.core.api.models.SnoozeReminderRequest(recordRef = taskId, until = until, placeId = placeId)) }
     }
+    override suspend fun places(groupId: String) = runCatching { org.famlogic.core.api.apis.MapApi(baseUrl, client).listPlaces(groupId).places.map { it.id to it.name } }.getOrDefault(emptyList())
     override suspend fun cancelSnooze(groupId: String, snoozeId: String) { guarded { api.cancelReminderSnooze(groupId, snoozeId) } }
     override suspend fun snoozeShortcuts(groupId: String) = guarded { settings.listMySettings(groupId).settings.firstOrNull { it.key == SnoozeShortcuts.KEY }?.value as? String }
     override suspend fun setSnoozeShortcuts(groupId: String, value: String) { guarded { settings.setMySetting(groupId, SnoozeShortcuts.KEY, org.famlogic.core.api.models.SetMySettingRequest(value)) } }

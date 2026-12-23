@@ -62,6 +62,9 @@ data class SnoozeState(
     /** The saved shortcut setting, null when the person never chose. */
     val value: String? = null,
     val custom: String = "",
+    /** My saved places, as id and name, and the one chosen to snooze until I get there. */
+    val places: List<Pair<String, String>> = emptyList(),
+    val placeId: String = "",
     val editing: Boolean = false,
     val picked: List<String> = emptyList(),
     val busy: Boolean = false,
@@ -74,4 +77,9 @@ object SnoozeWords {
     const val ABOUT = "Only your own reminder moves. The due date and everyone else's reminders stay as they are."
     fun until(wakeAt: OffsetDateTime, zone: ZoneId): String =
         "Snoozed until " + wakeAt.atZoneSameInstant(zone).format(DateTimeFormatter.ofPattern("EEE d MMM, h:mm a"))
+
+    /** A snooze that waits for me to arrive somewhere; it still comes back at its time if I have not. */
+    fun untilArrival(place: String, wakeAt: OffsetDateTime, zone: ZoneId): String =
+        "Comes back when you get to $place, or " + wakeAt.atZoneSameInstant(zone).format(DateTimeFormatter.ofPattern("EEE d MMM, h:mm a")) + " if you have not. It needs your location to be shared."
+    const val NO_PLACE = "that place"
 }

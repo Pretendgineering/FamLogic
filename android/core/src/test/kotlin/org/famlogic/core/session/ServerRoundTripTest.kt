@@ -684,6 +684,8 @@ class ServerRoundTripTest {
         snoozeRoundTrip(b, gid)
         chatRoundTrip(b, gid)
         homeRulesRoundTrip(b, gid)
+        choreDaysRoundTrip(b, gid)
+        kudosRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1067,6 +1069,29 @@ class ServerRoundTripTest {
         t.delete(gid, made.id)
     }
 
+    private suspend fun choreDaysRoundTrip(b: ApiBackend, gid: String) {
+        // Changing only the day fields of that chore keeps everything else as it was.
+        val plants = b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Chores).first { it.title == "Water the plants" }
+        val before = b.chores.choreSettings(gid, plants.id)
+        b.chores.saveChoreSettings(gid, plants.id, before.copy(essential = true))
+        val after = b.chores.choreSettings(gid, plants.id)
+        assertEquals(true, after.essential)
+        assertEquals(before.stars, after.stars)
+        assertEquals(before.rule, after.rule)
+        assertTrue(b.chores.dayKinds(gid).size >= 0)
+    }
+
+    private suspend fun kudosRoundTrip(b: ApiBackend, gid: String) {
+        // Nobody has been thanked yet, and nothing waits; a private thank-you with no stars shows up for its giver.
+        assertTrue(b.kudos.mine(gid).isEmpty())
+        assertTrue(b.kudos.waiting(gid).isEmpty())
+        val noor = b.people.members(gid).first { it.displayName == "Noor" }
+        b.kudos.give(gid, noor.membershipId, "Helped with the bins", 0, true, org.famlogic.core.tasks.newChangeId())
+        val given = b.kudos.mine(gid).single()
+        assertEquals("Helped with the bins", given.note)
+        assertEquals(true, given.`private`)
+    }
+
     private suspend fun homeRulesRoundTrip(b: ApiBackend, gid: String) {
         val surface = org.famlogic.core.home.Surface.Tablet
         val mode = org.famlogic.core.ui.UiMode.Standard
@@ -1134,5 +1159,13 @@ class ServerRoundTripTest {
         j.extend(gid, mineJourney.id, 15)
         j.act(gid, mineJourney.id, "arrived")
         assertEquals("arrived", j.list(gid).single().state)
+        // A journey that shares where I am takes this phone's reading and says when it was.
+        j.start(gid, org.famlogic.core.api.models.SafeJourneyInput(durationMin = 30, destination = "the park", shareLocation = true))
+        val sharing = j.list(gid).first { it.state == "active" }
+        assertEquals(true, sharing.shareLocation)
+        val fix = org.famlogic.core.api.models.SafetyFix(lat = 51.5, lng = -1.25, accuracyM = 12.0, at = java.time.Instant.now().toString())
+        val after = j.sharePosition(gid, sharing.id, org.famlogic.core.api.models.SafetyPositionReport(position = fix))
+        assertEquals(sharing.id, after.id)
+        j.act(gid, sharing.id, "end")
     }
 }

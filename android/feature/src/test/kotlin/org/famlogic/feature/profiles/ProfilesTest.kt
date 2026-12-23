@@ -68,7 +68,9 @@ class FakeProfiles : ProfilesBackend by NoProfilesBackend {
         log += "card $recipient $template $days $allowPrint ${picks.map { it.section to it.fields }}"
         return MadeCareCard("http://home.test/#/care/abc", recipient)
     }
-    override suspend fun lookAtCareCard(groupId: String, card: CareCard) = CareLook(card, CareCardView("Mira", card.recipient, card.expiresAt, false, listOf(CareCardViewSectionsInner(ProfileKind.sizes, "", listOf(CareCardViewSectionsInnerFieldsInner("Shoe size", "8"))))), listOf(at.plusMinutes(30)))
+    var hiddenSections: Int? = null
+    private fun hide(v: CareCardView) = v.copy(hidden = hiddenSections)
+    override suspend fun lookAtCareCard(groupId: String, card: CareCard) = CareLook(card, hide(CareCardView("Mira", card.recipient, card.expiresAt, false, listOf(CareCardViewSectionsInner(ProfileKind.sizes, "", listOf(CareCardViewSectionsInnerFieldsInner("Shoe size", "8")))))), listOf(at.plusMinutes(30)))
     override suspend fun stopCareCard(groupId: String, cardId: String) { log += "stop $cardId" }
     override suspend fun setPhoto(groupId: String, current: Profile, jpeg: ByteArray?): Profile {
         log += "photo ${current.id} ${jpeg?.size ?: "off"}"
@@ -228,6 +230,18 @@ class ProfilesTest {
         rule.onNodeWithText("Done").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Noor the sitter").assertExists()
+    }
+
+    @Test fun `a manager's preview says how many sections they cannot read themselves`() {
+        val b = FakeProfiles().also { it.hiddenSections = 2 }
+        val cc = CareCardsModel({ b }, CoroutineScope(Dispatchers.Unconfined), { at })
+        show(model(b), cc)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Open Mira").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Noor the sitter").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("This is what Noor the sitter sees, except 2 sections you cannot read yourself.").assertExists()
     }
 
     @Test fun `a care card can be previewed as the recipient sees it and stopped`() {

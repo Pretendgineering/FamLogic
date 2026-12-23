@@ -24,6 +24,7 @@ enum class TradeAnswer { Accept, Decline, Withdraw, Approve }
 data class NewChoreSpec(
     val title: String, val mode: org.famlogic.core.api.models.ChoreSettings.Mode, val members: List<String>, val rule: String,
     val start: String, val zone: String, val dueAfterMinutes: Int, val stars: Int, val requiresApproval: Boolean,
+    val onlyKinds: List<String> = emptyList(), val exceptKinds: List<String> = emptyList(), val essential: Boolean = false,
 )
 
 /** What the Chores tab needs from the server. Every permission is decided there; a refusal comes back in plain words. */
@@ -48,6 +49,10 @@ interface ChoresBackend {
     /** The week starting [week] (a Monday, YYYY-MM-DD) counted by [measure]; an empty measure is the group's own choice. */
     suspend fun fairness(groupId: String, week: String, measure: String): org.famlogic.core.api.models.ChoreFairness
     suspend fun setMeasure(groupId: String, measure: String)
+    /** The kinds of day this group has, as id and name; empty when it has none or they cannot be read. */
+    suspend fun dayKinds(groupId: String): List<Pair<String, String>> = emptyList()
+    suspend fun choreSettings(groupId: String, choreId: String): org.famlogic.core.api.models.ChoreSettings = error("no server")
+    suspend fun saveChoreSettings(groupId: String, choreId: String, settings: org.famlogic.core.api.models.ChoreSettings) { error("no server") }
     /** Only people who hand out chores see fairness. */
     suspend fun canSeeFairness(groupId: String, membershipId: String): Boolean
 }
@@ -112,6 +117,9 @@ class ApiChoresBackend(private val baseUrl: String, private val client: Call.Fac
             api.setChoreFairnessMeasure(groupId, org.famlogic.core.api.models.FairnessMeasure(org.famlogic.core.api.models.FairnessMeasure.Measure.entries.first { it.value == measure }))
         }
     }
+    override suspend fun dayKinds(groupId: String) = runCatching { org.famlogic.core.api.apis.DayprofilesApi(baseUrl, client).listDayProfiles(groupId).profiles.map { it.id to it.name } }.getOrDefault(emptyList())
+    override suspend fun choreSettings(groupId: String, choreId: String) = guarded { api.getChore(groupId, choreId) }
+    override suspend fun saveChoreSettings(groupId: String, choreId: String, settings: org.famlogic.core.api.models.ChoreSettings) { guarded { api.configureChore(groupId, choreId, settings) } }
     override suspend fun canSeeFairness(groupId: String, membershipId: String) = runCatching {
         org.famlogic.core.api.apis.PolicyApi(baseUrl, client).effectivePermissions(groupId, membershipId).propertyEntries.any { it.area == "tasks" && it.action == "assign" && it.allowed }
     }.getOrDefault(false)
@@ -130,6 +138,7 @@ class ApiChoresBackend(private val baseUrl: String, private val client: Call.Fac
                 org.famlogic.core.api.models.ChoreSettings(
                     mode = spec.mode, members = spec.members, zone = spec.zone, start = spec.start, rule = spec.rule,
                     dueAfterMinutes = spec.dueAfterMinutes, stars = spec.stars, requiresApproval = spec.requiresApproval,
+                    onlyKinds = spec.onlyKinds.ifEmpty { null }, exceptKinds = spec.exceptKinds.ifEmpty { null }, essential = spec.essential.takeIf { it },
                 ),
             )
         }

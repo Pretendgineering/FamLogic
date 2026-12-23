@@ -43,11 +43,19 @@ fun DayProfilesCard(model: DayProfilesModel) {
         }
         for (p in kinds.profiles) {
             FamText(p.name, weight = FontWeight.SemiBold)
+            if (p.handover == true) FamText("Change of home", style = FamTextStyle.Hint, color = c.muted)
+            if (p.handover == true && kinds.canAssign) {
+                FamField("Packing note for ${p.name}", s.packing[p.id] ?: p.packing.orEmpty(), { model.typePacking(p.id, it) }, placeholder = "Swim kit, school bag, charger")
+                FamButton("Save packing note for ${p.name}", { model.savePacking(p) }, kind = ButtonKind.Secondary, enabled = !s.busy)
+            }
+            if (kinds.canMake) FamButton(if (p.handover == true) "Not a change of home: ${p.name}" else "Make a change of home: ${p.name}", { model.toggleHandover(p) }, kind = ButtonKind.Secondary, enabled = !s.busy)
             if (kinds.canMake) FamButton("Remove kind of day ${p.name}", { model.retire(p.id) }, kind = ButtonKind.Secondary, enabled = !s.busy)
         }
         if (kinds.canMake) {
             FamField("New kind of day", s.newName, model::newName)
             FamField("Color (such as #3366aa)", s.newColor, model::newColor)
+            FamCheckbox(s.newHandover, model::newHandover, "A change into or out of it is a change of home")
+            FamText("A change into or out of it is a change of home (the people who set this person's days are reminded the day before)")
             FamButton("Add kind of day", model::addKind, enabled = !s.busy && s.newName.isNotBlank())
         }
         if (kinds.profiles.isEmpty()) { Away(model, kinds.canAssign, kinds.me); return@Column }

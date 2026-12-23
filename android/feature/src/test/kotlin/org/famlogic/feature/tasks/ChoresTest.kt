@@ -70,8 +70,16 @@ class FakeChores : ChoresBackend by NoChoresBackend {
     override suspend fun offer(groupId: String, occurrenceId: String, recipient: String, amount: Int): ChoreTrade { check(); log += "offer $occurrenceId $recipient $amount"; return trade("t1") }
     override suspend fun answer(groupId: String, tradeId: String, answer: TradeAnswer): ChoreTrade { check(); log += "$answer $tradeId"; return trade(tradeId) }
     override suspend fun approveCredit(groupId: String, occurrenceId: String): ChoreOccurrence { check(); log += "approve $occurrenceId"; return occurrence(occurrenceId, "x") }
-    override suspend fun makeChore(groupId: String, spec: org.famlogic.core.chores.NewChoreSpec) { check(); log += "make ${spec.title} ${spec.mode.value} ${spec.members} ${spec.rule} ${spec.start} ${spec.dueAfterMinutes} ${spec.stars} ${spec.requiresApproval}" }
+    override suspend fun makeChore(groupId: String, spec: org.famlogic.core.chores.NewChoreSpec) { check(); madeKinds = "${spec.onlyKinds} ${spec.exceptKinds} ${spec.essential}"; log += "make ${spec.title} ${spec.mode.value} ${spec.members} ${spec.rule} ${spec.start} ${spec.dueAfterMinutes} ${spec.stars} ${spec.requiresApproval}" }
     var canFair = true
+    override suspend fun dayKinds(groupId: String) = listOf("d-school" to "School day", "d-away" to "Away")
+    var saved: org.famlogic.core.api.models.ChoreSettings? = null
+    override suspend fun choreSettings(groupId: String, choreId: String) = org.famlogic.core.api.models.ChoreSettings(
+        mode = org.famlogic.core.api.models.ChoreSettings.Mode.individual, members = listOf("m-2"), zone = "Europe/London", start = "2026-12-22T09:00:00", rule = "FREQ=DAILY",
+        dueAfterMinutes = 60, stars = 2, requiresApproval = false, onlyKinds = listOf("d-school"),
+    )
+    override suspend fun saveChoreSettings(groupId: String, choreId: String, settings: org.famlogic.core.api.models.ChoreSettings) { check(); saved = settings; log += "save $choreId" }
+    var madeKinds = ""
     override suspend fun canSeeFairness(groupId: String, membershipId: String) = canFair
     override suspend fun setMeasure(groupId: String, measure: String) { log += "measure $measure" }
     override suspend fun fairness(groupId: String, week: String, measure: String): org.famlogic.core.api.models.ChoreFairness {
@@ -91,7 +99,7 @@ fun trade(id: String, status: ChoreTrade.Status = ChoreTrade.Status.offered, off
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w390dp-h1600dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "w390dp-h3600dp-xxhdpi")
 class ChoresTest {
     @get:Rule val rule = createComposeRule()
 
@@ -181,6 +189,44 @@ class ChoresTest {
         rule.waitForIdle()
         assertTrue(b.log.last().startsWith("make Water the plants fixed [m-3] FREQ=WEEKLY "))
         assertTrue(b.log.last().endsWith(" 1440 3 false"))
+    }
+
+    @Test fun `a chore can follow kinds of day and be marked essential`() {
+        val b = FakeChores()
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("New chore").performClick()
+        rule.onNodeWithContentDescription("What needs doing").performTextInput("Homework")
+        rule.onNodeWithText("Each person").performClick()
+        rule.onNodeWithContentDescription("Ada").performClick()
+        rule.onNodeWithContentDescription("Only on these kinds of day (none ticked means every day): School day").performClick()
+        rule.onNodeWithContentDescription("Not on these kinds of day: Away").performClick()
+        rule.onNodeWithContentDescription(org.famlogic.core.chores.ChoreLabels.ESSENTIAL).performClick()
+        rule.onNodeWithText("Make the chore").performClick()
+        rule.waitForIdle()
+        assertEquals("[d-school] [d-away] true", b.madeKinds)
+    }
+
+    @Test fun `the Days button changes only the three day fields`() {
+        val b = FakeChores()
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Days for Dishes").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Days for Dishes").assertExists()
+        rule.onNodeWithContentDescription("Not on days that are: Away").performClick()
+        rule.onNodeWithContentDescription("Only on days that are (none ticked means every day): School day").performClick()
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        val saved = b.saved!!
+        assertEquals(emptyList<String>(), saved.onlyKinds)
+        assertEquals(listOf("d-away"), saved.exceptKinds)
+        assertEquals(false, saved.essential)
+        assertEquals(2, saved.stars)
+        assertEquals("Europe/London", saved.zone)
+        assertEquals(org.famlogic.core.api.models.ChoreSettings.Mode.individual, saved.mode)
     }
 
     @Test fun `making a chore needs people when it is for named people and one person when fixed`() {

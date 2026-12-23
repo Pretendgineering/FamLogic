@@ -61,7 +61,7 @@ class FakeDays(var canAssign: Boolean = true) : DayProfilesBackend {
     override suspend fun saveWake(groupId: String, scheduleId: String, request: SaveWakeScheduleRequest): WakeSchedule { log += "wake ${request.kindDays}"; wake = wake.copy(kindDays = request.kindDays); return wake }
     override suspend fun timelines(groupId: String) = emptyList<Timeline>()
     override suspend fun remove(groupId: String, assignmentId: String) { log += "remove $assignmentId" }
-    override suspend fun makeKind(groupId: String, name: String, color: String) { log += "make $name $color" }
+    override suspend fun makeKind(groupId: String, name: String, color: String, handover: Boolean) { log += "make $name $color" }
     override suspend fun retireKind(groupId: String, kindId: String) { log += "retire $kindId" }
 }
 

@@ -72,6 +72,7 @@ fun ChoresPanel(model: ChoresModel, rewards: org.famlogic.core.chores.RewardsMod
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         s.newChore?.let { NewChoreCard(model, s, it); return@Column }
         if (s.view == ChoreView.Open || s.view == ChoreView.Done) FamButton("New chore", { model.startNewChore(tomorrowAtNine()) }, modifier = Modifier.semantics { contentDescription = "New chore" })
+        s.days?.let { DaysCard(model, s, it) }
         s.offering?.let { OfferCard(model, s) }
         s.declining?.let { DeclineCard(model, s) }
         if (s.pending.isNotEmpty()) {
@@ -162,6 +163,7 @@ private fun ChoreCard(o: ChoreOccurrence, me: String, s: ChoresState, model: Cho
                 if (ChoreLabels.canClaim(o)) FamButton("Claim", { model.claim(o) }, kind = ButtonKind.Secondary, busy = s.busy == o.id, modifier = Modifier.semantics { contentDescription = "Claim ${o.title}" })
                 if (ChoreLabels.canRelease(o, me)) FamButton("Give up", { model.release(o) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Give up ${o.title}" })
                 if (ChoreLabels.canOffer(o, me)) FamButton("Trade", { model.startOffer(o) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Trade ${o.title}" })
+                FamButton("Days", { model.openDays(o) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Days for ${o.title}" })
             }
         }
     }
@@ -199,9 +201,49 @@ private fun NewChoreCard(model: ChoresModel, s: ChoresState, c: org.famlogic.cor
             FamCheckbox(c.approval, { model.editNewChore(c.copy(approval = it)) }, label = "A grown-up checks it before stars are paid")
             FamText("A grown-up checks it before stars are paid")
         }
+        if (s.dayKinds.isNotEmpty() && org.famlogic.core.chores.ChoreModes.needsPeople(c.mode)) {
+            KindChoices("Only on these kinds of day (none ticked means every day)", s.dayKinds, c.onlyKinds, model::toggleOnlyKind)
+            KindChoices("Not on these kinds of day", s.dayKinds, c.exceptKinds, model::toggleExceptKind)
+            Meta(ChoreLabels.DAYS_HINT)
+        }
+        EssentialRow(c.essential) { model.editNewChore(c.copy(essential = it)) }
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamButton("Make the chore", model::saveNewChore, enabled = c.valid)
             FamButton("Cancel", model::cancelNewChore, kind = ButtonKind.Secondary)
+        }
+    }
+}
+
+@Composable
+private fun KindChoices(title: String, kinds: List<Pair<String, String>>, chosen: Set<String>, toggle: (String) -> Unit) {
+    FamText(title, weight = FontWeight.SemiBold)
+    for ((id, name) in kinds) Row(verticalAlignment = Alignment.CenterVertically) {
+        FamCheckbox(id in chosen, { toggle(id) }, label = "$title: $name")
+        FamText(name)
+    }
+}
+
+@Composable
+private fun EssentialRow(on: Boolean, change: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
+    FamCheckbox(on, change, label = ChoreLabels.ESSENTIAL)
+    FamText(ChoreLabels.ESSENTIAL)
+}
+
+/** Change which kinds of day a chore follows. Only the three day fields change; everything else is saved as it was. */
+@Composable
+private fun DaysCard(model: ChoresModel, s: ChoresState, d: org.famlogic.core.chores.DaysEdit) {
+    FamCard(title = "Days for ${d.title}") {
+        if (d.settings == null) FamSkeleton(lines = 2)
+        else {
+            if (s.dayKinds.isNotEmpty()) {
+                KindChoices("Only on days that are (none ticked means every day)", s.dayKinds, d.onlyKinds, model::toggleDaysOnly)
+                KindChoices("Not on days that are", s.dayKinds, d.exceptKinds, model::toggleDaysExcept)
+            }
+            EssentialRow(d.essential, model::daysEssential)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            FamButton("Save", model::saveDays, enabled = d.settings != null)
+            FamButton("Cancel", model::closeDays, kind = ButtonKind.Secondary)
         }
     }
 }

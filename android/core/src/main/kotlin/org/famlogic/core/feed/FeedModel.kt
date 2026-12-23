@@ -102,11 +102,20 @@ object FeedWords {
     }
 
     /** Hides, never removes: only the chosen kinds (all when none chosen), and nothing before the day (yyyy-MM-dd, local). */
-    fun filterActivity(list: List<FeedActivity>, kinds: Set<FeedActivity.Kind>, from: String, zone: ZoneId): List<FeedActivity> =
-        list.filter { (kinds.isEmpty() || it.kind in kinds) && (from.isEmpty() || it.at.atZoneSameInstant(zone).toLocalDate().toString() >= from) }
+    fun filterActivity(list: List<FeedActivity>, kinds: Set<FeedActivity.Kind>, from: String, zone: ZoneId, by: String = ""): List<FeedActivity> =
+        list.filter { (kinds.isEmpty() || it.kind in kinds) && (from.isEmpty() || it.at.atZoneSameInstant(zone).toLocalDate().toString() >= from) && (by.isEmpty() || it.actor == by) }
 
-    fun filterPosts(list: List<FeedPost>, from: String, zone: ZoneId): List<FeedPost> =
-        list.filter { from.isEmpty() || it.posted.atZoneSameInstant(zone).toLocalDate().toString() >= from }
+    /** Only the person's posts when [by] is set (a membership id), and nothing before the day. */
+    fun filterPosts(list: List<FeedPost>, from: String, zone: ZoneId, by: String = ""): List<FeedPost> =
+        list.filter { (from.isEmpty() || it.posted.atZoneSameInstant(zone).toLocalDate().toString() >= from) && (by.isEmpty() || it.author == by) }
+
+    /** The day of the oldest unpinned post or the oldest activity row loaded for the view, or empty when nothing is loaded. */
+    fun oldestDay(posts: List<FeedPost>, activity: List<FeedActivity>, view: FeedView, zone: ZoneId): String {
+        val days = mutableListOf<String>()
+        if (view != FeedView.Activity) posts.filter { !it.pinned }.mapTo(days) { it.posted.atZoneSameInstant(zone).toLocalDate().toString() }
+        if (view != FeedView.Posts) activity.mapTo(days) { it.at.atZoneSameInstant(zone).toLocalDate().toString() }
+        return days.minOrNull().orEmpty()
+    }
 
     fun kindLabel(k: FeedActivity.Kind) = when (k) { FeedActivity.Kind.event -> "Events"; FeedActivity.Kind.notice -> "Notices"; FeedActivity.Kind.task -> "Tasks" }
 
@@ -202,9 +211,11 @@ data class FeedState(
     /** What the person chose to look at: which kinds of activity, and nothing older than a day (yyyy-MM-dd). */
     val kinds: Set<FeedActivity.Kind> = emptySet(),
     val from: String = "",
+    /** Only what this person did (a membership id); empty for everyone. */
+    val by: String = "",
     val window: FeedSettings? = null,
 ) {
-    val filtering: Boolean get() = kinds.isNotEmpty() || from.isNotEmpty()
+    val filtering: Boolean get() = kinds.isNotEmpty() || from.isNotEmpty() || by.isNotEmpty()
     /** Whether an older page can be asked for in this view. */
     val moreShown: Boolean get() = when (view) { FeedView.Posts -> more; FeedView.Activity -> activityNext != null; FeedView.Combined -> more || activityNext != null }
     fun nameOf(id: String) = names[id] ?: "Someone"
@@ -253,38 +264,61 @@ class FeedModel(
         }
     }
 
-    fun older() {
-        val g = groupId ?: return
+    fun older() { scope.launch { olderNow() } }
+
+    /** Asks for the next older page of what the view shows; false when nothing came or it failed. */
+    private suspend fun olderNow(): Boolean {
+        val g = groupId ?: return false
         val s0 = _state.value
-        scope.launch {
-            val b = backend() ?: return@launch
-            try {
-                if (s0.view != FeedView.Activity && s0.more) {
-                    val before = FeedWords.pageBefore(s0.posts)
-                    if (before != null) {
-                        val more = b.posts(g, before, page).posts
-                        _state.update { s ->
-                            val have = s.posts.map { it.id }.toSet()
-                            s.copy(posts = s.posts + more.filter { it.id !in have }, more = more.size >= page)
-                        }
-                    }
-                }
-                val next = s0.activityNext
-                if (s0.view != FeedView.Posts && next != null) {
-                    val more = b.activity(g, next, page)
+        val b = backend() ?: return false
+        var got = false
+        try {
+            if (s0.view != FeedView.Activity && s0.more) {
+                val before = FeedWords.pageBefore(s0.posts)
+                if (before != null) {
+                    val more = b.posts(g, before, page).posts
+                    got = got || more.isNotEmpty()
                     _state.update { s ->
-                        val have = s.activity.map { it.seq }.toSet()
-                        s.copy(activity = s.activity + more.items.filter { it.seq !in have }, activityNext = more.next)
+                        val have = s.posts.map { it.id }.toSet()
+                        s.copy(posts = s.posts + more.filter { it.id !in have }, more = more.size >= page)
                     }
                 }
-            } catch (e: ShellProblem) { problem(e, "Could not load older posts.") }
-        }
+            }
+            val next = s0.activityNext
+            if (s0.view != FeedView.Posts && next != null) {
+                val more = b.activity(g, next, page)
+                got = got || more.items.isNotEmpty()
+                _state.update { s ->
+                    val have = s.activity.map { it.seq }.toSet()
+                    s.copy(activity = s.activity + more.items.filter { it.seq !in have }, activityNext = more.next)
+                }
+            }
+        } catch (e: ShellProblem) { problem(e, "Could not load older posts."); return false }
+        return got
     }
 
     fun chooseView(v: FeedView) = _state.update { it.copy(view = v) }
     fun toggleKind(k: FeedActivity.Kind) = _state.update { it.copy(kinds = if (k in it.kinds) it.kinds - k else it.kinds + k) }
-    fun from(v: String) = _state.update { it.copy(from = v.trim()) }
-    fun showEverything() = _state.update { it.copy(kinds = emptySet(), from = "") }
+    fun from(v: String) {
+        _state.update { it.copy(from = v.trim()) }
+        reach()
+    }
+    fun by(id: String) = _state.update { it.copy(by = id) }
+    fun showEverything() = _state.update { it.copy(kinds = emptySet(), from = "", by = "") }
+
+    /** Loads older pages until the chosen day is on screen or nothing older is left (at most 30 pages). */
+    private fun reach() {
+        scope.launch {
+            var i = 0
+            while (i++ < 30) {
+                val s = _state.value
+                if (s.from.isEmpty() || !s.moreShown) break
+                val oldest = FeedWords.oldestDay(s.posts, s.activity, s.view, java.time.ZoneId.systemDefault())
+                if (oldest.isNotEmpty() && oldest < s.from) break
+                if (!olderNow()) break
+            }
+        }
+    }
 
     /** Changes how far back Activity reaches. Nothing is deleted: only this list changes. */
     fun chooseWindow(days: Int) {

@@ -58,7 +58,10 @@ class FakeTasks(var tasks: List<Task> = cedarTasks) : TasksBackend {
     var waiting = listOf<org.famlogic.core.api.models.ReminderSnooze>()
     var shortcuts: String? = null
     override suspend fun snoozes(groupId: String) = waiting
-    override suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) { check(); snoozed += taskId to until }
+    var snoozePlaces = emptyList<Pair<String, String>>()
+    var snoozedAt = mutableListOf<String?>()
+    override suspend fun places(groupId: String) = snoozePlaces
+    override suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime, placeId: String?) { check(); snoozed += taskId to until; snoozedAt += placeId }
     override suspend fun cancelSnooze(groupId: String, snoozeId: String) { waiting = waiting.filter { it.id != snoozeId } }
     override suspend fun snoozeShortcuts(groupId: String) = shortcuts
     override suspend fun setSnoozeShortcuts(groupId: String, value: String) { shortcuts = value }

@@ -6,6 +6,9 @@ import org.famlogic.core.api.models.ChoreTrade
 
 /** Plain words for chores: who it is for, what is waiting, what a trade needs. The same as the web (web/src/chores/labels.ts). */
 object ChoreLabels {
+    const val ESSENTIAL = "Essential: no kind of day stops it (animal care, medication)"
+    const val DAYS_HINT = "It is judged by the day of the person it falls to. When nobody's day fits, that day is skipped and noted, not marked missed."
+
     fun whoFor(o: ChoreOccurrence, me: String, names: Map<String, String>): String {
         val a = o.assignee
         if (a != null) {
