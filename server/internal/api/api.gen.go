@@ -6430,6 +6430,12 @@ type CreateTripStopRequest struct {
 // CreateTripStopRequestKind defines model for CreateTripStopRequest.Kind.
 type CreateTripStopRequestKind string
 
+// CreateWebhookRequest defines model for CreateWebhookRequest.
+type CreateWebhookRequest struct {
+	Kinds []string `json:"kinds"`
+	Url   string   `json:"url"`
+}
+
 // CreatedCareCard defines model for CreatedCareCard.
 type CreatedCareCard struct {
 	Card CareCard `json:"card"`
@@ -11547,6 +11553,40 @@ type WakeStateState string
 // WakeStateSymbol defines model for WakeState.Symbol.
 type WakeStateSymbol string
 
+// Webhook defines model for Webhook.
+type Webhook struct {
+	CreatedAt time.Time  `json:"createdAt"`
+	Id        string     `json:"id"`
+	Kinds     []string   `json:"kinds"`
+	LastAt    *time.Time `json:"lastAt,omitempty"`
+
+	// LastResult What the last try ended in, in plain words.
+	LastResult string `json:"lastResult"`
+	Paused     bool   `json:"paused"`
+	PausedWhy  string `json:"pausedWhy"`
+	Url        string `json:"url"`
+}
+
+// WebhookCreated defines model for WebhookCreated.
+type WebhookCreated struct {
+	// Secret Shown once.
+	Secret  string  `json:"secret"`
+	Webhook Webhook `json:"webhook"`
+}
+
+// WebhookList defines model for WebhookList.
+type WebhookList struct {
+	// Kinds The kinds of event a webhook can ask for.
+	Kinds    []string  `json:"kinds"`
+	Webhooks []Webhook `json:"webhooks"`
+}
+
+// WebhookTestResult defines model for WebhookTestResult.
+type WebhookTestResult struct {
+	// Result delivered, or why it was not.
+	Result string `json:"result"`
+}
+
 // GetDisplayCalendarParams defines parameters for GetDisplayCalendar.
 type GetDisplayCalendarParams struct {
 	From time.Time `form:"from" json:"from"`
@@ -11934,6 +11974,9 @@ type CreateGroupJSONRequestBody = CreateGroupRequest
 
 // CreateAgentCredentialJSONRequestBody defines body for CreateAgentCredential for application/json ContentType.
 type CreateAgentCredentialJSONRequestBody = CreateAgentCredentialRequest
+
+// CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
+type CreateWebhookJSONRequestBody = CreateWebhookRequest
 
 // CreateAlbumJSONRequestBody defines body for CreateAlbum for application/json ContentType.
 type CreateAlbumJSONRequestBody = CreateAlbumRequest
@@ -12681,6 +12724,9 @@ type SetMapServicesJSONRequestBody = MapServicesRequest
 
 // AllowOutboundHostJSONRequestBody defines body for AllowOutboundHost for application/json ContentType.
 type AllowOutboundHostJSONRequestBody = AllowOutboundHostRequest
+
+// AllowWebhookHostJSONRequestBody defines body for AllowWebhookHost for application/json ContentType.
+type AllowWebhookHostJSONRequestBody = AllowOutboundHostRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest

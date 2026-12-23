@@ -8,6 +8,7 @@
   import BackupDestinations from './BackupDestinations.svelte';
   import MapServicesAdmin from './MapServicesAdmin.svelte';
   import OutboundHosts from './OutboundHosts.svelte';
+  import WebhookHosts from './WebhookHosts.svelte';
 
   let { api, group }: { api: Api; group: GroupMembership } = $props();
   let status = $state<ServerStatus | null>(null);
@@ -95,6 +96,7 @@
 </Card>
 
 {#if status}<OutboundHosts {api} />{/if}
+{#if status}<WebhookHosts {api} />{/if}
 
 {#if status}
   <BackupDestinations {api} changed={() => api.serverStatus().then((s) => (status = s)).catch(() => {})} />

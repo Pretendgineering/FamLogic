@@ -3324,6 +3324,345 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema: {type: string}
+      - name: credentialId
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: listWebhooks
+      summary: A credential's webhooks
+      description: >-
+        Only the person who made the credential sees its webhooks. Each shows where it sends, which
+        kinds of event, when it last tried and what happened, and whether it is paused and why.
+        The signing secret is never shown again after it is made.
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such webhook.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createWebhook
+      summary: Add a webhook
+      description: >-
+        The address must be https, or plain http for a home-network address, and its host must be on
+        the server admin's list. A message carries ids and the kind of event only, so the address
+        learns when something happened and which kind, and nothing more. The reply holds the signing
+        secret, once.
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateWebhookRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookCreated'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such webhook.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Not in a state to do that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks/{webhookId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema: {type: string}
+      - name: credentialId
+        in: path
+        required: true
+        schema: {type: string}
+      - name: webhookId
+        in: path
+        required: true
+        schema: {type: string}
+    delete:
+      operationId: deleteWebhook
+      summary: Remove a webhook
+      description: Whatever was waiting to be sent to it is dropped.
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such webhook.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks/{webhookId}/test:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema: {type: string}
+      - name: credentialId
+        in: path
+        required: true
+        schema: {type: string}
+      - name: webhookId
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      operationId: testWebhook
+      summary: Send a test message now
+      description: >-
+        Sends one message of kind webhook.test with no record in it, and says what came back.
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Tried.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookTestResult'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such webhook.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks/{webhookId}/resume:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema: {type: string}
+      - name: credentialId
+        in: path
+        required: true
+        schema: {type: string}
+      - name: webhookId
+        in: path
+        required: true
+        schema: {type: string}
+    post:
+      operationId: resumeWebhook
+      summary: Turn a paused webhook back on
+      description: Anything that failed while it was paused is not sent again.
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such webhook.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/webhook-hosts:
+    get:
+      operationId: listWebhookHosts
+      summary: Addresses this server may send webhooks to
+      description: >-
+        Server Admins in Server Admin Mode. Empty until an admin adds an address; while it is empty
+        no webhook can be made and nothing is sent.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundHostList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: allowWebhookHost
+      summary: Allow an address for webhooks
+      description: >-
+        A host name or address only (no port, path or password). The server never sends to its own
+        loopback or a link-local address, even if listed, and plain http only to a listed home-network
+        address.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllowOutboundHostRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundHostList'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/webhook-hosts/{host}:
+    parameters:
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeWebhookHost
+      summary: Take an address off the webhook list
+      description: Webhooks that pointed at it are paused.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundHostList'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/agent-credentials/{credentialId}/suspend:
     parameters:
       - name: groupId
@@ -34131,6 +34470,44 @@ components:
       properties:
         at: {type: string, format: date-time}
         kind: {type: string, enum: [created, suspended, resumed, rotated, revoked]}
+    Webhook:
+      type: object
+      required: [id, url, kinds, createdAt, paused, pausedWhy, lastResult]
+      properties:
+        id: {type: string}
+        url: {type: string}
+        kinds: {type: array, items: {type: string}}
+        createdAt: {type: string, format: date-time}
+        paused: {type: boolean}
+        pausedWhy: {type: string}
+        lastAt: {type: string, format: date-time}
+        lastResult: {type: string, description: 'What the last try ended in, in plain words.'}
+    WebhookList:
+      type: object
+      required: [webhooks, kinds]
+      properties:
+        webhooks: {type: array, items: {$ref: '#/components/schemas/Webhook'}}
+        kinds:
+          type: array
+          description: The kinds of event a webhook can ask for.
+          items: {type: string}
+    CreateWebhookRequest:
+      type: object
+      required: [url, kinds]
+      properties:
+        url: {type: string}
+        kinds: {type: array, items: {type: string}}
+    WebhookCreated:
+      type: object
+      required: [webhook, secret]
+      properties:
+        webhook: {$ref: '#/components/schemas/Webhook'}
+        secret: {type: string, description: Shown once.}
+    WebhookTestResult:
+      type: object
+      required: [result]
+      properties:
+        result: {type: string, description: 'delivered, or why it was not.'}
     AgentCredential:
       type: object
       required: [id, name, note, status, createdAt, expiresAt, grants, events]

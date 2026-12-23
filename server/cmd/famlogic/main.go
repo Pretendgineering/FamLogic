@@ -504,6 +504,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 				})
 			},
 			Agents:             agentSvc,
+			Webhooks:           hookSvc,
 			AgentAuth:          agentSvc,
 			MCP:                agentSvc,
 			PlaceReminders:     fenceSvc,
