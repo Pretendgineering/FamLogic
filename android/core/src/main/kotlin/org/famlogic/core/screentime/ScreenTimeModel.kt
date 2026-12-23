@@ -14,6 +14,8 @@ import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.AnswerLauncherRequest
 import org.famlogic.core.api.models.LauncherAppRule
 import org.famlogic.core.api.models.LauncherBedtime
+import org.famlogic.core.api.models.LauncherCondition
+import org.famlogic.core.api.models.LauncherConditions
 import org.famlogic.core.api.models.LauncherDevice
 import org.famlogic.core.api.models.LauncherGrantRequest
 import org.famlogic.core.api.models.LauncherPolicy
@@ -92,8 +94,19 @@ class ApiScreenTimeBackend(baseUrl: String, client: Call.Factory = ApiClient.def
 data class DeviceDraft(val name: String = "", val subjectId: String = "", val mode: String = "standard", val managed: Boolean = true, val zone: String = "UTC", val level: String = "launch")
 data class GrantDraft(val kind: String = "temporary", val app: String = "", val minutes: Int = 15, val forMinutes: Int = 60)
 
-/** One app rule while it is being edited. Windows and conditions are kept as they are. */
-data class AppDraft(val app: String = "", val label: String = "", val access: String = "allowed", val dailyMinutes: String = "", val original: LauncherAppRule? = null)
+/**
+ * One app rule while it is being edited. Set-time windows are kept as they are (the web does not edit them either);
+ * the conditions that must hold for the app to open are edited here, as on the web.
+ */
+data class AppDraft(
+    val app: String = "",
+    val label: String = "",
+    val access: String = "allowed",
+    val dailyMinutes: String = "",
+    val original: LauncherAppRule? = null,
+    val mode: String = "all",
+    val conditions: List<LauncherCondition> = emptyList(),
+)
 
 /** The rules of one device while they are being edited; times are typed as 21:00. */
 data class RulesDraft(
@@ -166,6 +179,18 @@ object ScreenTimeWords {
         return m.groupValues[1].toInt() * 60 + m.groupValues[2].toInt()
     }
 
+    /** The three kinds of condition, in the web's words. */
+    val conditionKinds = kotlin.collections.listOf("responsibility" to "Jobs are done", "timeline_block" to "It is a part of the day", "wake" to "The Wake Up Clock says")
+    val jobKinds = kotlin.collections.listOf("routine" to "Routines", "chore" to "Chores", "task" to "Tasks", "checklist" to "Checklists")
+    val wakeStates = kotlin.collections.listOf("up" to "Time to get up", "nearly" to "Nearly time", "stay" to "Stay in bed")
+
+    /** A new condition of a kind, with only the fields that kind uses. */
+    fun conditionOf(kind: String) = when (kind) {
+        "timeline_block" -> LauncherCondition("timeline_block", label = "")
+        "wake" -> LauncherCondition("wake", state = "up")
+        else -> LauncherCondition("responsibility", respKind = "routine")
+    }
+
     fun listOf(text: String) = text.split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }
 
     fun draftOf(name: String, v: LauncherPolicyView): RulesDraft {
@@ -176,7 +201,7 @@ object ScreenTimeWords {
             bedEnabled = p.bedtime.enabled, bedStart = hhmm(p.bedtime.start), bedEnd = hhmm(p.bedtime.end), windDown = p.bedtime.windDownMinutes.toString(),
             schoolEnabled = p.school.enabled, schoolDays = p.school.days.toSet(), schoolStart = hhmm(p.school.start), schoolEnd = hhmm(p.school.end),
             schoolAllow = p.school.allowApps.orEmpty().joinToString(", "),
-            apps = p.apps.map { AppDraft(it.app, it.label.orEmpty(), it.access, it.dailyMinutes?.takeIf { m -> m > 0 }?.toString().orEmpty(), it) },
+            apps = p.apps.map { AppDraft(it.app, it.label.orEmpty(), it.access, it.dailyMinutes?.takeIf { m -> m > 0 }?.toString().orEmpty(), it, it.conditions?.mode ?: "all", it.conditions?.items.orEmpty()) },
         )
     }
 
@@ -187,6 +212,7 @@ object ScreenTimeWords {
         val apps = d.apps.filter { it.app.isNotBlank() }.map { a ->
             (a.original ?: LauncherAppRule(a.app.trim(), a.access)).copy(
                 app = a.app.trim(), label = a.label.trim().ifEmpty { null }, access = a.access, dailyMinutes = a.dailyMinutes.toIntOrNull()?.takeIf { it > 0 },
+                conditions = a.conditions.takeIf { it.isNotEmpty() }?.let { LauncherConditions(a.mode, it) },
             )
         }
         return LauncherPolicy(

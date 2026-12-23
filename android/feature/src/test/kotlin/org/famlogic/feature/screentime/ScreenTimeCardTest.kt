@@ -37,13 +37,16 @@ private class Fake : ScreenTimeBackend by NoScreenTimeBackend {
     override suspend fun requests(groupId: String) = requests
     override suspend fun members(groupId: String) = mapOf("m1" to "Mira Cedar", "m2" to "Mia Cedar")
     override suspend fun policy(groupId: String, deviceId: String) = LauncherPolicyView(deviceId, 3, LauncherPolicy("allowed", listOf(LauncherAppRule("video", "approval", label = "Videos")), LauncherBedtime(true, 1260, 420, 30), LauncherSchool(false, listOf(0, 1, 2, 3, 4), 510, 900)))
-    override suspend fun savePolicy(groupId: String, deviceId: String, version: Long, policy: LauncherPolicy) { log += "policy v$version bed=${policy.bedtime.start} apps=${policy.apps.map { it.access }}" }
+    override suspend fun savePolicy(groupId: String, deviceId: String, version: Long, policy: LauncherPolicy) {
+        val conds = policy.apps.mapNotNull { a -> a.conditions?.let { c -> c.mode + ":" + c.items.joinToString("+") { it.kind + ":" + it.respKind } } }
+        log += "policy v$version bed=${policy.bedtime.start} apps=${policy.apps.map { it.access }}" + if (conds.isEmpty()) "" else " conditions=$conds"
+    }
     override suspend fun answer(groupId: String, requestId: String, approve: Boolean) { log += "answer $approve"; requests = emptyList() }
 }
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w390dp-h2400dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "w390dp-h3600dp-xxhdpi")
 class ScreenTimeCardTest {
     @get:Rule val rule = createComposeRule()
 
@@ -76,6 +79,21 @@ class ScreenTimeCardTest {
         rule.waitForIdle()
         assertEquals("policy v3 bed=1320 apps=[blocked]", fake.log.last())
         rule.onNodeWithText("Screen time").assertExists()
+    }
+
+    @Test fun aConditionIsAddedToAnAppAndSavedWithIt() {
+        val fake = Fake()
+        show(fake)
+        rule.onNodeWithText("Rules for Mia's phone").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Add a condition to Videos").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Remove condition 1 from Videos").assertExists()
+        rule.onNodeWithText("Chores, condition 1 for Videos").performClick()
+        rule.onNodeWithText("Any of these is true for Videos").performClick()
+        rule.onNodeWithText("Save rules").performClick()
+        rule.waitForIdle()
+        assertEquals("policy v3 bed=1260 apps=[approval] conditions=[any:responsibility:chore]", fake.log.last())
     }
 
     @Test fun aBadTimeSaysSoAndSavesNothing() {
