@@ -389,3 +389,17 @@ func DistanceM(a, b Point) float64 {
 	h := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(a.Lat*rad)*math.Cos(b.Lat*rad)*math.Sin(dLng/2)*math.Sin(dLng/2)
 	return 2 * r * math.Asin(math.Sqrt(h))
 }
+
+// HomeZone is the time zone of the first place a person has marked as their home and given a zone (oldest first), or "UTC" when they have none.
+// Other modules use it to work out a person's "today" and the day a time falls on.
+func (s *Service) HomeZone(ctx context.Context, group, membershipID string) string {
+	var z string
+	err := s.DB.QueryRowContext(ctx, `SELECT time_zone FROM places WHERE group_id = ? AND owner_id = ? AND home = 1 AND time_zone <> '' ORDER BY created_at, id LIMIT 1`, group, membershipID).Scan(&z)
+	if err != nil {
+		return "UTC"
+	}
+	if _, err := time.LoadLocation(z); err != nil {
+		return "UTC"
+	}
+	return z
+}

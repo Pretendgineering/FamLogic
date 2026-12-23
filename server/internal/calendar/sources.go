@@ -135,8 +135,18 @@ func (s *Service) Subscribe(ctx context.Context, a Actor, in SubscribeInput) (Ca
 
 // homeZone is the zone for times an outside file gives with no zone, when the
 // person did not choose one. The spec says a person's home location sets it,
-// but people have none stored yet, so for now it is UTC.
-func (s *Service) homeZone(ctx context.Context, membershipID string) string { return "UTC" }
+// a place marked as home with a zone, else UTC.
+func (s *Service) homeZone(ctx context.Context, membershipID string) string {
+	if s.Zone != nil {
+		var group string
+		if err := s.DB.QueryRowContext(ctx, `SELECT group_id FROM memberships WHERE id = ?`, membershipID).Scan(&group); err == nil {
+			if z := s.Zone(ctx, group, membershipID); z != "" {
+				return z
+			}
+		}
+	}
+	return "UTC"
+}
 
 // SourceOf describes an outside calendar the actor can read. The address
 // itself is given only to people who manage the calendar.
