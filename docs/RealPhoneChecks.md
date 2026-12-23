@@ -74,3 +74,10 @@ Use two real phones signed in to two accounts of one test group (one will share,
 8. In the phone's own settings, remove the location permission, then reopen Map. Check the screen offers "Allow location" again and sends nothing, with no crash.
 9. Turn the phone's location switch off. Check the screen says it could not find where the phone is, and nothing wrong is shown to the other phone.
 10. Sharing while the app is closed (background location) is a separate choice and is not built yet; when it is, add its steps here: it must ask separately, show a permanent notification while it runs, and stop at once when sharing is switched off.
+
+## Launcher: new day's rules (S25)
+
+1. On a managed child phone, give tomorrow's kind of day a stricter bedtime than today's. Leave the phone on past midnight with the launcher open. The bedtime shown follows the new day within a minute of midnight.
+2. Turn the phone's data off, cross midnight, then turn it on. The new day's rules arrive without opening the app again.
+3. Change the phone's time zone to one whose date differs. The rules refresh and the bedtime follows the new local day.
+4. Restart the phone after midnight. The launcher shows the new day's rules on first open.
