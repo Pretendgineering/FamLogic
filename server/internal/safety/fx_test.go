@@ -49,7 +49,8 @@ func newFx(t *testing.T) (*fx, context.Context) {
 	now := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 	master, _ := crypto.NewKey()
-	if _, err := crypto.NewKeyring(context.Background(), db, master, nil, clock); err != nil {
+	kr, err := crypto.NewKeyring(context.Background(), db, master, nil, clock)
+	if err != nil {
 		t.Fatal(err)
 	}
 	for _, id := range []string{"acc_jules", "acc_robin", "acc_pat"} {
@@ -87,6 +88,6 @@ func newFx(t *testing.T) (*fx, context.Context) {
 	f := &fx{now: &now, db: db, group: cedar.GroupID, robinMem: m.MembershipID, julesMem: cedar.MembershipID, patMem: pm.MembershipID,
 		pat:   records.Actor{AccountID: "acc_pat", GroupID: cedar.GroupID},
 		robin: records.Actor{AccountID: "acc_robin", GroupID: cedar.GroupID}, jules: records.Actor{AccountID: "acc_jules", GroupID: cedar.GroupID}}
-	f.c = &Service{DB: db, Allow: allow, Notify: f, Clock: clock}
+	f.c = &Service{DB: db, Allow: allow, Notify: f, Seal: kr, Clock: clock}
 	return f, ctx
 }
