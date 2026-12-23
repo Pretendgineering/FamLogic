@@ -363,6 +363,7 @@ export class Api {
   sendPollResult = (groupId: string, pollId: string, body: components['schemas']['SendPollRequest']) =>
     this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/send`, body);
   deletePoll = (groupId: string, pollId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}`);
+  previewQuickAdd = (groupId: string, text: string, zone: string) => this.call<components['schemas']['QuickAddPreview']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/quickadd/preview`, { text, zone });
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
