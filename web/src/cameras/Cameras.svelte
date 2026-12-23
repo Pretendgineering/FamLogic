@@ -4,7 +4,7 @@
   // is kept. Seeing a camera takes a viewing grant for you and that camera, which a Group
   // Admin gives and takes back. This is a snapshot, never live video, and says so.
   import { onDestroy, onMount, untrack } from 'svelte';
-  import { Api, ApiError, type Camera, type GroupMembership, type Member } from '../api/client';
+  import { Api, ApiError, type Camera, type GroupMembership, type Member, type SharedScreen } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -108,14 +108,19 @@
   let viewing = $state<Camera | null>(null);
   let members = $state<Member[]>([]);
   let granted = $state<Set<string>>(new Set());
+  let screens = $state<SharedScreen[]>([]);
+  let screenGrants = $state<Set<string>>(new Set());
   let grantError = $state('');
   async function openViewers(c: Camera) {
     grantError = '';
     viewing = c;
     try {
-      const [m, v] = await Promise.all([api.members(group.groupId), api.cameraViewers(group.groupId, c.id)]);
+      const [m, v, d] = await Promise.all([api.members(group.groupId), api.cameraViewers(group.groupId, c.id), api.cameraDisplays(group.groupId, c.id)]);
       members = m.members;
       granted = new Set(v.viewers.map((x) => x.membershipId));
+      screenGrants = new Set(d.displayIds);
+      // Shared screens are optional: with none set up, or no right to list them, the list is empty.
+      screens = await api.sharedScreens(group.groupId).then((r) => r.displays).catch(() => []);
     } catch (e) {
       grantError = e instanceof ApiError ? e.message : 'Could not load who can view.';
     }
@@ -133,6 +138,21 @@
       await load();
     } catch (e) {
       grantError = e instanceof ApiError ? e.message : 'Could not change who can view.';
+    }
+  }
+
+  async function toggleScreen(d: SharedScreen, on: boolean) {
+    if (!viewing) return;
+    grantError = '';
+    try {
+      if (on) await api.grantCameraDisplay(group.groupId, viewing.id, d.id);
+      else await api.revokeCameraDisplay(group.groupId, viewing.id, d.id);
+      const next = new Set(screenGrants);
+      if (on) next.add(d.id);
+      else next.delete(d.id);
+      screenGrants = next;
+    } catch (e) {
+      grantError = e instanceof ApiError ? e.message : 'Could not change which screens show this camera.';
     }
   }
 
@@ -218,6 +238,20 @@
       </li>
     {/each}
   </ul>
+  {#if screens.length}
+    <h3>Shared screens</h3>
+    <p class="hint">A shared screen shows this camera only if you tick it here, whoever is at the screen.</p>
+    <ul class="people">
+      {#each screens as d (d.id)}
+        <li>
+          <label class="check">
+            <input type="checkbox" checked={screenGrants.has(d.id)} onchange={(e) => void toggleScreen(d, (e.currentTarget as HTMLInputElement).checked)} />
+            <span>{d.name}{d.room ? `, ${d.room}` : ''}</span>
+          </label>
+        </li>
+      {/each}
+    </ul>
+  {/if}
   {#snippet actions()}<Button onclick={() => (viewing = null)}>Done</Button>{/snippet}
 </Dialog>
 

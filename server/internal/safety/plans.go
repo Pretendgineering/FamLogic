@@ -206,6 +206,9 @@ func (s *Service) Sweep(ctx context.Context) error {
 	if err := s.sweepRides(ctx); err != nil {
 		return err
 	}
+	if err := s.sweepJourneys(ctx); err != nil {
+		return err
+	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, group_id, subject, set_by, label, zone, days, start_min, end_min, grace_min, escalate_min, practice FROM safety_plans WHERE removed_at IS NULL`)
 	if err != nil {
 		return err

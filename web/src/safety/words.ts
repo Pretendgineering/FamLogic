@@ -57,3 +57,13 @@ export const itemsToLines = (items: readonly string[]): string => items.join('\n
 
 /** Who read the card and when, for its owner. */
 export const viewLine = (v: { viewer: string; at: string }): string => `${v.viewer} read it on ${v.at.slice(0, 10)}`;
+
+/** What a Safe Journey says about who is watching. Nobody is shown as watching until they acknowledge. */
+export function watchingLine(j: { watching: string; watchers: readonly { name: string; state: string }[] }): string {
+  if (j.watching === 'nobody') return 'Nobody was asked to watch.';
+  const names = j.watchers.filter((w) => w.state === 'acknowledged').map((w) => w.name);
+  if (names.length === 0) return 'Waiting for someone to watch.';
+  return `Watched by ${names.join(', ')}.`;
+}
+
+export const journeyStateLine: Record<string, string> = { active: 'On now', arrived: 'Arrived safely', ended: 'Ended', missed: 'Not arrived in time' };

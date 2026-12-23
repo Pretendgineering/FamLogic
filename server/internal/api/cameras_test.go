@@ -121,6 +121,27 @@ func TestCameraRoutes(t *testing.T) {
 	if rec := do(h, "GET", g+"/"+c.Id+"/snapshot", member, nil); rec.Code != 404 {
 		t.Fatalf("revoked: %d", rec.Code)
 	}
+	// A shared screen is granted one camera at a time, by an admin only.
+	db.Exec(`INSERT INTO displays (id, group_id, name, viewer, created_by, created_at) VALUES ('kitchen', ?, 'Kitchen', '{}', 'x', 'x')`, boot.Group.ID)
+	screen := g + "/" + c.Id + "/displays/kitchen"
+	if rec := do(h, "PUT", screen, member, nil); rec.Code != 403 {
+		t.Fatalf("a member cannot grant a screen: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", g+"/"+c.Id+"/displays/nowhere", admin, nil); rec.Code != 404 {
+		t.Fatalf("an unknown screen: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", screen, admin, nil); rec.Code != 204 {
+		t.Fatalf("grant a screen: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", g+"/"+c.Id+"/displays", admin, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "kitchen") {
+		t.Fatalf("list screens: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", g+"/"+c.Id+"/displays", member, nil); rec.Code != 403 {
+		t.Fatalf("a member lists screens: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", screen, admin, nil); rec.Code != 204 {
+		t.Fatalf("revoke a screen: %d", rec.Code)
+	}
 	if rec := do(h, "DELETE", g+"/"+c.Id, member, nil); rec.Code != 403 {
 		t.Fatalf("member delete: %d", rec.Code)
 	}

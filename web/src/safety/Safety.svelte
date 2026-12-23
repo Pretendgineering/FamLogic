@@ -9,6 +9,7 @@
   import Card from '../ui/Card.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import EmergencyCard from './EmergencyCard.svelte';
+  import SafeJourney from './SafeJourney.svelte';
   import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -252,6 +253,8 @@
       <div class="acts"><Button busy={busy === 'plan'} onclick={addPlan}>Add arrival window</Button></div>
     </div>
   </Card>
+
+  <SafeJourney {api} {group} {members} />
 
   <EmergencyCard {api} {group} {members} />
 

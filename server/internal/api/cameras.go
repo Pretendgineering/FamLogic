@@ -20,6 +20,9 @@ type CameraService interface {
 	Grant(ctx context.Context, a records.Actor, id, membershipID string) error
 	Revoke(ctx context.Context, a records.Actor, id, membershipID string) error
 	Snapshot(ctx context.Context, a records.Actor, id string) (cameras.Snapshot, error)
+	DisplayGrants(ctx context.Context, a records.Actor, id string) ([]string, error)
+	GrantDisplay(ctx context.Context, a records.Actor, id, displayID string) error
+	RevokeDisplay(ctx context.Context, a records.Actor, id, displayID string) error
 }
 
 func apiCamera(c cameras.Camera) Camera {
@@ -123,6 +126,28 @@ func cameraRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CameraService) 
 	})
 	route("DELETE "+g+"/{cameraId}/viewers/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := cs.Revoke(r.Context(), a, r.PathValue("cameraId"), r.PathValue("membershipId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+g+"/{cameraId}/displays", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.DisplayGrants(r.Context(), a, r.PathValue("cameraId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, CameraDisplayList{DisplayIds: list})
+	})
+	route("PUT "+g+"/{cameraId}/displays/{displayId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.GrantDisplay(r.Context(), a, r.PathValue("cameraId"), r.PathValue("displayId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("DELETE "+g+"/{cameraId}/displays/{displayId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.RevokeDisplay(r.Context(), a, r.PathValue("cameraId"), r.PathValue("displayId")); err != nil {
 			fail(w, err)
 			return
 		}
