@@ -41,6 +41,8 @@ type CalendarService interface {
 	Invitations(ctx context.Context, a records.Actor) ([]calendar.Invitation, error)
 	RSVPBy(ctx context.Context, a records.Actor, eventID string) (time.Time, bool, error)
 	SetRSVPBy(ctx context.Context, a records.Actor, eventID string, due time.Time) error
+	LeaveBy(ctx context.Context, a records.Actor, eventID string) (calendar.LeaveBy, bool, error)
+	SetLeaveBy(ctx context.Context, a records.Actor, eventID string, in *calendar.LeaveBy, savedTrip string) (calendar.LeaveBy, error)
 	Hints(ctx context.Context, a records.Actor, from, to time.Time) ([]calendar.Hint, error)
 	Rides(ctx context.Context, a records.Actor, eventID string) ([]calendar.Ride, []calendar.RideLogEntry, error)
 	RidesWaiting(ctx context.Context, a records.Actor) ([]calendar.Ride, error)
@@ -816,6 +818,51 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	route("GET "+g+"/events/{eventId}/leave-by", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		l, ok, err := cs.LeaveBy(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarLeaveBy{}
+		if ok {
+			out = leaveOut(l)
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+g+"/events/{eventId}/leave-by", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SetCalendarLeaveByRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		l := calendar.LeaveBy{PrepMinutes: calendar.DefaultPrepMinutes, BufferMinutes: calendar.DefaultBufferMinutes}
+		if in.TravelMinutes != nil {
+			l.TravelMinutes = *in.TravelMinutes
+		}
+		if in.PrepMinutes != nil {
+			l.PrepMinutes = *in.PrepMinutes
+		}
+		if in.BufferMinutes != nil {
+			l.BufferMinutes = *in.BufferMinutes
+		}
+		trip := ""
+		if in.SavedTripId != nil {
+			trip = *in.SavedTripId
+		}
+		got, err := cs.SetLeaveBy(r.Context(), a, r.PathValue("eventId"), &l, trip)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, leaveOut(got))
+	})
+	route("DELETE "+g+"/events/{eventId}/leave-by", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if _, err := cs.SetLeaveBy(r.Context(), a, r.PathValue("eventId"), nil, ""); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	route("GET "+g+"/events/{eventId}/rsvp-by", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		at, ok, err := cs.RSVPBy(r.Context(), a, r.PathValue("eventId"))
 		if err != nil {
@@ -916,4 +963,9 @@ func rsvpPtr(t time.Time) *time.Time {
 		return nil
 	}
 	return &t
+}
+
+func leaveOut(l calendar.LeaveBy) CalendarLeaveBy {
+	t, p, b := l.TravelMinutes, l.PrepMinutes, l.BufferMinutes
+	return CalendarLeaveBy{TravelMinutes: &t, PrepMinutes: &p, BufferMinutes: &b}
 }
