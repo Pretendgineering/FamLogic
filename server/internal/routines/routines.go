@@ -72,8 +72,12 @@ type Routine struct {
 	EndWhenDone  bool     `json:"endWhenDone"`
 	Carryover    bool     `json:"carryover"`
 	Guided       bool     `json:"guided"`
-	Retired      bool     `json:"retired"`
-	Steps        []Step   `json:"steps"`
+	// Essential keeps a scheduled start for someone who is away (medication, animal care, a safety check).
+	Essential bool `json:"essential"`
+	// KeepEssential on a save means the caller did not say, so the stored choice stays as it is.
+	KeepEssential bool   `json:"-"`
+	Retired       bool   `json:"retired"`
+	Steps         []Step `json:"steps"`
 }
 
 // RunStep is a step as copied into a run.
@@ -252,14 +256,14 @@ func (s *Service) Save(ctx context.Context, a Actor, in Routine) (Routine, error
 	now := ts(s.now())
 	if in.ID == "" {
 		in.ID = ids.New("rt", s.now())
-		_, err = tx.ExecContext(ctx, `INSERT INTO routines (id, group_id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, created_by, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, a.GroupID, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
-			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), me, now, now)
+		_, err = tx.ExecContext(ctx, `INSERT INTO routines (id, group_id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, created_by, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, a.GroupID, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
+			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), b2i(in.Essential), me, now, now)
 	} else {
 		var res sql.Result
-		res, err = tx.ExecContext(ctx, `UPDATE routines SET title = ?, emoji = ?, kind = ?, members = ?, start_local = ?, zone = ?, rule = ?, ends_after_min = ?, end_when_done = ?, carryover = ?, guided = ?, updated_at = ?
+		res, err = tx.ExecContext(ctx, `UPDATE routines SET title = ?, emoji = ?, kind = ?, members = ?, start_local = ?, zone = ?, rule = ?, ends_after_min = ?, end_when_done = ?, carryover = ?, guided = ?, essential = CASE WHEN ? THEN essential ELSE ? END, updated_at = ?
 			WHERE id = ? AND group_id = ? AND retired_at IS NULL`, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
-			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), now, in.ID, a.GroupID)
+			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), in.KeepEssential, b2i(in.Essential), now, in.ID, a.GroupID)
 		if err == nil {
 			if n, _ := res.RowsAffected(); n != 1 {
 				return Routine{}, ErrNotFound
@@ -337,20 +341,20 @@ func (s *Service) Retire(ctx context.Context, a Actor, id string) error {
 func scanRoutine(row interface{ Scan(...any) error }) (Routine, error) {
 	var r Routine
 	var members string
-	var endDone, carry, guided int
+	var endDone, carry, guided, essential int
 	var retired sql.NullString
-	if err := row.Scan(&r.ID, &r.Title, &r.Emoji, &r.Kind, &members, &r.Start, &r.Zone, &r.Rule, &r.EndsAfterMin, &endDone, &carry, &guided, &retired); err != nil {
+	if err := row.Scan(&r.ID, &r.Title, &r.Emoji, &r.Kind, &members, &r.Start, &r.Zone, &r.Rule, &r.EndsAfterMin, &endDone, &carry, &guided, &essential, &retired); err != nil {
 		return r, err
 	}
 	_ = json.Unmarshal([]byte(members), &r.Members)
 	if r.Members == nil {
 		r.Members = []string{}
 	}
-	r.EndWhenDone, r.Carryover, r.Guided, r.Retired = endDone == 1, carry == 1, guided == 1, retired.Valid
+	r.EndWhenDone, r.Carryover, r.Guided, r.Essential, r.Retired = endDone == 1, carry == 1, guided == 1, essential == 1, retired.Valid
 	return r, nil
 }
 
-const routineCols = `id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, retired_at`
+const routineCols = `id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, retired_at`
 
 func (s *Service) steps(ctx context.Context, id string) ([]Step, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, text, picture, duration_kind, duration_secs FROM routine_steps WHERE routine_id = ? ORDER BY position`, id)

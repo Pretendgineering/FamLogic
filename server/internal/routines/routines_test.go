@@ -273,3 +273,25 @@ func TestAScheduledStartSkipsSomeoneWhoIsAwayButAHandStartStillWorks(t *testing.
 		t.Fatalf("starting it by hand still works: %v", err)
 	}
 }
+
+func TestAnEssentialRoutineStillStartsForSomeoneWhoIsAwayAndASaveWithoutTheFlagKeepsIt(t *testing.T) {
+	f, ctx := newFx(t)
+	f.c.Away = func(context.Context, string, string, time.Time) bool { return true }
+	r := f.bedtime(t, nil)
+	r.Essential = true
+	r, err := f.c.Save(ctx, f.robin, r)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A client that does not know the flag saves again without it: the choice stays.
+	r.Essential = false
+	r.KeepEssential = true
+	if r, err = f.c.Save(ctx, f.robin, r); err != nil || !r.Essential {
+		t.Fatalf("essential kept across a save that did not say: %+v %v", r.Essential, err)
+	}
+	f.tick(t, time.Date(2026, 12, 20, 19, 5, 0, 0, time.UTC))
+	runs, err := f.c.Runs(ctx, f.robin, true, true)
+	if err != nil || len(runs) == 0 {
+		t.Fatalf("an essential routine started for someone away: %d %v", len(runs), err)
+	}
+}

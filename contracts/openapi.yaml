@@ -13047,6 +13047,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/absences/household:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: setHouseholdAway
+      summary: Set everyone in the group away for the same days
+      description: Household Away mode. Records one absence for each person, except those listed, so each can still come back early alone. Needs the assign grant.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HouseholdAwayRequest'
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HouseholdAwayResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chores/absences/{absenceId}:
     parameters:
       - name: groupId
@@ -28626,6 +28677,32 @@ components:
           type: string
         member:
           type: string
+    HouseholdAwayRequest:
+      type: object
+      required: [from, until]
+      properties:
+        from:
+          type: string
+          description: The first day away, like 2026-12-24.
+        until:
+          type: string
+          description: The last day away.
+        reason:
+          type: string
+          maxLength: 200
+          description: Seen only by each person and people who may set absences.
+        except:
+          type: array
+          description: Membership ids who are not away.
+          items:
+            type: string
+    HouseholdAwayResult:
+      type: object
+      required: [people]
+      properties:
+        people:
+          type: integer
+          description: How many people were set away.
     ReturnFromChoreAbsenceRequest:
       type: object
       properties:
@@ -28924,6 +29001,9 @@ components:
         endWhenDone: {type: boolean}
         carryover: {type: boolean}
         guided: {type: boolean}
+        essential:
+          type: boolean
+          description: Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
         steps:
           type: array
           items:
@@ -28944,6 +29024,7 @@ components:
         endWhenDone: {type: boolean}
         carryover: {type: boolean}
         guided: {type: boolean}
+        essential: {type: boolean}
         retired: {type: boolean}
         steps:
           type: array

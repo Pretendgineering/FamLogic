@@ -241,6 +241,11 @@ func TestSomeoneAwayIsCountedNotAlertedExceptForAnUrgentNotice(t *testing.T) {
 	if out, n, _ := f.s.Notify(ctx, urgent); out != Alert || n == 0 {
 		t.Fatalf("an SOS still comes through: %v %d", out, n)
 	}
+	ess := notice(f)
+	ess.Essential = true
+	if out, n, _ := f.s.Notify(ctx, ess); out != Alert || n == 0 {
+		t.Fatalf("an essential one still alerts: %v %d", out, n)
+	}
 	f.s.Away = nil
 	if out, _, _ := f.s.Notify(ctx, notice(f)); out != Alert {
 		t.Fatalf("not away, alerted as before: %v", out)
