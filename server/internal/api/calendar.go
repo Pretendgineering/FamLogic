@@ -39,6 +39,8 @@ type CalendarService interface {
 	Invites(ctx context.Context, a records.Actor, eventID string) ([]calendar.Invite, error)
 	Respond(ctx context.Context, a records.Actor, eventID, occurrence, response string, guests int) error
 	Invitations(ctx context.Context, a records.Actor) ([]calendar.Invitation, error)
+	RSVPBy(ctx context.Context, a records.Actor, eventID string) (time.Time, bool, error)
+	SetRSVPBy(ctx context.Context, a records.Actor, eventID string, due time.Time) error
 	Hints(ctx context.Context, a records.Actor, from, to time.Time) ([]calendar.Hint, error)
 	Rides(ctx context.Context, a records.Actor, eventID string) ([]calendar.Ride, []calendar.RideLogEntry, error)
 	RidesWaiting(ctx context.Context, a records.Actor) ([]calendar.Ride, error)
@@ -807,6 +809,37 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	route("GET "+g+"/events/{eventId}/rsvp-by", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		at, ok, err := cs.RSVPBy(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarRsvpBy{}
+		if ok {
+			out.DueAt = &at
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+g+"/events/{eventId}/rsvp-by", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CalendarRsvpBy
+		if !decode(w, r, &in) {
+			return
+		}
+		var due time.Time
+		if in.DueAt != nil {
+			due = *in.DueAt
+		}
+		if err := cs.SetRSVPBy(r.Context(), a, r.PathValue("eventId"), due); err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarRsvpBy{}
+		if !due.IsZero() {
+			out.DueAt = &due
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
 	route("GET "+g+"/calendar/hints", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		from, err1 := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
 		to, err2 := time.Parse(time.RFC3339, r.URL.Query().Get("to"))
@@ -846,7 +879,7 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		}
 		out := CalendarInvitationList{Invitations: make([]CalendarInvitation, 0, len(list))}
 		for _, i := range list {
-			out.Invitations = append(out.Invitations, CalendarInvitation{EventId: i.EventID, Title: i.Title, Start: i.Start, Zone: i.Zone, AllDay: i.AllDay, Required: i.Required, Response: CalendarInvitationResponse(i.Response)})
+			out.Invitations = append(out.Invitations, CalendarInvitation{EventId: i.EventID, Title: i.Title, Start: i.Start, Zone: i.Zone, AllDay: i.AllDay, Required: i.Required, Response: CalendarInvitationResponse(i.Response), RsvpBy: rsvpPtr(i.RSVPBy)})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -869,4 +902,11 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		}
 		writeJSON(w, http.StatusOK, CalendarImpact{Dropped: nonNil(im.Dropped)})
 	})
+}
+
+func rsvpPtr(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }

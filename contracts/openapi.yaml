@@ -9440,6 +9440,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/rsvp-by:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCalendarEventRsvpBy
+      summary: When an answer to the invitation is wanted by
+      description: Anyone who can read the event may ask. An answer after the deadline is still taken.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The deadline, if there is one.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRsvpBy'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setCalendarEventRsvpBy
+      summary: Set or clear the RSVP deadline
+      description: |
+        Needs the right to edit the event. The deadline must be in the future and
+        before the event starts. Anyone invited who has not answered is reminded
+        once when it is within a day. Omit `dueAt` to clear it.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CalendarRsvpBy'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarRsvpBy'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or event, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/invitations:
     parameters:
       - name: groupId
@@ -23644,6 +23729,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarHint'
+    CalendarRsvpBy:
+      type: object
+      properties:
+        dueAt: {type: string, format: date-time}
     CalendarInvitation:
       type: object
       required: [eventId, title, start, zone, allDay, required, response]
@@ -23663,6 +23752,7 @@ components:
         response:
           type: string
           enum: [awaiting, attending, not_attending, maybe]
+        rsvpBy: {type: string, format: date-time, description: "When an answer is wanted by, if the organiser set a deadline."}
     CalendarInvitationList:
       type: object
       required: [invitations]

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CalendarInvite } from '../api/client';
-import { answerFor, responseLabel, summary } from './rsvp';
+import { answerByText, answerFor, fromLocalInput, responseLabel, summary, toLocalInput } from './rsvp';
 
 const inv = (member: string, response: CalendarInvite['response'], guests = 0, dates: CalendarInvite['dates'] = {}): CalendarInvite => ({ member, required: false, response, guests, dates });
 
@@ -20,5 +20,19 @@ describe('rsvp', () => {
       '2 attending (4 with guests), 1 maybe, 1 not attending, 1 awaiting',
     );
     expect(summary([])).toBe('');
+  });
+});
+
+describe('answer-by', () => {
+  it('round-trips the datetime-local value', () => {
+    const iso = new Date(2026, 11, 28, 9, 30).toISOString();
+    expect(toLocalInput(iso)).toBe('2026-12-28T09:30');
+    expect(fromLocalInput('2026-12-28T09:30')).toBe(iso);
+    expect(fromLocalInput('')).toBeNull();
+    expect(toLocalInput(undefined)).toBe('');
+  });
+  it('words', () => {
+    expect(answerByText(undefined)).toBe('');
+    expect(answerByText(new Date(2026, 11, 28, 9, 30).toISOString())).toMatch(/^Answer by .*28/);
   });
 });
