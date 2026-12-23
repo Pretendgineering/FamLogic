@@ -2182,6 +2182,54 @@ func (e MeetingState) Valid() bool {
 	}
 }
 
+// Defines values for MySettingSource.
+const (
+	Choice  MySettingSource = "choice"
+	Default MySettingSource = "default"
+	Lock    MySettingSource = "lock"
+)
+
+// Valid indicates whether the value is a known member of the MySettingSource enum.
+func (e MySettingSource) Valid() bool {
+	switch e {
+	case Choice:
+		return true
+	case Default:
+		return true
+	case Lock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MySettingType.
+const (
+	Boolean MySettingType = "boolean"
+	Enum    MySettingType = "enum"
+	Integer MySettingType = "integer"
+	List    MySettingType = "list"
+	String  MySettingType = "string"
+)
+
+// Valid indicates whether the value is a known member of the MySettingType enum.
+func (e MySettingType) Valid() bool {
+	switch e {
+	case Boolean:
+		return true
+	case Enum:
+		return true
+	case Integer:
+		return true
+	case List:
+		return true
+	case String:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotReadyStatus.
 const (
 	NotReadyStatusNotReady NotReadyStatus = "not_ready"
@@ -6980,6 +7028,35 @@ type MemberList struct {
 	Members []Member `json:"members"`
 }
 
+// MySetting defines model for MySetting.
+type MySetting struct {
+	// Allowed The choices, for an enum setting.
+	Allowed *[]any `json:"allowed,omitempty"`
+
+	// Key For example notice.mode or profiles.size_reminders.
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Locked bool   `json:"locked"`
+
+	// Source lock means a Group Admin fixed it.
+	Source MySettingSource `json:"source"`
+	Type   MySettingType   `json:"type"`
+
+	// Value The value now in force: a boolean, a string or a number.
+	Value any `json:"value"`
+}
+
+// MySettingSource lock means a Group Admin fixed it.
+type MySettingSource string
+
+// MySettingType defines model for MySetting.Type.
+type MySettingType string
+
+// MySettingList defines model for MySettingList.
+type MySettingList struct {
+	Settings []MySetting `json:"settings"`
+}
+
 // NextMeeting defines model for NextMeeting.
 type NextMeeting struct {
 	Meeting *Meeting `json:"meeting,omitempty"`
@@ -8224,6 +8301,12 @@ type SetMaintenanceRuleEnabledRequest struct {
 	Enabled      bool   `json:"enabled"`
 }
 
+// SetMySettingRequest defines model for SetMySettingRequest.
+type SetMySettingRequest struct {
+	// Value A boolean, a string or a number, as the setting's type says.
+	Value any `json:"value"`
+}
+
 // SetOverrideRequest defines model for SetOverrideRequest.
 type SetOverrideRequest struct {
 	Action string                  `json:"action"`
@@ -9414,6 +9497,9 @@ type SetMaintenanceRuleEnabledJSONRequestBody = SetMaintenanceRuleEnabledRequest
 
 // LogMaintenanceServiceJSONRequestBody defines body for LogMaintenanceService for application/json ContentType.
 type LogMaintenanceServiceJSONRequestBody = LogMaintenanceServiceRequest
+
+// SetMySettingJSONRequestBody defines body for SetMySetting for application/json ContentType.
+type SetMySettingJSONRequestBody = SetMySettingRequest
 
 // PlanMealJSONRequestBody defines body for PlanMeal for application/json ContentType.
 type PlanMealJSONRequestBody = PlanMealRequest

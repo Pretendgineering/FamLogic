@@ -1341,6 +1341,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/me/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My own settings in this group
+         * @description Every setting that belongs to the signed-in person in this group (notification modes, reminders), each with its current value and where the value comes from. Only the person themselves can read or change these.
+         */
+        get: operations["listMySettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/me/settings/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change one of my settings
+         * @description Refused while a Group Admin has locked the setting. The value must fit the setting's type.
+         */
+        put: operations["setMySetting"];
+        post?: never;
+        /** Go back to the default for one of my settings */
+        delete: operations["resetMySetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meetings/settings": {
         parameters: {
             query?: never;
@@ -11627,6 +11673,30 @@ export interface components {
             address?: string;
             shared?: boolean;
         };
+        MySetting: {
+            /** @description For example notice.mode or profiles.size_reminders. */
+            key: string;
+            label: string;
+            /** @enum {string} */
+            type: "boolean" | "string" | "enum" | "integer" | "list";
+            /** @description The choices, for an enum setting. */
+            allowed?: unknown[];
+            /** @description The value now in force: a boolean, a string or a number. */
+            value: unknown;
+            /**
+             * @description lock means a Group Admin fixed it.
+             * @enum {string}
+             */
+            source: "default" | "choice" | "lock";
+            locked: boolean;
+        };
+        MySettingList: {
+            settings: components["schemas"]["MySetting"][];
+        };
+        SetMySettingRequest: {
+            /** @description A boolean, a string or a number, as the setting's type says. */
+            value: unknown;
+        };
         LocationSettings: {
             enabled: boolean;
             /** @enum {string} */
@@ -15553,6 +15623,150 @@ export interface operations {
             };
             /** @description Not allowed, or the tool is switched off. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMySettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings, in catalog order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySettingList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setMySetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMySettingRequest"];
+            };
+        };
+        responses: {
+            /** @description The setting as it now reads. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySetting"];
+                };
+            };
+            /** @description That value is not allowed for this setting. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or setting. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description A Group Admin has locked this setting. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resetMySetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting as it now reads. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MySetting"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or setting. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -1,0 +1,1 @@
+| 2026-12-23 | Proposed: one endpoint for a person's own settings in a group (list, change, reset), used for every membership setting the catalog marks readable and changeable by self; the profile reminder switches sit under the profiles list | `docs/FamLogic-Rebuild.md` Profiles, task 19 |
