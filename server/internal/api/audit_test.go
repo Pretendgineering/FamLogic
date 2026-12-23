@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -145,5 +146,29 @@ func TestARouteCanNameTheExactActionAndOnlyASuccessIsRecorded(t *testing.T) {
 	call()
 	if len(s.got) != 1 || s.got[0].Action != "chat.supervision.on" || s.got[0].Group != "grp_1" || s.got[0].Target != "mem_robin" || s.got[0].Actor != "acc_jules" {
 		t.Fatalf("only the one that worked, with its exact action: %+v", s.got)
+	}
+}
+
+// Every audited route must be a real route in the contract, so a mistyped pattern cannot quietly record nothing.
+func TestAuditedRoutesAreRealRoutes(t *testing.T) {
+	raw, err := os.ReadFile("../../../contracts/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := string(raw)
+	for pattern := range auditedRoutes {
+		method, path, _ := strings.Cut(pattern, " ")
+		i := strings.Index(spec, "\n  "+path+":\n")
+		if i < 0 {
+			t.Errorf("%s: path is not in the contract", pattern)
+			continue
+		}
+		rest := spec[i+1:]
+		if j := strings.Index(rest[1:], "\n  /"); j >= 0 {
+			rest = rest[:j+1]
+		}
+		if !strings.Contains(rest, "\n    "+strings.ToLower(method)+":\n") {
+			t.Errorf("%s: method is not in the contract", pattern)
+		}
 	}
 }
