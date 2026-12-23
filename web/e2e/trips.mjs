@@ -32,6 +32,8 @@ const page = await ctx.newPage();
 const calls = [];
 let trips = [];
 let stops = [];
+let bookings = [];
+let packing = [];
 const trip = (b) => ({ id: 't1', revision: 1, name: b.name, destination: b.destination ?? '', start: b.start ?? '', end: b.end ?? '', notes: b.notes ?? '', travelers: b.travelers ?? [], guests: b.guests ?? [], archived: false, owner: 'm1', audience: { kind: 'selected', ids: ['m1'] } });
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
@@ -60,6 +62,15 @@ await page.route('**/v1/**', (route) => {
   if (p === base + '/t1/audience') { calls.push(`audience ${body.audience.kind}`); trips = [{ ...trips[0], audience: body.audience.kind === 'everyone' ? { kind: 'everyone' } : { kind: 'selected', ids: ['m1'] } }]; return json(trips[0]); }
   if (p === base + '/t1/stops' && req.method() === 'GET') return json({ stops });
   if (p === base + '/t1/stops' && req.method() === 'POST') { calls.push(`stop ${body.kind} ${body.title} ${body.day} ${body.start}`); stops = [...stops, { id: `s${stops.length + 1}`, revision: 1, tripId: 't1', position: stops.length, day: body.day ?? '', kind: body.kind, title: body.title, place: body.place ?? '', start: body.start ?? '', end: body.end ?? '', notes: '' }]; return json(stops.at(-1), 201); }
+  if (p === '/v1/groups/g1/checklist-templates') return json({ templates: [{ id: 'tpl1', name: 'Beach weekend', items: ['Sunscreen'], links: [], createdBy: 'm1', createdAt: '2026-12-20T00:00:00Z', updatedAt: '2026-12-20T00:00:00Z' }] });
+  if (p === '/v1/groups/g1/calendars') return json({ calendars: [{ id: 'cal1', name: 'Family', color: '#3366cc', icon: '', description: '', audience: { kind: 'everyone' }, revision: 1 }] });
+  if (p === base + '/t1/packing' && req.method() === 'GET') return json({ lists: packing });
+  if (p === base + '/t1/packing' && req.method() === 'POST') { calls.push(`pack ${body.templateId} ${(body.for ?? []).join('+')}`); packing = [{ id: 'k1', title: 'Lake weekend: Beach weekend' }]; return json(packing[0], 201); }
+  if (p === base + '/t1/calendar' && req.method() === 'PUT') { calls.push(`calendar ${body.calendarId}`); trips = [{ ...trips[0], calendar: { calendarId: body.calendarId, eventId: 'e1', zone: body.zone } }]; return json(trips[0]); }
+  if (p === base + '/t1/calendar' && req.method() === 'DELETE') { calls.push('uncalendar'); const { calendar, ...rest } = trips[0]; trips = [rest]; return route.fulfill({ status: 204 }); }
+  if (p === base + '/t1/bookings' && req.method() === 'GET') return json({ bookings });
+  if (p === base + '/t1/bookings' && req.method() === 'POST') { calls.push(`booking ${body.kind} ${body.title} ${body.reference}`); bookings = [...bookings, { id: `b${bookings.length + 1}`, revision: 1, tripId: 't1', stop: body.stop ?? '', kind: body.kind, title: body.title, provider: body.provider ?? '', reference: body.reference ?? '', notes: '' }]; return json(bookings.at(-1), 201); }
+  if (p === base + '/t1/booking-readers') { calls.push(`readers ${body.readers.join('+')}`); trips = [{ ...trips[0], bookingReaders: body.readers }]; return json(trips[0]); }
   if (p === base + '/t1/stop-order') { calls.push(`order ${body.stops.map((s) => s.id + '@' + s.day).join(',')}`); const by = Object.fromEntries(stops.map((s) => [s.id, s])); stops = body.stops.map((s, i) => ({ ...by[s.id], day: s.day, position: i })); return json({ stops }); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
 });
@@ -105,6 +116,30 @@ await page.mouse.move(to.x + 20, to.y + 10, { steps: 8 });
 await page.mouse.up();
 await page.waitForTimeout(400);
 check(calls.some((c) => c.startsWith('order') && c.includes('s2@2027-02-12')), `dragging moves a stop to another day: ${calls.join(' | ')}`);
+// packing from a template, and the calendar
+await page.selectOption('[data-testid=packing] select', 'tpl1');
+await page.click('[data-testid=packing] button:has-text("Make the list")');
+await page.waitForSelector('[data-testid=packing] >> text=Lake weekend: Beach weekend');
+check(calls.includes('pack tpl1 '), `a packing list was made: ${calls.join(' | ')}`);
+await page.selectOption('[data-testid=calendar] select', 'cal1');
+check((await page.textContent('[data-testid=calendar]')).includes('never the places or bookings'), 'the calendar section says what the entry shows');
+await page.click('[data-testid=calendar] button:has-text("Put on the calendar")');
+await page.waitForSelector('[data-testid=calendar] >> text=On the calendar as one entry');
+check(calls.includes('calendar cal1'), 'the trip was put on the calendar');
+await page.click('[data-testid=calendar] button:has-text("Take off the calendar")');
+await page.waitForSelector('[data-testid=calendar] >> text=Put on the calendar');
+// bookings are sealed and have their own readers
+check((await page.textContent('[data-testid=bookings]')).includes('even when the trip is shared with everyone'), 'the bookings section says sharing the trip does not show them');
+await page.click('[data-testid=bookings] button:has-text("Add a booking")');
+await page.fill('dialog[open] input >> nth=0', 'Harbour Inn');
+await page.fill('dialog[open] input >> nth=2', 'CONF-4471');
+await page.click('dialog[open] button:has-text("Save")');
+await page.waitForSelector('[data-testid=bookings] >> text=Reference CONF-4471');
+check(calls.includes('booking lodging Harbour Inn CONF-4471'), `a booking was sent: ${calls.join(' | ')}`);
+await page.check('[data-testid=bookings] label:has-text("Mo") input');
+await page.waitForTimeout(300);
+check(calls.includes('readers m2'), `a reader was chosen: ${calls.join(' | ')}`);
+if (shots) await page.screenshot({ path: path.join(shots, 'trip-bookings-phone.png') });
 // sharing is deliberate
 await page.click('button:has-text("Share with everyone")');
 check(await page.locator('dialog[open]:has-text("Everyone in this group will be able to see")').count() === 1, 'sharing asks first');

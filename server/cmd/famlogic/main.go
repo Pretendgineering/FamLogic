@@ -291,7 +291,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}}
 	searchHistory := &search.History{DB: db}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
-	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
+	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
@@ -592,6 +592,45 @@ func (b binEvents) MakeEvent(ctx context.Context, a records.Actor, calendarID, t
 
 func (b binEvents) RemoveEvent(ctx context.Context, a records.Actor, eventID string) error {
 	return b.c.DeleteEvent(ctx, a, eventID)
+}
+
+// tripLists lets a trip make packing checklists in Tasks as the person asking, so neither
+// package imports the other.
+type tripLists struct{ t *tasks.Service }
+
+func (l tripLists) Template(ctx context.Context, a records.Actor, id string) (string, []string, error) {
+	all, err := l.t.Templates(ctx, a)
+	if err != nil {
+		return "", nil, err
+	}
+	for _, t := range all {
+		if t.ID == id {
+			return t.Name, t.Items, nil
+		}
+	}
+	return "", nil, trips.ErrNotFound
+}
+
+func (l tripLists) Create(ctx context.Context, a records.Actor, title string, items, assignees []string, changeID string) (string, error) {
+	t, err := l.t.Create(ctx, a, tasks.CreateInput{Title: title, Items: items, Assignees: assignees, ChangeID: changeID})
+	return t.ID, err
+}
+
+func (l tripLists) Title(ctx context.Context, a records.Actor, id string) (string, bool) {
+	t, err := l.t.Get(ctx, a, id)
+	return t.Title, err == nil
+}
+
+// tripEvents lets a trip put one all-day entry on a calendar as the person asking.
+type tripEvents struct{ c *calendar.Service }
+
+func (e tripEvents) Make(ctx context.Context, a records.Actor, calendarID, title, start, end, zone string, aud policy.Audience, changeID string) (string, error) {
+	ev, err := e.c.CreateEvent(ctx, a, calendar.EventInput{CalendarID: calendarID, Title: title, Category: "trip", Start: start, End: end, Zone: zone, Audience: &aud, ChangeID: changeID})
+	return ev.ID, err
+}
+
+func (e tripEvents) Remove(ctx context.Context, a records.Actor, eventID string) error {
+	return e.c.DeleteEvent(ctx, a, eventID)
 }
 
 // birthdayDates adapts the profiles service to the calendar's Birthdays layer,

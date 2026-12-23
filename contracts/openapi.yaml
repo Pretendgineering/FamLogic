@@ -17827,6 +17827,411 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/bookings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTripBookings
+      summary: The bookings I may read
+      description: "Reservations with their confirmation numbers. Each is sealed and readable only by the trip's maker, the person who added it and the readers the maker picked. Sharing the trip never shows them."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The bookings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripBookingList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addTripBooking
+      summary: Add a booking
+      description: "Anyone who can read the trip and add to trips. It may be tied to one of the trip's stops."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTripBookingRequest'
+      responses:
+        '201':
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripBooking'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/bookings/{bookingId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editTripBooking
+      summary: Change a booking
+      description: "An empty stop unlinks it."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditTripBookingRequest'
+      responses:
+        '200':
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripBooking'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeTripBooking
+      summary: Remove a booking
+      description: "Removes the booking and its confirmation number."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/booking-readers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setTripBookingReaders
+      summary: Choose who reads the bookings
+      description: "Only the trip's maker. The people named must be on the trip. It applies to every booking at once."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripBookingReadersRequest'
+      responses:
+        '200':
+          description: The trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/packing:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTripPacking
+      summary: The trip's packing lists
+      description: "Checklists made for this trip that I may still read. The trip never widens anyone's access to a checklist."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The lists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripPackingList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: startTripPacking
+      summary: Make a packing list from a template
+      description: "Copies the template into a new unticked checklist in Tasks for the people named, who must be on the trip. With nobody named it is a private list for me. Later edits to the template never reach it."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartTripPackingRequest'
+      responses:
+        '201':
+          description: The list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripPacking'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/calendar:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: addTripToCalendar
+      summary: Put the trip on a calendar
+      description: "One all-day entry from the first day to the last, with the trip's name and dates only: never the destination, stops, bookings or notes. It is readable by the trip's own readers and kept in step when the name, dates or readers change. The trip needs dates."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripCalendarRequest'
+      responses:
+        '200':
+          description: The trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeTripFromCalendar
+      summary: Take the trip off the calendar
+      description: "Removes the entry. The trip is unchanged."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meals/{mealId}:
     parameters:
       - name: groupId
@@ -30997,6 +31402,11 @@ components:
         archived: {type: boolean}
         owner: {type: string, description: "Membership id of the maker"}
         audience: {$ref: '#/components/schemas/TaskAudience'}
+        bookingReaders:
+          type: array
+          items: {type: string}
+          description: Membership ids of the people the maker picked to read the bookings, besides themselves.
+        calendar: {$ref: '#/components/schemas/TripCalendarLink'}
     TripList:
       type: object
       required: [trips]
@@ -31091,6 +31501,89 @@ components:
             properties:
               id: {type: string}
               day: {type: string}
+    TripBooking:
+      type: object
+      required: [id, revision, tripId, stop, kind, title, provider, reference, notes]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        tripId: {type: string}
+        stop: {type: string, description: "The itinerary stop it belongs to, or empty"}
+        kind: {type: string, enum: [transport, lodging, activity, other]}
+        title: {type: string}
+        provider: {type: string}
+        reference: {type: string, description: "Confirmation number or booking reference"}
+        notes: {type: string}
+    TripBookingList:
+      type: object
+      required: [bookings]
+      properties:
+        bookings: {type: array, items: {$ref: '#/components/schemas/TripBooking'}}
+    CreateTripBookingRequest:
+      type: object
+      required: [kind, title, changeId]
+      properties:
+        kind: {type: string, enum: [transport, lodging, activity, other]}
+        title: {type: string}
+        stop: {type: string}
+        provider: {type: string}
+        reference: {type: string}
+        notes: {type: string}
+        changeId: {type: string}
+    EditTripBookingRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision: {type: integer, minimum: 1}
+        changeId: {type: string}
+        kind: {type: string, enum: [transport, lodging, activity, other]}
+        title: {type: string}
+        stop: {type: string}
+        provider: {type: string}
+        reference: {type: string}
+        notes: {type: string}
+    TripBookingReadersRequest:
+      type: object
+      required: [readers]
+      properties:
+        readers:
+          type: array
+          items: {type: string}
+          description: Membership ids of people on the trip.
+    TripPacking:
+      type: object
+      required: [id, title]
+      properties:
+        id: {type: string, description: "The checklist's id in Tasks"}
+        title: {type: string}
+    TripPackingList:
+      type: object
+      required: [lists]
+      properties:
+        lists: {type: array, items: {$ref: '#/components/schemas/TripPacking'}}
+    StartTripPackingRequest:
+      type: object
+      required: [templateId, changeId]
+      properties:
+        templateId: {type: string}
+        for:
+          type: array
+          items: {type: string}
+          description: Membership ids of people on the trip. Empty means a private list for me.
+        changeId: {type: string}
+    TripCalendarRequest:
+      type: object
+      required: [calendarId, zone]
+      properties:
+        calendarId: {type: string}
+        zone: {type: string, description: "A time zone name, such as Europe/London"}
+    TripCalendarLink:
+      type: object
+      required: [calendarId, eventId, zone]
+      properties:
+        calendarId: {type: string}
+        eventId: {type: string}
+        zone: {type: string}
     MealCookChore:
       type: object
       required: [choreId]
