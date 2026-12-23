@@ -31501,12 +31501,22 @@ components:
             type: integer
         canChange:
           type: boolean
+        kindDays:
+          type: object
+          description: A window of its own, in days, for a kind of Activity (event, notice or task). A kind not listed follows activityDays.
+          additionalProperties:
+            type: integer
     SetFeedSettingsRequest:
       type: object
       required: [activityDays]
       properties:
         activityDays:
           type: integer
+        kindDays:
+          type: object
+          description: Replaces the windows of individual kinds when sent (event, notice or task; 0 or left out follows activityDays). Left unsent, they stay as they are.
+          additionalProperties:
+            type: integer
     ReminderSnooze:
       type: object
       required: [id, recordRef, wakeAt]
