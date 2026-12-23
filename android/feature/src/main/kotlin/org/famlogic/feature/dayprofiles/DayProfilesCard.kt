@@ -99,6 +99,7 @@ fun DayProfilesCard(model: DayProfilesModel) {
         }
         Away(model, kinds.canAssign, kinds.me)
         if (kinds.canAssign) Changes(model)
+        if (kinds.canAssign) School(model)
     }
 }
 
@@ -172,4 +173,45 @@ private fun Changes(model: DayProfilesModel) {
             for (t in s.timelines) FamChoice("${t.name} (${m.displayName}, ${k.name})", s.followed[m.membershipId]?.get(k.id) == t.id, { model.pickTimeline(m.membershipId, k.id, t.id) })
         }
     }
+}
+
+/** Reads a school's calendar file (.ics) and marks its days off for one child, as a kind of day. Same words as web/src/dayprofiles/SchoolCalendar.svelte. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun School(model: DayProfilesModel) {
+    val s by model.state.collectAsState()
+    val kinds = s.kinds ?: return
+    val c = Fam.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val name = context.contentResolver.query(uri, null, null, null, null)?.use { q -> if (q.moveToFirst()) q.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(q::getString) else null }.orEmpty()
+            name to (context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: error("no stream"))
+        }.onSuccess { (name, text) -> model.schoolFile(name, text) }.onFailure { model.schoolFileProblem() }
+    }
+    val people = s.members.filter { !it.suspended }
+    val who = s.schoolWho.ifEmpty { people.firstOrNull()?.membershipId.orEmpty() }
+    val kind = s.schoolKind.ifEmpty { kinds.profiles.firstOrNull()?.id.orEmpty() }
+    FamText("School calendar", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    FamText("Choose a school calendar file (.ics). Every all-day event in it, such as a holiday or a training day, sets the kind of day you pick for that child. Their weekly rules stay as they are. Importing again replaces the last import for that child and nothing else.", style = FamTextStyle.Hint, color = c.muted)
+    FamText("Child", style = FamTextStyle.Hint, color = c.muted)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        for (m in people) FamChoice(m.displayName, who == m.membershipId, { model.schoolWho(m.membershipId) }, modifier = Modifier.semantics { contentDescription = "Child, ${m.displayName}" })
+    }
+    FamText("Kind of day for the days off", style = FamTextStyle.Hint, color = c.muted)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        for (p in kinds.profiles) FamChoice(p.name, kind == p.id, { model.schoolKind(p.id) }, modifier = Modifier.semantics { contentDescription = "Days off are ${p.name}" })
+    }
+    FamButton(if (s.schoolFile.isEmpty()) "Choose a calendar file" else "Calendar file: ${s.schoolFile}", { pick.launch(arrayOf("text/calendar", "text/*", "*/*")) }, kind = ButtonKind.Secondary)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamButton("See what it sets", { model.importSchool(false) }, kind = ButtonKind.Secondary, enabled = !s.busy && s.schoolIcs.isNotEmpty())
+        FamButton("Import", { model.importSchool(true) }, enabled = !s.busy && s.schoolIcs.isNotEmpty())
+    }
+    val r = s.schoolResult ?: return
+    if (r.saved) FamBanner(BannerKind.Success, "Imported ${r.spans.size} stretches of days" + (if (s.schoolFile.isNotEmpty()) " from ${s.schoolFile}" else "") + ".")
+    if (r.spans.isEmpty()) FamText("No days off from today on were found in this file.", style = FamTextStyle.Hint, color = c.muted)
+    for (sp in r.spans) FamText(if (sp.from == sp.to) sp.from else "${sp.from} to ${sp.to}")
+    if (r.skipped > 0) FamText("${r.skipped} events were not all-day events or could not be read, so they were left out.", style = FamTextStyle.Hint, color = c.muted)
+    if (!r.saved && r.replaced > 0) FamText("Importing replaces ${r.replaced} stretches from the last import.", style = FamTextStyle.Hint, color = c.muted)
 }

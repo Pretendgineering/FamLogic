@@ -23,6 +23,8 @@ import org.famlogic.core.api.apis.GroupsApi
 import org.famlogic.core.api.apis.RoutinesApi
 import org.famlogic.core.api.apis.SettingsApi
 import org.famlogic.core.api.models.HouseholdAwayRequest
+import org.famlogic.core.api.models.SchoolImportRequest
+import org.famlogic.core.api.models.SchoolImportResult
 import org.famlogic.core.api.models.Routine
 import org.famlogic.core.api.models.RoutineInput
 import org.famlogic.core.api.models.SetMySettingRequest
@@ -56,6 +58,8 @@ interface DayProfilesBackend {
     suspend fun absences(groupId: String): List<ChoreAbsence> = emptyList()
     suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest): Unit = error("no server")
     suspend fun removeAbsence(groupId: String, id: String): Unit = error("no server")
+    /** Reads a school calendar file and marks its all-day events as the chosen kind of day for one person; saves only when [apply]. */
+    suspend fun importSchool(groupId: String, request: SchoolImportRequest): SchoolImportResult = error("no server")
     /** Several people away for the same days at once. Needs the assign grant. */
     suspend fun householdAway(groupId: String, from: String, until: String, reason: String?, except: List<String>): Unit = error("no server")
     /** Whether away shows on my profile (the away.share setting). */
@@ -97,6 +101,7 @@ class ApiDayProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun absences(groupId: String) = guarded { chores.listChoreAbsences(groupId).absences }
     override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { guarded { chores.addChoreAbsence(groupId, request) } }
     override suspend fun removeAbsence(groupId: String, id: String) { guarded { chores.removeChoreAbsence(groupId, id) } }
+    override suspend fun importSchool(groupId: String, request: SchoolImportRequest) = guarded { api.importSchoolCalendar(groupId, request) }
     override suspend fun householdAway(groupId: String, from: String, until: String, reason: String?, except: List<String>) { guarded { chores.setHouseholdAway(groupId, HouseholdAwayRequest(from, until, reason, except.ifEmpty { null })) } }
     override suspend fun shareAway(groupId: String) = guarded { settings.listMySettings(groupId).settings.firstOrNull { it.key == "away.share" }?.value == true }
     override suspend fun setShareAway(groupId: String, on: Boolean) { guarded { settings.setMySetting(groupId, "away.share", SetMySettingRequest(on)) } }
@@ -164,6 +169,11 @@ data class DayState(
     val awayFrom: String = "",
     val awayUntil: String = "",
     val awayReason: String = "",
+    val schoolWho: String = "",
+    val schoolKind: String = "",
+    val schoolFile: String = "",
+    val schoolIcs: String = "",
+    val schoolResult: SchoolImportResult? = null,
     val awayShare: Boolean = false,
     val awayHousehold: Boolean = false,
     val awayLeftOut: Set<String> = emptySet(),
@@ -252,6 +262,22 @@ class DayProfilesModel(
     fun awayFrom(v: String) = _state.update { it.copy(awayFrom = v) }
     fun awayUntil(v: String) = _state.update { it.copy(awayUntil = v) }
     fun awayReason(v: String) = _state.update { it.copy(awayReason = v.take(120)) }
+    // School calendar: a file's all-day events set a kind of day for one child.
+    fun schoolWho(v: String) = _state.update { it.copy(schoolWho = v, schoolResult = null) }
+    fun schoolKind(v: String) = _state.update { it.copy(schoolKind = v, schoolResult = null) }
+    fun schoolFile(name: String, text: String) = _state.update { it.copy(schoolFile = name, schoolIcs = text, schoolResult = null, error = "") }
+    fun schoolFileProblem() = _state.update { it.copy(error = "Could not read that file.") }
+    fun importSchool(apply: Boolean) {
+        val s = _state.value
+        val who = s.schoolWho.ifEmpty { s.members.firstOrNull { !it.suspended }?.membershipId.orEmpty() }
+        val kind = s.schoolKind.ifEmpty { s.kinds?.profiles?.firstOrNull()?.id.orEmpty() }
+        if (s.schoolIcs.isEmpty() || who.isEmpty() || kind.isEmpty()) return
+        run { b, g ->
+            val r = b.importSchool(g, SchoolImportRequest(who, kind, s.schoolIcs, java.time.ZoneId.systemDefault().id, apply))
+            _state.update { it.copy(schoolResult = r) }
+            if (apply) reloadPerson(b, g)
+        }
+    }
     fun toggleShare() = run { b, g -> val on = !_state.value.awayShare; b.setShareAway(g, on); _state.update { it.copy(awayShare = on) } }
     fun awayHousehold(on: Boolean) = _state.update { it.copy(awayHousehold = on) }
     fun toggleLeftOut(id: String) = _state.update { it.copy(awayLeftOut = if (id in it.awayLeftOut) it.awayLeftOut - id else it.awayLeftOut + id) }
