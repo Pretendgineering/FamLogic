@@ -17827,6 +17827,411 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/bookings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTripBookings
+      summary: The bookings I may read
+      description: "Reservations with their confirmation numbers. Each is sealed and readable only by the trip's maker, the person who added it and the readers the maker picked. Sharing the trip never shows them."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The bookings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripBookingList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addTripBooking
+      summary: Add a booking
+      description: "Anyone who can read the trip and add to trips. It may be tied to one of the trip's stops."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTripBookingRequest'
+      responses:
+        '201':
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripBooking'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/bookings/{bookingId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: bookingId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editTripBooking
+      summary: Change a booking
+      description: "An empty stop unlinks it."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditTripBookingRequest'
+      responses:
+        '200':
+          description: The booking.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripBooking'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeTripBooking
+      summary: Remove a booking
+      description: "Removes the booking and its confirmation number."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/booking-readers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setTripBookingReaders
+      summary: Choose who reads the bookings
+      description: "Only the trip's maker. The people named must be on the trip. It applies to every booking at once."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripBookingReadersRequest'
+      responses:
+        '200':
+          description: The trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/packing:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTripPacking
+      summary: The trip's packing lists
+      description: "Checklists made for this trip that I may still read. The trip never widens anyone's access to a checklist."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The lists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripPackingList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: startTripPacking
+      summary: Make a packing list from a template
+      description: "Copies the template into a new unticked checklist in Tasks for the people named, who must be on the trip. With nobody named it is a private list for me. Later edits to the template never reach it."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StartTripPackingRequest'
+      responses:
+        '201':
+          description: The list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TripPacking'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/trips/{tripId}/calendar:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: tripId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: addTripToCalendar
+      summary: Put the trip on a calendar
+      description: "One all-day entry from the first day to the last, with the trip's name and dates only: never the destination, stops, bookings or notes. It is readable by the trip's own readers and kept in step when the name, dates or readers change. The trip needs dates."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TripCalendarRequest'
+      responses:
+        '200':
+          description: The trip.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Trip'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeTripFromCalendar
+      summary: Take the trip off the calendar
+      description: "Removes the entry. The trip is unchanged."
+      tags: [trips]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meals/{mealId}:
     parameters:
       - name: groupId
@@ -24824,6 +25229,321 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/journeys:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSafeJourneys
+      summary: My Safe Journeys and ones I was asked to watch
+      description: "Anything active or missed, and what ended in the last day. A watcher sees only their own row."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourneyList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: startSafeJourney
+      summary: Start a Safe Journey
+      description: "A duration (5 minutes to 8 hours), an optional destination label and the people asked to watch. Nobody is shown as watching until they acknowledge. No position is carried and emergency services are never contacted. Practice sends nothing."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafeJourneyInput'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourney'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/journeys/{journeyId}/watch:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: watchSafeJourney
+      summary: I will watch
+      description: "The explicit acknowledgement of someone asked to watch. The person is told."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourney'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/journeys/{journeyId}/checkin:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: checkInSafeJourney
+      summary: Check in on a journey
+      description: "Moves the next check-in time on."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourney'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/journeys/{journeyId}/extend:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: extendSafeJourney
+      summary: Add time
+      description: "At most three times, 5 to 120 minutes each; the people watching are told."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafeJourneyExtend'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourney'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/journeys/{journeyId}/arrived:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: arriveSafeJourney
+      summary: I have arrived
+      description: "Manual safe arrival. Also resolves a journey already marked missed, and tells whoever was warned."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourney'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/journeys/{journeyId}/end:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: journeyId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: endSafeJourney
+      summary: End without arriving
+      description: "Stops it and any sharing."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafeJourney'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -29683,6 +30403,17 @@ components:
         skipUnavailable:
           type: boolean
           description: Pass over a member who is away on the occurrence's date. Default true.
+        onlyKinds:
+          type: array
+          items: {type: string}
+          description: Day profile ids. An occurrence is made only for a person whose own day is one of these kinds. Empty or left out is every day. An essential chore ignores it.
+        exceptKinds:
+          type: array
+          items: {type: string}
+          description: Day profile ids. No occurrence is made for a person whose own day is one of these kinds. When nobody's day fits, the occurrence is made as skipped, with a note.
+        essential:
+          type: boolean
+          description: Animal care, medication and the like. No kind of day stops it. Default false.
         bonus:
           $ref: '#/components/schemas/ChoreBonus'
         fallbackAfterMinutes:
@@ -29779,6 +30510,9 @@ components:
       type: object
       required: [id, choreId, title, key, status, startsAt, dueAt, opensAt]
       properties:
+        note:
+          type: string
+          description: Why the system skipped it, in plain words. Never names a kind of day.
         id:
           type: string
         choreId:
@@ -30668,6 +31402,11 @@ components:
         archived: {type: boolean}
         owner: {type: string, description: "Membership id of the maker"}
         audience: {$ref: '#/components/schemas/TaskAudience'}
+        bookingReaders:
+          type: array
+          items: {type: string}
+          description: Membership ids of the people the maker picked to read the bookings, besides themselves.
+        calendar: {$ref: '#/components/schemas/TripCalendarLink'}
     TripList:
       type: object
       required: [trips]
@@ -30762,6 +31501,89 @@ components:
             properties:
               id: {type: string}
               day: {type: string}
+    TripBooking:
+      type: object
+      required: [id, revision, tripId, stop, kind, title, provider, reference, notes]
+      properties:
+        id: {type: string}
+        revision: {type: integer}
+        tripId: {type: string}
+        stop: {type: string, description: "The itinerary stop it belongs to, or empty"}
+        kind: {type: string, enum: [transport, lodging, activity, other]}
+        title: {type: string}
+        provider: {type: string}
+        reference: {type: string, description: "Confirmation number or booking reference"}
+        notes: {type: string}
+    TripBookingList:
+      type: object
+      required: [bookings]
+      properties:
+        bookings: {type: array, items: {$ref: '#/components/schemas/TripBooking'}}
+    CreateTripBookingRequest:
+      type: object
+      required: [kind, title, changeId]
+      properties:
+        kind: {type: string, enum: [transport, lodging, activity, other]}
+        title: {type: string}
+        stop: {type: string}
+        provider: {type: string}
+        reference: {type: string}
+        notes: {type: string}
+        changeId: {type: string}
+    EditTripBookingRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision: {type: integer, minimum: 1}
+        changeId: {type: string}
+        kind: {type: string, enum: [transport, lodging, activity, other]}
+        title: {type: string}
+        stop: {type: string}
+        provider: {type: string}
+        reference: {type: string}
+        notes: {type: string}
+    TripBookingReadersRequest:
+      type: object
+      required: [readers]
+      properties:
+        readers:
+          type: array
+          items: {type: string}
+          description: Membership ids of people on the trip.
+    TripPacking:
+      type: object
+      required: [id, title]
+      properties:
+        id: {type: string, description: "The checklist's id in Tasks"}
+        title: {type: string}
+    TripPackingList:
+      type: object
+      required: [lists]
+      properties:
+        lists: {type: array, items: {$ref: '#/components/schemas/TripPacking'}}
+    StartTripPackingRequest:
+      type: object
+      required: [templateId, changeId]
+      properties:
+        templateId: {type: string}
+        for:
+          type: array
+          items: {type: string}
+          description: Membership ids of people on the trip. Empty means a private list for me.
+        changeId: {type: string}
+    TripCalendarRequest:
+      type: object
+      required: [calendarId, zone]
+      properties:
+        calendarId: {type: string}
+        zone: {type: string, description: "A time zone name, such as Europe/London"}
+    TripCalendarLink:
+      type: object
+      required: [calendarId, eventId, zone]
+      properties:
+        calendarId: {type: string}
+        eventId: {type: string}
+        zone: {type: string}
     MealCookChore:
       type: object
       required: [choreId]
@@ -31927,6 +32749,9 @@ components:
         name: {type: string}
         color: {type: string}
         icon: {type: string}
+        handover:
+          type: boolean
+          description: A change into or out of this kind of day is a change of home, reminded the day before.
     DayProfileList:
       type: object
       required: [profiles, me, canMake, canAssign]
@@ -31945,6 +32770,9 @@ components:
         name: {type: string, maxLength: 40}
         color: {type: string, description: "Like #3366aa."}
         icon: {type: string, maxLength: 16}
+        handover:
+          type: boolean
+          description: Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was.
     DayRule:
       type: object
       required: [id, profileId, weekdays]
@@ -32329,3 +33157,52 @@ components:
         updatedAt: {type: string}
         viewers: {type: array, items: {$ref: '#/components/schemas/SafetyPerson'}, description: "Only on my own card."}
         views: {type: array, items: {$ref: '#/components/schemas/EmergencyCardView'}, description: "Only on my own card: each read by someone else, newest first."}
+    SafeJourneyInput:
+      type: object
+      required: [durationMin]
+      properties:
+        destination: {type: string, description: "A label of up to 80 characters; never coordinates."}
+        durationMin: {type: integer}
+        checkInEveryMin: {type: integer, description: "0 for none, otherwise 5 minutes or more and no longer than the journey."}
+        graceMin: {type: integer, description: "0 for the default of 10, up to 60."}
+        watchers: {type: array, items: {type: string}, description: "Membership ids asked to watch."}
+        practice: {type: boolean}
+    SafeJourneyExtend:
+      type: object
+      required: [minutes]
+      properties:
+        minutes: {type: integer}
+    SafeJourneyWatcher:
+      type: object
+      required: [membershipId, name, state, requestedAt, acknowledgedAt]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+        state: {type: string, description: "requested until they acknowledge, then acknowledged."}
+        requestedAt: {type: string}
+        acknowledgedAt: {type: string}
+    SafeJourney:
+      type: object
+      required: [id, subject, subjectId, destination, practice, state, startedAt, expiresAt, checkInEveryMin, nextCheckInAt, graceMin, extensions, closedAt, mine, watching, watchers]
+      properties:
+        id: {type: string}
+        subject: {type: string}
+        subjectId: {type: string}
+        destination: {type: string}
+        practice: {type: boolean}
+        state: {type: string, description: "active, arrived, ended or missed."}
+        startedAt: {type: string}
+        expiresAt: {type: string}
+        checkInEveryMin: {type: integer}
+        nextCheckInAt: {type: string}
+        graceMin: {type: integer}
+        extensions: {type: integer}
+        closedAt: {type: string}
+        mine: {type: boolean}
+        watching: {type: string, description: "waiting until someone acknowledges, then watched; nobody when none were asked."}
+        watchers: {type: array, items: {$ref: '#/components/schemas/SafeJourneyWatcher'}}
+    SafeJourneyList:
+      type: object
+      required: [journeys]
+      properties:
+        journeys: {type: array, items: {$ref: '#/components/schemas/SafeJourney'}}

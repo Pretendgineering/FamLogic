@@ -6822,6 +6822,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/trips/{tripId}/bookings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The bookings I may read
+         * @description Reservations with their confirmation numbers. Each is sealed and readable only by the trip's maker, the person who added it and the readers the maker picked. Sharing the trip never shows them.
+         */
+        get: operations["listTripBookings"];
+        put?: never;
+        /**
+         * Add a booking
+         * @description Anyone who can read the trip and add to trips. It may be tied to one of the trip's stops.
+         */
+        post: operations["addTripBooking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/trips/{tripId}/bookings/{bookingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a booking
+         * @description Removes the booking and its confirmation number.
+         */
+        delete: operations["removeTripBooking"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a booking
+         * @description An empty stop unlinks it.
+         */
+        patch: operations["editTripBooking"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/trips/{tripId}/booking-readers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Choose who reads the bookings
+         * @description Only the trip's maker. The people named must be on the trip. It applies to every booking at once.
+         */
+        put: operations["setTripBookingReaders"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/trips/{tripId}/packing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The trip's packing lists
+         * @description Checklists made for this trip that I may still read. The trip never widens anyone's access to a checklist.
+         */
+        get: operations["listTripPacking"];
+        put?: never;
+        /**
+         * Make a packing list from a template
+         * @description Copies the template into a new unticked checklist in Tasks for the people named, who must be on the trip. With nobody named it is a private list for me. Later edits to the template never reach it.
+         */
+        post: operations["startTripPacking"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/trips/{tripId}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put the trip on a calendar
+         * @description One all-day entry from the first day to the last, with the trip's name and dates only: never the destination, stops, bookings or notes. It is readable by the trip's own readers and kept in step when the name, dates or readers change. The trip needs dates.
+         */
+        put: operations["addTripToCalendar"];
+        post?: never;
+        /**
+         * Take the trip off the calendar
+         * @description Removes the entry. The trip is unchanged.
+         */
+        delete: operations["removeTripFromCalendar"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meals/{mealId}": {
         parameters: {
             query?: never;
@@ -9502,6 +9634,147 @@ export interface paths {
         get: operations["getEmergencyCardOf"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My Safe Journeys and ones I was asked to watch
+         * @description Anything active or missed, and what ended in the last day. A watcher sees only their own row.
+         */
+        get: operations["listSafeJourneys"];
+        put?: never;
+        /**
+         * Start a Safe Journey
+         * @description A duration (5 minutes to 8 hours), an optional destination label and the people asked to watch. Nobody is shown as watching until they acknowledge. No position is carried and emergency services are never contacted. Practice sends nothing.
+         */
+        post: operations["startSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/watch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I will watch
+         * @description The explicit acknowledgement of someone asked to watch. The person is told.
+         */
+        post: operations["watchSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/checkin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check in on a journey
+         * @description Moves the next check-in time on.
+         */
+        post: operations["checkInSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/extend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add time
+         * @description At most three times, 5 to 120 minutes each; the people watching are told.
+         */
+        post: operations["extendSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/arrived": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I have arrived
+         * @description Manual safe arrival. Also resolves a journey already marked missed, and tells whoever was warned.
+         */
+        post: operations["arriveSafeJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/journeys/{journeyId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End without arriving
+         * @description Stops it and any sharing.
+         */
+        post: operations["endSafeJourney"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12306,6 +12579,12 @@ export interface components {
             advance?: "schedule" | "completion";
             /** @description Pass over a member who is away on the occurrence's date. Default true. */
             skipUnavailable?: boolean;
+            /** @description Day profile ids. An occurrence is made only for a person whose own day is one of these kinds. Empty or left out is every day. An essential chore ignores it. */
+            onlyKinds?: string[];
+            /** @description Day profile ids. No occurrence is made for a person whose own day is one of these kinds. When nobody's day fits, the occurrence is made as skipped, with a note. */
+            exceptKinds?: string[];
+            /** @description Animal care, medication and the like. No kind of day stops it. Default false. */
+            essential?: boolean;
             bonus?: components["schemas"]["ChoreBonus"];
             /** @description Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never. */
             fallbackAfterMinutes?: number;
@@ -12354,6 +12633,8 @@ export interface components {
             note?: string;
         };
         ChoreOccurrence: {
+            /** @description Why the system skipped it, in plain words. Never names a kind of day. */
+            note?: string;
             id: string;
             choreId: string;
             title: string;
@@ -13022,6 +13303,9 @@ export interface components {
             /** @description Membership id of the maker */
             owner: string;
             audience: components["schemas"]["TaskAudience"];
+            /** @description Membership ids of the people the maker picked to read the bookings, besides themselves. */
+            bookingReaders?: string[];
+            calendar?: components["schemas"]["TripCalendarLink"];
         };
         TripList: {
             trips: components["schemas"]["Trip"][];
@@ -13098,6 +13382,72 @@ export interface components {
                 id: string;
                 day: string;
             }[];
+        };
+        TripBooking: {
+            id: string;
+            revision: number;
+            tripId: string;
+            /** @description The itinerary stop it belongs to, or empty */
+            stop: string;
+            /** @enum {string} */
+            kind: "transport" | "lodging" | "activity" | "other";
+            title: string;
+            provider: string;
+            /** @description Confirmation number or booking reference */
+            reference: string;
+            notes: string;
+        };
+        TripBookingList: {
+            bookings: components["schemas"]["TripBooking"][];
+        };
+        CreateTripBookingRequest: {
+            /** @enum {string} */
+            kind: "transport" | "lodging" | "activity" | "other";
+            title: string;
+            stop?: string;
+            provider?: string;
+            reference?: string;
+            notes?: string;
+            changeId: string;
+        };
+        EditTripBookingRequest: {
+            baseRevision: number;
+            changeId: string;
+            /** @enum {string} */
+            kind?: "transport" | "lodging" | "activity" | "other";
+            title?: string;
+            stop?: string;
+            provider?: string;
+            reference?: string;
+            notes?: string;
+        };
+        TripBookingReadersRequest: {
+            /** @description Membership ids of people on the trip. */
+            readers: string[];
+        };
+        TripPacking: {
+            /** @description The checklist's id in Tasks */
+            id: string;
+            title: string;
+        };
+        TripPackingList: {
+            lists: components["schemas"]["TripPacking"][];
+        };
+        StartTripPackingRequest: {
+            templateId: string;
+            /** @description Membership ids of people on the trip. Empty means a private list for me. */
+            for?: string[];
+            changeId: string;
+        };
+        TripCalendarRequest: {
+            calendarId: string;
+            /** @description A time zone name, such as Europe/London */
+            zone: string;
+        };
+        TripCalendarLink: {
+            calendarId: string;
+            eventId: string;
+            zone: string;
         };
         MealCookChore: {
             choreId: string;
@@ -14118,6 +14468,8 @@ export interface components {
             name: string;
             color: string;
             icon: string;
+            /** @description A change into or out of this kind of day is a change of home, reminded the day before. */
+            handover?: boolean;
         };
         DayProfileList: {
             profiles: components["schemas"]["DayProfile"][];
@@ -14134,6 +14486,8 @@ export interface components {
             /** @description Like #3366aa. */
             color: string;
             icon?: string;
+            /** @description Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was. */
+            handover?: boolean;
         };
         DayRule: {
             id: string;
@@ -14472,6 +14826,52 @@ export interface components {
             viewers?: components["schemas"]["SafetyPerson"][];
             /** @description Only on my own card: each read by someone else, newest first. */
             views?: components["schemas"]["EmergencyCardView"][];
+        };
+        SafeJourneyInput: {
+            /** @description A label of up to 80 characters; never coordinates. */
+            destination?: string;
+            durationMin: number;
+            /** @description 0 for none, otherwise 5 minutes or more and no longer than the journey. */
+            checkInEveryMin?: number;
+            /** @description 0 for the default of 10, up to 60. */
+            graceMin?: number;
+            /** @description Membership ids asked to watch. */
+            watchers?: string[];
+            practice?: boolean;
+        };
+        SafeJourneyExtend: {
+            minutes: number;
+        };
+        SafeJourneyWatcher: {
+            membershipId: string;
+            name: string;
+            /** @description requested until they acknowledge, then acknowledged. */
+            state: string;
+            requestedAt: string;
+            acknowledgedAt: string;
+        };
+        SafeJourney: {
+            id: string;
+            subject: string;
+            subjectId: string;
+            destination: string;
+            practice: boolean;
+            /** @description active, arrived, ended or missed. */
+            state: string;
+            startedAt: string;
+            expiresAt: string;
+            checkInEveryMin: number;
+            nextCheckInAt: string;
+            graceMin: number;
+            extensions: number;
+            closedAt: string;
+            mine: boolean;
+            /** @description waiting until someone acknowledges, then watched; nobody when none were asked. */
+            watching: string;
+            watchers: components["schemas"]["SafeJourneyWatcher"][];
+        };
+        SafeJourneyList: {
+            journeys: components["schemas"]["SafeJourney"][];
         };
     };
     responses: never;
@@ -36528,6 +36928,519 @@ export interface operations {
             };
         };
     };
+    listTripBookings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bookings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripBookingList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addTripBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTripBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description The booking. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripBooking"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeTripBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editTripBooking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+                bookingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditTripBookingRequest"];
+            };
+        };
+        responses: {
+            /** @description The booking. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripBooking"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setTripBookingReaders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripBookingReadersRequest"];
+            };
+        };
+        responses: {
+            /** @description The trip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trip"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTripPacking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The lists. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripPackingList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startTripPacking: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartTripPackingRequest"];
+            };
+        };
+        responses: {
+            /** @description The list. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TripPacking"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addTripToCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TripCalendarRequest"];
+            };
+        };
+        responses: {
+            /** @description The trip. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trip"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeTripFromCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     removeMeal: {
         parameters: {
             query?: never;
@@ -45379,6 +46292,380 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmergencyCard"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafeJourneys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourneyList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeJourneyInput"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    watchSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkInSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    extendSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafeJourneyExtend"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    arriveSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    endSafeJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafeJourney"];
                 };
             };
             /** @description Not signed in. */

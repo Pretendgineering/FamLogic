@@ -117,8 +117,8 @@ private const val HOLD_HINT = "Press and hold a tile, then drag it. With a keybo
  * screen reader actions, add, remove, compact and undo, and the starter picker. The rules live in [HomeEditor].
  */
 @Composable
-fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalTileData provides tiles, LocalOpenSearch provides onSearch, LocalNotePicks provides tiles.notePicks) {
+fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}, pictures: org.famlogic.core.photos.PicturesModel? = null) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalPictures provides pictures, LocalTileData provides tiles, LocalOpenSearch provides onSearch, LocalNotePicks provides tiles.notePicks) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         when (state) {
             HomeState.Loading -> FamSkeleton(lines = 4)
@@ -188,7 +188,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" }
+private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" }
 
 /** The tiles that may be added here. Apps and Folder only where the Launcher is providing them. */
 @Composable
@@ -463,6 +463,7 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "wake_up_clock" -> WakeTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "feed" -> FeedTile(item, feed, TileCatalog.find(item.tile)?.empty ?: "", onOpenFeed)
             "board" -> BoardTile(item, board, TileCatalog.find(item.tile)?.empty ?: "", onOpenBoard)
+            "picture_frame" -> PictureFrameTile(item, TileCatalog.find(item.tile)?.empty ?: "")
             "apps" -> LocalLauncherTiles.current?.let { AppsTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
             "folder" -> LocalLauncherTiles.current?.let { FolderTileView(item, it, TileCatalog.find(item.tile)?.empty ?: "") } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
             "search" -> SearchTile(item, LocalTileData.current.recentSearches, LocalOpenSearch.current)
@@ -516,7 +517,7 @@ private fun NoteTile(item: TileItem, text: String) {
 }
 
 @Composable
-private fun EmptyTile(text: String) {
+internal fun EmptyTile(text: String) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) { FamText(text, style = FamTextStyle.Hint, color = Fam.colors.muted) }
 }
 

@@ -1,7 +1,9 @@
 package chores
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -420,4 +422,113 @@ func TestHouseholdAwaySetsEveryoneAwayExceptThoseListed(t *testing.T) {
 	if _, err := f.c.AwayHousehold(ctx, f.jules, "2026-12-28", "2026-12-24", "", nil); err == nil {
 		t.Fatal("dates the wrong way round are refused")
 	}
+}
+
+func (f *fx) kindsOfDay(t *testing.T, names ...string) {
+	t.Helper()
+	for _, id := range names {
+		if _, err := f.db.Exec(`INSERT INTO day_profiles (id, group_id, name, name_key, color, created_by, created_at) VALUES (?, ?, ?, ?, '#3366aa', ?, '2026-12-20T00:00:00Z')`, id, f.group, id, id, f.julesMem); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func (f *fx) statuses(t *testing.T, id string) []string {
+	t.Helper()
+	rows, err := f.db.Query(`SELECT status FROM chore_occurrences WHERE chore_id = ? ORDER BY starts_at`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var s string
+		rows.Scan(&s)
+		out = append(out, s)
+	}
+	return out
+}
+
+func TestAChoreLimitedToAKindOfDayPassesOverPeopleWhoseDayDoesNotFitAndNeverCountsAgainstThem(t *testing.T) {
+	f, _ := newFx(t)
+	f.kindsOfDay(t, "dp_school", "dp_sick")
+	// Casey is on a sick day on 21 December; everyone else is on a school day.
+	f.c.Kind = func(_ context.Context, _, subject, date string) (string, string, error) {
+		if subject == f.caseyMem && date == "2026-12-21" {
+			return "dp_sick", f.julesMem, nil
+		}
+		return "dp_school", f.julesMem, nil
+	}
+	id := f.rota(t, "Dishes", Settings{Mode: ModeRotating, Members: []string{f.robinMem, f.caseyMem, f.julesMem}, ExceptKinds: []string{"dp_sick"}})
+	got := f.names(f.days(t, id, 4))
+	// Day 2 was Casey's turn: her day does not fit, so Jules does it, like an absence; the turn carries on.
+	if want := []string{"robin", "jules", "robin", "casey"}; !eq(got, want) {
+		t.Fatalf("got %v want %v", got, want)
+	}
+}
+
+func TestWhenNobodysDayFitsTheOccurrenceIsSkippedWithANoteAndTheTurnDoesNotMove(t *testing.T) {
+	f, _ := newFx(t)
+	f.kindsOfDay(t, "dp_school", "dp_holiday")
+	f.c.Kind = func(_ context.Context, _, _, date string) (string, string, error) {
+		if date == "2026-12-21" {
+			return "dp_holiday", f.julesMem, nil
+		}
+		return "dp_school", f.julesMem, nil
+	}
+	id := f.rota(t, "Lunch boxes", Settings{Mode: ModeRotating, Members: []string{f.robinMem, f.caseyMem}, OnlyKinds: []string{"dp_school"}})
+	f.days(t, id, 3)
+	if got := f.statuses(t, id); !eq(got, []string{"open", "skipped", "open"}) {
+		t.Fatalf("statuses %v", got)
+	}
+	var note string
+	if err := f.db.QueryRow(`SELECT h.note FROM chore_history h JOIN chore_occurrences o ON o.id = h.occurrence_id WHERE o.chore_id = ? AND o.status = 'skipped' AND h.action = 'skipped'`, id).Scan(&note); err != nil || note != SkippedForDay {
+		t.Fatalf("the reason is on the occurrence: %q %v", note, err)
+	}
+	list, err := f.c.List(t.Context(), f.jules, "done", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shown string
+	for _, o := range list {
+		if o.Status == StatusSkipped {
+			shown = o.Note
+		}
+	}
+	if shown != "Skipped: nobody was available." || strings.Contains(strings.ToLower(shown), "kind of day") {
+		t.Fatalf("the list says why without naming a kind of day: %q", shown)
+	}
+	// Day 1 Robin, the holiday skipped without moving the turn, day 3 Casey (not Robin again).
+	if got := f.names(f.assignees(t, id)); !eq(got, []string{"robin", "-", "casey"}) {
+		t.Fatalf("assignees %v", got)
+	}
+}
+
+func TestAnEssentialChoreIgnoresKindsOfDay(t *testing.T) {
+	f, _ := newFx(t)
+	f.kindsOfDay(t, "dp_sick")
+	f.c.Kind = func(context.Context, string, string, string) (string, string, error) {
+		return "dp_sick", f.julesMem, nil
+	}
+	id := f.rota(t, "Feed the cat", Settings{Mode: ModeRotating, Members: []string{f.robinMem, f.caseyMem}, ExceptKinds: []string{"dp_sick"}, Essential: true})
+	f.days(t, id, 2)
+	if got := f.statuses(t, id); !eq(got, []string{"open", "open"}) {
+		t.Fatalf("an essential chore stopped for a kind of day: %v", got)
+	}
+}
+
+func (f *fx) assignees(t *testing.T, id string) []string {
+	t.Helper()
+	rows, err := f.db.Query(`SELECT assignee FROM chore_occurrences WHERE chore_id = ? ORDER BY starts_at`, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var a string
+		rows.Scan(&a)
+		out = append(out, a)
+	}
+	return out
 }

@@ -1,8 +1,10 @@
 package trips
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/pretendgineering/famlogic/server/internal/policy"
@@ -168,5 +170,189 @@ func TestTripRules(t *testing.T) {
 	}
 	if _, err := f.t.Get(ctx, f.robin, tr.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a removed trip still reads: %v", err)
+	}
+}
+
+// QA-TRAVEL: a traveler sees the shared itinerary without the organizer's confirmation numbers. A
+// booking has its own audience: sharing the trip widely or adding a traveler shows no booking.
+func TestBookingsStayPrivate(t *testing.T) {
+	f, ctx := newFx(t)
+	tr, err := f.t.Create(ctx, f.robin, TripInput{Name: "Coast", Start: "2027-03-01", End: "2027-03-03", Travelers: []string{f.moMem, f.julesMem}, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop, _ := f.t.AddStop(ctx, f.robin, tr.ID, StopInput{Day: "2027-03-01", Kind: "lodging", Title: "Inn", ChangeID: cid()})
+	b, err := f.t.AddBooking(ctx, f.robin, tr.ID, BookingInput{Kind: "lodging", Title: "Harbour Inn", Reference: "CONF-4471", Stop: stop.ID, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A traveler reads the trip and the itinerary but no booking, and never the number.
+	if l, err := f.t.Bookings(ctx, f.mo, tr.ID); err != nil || len(l) != 0 {
+		t.Fatalf("a traveler read a booking: %v %v", l, err)
+	}
+	if _, err := f.t.EditBooking(ctx, f.mo, b.ID, b.Revision, BookingEdit{Notes: ptr("x")}, cid()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a traveler edited a booking they cannot see: %v", err)
+	}
+	// Widening the trip to everyone, then adding a traveler, shows nothing.
+	if _, err := f.t.SetAudience(ctx, f.robin, tr.ID, policy.Audience{Kind: policy.AudienceEveryone}); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.t.Bookings(ctx, f.jules, tr.ID); len(l) != 0 {
+		t.Fatalf("sharing the trip showed a booking: %v", l)
+	}
+	if _, err := f.t.SetAudience(ctx, f.robin, tr.ID, policy.Audience{Kind: policy.AudienceSelected, IDs: []string{f.robinMem, f.moMem, f.julesMem}}); err != nil {
+		t.Fatal(err)
+	}
+	// Only the trip's maker picks readers, and only from the people on the trip.
+	if _, err := f.t.SetBookingReaders(ctx, f.mo, tr.ID, []string{f.moMem}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a traveler picked readers: %v", err)
+	}
+	if _, err := f.t.SetBookingReaders(ctx, f.robin, tr.ID, []string{f.caseyMem}); !errors.Is(err, ErrBad) {
+		t.Fatalf("someone off the trip was made a reader: %v", err)
+	}
+	if _, err := f.t.SetBookingReaders(ctx, f.robin, tr.ID, []string{f.moMem}); err != nil {
+		t.Fatal(err)
+	}
+	if l, err := f.t.Bookings(ctx, f.mo, tr.ID); err != nil || len(l) != 1 || l[0].Reference != "CONF-4471" {
+		t.Fatalf("a picked reader cannot read: %v %v", l, err)
+	}
+	if l, _ := f.t.Bookings(ctx, f.jules, tr.ID); len(l) != 0 {
+		t.Fatalf("an unpicked traveler reads a booking: %v", l)
+	}
+	// The reference never appears in the itinerary or the trip.
+	if l, _ := f.t.Itinerary(ctx, f.jules, tr.ID); len(l) != 1 || l[0].Notes != "" {
+		t.Fatalf("itinerary: %v", l)
+	}
+	// A reader who leaves the trip loses access; a traveler adds a booking only the maker and they see.
+	cur, _ := f.t.Get(ctx, f.robin, tr.ID)
+	if _, err := f.t.Edit(ctx, f.robin, tr.ID, cur.Revision, TripEdit{Travelers: &[]string{f.julesMem}}, cid()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.Bookings(ctx, f.mo, tr.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a removed traveler still reads bookings: %v", err)
+	}
+	nb, err := f.t.AddBooking(ctx, f.jules, tr.ID, BookingInput{Kind: "transport", Title: "Ferry", Reference: "F-9", ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := f.t.Bookings(ctx, f.robin, tr.ID); len(l) != 2 {
+		t.Fatalf("the maker should read both bookings: %v", l)
+	}
+	if l, _ := f.t.Bookings(ctx, f.jules, tr.ID); len(l) != 1 || l[0].ID != nb.ID {
+		t.Fatalf("a booking's maker reads their own only: %v", l)
+	}
+	if _, err := f.t.AddBooking(ctx, f.robin, tr.ID, BookingInput{Kind: "other", Title: "x", Stop: "nope", ChangeID: cid()}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a stop that is not on the trip: %v", err)
+	}
+	if err := f.t.Remove(ctx, f.robin, tr.ID); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type fakeLists struct {
+	made   map[string][]string // id -> assignees
+	titles map[string]string
+	gone   map[string]bool
+}
+
+func (l *fakeLists) Template(_ context.Context, _ Actor, id string) (string, []string, error) {
+	if id != "tpl1" {
+		return "", nil, ErrNotFound
+	}
+	return "Beach weekend", []string{"Sunscreen", "Towels"}, nil
+}
+func (l *fakeLists) Create(_ context.Context, _ Actor, title string, items, assignees []string, _ string) (string, error) {
+	id := fmt.Sprintf("list%d", len(l.made)+1)
+	l.made[id], l.titles[id] = assignees, title
+	return id, nil
+}
+func (l *fakeLists) Title(_ context.Context, _ Actor, id string) (string, bool) {
+	t, ok := l.titles[id]
+	return t, ok && !l.gone[id]
+}
+
+type fakeEvents struct {
+	live  map[string]string // event id -> title|start|end|audience kind
+	count int
+}
+
+func (e *fakeEvents) Make(_ context.Context, _ Actor, cal, title, start, end, zone string, aud policy.Audience, _ string) (string, error) {
+	e.count++
+	id := fmt.Sprintf("ev%d", e.count)
+	e.live[id] = fmt.Sprintf("%s|%s|%s|%s|%s", title, start, end, zone, aud.Kind)
+	return id, nil
+}
+func (e *fakeEvents) Remove(_ context.Context, _ Actor, id string) error {
+	delete(e.live, id)
+	return nil
+}
+
+// A packing list comes from a template for people on the trip; the trip only links it.
+func TestPackingAndCalendar(t *testing.T) {
+	f, ctx := newFx(t)
+	lists := &fakeLists{made: map[string][]string{}, titles: map[string]string{}, gone: map[string]bool{}}
+	evs := &fakeEvents{live: map[string]string{}}
+	f.t.Lists, f.t.Events = lists, evs
+	tr, _ := f.t.Create(ctx, f.robin, TripInput{Name: "Coast", Destination: "Secret Cove", Start: "2027-03-01", End: "2027-03-03", Travelers: []string{f.moMem}, ChangeID: cid()})
+	if _, err := f.t.StartPacking(ctx, f.robin, tr.ID, "nope", nil, cid()); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unknown template: %v", err)
+	}
+	if _, err := f.t.StartPacking(ctx, f.robin, tr.ID, "tpl1", []string{f.caseyMem}, cid()); !errors.Is(err, ErrBad) {
+		t.Fatalf("a list for someone off the trip: %v", err)
+	}
+	p, err := f.t.StartPacking(ctx, f.robin, tr.ID, "tpl1", []string{f.moMem}, cid())
+	if err != nil || p.Title != "Coast: Beach weekend" || len(lists.made[p.ID]) != 1 {
+		t.Fatalf("packing: %+v %v", p, err)
+	}
+	if l, _ := f.t.Packing(ctx, f.robin, tr.ID); len(l) != 1 {
+		t.Fatalf("the trip lists its packing: %v", l)
+	}
+	lists.gone[p.ID] = true
+	if l, _ := f.t.Packing(ctx, f.robin, tr.ID); len(l) != 0 {
+		t.Fatalf("a list the person cannot read is shown: %v", l)
+	}
+	// The calendar entry carries the name and dates only, and follows the trip.
+	link, err := f.t.AddToCalendar(ctx, f.robin, tr.ID, "cal1", "Europe/London")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := evs.live[link.Event]; got != "Coast|2027-03-01|2027-03-03|Europe/London|selected" || strings.Contains(got, "Secret Cove") {
+		t.Fatalf("entry: %q", got)
+	}
+	if _, err := f.t.AddToCalendar(ctx, f.robin, tr.ID, "cal1", "Europe/London"); !errors.Is(err, ErrBad) {
+		t.Fatalf("a second entry: %v", err)
+	}
+	// A stop never touches the calendar.
+	if _, err := f.t.AddStop(ctx, f.robin, tr.ID, StopInput{Day: "2027-03-01", Kind: "lodging", Title: "Cove Inn", Place: "Secret Cove", ChangeID: cid()}); err != nil {
+		t.Fatal(err)
+	}
+	if evs.count != 1 {
+		t.Fatalf("a stop changed the calendar: %d", evs.count)
+	}
+	cur, _ := f.t.Get(ctx, f.robin, tr.ID)
+	if _, err := f.t.Edit(ctx, f.robin, tr.ID, cur.Revision, TripEdit{Name: ptr("Coast trip"), End: ptr("2027-03-04")}, cid()); err != nil {
+		t.Fatal(err)
+	}
+	if len(evs.live) != 1 {
+		t.Fatalf("the entry was not replaced: %v", evs.live)
+	}
+	for _, v := range evs.live {
+		if v != "Coast trip|2027-03-01|2027-03-04|Europe/London|selected" {
+			t.Fatalf("entry after the edit: %q", v)
+		}
+	}
+	if _, err := f.t.SetAudience(ctx, f.robin, tr.ID, policy.Audience{Kind: policy.AudienceEveryone}); err != nil {
+		t.Fatal(err)
+	}
+	for _, v := range evs.live {
+		if !strings.HasSuffix(v, "|everyone") {
+			t.Fatalf("the entry did not follow the audience: %q", v)
+		}
+	}
+	if err := f.t.RemoveFromCalendar(ctx, f.robin, tr.ID); err != nil || len(evs.live) != 0 {
+		t.Fatalf("remove from calendar: %v %v", err, evs.live)
+	}
+	if _, ok, _ := f.t.Calendar(ctx, f.robin, tr.ID); ok {
+		t.Fatal("the link stayed")
 	}
 }
