@@ -3201,8 +3201,9 @@ func (e SafetyRecipientState) Valid() bool {
 
 // Defines values for SendPollRequestDestination.
 const (
-	SendPollRequestDestinationCalendar SendPollRequestDestination = "calendar"
-	SendPollRequestDestinationMeal     SendPollRequestDestination = "meal"
+	SendPollRequestDestinationCalendar     SendPollRequestDestination = "calendar"
+	SendPollRequestDestinationMeal         SendPollRequestDestination = "meal"
+	SendPollRequestDestinationMealServings SendPollRequestDestination = "meal_servings"
 )
 
 // Valid indicates whether the value is a known member of the SendPollRequestDestination enum.
@@ -3211,6 +3212,8 @@ func (e SendPollRequestDestination) Valid() bool {
 	case SendPollRequestDestinationCalendar:
 		return true
 	case SendPollRequestDestinationMeal:
+		return true
+	case SendPollRequestDestinationMealServings:
 		return true
 	default:
 		return false
@@ -9087,7 +9090,9 @@ type SendPollRequest struct {
 	CalendarId *string `json:"calendarId,omitempty"`
 
 	// Day For a meal: the day, 2026-12-25.
-	Day         *string                    `json:"day,omitempty"`
+	Day *string `json:"day,omitempty"`
+
+	// Destination meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal.
 	Destination SendPollRequestDestination `json:"destination"`
 
 	// End For a calendar: local end.
@@ -9106,7 +9111,7 @@ type SendPollRequest struct {
 	Zone *string `json:"zone,omitempty"`
 }
 
-// SendPollRequestDestination defines model for SendPollRequest.Destination.
+// SendPollRequestDestination meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal.
 type SendPollRequestDestination string
 
 // SendToChecklistRequest defines model for SendToChecklistRequest.

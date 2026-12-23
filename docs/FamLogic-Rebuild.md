@@ -3252,6 +3252,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 - [ ] Plan a shared dinner. No individual health entry appears without an authorized logging action.
 - [ ] An authorized planner sees a required peanut exclusion and a potential recipe conflict without seeing the underlying diagnosis. An unknown sauce remains unverified. Without Steward the planner can still check meals and filter recipes. An unapproved display reveals no private restriction. (IDEA-125)
 
+**Dinner poll sets servings (S22 task 12, Proposed engineering choices; IDEA-128).** When a "Who's home for dinner?" poll on a planned meal has closed, the person who may edit the meal plan can send the result to "This meal's servings": the number of people who chose the option they pick becomes the meal's servings (at least one), and nothing else about the meal changes. It is a deliberate step, once per poll, and is refused when the answers are hidden. It is not automatic, because it changes planned data. Not built: an automatic daily poll.
+
 <a id="area-recipes"></a>
 #### Recipes
 

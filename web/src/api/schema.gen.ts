@@ -11151,8 +11151,11 @@ export interface components {
             sentTo: string[];
         };
         SendPollRequest: {
-            /** @enum {string} */
-            destination: "meal" | "calendar";
+            /**
+             * @description meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal.
+             * @enum {string}
+             */
+            destination: "meal" | "meal_servings" | "calendar";
             /** @description Leave out to send the winner. */
             optionId?: string;
             /** @description For a meal: the day, 2026-12-25. */

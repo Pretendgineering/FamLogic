@@ -27126,7 +27126,7 @@ components:
       type: object
       required: [destination]
       properties:
-        destination: {type: string, enum: [meal, calendar]}
+        destination: {type: string, enum: [meal, meal_servings, calendar], description: "meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal."}
         optionId: {type: string, description: "Leave out to send the winner."}
         day: {type: string, description: "For a meal: the day, 2026-12-25."}
         slot: {type: string, description: "For a meal: the slot, such as dinner."}
