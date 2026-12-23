@@ -1213,6 +1213,27 @@ func (e EditTaskRequestPriority) Valid() bool {
 	}
 }
 
+// Defines values for ExportRequestModules.
+const (
+	ExportRequestModulesCalendars ExportRequestModules = "calendars"
+	ExportRequestModulesContacts  ExportRequestModules = "contacts"
+	ExportRequestModulesTasks     ExportRequestModules = "tasks"
+)
+
+// Valid indicates whether the value is a known member of the ExportRequestModules enum.
+func (e ExportRequestModules) Valid() bool {
+	switch e {
+	case ExportRequestModulesCalendars:
+		return true
+	case ExportRequestModulesContacts:
+		return true
+	case ExportRequestModulesTasks:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FairnessMeasureMeasure.
 const (
 	FairnessMeasureMeasureCount   FairnessMeasureMeasure = "count"
@@ -5019,11 +5040,38 @@ type Error struct {
 	Error string `json:"error"`
 }
 
+// ExportPreview defines model for ExportPreview.
+type ExportPreview struct {
+	Excluded []string `json:"excluded"`
+	Included []struct {
+		Count   int     `json:"count"`
+		Formats string  `json:"formats"`
+		Id      string  `json:"id"`
+		Label   string  `json:"label"`
+		Note    *string `json:"note,omitempty"`
+	} `json:"included"`
+}
+
 // ExportRecoveryKitRequest defines model for ExportRecoveryKitRequest.
 type ExportRecoveryKitRequest struct {
 	// Passphrase At least 12 characters. Nobody can recover it for you.
 	Passphrase string `json:"passphrase"`
 }
+
+// ExportRequest defines model for ExportRequest.
+type ExportRequest struct {
+	// From A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole.
+	From *string `json:"from,omitempty"`
+
+	// Modules What to export. Tasks include checklists, chores and routines.
+	Modules []ExportRequestModules `json:"modules"`
+
+	// To A day such as 2026-12-31. Limits tasks to those made on or before it.
+	To *string `json:"to,omitempty"`
+}
+
+// ExportRequestModules defines model for ExportRequest.Modules.
+type ExportRequestModules string
 
 // FairnessMeasure defines model for FairnessMeasure.
 type FairnessMeasure struct {
@@ -8447,6 +8495,12 @@ type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
 
 // AnswerCalendarEventInviteJSONRequestBody defines body for AnswerCalendarEventInvite for application/json ContentType.
 type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
+
+// MakeExportJSONRequestBody defines body for MakeExport for application/json ContentType.
+type MakeExportJSONRequestBody = ExportRequest
+
+// PreviewExportJSONRequestBody defines body for PreviewExport for application/json ContentType.
+type PreviewExportJSONRequestBody = ExportRequest
 
 // CreateFeedPostJSONRequestBody defines body for CreateFeedPost for application/json ContentType.
 type CreateFeedPostJSONRequestBody = CreateFeedPostRequest

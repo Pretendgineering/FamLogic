@@ -32,6 +32,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
 	"github.com/pretendgineering/famlogic/server/internal/dietary"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
+	"github.com/pretendgineering/famlogic/server/internal/export"
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/fences"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
@@ -221,6 +222,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	calendarSvc.Polls = pollSvc
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	maintSvc.Events = binEvents{calendarSvc}
+	exportSvc := &export.Service{Tasks: taskSvc, Calendars: calendarSvc, Contacts: profileSvc, Member: recordsSvc.MembershipOf}
 	profileSvc.Events = binEvents{calendarSvc} // a vet visit's next appointment
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
@@ -346,6 +348,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Recipes:            recipeSvc,
 			Meals:              mealSvc,
 			Progress:           progressSvc,
+			Export:             exportSvc,
 			Places:             placeSvc,
 			Location:           locationSvc,
 			PlaceReminders:     fenceSvc,
