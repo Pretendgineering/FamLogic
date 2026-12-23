@@ -4195,6 +4195,21 @@ func (e ListTasksParamsTab) Valid() bool {
 	}
 }
 
+// Defines values for McpCallJSONBodyJsonrpc.
+const (
+	N20 McpCallJSONBodyJsonrpc = "2.0"
+)
+
+// Valid indicates whether the value is a known member of the McpCallJSONBodyJsonrpc enum.
+func (e McpCallJSONBodyJsonrpc) Valid() bool {
+	switch e {
+	case N20:
+		return true
+	default:
+		return false
+	}
+}
+
 // AcceptChecklistTemplateRequest defines model for AcceptChecklistTemplateRequest.
 type AcceptChecklistTemplateRequest struct {
 	ChangeId string  `json:"changeId"`
@@ -11584,6 +11599,17 @@ type TimelineNowParams struct {
 	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
 }
 
+// McpCallJSONBody defines body for McpCall for application/json ContentType.
+type McpCallJSONBody struct {
+	Id      any                    `json:"id,omitempty"`
+	Jsonrpc McpCallJSONBodyJsonrpc `json:"jsonrpc"`
+	Method  string                 `json:"method"`
+	Params  *map[string]any        `json:"params,omitempty"`
+}
+
+// McpCallJSONBodyJsonrpc defines model for McpCallJSONBody.Jsonrpc.
+type McpCallJSONBodyJsonrpc string
+
 // SearchParams defines parameters for Search.
 type SearchParams struct {
 	Q string `form:"q" json:"q"`
@@ -12307,6 +12333,9 @@ type JoinWithInvitationJSONRequestBody = JoinWithInvitationRequest
 
 // PreviewInvitationJSONRequestBody defines body for PreviewInvitation for application/json ContentType.
 type PreviewInvitationJSONRequestBody = InvitationToken
+
+// McpCallJSONRequestBody defines body for McpCall for application/json ContentType.
+type McpCallJSONRequestBody McpCallJSONBody
 
 // TotpBeginJSONRequestBody defines body for TotpBegin for application/json ContentType.
 type TotpBeginJSONRequestBody = PasswordRequest

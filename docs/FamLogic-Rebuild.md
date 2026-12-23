@@ -5714,6 +5714,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S30 task 4 (23 December 2026).** A credential with the Tick off grant (the tasks area's own `complete` action) may tick a checklist item or complete a task; nothing else. The record says what it did ("through AI and API access: <name>" on a task's history line or checklist item; a person's own ticks stay unmarked). Completing over unmet prerequisites is a person's decision and is refused for a credential. Creating, editing, assigning, deleting and all other routes still refuse credentials until each is opted in.
 
+**Built in S30 task 5 (23 December 2026).** The MCP door, `POST /v1/mcp`, accepts only an agent credential and offers the same operations as the opted-in HTTP routes as tools: list_tasks and get_task (Read), tick_item and complete_task (Tick off). A tool is listed and callable only while the credential holds its grant and its maker still holds the right, and a call runs the same checks and service as the maker and is marked as made through the credential. Event subscriptions and webhooks are not built.
+
 #### Acceptance · `QA-API` · not run
 
 - [ ] Keep Steward off and permit one read-only integration. Reading an eligible list works, editing fails, a disallowed group is invisible and revocation blocks the next read.

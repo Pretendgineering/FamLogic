@@ -460,6 +460,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			},
 			Agents:             agentSvc,
 			AgentAuth:          agentSvc,
+			MCP:                agentSvc,
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
 			Safety:             safetySvc,

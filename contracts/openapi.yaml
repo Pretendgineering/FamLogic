@@ -13817,6 +13817,47 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/mcp:
+    post:
+      operationId: mcpCall
+      summary: Model Context Protocol door for agent credentials
+      description: One JSON-RPC 2.0 message per request (initialize, ping, tools/list, tools/call). Only an agent credential works here, never a person's sign-in, and the group is the credential's own. A tool is listed and callable only while the credential holds its grant and its maker still holds the right; each call runs the same checks and the same service as the matching HTTP route, as the maker, and what it writes is marked as made through the credential.
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc:
+                  type: string
+                  enum: ['2.0']
+                id: {}
+                method:
+                  type: string
+                params:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: A JSON-RPC result or error.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '202':
+          description: A notification, accepted.
+        '401':
+          description: Not signed in with an active agent credential.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/rewards/adjust:
     parameters:
       - name: groupId
