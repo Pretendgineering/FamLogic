@@ -107,6 +107,62 @@
       ]
     },
     {
+      "id": "countdown",
+      "label": "Countdown",
+      "module": "calendar",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "Days until the next event",
+        "2x2": "Days until each of the next three events",
+        "4x2": "Days until each of the next five events"
+      },
+      "empty": "No events to count down to",
+      "denied": "You cannot see the calendar in this group",
+      "easy": true,
+      "source": true,
+      "settings": [
+        {
+          "key": "unit",
+          "label": "Count in",
+          "type": "choice",
+          "default": "days",
+          "options": [
+            {
+              "value": "days",
+              "label": "Days"
+            },
+            {
+              "value": "sleeps",
+              "label": "Sleeps"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "next_meeting",
+      "label": "Next family meeting",
+      "module": "meetings",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "When the next family meeting is",
+        "2x2": "When the next family meeting is, who chairs it and its agenda items"
+      },
+      "empty": "No family meeting planned",
+      "denied": "You cannot see family meetings in this group",
+      "easy": true,
+      "source": true
+    },
+    {
       "id": "chores",
       "label": "My chores",
       "module": "chores",
