@@ -11,6 +11,8 @@ export interface Feature {
   /** The permission area whose view action decides; none means everyone in the group. */
   area?: string;
   admin?: 'group' | 'server';
+  /** Viewing is decided one camera at a time, so it is listed for a Group Admin (who sets cameras up) or someone who may see at least one. */
+  needsCamera?: boolean;
   /** The heading it is listed under (Proposed: the flat list had grown past twenty). */
   section: Section;
 }
@@ -40,7 +42,7 @@ export const features: Feature[] = [
   { id: 'maintenance', label: 'Maintenance', hint: 'Home, vehicles and renewals', area: 'maintenance', section: 'household' },
   { id: 'trips', label: 'Trips', hint: 'Plan a trip and its itinerary', area: 'trips', section: 'household' },
   { id: 'displays', label: 'Family Display', hint: 'Shared screens, pages and what they show', area: 'display', section: 'safety' },
-  { id: 'cameras', label: 'Cameras', hint: 'Pictures from home cameras, when you are allowed to see them', section: 'safety' },
+  { id: 'cameras', label: 'Cameras', hint: 'Pictures from home cameras, when you are allowed to see them', needsCamera: true, section: 'safety' },
   { id: 'screentime', label: 'Screen time', hint: 'Devices, app rules and requests for a child\'s phone', area: 'launcher', section: 'safety' },
   { id: 'vault', label: 'Vault', hint: 'Sealed family documents', admin: 'group', section: 'account' },
   { id: 'server', label: 'This server', hint: 'Backups and health', admin: 'server', section: 'account' },
@@ -55,12 +57,15 @@ export interface Viewer {
   serverAdmin: boolean;
   /** `area` names the person may view, from their effective permissions. */
   viewable: Set<string>;
+  /** Whether the server lists at least one camera this person may see. */
+  hasCameras?: boolean;
 }
 
 export function visibleFeatures(v: Viewer): Feature[] {
   return features.filter((f) => {
     if (f.admin === 'group') return v.isGroupAdmin;
     if (f.admin === 'server') return v.serverAdmin;
+    if (f.needsCamera) return v.isGroupAdmin || v.hasCameras === true;
     if (f.area) return v.isGroupAdmin || v.viewable.has(f.area);
     return true;
   });

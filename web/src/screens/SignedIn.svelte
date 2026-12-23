@@ -81,6 +81,7 @@
   let hashNow = $state(location.hash);
   let feature = $state<FeatureId | null>(featureFromHash(location.hash));
   let viewable = $state<Set<string>>(new Set());
+  let hasCameras = $state(false);
   const onHash = () => {
     section = fromHash(location.hash);
     feature = featureFromHash(location.hash);
@@ -117,7 +118,17 @@
       .then((r) => (viewable = new Set(r.entries.filter((e) => e.action === 'view' && e.allowed).map((e) => e.area))))
       .catch(() => (viewable = new Set()));
   });
-  const listed = $derived(active ? visibleFeatures({ isGroupAdmin: active.isGroupAdmin, serverAdmin: me.serverAdmin === true, viewable }) : []);
+  // Cameras are granted one at a time, so the list asks the server whether this person may see any.
+  $effect(() => {
+    const g = active;
+    void changesSeen;
+    if (!g) return;
+    api
+      .cameras(g.groupId)
+      .then((r) => (hasCameras = r.cameras.length > 0))
+      .catch(() => (hasCameras = false));
+  });
+  const listed = $derived(active ? visibleFeatures({ isGroupAdmin: active.isGroupAdmin, serverAdmin: me.serverAdmin === true, viewable, hasCameras }) : []);
   const openFeature = $derived(feature && listed.some((f) => f.id === feature) ? feature : null);
   const featureLabel = $derived(features.find((f) => f.id === openFeature)?.label ?? '');
 

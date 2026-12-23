@@ -20,6 +20,12 @@ describe('Groups features', () => {
     expect(got).not.toContain('pantry');
     expect(got).not.toContain('vault');
   });
+  it('lists Cameras only for a Group Admin or someone who may see a camera', () => {
+    expect(ids({ isGroupAdmin: false, serverAdmin: false, viewable: new Set() })).not.toContain('cameras');
+    expect(ids({ isGroupAdmin: false, serverAdmin: false, viewable: new Set(), hasCameras: false })).not.toContain('cameras');
+    expect(ids({ isGroupAdmin: false, serverAdmin: false, viewable: new Set(), hasCameras: true })).toContain('cameras');
+    expect(ids({ isGroupAdmin: true, serverAdmin: false, viewable: new Set() })).toContain('cameras');
+  });
   it('round trips a hash and ignores unknown names', () => {
     for (const f of features) expect(featureFromHash(featureHash(f.id))).toBe(f.id);
     expect(featureFromHash('#/groups')).toBeNull();
