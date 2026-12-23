@@ -14,6 +14,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import org.famlogic.core.api.models.LauncherDevice
 import org.famlogic.core.screentime.AppDraft
 import org.famlogic.core.screentime.ScreenTimeModel
+import org.famlogic.core.api.models.LauncherCondition
 import org.famlogic.core.screentime.ScreenTimeWords
 import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.ButtonKind
@@ -158,6 +159,25 @@ private fun RulesForm(model: ScreenTimeModel, r: org.famlogic.core.screentime.Ru
             for ((aid, word) in ScreenTimeWords.access) FamChoice("$word: $name", a.access == aid, { model.editRules(r.copy(apps = r.apps.set(i, a.copy(access = aid)))) })
             FamField("Most minutes a day for $name (0 for no limit)", a.dailyMinutes, { v -> model.editRules(r.copy(apps = r.apps.set(i, a.copy(dailyMinutes = v.filter(Char::isDigit).take(4))))) }, keyboardType = KeyboardType.Number)
             a.original?.let { FamText(ScreenTimeWords.ruleWords(it), style = FamTextStyle.Hint, color = c.muted) }
+            fun change(next: AppDraft) = model.editRules(r.copy(apps = r.apps.set(i, next)))
+            if (a.conditions.isNotEmpty()) {
+                FamText("Opens when", style = FamTextStyle.Hint, color = c.muted)
+                FamChoice("All of these are true for $name", a.mode == "all", { change(a.copy(mode = "all")) })
+                FamChoice("Any of these is true for $name", a.mode == "any", { change(a.copy(mode = "any")) })
+                a.conditions.forEachIndexed { j, cond ->
+                    fun swap(next: LauncherCondition) = change(a.copy(conditions = a.conditions.set(j, next)))
+                    for ((kind, word) in ScreenTimeWords.conditionKinds) {
+                        FamChoice("$word, condition ${j + 1} for $name", cond.kind == kind, { if (cond.kind != kind) swap(ScreenTimeWords.conditionOf(kind)) })
+                    }
+                    when (cond.kind) {
+                        "responsibility" -> for ((k, word) in ScreenTimeWords.jobKinds) FamChoice("$word, condition ${j + 1} for $name", cond.respKind == k, { swap(cond.copy(respKind = k)) })
+                        "timeline_block" -> FamField("Part of the day for condition ${j + 1} of $name (blank for any)", cond.label.orEmpty(), { v -> swap(cond.copy(label = v.take(60))) })
+                        else -> for ((k, word) in ScreenTimeWords.wakeStates) FamChoice("$word, condition ${j + 1} for $name", cond.state == k, { swap(cond.copy(state = k)) })
+                    }
+                    FamButton("Remove condition ${j + 1} from $name", { change(a.copy(conditions = a.conditions.filterIndexed { x, _ -> x != j })) }, kind = ButtonKind.Secondary)
+                }
+            }
+            FamButton("Add a condition to $name", { change(a.copy(conditions = a.conditions + ScreenTimeWords.conditionOf("responsibility"))) }, kind = ButtonKind.Secondary)
             FamButton("Remove $name", { model.editRules(r.copy(apps = r.apps.filterIndexed { j, _ -> j != i })) }, kind = ButtonKind.Secondary)
         }
         FamButton("Add an app", { model.editRules(r.copy(apps = r.apps + AppDraft())) }, kind = ButtonKind.Secondary)

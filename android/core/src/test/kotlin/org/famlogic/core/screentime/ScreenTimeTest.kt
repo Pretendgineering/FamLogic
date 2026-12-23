@@ -60,6 +60,29 @@ class ScreenTimeTest {
         assertEquals("Needs a guardian to approve, 30 minutes a day", ScreenTimeWords.ruleWords(policy.apps[0]))
     }
 
+    @Test fun `conditions are added, changed by kind, switched to any, and removed`() {
+        var draft = ScreenTimeWords.draftOf("Mia's phone", LauncherPolicyView("d1", 7, policy))
+        val games = draft.apps.indexOfFirst { it.app == "games" }
+        val video = draft.apps.indexOfFirst { it.app == "video" }
+        // A new condition starts as "jobs are done" for routines; changing its kind keeps only what that kind uses.
+        draft = draft.copy(apps = draft.apps.toMutableList().also { it[video] = it[video].copy(conditions = listOf(ScreenTimeWords.conditionOf("responsibility"))) })
+        draft = draft.copy(apps = draft.apps.toMutableList().also { it[games] = it[games].copy(mode = "any", conditions = it[games].conditions + ScreenTimeWords.conditionOf("wake")) })
+        val (saved, err) = ScreenTimeWords.policyOf(draft)
+        assertEquals("", err)
+        val v = saved!!.apps.single { it.app == "video" }
+        assertEquals("all", v.conditions!!.mode)
+        assertEquals(LauncherCondition("responsibility", respKind = "routine"), v.conditions!!.items.single())
+        val g = saved.apps.single { it.app == "games" }
+        assertEquals("any", g.conditions!!.mode)
+        assertEquals(listOf("responsibility", "wake"), g.conditions!!.items.map { it.kind })
+        assertEquals("up", g.conditions!!.items[1].state)
+        assertEquals("Opens when every routine due today is done, or when the Wake Up Clock says time to get up", ScreenTimeWords.conditionWords(g))
+        // Removing the last condition leaves a rule with none at all.
+        val none = ScreenTimeWords.policyOf(draft.copy(apps = draft.apps.toMutableList().also { it[games] = it[games].copy(conditions = emptyList()) })).first!!
+        assertNull(none.apps.single { it.app == "games" }.conditions)
+        assertEquals(ScreenTimeWords.conditionOf("timeline_block"), LauncherCondition("timeline_block", label = ""))
+    }
+
     @Test fun `blank apps and zero limits are dropped and a bad time is refused`() {
         val draft = ScreenTimeWords.draftOf("Mia's phone", LauncherPolicyView("d1", 7, policy))
         val edited = draft.copy(apps = draft.apps + AppDraft(), dailyMinutes = "0", bedStart = "9pm")
