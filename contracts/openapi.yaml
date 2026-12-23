@@ -19529,6 +19529,313 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/cameras:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCameras
+      summary: Cameras the person may see
+      description: >-
+        An admin sees every camera in the group; anyone else sees only cameras they hold a viewing grant for. The camera address and login are never returned, and the host name only to an admin.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addCamera
+      summary: Add a camera
+      description: >-
+        Only a group admin. The server reads one picture from the snapshot address to check it works. The address must be on the server admin's allow-list, or the answer is 409, and it can never be the server itself. The login is kept sealed and never returned.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddCameraRequest'
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Camera'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The server admin has not allowed this address yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: The camera could not be reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/cameras/{cameraId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cameraId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteCamera
+      summary: Remove a camera
+      description: >-
+        Only a group admin. Every viewing grant on it goes with it.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/cameras/{cameraId}/viewers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cameraId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCameraViewers
+      summary: Who may view a camera
+      description: >-
+        Only a group admin.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraViewerList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/cameras/{cameraId}/viewers/{membershipId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cameraId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: grantCameraView
+      summary: Let a member view a camera
+      description: >-
+        Only a group admin. Being in the group, or an admin, grants nothing without this.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Granted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: revokeCameraView
+      summary: Take back a viewing grant
+      description: >-
+        Only a group admin. The person's next picture is refused.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Taken back.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/cameras/{cameraId}/snapshot:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cameraId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCameraSnapshot
+      summary: Read one picture from a camera now
+      description: >-
+        Only a member holding a viewing grant for this camera; everyone else, an admin included, is told it is not found. The server fetches the picture when asked and keeps no copy. At most one read a second per camera (429 otherwise); a camera that cannot be read answers 502 with no detail.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: One picture, read from the camera just now. Never cached.
+          headers:
+            Cache-Control:
+              schema: {type: string}
+          content:
+            image/jpeg:
+              schema: {type: string, format: binary}
+            image/png:
+              schema: {type: string, format: binary}
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Wait a moment before asking this camera again.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: The camera could not be reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/immich-sources:
     parameters:
       - name: groupId
@@ -28206,6 +28513,44 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Board'
+    Camera:
+      type: object
+      required: [id, name, created, canView, status]
+      properties:
+        id: {type: string, description: Starts with cam_.}
+        name: {type: string}
+        host: {type: string, description: "The host name the camera is on. Only an admin is given it; the full address and the login are never returned."}
+        created: {type: string, format: date-time}
+        canView: {type: boolean, description: "The person asking holds a viewing grant for this camera."}
+        status:
+          type: string
+          enum: ['unknown', 'ok', 'offline']
+          description: "How the last read went: unknown before any read, ok, or offline after a failed read."
+        checkedAt: {type: string, format: date-time, description: When the camera was last read.}
+    CameraList:
+      type: object
+      required: [cameras]
+      properties:
+        cameras: {type: array, items: {$ref: '#/components/schemas/Camera'}}
+    AddCameraRequest:
+      type: object
+      required: [name, snapshotUrl]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 60}
+        snapshotUrl: {type: string, description: "An http or https address that answers with one JPEG or PNG picture, with no login in it."}
+        username: {type: string, description: "With the password, sent to the camera as Basic authentication."}
+        password: {type: string, writeOnly: true}
+    CameraViewer:
+      type: object
+      required: [membershipId, grantedAt]
+      properties:
+        membershipId: {type: string}
+        grantedAt: {type: string, format: date-time}
+    CameraViewerList:
+      type: object
+      required: [viewers]
+      properties:
+        viewers: {type: array, items: {$ref: '#/components/schemas/CameraViewer'}}
     ImmichSource:
       type: object
       required: [id, name, host, created]

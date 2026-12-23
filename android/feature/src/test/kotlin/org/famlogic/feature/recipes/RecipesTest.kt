@@ -86,6 +86,16 @@ class RecipesTest {
         assertFalse(RecipeDraft(title = "Toast", rows = listOf(IngredientRow(name = ""))).valid)
     }
 
+    @Test fun aRecipeAskedForByIdOpensAndAMissingOneDoesNothing() {
+        val m = RecipesModel({ FakeRecipes() }, CoroutineScope(Dispatchers.Unconfined))
+        m.reveal(pasta.id)
+        m.open("g1")
+        assertEquals(pasta.id, m.state.value.openId)
+        val other = model(FakeRecipes())
+        other.reveal("missing")
+        assertEquals("", other.state.value.openId)
+    }
+
     @Test fun openingARecipeShowsItsIngredientsAndSteps() {
         val m = model(FakeRecipes())
         rule.setContent { FamTheme(UiPrefs()) { Column { RecipesCard(m) } } }

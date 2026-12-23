@@ -721,6 +721,27 @@ func (e CalendarShareRuleLevel) Valid() bool {
 	}
 }
 
+// Defines values for CameraStatus.
+const (
+	CameraStatusOffline CameraStatus = "offline"
+	CameraStatusOk      CameraStatus = "ok"
+	CameraStatusUnknown CameraStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the CameraStatus enum.
+func (e CameraStatus) Valid() bool {
+	switch e {
+	case CameraStatusOffline:
+		return true
+	case CameraStatusOk:
+		return true
+	case CameraStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChecklistTemplateLinkKind.
 const (
 	EventCalendar ChecklistTemplateLinkKind = "event_calendar"
@@ -4041,6 +4062,18 @@ type AddBinDayRequest struct {
 	Zone string `json:"zone"`
 }
 
+// AddCameraRequest defines model for AddCameraRequest.
+type AddCameraRequest struct {
+	Name     string  `json:"name"`
+	Password *string `json:"password,omitempty"`
+
+	// SnapshotUrl An http or https address that answers with one JPEG or PNG picture, with no login in it.
+	SnapshotUrl string `json:"snapshotUrl"`
+
+	// Username With the password, sent to the camera as Basic authentication.
+	Username *string `json:"username,omitempty"`
+}
+
 // AddChoreAbsenceRequest defines model for AddChoreAbsenceRequest.
 type AddChoreAbsenceRequest struct {
 	From     string  `json:"from"`
@@ -4975,6 +5008,45 @@ type CalendarSource struct {
 
 	// Url The full address, only for people who manage the calendar.
 	Url *string `json:"url,omitempty"`
+}
+
+// Camera defines model for Camera.
+type Camera struct {
+	// CanView The person asking holds a viewing grant for this camera.
+	CanView bool `json:"canView"`
+
+	// CheckedAt When the camera was last read.
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+	Created   time.Time  `json:"created"`
+
+	// Host The host name the camera is on. Only an admin is given it; the full address and the login are never returned.
+	Host *string `json:"host,omitempty"`
+
+	// Id Starts with cam_.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+
+	// Status How the last read went: unknown before any read, ok, or offline after a failed read.
+	Status CameraStatus `json:"status"`
+}
+
+// CameraStatus How the last read went: unknown before any read, ok, or offline after a failed read.
+type CameraStatus string
+
+// CameraList defines model for CameraList.
+type CameraList struct {
+	Cameras []Camera `json:"cameras"`
+}
+
+// CameraViewer defines model for CameraViewer.
+type CameraViewer struct {
+	GrantedAt    time.Time `json:"grantedAt"`
+	MembershipId string    `json:"membershipId"`
+}
+
+// CameraViewerList defines model for CameraViewerList.
+type CameraViewerList struct {
+	Viewers []CameraViewer `json:"viewers"`
 }
 
 // CareCard defines model for CareCard.
@@ -10847,6 +10919,9 @@ type EditCalendarJSONRequestBody = EditCalendarRequest
 
 // SetCalendarSharingJSONRequestBody defines body for SetCalendarSharing for application/json ContentType.
 type SetCalendarSharingJSONRequestBody = CalendarSharing
+
+// AddCameraJSONRequestBody defines body for AddCamera for application/json ContentType.
+type AddCameraJSONRequestBody = AddCameraRequest
 
 // OfferChecklistTemplatesJSONRequestBody defines body for OfferChecklistTemplates for application/json ContentType.
 type OfferChecklistTemplatesJSONRequestBody = ChecklistTemplateOffersRequest
