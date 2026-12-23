@@ -35,10 +35,10 @@ import org.robolectric.annotation.GraphicsMode
 /** A 1x1 PNG, so a picture decodes. */
 private val PNG = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==")
 
-private fun cam(id: String, name: String, canView: Boolean, status: Camera.Status = Camera.Status.unknown, host: String? = null) =
+internal fun cam(id: String, name: String, canView: Boolean, status: Camera.Status = Camera.Status.unknown, host: String? = null) =
     Camera(id = id, name = name, created = OffsetDateTime.parse("2026-12-20T00:00:00Z"), canView = canView, status = status, host = host)
 
-private class FakeCameras(var all: List<Camera>) : CamerasBackend {
+internal class FakeCameras(var all: List<Camera>) : CamerasBackend {
     val log = mutableListOf<String>()
     var refuse: SnapshotRefusal? = null
     var granted = setOf("m2")

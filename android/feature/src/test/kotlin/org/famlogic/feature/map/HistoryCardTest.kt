@@ -28,11 +28,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-private const val LAT = 51.0 + 0.123456
-private const val LNG = 0.0 - 0.654321
+internal const val LAT = 51.0 + 0.123456
+internal const val LNG = 0.0 - 0.654321
 private fun f(v: Double, places: Int) = "%.${places}f".format(java.util.Locale.ROOT, v)
 
-private class FakeHistory : MapBackend by NoMapBackend {
+internal class FakeHistory : MapBackend by NoMapBackend {
     val log = mutableListOf<String>()
     var set = LocationSettings(true, LocationSettings.Audience.selected, emptyList(), LocationSettings.Precision.approximate, LocationSettings.Mode.indefinite, "", true, "", true, historyDays = 30)
     var shared = true

@@ -31,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 private fun kudos(id: String, from: String, to: String, note: String, stars: Int, status: Kudos.Status, private: Boolean = false, canDecide: Boolean = false) =
     Kudos(id, from, to, note, private, stars, status, OffsetDateTime.parse("2026-12-23T10:00:00Z"), canDecide)
 
-private class FakeKudos : KudosBackend {
+internal class FakeKudos : KudosBackend {
     val log = mutableListOf<String>()
     var mine = listOf(kudos("k1", "m-1", "m-2", "Helped with the bins", 2, Kudos.Status.credited, canDecide = true))
     var waiting = listOf(kudos("k2", "m-3", "m-2", "Tidy room", 3, Kudos.Status.proposed))

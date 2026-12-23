@@ -80,7 +80,7 @@ private fun MakePoll(f: PollForm, busy: Boolean, model: PollsModel) {
         FamChoice("Votes are anonymous", f.anonymous, { model.edit(f.copy(anonymous = !f.anonymous)) })
         FamChoice("People can add options", f.allowAdd, { model.edit(f.copy(allowAdd = !f.allowAdd)) })
         FamText("Show results", weight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (r in ShowResults.entries) FamChoice(r.label, f.results == r, { model.edit(f.copy(results = r)) })
         }
         FamDateTimeField("Closes (optional)", f.closes, { model.edit(f.copy(closes = it)) })
@@ -98,7 +98,7 @@ private fun SendResult(p: Poll, f: org.famlogic.core.polls.PollSend, busy: Boole
         FamText("Option to send", weight = FontWeight.SemiBold)
         for (o in p.options) FamChoice(o.text, f.optionId == o.id, { model.editSend { it.copy(optionId = o.id) } })
         FamText("Send it to", weight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             if (model.onMeal) FamChoice("This meal's servings", f.to == "meal_servings", { model.editSend { it.copy(to = "meal_servings") } })
             FamChoice("The meal plan", f.to == "meal", { model.editSend { it.copy(to = "meal") } })
             FamChoice("A calendar", f.to == "calendar", { model.editSend { it.copy(to = "calendar") } })
@@ -108,7 +108,7 @@ private fun SendResult(p: Poll, f: org.famlogic.core.polls.PollSend, busy: Boole
             "meal" -> {
                 FamDateTimeField("Day", f.day, { v -> model.editSend { it.copy(day = v) } }, dateOnly = true)
                 FamText("Meal", weight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     for (slot in listOf("Breakfast", "Lunch", "Dinner")) FamChoice(slot, f.slot == slot, { model.editSend { it.copy(slot = slot) } })
                 }
             }

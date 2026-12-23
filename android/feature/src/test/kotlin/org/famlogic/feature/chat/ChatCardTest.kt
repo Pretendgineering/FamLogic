@@ -45,7 +45,7 @@ private fun conv(id: String, kind: String = "direct", title: String = "", superv
 private fun msg(id: String, text: String, mine: Boolean, at: String = "2026-12-23T10:00:00Z", edited: Boolean? = null, reactions: List<ChatReaction>? = null) =
     ChatMessage(id, if (mine) "m1" else "m2", if (mine) "Ash Cedar" else "Birch Cedar", "message", text, at, mine, edited = edited, reactions = reactions)
 
-private class FakeChat : ChatBackend {
+internal class FakeChat : ChatBackend {
     val log = mutableListOf<String>()
     var conversations = listOf(conv("c1", "channel", "Cedar family", unread = 2), conv("c2"))
     var messages = listOf(msg("a", "Dinner at six", false, "2026-12-23T09:00:00Z"), msg("b", "On my way", true, "2026-12-23T10:00:00Z", reactions = listOf(ChatReaction("\uD83D\uDC4D", 1, false))))

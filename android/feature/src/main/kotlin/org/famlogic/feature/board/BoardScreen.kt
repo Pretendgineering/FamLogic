@@ -49,7 +49,7 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit, polls: org.famlogic.core.
             FamField("Title (optional)", s.title, { v -> model.edit { it.copy(title = v.take(120)) } })
             FamField("Notice", s.text, { v -> model.edit { it.copy(text = v.take(4000)) } }, singleLine = false)
             FamText("Priority", weight = FontWeight.SemiBold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 for (p in BoardNotice.Priority.values()) FamButton(BoardWords.priority(p), { model.edit { it.copy(priority = p) } }, kind = if (s.priority == p) ButtonKind.Primary else ButtonKind.Secondary)
             }
             FamChoice("Pin to the top", s.pinned, { model.edit { it.copy(pinned = !it.pinned) } })
@@ -60,12 +60,12 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit, polls: org.famlogic.core.
             }
             if (s.events.isNotEmpty()) {
                 FamText("Take it down with an event (optional)", weight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     FamChoice("No event", s.eventId.isEmpty(), { model.edit { it.copy(eventId = "") } })
                     for ((id, label) in s.events) FamChoice(label, s.eventId == id, { model.edit { it.copy(eventId = id) } })
                 }
                 if (s.eventId.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                         FamChoice("when the event ends", s.eventAt == org.famlogic.core.api.models.CreateBoardNoticeRequest.EventAt.end, { model.edit { it.copy(eventAt = org.famlogic.core.api.models.CreateBoardNoticeRequest.EventAt.end) } })
                         FamChoice("when the event starts", s.eventAt == org.famlogic.core.api.models.CreateBoardNoticeRequest.EventAt.start, { model.edit { it.copy(eventAt = org.famlogic.core.api.models.CreateBoardNoticeRequest.EventAt.start) } })
                     }

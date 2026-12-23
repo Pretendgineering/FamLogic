@@ -31,12 +31,12 @@ fun HistoryCard(model: HistoryModel, me: String, names: Map<String, String>) {
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
         FamText("Keep my detailed history for", weight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for ((days, label) in HistoryWords.keepChoices) FamChoice(label, s.keep == days, { model.keep(days) })
         }
         FamButton("Save how long to keep it", model::saveKeep, busy = s.busy == "keep", enabled = s.settings != null)
         FamText("Whose day", weight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamChoice("Mine", s.person == me, { model.person(me) })
             for ((id, name) in names) if (id != me) FamChoice(name, s.person == id, { model.person(id) })
         }
