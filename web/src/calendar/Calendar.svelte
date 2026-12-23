@@ -3,7 +3,7 @@
   // a switch for each calendar layer. Hiding a layer is remembered for this member on
   // every device and never changes who may see an event.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type Calendar, type CalendarInvitation, type CalendarColor, type CalendarOccurrence, type GroupMembership, type Member, type RoutineScheduleEntry } from '../api/client';
+  import { Api, ApiError, type Calendar, type CalendarInvitation, type CalendarColor, type CalendarOccurrence, type GroupMembership, type Member, type RoutineScheduleEntry, type CalendarHint } from '../api/client';
   import { fileNameOf, saveText } from '../lib/download';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
@@ -19,6 +19,7 @@
   import FollowCalendar from './FollowCalendar.svelte';
   import CalendarSharing from './CalendarSharing.svelte';
   import EventEditor from './EventEditor.svelte';
+  import { hintText, hintsOn } from './hints';
   import { addDays, byDay, dayLabel, localFirstDay, localMidnight, monthGrid, monthLabel, moveAnchor, range, timeLabel, todayKey, weekDays, type View } from './dates';
 
   let { api, group, refresh }: { api: Api; group: GroupMembership; refresh: number } = $props();
@@ -52,6 +53,9 @@
   let showRoutines = $state(localStorage.getItem('famlogic.calendar.routines') === 'on');
   let routineSlots = $state<RoutineScheduleEntry[]>([]);
   let people = $state<Member[]>([]);
+  // Advice about clashes. It never blocks or changes anything; this switch is kept on the device.
+  let showHints = $state(localStorage.getItem('famlogic.calendar.hints') !== 'off');
+  let hints = $state<CalendarHint[]>([]);
   const nameOf = (id: string) => people.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
   let calShared = $state(false);
   let calName = $state('');
@@ -85,6 +89,15 @@
         api.calendarInvitations(group.groupId),
       ]);
       invitations = inv.invitations.filter((i) => i.response === 'awaiting');
+      hints = [];
+      if (showHints && view !== 'month') {
+        try {
+          hints = (await api.calendarHints(group.groupId, localMidnight(r.first), localMidnight(r.after))).hints;
+          if (hints.length > 0 && people.length === 0) people = (await api.members(group.groupId)).members;
+        } catch {
+          hints = [];
+        }
+      }
       routineSlots = [];
       if (view === 'day' && showRoutines) {
         // A group that does not let this person see routines simply has none to show.
@@ -120,6 +133,11 @@
     }
   });
 
+  function toggleHints() {
+    showHints = !showHints;
+    localStorage.setItem('famlogic.calendar.hints', showHints ? 'on' : 'off');
+    void load();
+  }
   function toggleRoutines() {
     showRoutines = !showRoutines;
     localStorage.setItem('famlogic.calendar.routines', showRoutines ? 'on' : 'off');
@@ -248,6 +266,7 @@
     {#if addable}<Button onclick={() => (editing = { occurrence: null, day: view === 'month' || view === 'agenda' ? todayKey() : anchor })}>Add event</Button>{/if}
     <Button variant="secondary" onclick={() => (addingCalendar = !addingCalendar)}>{addingCalendar ? 'Cancel' : 'New calendar'}</Button>
     <Button variant="secondary" onclick={() => (following = true)}>Follow a calendar</Button>
+    {#if view !== 'month'}<Button variant="secondary" onclick={toggleHints}>{showHints ? 'Hide heads-ups' : 'Show heads-ups'}</Button>{/if}
     {#if view === 'day'}<Button variant="secondary" onclick={toggleRoutines}>{showRoutines ? 'Hide routines' : 'Show routines'}</Button>{/if}
     <Button variant="secondary" onclick={() => (feedsOpen = true)}>Feeds</Button>
     <Button variant="secondary" onclick={() => (appsOpen = true)}>Calendar apps</Button>
@@ -321,6 +340,12 @@
               {/each}
             </ul>
           {/if}
+          {#if showHints && hintsOn(hints, d).length > 0}
+            <section class="hints" aria-label="Heads-ups for this day">
+              <h5>Heads-up</h5>
+              <ul>{#each hintsOn(hints, d) as h (h.kind + h.eventId + h.occurrence + (h.leg ?? '') + (h.member ?? '') + (h.other ?? ''))}<li><span class="mark" aria-hidden="true">!</span> {hintText(h, nameOf, group.membershipId)}</li>{/each}</ul>
+            </section>
+          {/if}
           {#if view === 'day' && showRoutines}
             <section class="routines" aria-label="Routines on this day">
               <h5>Routines</h5>
@@ -366,6 +391,10 @@
 {/if}
 
 <style>
+  .hints { margin-top: var(--s3); border-top: 1px solid var(--c-line); padding-top: var(--s2); }
+  .hints h5 { margin: 0 0 var(--s1); font-size: var(--font-hint); color: var(--c-muted); }
+  .hints ul { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s1); }
+  .hints .mark { display: inline-grid; place-items: center; inline-size: 1.1em; block-size: 1.1em; border: 2px solid var(--c-danger); border-radius: 50%; font-size: 0.8em; font-weight: 700; }
   .routines { margin-top: var(--s3); border-top: 1px solid var(--c-line); padding-top: var(--s2); }
   .routines h5 { margin: 0 0 var(--s1); font-size: var(--font-hint); color: var(--c-muted); }
   .routine { display: flex; gap: var(--s3); align-items: baseline; padding: var(--s1) 0; }

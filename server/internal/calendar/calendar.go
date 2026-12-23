@@ -55,6 +55,8 @@ type Service struct {
 	Now     func() time.Time
 	// Notify sends reminders; nil turns them off.
 	Notify Notifier
+	// Routines reads when routines are due, for conflict hints; nil leaves that hint out.
+	Routines RoutineSlots
 	// Fetch reads outside calendars; nil turns subscribing off.
 	Fetch *safefetch.Fetcher
 	// Polls re-aligns the polls on an event when its audience changes; nil leaves them as they are.

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
 )
 
@@ -71,5 +72,18 @@ func (s *Service) Schedule(ctx context.Context, a Actor, from, to time.Time) ([]
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
+	return out, nil
+}
+
+// Slots adapts Schedule for the calendar's conflict hints.
+func (s *Service) Slots(ctx context.Context, a Actor, from, to time.Time) ([]calendar.RoutineSlot, error) {
+	list, err := s.Schedule(ctx, a, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]calendar.RoutineSlot, 0, len(list))
+	for _, x := range list {
+		out = append(out, calendar.RoutineSlot{RoutineID: x.RoutineID, Title: x.Title, Members: x.Members, Start: x.Start})
+	}
 	return out, nil
 }

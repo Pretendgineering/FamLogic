@@ -3613,6 +3613,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/calendar/hints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Advice about clashes among the events I can see
+         * @description Advisory only: nothing here blocks an event or changes a ride. Hints use
+         *     only events I may read, so a hint never names someone else's private
+         *     event. They cover rides with no driver or no answer yet, a driver whose
+         *     duties overlap each other or another event they are in, and a routine
+         *     due while its person is at an event. Drop-offs and pickups are treated
+         *     as a 30 minute duty until journeys give travel times.
+         */
+        get: operations["listCalendarHints"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/calendar/invitations": {
         parameters: {
             query?: never;
@@ -9560,6 +9587,30 @@ export interface components {
         CalendarRides: {
             rides: components["schemas"]["CalendarRide"][];
             log: components["schemas"]["CalendarRideLogEntry"][];
+        };
+        CalendarHint: {
+            /** @enum {string} */
+            kind: "driver_busy" | "driver_clash" | "ride_open" | "ride_asked" | "routine_clash";
+            eventId: string;
+            occurrence: string;
+            title: string;
+            /** Format: date-time */
+            start: string;
+            /**
+             * @description For ride hints.
+             * @enum {string}
+             */
+            leg?: "dropoff" | "pickup";
+            /** @description The membership id the hint is about. */
+            member?: string;
+            /** @description The title of the event or routine it clashes with. */
+            other?: string;
+            /** Format: date-time */
+            otherStart?: string;
+            otherIsRoutine?: boolean;
+        };
+        CalendarHints: {
+            hints: components["schemas"]["CalendarHint"][];
         };
         CalendarInvitation: {
             eventId: string;
@@ -23175,6 +23226,68 @@ export interface operations {
                 };
             };
             /** @description No such group, event or ride, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCalendarHints: {
+        parameters: {
+            query: {
+                from: string;
+                /** @description At most 62 days after from. */
+                to: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The hints, soonest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarHints"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

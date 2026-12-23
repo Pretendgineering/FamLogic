@@ -9375,6 +9375,71 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/calendar/hints:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listCalendarHints
+      summary: Advice about clashes among the events I can see
+      description: |
+        Advisory only: nothing here blocks an event or changes a ride. Hints use
+        only events I may read, so a hint never names someone else's private
+        event. They cover rides with no driver or no answer yet, a driver whose
+        duties overlap each other or another event they are in, and a routine
+        due while its person is at an event. Drop-offs and pickups are treated
+        as a 30 minute duty until journeys give travel times.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          description: At most 62 days after from.
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: The hints, soonest first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarHints'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/calendar/invitations:
     parameters:
       - name: groupId
@@ -23557,6 +23622,28 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarRideLogEntry'
+    CalendarHint:
+      type: object
+      required: [kind, eventId, occurrence, title, start]
+      properties:
+        kind: {type: string, enum: [driver_busy, driver_clash, ride_open, ride_asked, routine_clash]}
+        eventId: {type: string}
+        occurrence: {type: string}
+        title: {type: string}
+        start: {type: string, format: date-time}
+        leg: {type: string, enum: [dropoff, pickup], description: For ride hints.}
+        member: {type: string, description: The membership id the hint is about.}
+        other: {type: string, description: The title of the event or routine it clashes with.}
+        otherStart: {type: string, format: date-time}
+        otherIsRoutine: {type: boolean}
+    CalendarHints:
+      type: object
+      required: [hints]
+      properties:
+        hints:
+          type: array
+          items:
+            $ref: '#/components/schemas/CalendarHint'
     CalendarInvitation:
       type: object
       required: [eventId, title, start, zone, allDay, required, response]
