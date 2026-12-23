@@ -2557,6 +2557,48 @@ func (e ProfileKind) Valid() bool {
 	}
 }
 
+// Defines values for QuickAddPreviewDestination.
+const (
+	QuickAddPreviewDestinationEvent QuickAddPreviewDestination = "event"
+	QuickAddPreviewDestinationTask  QuickAddPreviewDestination = "task"
+)
+
+// Valid indicates whether the value is a known member of the QuickAddPreviewDestination enum.
+func (e QuickAddPreviewDestination) Valid() bool {
+	switch e {
+	case QuickAddPreviewDestinationEvent:
+		return true
+	case QuickAddPreviewDestinationTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuickAddQuestionField.
+const (
+	Date   QuickAddQuestionField = "date"
+	Person QuickAddQuestionField = "person"
+	Repeat QuickAddQuestionField = "repeat"
+	Time   QuickAddQuestionField = "time"
+)
+
+// Valid indicates whether the value is a known member of the QuickAddQuestionField enum.
+func (e QuickAddQuestionField) Valid() bool {
+	switch e {
+	case Date:
+		return true
+	case Person:
+		return true
+	case Repeat:
+		return true
+	case Time:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RecipeAudience.
 const (
 	RecipeAudienceGroup   RecipeAudience = "group"
@@ -7506,6 +7548,46 @@ type PushSubscription struct {
 	P256dh   string `json:"p256dh"`
 }
 
+// QuickAddPreview defines model for QuickAddPreview.
+type QuickAddPreview struct {
+	// Date YYYY-MM-DD in the person's zone.
+	Date        *string                    `json:"date,omitempty"`
+	Destination QuickAddPreviewDestination `json:"destination"`
+	People      *[]string                  `json:"people,omitempty"`
+	Questions   *[]QuickAddQuestion        `json:"questions,omitempty"`
+
+	// Ready True when nothing is unclear; the person still confirms.
+	Ready bool `json:"ready"`
+
+	// Repeat An RRULE value.
+	Repeat *string `json:"repeat,omitempty"`
+
+	// Time HH:MM, 24 hour.
+	Time  *string `json:"time,omitempty"`
+	Title string  `json:"title"`
+}
+
+// QuickAddPreviewDestination defines model for QuickAddPreview.Destination.
+type QuickAddPreviewDestination string
+
+// QuickAddQuestion defines model for QuickAddQuestion.
+type QuickAddQuestion struct {
+	Field   QuickAddQuestionField `json:"field"`
+	Message string                `json:"message"`
+	Options *[]string             `json:"options,omitempty"`
+}
+
+// QuickAddQuestionField defines model for QuickAddQuestion.Field.
+type QuickAddQuestionField string
+
+// QuickAddRequest defines model for QuickAddRequest.
+type QuickAddRequest struct {
+	Text string `json:"text"`
+
+	// Zone IANA time zone the person's own clock is in. Defaults to UTC.
+	Zone *string `json:"zone,omitempty"`
+}
+
 // ReasonRequest defines model for ReasonRequest.
 type ReasonRequest struct {
 	Reason string `json:"reason"`
@@ -9482,6 +9564,9 @@ type UpdateTrackerJSONRequestBody = TrackerRequest
 
 // AddTrackerEntryJSONRequestBody defines body for AddTrackerEntry for application/json ContentType.
 type AddTrackerEntryJSONRequestBody = TrackerEntryRequest
+
+// PreviewQuickAddJSONRequestBody defines body for PreviewQuickAdd for application/json ContentType.
+type PreviewQuickAddJSONRequestBody = QuickAddRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest

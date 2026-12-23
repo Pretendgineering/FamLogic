@@ -5910,6 +5910,8 @@ Capture something in plain words from anywhere and file it in the right place, w
 - [ ] Optional Steward enhancement for complex language, never required.
 - [ ] Add a feature…
 
+**Built in task 1 (Proposed engineering choices):** `POST /v1/groups/{groupId}/quickadd/preview` reads a line with fixed rules (no AI): today, tomorrow, a weekday ("next" means the following week's), "in 2 weeks", Jan 1, 28 Dec, ISO dates, 12/30 when only one reading is possible, times such as 3pm, 15:30, noon, daily or every Monday, and member names after "for", "assign to" or "@". It proposes a task or an event and returns questions for anything unclear (a day and month that read both ways, a bare "at 3", "tonight", an unknown or shared name, a date that does not exist). It never saves and never turns an unclear person into Everyone; the client shows the preview, the person confirms, and the ordinary create call checks permissions. Web and Android entry points, shopping and checklist-line destinations and the optional Steward enhancement are not built.
+
 ##### Functions
 
 - [ ] Type “dentist Tuesday 3pm for Sam”, see the proposed event, person, date and destination, change any of them and save.
