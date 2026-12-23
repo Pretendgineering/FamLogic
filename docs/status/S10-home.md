@@ -13,3 +13,4 @@
 | S10 task 17 | Web uses tablet and desktop width once signed in (Home and the calendar full width, other screens 40rem). Not yet checked with a real tablet or a desktop browser by a person. |
 | S10 task 18 | Starters leave out tiles of an area the person cannot view, so the first Home has no tile that cannot load. Gallery previews show the description under each size, not clipped inside it. |
 | S10 task 19 | Action badges (overdue) on My chores and Maintenance due, with a symbol and words, following the person's mute. Other tiles, and calendar invitations waiting for a reply, are still to do. |
+| S10 task 20 | Countdown tile (days or sleeps to the next events) and Next family meeting tile on web. Countdown for custom dates, manual order, photos, progress bars and milestone alerts are still to do; Android has no renderer for either tile yet. |

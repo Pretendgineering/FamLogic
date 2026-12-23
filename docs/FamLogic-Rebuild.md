@@ -1407,6 +1407,8 @@ Acceptance example: a combined Home calendar shows authorized Cedar and Lake eve
 
 **Built in S10 task 19 (Proposed engineering choices):** action badges (IDEA-024). A badge marks only what is overdue or waiting on the person, shows a symbol and words so it never relies on colour, and is never raised by an ordinary list or an unread count. `GET /v1/groups/{groupId}/home/badges` says per group whether badges are allowed: false when the person's notification settings mute the group, including a temporary mute still running; Silent mode still allows them, and urgent notices are not badges. My chores (open and past due) and Maintenance due (overdue) are the first tiles to show one; the other tiles and calendar invitations waiting for a reply come next. The three IDEA-024 checks stay unchecked until a real client has run them.
 
+**Built in S10 task 20 (Proposed engineering choices):** two web tiles. Countdown (calendar, IDEA-026) lists days to the next occurrence of each upcoming event within a year, soonest first, one row per event, with a Count in setting of Days or Sleeps (the child-friendly view); it only counts and never starts a timer. Next family meeting reads each chosen group's next meeting and shows when it is, and on a taller tile who chairs it and the first agenda items; it opens Tools. Both read each group through its own permissions. Custom dates, hand ordering, photos, progress bars and milestone alerts are not built.
+
 
 
 [Decision finder](#decisions)

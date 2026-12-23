@@ -28,6 +28,8 @@
   import ChecklistsOpen from './tiles/ChecklistsOpen.svelte';
   import ShoppingList from './tiles/ShoppingList.svelte';
   import MaintenanceDue from './tiles/MaintenanceDue.svelte';
+  import Countdown from './tiles/Countdown.svelte';
+  import NextMeeting from './tiles/NextMeeting.svelte';
   import FamilyMembers from './tiles/FamilyMembers.svelte';
   import WakeClock from './tiles/WakeClock.svelte';
   import TileSettings from './TileSettings.svelte';
@@ -38,7 +40,7 @@
   type CatalogTile = { id: string; label: string; sizes: string[]; empty: string; denied: string; source?: boolean; settings?: { key: string; label: string; type: string; default?: unknown; options?: { value: string; label: string }[] }[] };
   const catalog = catalogFile.tiles as CatalogTile[];
   // The server health tile is offered to Server Admins only; the server refuses everyone else's request for it.
-  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'chores' || t.id === 'rewards' || t.id === 'meals' || t.id === 'routines' || t.id === 'checklists' || t.id === 'shopping' || t.id === 'maintenance' || t.id === 'family_members' || t.id === 'wake_up_clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
+  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'countdown' || t.id === 'next_meeting' || t.id === 'chores' || t.id === 'rewards' || t.id === 'meals' || t.id === 'routines' || t.id === 'checklists' || t.id === 'shopping' || t.id === 'maintenance' || t.id === 'family_members' || t.id === 'wake_up_clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
 
   const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
@@ -452,6 +454,10 @@
               <ChoresMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'chores')?.empty ?? ''} title={label('chores')} />
             {:else if item.tile === 'rewards'}
               <StarsMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'rewards')?.empty ?? ''} title={label('rewards')} />
+            {:else if item.tile === 'countdown'}
+              <Countdown {api} sources={sourcesOf(item)} w={item.w} h={item.h} unit={item.settings?.unit === 'sleeps' ? 'sleeps' : 'days'} {refresh} empty={catalog.find((t) => t.id === 'countdown')?.empty ?? ''} title={label('countdown')} />
+            {:else if item.tile === 'next_meeting'}
+              <NextMeeting {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'next_meeting')?.empty ?? ''} title={label('next_meeting')} />
             {:else if item.tile === 'meals'}
               <MealsToday {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'meals')?.empty ?? ''} title={label('meals')} />
             {:else if item.tile === 'routines'}
