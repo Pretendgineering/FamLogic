@@ -9,3 +9,4 @@
 | S21 task 10 | 23 December 2026: announcement deadlines: an optional acknowledge-by time on required notices, an hourly sweep that reminds people still to acknowledge (once before, once after) and tells the author once, web form and display. Named escalation person and custom responses not built. | |
 | S21 task 11 | 23 December 2026: the Feed Activity window can be set per group by a Group Admin (7, 30, 90, 180 or 365 days; default 90); it only hides or shows entries and deletes nothing. Retention by content type and post retention not built. | |
 | S21 task 12 | 23 December 2026: a notice can be linked to a calendar event and expires with it (start or end, with an offset), follows reschedules, and hides when the event is removed. Visible archive list not built. | |
+| S21 task 13 | 23 December 2026: a Feed filter on the web screen (Events, Notices, Tasks, and a From date); hides rows only. By-person filter and a jump-to-date picker not built. | |
