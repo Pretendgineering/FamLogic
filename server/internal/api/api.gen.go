@@ -3241,27 +3241,6 @@ func (e SafetyRideStatus) Valid() bool {
 	}
 }
 
-// Defines values for SafetyRideAnswerAnswer.
-const (
-	SafetyRideAnswerAnswerCannot  SafetyRideAnswerAnswer = "cannot"
-	SafetyRideAnswerAnswerEmpty   SafetyRideAnswerAnswer = ""
-	SafetyRideAnswerAnswerOnMyWay SafetyRideAnswerAnswer = "on_my_way"
-)
-
-// Valid indicates whether the value is a known member of the SafetyRideAnswerAnswer enum.
-func (e SafetyRideAnswerAnswer) Valid() bool {
-	switch e {
-	case SafetyRideAnswerAnswerCannot:
-		return true
-	case SafetyRideAnswerAnswerEmpty:
-		return true
-	case SafetyRideAnswerAnswerOnMyWay:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for SafetyRideAnswerEtaState.
 const (
 	SafetyRideAnswerEtaStateOk          SafetyRideAnswerEtaState = "ok"
@@ -3313,27 +3292,6 @@ func (e SafetySosState) Valid() bool {
 	case SafetySosStateActive:
 		return true
 	case SafetySosStateResolved:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SafetySosRecipientResponse.
-const (
-	SafetySosRecipientResponseEmpty   SafetySosRecipientResponse = ""
-	SafetySosRecipientResponseOnMyWay SafetySosRecipientResponse = "on_my_way"
-	SafetySosRecipientResponseSeen    SafetySosRecipientResponse = "seen"
-)
-
-// Valid indicates whether the value is a known member of the SafetySosRecipientResponse enum.
-func (e SafetySosRecipientResponse) Valid() bool {
-	switch e {
-	case SafetySosRecipientResponseEmpty:
-		return true
-	case SafetySosRecipientResponseOnMyWay:
-		return true
-	case SafetySosRecipientResponseSeen:
 		return true
 	default:
 		return false
@@ -8995,16 +8953,14 @@ type SafetyRideStatus string
 
 // SafetyRideAnswer defines model for SafetyRideAnswer.
 type SafetyRideAnswer struct {
-	Answer       SafetyRideAnswerAnswer   `json:"answer"`
+	// Answer Empty until answered, then on_my_way or cannot.
+	Answer       string                   `json:"answer"`
 	AnsweredAt   string                   `json:"answeredAt"`
 	EtaMin       int                      `json:"etaMin"`
 	EtaState     SafetyRideAnswerEtaState `json:"etaState"`
 	MembershipId string                   `json:"membershipId"`
 	Name         string                   `json:"name"`
 }
-
-// SafetyRideAnswerAnswer defines model for SafetyRideAnswer.Answer.
-type SafetyRideAnswerAnswer string
 
 // SafetyRideAnswerEtaState defines model for SafetyRideAnswer.EtaState.
 type SafetyRideAnswerEtaState string
@@ -9065,19 +9021,18 @@ type SafetySosList struct {
 
 // SafetySosRecipient defines model for SafetySosRecipient.
 type SafetySosRecipient struct {
-	AnsweredAt   string                     `json:"answeredAt"`
-	EtaMin       int                        `json:"etaMin"`
-	MembershipId string                     `json:"membershipId"`
-	Name         string                     `json:"name"`
-	Response     SafetySosRecipientResponse `json:"response"`
-	SentAt       string                     `json:"sentAt"`
+	AnsweredAt   string `json:"answeredAt"`
+	EtaMin       int    `json:"etaMin"`
+	MembershipId string `json:"membershipId"`
+	Name         string `json:"name"`
+
+	// Response Empty until answered, then seen or on_my_way.
+	Response string `json:"response"`
+	SentAt   string `json:"sentAt"`
 
 	// State Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
 	State SafetySosRecipientState `json:"state"`
 }
-
-// SafetySosRecipientResponse defines model for SafetySosRecipient.Response.
-type SafetySosRecipientResponse string
 
 // SafetySosRecipientState Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
 type SafetySosRecipientState string

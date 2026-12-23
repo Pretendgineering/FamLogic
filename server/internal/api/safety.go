@@ -301,7 +301,7 @@ func apiNudge(n safety.Nudge) SafetyNudge {
 func apiRide(r safety.Ride) SafetyRide {
 	out := SafetyRide{Id: r.ID, Asker: r.Asker, AskerId: r.AskerID, Note: r.Note, Status: SafetyRideStatus(r.Status), At: r.At, ExpiresAt: r.ExpiresAt, Answers: make([]SafetyRideAnswer, 0, len(r.Answers))}
 	for _, a := range r.Answers {
-		out.Answers = append(out.Answers, SafetyRideAnswer{MembershipId: a.MembershipID, Name: a.Name, Answer: SafetyRideAnswerAnswer(a.Answer), EtaMin: a.EtaMin, EtaState: SafetyRideAnswerEtaState(a.EtaState), AnsweredAt: a.AnsweredAt})
+		out.Answers = append(out.Answers, SafetyRideAnswer{MembershipId: a.MembershipID, Name: a.Name, Answer: a.Answer, EtaMin: a.EtaMin, EtaState: SafetyRideAnswerEtaState(a.EtaState), AnsweredAt: a.AnsweredAt})
 	}
 	return out
 }
@@ -309,7 +309,7 @@ func apiRide(r safety.Ride) SafetyRide {
 func apiSOS(x safety.SOS) SafetySos {
 	out := SafetySos{Id: x.ID, Subject: x.Subject, SubjectId: x.SubjectID, Note: x.Note, Practice: x.Practice, State: SafetySosState(x.State), At: x.At, LastSentAt: x.LastSentAt, ResolvedAt: x.ResolvedAt, Recipients: make([]SafetySosRecipient, 0, len(x.Recipients))}
 	for _, r := range x.Recipients {
-		out.Recipients = append(out.Recipients, SafetySosRecipient{MembershipId: r.MembershipID, Name: r.Name, State: SafetySosRecipientState(r.State), SentAt: r.SentAt, Response: SafetySosRecipientResponse(r.Response), EtaMin: r.EtaMin, AnsweredAt: r.AnsweredAt})
+		out.Recipients = append(out.Recipients, SafetySosRecipient{MembershipId: r.MembershipID, Name: r.Name, State: SafetySosRecipientState(r.State), SentAt: r.SentAt, Response: r.Response, EtaMin: r.EtaMin, AnsweredAt: r.AnsweredAt})
 	}
 	return out
 }

@@ -29950,7 +29950,7 @@ components:
       properties:
         membershipId: {type: string}
         name: {type: string}
-        answer: {type: string, enum: ["", on_my_way, cannot]}
+        answer: {type: string, description: "Empty until answered, then on_my_way or cannot."}
         etaMin: {type: integer}
         etaState: {type: string, enum: [ok, stale, unavailable]}
         answeredAt: {type: string}
@@ -29990,7 +29990,7 @@ components:
         name: {type: string}
         state: {type: string, enum: [sent, simulated, failed], description: "Handed to the outbox, only rehearsed, or could not be handed over. Never delivered."}
         sentAt: {type: string}
-        response: {type: string, enum: ["", seen, on_my_way]}
+        response: {type: string, description: "Empty until answered, then seen or on_my_way."}
         etaMin: {type: integer}
         answeredAt: {type: string}
     SafetySos:
