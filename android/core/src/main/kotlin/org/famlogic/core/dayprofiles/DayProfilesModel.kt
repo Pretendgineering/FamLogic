@@ -8,7 +8,17 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.Call
+import org.famlogic.core.api.apis.ChoresApi
 import org.famlogic.core.api.apis.DayprofilesApi
+import org.famlogic.core.api.apis.TimelinesApi
+import org.famlogic.core.api.apis.WakeclockApi
+import org.famlogic.core.api.models.AddChoreAbsenceRequest
+import org.famlogic.core.api.models.ChoreAbsence
+import org.famlogic.core.api.models.SaveWakeScheduleRequest
+import org.famlogic.core.api.models.SetTimelineKindAssignmentRequest
+import org.famlogic.core.api.models.Timeline
+import org.famlogic.core.api.models.WakeDay
+import org.famlogic.core.api.models.WakeSchedule
 import org.famlogic.core.api.apis.GroupsApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
@@ -36,6 +46,16 @@ interface DayProfilesBackend {
     suspend fun remove(groupId: String, assignmentId: String): Unit = error("no server")
     suspend fun makeKind(groupId: String, name: String, color: String): Unit = error("no server")
     suspend fun retireKind(groupId: String, kindId: String): Unit = error("no server")
+    /** Time away from chore rotations. */
+    suspend fun absences(groupId: String): List<ChoreAbsence> = emptyList()
+    suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest): Unit = error("no server")
+    suspend fun removeAbsence(groupId: String, id: String): Unit = error("no server")
+    /** What a kind of day changes in a clock or a timeline. */
+    suspend fun wakeSchedules(groupId: String): List<WakeSchedule> = emptyList()
+    suspend fun saveWake(groupId: String, scheduleId: String, request: SaveWakeScheduleRequest): WakeSchedule = error("no server")
+    suspend fun timelines(groupId: String): List<Timeline> = emptyList()
+    suspend fun timelineKinds(groupId: String, timelineId: String): Map<String, List<String>> = emptyMap()
+    suspend fun assignKinds(groupId: String, timelineId: String, subject: String, kinds: List<String>): Unit = error("no server")
 }
 
 object NoDayProfilesBackend : DayProfilesBackend
@@ -43,6 +63,9 @@ object NoDayProfilesBackend : DayProfilesBackend
 class ApiDayProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : DayProfilesBackend {
     private val api = DayprofilesApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
+    private val chores = ChoresApi(baseUrl, client)
+    private val wake = WakeclockApi(baseUrl, client)
+    private val lines = TimelinesApi(baseUrl, client)
     override suspend fun kinds(groupId: String) = guarded { api.listDayProfiles(groupId) }
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
     override suspend fun assignments(groupId: String, subject: String) = guarded { api.listDayAssignments(groupId, subject) }
@@ -53,6 +76,14 @@ class ApiDayProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun remove(groupId: String, assignmentId: String) { guarded { api.removeDayAssignment(groupId, assignmentId) } }
     override suspend fun makeKind(groupId: String, name: String, color: String) { guarded { api.createDayProfile(groupId, DayProfileRequest(name, color)) } }
     override suspend fun retireKind(groupId: String, kindId: String) { guarded { api.retireDayProfile(groupId, kindId) } }
+    override suspend fun absences(groupId: String) = guarded { chores.listChoreAbsences(groupId).absences }
+    override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { guarded { chores.addChoreAbsence(groupId, request) } }
+    override suspend fun removeAbsence(groupId: String, id: String) { guarded { chores.removeChoreAbsence(groupId, id) } }
+    override suspend fun wakeSchedules(groupId: String) = try { guarded { wake.listWakeSchedules(groupId).schedules } } catch (e: ShellProblem) { if (e.signedOut || e.offline) throw e else emptyList() }
+    override suspend fun saveWake(groupId: String, scheduleId: String, request: SaveWakeScheduleRequest) = guarded { wake.saveWakeSchedule(groupId, scheduleId, request) }
+    override suspend fun timelines(groupId: String) = try { guarded { lines.listTimelines(groupId).timelines } } catch (e: ShellProblem) { if (e.signedOut || e.offline) throw e else emptyList() }
+    override suspend fun timelineKinds(groupId: String, timelineId: String) = try { guarded { lines.listTimelineKindAssignments(groupId, timelineId).assignments } } catch (e: ShellProblem) { if (e.signedOut || e.offline) throw e else emptyMap() }
+    override suspend fun assignKinds(groupId: String, timelineId: String, subject: String, kinds: List<String>) { guarded { lines.assignTimelineKinds(groupId, timelineId, subject, SetTimelineKindAssignmentRequest(kinds)) } }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -67,6 +98,11 @@ class ApiDayProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.de
 object DayWords {
     val dayNames = listOf("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
     const val GROUP = "group"
+    const val AWAY = "Someone who is away is passed over in a chore rotation for those days, and the days are not counted against them. Everyone sees the dates. The reason is seen only by the person and by people who may set days for others."
+    const val CHANGES = "On a day of that kind, a clock or timeline uses these times instead of the usual ones. The screen and the child's device see only the times, never the name of the day."
+    val USUAL = WakeDay(390, 420, 1200)
+    fun clock(m: Int) = "%02d:%02d".format(m / 60, m % 60)
+    fun minutes(v: String): Int? = Regex("([01]\\d|2[0-3]):([0-5]\\d)").matchEntire(v.trim())?.let { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }
     const val INTRO = "A kind of day, such as School day or Sick day, set for a person. Only the person and people allowed to set days for others can see what is set for someone. Shared screens never show it."
 
     fun when_(weekdays: List<Int>, from: String?, to: String?): String {
@@ -93,6 +129,18 @@ data class DayState(
     val newColor: String = "#3366aa",
     val busy: Boolean = false,
     val error: String = "",
+    val absences: List<ChoreAbsence> = emptyList(),
+    val awayWho: String = "",
+    val awayFrom: String = "",
+    val awayUntil: String = "",
+    val awayReason: String = "",
+    val schedules: List<WakeSchedule> = emptyList(),
+    val timelines: List<Timeline> = emptyList(),
+    /** Person to kind of day to the timeline they follow on such a day. */
+    val followed: Map<String, Map<String, String>> = emptyMap(),
+    /** Times being typed for a clock on a kind of day, keyed "scheduleId|kindId": nearly, wake and bedtime as clock text. */
+    val draft: Map<String, List<String>> = emptyMap(),
+    val note: String = "",
 )
 
 class DayProfilesModel(
@@ -150,7 +198,65 @@ class DayProfilesModel(
         val members = b.members(g)
         _state.update { it.copy(kinds = kinds, members = members, who = kinds.me, kindId = kinds.profiles.firstOrNull()?.id ?: "", preview = null) }
         reloadPerson(b, g)
-        _state.update { it.copy(loaded = true) }
+        val away = b.absences(g).filter { it.until >= today().toString() }
+        _state.update { it.copy(loaded = true, absences = away, awayWho = it.awayWho.ifEmpty { kinds.me }) }
+        if (kinds.canAssign && kinds.profiles.isNotEmpty()) loadChanges(b, g)
+    }
+
+    private suspend fun loadChanges(b: DayProfilesBackend, g: String) {
+        val schedules = b.wakeSchedules(g)
+        val lines = b.timelines(g)
+        val followed = mutableMapOf<String, MutableMap<String, String>>()
+        for (t in lines) for ((sub, ks) in b.timelineKinds(g, t.id)) for (k in ks) followed.getOrPut(sub) { mutableMapOf() }[k] = t.id
+        _state.update { it.copy(schedules = schedules, timelines = lines, followed = followed) }
+    }
+
+    // Away: time off from chore rotations.
+    fun awayWho(v: String) = _state.update { it.copy(awayWho = v) }
+    fun awayFrom(v: String) = _state.update { it.copy(awayFrom = v) }
+    fun awayUntil(v: String) = _state.update { it.copy(awayUntil = v) }
+    fun awayReason(v: String) = _state.update { it.copy(awayReason = v.take(120)) }
+    fun addAway() {
+        val s = _state.value
+        if (s.awayFrom.isEmpty()) return
+        run { b, g ->
+            b.addAbsence(g, AddChoreAbsenceRequest(s.awayWho, s.awayFrom, s.awayUntil.ifEmpty { s.awayFrom }, s.awayReason.trim().ifEmpty { null }))
+            _state.update { it.copy(awayFrom = "", awayUntil = "", awayReason = "", absences = emptyList()) }
+            val away = b.absences(g).filter { it.until >= today().toString() }
+            _state.update { it.copy(absences = away) }
+        }
+    }
+    fun removeAway(id: String) = run { b, g -> b.removeAbsence(g, id); _state.update { it.copy(absences = it.absences.filter { a -> a.id != id }) } }
+
+    // What a kind of day changes.
+    fun times(s: WakeSchedule, kind: String): WakeDay = s.kindDays?.get(kind) ?: s.days["0"] ?: DayWords.USUAL
+    fun shown(s: WakeSchedule, kind: String): List<String> = _state.value.draft["${s.id}|$kind"] ?: times(s, kind).let { listOf(DayWords.clock(it.nearly), DayWords.clock(it.wake), DayWords.clock(it.bedtime)) }
+    fun editTimes(s: WakeSchedule, kind: String, part: Int, v: String) = _state.update {
+        val now = (it.draft["${s.id}|$kind"] ?: shown(s, kind)).toMutableList().also { l -> l[part] = v.take(5) }
+        it.copy(draft = it.draft + ("${s.id}|$kind" to now), note = "")
+    }
+    private fun request(s: WakeSchedule, kindDays: Map<String, WakeDay>) =
+        SaveWakeScheduleRequest(s.subjectId, s.label, s.icon, s.color, s.homeZone, s.days, travelZone = s.travelZone, kindDays = kindDays)
+    fun saveTimes(s: WakeSchedule, kind: String) {
+        val d = _state.value.draft["${s.id}|$kind"] ?: return
+        val t = d.map { DayWords.minutes(it) }
+        if (t.any { it == null }) { _state.update { it.copy(error = "Enter the times as hours and minutes, such as 07:30.") }; return }
+        run { b, g ->
+            val updated = b.saveWake(g, s.id, request(s, (s.kindDays ?: emptyMap()) + (kind to WakeDay(t[0]!!, t[1]!!, t[2]!!))))
+            _state.update { it.copy(schedules = it.schedules.map { x -> if (x.id == s.id) updated else x }, draft = it.draft - "${s.id}|$kind", note = "Saved.") }
+        }
+    }
+    fun clearTimes(s: WakeSchedule, kind: String) = run { b, g ->
+        val updated = b.saveWake(g, s.id, request(s, (s.kindDays ?: emptyMap()) - kind))
+        _state.update { it.copy(schedules = it.schedules.map { x -> if (x.id == s.id) updated else x }, draft = it.draft - "${s.id}|$kind", note = "Saved.") }
+    }
+    fun pickTimeline(subject: String, kind: String, timelineId: String) = run { b, g ->
+        val mine = _state.value.followed[subject] ?: emptyMap()
+        val was = mine[kind]
+        if (was != null && was != timelineId) b.assignKinds(g, was, subject, mine.filter { (k, t) -> t == was && k != kind }.keys.toList())
+        if (timelineId.isNotEmpty()) b.assignKinds(g, timelineId, subject, mine.filter { (k, t) -> t == timelineId && k != kind }.keys.toList() + kind)
+        val next = if (timelineId.isNotEmpty()) mine + (kind to timelineId) else mine - kind
+        _state.update { it.copy(followed = it.followed + (subject to next), note = "Saved.") }
     }
 
     fun choosePerson(who: String) { _state.update { it.copy(who = who, preview = null) }; run { b, g -> reloadPerson(b, g) } }
