@@ -14,14 +14,16 @@
     { id: 'calendars', label: 'Calendars and events', hint: 'iCalendar (.ics), opens in any calendar app' },
     { id: 'contacts', label: 'Contacts', hint: 'vCard (.vcf), opens in any address book' },
     { id: 'albums', label: 'Photo albums', hint: 'The original pictures, in a folder for each album' },
+    { id: 'meetings', label: 'Family meetings', hint: 'Topics, notes, jobs and minutes, as Markdown text' },
   ];
-  let picked = $state<Record<string, boolean>>({ tasks: true, calendars: true, contacts: true, albums: true });
+  let picked = $state<Record<string, boolean>>({ tasks: true, calendars: true, contacts: true, albums: true, meetings: true });
   let from = $state('');
   let to = $state('');
   let preview = $state<ExportPreview | null>(null);
   let error = $state('');
   let busy = $state<'' | 'preview' | 'make'>('');
   let saved = $state(false);
+  let notIncluded = $state(0);
 
   const request = (): ExportRequest => ({
     modules: choices.filter((c) => picked[c.id]).map((c) => c.id),
@@ -30,7 +32,7 @@
   });
   // Any change to what is chosen makes an earlier look or save out of date.
   $effect(() => {
-    void [from, to, picked.tasks, picked.calendars, picked.contacts, picked.albums];
+    void [from, to, picked.tasks, picked.calendars, picked.contacts, picked.albums, picked.meetings];
     preview = null;
     saved = false;
   });
@@ -50,7 +52,9 @@
   const look = () => run('preview', async () => { preview = await api.previewExport(group.groupId, request()); saved = false; });
 
   const download = () => run('make', async () => {
-    const blob = await api.makeExport(group.groupId, request());
+    const made = await api.makeExport(group.groupId, request());
+    notIncluded = made.notIncluded;
+    const blob = made.blob;
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -95,6 +99,7 @@
     </ul>
   {/if}
   {#if saved}<Banner kind="info">The export was saved to your downloads.</Banner>{/if}
+  {#if saved && notIncluded > 0}<Banner kind="error">{notIncluded === 1 ? '1 file' : `${notIncluded} files`} could not be put in the export, and everything else was. The README in the export lists what is missing.</Banner>{/if}
   <div class="acts">
     <Button variant="secondary" busy={busy === 'preview'} disabled={!choices.some((c) => picked[c.id])} onclick={() => void look()}>See what it holds</Button>
     <Button busy={busy === 'make'} disabled={!choices.some((c) => picked[c.id])} onclick={() => void download()}>Download</Button>

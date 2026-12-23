@@ -1332,6 +1332,7 @@ const (
 	ExportRequestModulesAlbums    ExportRequestModules = "albums"
 	ExportRequestModulesCalendars ExportRequestModules = "calendars"
 	ExportRequestModulesContacts  ExportRequestModules = "contacts"
+	ExportRequestModulesMeetings  ExportRequestModules = "meetings"
 	ExportRequestModulesTasks     ExportRequestModules = "tasks"
 )
 
@@ -1343,6 +1344,8 @@ func (e ExportRequestModules) Valid() bool {
 	case ExportRequestModulesCalendars:
 		return true
 	case ExportRequestModulesContacts:
+		return true
+	case ExportRequestModulesMeetings:
 		return true
 	case ExportRequestModulesTasks:
 		return true

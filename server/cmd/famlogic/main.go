@@ -223,7 +223,6 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	calendarSvc.Polls = pollSvc
 	calendarSvc.Dates = birthdayDates{profileSvc}
 	maintSvc.Events = binEvents{calendarSvc}
-	exportSvc := &export.Service{Tasks: taskSvc, Calendars: calendarSvc, Contacts: profileSvc, Albums: albumSvc, Files: blobSvc, Member: recordsSvc.MembershipOf}
 	profileSvc.Events = binEvents{calendarSvc} // a vet visit's next appointment
 	pushSvc := &push.Service{DB: db, Seal: keyring}
 	settingsCat, err := settings.Load()
@@ -261,6 +260,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
+	exportSvc := &export.Service{Tasks: taskSvc, Calendars: calendarSvc, Contacts: profileSvc, Albums: albumSvc, Files: blobSvc, Meetings: meetingSvc, Member: recordsSvc.MembershipOf}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	displaySvc := &displays.Service{DB: db, Allow: taskSvc.Allow, Tiles: tileCatalog}

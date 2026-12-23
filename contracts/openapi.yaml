@@ -6461,7 +6461,10 @@ paths:
               $ref: '#/components/schemas/ExportRequest'
       responses:
         '200':
-          description: The export, as a zip.
+          description: "The export, as a zip. The X-Export-Not-Included header counts files that could not be put in it (a damaged or missing picture); they are listed in the zip's README.txt, index.html and manifest.json, and everything else is in it."
+          headers:
+            X-Export-Not-Included:
+              schema: {type: integer}
           content:
             application/zip:
               schema:
@@ -25700,7 +25703,7 @@ components:
         modules:
           type: array
           minItems: 1
-          items: {type: string, enum: [tasks, calendars, contacts, albums]}
+          items: {type: string, enum: [tasks, calendars, contacts, albums, meetings]}
           description: "What to export. Tasks include checklists, chores and routines."
         from: {type: string, description: "A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole."}
         to: {type: string, description: "A day such as 2026-12-31. Limits tasks to those made on or before it."}

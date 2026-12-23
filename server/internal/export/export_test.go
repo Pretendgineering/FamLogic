@@ -16,6 +16,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/meetings"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
@@ -71,7 +72,7 @@ func svc() *Service {
 func build(t *testing.T, s *Service, r Request) map[string][]byte {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := s.Write(context.Background(), records.Actor{AccountID: "acc", GroupID: "g"}, r, &buf); err != nil {
+	if _, err := s.Write(context.Background(), records.Actor{AccountID: "acc", GroupID: "g"}, r, &buf); err != nil {
 		t.Fatal(err)
 	}
 	zr, err := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
@@ -178,7 +179,7 @@ func TestAReadFailureStopsTheExportInsteadOfWritingAShortOne(t *testing.T) {
 	s := svc()
 	s.Calendars = fakeCals{err: errors.New("no")}
 	var buf bytes.Buffer
-	if err := s.Write(context.Background(), records.Actor{}, Request{Modules: []string{ModCalendars}}, &buf); err == nil {
+	if _, err := s.Write(context.Background(), records.Actor{}, Request{Modules: []string{ModCalendars}}, &buf); err == nil {
 		t.Fatal("a calendar that could not be read was skipped quietly")
 	}
 }
@@ -249,9 +250,92 @@ func TestAlbumPhotosComeOutAsTheOriginalFilesWithTheirChecksums(t *testing.T) {
 	}
 }
 
-func TestAPictureThatCannotBeReadStopsTheExport(t *testing.T) {
+type damagedFiles struct {
+	fakeFiles
+	damaged string
+}
+
+type brokenReader struct{ done bool }
+
+func (r *brokenReader) Read(p []byte) (int, error) {
+	if r.done {
+		return 0, errors.New("the file's integrity check failed")
+	}
+	r.done = true
+	return copy(p, "half a pic"), nil
+}
+
+func (d damagedFiles) Open(ctx context.Context, a records.Actor, id string) (blobs.Blob, io.ReadCloser, error) {
+	if id == d.damaged {
+		return blobs.Blob{ID: id}, io.NopCloser(&brokenReader{}), nil
+	}
+	return d.fakeFiles.Open(ctx, a, id)
+}
+
+func TestOneUnreadableOrDamagedPictureIsLeftOutAndSaidSoButTheRestComes(t *testing.T) {
+	s := withAlbums("b2")
+	s.Files = damagedFiles{fakeFiles: fakeFiles{unreadable: "b2"}, damaged: "bad"}
 	var buf bytes.Buffer
-	if err := withAlbums("b2").Write(context.Background(), records.Actor{}, Request{Modules: []string{ModAlbums}}, &buf); err == nil {
-		t.Fatal("a picture that could not be opened was left out quietly")
+	res, err := s.Write(context.Background(), records.Actor{}, Request{Modules: []string{ModAlbums}}, &buf)
+	if err != nil || len(res.Skipped) != 2 {
+		t.Fatalf("one missing and one damaged file should be skipped and listed: %+v %v", res, err)
+	}
+	zr, _ := zip.NewReader(bytes.NewReader(buf.Bytes()), int64(buf.Len()))
+	got := map[string]string{}
+	for _, f := range zr.File {
+		rc, _ := f.Open()
+		b, _ := io.ReadAll(rc)
+		rc.Close()
+		got[f.Name] = string(b)
+	}
+	if got["albums/Cedar picnic/Lunch.png"] != "picture b1" {
+		t.Fatalf("the readable picture is missing: %v", got)
+	}
+	for name := range got {
+		if strings.Contains(name, "bad.png") || strings.Contains(name, "(2)") {
+			t.Errorf("%s should have been left out", name)
+		}
+	}
+	for _, where := range []string{"README.txt", "index.html", "manifest.json"} {
+		text := got[where]
+		if !strings.Contains(text, "its file is damaged") || !strings.Contains(text, "its file could not be opened") {
+			t.Errorf("%s does not say what is missing: %s", where, text)
+		}
+	}
+	if strings.Contains(got["albums/photos.json"], "Lunch (2)") {
+		t.Error("the captions list names a file that is not there")
+	}
+}
+
+type fakeMeetings struct{ off bool }
+
+func (f fakeMeetings) List(context.Context, records.Actor) ([]meetings.Meeting, error) {
+	if f.off {
+		return nil, meetings.ErrOff
+	}
+	return []meetings.Meeting{{ID: "m1", Title: "Weekend plans", Scheduled: "2026-12-20", State: "ended", Organizer: "mem_sam",
+		Items: []meetings.Item{{Title: "Picnic", Text: "Where?", Notes: "Cedar park", Jobs: []meetings.Job{{Text: "Book the shelter", Due: "2026-12-22"}}}}, Minutes: "We chose the park."}}, nil
+}
+
+func TestMeetingsComeOutAsMarkdownAndSwitchedOffIsNotAnError(t *testing.T) {
+	s := svc()
+	s.Meetings = fakeMeetings{}
+	files := build(t, s, Request{Modules: []string{ModMeetings}})
+	md := string(files["meetings/2026-12-20 Weekend plans.md"])
+	for _, want := range []string{"# Weekend plans", "## Picnic", "Notes: Cedar park", "- [ ] Book the shelter (due 2026-12-22)", "## Minutes", "We chose the park."} {
+		if !strings.Contains(md, want) {
+			t.Errorf("meeting file lacks %q:\n%s", want, md)
+		}
+	}
+	s.Meetings = fakeMeetings{off: true}
+	p, err := s.Preview(context.Background(), records.Actor{}, Request{Modules: []string{ModMeetings}})
+	if err != nil || p.Included[0].Count != 0 || p.Included[0].Note == "" {
+		t.Fatalf("a tool switched off: %+v %v", p, err)
+	}
+	files = build(t, s, Request{Modules: []string{ModMeetings}})
+	for n := range files {
+		if strings.HasPrefix(n, "meetings/") {
+			t.Errorf("%s from a tool that is off", n)
+		}
 	}
 }
