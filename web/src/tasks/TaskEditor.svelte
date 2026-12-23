@@ -7,6 +7,7 @@
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import { toLocalInput, toServerTime } from './kinds';
+  import { reminderChoices, reminderLabel, toggleReminder } from '../calendar/rules';
 
   let { api, groupId, task, members, others, onsaved, onconvert, ondelete, onclose }: {
     api: Api;
@@ -29,6 +30,16 @@
   let assignees = $state<string[]>([...(init?.assignees ?? [])]);
   let prerequisites = $state<string[]>([...(init?.prerequisites ?? [])]);
   let items = $state<{ id?: string; text: string; done: boolean }[]>((init?.items ?? []).map((i) => ({ id: i.id, text: i.text, done: i.done })));
+  let reminders = $state<number[]>([...(init?.reminders ?? [])]);
+  let onlyKinds = $state<string[]>([...(init?.onlyKinds ?? [])]);
+  let exceptKinds = $state<string[]>([...(init?.exceptKinds ?? [])]);
+  let dayKinds = $state<{ id: string; name: string }[]>([]);
+  let held = $state<string[]>([]);
+  // Kinds of day are offered only to people allowed to read them.
+  $effect(() => {
+    void api.dayKinds(groupId).then((l) => (dayKinds = l.profiles.map((p) => ({ id: p.id, name: p.name })))).catch(() => (dayKinds = []));
+    if (init) void api.heldTaskReminders(groupId, init.id).then((r) => (held = r.due)).catch(() => (held = []));
+  });
   let more = $state(!!init);
   let busy = $state(false);
   let error = $state('');
@@ -55,6 +66,9 @@
           notes: notes || undefined,
           priority: priority !== 'normal' ? priority : undefined,
           due: toServerTime(due) || undefined,
+          reminders: reminders.length ? reminders : undefined,
+          onlyKinds: onlyKinds.length ? onlyKinds : undefined,
+          exceptKinds: exceptKinds.length ? exceptKinds : undefined,
           assignees: assignees.length ? assignees : undefined,
           items: itemTexts.length ? itemTexts : undefined,
           changeId: newChangeId(),
@@ -67,6 +81,9 @@
         if (notes !== cur.notes) patch.notes = notes;
         if (priority !== cur.priority) patch.priority = priority;
         if ((toServerTime(due) || '') !== cur.due) patch.due = toServerTime(due);
+        if (!same(reminders.map(String), (cur.reminders ?? []).map(String))) patch.reminders = reminders;
+        if (!same(onlyKinds, cur.onlyKinds ?? [])) patch.onlyKinds = onlyKinds;
+        if (!same(exceptKinds, cur.exceptKinds ?? [])) patch.exceptKinds = exceptKinds;
         const nextItems = items.filter((i) => i.text.trim()).map((i) => ({ id: i.id, text: i.text.trim(), done: i.done }));
         const oldItems = JSON.stringify(cur.items.map((i) => [i.id, i.text, i.done]));
         if (JSON.stringify(nextItems.map((i) => [i.id, i.text, i.done])) !== oldItems) patch.items = nextItems;
@@ -105,6 +122,26 @@
           <input type="datetime-local" bind:value={due} />
         </label>
       </div>
+      {#if due}
+        <fieldset>
+          <legend>Remind before it is due</legend>
+          {#each [...reminderChoices.map((c) => c.minutes), ...reminders.filter((m) => !reminderChoices.some((c) => c.minutes === m))].sort((a, b) => a - b) as m (m)}
+            <label class="check"><input type="checkbox" checked={reminders.includes(m)} onchange={(ev) => (reminders = toggleReminder(reminders, m, ev.currentTarget.checked))} /> {reminderLabel(m)}</label>
+          {/each}
+          {#if reminders.length && dayKinds.length > 0}
+            <p class="quiet">Only remind people on these kinds of day (none ticked means every day):</p>
+            {#each dayKinds as k (k.id)}
+              <label class="check"><input type="checkbox" checked={onlyKinds.includes(k.id)} onchange={() => (onlyKinds = toggle(onlyKinds, k.id))} /> {k.name}</label>
+            {/each}
+            <p class="quiet">Do not remind people on these kinds of day:</p>
+            {#each dayKinds as k (k.id)}
+              <label class="check"><input type="checkbox" checked={exceptKinds.includes(k.id)} onchange={() => (exceptKinds = toggle(exceptKinds, k.id))} /> {k.name}</label>
+            {/each}
+            <p class="quiet">Someone whose kind of day is not known is still reminded.</p>
+          {/if}
+          {#if held.length}<p class="quiet">Held for you because of your kind of day: {held.map((h) => h.slice(0, 10)).join(', ')}.</p>{/if}
+        </fieldset>
+      {/if}
       <fieldset>
         <legend>Items</legend>
         {#each items as it, i (i)}
@@ -160,6 +197,7 @@
   .row { display: flex; flex-wrap: wrap; gap: var(--s3); }
   .row > * { flex: 1 1 10rem; }
   fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); margin: 0 0 var(--s3); padding: var(--s2) var(--s3); }
+  .quiet { color: var(--c-muted); font-size: var(--font-hint); }
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .item { display: flex; gap: var(--s2); margin-bottom: var(--s2); align-items: center; }
   .small, .link {
