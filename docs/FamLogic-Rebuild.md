@@ -2136,6 +2136,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 - [ ] Open a source item with the same authorization as its home module. Let people select categories and dates.
 - [ ] Redact obsolete entries and derived totals after access changes. Avoid a visible gap label that discloses the kind of hidden record.
+  - Built in S21 task 18 (Proposed engineering choices): the Feed and the Board keep no copy of what a person was allowed to read. Posts, comments, comment and reaction counts, Activity, Memories and notices are worked out from the person's access each time they ask, so losing the Feed or Calendar area, being suspended or being removed leaves nothing behind: no entry, title, count or cursor, and no marker that something is missing. Tests (`redaction_test.go`) take access away after a person has seen things and check every surface. On the web, a Feed or Board screen that is refused on its next load clears what it was showing at once. Notifications already sent carry only a category and a record reference, so opening one after access is lost shows nothing.
 - [ ] Open posts from their source, filter by category, and suppress expired or no-longer-authorized projections.
 - [ ] A correction to kudos stars is a linked reversal in the rewards ledger, never an edit of history. (IDEA-067)
 - [ ] Add a function…
