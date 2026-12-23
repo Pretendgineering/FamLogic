@@ -6630,6 +6630,27 @@ type HomeStarters struct {
 	Templates []HomeStarter `json:"templates"`
 }
 
+// HouseholdAwayRequest defines model for HouseholdAwayRequest.
+type HouseholdAwayRequest struct {
+	// Except Membership ids who are not away.
+	Except *[]string `json:"except,omitempty"`
+
+	// From The first day away, like 2026-12-24.
+	From string `json:"from"`
+
+	// Reason Seen only by each person and people who may set absences.
+	Reason *string `json:"reason,omitempty"`
+
+	// Until The last day away.
+	Until string `json:"until"`
+}
+
+// HouseholdAwayResult defines model for HouseholdAwayResult.
+type HouseholdAwayResult struct {
+	// People How many people were set away.
+	People int `json:"people"`
+}
+
 // ImmichSource defines model for ImmichSource.
 type ImmichSource struct {
 	Created time.Time `json:"created"`
@@ -8574,6 +8595,7 @@ type Routine struct {
 	Emoji        *string       `json:"emoji,omitempty"`
 	EndWhenDone  bool          `json:"endWhenDone"`
 	EndsAfterMin int           `json:"endsAfterMin"`
+	Essential    *bool         `json:"essential,omitempty"`
 	Guided       bool          `json:"guided"`
 	Id           string        `json:"id"`
 	Kind         RoutineKind   `json:"kind"`
@@ -8625,8 +8647,11 @@ type RoutineInput struct {
 	EndWhenDone *bool   `json:"endWhenDone,omitempty"`
 
 	// EndsAfterMin 0 means until the next start or closed by hand.
-	EndsAfterMin *int  `json:"endsAfterMin,omitempty"`
-	Guided       *bool `json:"guided,omitempty"`
+	EndsAfterMin *int `json:"endsAfterMin,omitempty"`
+
+	// Essential Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
+	Essential *bool `json:"essential,omitempty"`
+	Guided    *bool `json:"guided,omitempty"`
 
 	// Id Leave out to create.
 	Id      *string          `json:"id,omitempty"`
@@ -10364,6 +10389,9 @@ type AcceptChecklistTemplateJSONRequestBody = AcceptChecklistTemplateRequest
 
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
+
+// SetHouseholdAwayJSONRequestBody defines body for SetHouseholdAway for application/json ContentType.
+type SetHouseholdAwayJSONRequestBody = HouseholdAwayRequest
 
 // ReturnFromChoreAbsenceJSONRequestBody defines body for ReturnFromChoreAbsence for application/json ContentType.
 type ReturnFromChoreAbsenceJSONRequestBody = ReturnFromChoreAbsenceRequest

@@ -398,3 +398,26 @@ func TestComingBackEarlyEndsTheTimeAwayFromThatDayOnly(t *testing.T) {
 		t.Fatal("an absence that had not started is taken back")
 	}
 }
+
+func TestHouseholdAwaySetsEveryoneAwayExceptThoseListed(t *testing.T) {
+	f, ctx := newFx(t)
+	n, err := f.c.AwayHousehold(ctx, f.jules, "2026-12-24", "2026-12-28", "holiday", []string{f.caseyMem})
+	if err != nil || n < 1 {
+		t.Fatalf("household away: %d %v", n, err)
+	}
+	l, _ := f.c.Absences(ctx, f.jules)
+	if len(l) != n {
+		t.Fatalf("one absence each: %d vs %d", len(l), n)
+	}
+	for _, x := range l {
+		if x.MemberID == f.caseyMem {
+			t.Fatal("a person who was left out is away")
+		}
+	}
+	if _, err := f.c.AwayHousehold(ctx, f.casey, "2026-12-24", "2026-12-28", "", nil); err == nil {
+		t.Fatal("a person without the grant set the household away")
+	}
+	if _, err := f.c.AwayHousehold(ctx, f.jules, "2026-12-28", "2026-12-24", "", nil); err == nil {
+		t.Fatal("dates the wrong way round are refused")
+	}
+}

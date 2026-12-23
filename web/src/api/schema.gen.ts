@@ -5045,6 +5045,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chores/absences/household": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set everyone in the group away for the same days
+         * @description Household Away mode. Records one absence for each person, except those listed, so each can still come back early alone. Needs the assign grant.
+         */
+        post: operations["setHouseholdAway"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chores/absences/{absenceId}": {
         parameters: {
             query?: never;
@@ -11676,6 +11698,20 @@ export interface components {
             occurrenceKey: string;
             member: string;
         };
+        HouseholdAwayRequest: {
+            /** @description The first day away, like 2026-12-24. */
+            from: string;
+            /** @description The last day away. */
+            until: string;
+            /** @description Seen only by each person and people who may set absences. */
+            reason?: string;
+            /** @description Membership ids who are not away. */
+            except?: string[];
+        };
+        HouseholdAwayResult: {
+            /** @description How many people were set away. */
+            people: number;
+        };
         ReturnFromChoreAbsenceRequest: {
             /** @description The first day back, like 2026-12-24. Today when left out. */
             day?: string;
@@ -11904,6 +11940,8 @@ export interface components {
             endWhenDone?: boolean;
             carryover?: boolean;
             guided?: boolean;
+            /** @description Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was. */
+            essential?: boolean;
             steps: components["schemas"]["RoutineStep"][];
         };
         Routine: {
@@ -11920,6 +11958,7 @@ export interface components {
             endWhenDone: boolean;
             carryover: boolean;
             guided: boolean;
+            essential?: boolean;
             retired: boolean;
             steps: components["schemas"]["RoutineStep"][];
         };
@@ -29664,6 +29703,68 @@ export interface operations {
                 };
             };
             /** @description No such group or chore, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setHouseholdAway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdAwayRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdAwayResult"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

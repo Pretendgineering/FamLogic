@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Api, ApiError, type GroupMembership, type Member } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Member, type Routine, type RoutineInput } from '../api/client';
   import Card from '../ui/Card.svelte';
   import Field from '../ui/Field.svelte';
   import Button from '../ui/Button.svelte';
@@ -16,6 +16,9 @@
   let error = $state('');
   let busy = $state(false);
   let loaded = $state(false);
+  let routines = $state<Routine[]>([]);
+  let household = $state(false);
+  let leftOut = $state<string[]>([]);
 
   const nameOf = (id: string) => (id === me ? 'You' : (members.find((m) => m.membershipId === id)?.displayName ?? 'Someone'));
   const today = () => new Date().toISOString().slice(0, 10);
@@ -34,11 +37,37 @@
   const load = () => guard(async () => {
     list = (await api.choreAbsences(group.groupId)).absences.filter((a) => a.until >= today());
     if (!who) who = me;
+    try {
+      routines = (await api.routines(group.groupId)).routines;
+    } catch {
+      routines = [];
+    }
     loaded = true;
   });
   $effect(() => {
     void group.groupId;
     void load();
+  });
+  // Routines that start on a schedule and would pause for the people about to be away.
+  const pausing = $derived(
+    routines.filter((r) => r.kind === 'routine' && !r.retired && !r.essential && !!r.start && r.members.some((m) => (household ? !leftOut.includes(m) : m === who))),
+  );
+  const keep = (r: Routine) => guard(async () => {
+    const body: RoutineInput = {
+      id: r.id, title: r.title, emoji: r.emoji, kind: r.kind, members: r.members, start: r.start, zone: r.zone, rule: r.rule,
+      endsAfterMin: r.endsAfterMin, endWhenDone: r.endWhenDone, carryover: r.carryover, guided: r.guided, essential: true,
+      steps: r.steps.map((st) => ({ id: st.id, text: st.text, picture: st.picture, durationKind: st.durationKind, durationSecs: st.durationSecs })),
+    };
+    const saved = await api.saveRoutine(group.groupId, body);
+    routines = routines.map((x) => (x.id === saved.id ? saved : x));
+  });
+  const toggleLeft = (id: string) => (leftOut = leftOut.includes(id) ? leftOut.filter((x) => x !== id) : [...leftOut, id]);
+  const addHousehold = () => guard(async () => {
+    await api.setHouseholdAway(group.groupId, { from, until: until || from, ...(reason.trim() ? { reason: reason.trim() } : {}), ...(leftOut.length ? { except: leftOut } : {}) });
+    from = until = reason = '';
+    household = false;
+    leftOut = [];
+    list = (await api.choreAbsences(group.groupId)).absences.filter((a) => a.until >= today());
   });
   const add = () => guard(async () => {
     await api.addChoreAbsence(group.groupId, { memberId: who, from, until: until || from, ...(reason.trim() ? { reason: reason.trim() } : {}) });
@@ -68,18 +97,36 @@
   </ul>
   {#if canSet}
     <h3>Add time away</h3>
+    <label class="check"><input type="checkbox" bind:checked={household} /> The whole household</label>
+    {#if household}
+      <fieldset>
+        <legend>Not away</legend>
+        {#each members.filter((m) => !m.suspended) as m (m.membershipId)}
+          <label class="check"><input type="checkbox" checked={leftOut.includes(m.membershipId)} onchange={() => toggleLeft(m.membershipId)} /> {m.membershipId === me ? 'Me' : m.displayName}</label>
+        {/each}
+      </fieldset>
+    {:else}
     <label class="f">Who
       <select bind:value={who}>
         <option value={me}>Me</option>
         {#each members.filter((m) => m.membershipId !== me) as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}
       </select>
     </label>
+    {/if}
     <div class="row">
       <Field label="First day" type="date" bind:value={from} />
       <Field label="Last day (optional)" type="date" bind:value={until} />
     </div>
     <Field label="Reason (optional, private)" bind:value={reason} />
-    <div class="acts"><Button disabled={busy || !from} onclick={() => void add()}>Add</Button></div>
+    {#if pausing.length > 0}
+      <p class="quiet">These routines will not start while {household ? 'they are' : 'this person is'} away. Keep one running if it must not stop, such as medication or animal care.</p>
+      <ul>
+        {#each pausing as r (r.id)}
+          <li>{r.title} <Button variant="secondary" disabled={busy} onclick={() => void keep(r)}>Keep running</Button></li>
+        {/each}
+      </ul>
+    {/if}
+    <div class="acts"><Button disabled={busy || !from} onclick={() => void (household ? addHousehold() : add())}>{household ? 'Set everyone away' : 'Add'}</Button></div>
   {/if}
 </Card>
 
@@ -91,4 +138,6 @@
   .acts { display: flex; gap: var(--s2); }
   h3 { margin: var(--s3) 0 var(--s1); }
   .quiet { color: var(--c-muted); }
+  .check { display: flex; gap: var(--s2); align-items: center; margin-bottom: var(--s2); }
+  fieldset { border: 0; padding: 0; margin: 0 0 var(--s3); }
 </style>
