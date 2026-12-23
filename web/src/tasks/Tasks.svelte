@@ -11,6 +11,7 @@
   import Skeleton from '../ui/Skeleton.svelte';
   import Tabs from '../ui/Tabs.svelte';
   import ConvertDialog from './ConvertDialog.svelte';
+  import Snooze from '../snooze/Snooze.svelte';
   import TaskEditor from './TaskEditor.svelte';
   import { wantedRecord } from '../search/plan';
   import Templates from './Templates.svelte';
@@ -31,6 +32,7 @@
   let adding = $state(false);
   let editing = $state<Task | 'new' | null>(null);
   let converting = $state<Task | null>(null);
+  let snoozing = $state<Task | null>(null);
 
   const who = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
   let waiting = $state<TaskChange[]>([]);
@@ -241,6 +243,11 @@
               </ul>
             {/if}
           </div>
+          {#if t.status !== 'done' && tab === 'tasks'}
+            <button class="more snooze" aria-label="Snooze {t.title}" onclick={() => (snoozing = t)}>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 2M9 3.5h6" /></svg>
+            </button>
+          {/if}
           <button class="more" aria-label="Change {t.title}" onclick={() => (editing = t)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.6" /><circle cx="12" cy="12" r="1.6" /><circle cx="19" cy="12" r="1.6" /></svg>
           </button>
@@ -251,6 +258,10 @@
   {#if tab === 'checklists'}<Templates {api} groupId={group.groupId} {members} onstarted={() => void load().then(() => onchanged?.())} />{/if}
   {/if}
 </section>
+
+{#if snoozing}
+  <Snooze {api} groupId={group.groupId} recordRef={snoozing.id} title={snoozing.title} ondone={() => (snoozing = null)} onclose={() => (snoozing = null)} />
+{/if}
 
 {#if editing}
   <TaskEditor
@@ -321,4 +332,5 @@
   .box:disabled { color: var(--c-muted); cursor: not-allowed; }
   svg { width: 1.6em; height: 1.6em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .more svg { fill: currentColor; stroke: none; }
+  .snooze svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 </style>
