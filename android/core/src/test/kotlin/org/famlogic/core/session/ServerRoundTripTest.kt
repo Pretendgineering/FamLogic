@@ -563,6 +563,12 @@ class ServerRoundTripTest {
         assertEquals(listOf(0, 1, 2, 3, 4), set.weekdays)
         assertEquals(kind.id, dp.days(gid, kinds.me, "2027-01-04", 7).first().profileId)
         dp.remove(gid, set.id)
+        dp.addAbsence(gid, org.famlogic.core.api.models.AddChoreAbsenceRequest(kinds.me, "2027-01-10", "2027-01-12", "Camp"))
+        val away = dp.absences(gid).single()
+        assertEquals("Camp", away.reason)
+        dp.removeAbsence(gid, away.id)
+        assertTrue(dp.absences(gid).isEmpty())
+        assertTrue(dp.wakeSchedules(gid).isEmpty() && dp.timelines(gid).isEmpty())
         dp.retireKind(gid, kind.id)
         // My own notification settings: choose, lock-free reset, and the reminder switches.
         val st = b.mySettings

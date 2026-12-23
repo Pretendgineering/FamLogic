@@ -49,7 +49,7 @@ fun DayProfilesCard(model: DayProfilesModel) {
             FamField("Color (such as #3366aa)", s.newColor, model::newColor)
             FamButton("Add kind of day", model::addKind, enabled = !s.busy && s.newName.isNotBlank())
         }
-        if (kinds.profiles.isEmpty()) return@Column
+        if (kinds.profiles.isEmpty()) { Away(model, kinds.canAssign, kinds.me); return@Column }
 
         FamText("Days", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         if (kinds.canAssign) {
@@ -95,6 +95,64 @@ fun DayProfilesCard(model: DayProfilesModel) {
                 FamButton("See what changes", model::look, kind = ButtonKind.Secondary, enabled = !s.busy && model.ready(s))
                 FamButton("Save", model::save, enabled = !s.busy && model.ready(s))
             }
+        }
+        Away(model, kinds.canAssign, kinds.me)
+        if (kinds.canAssign) Changes(model)
+    }
+}
+
+/** Time away from chore rotations: passed over in a rotation for those days. */
+@Composable
+private fun Away(model: DayProfilesModel, canSet: Boolean, me: String) {
+    val s by model.state.collectAsState()
+    val c = Fam.colors
+    FamText("Away", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    FamText(DayWords.AWAY, style = FamTextStyle.Hint, color = c.muted)
+    if (s.loaded && s.absences.isEmpty()) FamText("Nobody is away now or coming up.", style = FamTextStyle.Hint, color = c.muted)
+    for (a in s.absences) {
+        FamText("${model.personName(a.memberId)}: ${a.from}${if (a.until != a.from) " to ${a.until}" else ""}${if (!a.reason.isNullOrEmpty()) ". ${a.reason}" else ""}")
+        if (canSet) FamButton("Remove time away for ${model.personName(a.memberId)} from ${a.from}", { model.removeAway(a.id) }, kind = ButtonKind.Secondary, enabled = !s.busy)
+    }
+    if (!canSet) return
+    FamText("Add time away", weight = FontWeight.SemiBold)
+    FamText("Who", style = FamTextStyle.Hint, color = c.muted)
+    FamChoice("Me", s.awayWho == me, { model.awayWho(me) })
+    for (m in s.members.filter { it.membershipId != me }) FamChoice("${m.displayName} (away)", s.awayWho == m.membershipId, { model.awayWho(m.membershipId) })
+    FamDateTimeField("First day", s.awayFrom, model::awayFrom, dateOnly = true)
+    FamDateTimeField("Last day (optional)", s.awayUntil, model::awayUntil, dateOnly = true)
+    FamField("Reason (optional, private)", s.awayReason, model::awayReason)
+    FamButton("Add time away", model::addAway, enabled = !s.busy && s.awayFrom.isNotEmpty())
+}
+
+/** What a kind of day changes: the times on a wake clock, and which timeline a person follows. */
+@Composable
+private fun Changes(model: DayProfilesModel) {
+    val s by model.state.collectAsState()
+    val c = Fam.colors
+    val kinds = s.kinds ?: return
+    if (s.schedules.isEmpty() && s.timelines.isEmpty()) return
+    FamText("What a kind of day changes", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    FamText(DayWords.CHANGES, style = FamTextStyle.Hint, color = c.muted)
+    if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
+    for (sc in s.schedules) {
+        FamText("Wake Up Clock: ${sc.label} (${model.personName(sc.subjectId)})", weight = FontWeight.SemiBold)
+        for (k in kinds.profiles) {
+            val t = model.shown(sc, k.id)
+            FamText(k.name, weight = FontWeight.SemiBold)
+            FamField("Nearly time (${sc.label}, ${k.name})", t[0], { model.editTimes(sc, k.id, 0, it) })
+            FamField("Time to get up (${sc.label}, ${k.name})", t[1], { model.editTimes(sc, k.id, 1, it) })
+            FamField("Bedtime (${sc.label}, ${k.name})", t[2], { model.editTimes(sc, k.id, 2, it) })
+            FamText(if (sc.kindDays?.get(k.id) != null) "Set for this kind of day." else "Same as usual. Change a time and save to set it.", style = FamTextStyle.Hint, color = c.muted)
+            FamButton("Save times for ${k.name}", { model.saveTimes(sc, k.id) }, enabled = !s.busy && s.draft.containsKey("${sc.id}|${k.id}"))
+            if (sc.kindDays?.get(k.id) != null) FamButton("Same as usual for ${k.name}", { model.clearTimes(sc, k.id) }, kind = ButtonKind.Secondary, enabled = !s.busy)
+        }
+    }
+    if (s.timelines.isNotEmpty()) {
+        FamText("Timelines", weight = FontWeight.SemiBold)
+        for (m in s.members) for (k in kinds.profiles) {
+            FamText("${m.displayName}, ${k.name}")
+            FamChoice("Usual timeline (${m.displayName}, ${k.name})", (s.followed[m.membershipId]?.get(k.id) ?: "").isEmpty(), { model.pickTimeline(m.membershipId, k.id, "") })
+            for (t in s.timelines) FamChoice("${t.name} (${m.displayName}, ${k.name})", s.followed[m.membershipId]?.get(k.id) == t.id, { model.pickTimeline(m.membershipId, k.id, t.id) })
         }
     }
 }
