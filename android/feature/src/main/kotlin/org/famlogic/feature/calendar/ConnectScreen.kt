@@ -32,13 +32,14 @@ import org.famlogic.feature.people.rememberCopy
 @Composable
 fun ConnectScreen(model: ConnectModel, onClose: () -> Unit) {
     val s by model.state.collectAsState()
+    val may = org.famlogic.feature.shell.LocalMay.current
     val c = Fam.colors
     val copy = rememberCopy()
     FamCard(title = "Connect other calendars") {
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         if (s.done.isNotEmpty()) FamBanner(BannerKind.Success, s.done)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-            for (p in ConnectPage.entries) FamButton(p.label, { model.page(p) }, kind = if (s.page == p) ButtonKind.Primary else ButtonKind.Secondary)
+            for (p in ConnectPage.entries.filter { it != ConnectPage.Follow || may("calendar", "create_personal") }) FamButton(p.label, { model.page(p) }, kind = if (s.page == p) ButtonKind.Primary else ButtonKind.Secondary)
         }
         when (s.page) {
             ConnectPage.Apps -> {

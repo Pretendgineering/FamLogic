@@ -67,12 +67,17 @@ fun ShellRoot(model: ShellModel, systemDark: Boolean = isSystemInDarkTheme()) {
     val state by model.state.collectAsState()
     val home by model.homeState.collectAsState()
     FamTheme(state.prefs, systemDark) {
-        ShellContent(state, home, model, systemDark)
+        androidx.compose.runtime.CompositionLocalProvider(LocalMay provides state::may) {
+            ShellContent(state, home, model, systemDark)
+        }
     }
 }
 
 /** How many changes the server has told this device about; screens reload their data when it moves. */
 val LocalChangesSeen = androidx.compose.runtime.compositionLocalOf { 0 }
+
+/** Whether the person's rules allow an action in the open group (area, action); true when the rules could not be read. */
+val LocalMay = androidx.compose.runtime.compositionLocalOf<(String, String) -> Boolean> { { _, _ -> true } }
 
 @Composable
 fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDark: Boolean) {
@@ -309,9 +314,12 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
     }
     if (active != null) {
         Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-            for (f in GroupFeature.visible(active.isGroupAdmin, state.viewable)) {
-                FamButton(f.label, { part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
-                FamText(f.hint, style = FamTextStyle.Hint, color = Fam.colors.muted)
+            for ((section, parts) in GroupFeature.grouped(active.isGroupAdmin, state.viewable)) {
+                FamText(section.label, style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+                for (f in parts) {
+                    FamButton(f.label, { part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
+                    FamText(f.hint, style = FamTextStyle.Hint, color = Fam.colors.muted)
+                }
             }
         }
     }

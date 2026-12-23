@@ -186,6 +186,8 @@ data class TripsState(
 /** The same words as the web's Trips (web/src/trips/Trips.svelte). */
 object TripWords {
     const val EMPTY = "No trips yet. Plan one and add the stops along the way."
+    /** For a person whose rules do not let them plan one. */
+    const val EMPTY_PLAIN = "No trips yet."
     const val NO_DAY = "Not planned for a day yet"
     const val SHARE_ABOUT = "Everyone in this group will be able to see this trip and every stop on it. You can limit it to the travelers again later."
     const val REMOVE_ABOUT = "The trip and all its stops go to the recycle bin."
