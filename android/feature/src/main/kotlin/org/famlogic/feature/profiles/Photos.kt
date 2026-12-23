@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,15 +57,24 @@ import org.famlogic.core.ui.FamTextStyle
  * Photos and emoji share one frame, as on the web.
  */
 @Composable
-fun ProfileAvatar(p: Profile, photos: Map<String, ByteArray>, size: Int = 40) {
-    val bytes = photos[p.photo]
-    val bitmap = remember(p.photo, bytes) { bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
+fun ProfileAvatar(p: Profile, photos: Map<String, ByteArray>, size: Int = 40) =
+    Avatar(p.photo, p.color, p.emoji.ifEmpty { ProfileKinds.shownName(p).take(1).uppercase() }, photos, size)
+
+/**
+ * One frame for a picture: the photo with a ring in the person's own colour (the line colour when there is none),
+ * or the emoji or first letter on a soft tile.
+ */
+@Composable
+fun Avatar(photo: String, color: String, fallback: String, photos: Map<String, ByteArray>, size: Int = 40) {
+    val bytes = photos[photo]
+    val bitmap = remember(photo, bytes) { bytes?.let { runCatching { BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() } }
     val base = Modifier.size(size.dp).clip(CircleShape).semantics { contentDescription = "" }
     if (bitmap != null) {
-        Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = base)
+        val ring = runCatching { Color(android.graphics.Color.parseColor(color)) }.getOrDefault(Fam.colors.line)
+        Image(bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop, modifier = base.border(3.dp, ring, CircleShape))
     } else {
         Box(base.background(Fam.colors.accentSoft), contentAlignment = Alignment.Center) {
-            FamText(p.emoji.ifEmpty { ProfileKinds.shownName(p).take(1).uppercase() }, style = FamTextStyle.Title)
+            FamText(fallback, style = FamTextStyle.Title)
         }
     }
 }
@@ -146,9 +156,14 @@ fun PhotoCropper(bitmap: Bitmap, onUse: (ByteArray) -> Unit, onCancel: () -> Uni
 }
 
 /** The photo controls on a card being changed: add or change a photo, take it off, and the cropper while one is chosen. */
+@Composable
+fun PhotoControls(p: Profile, photos: Map<String, ByteArray>, busy: Boolean, model: ProfilesModel) =
+    PhotoPicker({ ProfileAvatar(p, photos, size = 72) }, p.photo.isNotEmpty(), busy) { model.keepPhoto(p, it) }
+
+/** The same controls for anything with a picture: [avatar] draws it, [keep] gets the square JPEG or null to take it off. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PhotoControls(p: Profile, photos: Map<String, ByteArray>, busy: Boolean, model: ProfilesModel) {
+fun PhotoPicker(avatar: @Composable () -> Unit, hasPhoto: Boolean, busy: Boolean, keep: (ByteArray?) -> Unit) {
     val context = LocalContext.current
     var chosen by remember { mutableStateOf<Bitmap?>(null) }
     var problem by remember { mutableStateOf("") }
@@ -160,15 +175,15 @@ fun PhotoControls(p: Profile, photos: Map<String, ByteArray>, busy: Boolean, mod
     }
     val bmp = chosen
     if (bmp != null) {
-        PhotoCropper(bmp, onUse = { jpeg -> model.keepPhoto(p, jpeg); chosen = null }, onCancel = { chosen = null }, busy = busy)
+        PhotoCropper(bmp, onUse = { jpeg -> keep(jpeg); chosen = null }, onCancel = { chosen = null }, busy = busy)
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-        ProfileAvatar(p, photos, size = 72)
+        avatar()
         if (problem.isNotEmpty()) FamBanner(BannerKind.Error, problem)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-            FamButton(if (p.photo.isEmpty()) "Add a photo" else "Change photo", { pick.launch("image/*") }, kind = ButtonKind.Secondary)
-            if (p.photo.isNotEmpty()) FamButton("Remove photo", { model.keepPhoto(p, null) }, kind = ButtonKind.Secondary, busy = busy)
+            FamButton(if (!hasPhoto) "Add a photo" else "Change photo", { pick.launch("image/*") }, kind = ButtonKind.Secondary)
+            if (hasPhoto) FamButton("Remove photo", { keep(null) }, kind = ButtonKind.Secondary, busy = busy)
         }
     }
 }

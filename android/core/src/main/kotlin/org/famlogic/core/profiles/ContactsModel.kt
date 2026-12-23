@@ -27,6 +27,8 @@ data class ContactsState(
     val export: Pair<String, String>? = null,
     val busy: Boolean = false,
     val error: String = "",
+    /** Pictures already fetched, by photo id. */
+    val photos: Map<String, ByteArray> = emptyMap(),
 ) {
     val shown get() = list.filter { c -> query.isBlank() || listOf(c.name, c.organization, c.relationship).any { it.contains(query.trim(), ignoreCase = true) } }
 }
@@ -88,6 +90,41 @@ class ContactsModel(
             }
             _state.update { it.copy(busy = false) }
             load(keepError = failed)
+        }
+    }
+
+    private val asked = mutableSetOf<String>()
+
+    /** Fetch a contact's picture once (each photo is kept under its own id, so it never changes). */
+    fun loadPhoto(c: Contact) {
+        val g = groupId ?: return
+        val id = c.photo.orEmpty()
+        if (id.isEmpty() || id in _state.value.photos || !asked.add(id)) return
+        scope.launch {
+            val bytes = backend()?.photo(g, id)
+            if (bytes == null) asked.remove(id) else _state.update { it.copy(photos = it.photos + (id to bytes)) }
+        }
+    }
+
+    /** Keep a new square photo (or take it off with null) at once, apart from the rest of the contact. */
+    fun keepPhoto(c: Contact, jpeg: ByteArray?) {
+        val g = groupId ?: return
+        _state.update { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val saved = b.setPhoto(g, c, jpeg)
+                _state.update { s ->
+                    s.copy(
+                        busy = false,
+                        editing = s.editing?.takeIf { it.contact?.id == saved.id }?.copy(contact = saved),
+                        list = s.list.map { if (it.id == saved.id) saved else it },
+                        open = s.open?.takeIf { it.id == saved.id }?.let { saved.copy(notes = it.notes) } ?: s.open,
+                    )
+                }
+            } catch (e: ShellProblem) {
+                fail(e, "Could not keep this photo.")
+            }
         }
     }
 

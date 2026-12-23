@@ -51,6 +51,10 @@ interface ContactsBackend {
     suspend fun delete(groupId: String, contactId: String)
     suspend fun setShared(groupId: String, contact: Contact, shared: Boolean)
     suspend fun vcard(groupId: String, contactId: String, notes: Boolean): String
+    /** Give a contact a photo (a square JPEG, already cropped), or take it off with null. Returns the contact after the change. */
+    suspend fun setPhoto(groupId: String, current: Contact, jpeg: ByteArray?): Contact
+    /** The stored picture for a photo id, or null if it cannot be fetched. */
+    suspend fun photo(groupId: String, blobId: String): ByteArray?
     suspend fun previewImport(groupId: String, vcard: String): List<ContactImportItem>
     suspend fun import(groupId: String, vcard: String, picks: List<Int>, shared: Boolean, addDuplicates: Boolean, changeId: String): ContactImportResult
 }
@@ -64,13 +68,33 @@ object NoContactsBackend : ContactsBackend {
     override suspend fun delete(groupId: String, contactId: String) = none()
     override suspend fun setShared(groupId: String, contact: Contact, shared: Boolean) = none()
     override suspend fun vcard(groupId: String, contactId: String, notes: Boolean) = none()
+    override suspend fun setPhoto(groupId: String, current: Contact, jpeg: ByteArray?) = none()
+    override suspend fun photo(groupId: String, blobId: String): ByteArray? = null
     override suspend fun previewImport(groupId: String, vcard: String) = none()
     override suspend fun import(groupId: String, vcard: String, picks: List<Int>, shared: Boolean, addDuplicates: Boolean, changeId: String) = none()
 }
 
 class ApiContactsBackend(private val baseUrl: String, private val client: Call.Factory = ApiClient.defaultClient) : ContactsBackend {
     private val api = ProfilesApi(baseUrl, client)
+    private val contactsApi = org.famlogic.core.api.apis.ContactsApi(baseUrl, client)
+    private val files = org.famlogic.core.api.apis.FilesApi(baseUrl, client)
     private val duplicate = org.famlogic.core.api.infrastructure.Serializer.moshi.adapter(ContactDuplicate::class.java)
+
+    override suspend fun setPhoto(groupId: String, current: Contact, jpeg: ByteArray?) = guarded {
+        val blobId = if (jpeg == null) "" else {
+            val f = java.io.File.createTempFile("photo", ".jpg")
+            try {
+                f.writeBytes(jpeg)
+                files.uploadBlob(groupId, "profile_photo", f, "photo.jpg").id
+            } finally { f.delete() }
+        }
+        contactsApi.setContactPhoto(groupId, current.id, org.famlogic.core.api.models.SetProfilePhotoRequest(baseRevision = current.revision, blobId = blobId, changeId = newChangeId()))
+    }
+
+    override suspend fun photo(groupId: String, blobId: String): ByteArray? = try {
+        val f = files.downloadBlob(groupId, blobId)
+        try { f.readBytes() } finally { f.delete() }
+    } catch (e: Exception) { null }
 
     override suspend fun list(groupId: String) = guarded { api.listContacts(groupId).contacts }
     override suspend fun get(groupId: String, contactId: String) = guarded { api.getContact(groupId, contactId) }

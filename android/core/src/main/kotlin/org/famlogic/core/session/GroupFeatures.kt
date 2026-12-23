@@ -15,6 +15,7 @@ enum class GroupFeature(val label: String, val hint: String, val area: String? =
     Profiles("Profiles", "People and pets in the family", "profiles"),
     Contacts("Contacts", "Shared address book"),
     Maintenance("Maintenance", "Home, vehicles and renewals", "maintenance"),
+    ScreenTime("Screen time", "Devices, app rules and requests for a child's phone", "launcher"),
     Vault("Vault", "Sealed family documents", groupAdminOnly = true),
     Appearance("Appearance", "View, theme and colors");
 

@@ -47,6 +47,7 @@ interface ShellBackend {
     val feed: org.famlogic.core.feed.FeedBackend get() = org.famlogic.core.feed.NoFeedBackend
     val recipes: org.famlogic.core.recipes.RecipesBackend get() = org.famlogic.core.recipes.NoRecipesBackend
     val maintenance: org.famlogic.core.maintenance.MaintenanceBackend get() = org.famlogic.core.maintenance.NoMaintenanceBackend
+    val screenTime: org.famlogic.core.screentime.ScreenTimeBackend get() = org.famlogic.core.screentime.NoScreenTimeBackend
     val contacts: org.famlogic.core.profiles.ContactsBackend get() = org.famlogic.core.profiles.NoContactsBackend
 
     suspend fun start(): StartState
@@ -122,6 +123,7 @@ class ApiBackend(
     override val feed = org.famlogic.core.feed.ApiFeedBackend(baseUrl, client)
     override val recipes = org.famlogic.core.recipes.ApiRecipesBackend(baseUrl, client)
     override val maintenance = org.famlogic.core.maintenance.ApiMaintenanceBackend(baseUrl, client)
+    override val screenTime = org.famlogic.core.screentime.ApiScreenTimeBackend(baseUrl, client)
     override val timers = org.famlogic.core.timers.ApiTimersBackend(baseUrl, client)
 
     private val identityApi = org.famlogic.core.api.apis.IdentityApi(baseUrl, client)
