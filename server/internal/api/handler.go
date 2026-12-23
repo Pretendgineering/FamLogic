@@ -444,6 +444,9 @@ func Handler(d Deps) http.Handler {
 	if d.Web != nil {
 		mux.Handle("GET /", d.Web)
 	}
+	if d.Audit != nil {
+		return auditing(mux, d.Identity, d.Audit)
+	}
 	return mux
 }
 
