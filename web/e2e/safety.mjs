@@ -61,6 +61,12 @@ await page.route('**/v1/**', (route) => {
     return json(plans[0], 201);
   }
   if (u.pathname === '/v1/groups/g1/safety/plans/p1') { plans = []; calls.push('PLAN REMOVED'); return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/safety/nudges' && req.method() === 'GET') return json({ nudges: [{ id: 'n1', kind: 'call_me', from: 'Casey', fromId: 'm2', to: 'Robin', toId: 'm1', at: '', seen: false }] });
+  if (u.pathname === '/v1/groups/g1/safety/nudges') { const b = req.postDataJSON(); calls.push(`NUDGE ${b.kind} ${b.to}`); return json({ id: 'n2', kind: b.kind, from: 'Robin', fromId: 'm1', to: 'Casey', toId: b.to, at: '', seen: false }, 201); }
+  if (u.pathname === '/v1/groups/g1/safety/nudges/n1/seen') { calls.push('SEEN n1'); return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/safety/rides' && req.method() === 'GET') return json({ rides: [{ id: 'r1', asker: 'Casey', askerId: 'm2', note: 'At the pool', status: 'open', at: '', expiresAt: '', answers: [{ membershipId: 'm1', name: 'Robin', answer: '', etaMin: 0, etaState: 'unavailable', answeredAt: '' }] }] });
+  if (u.pathname === '/v1/groups/g1/safety/rides') { const b = req.postDataJSON(); calls.push(`RIDE ${b.note} ${b.to.join(',')}`); return json({ id: 'r2', asker: 'Robin', askerId: 'm1', note: b.note, status: 'open', at: '', expiresAt: '', answers: [] }, 201); }
+  if (u.pathname === '/v1/groups/g1/safety/rides/r1/answer') { const b = req.postDataJSON(); calls.push(`ANSWER ${b.answer} ${b.etaMin}`); return json({ id: 'r1', asker: 'Casey', askerId: 'm2', note: 'At the pool', status: 'open', at: '', expiresAt: '', answers: [] }); }
   return route.abort();
 });
 await page.goto(base + '#/groups/safety');
@@ -94,6 +100,23 @@ check(calls.includes('PLAN Home from school 12345 900-960 15 0 false'), 'the win
 check((await text()).includes('Today: waiting'), "today's state is shown");
 await safety.getByRole('button', { name: 'Remove Home from school' }).click();
 await page.waitForSelector('text=Arrival window removed.');
+check((await text()).includes('Casey asks you to call'), 'a nudge is worded for its reader');
+await safety.getByLabel('Send to').selectOption('m2');
+await safety.getByRole('button', { name: 'Heart' }).click();
+await page.waitForSelector('text=Sent.');
+check(calls.includes('NUDGE heart m2'), 'a nudge was sent: ' + calls.join('|'));
+await safety.getByRole('button', { name: 'Dismiss' }).click();
+check(calls.includes('SEEN n1'), 'a nudge can be dismissed');
+check((await text()).includes('Casey asks for a lift: At the pool') && (await text()).includes('Robin has not answered'), 'a ride request shows its asker and who has not answered');
+await safety.getByLabel('Minutes until you get there').fill('12');
+await safety.getByRole('button', { name: 'On my way' }).click();
+await page.waitForSelector('text=Answered.');
+check(calls.includes('ANSWER on_my_way 12'), 'on my way carries my own estimate: ' + calls.join('|'));
+await safety.getByLabel('Where, and anything else').fill('Outside the gym');
+await safety.getByLabel('Casey').last().check();
+await safety.getByRole('button', { name: 'Ask for a lift' }).click();
+await page.waitForSelector('text=Asked.');
+check(calls.includes('RIDE Outside the gym m2'), 'a ride request was sent with no position: ' + calls.join('|'));
 await ctx.close();
 await browser.close();
 server.close();

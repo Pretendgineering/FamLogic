@@ -3,12 +3,12 @@
   // means handed to the notification outbox, never delivered or seen. Practice sends nothing. This does
   // not contact emergency services, and the screen says so.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type SafetyAlert, type SafetyContact, type SafetyPlan } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Member, type SafetyAlert, type SafetyContact, type SafetyNudge, type SafetyPlan, type SafetyRide } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
-  import { alertLine, dayNames, minutesToTime, timeToMinutes } from './words';
+  import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, rideAnswerLine, timeToMinutes } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -16,6 +16,12 @@
   let contacts = $state<SafetyContact[]>([]);
   let alerts = $state<SafetyAlert[]>([]);
   let plans = $state<SafetyPlan[]>([]);
+  let nudges = $state<SafetyNudge[]>([]);
+  let rides = $state<SafetyRide[]>([]);
+  let nudgeTo = $state('');
+  let rideNote = $state('');
+  let rideTo = $state<string[]>([]);
+  let etaFor = $state<Record<string, string>>({});
   let loaded = $state(false);
   let error = $state('');
   let note = $state('');
@@ -40,11 +46,13 @@
 
   async function load() {
     try {
-      const [m, c, a, p] = await Promise.all([api.members(group.groupId), api.safetyContacts(group.groupId), api.safetyAlerts(group.groupId), api.safetyPlans(group.groupId)]);
+      const [m, c, a, p, n, r] = await Promise.all([api.members(group.groupId), api.safetyContacts(group.groupId), api.safetyAlerts(group.groupId), api.safetyPlans(group.groupId), api.safetyNudges(group.groupId), api.safetyRides(group.groupId)]);
       members = m.members;
       contacts = c.contacts;
       alerts = a.alerts;
       plans = p.plans;
+      nudges = n.nudges;
+      rides = r.rides;
       roles = Object.fromEntries(contacts.map((x) => [x.membershipId, x.role]));
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load Safety.';
@@ -177,6 +185,75 @@
       <label class="f">Minutes more before the second group is told, 0 for never <input type="number" min="0" max="720" bind:value={escalate} /></label>
       <label class="check"><input type="checkbox" bind:checked={planPractice} /> Practice only: send nothing</label>
       <div class="acts"><Button busy={busy === 'plan'} onclick={addPlan}>Add arrival window</Button></div>
+    </div>
+  </Card>
+
+  <Card title="Nudges">
+    <div class="stack">
+      <label class="f">Send to
+        <select bind:value={nudgeTo}>
+          <option value="">Choose a person</option>
+          {#each others as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}
+        </select>
+      </label>
+      <div class="acts">
+        {#each Object.entries(nudgeLabels) as [kind, text]}
+          <Button variant="secondary" disabled={nudgeTo === ''} busy={busy === `n${kind}`} onclick={() => void act(`n${kind}`, () => api.sendSafetyNudge(group.groupId, nudgeTo, kind as SafetyNudge['kind']), 'Sent.')}>{text}</Button>
+        {/each}
+      </div>
+      {#if loaded && nudges.length === 0}
+        <EmptyState what="nudges for you yet" />
+      {:else}
+        <ul class="plain">
+          {#each nudges as n (n.id)}
+            <li class="row">
+              <span>{nudgeLine(n)}</span>
+              {#if !n.seen}<Button variant="secondary" busy={busy === `s${n.id}`} onclick={() => void act(`s${n.id}`, () => api.seeSafetyNudge(group.groupId, n.id), '')}>Dismiss</Button>{/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
+  </Card>
+
+  <Card title="Pick me up">
+    <div class="stack">
+      <p class="quiet">Asks the people you choose for a lift. No position is sent: say where you are in the note. It ends by itself after 90 minutes.</p>
+      <label class="f">Where, and anything else <input bind:value={rideNote} maxlength="200" /></label>
+      <fieldset>
+        <legend>Ask</legend>
+        {#each others as m (m.membershipId)}
+          <label class="check"><input type="checkbox" checked={rideTo.includes(m.membershipId)} onchange={(e) => (rideTo = e.currentTarget.checked ? [...rideTo, m.membershipId] : rideTo.filter((x) => x !== m.membershipId))} /> {m.displayName}</label>
+        {/each}
+      </fieldset>
+      <div class="acts"><Button disabled={rideTo.length === 0} busy={busy === 'ride'} onclick={() => void act('ride', async () => { await api.requestSafetyRide(group.groupId, rideNote.trim(), rideTo); rideNote = ''; rideTo = []; }, 'Asked.')}>Ask for a lift</Button></div>
+      {#if loaded && rides.length === 0}
+        <EmptyState what="lift requests yet" />
+      {:else}
+        <ul class="plain">
+          {#each rides as r (r.id)}
+            <li>
+              <strong>{r.askerId === group.membershipId ? 'You asked' : `${r.asker} asks`} for a lift</strong>{r.note ? `: ${r.note}` : ''}
+              <span class="quiet"> ({r.status === 'open' ? 'open' : r.status === 'done' ? 'picked up' : r.status === 'cancelled' ? 'cancelled' : 'ended'})</span>
+              <ul class="plain sub">
+                {#each r.answers as a (a.membershipId)}<li>{rideAnswerLine(a)}</li>{/each}
+              </ul>
+              {#if r.status === 'open' && r.askerId === group.membershipId}
+                <div class="acts">
+                  <Button variant="secondary" busy={busy === `d${r.id}`} onclick={() => void act(`d${r.id}`, () => api.endSafetyRide(group.groupId, r.id, true), 'Marked as picked up.')}>I was picked up</Button>
+                  <Button variant="secondary" busy={busy === `c${r.id}`} onclick={() => void act(`c${r.id}`, () => api.endSafetyRide(group.groupId, r.id, false), 'Cancelled.')}>Cancel</Button>
+                </div>
+              {:else if r.status === 'open'}
+                <div class="acts">
+                  <label class="f">Minutes until you get there <input inputmode="numeric" bind:value={etaFor[r.id]} /></label>
+                  <Button busy={busy === `w${r.id}`} onclick={() => void act(`w${r.id}`, () => api.answerSafetyRide(group.groupId, r.id, 'on_my_way', Number(etaFor[r.id] ?? 0)), 'Answered.')}>On my way</Button>
+                  <Button variant="secondary" busy={busy === `x${r.id}`} onclick={() => void act(`x${r.id}`, () => api.answerSafetyRide(group.groupId, r.id, 'cannot', 0), 'Answered.')}>I cannot</Button>
+                </div>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      {/if}
     </div>
   </Card>
 
