@@ -10023,6 +10023,17 @@ type SchoolSpan struct {
 	To   string `json:"to"`
 }
 
+// ScreenCamera defines model for ScreenCamera.
+type ScreenCamera struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ScreenCameraList defines model for ScreenCameraList.
+type ScreenCameraList struct {
+	Cameras []ScreenCamera `json:"cameras"`
+}
+
 // ScreenIdentifyRequest defines model for ScreenIdentifyRequest.
 type ScreenIdentifyRequest struct {
 	MembershipId string `json:"membershipId"`

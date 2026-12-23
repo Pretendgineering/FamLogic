@@ -622,6 +622,53 @@
           "default": ""
         }
       ]
+    },
+    {
+      "id": "cameras",
+      "label": "Cameras",
+      "module": "cameras",
+      "clients": [
+        "web"
+      ],
+      "sizes": [
+        "2x2",
+        "4x2",
+        "4x4"
+      ],
+      "minimum": "2x2",
+      "essential": {
+        "2x2": "A picture from the first camera this screen may show",
+        "4x2": "Pictures from up to two cameras this screen may show",
+        "4x4": "Pictures from up to four cameras this screen may show"
+      },
+      "empty": "No cameras to show",
+      "denied": "This screen may not show cameras",
+      "settings": [
+        {
+          "key": "seconds",
+          "label": "Update every",
+          "type": "choice",
+          "default": "10",
+          "options": [
+            {
+              "value": "5",
+              "label": "5 seconds"
+            },
+            {
+              "value": "10",
+              "label": "10 seconds"
+            },
+            {
+              "value": "30",
+              "label": "30 seconds"
+            },
+            {
+              "value": "60",
+              "label": "A minute"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

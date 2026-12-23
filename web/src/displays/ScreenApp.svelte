@@ -17,6 +17,7 @@
   import ShoppingList from '../home/tiles/ShoppingList.svelte';
   import MaintenanceDue from '../home/tiles/MaintenanceDue.svelte';
   import PictureFrame from './PictureFrame.svelte';
+  import CameraTile from './CameraTile.svelte';
   import catalogFile from '../home/catalog.gen.json';
 
   // A shared screen: TV, wall tablet or counter display. It signs in as itself,
@@ -232,6 +233,8 @@
               <MaintenanceDue readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('maintenance')} title={tileLabel('maintenance')} />
             {:else if it.tile === 'picture_frame'}
               <PictureFrame {api} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('picture_frame')} title={tileLabel('picture_frame')} seconds={Number(it.settings?.seconds) || 15} fit={typeof it.settings?.fit === 'string' ? it.settings.fit : 'cover'} order={typeof it.settings?.order === 'string' ? it.settings.order : 'sequential'} />
+            {:else if it.tile === 'cameras'}
+              <CameraTile {api} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('cameras')} title={tileLabel('cameras')} seconds={Number(it.settings?.seconds) || 10} />
             {:else}
               <h2>{tileLabel(it.tile)}</h2>
               <p>Still being built for screens.</p>

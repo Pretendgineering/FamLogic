@@ -14,6 +14,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/cameras"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
@@ -173,7 +174,7 @@ func TestDisplaysAPI(t *testing.T) {
 	}
 	// A screen's reads answer only for modules it may show, with the plain fields.
 	mux := http.NewServeMux()
-	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}, Tasks: fakeScreenTasks{}, Maintenance: fakeScreenMaintenance{}, Albums: fakeScreenAlbums{}, Timelines: fakeScreenTimelines{}, Feed: fakeScreenFeed{}})
+	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}, Tasks: fakeScreenTasks{}, Maintenance: fakeScreenMaintenance{}, Albums: fakeScreenAlbums{}, Timelines: fakeScreenTimelines{}, Feed: fakeScreenFeed{}, Cameras: fakeScreenCameras{screen: disp.Id}})
 	if rec := do(mux, "GET", "/v1/display/calendar/occurrences?from=2026-12-24T00:00:00Z&to=2026-12-25T00:00:00Z", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Pizza night") || strings.Contains(rec.Body.String(), "good plates") {
 		t.Fatalf("the screen's calendar: %d %s", rec.Code, rec.Body.String())
 	}
@@ -190,12 +191,12 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(mux, "GET", "/v1/display/meals?from=2026-12-24&days=1", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Soup") {
 		t.Fatalf("the screen's meals: %d %s", rec.Code, rec.Body.String())
 	}
-	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/announcements", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles", "/v1/display/checklists", "/v1/display/maintenance/due", "/v1/display/albums", "/v1/display/photos", "/v1/display/photos/blob_1/file", "/v1/display/feed/posts"} {
+	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/announcements", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles", "/v1/display/checklists", "/v1/display/maintenance/due", "/v1/display/albums", "/v1/display/photos", "/v1/display/photos/blob_1/file", "/v1/display/feed/posts", "/v1/display/cameras", "/v1/display/cameras/cam_1/snapshot"} {
 		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 404 {
 			t.Fatalf("%s is not shown by this screen: %d", p, rec.Code)
 		}
 	}
-	sc["viewer"] = map[string]any{"modules": []string{"board", "wakeclock", "profiles", "shopping", "maintenance", "photos", "feed"}, "albums": []string{"alb_1", "alb_2"}, "addGroceries": false, "timers": false}
+	sc["viewer"] = map[string]any{"modules": []string{"board", "wakeclock", "profiles", "shopping", "maintenance", "photos", "feed", "cameras"}, "albums": []string{"alb_1", "alb_2"}, "addGroceries": false, "timers": false}
 	if rec := do(h, "PUT", g+"/displays/"+disp.Id, jt.Token, sc); rec.Code != 200 {
 		t.Fatalf("allow board, wake clock and family: %d %s", rec.Code, rec.Body.String())
 	}
@@ -214,6 +215,21 @@ func TestDisplaysAPI(t *testing.T) {
 	}
 	if rec := do(mux, "GET", "/v1/display/photos/blob_other/file", *cl.Token, nil); rec.Code != 404 {
 		t.Fatalf("a picture outside the albums is not found: %d", rec.Code)
+	}
+	// A screen's cameras come from the grants made to that screen, named by its own sign-in and never the request.
+	if rec := do(mux, "GET", "/v1/display/cameras", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Front door") || strings.Contains(rec.Body.String(), "http") {
+		t.Fatalf("the screen's cameras: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(mux, "GET", "/v1/display/cameras/cam_1/snapshot", *cl.Token, nil); rec.Code != 200 || rec.Body.String() != "JPEGBYTES" || rec.Header().Get("Cache-Control") != "private, no-store" || rec.Header().Get("Content-Type") != "image/jpeg" {
+		t.Fatalf("the screen's picture: %d %v %q", rec.Code, rec.Header(), rec.Body.String())
+	}
+	for id, want := range map[string]int{"cam_other": 404, "cam_busy": 429, "cam_down": 502} {
+		if rec := do(mux, "GET", "/v1/display/cameras/"+id+"/snapshot", *cl.Token, nil); rec.Code != want {
+			t.Fatalf("%s: %d want %d", id, rec.Code, want)
+		}
+	}
+	if rec := do(mux, "GET", "/v1/display/cameras", jt.Token, nil); rec.Code != 401 {
+		t.Fatalf("an account token is no screen: %d", rec.Code)
 	}
 	// The day bar answers only with the Timeline the screen's own profile names.
 	if rec := do(mux, "GET", "/v1/display/timeline", *cl.Token, nil); rec.Code != 404 {
@@ -336,4 +352,26 @@ type fakeScreenFeed struct{}
 
 func (fakeScreenFeed) ScreenPosts(context.Context, string) ([]feed.Post, error) {
 	return []feed.Post{{ID: "p1", Text: "Pizza on Friday", AuthorName: "Robin", Posted: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)}}, nil
+}
+
+// fakeScreenCameras answers as the cameras service does for a screen: only what that one screen was granted.
+type fakeScreenCameras struct{ screen string }
+
+func (f fakeScreenCameras) ScreenCameras(_ context.Context, _, displayID string) ([]cameras.ScreenCamera, error) {
+	if displayID != f.screen {
+		return []cameras.ScreenCamera{}, nil
+	}
+	return []cameras.ScreenCamera{{ID: "cam_1", Name: "Front door"}}, nil
+}
+
+func (f fakeScreenCameras) ScreenSnapshot(_ context.Context, _, displayID, cameraID string) (cameras.Snapshot, error) {
+	switch {
+	case displayID != f.screen || (cameraID != "cam_1" && cameraID != "cam_busy" && cameraID != "cam_down"):
+		return cameras.Snapshot{}, cameras.ErrNotFound
+	case cameraID == "cam_busy":
+		return cameras.Snapshot{}, cameras.ErrTooSoon
+	case cameraID == "cam_down":
+		return cameras.Snapshot{}, cameras.ErrUnreachable
+	}
+	return cameras.Snapshot{ContentType: "image/jpeg", Data: []byte("JPEGBYTES")}, nil
 }
