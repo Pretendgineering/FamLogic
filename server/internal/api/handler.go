@@ -158,6 +158,8 @@ type Deps struct {
 	Recipes RecipeService
 	// Meals serves the meal plan. Nil leaves it off.
 	Meals MealService
+	// Trips serves the trip planner. Nil leaves it off.
+	Trips TripService
 	// Pantry serves stock. Nil leaves it off. MealHandoff adds the plan's ingredients to a checklist.
 	Pantry      PantryService
 	MealHandoff MealHandoff
@@ -352,6 +354,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Meals != nil && d.Groups != nil {
 			mealRoutes(mux, d.Identity, d.Groups, d.Meals)
+		}
+		if d.Trips != nil && d.Groups != nil {
+			tripRoutes(mux, d.Identity, d.Groups, d.Trips)
 		}
 		if d.Pantry != nil && d.Groups != nil {
 			pantryRoutes(mux, d.Identity, d.Groups, d.Pantry, d.MealHandoff)
