@@ -38,7 +38,7 @@ import org.famlogic.core.ui.FamTextStyle
 /** Profiles: a card for each person in the family, with or without an account, and for each pet. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now() }, careCards: org.famlogic.core.profiles.CareCardsModel? = null, dietary: org.famlogic.core.dietary.DietaryModel? = null) {
+fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now() }, careCards: org.famlogic.core.profiles.CareCardsModel? = null, dietary: org.famlogic.core.dietary.DietaryModel? = null, vaccines: org.famlogic.core.vaccines.VaccinesModel? = null) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     LaunchedEffect(s.list, s.open?.profile) { s.list.forEach(model::loadPhoto); s.open?.profile?.let(model::loadPhoto) }
@@ -50,7 +50,7 @@ fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now(
         val open = s.open
         when {
             s.loading -> FamSkeleton(lines = 3)
-            open != null -> Detail(open.profile, open.sections, s, model, today(), careCards, dietary)
+            open != null -> Detail(open.profile, open.sections, s, model, today(), careCards, dietary, vaccines)
             s.list.isEmpty() -> {
                 FamText("No profiles yet. Add one for each person, including anyone who does not use the app.", color = c.muted)
                 FamButton("New profile", model::newCard)
@@ -86,7 +86,7 @@ private fun Row(p: Profile, photos: Map<String, ByteArray>, model: ProfilesModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState, model: ProfilesModel, today: LocalDate, careCards: org.famlogic.core.profiles.CareCardsModel?, dietary: org.famlogic.core.dietary.DietaryModel?) {
+private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState, model: ProfilesModel, today: LocalDate, careCards: org.famlogic.core.profiles.CareCardsModel?, dietary: org.famlogic.core.dietary.DietaryModel?, vaccines: org.famlogic.core.vaccines.VaccinesModel? = null) {
     val c = Fam.colors
     ProfileAvatar(p, s.photos, size = 64)
     FamText(
@@ -130,6 +130,7 @@ private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState,
         FamButton("Add a section", model::startAddSection)
     }
     if (dietary != null) org.famlogic.feature.dietary.FoodBlock(dietary, model.groupId, p)
+    if (vaccines != null) org.famlogic.feature.vaccines.VaccinesBlock(vaccines, model.groupId, p)
     if (careCards != null) CareCardsBlock(careCards, model.groupId, p, sections)
 }
 

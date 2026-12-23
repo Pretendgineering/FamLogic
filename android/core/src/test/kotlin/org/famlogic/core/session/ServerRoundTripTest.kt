@@ -441,6 +441,20 @@ class ServerRoundTripTest {
         tm.act(gid, watch.id, "cancel")
     }
 
+    // Vaccinations are kept on the card apart from its sections: added, changed, listed, removed.
+    private suspend fun vaccinesRoundTrip(b: ApiBackend, gid: String) {
+        val pet = b.profiles.create(gid, org.famlogic.core.profiles.CardForm(name = "Mochi", species = "Cat"))
+        val vx = b.vaccines
+        vx.add(gid, pet.id, org.famlogic.core.vaccines.VaccineForm("Rabies", "2026-06-01", "2027-06-01", "Left leg"))
+        val rabies = vx.list(gid, pet.id).single()
+        assertEquals("2027-06-01", rabies.dueOn)
+        vx.edit(gid, rabies, org.famlogic.core.vaccines.VaccineForm("Rabies booster", "2026-06-01", "2027-07-01", ""))
+        assertEquals("Rabies booster", vx.list(gid, pet.id).single().name)
+        vx.remove(gid, rabies.id)
+        assertTrue(vx.list(gid, pet.id).isEmpty())
+        b.profiles.delete(gid, pet.id)
+    }
+
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
     // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
     // on again brings back exactly the same data.
@@ -480,6 +494,7 @@ class ServerRoundTripTest {
         managedHomeRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
         toolOffRoundTrip(b, gid)
+        vaccinesRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)
