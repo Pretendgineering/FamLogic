@@ -1,6 +1,7 @@
 <script lang="ts">
   // Contacts: the vet, the plumber, the neighbour. Personal unless shared.
   import { onMount, untrack } from 'svelte';
+  import { wantedRecord } from '../search/plan';
   import { Api, ApiError, type Contact, type ContactImportItem, type GroupMembership, type Profile } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -45,6 +46,12 @@
       /* linking to a profile is optional */
     }
     await load();
+    // A search result opens its contact straight away (#/groups/contacts?contact=...), once.
+    const want = wantedRecord(location.hash, 'contact');
+    if (want) {
+      history.replaceState(null, '', '#/groups/contacts');
+      open = list.find((c) => c.id === want) ?? null;
+    }
   });
   let seen = untrack(() => refresh);
   $effect(() => {

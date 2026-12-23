@@ -12,6 +12,9 @@ describe('search plan', () => {
     expect(wantedRecord('#/calendar?event=e1', 'event')).toBe('e1');
     expect(wantedRecord('#/calendar', 'event')).toBe('');
     expect(routeFor({ module: 'contacts' })).toBe('#/groups/contacts');
+    expect(routeFor({ module: 'recipes', kind: 'recipe', id: 'r1' })).toBe('#/groups/recipes?recipe=r1');
+    expect(routeFor({ module: 'contacts', kind: 'contact', id: 'c1' })).toBe('#/groups/contacts?contact=c1');
+    expect(routeFor({ module: 'profiles', kind: 'pet', id: 'p1' })).toBe('#/groups/profiles');
     expect(routeFor({ module: 'unknown' })).toBe('#/home');
   });
   it('reads and writes the address', () => {
