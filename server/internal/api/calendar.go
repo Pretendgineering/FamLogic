@@ -39,6 +39,9 @@ type CalendarService interface {
 	Invites(ctx context.Context, a records.Actor, eventID string) ([]calendar.Invite, error)
 	Respond(ctx context.Context, a records.Actor, eventID, occurrence, response string, guests int) error
 	Invitations(ctx context.Context, a records.Actor) ([]calendar.Invitation, error)
+	Rides(ctx context.Context, a records.Actor, eventID string) ([]calendar.Ride, []calendar.RideLogEntry, error)
+	RidesWaiting(ctx context.Context, a records.Actor) ([]calendar.Ride, error)
+	RideAct(ctx context.Context, a records.Actor, eventID, occurrence, leg, action, member string) (calendar.Ride, error)
 	EventICS(ctx context.Context, a records.Actor, eventID string) (string, error)
 	CalendarICS(ctx context.Context, a records.Actor, calendarID string) (string, error)
 	CreateFeed(ctx context.Context, a records.Actor, name, calendarID string) (calendar.Feed, string, error)
@@ -753,6 +756,55 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	apiRide := func(r calendar.Ride) CalendarRide {
+		return CalendarRide{EventId: r.EventID, Occurrence: r.Occurrence, Leg: CalendarRideLeg(r.Leg), Driver: r.Driver, Asked: r.Asked, AskedBy: r.AskedBy}
+	}
+	route("GET "+g+"/events/{eventId}/rides", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		rides, log, err := cs.Rides(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarRides{Rides: make([]CalendarRide, 0, len(rides)), Log: make([]CalendarRideLogEntry, 0, len(log))}
+		for _, x := range rides {
+			out.Rides = append(out.Rides, apiRide(x))
+		}
+		for _, e := range log {
+			out.Log = append(out.Log, CalendarRideLogEntry{At: e.At, Actor: e.Actor, Occurrence: e.Occ, Leg: CalendarRideLogEntryLeg(e.Leg), Kind: CalendarRideLogEntryKind(e.Kind), From: e.From, To: e.To})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+g+"/events/{eventId}/rides", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in CalendarRideRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		occ, member := "", ""
+		if in.Occurrence != nil {
+			occ = *in.Occurrence
+		}
+		if in.Member != nil {
+			member = *in.Member
+		}
+		ride, err := cs.RideAct(r.Context(), a, r.PathValue("eventId"), occ, string(in.Leg), string(in.Action), member)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiRide(ride))
+	})
+	route("GET "+g+"/calendar/rides/waiting", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.RidesWaiting(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarRideList{Rides: make([]CalendarRide, 0, len(list))}
+		for _, x := range list {
+			out.Rides = append(out.Rides, apiRide(x))
+		}
+		writeJSON(w, http.StatusOK, out)
 	})
 	route("GET "+g+"/calendar/invitations", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := cs.Invitations(r.Context(), a)

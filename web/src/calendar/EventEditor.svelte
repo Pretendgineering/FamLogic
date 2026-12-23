@@ -10,6 +10,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EventGuests from './EventGuests.svelte';
   import EventInvites from './EventInvites.svelte';
+  import EventRides from './EventRides.svelte';
   import Polls from '../polls/Polls.svelte';
   import { localZone } from './dates';
   import { fromInput, plusHour, reminderChoices, reminderLabel, repeatIdOf, repeats, ruleOf, toggleReminder, toInput } from './rules';
@@ -269,6 +270,7 @@
     </form>
     {#if loaded}
       <EventInvites {api} {groupId} eventId={loaded.id} {me} owner={loaded.owner} canEdit={loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)} occurrence={key || null} />
+      <EventRides {api} {groupId} eventId={loaded.id} {me} canEdit={loaded.owner === me || (calendars.find((c) => c.id === loaded?.calendarId)?.can.includes('edit_items') ?? false)} occurrence={key || null} />
       {#key loaded.id}<Polls {api} group={{ groupId }} hostId={loaded.id} members={pollMembers} />{/key}
     {/if}
   {/snippet}
