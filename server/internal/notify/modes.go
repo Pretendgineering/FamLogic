@@ -188,6 +188,9 @@ func (s *Service) Notify(ctx context.Context, n Notice) (Outcome, int, error) {
 			return Nothing, 0, err
 		}
 	}
+	if out == Alert && n.Priority != Urgent && s.Away != nil && s.Away(ctx, n.GroupID, mem, now) {
+		out = CountOnly // away: held, but still counted so nothing is lost
+	}
 	switch out {
 	case Alert:
 		rows, err := s.Enqueue(ctx, n)

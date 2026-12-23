@@ -224,3 +224,25 @@ func TestNotifyAppliesGroupModesAndCounters(t *testing.T) {
 		t.Fatalf("stranger: %v %d %v", out, n, err)
 	}
 }
+
+func TestSomeoneAwayIsCountedNotAlertedExceptForAnUrgentNotice(t *testing.T) {
+	f, ctx := newFx(t)
+	f.s.Away = func(context.Context, string, string, time.Time) bool { return true }
+	if out, n, err := f.s.Notify(ctx, notice(f)); err != nil || out != CountOnly || n != 0 {
+		t.Fatalf("an ordinary notice is held and counted: %v %d %v", out, n, err)
+	}
+	imp := notice(f)
+	imp.Priority = Important
+	if out, n, _ := f.s.Notify(ctx, imp); out != CountOnly || n != 0 {
+		t.Fatalf("an important one too: %v %d", out, n)
+	}
+	urgent := notice(f)
+	urgent.Priority = Urgent
+	if out, n, _ := f.s.Notify(ctx, urgent); out != Alert || n == 0 {
+		t.Fatalf("an SOS still comes through: %v %d", out, n)
+	}
+	f.s.Away = nil
+	if out, _, _ := f.s.Notify(ctx, notice(f)); out != Alert {
+		t.Fatalf("not away, alerted as before: %v", out)
+	}
+}

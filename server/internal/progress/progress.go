@@ -89,6 +89,8 @@ type Service struct {
 	Allow   records.Authorize
 	Enabled func(ctx context.Context, groupID, toolID string) (bool, error)
 	Clock   func() time.Time
+	// Away says whether a member is away on a date. Nil means nobody is: streaks run as before.
+	Away func(ctx context.Context, group, member string, at time.Time) bool
 }
 
 func (s *Service) now() time.Time {
@@ -226,7 +228,11 @@ func (s *Service) fill(ctx context.Context, a records.Actor, me string, t *Track
 		return err
 	}
 	t.Current, t.Fraction, t.Reached = summarize(*t)
-	t.Streak = streak(t.Entries, s.now().UTC().Format("2006-01-02"))
+	today := s.now().UTC().Format("2006-01-02")
+	t.Streak = streak(t.Entries, today, func(day string) bool {
+		d, err := time.Parse("2006-01-02", day)
+		return err == nil && s.Away != nil && s.Away(ctx, a.GroupID, t.OwnerID, d)
+	})
 	view, err := s.may(ctx, a, "view")
 	if err != nil {
 		return err
@@ -297,8 +303,9 @@ func summarize(t Tracker) (float64, *float64, bool) {
 
 // streak counts the run of consecutive days with an entry that ends today or yesterday. A day
 // with no entry yet does not end the run until the day after, and nothing here ever reports a
-// loss: when the run has ended the number is simply 0.
-func streak(entries []Entry, today string) int {
+// loss: when the run has ended the number is simply 0. A day the owner was away (away says so) neither
+// counts nor breaks the run, so a trip does not cost anyone their streak.
+func streak(entries []Entry, today string, away func(day string) bool) int {
 	days := map[string]bool{}
 	for _, e := range entries {
 		days[e.Day] = true
@@ -307,13 +314,20 @@ func streak(entries []Entry, today string) int {
 	if err != nil {
 		return 0
 	}
+	excused := func(d time.Time) bool { return away != nil && away(d.Format("2006-01-02")) }
 	d := t
-	if !days[d.Format("2006-01-02")] {
+	if !days[d.Format("2006-01-02")] && !excused(d) {
 		d = d.AddDate(0, 0, -1)
 	}
 	n := 0
-	for days[d.Format("2006-01-02")] {
-		n++
+	for i := 0; i < 3660; i++ {
+		switch {
+		case days[d.Format("2006-01-02")]:
+			n++
+		case excused(d):
+		default:
+			return n
+		}
 		d = d.AddDate(0, 0, -1)
 	}
 	return n

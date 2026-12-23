@@ -5,6 +5,7 @@ package feed
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
@@ -35,6 +36,8 @@ type Actor = records.Actor
 type Service struct {
 	Records *records.Service
 	Now     func() time.Time
+	// DB holds the per-group Feed settings; without it every group keeps the default window.
+	DB *sql.DB
 }
 
 func (s *Service) now() time.Time {

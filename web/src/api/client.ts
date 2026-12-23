@@ -173,6 +173,7 @@ export type Calendar = components['schemas']['Calendar'];
 export type CalendarRide = components['schemas']['CalendarRide'];
 export type CalendarRides = components['schemas']['CalendarRides'];
 export type CalendarInvite = components['schemas']['CalendarInvite'];
+export type CalendarProposal = components['schemas']['CalendarProposal'];
 export type CalendarInvitation = components['schemas']['CalendarInvitation'];
 export type AppPassword = components['schemas']['AppPassword'];
 export type GuestLink = components['schemas']['GuestLink'];
@@ -307,6 +308,14 @@ export class Api {
   eventRides = (groupId: string, eventId: string) => this.call<CalendarRides>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`);
   changeRide = (groupId: string, eventId: string, body: { leg: 'dropoff' | 'pickup'; action: 'offer' | 'ask' | 'swap' | 'accept' | 'decline' | 'step_down'; occurrence?: string; member?: string }) =>
     this.call<CalendarRide>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`, body);
+  eventProposals = (groupId: string, eventId: string) => this.call<components['schemas']['CalendarProposalList']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/proposals`);
+  proposeEventTime = (groupId: string, eventId: string, body: components['schemas']['CreateCalendarProposalRequest']) =>
+    this.call<components['schemas']['CalendarProposal']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/proposals`, body);
+  voteOnProposal = (groupId: string, proposalId: string, vote: 'yes' | 'no') =>
+    this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/proposals/${encodeURIComponent(proposalId)}/vote`, { vote });
+  withdrawProposal = (groupId: string, proposalId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/proposals/${encodeURIComponent(proposalId)}`);
+  applyProposal = (groupId: string, proposalId: string, body: components['schemas']['ApplyCalendarProposalRequest']) =>
+    this.call<components['schemas']['CalendarEvent']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/proposals/${encodeURIComponent(proposalId)}/apply`, body);
   eventLeaveBy = (groupId: string, eventId: string) => this.call<components['schemas']['CalendarLeaveBy']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`);
   setEventLeaveBy = (groupId: string, eventId: string, body: components['schemas']['SetCalendarLeaveByRequest']) =>
     this.call<components['schemas']['CalendarLeaveBy']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`, body);
@@ -355,6 +364,8 @@ export class Api {
     const qs = q.toString();
     return this.call<{ posts: FeedPost[]; canPost: boolean; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
   };
+  feedSettings = (groupId: string) => this.call<components['schemas']['FeedSettings']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`);
+  setFeedSettings = (groupId: string, activityDays: number) => this.call<components['schemas']['FeedSettings']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`, { activityDays });
   feedActivity = (groupId: string, before?: number, limit?: number) => {
     const q = new URLSearchParams();
     if (before) q.set('before', String(before));
@@ -422,6 +433,8 @@ export class Api {
       ? this.call<ChecklistTemplate>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}`, body)
       : this.call<ChecklistTemplate>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates`, body);
   retireChecklistTemplate = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}`);
+  offerChecklistTemplates = (groupId: string, matches: ChecklistTemplateLink[]) =>
+    this.call<{ templates: ChecklistTemplate[] }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-template-offers`, { matches });
   acceptChecklistTemplate = (groupId: string, id: string, body: components['schemas']['AcceptChecklistTemplateRequest']) =>
     this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}/accept`, body);
   createTask = (groupId: string, body: components['schemas']['CreateTaskRequest']) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks`, body);
@@ -558,6 +571,9 @@ export class Api {
   deleteAlbum = (groupId: string, albumId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}`);
   albumPhotos = (groupId: string, albumId: string) => this.call<{ photos: AlbumPhoto[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`);
   addAlbumPhoto = (groupId: string, albumId: string, fileId: string, caption: string, changeId: string) => this.call<AlbumPhoto>('POST', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`, { fileId, caption, changeId });
+  screenPin = (groupId: string) => this.call<{ set: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`);
+  setScreenPin = (groupId: string, pin: string) => this.call<{ set: boolean }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`, { pin });
+  clearScreenPin = (groupId: string) => this.call<{ set: boolean }>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`);
   immichSources = (groupId: string) => this.call<{ sources: ImmichSource[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources`);
   addImmichSource = (groupId: string, name: string, link: string) => this.call<ImmichSource>('POST', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources`, { name, link });
   deleteImmichSource = (groupId: string, sourceId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources/${encodeURIComponent(sourceId)}`);

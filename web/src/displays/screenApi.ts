@@ -3,7 +3,10 @@
 // the screen routes, which send only what a wall may show (title and time for
 // the calendar, no cooks or recipe links for meals). The group id is ignored:
 // a screen belongs to one group, and the server knows which.
+import type { components } from '../api/schema.gen';
 import { Api, ApiError, type Album, type FeedPost, type AlbumPhoto, type Board, type BoardNotice, type CalendarOccurrence, type MaintenanceDueItem, type Meal, type Task, type TaskTab, type Timeline, type Profile, type WakeSchedule, type WakeState } from '../api/client';
+
+export type ScreenIdentity = components['schemas']['ScreenIdentity'];
 
 export class ScreenApi extends Api {
   override calendarOccurrences = (_groupId: string, from: string, to: string) =>
@@ -34,4 +37,8 @@ export class ScreenApi extends Api {
   displayTimeline = () => this.call<Timeline>('GET', '/v1/display/timeline');
   // Urgent or required-reading notices on shared boards. Seeing one here never acknowledges it.
   displayAnnouncements = () => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', '/v1/display/announcements');
+  displayPeople = () => this.call<{ people: { membershipId: string; firstName: string }[] }>('GET', '/v1/display/people');
+  identifyAtScreen = (membershipId: string, pin: string) => this.call<ScreenIdentity>('POST', '/v1/display/identify', { membershipId, pin });
+  screenIdentity = (active: boolean) => this.call<ScreenIdentity>('GET', `/v1/display/me${active ? '?active=true' : ''}`);
+  leaveScreen = () => this.call<void>('DELETE', '/v1/display/identify');
 }

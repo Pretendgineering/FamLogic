@@ -59,6 +59,7 @@ class DayProfilesCardTest {
         rule.setContent { FamTheme(UiPrefs(), systemDark = false) { DayProfilesCard(model) } }
         rule.waitForIdle()
         rule.onNodeWithText("The next 14 days").assertExists()
+        rule.onNodeWithText("Nobody is away now or coming up.").assertExists()
         rule.onNodeWithText("School day: Monday, Tuesday, Wednesday, Thursday, Friday (You)").assertExists()
         rule.onAllNodesWithText("Jonas").onFirst().performClick()
         rule.onAllNodesWithText("Sick day").onLast().performClick()

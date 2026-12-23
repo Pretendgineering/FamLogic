@@ -469,6 +469,42 @@ func (e CalendarInviteResponse) Valid() bool {
 	}
 }
 
+// Defines values for CalendarProposalMyVote.
+const (
+	CalendarProposalMyVoteNo  CalendarProposalMyVote = "no"
+	CalendarProposalMyVoteYes CalendarProposalMyVote = "yes"
+)
+
+// Valid indicates whether the value is a known member of the CalendarProposalMyVote enum.
+func (e CalendarProposalMyVote) Valid() bool {
+	switch e {
+	case CalendarProposalMyVoteNo:
+		return true
+	case CalendarProposalMyVoteYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarProposalVoteVote.
+const (
+	CalendarProposalVoteVoteNo  CalendarProposalVoteVote = "no"
+	CalendarProposalVoteVoteYes CalendarProposalVoteVote = "yes"
+)
+
+// Valid indicates whether the value is a known member of the CalendarProposalVoteVote enum.
+func (e CalendarProposalVoteVote) Valid() bool {
+	switch e {
+	case CalendarProposalVoteVoteNo:
+		return true
+	case CalendarProposalVoteVoteYes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarRideLeg.
 const (
 	CalendarRideLegDropoff CalendarRideLeg = "dropoff"
@@ -3721,6 +3757,24 @@ func (e UpdateDietaryTagRequestLevel) Valid() bool {
 	}
 }
 
+// Defines values for VoteCalendarProposalRequestVote.
+const (
+	VoteCalendarProposalRequestVoteNo  VoteCalendarProposalRequestVote = "no"
+	VoteCalendarProposalRequestVoteYes VoteCalendarProposalRequestVote = "yes"
+)
+
+// Valid indicates whether the value is a known member of the VoteCalendarProposalRequestVote enum.
+func (e VoteCalendarProposalRequestVote) Valid() bool {
+	switch e {
+	case VoteCalendarProposalRequestVoteNo:
+		return true
+	case VoteCalendarProposalRequestVoteYes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WakeStateState.
 const (
 	WakeStateStateNearly WakeStateState = "nearly"
@@ -4160,6 +4214,12 @@ type AppPasswordList struct {
 	AppPasswords []AppPassword `json:"appPasswords"`
 }
 
+// ApplyCalendarProposalRequest defines model for ApplyCalendarProposalRequest.
+type ApplyCalendarProposalRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
+}
+
 // AskLauncherRequest defines model for AskLauncherRequest.
 type AskLauncherRequest struct {
 	App *string `json:"app,omitempty"`
@@ -4350,6 +4410,9 @@ type BoardList struct {
 
 // BoardNotice defines model for BoardNotice.
 type BoardNotice struct {
+	// AckDeadline When the author wants acknowledgements by. People who have not yet are reminded in the last day and once it has passed, and the author is told once with a count.
+	AckDeadline *time.Time `json:"ackDeadline,omitempty"`
+
 	// Acknowledged Whether I have acknowledged it.
 	Acknowledged bool `json:"acknowledged"`
 
@@ -4629,6 +4692,49 @@ type CalendarOverride struct {
 	Start     *string `json:"start,omitempty"`
 	Title     *string `json:"title,omitempty"`
 }
+
+// CalendarProposal defines model for CalendarProposal.
+type CalendarProposal struct {
+	CreatedAt time.Time `json:"createdAt"`
+	End       *string   `json:"end,omitempty"`
+	EventId   string    `json:"eventId"`
+	Id        string    `json:"id"`
+
+	// MyClash The new time overlaps something on my own calendar.
+	MyClash bool                    `json:"myClash"`
+	MyVote  *CalendarProposalMyVote `json:"myVote,omitempty"`
+	NoCount int                     `json:"noCount"`
+
+	// OccurrenceKey The date of a repeating event it is for; empty for a single event.
+	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
+	ProposedBy    string  `json:"proposedBy"`
+
+	// Start Wall-clock start in the event's own zone.
+	Start string `json:"start"`
+
+	// Votes Who answered what. Only for those who may edit the event or organise it.
+	Votes    *[]CalendarProposalVote `json:"votes,omitempty"`
+	YesCount int                     `json:"yesCount"`
+}
+
+// CalendarProposalMyVote defines model for CalendarProposal.MyVote.
+type CalendarProposalMyVote string
+
+// CalendarProposalList defines model for CalendarProposalList.
+type CalendarProposalList struct {
+	Proposals []CalendarProposal `json:"proposals"`
+}
+
+// CalendarProposalVote defines model for CalendarProposalVote.
+type CalendarProposalVote struct {
+	// Clash The new time overlaps something on their own calendar. Never says what.
+	Clash    bool                     `json:"clash"`
+	MemberId string                   `json:"memberId"`
+	Vote     CalendarProposalVoteVote `json:"vote"`
+}
+
+// CalendarProposalVoteVote defines model for CalendarProposalVote.Vote.
+type CalendarProposalVoteVote string
 
 // CalendarRide defines model for CalendarRide.
 type CalendarRide struct {
@@ -5346,10 +5452,12 @@ type CreateAppPasswordRequest struct {
 
 // CreateBoardNoticeRequest defines model for CreateBoardNoticeRequest.
 type CreateBoardNoticeRequest struct {
-	ChangeId string                            `json:"changeId"`
-	Expires  *time.Time                        `json:"expires,omitempty"`
-	Pinned   *bool                             `json:"pinned,omitempty"`
-	Priority *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
+	// AckDeadline Needs required reading and a time in the future.
+	AckDeadline *time.Time                        `json:"ackDeadline,omitempty"`
+	ChangeId    string                            `json:"changeId"`
+	Expires     *time.Time                        `json:"expires,omitempty"`
+	Pinned      *bool                             `json:"pinned,omitempty"`
+	Priority    *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
 
 	// Required Ask people to acknowledge the notice.
 	Required *bool   `json:"required,omitempty"`
@@ -5394,6 +5502,13 @@ type CreateCalendarFeedRequest struct {
 	// CalendarId Limit the feed to one calendar; omit for everything I can read.
 	CalendarId *string `json:"calendarId,omitempty"`
 	Name       string  `json:"name"`
+}
+
+// CreateCalendarProposalRequest defines model for CreateCalendarProposalRequest.
+type CreateCalendarProposalRequest struct {
+	End           *string `json:"end,omitempty"`
+	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
+	Start         string  `json:"start"`
 }
 
 // CreateCalendarRequest defines model for CreateCalendarRequest.
@@ -6022,6 +6137,12 @@ type DisplayViewer struct {
 	// Albums Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed.
 	Albums *[]string `json:"albums,omitempty"`
 
+	// Identify People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.
+	Identify *bool `json:"identify,omitempty"`
+
+	// IdentifySeconds How long the screen stays identified with nobody touching it. 60 when left out.
+	IdentifySeconds *int `json:"identifySeconds,omitempty"`
+
 	// Modules Tile modules the screen may show, such as calendar, meals, board.
 	Modules []string `json:"modules"`
 	Timers  bool     `json:"timers"`
@@ -6318,6 +6439,16 @@ type FeedReaction struct {
 
 // FeedReactionKind defines model for FeedReaction.Kind.
 type FeedReactionKind string
+
+// FeedSettings defines model for FeedSettings.
+type FeedSettings struct {
+	// ActivityDays How many days back the Activity list reaches.
+	ActivityDays int  `json:"activityDays"`
+	CanChange    bool `json:"canChange"`
+
+	// Options The windows a group may choose, in days.
+	Options []int `json:"options"`
+}
 
 // FillMealCooksRequest defines model for FillMealCooksRequest.
 type FillMealCooksRequest struct {
@@ -7696,6 +7827,14 @@ type Member struct {
 // MemberList defines model for MemberList.
 type MemberList struct {
 	Members []Member `json:"members"`
+}
+
+// MyDayTask defines model for MyDayTask.
+type MyDayTask struct {
+	Due      *string `json:"due,omitempty"`
+	Id       string  `json:"id"`
+	Priority string  `json:"priority"`
+	Title    string  `json:"title"`
 }
 
 // MySetting defines model for MySetting.
@@ -9120,6 +9259,39 @@ type ScaledIngredients struct {
 	Servings    int                `json:"servings"`
 }
 
+// ScreenIdentifyRequest defines model for ScreenIdentifyRequest.
+type ScreenIdentifyRequest struct {
+	MembershipId string `json:"membershipId"`
+	Pin          string `json:"pin"`
+}
+
+// ScreenIdentity defines model for ScreenIdentity.
+type ScreenIdentity struct {
+	// ExpiresAt When the screen goes back to its shared view if nobody touches it.
+	ExpiresAt  *time.Time `json:"expiresAt,omitempty"`
+	FirstName  *string    `json:"firstName,omitempty"`
+	Identified bool       `json:"identified"`
+
+	// Tasks The person's own open tasks, at most 20, soonest first.
+	Tasks []MyDayTask `json:"tasks"`
+}
+
+// ScreenPeopleList defines model for ScreenPeopleList.
+type ScreenPeopleList struct {
+	People []ScreenPerson `json:"people"`
+}
+
+// ScreenPerson defines model for ScreenPerson.
+type ScreenPerson struct {
+	FirstName    string `json:"firstName"`
+	MembershipId string `json:"membershipId"`
+}
+
+// ScreenPinStatus defines model for ScreenPinStatus.
+type ScreenPinStatus struct {
+	Set bool `json:"set"`
+}
+
 // SearchFilters defines model for SearchFilters.
 type SearchFilters struct {
 	From    *time.Time `json:"from,omitempty"`
@@ -9283,6 +9455,11 @@ type SetCalendarLeaveByRequest struct {
 	TravelMinutes *int    `json:"travelMinutes,omitempty"`
 }
 
+// SetFeedSettingsRequest defines model for SetFeedSettingsRequest.
+type SetFeedSettingsRequest struct {
+	ActivityDays int `json:"activityDays"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -9337,6 +9514,12 @@ type SetProfilePhotoRequest struct {
 	// BlobId The uploaded file, or empty to take the photo off.
 	BlobId   string `json:"blobId"`
 	ChangeId string `json:"changeId"`
+}
+
+// SetScreenPinRequest defines model for SetScreenPinRequest.
+type SetScreenPinRequest struct {
+	// Pin Digits only.
+	Pin string `json:"pin"`
 }
 
 // SetSuspensionRequest defines model for SetSuspensionRequest.
@@ -9928,6 +10111,14 @@ type VolunteerRequest struct {
 	Take     bool   `json:"take"`
 }
 
+// VoteCalendarProposalRequest defines model for VoteCalendarProposalRequest.
+type VoteCalendarProposalRequest struct {
+	Vote VoteCalendarProposalRequestVote `json:"vote"`
+}
+
+// VoteCalendarProposalRequestVote defines model for VoteCalendarProposalRequest.Vote.
+type VoteCalendarProposalRequestVote string
+
 // WakeDay defines model for WakeDay.
 type WakeDay struct {
 	Bedtime int `json:"bedtime"`
@@ -9988,6 +10179,12 @@ type WakeStateSymbol string
 type GetDisplayCalendarParams struct {
 	From time.Time `form:"from" json:"from"`
 	To   time.Time `form:"to" json:"to"`
+}
+
+// GetScreenIdentityParams defines parameters for GetScreenIdentity.
+type GetScreenIdentityParams struct {
+	// Active True when the person just touched the screen; only then does it stay identified longer.
+	Active *bool `form:"active,omitempty" json:"active,omitempty"`
 }
 
 // GetDisplayMealsParams defines parameters for GetDisplayMeals.
@@ -10312,6 +10509,9 @@ type OpenCareCardJSONRequestBody = OpenCareCardRequest
 // ClaimDisplayPairingJSONRequestBody defines body for ClaimDisplayPairing for application/json ContentType.
 type ClaimDisplayPairingJSONRequestBody = ClaimDisplayPairingRequest
 
+// IdentifyAtScreenJSONRequestBody defines body for IdentifyAtScreen for application/json ContentType.
+type IdentifyAtScreenJSONRequestBody = ScreenIdentifyRequest
+
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
@@ -10474,6 +10674,9 @@ type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
 // SetCalendarEventLeaveByJSONRequestBody defines body for SetCalendarEventLeaveBy for application/json ContentType.
 type SetCalendarEventLeaveByJSONRequestBody = SetCalendarLeaveByRequest
 
+// ProposeCalendarEventTimeJSONRequestBody defines body for ProposeCalendarEventTime for application/json ContentType.
+type ProposeCalendarEventTimeJSONRequestBody = CreateCalendarProposalRequest
+
 // ChangeCalendarEventRideJSONRequestBody defines body for ChangeCalendarEventRide for application/json ContentType.
 type ChangeCalendarEventRideJSONRequestBody = CalendarRideRequest
 
@@ -10494,6 +10697,9 @@ type CreateFeedPostJSONRequestBody = CreateFeedPostRequest
 
 // CreateFeedCommentJSONRequestBody defines body for CreateFeedComment for application/json ContentType.
 type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
+
+// SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
+type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest
@@ -10744,6 +10950,12 @@ type UpdateTrackerJSONRequestBody = TrackerRequest
 // AddTrackerEntryJSONRequestBody defines body for AddTrackerEntry for application/json ContentType.
 type AddTrackerEntryJSONRequestBody = TrackerEntryRequest
 
+// ApplyCalendarProposalJSONRequestBody defines body for ApplyCalendarProposal for application/json ContentType.
+type ApplyCalendarProposalJSONRequestBody = ApplyCalendarProposalRequest
+
+// VoteCalendarProposalJSONRequestBody defines body for VoteCalendarProposal for application/json ContentType.
+type VoteCalendarProposalJSONRequestBody = VoteCalendarProposalRequest
+
 // PreviewQuickAddJSONRequestBody defines body for PreviewQuickAdd for application/json ContentType.
 type PreviewQuickAddJSONRequestBody = QuickAddRequest
 
@@ -10815,6 +11027,9 @@ type AnswerSafetyRideJSONRequestBody = SafetyRideAnswerRequest
 
 // EndSafetyRideJSONRequestBody defines body for EndSafetyRide for application/json ContentType.
 type EndSafetyRideJSONRequestBody = SafetyRideEndRequest
+
+// SetScreenPinJSONRequestBody defines body for SetScreenPin for application/json ContentType.
+type SetScreenPinJSONRequestBody = SetScreenPinRequest
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest

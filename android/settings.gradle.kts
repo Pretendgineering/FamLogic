@@ -16,7 +16,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "famlogic-android"
 
-// FamLogic and FamLogic Launcher, each in the foss and google editions.
-include(":app", ":launcher")
+// FamLogic, FamLogic Launcher and FamLogic TV, each in the foss and google editions.
+include(":app", ":launcher", ":tv")
 // Shared libraries: core holds the generated API client; feature holds one module per area later.
 include(":core", ":feature")

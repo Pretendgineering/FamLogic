@@ -34,6 +34,8 @@ data class EventForm(
     val event: CalendarEvent? = null,
     val title: String = "",
     val notes: String = "",
+    /** An optional short label (40 characters at most) other modules can match on. */
+    val category: String = "",
     val location: String = "",
     val calendarId: String = "",
     val allDay: Boolean = false,
@@ -74,6 +76,10 @@ class EventEditorModel(
     var invites: InvitesModel? = null
         private set
 
+    /** When to leave for the event being changed; null for a new event. */
+    var leaveBy: LeaveByModel? = null
+        private set
+
     /** Who is driving the event being changed; null for a new event. */
     var rides: RidesModel? = null
         private set
@@ -112,11 +118,12 @@ class EventEditorModel(
             val sc = if (recurring) ChangeScope.Occurrence else ChangeScope.Series
             val canEdit = e.owner == me || (calendars.firstOrNull { c -> c.id == e.calendarId }?.can?.contains("edit_items") ?: false)
             invites = InvitesModel(backend, scope, groupId, e.id, me, e.owner, canEdit, key.ifEmpty { null }, onSignedOut)
+            leaveBy = LeaveByModel(backend, scope, groupId, e.id, canEdit, onSignedOut)
             rides = RidesModel(backend, scope, groupId, e.id, me, canEdit, key.ifEmpty { null }, onSignedOut)
             _state.update {
                 it.copy(
                     loading = false, event = e, allDay = e.allDay, repeat = RepeatChoice.of(e.rule),
-                    reminders = e.reminders.sorted(), scope = sc, calendarId = e.calendarId,
+                    reminders = e.reminders.sorted(), scope = sc, calendarId = e.calendarId, category = e.category.orEmpty(),
                 ).withTimes(e)
             }
         } catch (p: ShellProblem) {
@@ -150,6 +157,7 @@ class EventEditorModel(
 
     fun title(v: String) = _state.update { it.copy(title = v, error = "") }
     fun notes(v: String) = _state.update { it.copy(notes = v) }
+    fun category(v: String) = _state.update { it.copy(category = v.take(40)) }
     fun location(v: String) = _state.update { it.copy(location = v) }
     fun calendar(id: String) = _state.update { it.copy(calendarId = id) }
     fun start(v: String) = _state.update { it.copy(start = v, error = "", warn = "") }
@@ -200,7 +208,7 @@ class EventEditorModel(
                         groupId,
                         CreateCalendarEventRequest(
                             calendarId = s.calendarId, title = s.title.trim(), start = start, zone = viewer.id, changeId = newChangeId(),
-                            notes = s.notes, location = s.location, end = end, rule = s.repeat.rule.ifEmpty { null },
+                            notes = s.notes, location = s.location, category = s.category.trim().ifEmpty { null }, end = end, rule = s.repeat.rule.ifEmpty { null },
                             reminders = s.reminders.ifEmpty { null },
                             audience = when (s.share) {
                                 ShareWith.Follow -> null
@@ -213,7 +221,7 @@ class EventEditorModel(
                     val sc = if (s.recurring) s.scope else ChangeScope.Series
                     val req = EditCalendarEventRequest(
                         scope = sc.wire, baseRevision = e.revision, changeId = newChangeId(), title = s.title.trim(),
-                        notes = s.notes, location = s.location, start = start, end = end,
+                        notes = s.notes, location = s.location, category = s.category.trim(), start = start, end = end,
                         occurrenceKey = if (sc != ChangeScope.Series) key else null,
                         reminders = if (sc != ChangeScope.Occurrence) s.reminders else null,
                         rule = if (sc != ChangeScope.Occurrence) s.repeat.rule else null,

@@ -540,6 +540,12 @@ class ServerRoundTripTest {
         val due = java.time.OffsetDateTime.parse("2027-01-30T09:00:00Z")
         assertEquals(due.toInstant(), b.calendar.setRsvpBy(gid, dueEvent.id, due)!!.toInstant())
         assertEquals(null, b.calendar.setRsvpBy(gid, dueEvent.id, null))
+        assertEquals(null, b.calendar.leaveBy(gid, dueEvent.id).travelMinutes)
+        val leave = b.calendar.setLeaveBy(gid, dueEvent.id, org.famlogic.core.api.models.SetCalendarLeaveByRequest(travelMinutes = 20, prepMinutes = 10))
+        assertEquals("20 min to get there, 10 min to get ready, 5 min to spare.", org.famlogic.core.calendar.LeaveByWords.text(leave))
+        b.calendar.clearLeaveBy(gid, dueEvent.id)
+        assertEquals(null, b.calendar.leaveBy(gid, dueEvent.id).travelMinutes)
+        assertTrue(b.calendar.savedTrips(gid).isEmpty())
         // Search finds what was just made, saves a search and forgets it.
         val sr = b.search
         assertTrue(sr.modules().isNotEmpty())
@@ -563,6 +569,12 @@ class ServerRoundTripTest {
         assertEquals(listOf(0, 1, 2, 3, 4), set.weekdays)
         assertEquals(kind.id, dp.days(gid, kinds.me, "2027-01-04", 7).first().profileId)
         dp.remove(gid, set.id)
+        dp.addAbsence(gid, org.famlogic.core.api.models.AddChoreAbsenceRequest(kinds.me, "2027-01-10", "2027-01-12", "Camp"))
+        val away = dp.absences(gid).single()
+        assertEquals("Camp", away.reason)
+        dp.removeAbsence(gid, away.id)
+        assertTrue(dp.absences(gid).isEmpty())
+        assertTrue(dp.wakeSchedules(gid).isEmpty() && dp.timelines(gid).isEmpty())
         dp.retireKind(gid, kind.id)
         // My own notification settings: choose, lock-free reset, and the reminder switches.
         val st = b.mySettings
