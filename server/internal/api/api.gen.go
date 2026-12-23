@@ -667,6 +667,27 @@ func (e CalendarShareRuleLevel) Valid() bool {
 	}
 }
 
+// Defines values for ChecklistTemplateLinkKind.
+const (
+	EventCalendar ChecklistTemplateLinkKind = "event_calendar"
+	EventCategory ChecklistTemplateLinkKind = "event_category"
+	EventSeries   ChecklistTemplateLinkKind = "event_series"
+)
+
+// Valid indicates whether the value is a known member of the ChecklistTemplateLinkKind enum.
+func (e ChecklistTemplateLinkKind) Valid() bool {
+	switch e {
+	case EventCalendar:
+		return true
+	case EventCategory:
+		return true
+	case EventSeries:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChoreCompletionBonusState.
 const (
 	ChoreCompletionBonusStateDeclined ChoreCompletionBonusState = "declined"
@@ -3583,6 +3604,16 @@ func (e ListTasksParamsTab) Valid() bool {
 	}
 }
 
+// AcceptChecklistTemplateRequest defines model for AcceptChecklistTemplateRequest.
+type AcceptChecklistTemplateRequest struct {
+	ChangeId string  `json:"changeId"`
+	Due      *string `json:"due,omitempty"`
+
+	// For The membership the checklist is for. Leave out to keep it for me.
+	For   *string `json:"for,omitempty"`
+	Title *string `json:"title,omitempty"`
+}
+
 // AcceptInvitationRequest defines model for AcceptInvitationRequest.
 type AcceptInvitationRequest struct {
 	DisplayName string `json:"displayName"`
@@ -4569,6 +4600,43 @@ type ChangeMealRequest struct {
 	Servings        *int    `json:"servings,omitempty"`
 	Slot            *string `json:"slot,omitempty"`
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
+}
+
+// ChecklistTemplate defines model for ChecklistTemplate.
+type ChecklistTemplate struct {
+	CreatedAt time.Time               `json:"createdAt"`
+	CreatedBy string                  `json:"createdBy"`
+	Id        string                  `json:"id"`
+	Items     []string                `json:"items"`
+	Links     []ChecklistTemplateLink `json:"links"`
+	Name      string                  `json:"name"`
+	UpdatedAt time.Time               `json:"updatedAt"`
+}
+
+// ChecklistTemplateLink defines model for ChecklistTemplateLink.
+type ChecklistTemplateLink struct {
+	Kind  ChecklistTemplateLinkKind `json:"kind"`
+	Value string                    `json:"value"`
+}
+
+// ChecklistTemplateLinkKind defines model for ChecklistTemplateLink.Kind.
+type ChecklistTemplateLinkKind string
+
+// ChecklistTemplateList defines model for ChecklistTemplateList.
+type ChecklistTemplateList struct {
+	Templates []ChecklistTemplate `json:"templates"`
+}
+
+// ChecklistTemplateOffersRequest defines model for ChecklistTemplateOffersRequest.
+type ChecklistTemplateOffersRequest struct {
+	Matches []ChecklistTemplateLink `json:"matches"`
+}
+
+// ChecklistTemplateRequest defines model for ChecklistTemplateRequest.
+type ChecklistTemplateRequest struct {
+	Items []string                 `json:"items"`
+	Links *[]ChecklistTemplateLink `json:"links,omitempty"`
+	Name  string                   `json:"name"`
 }
 
 // ChoreAbsence defines model for ChoreAbsence.
@@ -9734,6 +9802,18 @@ type EditCalendarJSONRequestBody = EditCalendarRequest
 
 // SetCalendarSharingJSONRequestBody defines body for SetCalendarSharing for application/json ContentType.
 type SetCalendarSharingJSONRequestBody = CalendarSharing
+
+// OfferChecklistTemplatesJSONRequestBody defines body for OfferChecklistTemplates for application/json ContentType.
+type OfferChecklistTemplatesJSONRequestBody = ChecklistTemplateOffersRequest
+
+// CreateChecklistTemplateJSONRequestBody defines body for CreateChecklistTemplate for application/json ContentType.
+type CreateChecklistTemplateJSONRequestBody = ChecklistTemplateRequest
+
+// EditChecklistTemplateJSONRequestBody defines body for EditChecklistTemplate for application/json ContentType.
+type EditChecklistTemplateJSONRequestBody = ChecklistTemplateRequest
+
+// AcceptChecklistTemplateJSONRequestBody defines body for AcceptChecklistTemplate for application/json ContentType.
+type AcceptChecklistTemplateJSONRequestBody = AcceptChecklistTemplateRequest
 
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
