@@ -10422,6 +10422,50 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/boards/{boardId}/notices/archive:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listArchivedBoardNotices
+      summary: Expired notices on a board
+      description: Newest first, at most 100, for people who may read the board. Expiring never deletes a notice; this is where it can still be read. A notice whose linked event was removed is not listed.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The expired notices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardNoticeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or board, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/boards/{boardId}/notices:
     parameters:
       - name: groupId

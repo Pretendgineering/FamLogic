@@ -57,6 +57,7 @@
   const fail = (e: unknown, fallback: string) => (error = e instanceof ApiError ? e.message : fallback);
 
   async function loadNotices() {
+    archive = null;
     if (!current) {
       notices = [];
       return;
@@ -67,6 +68,19 @@
       canInteract = r.canInteract;
     } catch (e) {
       fail(e, 'Could not load the notices.');
+    }
+  }
+  // Expired notices are archived, never deleted; they are read here, one board at a time.
+  let archive = $state<BoardNotice[] | null>(null);
+  async function toggleArchive() {
+    if (archive) {
+      archive = null;
+      return;
+    }
+    try {
+      archive = (await api.boardArchive(group.groupId, current)).notices;
+    } catch (e) {
+      fail(e, 'Could not load the expired notices.');
     }
   }
   async function load() {
@@ -267,6 +281,24 @@
           {/each}
         </ul>
       {/if}
+      <div class="archive">
+        <Button variant="secondary" onclick={() => void toggleArchive()}>{archive ? 'Hide expired notices' : 'Expired notices'}</Button>
+        {#if archive}
+          {#if archive.length === 0}
+            <p class="quiet">No expired notices</p>
+          {:else}
+            <ul aria-label="Expired notices">
+              {#each archive as n (n.id)}
+                <li>
+                  <div class="meta"><strong>{n.title || nameOf(n.author)}</strong></div>
+                  <p class="body">{n.text}</p>
+                  <div class="meta quiet">{nameOf(n.author)}{#if n.expires} · Expired {new Date(n.expires).toLocaleDateString([], { day: 'numeric', month: 'long' })}{/if}</div>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/if}
+      </div>
       {#key board.id}<Polls {api} {group} hostId={board.id} {members} />{/key}
     {/if}
 
@@ -302,6 +334,7 @@
   .tag { font-size: var(--font-hint); border: 1px solid var(--c-line); border-radius: var(--r-field); padding: 0 var(--s1); }
   .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .quiet { color: var(--c-muted); margin: 0; }
+  .archive { display: grid; gap: var(--s2); margin-top: var(--s3); }
   .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-accent); text-decoration: underline; cursor: pointer; font: inherit; }
   .newboard { border-top: 1px solid var(--c-line); padding-top: var(--s2); }
 </style>

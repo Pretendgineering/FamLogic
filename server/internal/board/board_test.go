@@ -62,6 +62,13 @@ func TestNoticesFollowTheirBoardAndThePermissions(t *testing.T) {
 	if got, _ = f.c.Notices(ctx, f.casey, fam.ID); len(got) != 4 {
 		t.Fatalf("expired notice still listed: %d (%s)", len(got), soon.ID)
 	}
+	// The expired notice is archived, not deleted: it is listed there, and only there.
+	if arch, err := f.c.Archived(ctx, f.casey, fam.ID); err != nil || len(arch) != 1 || arch[0].ID != soon.ID {
+		t.Fatalf("archive: %v %+v", err, arch)
+	}
+	if _, err := f.c.Archived(ctx, f.casey, "board_nope"); err == nil {
+		t.Fatal("an unknown board has no archive")
+	}
 	// Bad input.
 	for i, in := range []NoticeInput{{Text: " "}, {Text: strings.Repeat("a", MaxTextLength+1)}, {Text: "x", Priority: "loud"}, {Text: "x", Expires: "2020-01-01T00:00:00Z"}, {Text: "x", Title: strings.Repeat("t", MaxTitleLength+1)}} {
 		in.BoardID, in.ChangeID = fam.ID, "bad"+string(rune('a'+i))
