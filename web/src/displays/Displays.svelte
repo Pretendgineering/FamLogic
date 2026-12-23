@@ -3,13 +3,14 @@
   // show to someone who has not signed in. The server decides every save and
   // every preview; this screen only lays them out.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type DisplayPage, type DisplayPreview, type DisplayProfile, type GroupMembership, type SharedScreen, type Timeline } from '../api/client';
+  import { Api, ApiError, type Album, type DisplayPage, type DisplayPreview, type DisplayProfile, type GroupMembership, type SharedScreen, type Timeline } from '../api/client';
   import catalogFile from '../home/catalog.gen.json';
   import { add, remove, type Layout } from '../home/grid';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import AlbumsPanel from './AlbumsPanel.svelte';
   import { hhmm, minutes, weekdayNames } from '../timelines/words';
   import { moduleWords, parseSize, placeable, ruleWords, viewerModules, type Offered } from './words';
 
@@ -21,6 +22,8 @@
   let profiles = $state<DisplayProfile[]>([]);
   let screens = $state<SharedScreen[]>([]);
   let timelines = $state<Timeline[]>([]);
+  let albums = $state<Album[]>([]);
+  let canMakeAlbum = $state(false);
   let error = $state('');
   let busy = $state('');
   let loaded = $state(false);
@@ -29,7 +32,9 @@
 
   async function load() {
     try {
-      const [p, s, t] = await Promise.all([api.displayProfiles(group.groupId), api.sharedScreens(group.groupId), api.timelines(group.groupId).catch(() => ({ timelines: [] as Timeline[] }))]);
+      const [p, s, t, al] = await Promise.all([api.displayProfiles(group.groupId), api.sharedScreens(group.groupId), api.timelines(group.groupId).catch(() => ({ timelines: [] as Timeline[] })), api.albums(group.groupId).catch(() => ({ albums: [] as Album[], canMakeShared: false, canMakePrivate: false }))]);
+      albums = al.albums;
+      canMakeAlbum = al.canMakeShared;
       profiles = p.profiles;
       screens = s.displays;
       timelines = t.timelines.filter((x) => x.audience === 'group');
@@ -177,22 +182,26 @@
   }
 
   // ---- Screens ----
-  type ScreenDraft = { id: string | null; name: string; room: string; profileId: string; modules: string[]; addGroceries: boolean; timers: boolean };
+  type ScreenDraft = { id: string | null; name: string; room: string; profileId: string; modules: string[]; albums: string[]; addGroceries: boolean; timers: boolean };
   let screen = $state<ScreenDraft | null>(null);
   function newScreen() {
-    screen = { id: null, name: '', room: '', profileId: profiles[0]?.id ?? '', modules: ['calendar', 'meals', 'weather', 'timers'], addGroceries: false, timers: true };
+    screen = { id: null, name: '', room: '', profileId: profiles[0]?.id ?? '', modules: ['calendar', 'meals', 'weather', 'timers'], albums: [], addGroceries: false, timers: true };
   }
   function editScreen(s: SharedScreen) {
-    screen = { id: s.id, name: s.name, room: s.room, profileId: s.profileId ?? '', modules: [...s.viewer.modules], addGroceries: s.viewer.addGroceries, timers: s.viewer.timers };
+    screen = { id: s.id, name: s.name, room: s.room, profileId: s.profileId ?? '', modules: [...s.viewer.modules], albums: [...(s.viewer.albums ?? [])], addGroceries: s.viewer.addGroceries, timers: s.viewer.timers };
   }
   function toggleModule(m: string) {
     if (!screen) return;
     screen.modules = screen.modules.includes(m) ? screen.modules.filter((x) => x !== m) : [...screen.modules, m];
   }
+  function toggleAlbum(id: string) {
+    if (!screen) return;
+    screen.albums = screen.albums.includes(id) ? screen.albums.filter((x) => x !== id) : [...screen.albums, id];
+  }
   async function saveScreen() {
     const s = screen;
     if (!s) return;
-    const body = { name: s.name.trim(), room: s.room.trim() || undefined, profileId: s.profileId || undefined, viewer: { modules: s.modules, addGroceries: s.addGroceries, timers: s.timers } };
+    const body = { name: s.name.trim(), room: s.room.trim() || undefined, profileId: s.profileId || undefined, viewer: { modules: s.modules, albums: s.modules.includes('photos') ? s.albums : [], addGroceries: s.addGroceries, timers: s.timers } };
     if (await act('screen', () => api.saveSharedScreen(group.groupId, s.id, body))) screen = null;
   }
 
@@ -269,6 +278,8 @@
     </ul>
   {/if}
   {#if canManage}<div class="top"><Button onclick={newScreen}>Add a screen</Button></div>{/if}
+
+  <AlbumsPanel {api} {group} {albums} canMake={canMakeAlbum} onchange={() => void load()} />
 
   <h2>Display profiles</h2>
   {#if loaded && profiles.length === 0}
@@ -440,6 +451,14 @@
       {#each viewerModules as m (m.id)}
         <label class="check"><input type="checkbox" checked={screen.modules.includes(m.id)} onchange={() => toggleModule(m.id)} /> {m.label}</label>
       {/each}
+      {#if screen.modules.includes('photos')}
+        <p class="quiet">Albums this screen may play, in the order you choose them. Only albums shared with the whole group can be shown.</p>
+        {#each albums.filter((a) => !a.private) as a (a.id)}
+          <label class="check"><input type="checkbox" checked={screen.albums.includes(a.id)} onchange={() => toggleAlbum(a.id)} /> {a.name}</label>
+        {:else}
+          <p class="quiet">No shared albums yet. Make one under Picture frame albums.</p>
+        {/each}
+      {/if}
       <label class="check"><input type="checkbox" bind:checked={screen.addGroceries} /> They can add groceries to the household list</label>
       <label class="check"><input type="checkbox" bind:checked={screen.timers} /> They can start and stop timers</label>
       <p class="quiet">Private details, chores for one person, stars, messages and settings stay off every shared screen.</p>

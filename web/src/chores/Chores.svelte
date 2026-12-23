@@ -5,6 +5,7 @@
   import { onMount, untrack } from 'svelte';
   import { Api, ApiError, type ChoreOccurrence, type ChoreTrade, type GroupMembership, type Member, type PendingChoreCredit } from '../api/client';
   import { newChangeId } from '../lib/ids';
+  import { KIND_CHORE_COMPLETE, lostConnection, offlineChanges, waitingChoreIds } from '../lib/offlineChanges';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
@@ -58,7 +59,18 @@
       loading = false;
     }
   }
-  onMount(() => void load());
+  let waitingIds = $state(new Set<string>());
+  async function loadQueue() {
+    waitingIds = waitingChoreIds(await offlineChanges.waiting(group.groupId));
+  }
+  onMount(() => {
+    void load();
+    void loadQueue();
+    return offlineChanges.subscribe(() => {
+      void loadQueue();
+      void load();
+    });
+  });
   let seen = untrack(() => refresh);
   $effect(() => {
     if (refresh !== seen) {
@@ -80,7 +92,24 @@
       onchanged?.();
     }
   }
-  const done = (o: ChoreOccurrence) => act(o.id, () => api.completeChore(group.groupId, o.id, newChangeId()));
+  // Marking a chore done may wait for the connection. Taking it back, claiming,
+  // giving up and trading need the server to decide, so they say so instead.
+  async function done(o: ChoreOccurrence) {
+    const changeId = newChangeId();
+    const keep = async () => {
+      const ok = await offlineChanges.add({ kind: KIND_CHORE_COMPLETE, groupId: group.groupId, recordId: o.id, payload: {} });
+      error = ok ? '' : 'This browser cannot keep changes safely while you are offline. Try again when you are online.';
+    };
+    if (!navigator.onLine) return keep();
+    await act(o.id, async () => {
+      try {
+        await api.completeChore(group.groupId, o.id, changeId);
+      } catch (e) {
+        if (lostConnection(e)) return keep();
+        throw e;
+      }
+    });
+  }
   const undo = (o: ChoreOccurrence) => act(o.id, () => api.undoChore(group.groupId, o.id));
   const claim = (o: ChoreOccurrence) => act(o.id, () => api.claimChore(group.groupId, o.id));
   const release = (o: ChoreOccurrence) => act(o.id, () => api.releaseChore(group.groupId, o.id));
@@ -183,7 +212,7 @@
       {#each list as o (o.id)}
         <li class={['card', o.status !== 'open' && 'done']}>
           {#if o.status === 'open'}
-            <button class="box" aria-label="Done: {o.title}" disabled={busy === o.id} onclick={() => void done(o)}>
+            <button class="box" aria-label="Done: {o.title}" disabled={busy === o.id || waitingIds.has(o.id)} onclick={() => void done(o)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="4" /></svg>
             </button>
           {:else if o.status === 'completed'}
@@ -206,6 +235,7 @@
               {#if earned(o)}<span>{earned(o)}</span>{/if}
             </div>
             {#if waitingNote(o)}<div class="waiting">{waitingNote(o)}</div>{/if}
+            {#if waitingIds.has(o.id)}<div class="waiting">Waiting to send</div>{/if}
             {#if o.status === 'open'}
               <div class="acts">
                 {#if canClaim(o)}<Button variant="secondary" busy={busy === o.id} onclick={() => void claim(o)}>Claim</Button>{/if}
