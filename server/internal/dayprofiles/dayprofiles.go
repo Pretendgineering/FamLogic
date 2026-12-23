@@ -448,3 +448,24 @@ func (s *Service) Me(ctx context.Context, a records.Actor) (string, error) { ret
 func (s *Service) Abilities(ctx context.Context, a records.Actor) (canMake, canAssign, canSetMine bool) {
 	return s.may(ctx, a, "create_shared"), s.may(ctx, a, "assign"), s.may(ctx, a, "edit_own")
 }
+
+// KindsFor says which kind of day each of the next days is for a person, as profile ids by date, leaving out
+// days with none. It is for other modules to apply a kind as a condition (the Wake Up Clock, Timelines) and
+// checks no permission itself: the caller must show only what it computes from the kind, never the kind.
+func (s *Service) KindsFor(ctx context.Context, group, subject, from string, days int) (map[string]string, error) {
+	dates, err := s.span(from, days)
+	if err != nil {
+		return nil, err
+	}
+	rules, overrides, err := s.load(ctx, group, subject)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]string{}
+	for _, d := range dates {
+		if r := Resolve(subject, d, rules, overrides); r.ProfileID != "" {
+			out[d] = r.ProfileID
+		}
+	}
+	return out, nil
+}
