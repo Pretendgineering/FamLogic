@@ -3540,6 +3540,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/rides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who is driving, and the record of offers and handovers
+         * @description Anyone who can read the event sees its drivers. A driver assignment is a
+         *     responsibility, never a location grant: seeing a driver gives no access
+         *     to where they are. An empty occurrence means every date.
+         */
+        get: operations["listCalendarEventRides"];
+        /**
+         * Offer, ask, swap, answer or step down from a drive
+         * @description `offer` is for the organiser or an invitee, on a ride with no driver and
+         *     no request waiting. `ask` needs the right to edit the event and names
+         *     someone who is the organiser or invited. `swap` is for the person
+         *     driving, naming someone to take it over. Whoever is asked answers with
+         *     `accept` or `decline`; nothing is reassigned until they accept. `step_down`
+         *     is for the person driving. Every change is recorded.
+         */
+        put: operations["changeCalendarEventRide"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/calendar/rides/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** Rides where I have been asked and have not answered */
+        get: operations["listCalendarRidesWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/calendar/invitations": {
         parameters: {
             query?: never;
@@ -7236,6 +7289,195 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/journeys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My active journeys
+         * @description Only mine. A journey that timed out is over and is not listed.
+         */
+        get: operations["listMyJourneys"];
+        put?: never;
+        /**
+         * I am leaving now
+         * @description Starts a journey. Each recipient gets departure notice, ETA or both, never a position. The ETA is my own estimate in minutes; no routing service is used.
+         */
+        post: operations["startJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/journeys/incoming": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Journeys I am told about
+         * @description Active journeys of others. An ETA shows only with the ETA grant. No position is ever returned.
+         */
+        get: operations["listIncomingJourneys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/journeys/saved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My saved trips
+         * @description Only mine.
+         */
+        get: operations["listSavedJourneys"];
+        put?: never;
+        /**
+         * Save a trip to start again in one tap
+         * @description Keeps the destination, recipients and usual minutes.
+         */
+        post: operations["saveJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/journeys/saved/{savedId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                savedId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a saved trip
+         * @description Only my own.
+         */
+        delete: operations["removeSavedJourney"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/journeys/saved/{savedId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                savedId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a saved trip
+         * @description People who have left the group are skipped.
+         */
+        post: operations["startSavedJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/journeys/{journeyId}/eta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a new estimate
+         * @description Minutes from now. A delay of 10 minutes or more tells the people with the ETA grant.
+         */
+        post: operations["setJourneyEta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/journeys/{journeyId}/arrive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I got there
+         * @description Ends the journey and tells the recipients.
+         */
+        post: operations["arriveJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/journeys/{journeyId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I am not going
+         * @description Ends the journey and tells the recipients.
+         */
+        post: operations["cancelJourney"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -9138,6 +9380,48 @@ export interface components {
             /** @description The wall-clock start of one date of a repeating event; omit to answer for the whole event. */
             occurrence?: string;
         };
+        CalendarRide: {
+            eventId: string;
+            /** @description The wall-clock start of one date; empty means every date. */
+            occurrence: string;
+            /** @enum {string} */
+            leg: "dropoff" | "pickup";
+            /** @description Membership id of the person who has said yes; empty while the ride is open. */
+            driver: string;
+            /** @description Membership id of the person asked to take it and not yet answered; empty if none. */
+            asked: string;
+            /** @description Membership id of whoever asked; empty if none. */
+            askedBy: string;
+        };
+        CalendarRideRequest: {
+            /** @enum {string} */
+            leg: "dropoff" | "pickup";
+            /** @enum {string} */
+            action: "offer" | "ask" | "swap" | "accept" | "decline" | "step_down";
+            /** @description One date of a repeating event; omit for every date. */
+            occurrence?: string;
+            /** @description Membership id, for ask and swap. */
+            member?: string;
+        };
+        CalendarRideList: {
+            rides: components["schemas"]["CalendarRide"][];
+        };
+        CalendarRideLogEntry: {
+            /** Format: date-time */
+            at: string;
+            actor: string;
+            occurrence: string;
+            /** @enum {string} */
+            leg: "dropoff" | "pickup";
+            /** @enum {string} */
+            kind: "offer" | "ask" | "accept" | "decline" | "swap" | "step_down";
+            from: string;
+            to: string;
+        };
+        CalendarRides: {
+            rides: components["schemas"]["CalendarRide"][];
+            log: components["schemas"]["CalendarRideLogEntry"][];
+        };
         CalendarInvitation: {
             eventId: string;
             title: string;
@@ -10974,7 +11258,7 @@ export interface components {
         };
         ExportRequest: {
             /** @description What to export. Tasks include checklists, chores and routines. */
-            modules: ("tasks" | "calendars" | "contacts")[];
+            modules: ("tasks" | "calendars" | "contacts" | "albums")[];
             /** @description A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole. */
             from?: string;
             /** @description A day such as 2026-12-31. Limits tasks to those made on or before it. */
@@ -10986,9 +11270,86 @@ export interface components {
                 label: string;
                 formats: string;
                 count: number;
+                /**
+                 * Format: int64
+                 * @description The size of the files, for a part that holds files; left out otherwise.
+                 */
+                bytes?: number;
                 note?: string;
             }[];
             excluded: string[];
+        };
+        JourneyRecipientInput: {
+            member: string;
+            departure: boolean;
+            eta: boolean;
+        };
+        JourneyRecipient: {
+            member: string;
+            name: string;
+            departure: boolean;
+            eta: boolean;
+        };
+        StartJourneyRequest: {
+            /** @description A name for where I am going. Ignored when a place is chosen. */
+            destination?: string;
+            placeId?: string;
+            recipients?: components["schemas"]["JourneyRecipientInput"][];
+            /** @description My estimate from now, 0 for none yet. */
+            minutes?: number;
+            /** @description When it ends by itself, up to 24 hours. Default 180. */
+            expiresMinutes?: number;
+        };
+        SaveJourneyRequest: {
+            name: string;
+            destination?: string;
+            placeId?: string;
+            recipients?: components["schemas"]["JourneyRecipientInput"][];
+            minutes?: number;
+        };
+        JourneyEtaRequest: {
+            minutes: number;
+        };
+        Journey: {
+            id: string;
+            destination: string;
+            placeId: string;
+            /** @enum {string} */
+            status: "active" | "arrived" | "cancelled" | "expired";
+            startedAt: string;
+            expiresAt: string;
+            etaAt: string;
+            /** @enum {string} */
+            etaState: "ok" | "stale" | "unavailable";
+            recipients: components["schemas"]["JourneyRecipient"][];
+        };
+        JourneyList: {
+            journeys: components["schemas"]["Journey"][];
+        };
+        IncomingJourney: {
+            id: string;
+            traveller: string;
+            travellerId: string;
+            destination: string;
+            startedAt: string;
+            expiresAt: string;
+            etaAt: string;
+            /** @description ok, stale or unavailable; empty without the ETA grant. */
+            etaState: string;
+        };
+        IncomingJourneyList: {
+            journeys: components["schemas"]["IncomingJourney"][];
+        };
+        SavedJourney: {
+            id: string;
+            name: string;
+            destination: string;
+            placeId: string;
+            recipients: components["schemas"]["JourneyRecipientInput"][];
+            minutes: number;
+        };
+        SavedJourneyList: {
+            journeys: components["schemas"]["SavedJourney"][];
         };
     };
     responses: never;
@@ -22438,6 +22799,159 @@ export interface operations {
                 };
             };
             /** @description No such group, calendar or event, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCalendarEventRides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rides and their record. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarRides"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, event or ride, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    changeCalendarEventRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CalendarRideRequest"];
+            };
+        };
+        responses: {
+            /** @description The ride after the change (empty driver and asked when it is open again). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarRide"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, event or ride, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCalendarRidesWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rides. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarRideList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, event or ride, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -34709,6 +35223,628 @@ export interface operations {
             };
             /** @description Not found, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMyJourneys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JourneyList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartJourneyRequest"];
+            };
+        };
+        responses: {
+            /** @description Started. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listIncomingJourneys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncomingJourneyList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSavedJourneys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedJourneyList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveJourneyRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedJourney"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeSavedJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                savedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startSavedJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                savedId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Started. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setJourneyEta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JourneyEtaRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That journey has already ended. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    arriveJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That journey has already ended. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelJourney: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                journeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Journey"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description That journey has already ended. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

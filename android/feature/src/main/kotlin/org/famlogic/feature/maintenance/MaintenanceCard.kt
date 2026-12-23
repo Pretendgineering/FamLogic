@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.layout.Row
@@ -45,7 +46,7 @@ fun MaintenanceCard(model: MaintenanceModel) {
         val d = s.detail
         when {
             s.loading -> FamSkeleton(lines = 3)
-            s.form != null -> MaintenanceFormView(model, s.form!!, d?.asset?.meters ?: emptyList(), s.busy, d?.spend?.visible == true)
+            s.form != null -> MaintenanceFormView(model, s.form!!, d?.asset?.meters ?: emptyList(), s.busy, d?.spend?.visible == true, s.assets)
             d != null -> {
                 FamText(d.asset.name, style = FamTextStyle.Card)
                 FamText(MaintenanceWords.assetLine(d.asset), style = FamTextStyle.Hint, color = c.muted)
@@ -115,6 +116,7 @@ fun MaintenanceCard(model: MaintenanceModel) {
                     FamButton("Log a service", { model.startService() }, kind = ButtonKind.Secondary)
                     if (d.asset.meters.isNotEmpty()) FamButton("Record a reading", { model.startReading() }, kind = ButtonKind.Secondary)
                     FamButton("Plan a job", { model.startRule() }, kind = ButtonKind.Secondary)
+                    FamButton("Change", { model.startEdit() }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Change ${d.asset.name}" })
                     FamButton("All assets", { model.allAssets() }, kind = ButtonKind.Secondary)
                 }
             }
@@ -124,7 +126,23 @@ fun MaintenanceCard(model: MaintenanceModel) {
             }
             else -> {
                 for (a in s.assets) FamChoice(a.name, selected = false, onSelect = { model.openAsset(a) }, hint = MaintenanceWords.assetLine(a))
-                FamButton("Add an asset", { model.startAsset() }, kind = ButtonKind.Secondary)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("Add an asset", { model.startAsset() }, kind = ButtonKind.Secondary)
+                    FamButton("All documents", { model.showLibrary() }, kind = ButtonKind.Secondary)
+                }
+                s.library?.let { lib ->
+                    FamText("All documents", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                    FamField("Search all documents", s.libQuery, model::typeLibQuery)
+                    FamButton("Search", { model.showLibrary() }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Search all documents now" })
+                    if (lib.isEmpty()) FamText("No documents match.", style = FamTextStyle.Hint, color = c.muted)
+                    val links = LocalUriHandler.current
+                    for (doc in lib) {
+                        val where = doc.assets.mapNotNull { id -> s.assets.firstOrNull { it.id == id }?.name }.joinToString(", ")
+                        FamText("${doc.title} (${doc.category.value})" + (if (where.isNotEmpty()) " \u00B7 $where" else "") + (if (doc.tags.isNotEmpty()) " \u00B7 ${doc.tags.joinToString(", ")}" else ""))
+                        if (doc.url.isNotEmpty()) FamButton("Open", { runCatching { links.openUri(doc.url) } }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Open ${doc.title}" })
+                    }
+                    FamButton("Close documents", { model.closeLibrary() }, kind = ButtonKind.Secondary)
+                }
             }
         }
     }
@@ -137,7 +155,7 @@ private fun MeterChoice(meters: List<MaintenanceMeter>, chosen: String, onChoose
 }
 
 @Composable
-private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, meters: List<MaintenanceMeter>, busy: Boolean, canSeeCosts: Boolean) {
+private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, meters: List<MaintenanceMeter>, busy: Boolean, canSeeCosts: Boolean, assets: List<org.famlogic.core.api.models.MaintenanceAsset> = emptyList()) {
     val ok = model.canSave(form)
     when (form) {
         is MaintenanceForm.Asset -> {
@@ -168,6 +186,19 @@ private fun MaintenanceFormView(model: MaintenanceModel, form: MaintenanceForm, 
                 FamChoice("estimate", selected = form.estimate, onSelect = { model.edit(form.copy(estimate = true)) })
             }
             FamField("Notes", form.notes, { model.edit(form.copy(notes = it.take(1000))) })
+            Buttons(model, "Save", ok, busy)
+        }
+        is MaintenanceForm.Edit -> {
+            FamText("Change this asset", style = FamTextStyle.Card)
+            FamField("Name", form.name, { model.edit(form.copy(name = it.take(120))) })
+            val homes = assets.filter { it.kind == org.famlogic.core.api.models.MaintenanceAsset.Kind.home }
+            if (homes.isNotEmpty() && model.state.value.detail?.asset?.kind != org.famlogic.core.api.models.MaintenanceAsset.Kind.home) {
+                FamText("Which home", weight = FontWeight.SemiBold)
+                FamChoice("Not tied to a home", form.parent.isEmpty(), { model.edit(form.copy(parent = "")) })
+                for (h in homes) FamChoice(h.name, form.parent == h.id, { model.edit(form.copy(parent = h.id)) })
+            }
+            FamField("Where it is", form.location, { model.edit(form.copy(location = it.take(120))) })
+            FamText("Its history, schedules and documents stay with it.", style = FamTextStyle.Hint, color = Fam.colors.muted)
             Buttons(model, "Save", ok, busy)
         }
         is MaintenanceForm.Reading -> {

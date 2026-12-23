@@ -18,10 +18,13 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"path"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/albums"
+	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
@@ -36,6 +39,7 @@ const (
 	ModTasks     = "tasks"
 	ModCalendars = "calendars"
 	ModContacts  = "contacts"
+	ModAlbums    = "albums"
 )
 
 type moduleInfo struct{ id, label, formats string }
@@ -44,6 +48,7 @@ var modules = []moduleInfo{
 	{ModTasks, "Tasks, checklists, chores and routines", "CSV and JSON"},
 	{ModCalendars, "Calendars and events", "iCalendar (.ics)"},
 	{ModContacts, "Contacts", "vCard (.vcf)"},
+	{ModAlbums, "Photo albums", "the original pictures, with a captions list"},
 }
 
 // Tasks is what the export reads from the task service.
@@ -63,11 +68,25 @@ type Contacts interface {
 	ExportVCard(ctx context.Context, a records.Actor, id string, withNotes bool) (string, error)
 }
 
+// Albums is what the export reads from the photo albums.
+type Albums interface {
+	Albums(ctx context.Context, a records.Actor) ([]albums.Album, error)
+	Photos(ctx context.Context, a records.Actor, albumID string) ([]albums.Photo, error)
+}
+
+// Files is what the export reads from the file store. It opens a file only if the person may read it.
+type Files interface {
+	Info(ctx context.Context, a records.Actor, id string) (blobs.Blob, error)
+	Open(ctx context.Context, a records.Actor, id string) (blobs.Blob, io.ReadCloser, error)
+}
+
 // Service builds exports. A nil source leaves its module out.
 type Service struct {
 	Tasks     Tasks
 	Calendars Calendars
 	Contacts  Contacts
+	Albums    Albums
+	Files     Files
 	// Member answers the actor's membership id in their group, so records written by others are marked shared.
 	Member func(ctx context.Context, a records.Actor) (string, error)
 	Now    func() time.Time
@@ -84,6 +103,7 @@ type Request struct {
 type Line struct {
 	ID, Label, Formats string
 	Count              int
+	Bytes              int64 // the size of the files, where the module holds files
 	Note               string
 }
 
@@ -108,6 +128,8 @@ func (s *Service) available(id string) bool {
 		return s.Calendars != nil
 	case ModContacts:
 		return s.Contacts != nil
+	case ModAlbums:
+		return s.Albums != nil && s.Files != nil
 	}
 	return false
 }
@@ -160,7 +182,7 @@ var excluded = []string{
 	"Passwords, sign-in sessions and device tokens",
 	"Encryption keys and integration secrets",
 	"Health, money and location (still being built)",
-	"Photos and attached files (still being built)",
+	"Files attached to records other than photo albums (still being built)",
 }
 
 // Preview counts what the person's export would hold.
@@ -200,6 +222,15 @@ func (s *Service) Preview(ctx context.Context, a records.Actor, r Request) (Prev
 				return Preview{}, err
 			}
 			l.Count = len(cs)
+		case ModAlbums:
+			ps, err := s.albumPhotos(ctx, a)
+			if err != nil {
+				return Preview{}, err
+			}
+			l.Count = len(ps)
+			for _, p := range ps {
+				l.Bytes += p.info.Size
+			}
 		}
 		p.Included = append(p.Included, l)
 	}
@@ -363,6 +394,49 @@ func (s *Service) Write(ctx context.Context, a records.Actor, r Request, w io.Wr
 		}
 	}
 
+	if want[ModAlbums] {
+		ps, err := s.albumPhotos(ctx, a)
+		if err != nil {
+			return err
+		}
+		counts[ModAlbums] = len(ps)
+		type row struct{ Album, File, Caption, Taken, AddedBy string }
+		var list []row
+		used := map[string]int{}
+		for _, p := range ps {
+			rc := func() (io.ReadCloser, error) { _, rc, err := s.Files.Open(ctx, a, p.photo.BlobID); return rc, err }
+			dir := safe(p.album.Name)
+			name := safe(strings.TrimSuffix(p.info.Name, path.Ext(p.info.Name)))
+			if p.photo.Caption != "" {
+				name = safe(p.photo.Caption)
+			}
+			ext := path.Ext(p.info.Name)
+			key := dir + "/" + name + ext
+			used[key]++
+			if used[key] > 1 {
+				name = fmt.Sprintf("%s (%d)", name, used[key])
+			}
+			note := ""
+			if p.album.Owner != mine {
+				note = "shared with you"
+			}
+			body, err := rc()
+			if err != nil {
+				return err
+			}
+			err = b.addStream("albums/"+dir+"/"+name+ext, note, body)
+			body.Close()
+			if err != nil {
+				return err
+			}
+			list = append(list, row{Album: p.album.Name, File: dir + "/" + name + ext, Caption: p.photo.Caption, Taken: p.photo.Taken, AddedBy: p.photo.Author})
+		}
+		js, _ := json.MarshalIndent(list, "", "  ")
+		if err := b.add("albums/photos.json", "", append(js, '\n')); err != nil {
+			return err
+		}
+	}
+
 	made := b.now.Format(time.RFC3339)
 	mods := make([]string, 0, len(want))
 	for _, m := range modules {
@@ -410,4 +484,48 @@ func indexHTML(made string, r Request, counts map[string]int) string {
 	return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>FamLogic export</title></head><body>\n" +
 		"<h1>FamLogic export</h1>\n<p>Made " + html.EscapeString(made) + ". It holds your own records and the shared records you could read then.</p>\n<ul>\n" + rows.String() + "</ul>\n" +
 		"<p>See <a href=\"README.txt\">README.txt</a> for what is left out, and <a href=\"manifest.json\">manifest.json</a> for the checksum of every file.</p>\n</body></html>\n"
+}
+
+type albumPhoto struct {
+	album albums.Album
+	photo albums.Photo
+	info  blobs.Blob
+}
+
+// albumPhotos lists every picture in the albums the person can read, with its file details.
+func (s *Service) albumPhotos(ctx context.Context, a records.Actor) ([]albumPhoto, error) {
+	als, err := s.Albums.Albums(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	var out []albumPhoto
+	for _, al := range als {
+		ps, err := s.Albums.Photos(ctx, a, al.ID)
+		if err != nil {
+			return nil, err
+		}
+		for _, p := range ps {
+			info, err := s.Files.Info(ctx, a, p.BlobID)
+			if err != nil {
+				return nil, err
+			}
+			out = append(out, albumPhoto{album: al, photo: p, info: info})
+		}
+	}
+	return out, nil
+}
+
+// addStream writes a file stored as it is (pictures are already compressed) and records its checksum as it goes.
+func (b *bundle) addStream(path, note string, src io.Reader) error {
+	w, err := b.zw.CreateHeader(&zip.FileHeader{Name: path, Method: zip.Store, Modified: b.now})
+	if err != nil {
+		return err
+	}
+	h := sha256.New()
+	n, err := io.Copy(io.MultiWriter(w, h), src)
+	if err != nil {
+		return err
+	}
+	b.files = append(b.files, fileEntry{Path: path, Size: int(n), SHA256: hex.EncodeToString(h.Sum(nil)), Note: note})
+	return nil
 }
