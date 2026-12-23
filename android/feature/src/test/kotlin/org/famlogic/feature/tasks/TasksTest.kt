@@ -43,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w390dp-h1400dp-xxhdpi")
+@Config(sdk = [35], qualifiers = "w390dp-h3600dp-xxhdpi")
 class TasksTest {
     @get:Rule val rule = createComposeRule()
     init { java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC")) }
@@ -148,6 +148,35 @@ class TasksTest {
         rule.waitForIdle()
         assertTrue(backend.created.isEmpty())
         rule.onNodeWithText("Write the due time like 2026-12-24 18:00", substring = true).assertExists()
+    }
+
+    @Test fun remindersCanBeLimitedToKindsOfDayAndTheHeldDaysShowWithoutNamingAKind() {
+        val backend = FakeTasks()
+        backend.kinds = listOf("k1" to "School day", "k2" to "Sick day")
+        backend.held = listOf("2026-12-24T09:00:00Z")
+        val m = model(backend)
+        val t1 = cedarTasks.first { it.id == "t1" }.copy(reminders = listOf(15), onlyKinds = listOf("k1"))
+        m.edit(Editing.Existing(t1))
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Held for you because of your kind of day: 2026-12-24.").assertExists()
+        rule.onNodeWithContentDescription("Do not remind on Sick day").performClick()
+        rule.onNodeWithContentDescription("Remind 60 minutes before").performClick()
+        rule.onAllNodesWithText("Save").filterToClickable().performClick()
+        rule.waitForIdle()
+        val d = backend.edits.single()
+        assertEquals(listOf(15, 60), d.reminders)
+        assertEquals(listOf("k1"), d.onlyKinds)
+        assertEquals(listOf("k2"), d.exceptKinds)
+    }
+
+    @Test fun noKindChoicesAreOfferedWhenKindsOfDayCannotBeRead() {
+        val m = model(FakeTasks())
+        m.edit(Editing.Existing(cedarTasks.first { it.id == "t1" }.copy(reminders = listOf(15))))
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Remind before it is due").assertExists()
+        rule.onNodeWithText("Do not remind people on these kinds of day:").assertDoesNotExist()
     }
 
     private fun targets(mode: UiMode, min: androidx.compose.ui.unit.Dp) {

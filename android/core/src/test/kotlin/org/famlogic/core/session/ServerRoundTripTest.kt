@@ -678,6 +678,7 @@ class ServerRoundTripTest {
         dietaryRoundTrip(b, gid)
         syncRoundTrip(b, gid)
         tripsRoundTrip(b, gid, mine)
+        taskRemindersRoundTrip(b, gid)
         emergencyAndSafeJourneyRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
@@ -1048,6 +1049,16 @@ class ServerRoundTripTest {
         assertEquals(org.famlogic.core.api.models.TaskAudience.Kind.everyone, t.trips(gid).single().audience.kind)
         t.remove(gid, trip.id)
         assertTrue(t.trips(gid).isEmpty())
+    }
+
+    private suspend fun taskRemindersRoundTrip(b: ApiBackend, gid: String) {
+        val t = b.tasks
+        val made = t.create(gid, TaskDraft(title = "Return the library books", due = "2027-01-05T09:00:00Z", reminders = listOf(15)))
+        assertEquals(listOf(15), made.reminders)
+        val edited = t.edit(gid, made, TaskDraft.of(made).copy(reminders = listOf(15, 60)))
+        assertEquals(listOf(15, 60), edited.reminders!!.sorted())
+        assertTrue(t.heldReminders(gid, made.id).isEmpty())
+        t.delete(gid, made.id)
     }
 
     private suspend fun emergencyAndSafeJourneyRoundTrip(b: ApiBackend, gid: String) {

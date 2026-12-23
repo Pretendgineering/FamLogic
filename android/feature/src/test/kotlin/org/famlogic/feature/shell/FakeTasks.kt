@@ -48,6 +48,11 @@ val cedarTasks = listOf(
 class FakeTasks(var tasks: List<Task> = cedarTasks) : TasksBackend {
     var failWith: ShellProblem? = null
     val created = mutableListOf<TaskDraft>()
+    val edits = mutableListOf<TaskDraft>()
+    var kinds: List<Pair<String, String>> = emptyList()
+    var held: List<String> = emptyList()
+    override suspend fun dayKinds(groupId: String) = kinds
+    override suspend fun heldReminders(groupId: String, taskId: String) = held
     val deleted = mutableListOf<String>()
 
     private fun check() { failWith?.let { throw it } }
@@ -62,7 +67,7 @@ class FakeTasks(var tasks: List<Task> = cedarTasks) : TasksBackend {
         return t
     }
     override suspend fun edit(groupId: String, current: Task, draft: TaskDraft): Task {
-        check()
+        check(); edits += draft
         val t = current.copy(title = draft.title.trim(), notes = draft.notes, priority = draft.priority, due = draft.due, assignees = draft.assignees)
         tasks = tasks.map { if (it.id == t.id) t else it }
         return t
