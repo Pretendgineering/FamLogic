@@ -520,6 +520,18 @@ class ServerRoundTripTest {
         assertTrue(m.previewZones(gid, 51.5, -0.12).isNotEmpty())
         m.removeZone(gid, zone.id)
         assertTrue(m.zones(gid).isEmpty())
+        // A journey: start, update the estimate, save as a trip, then arrive.
+        val j = b.journeys
+        j.start(gid, org.famlogic.core.api.models.StartJourneyRequest(destination = "Gran's", recipients = emptyList(), minutes = 20))
+        val trip = j.mine(gid).single()
+        assertEquals("Gran's", trip.destination)
+        j.eta(gid, trip.id, 10)
+        j.save(gid, org.famlogic.core.api.models.SaveJourneyRequest("Gran run", destination = "Gran's", recipients = emptyList(), minutes = 20))
+        val saved = j.saved(gid).single()
+        assertEquals("Gran run", saved.name)
+        j.arrive(gid, trip.id)
+        assertTrue(j.mine(gid).isEmpty())
+        j.removeSaved(gid, saved.id)
     }
 
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
