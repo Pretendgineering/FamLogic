@@ -45,7 +45,7 @@ var (
 	ErrBad        = errors.New("that is not valid")
 	ErrNotAllowed = records.ErrNotAllowed
 	ErrNotFound   = records.ErrNotFound
-	ErrOff        = errors.New("family meetings are switched off for this group")
+	ErrOff        = errors.New("Family meetings are switched off for this group.")
 	ErrState      = errors.New("that cannot be done to a meeting in this state")
 )
 

@@ -37,7 +37,7 @@ var (
 	ErrBad        = errors.New("that tracker is not valid")
 	ErrNotAllowed = records.ErrNotAllowed
 	ErrNotFound   = records.ErrNotFound
-	ErrOff        = errors.New("the progress tracker is switched off for this group")
+	ErrOff        = errors.New("The progress tracker is switched off for this group.")
 )
 
 // Tracker is a tracker as its reader sees it.
