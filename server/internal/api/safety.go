@@ -28,6 +28,10 @@ type SafetyService interface {
 	Rides(ctx context.Context, a records.Actor) ([]safety.Ride, error)
 	AnswerRide(ctx context.Context, a records.Actor, id, answer string, etaMin int) (safety.Ride, error)
 	EndRide(ctx context.Context, a records.Actor, id string, done bool) (safety.Ride, error)
+	StartSOS(ctx context.Context, a records.Actor, note string, practice bool) (safety.SOS, error)
+	SOSList(ctx context.Context, a records.Actor) ([]safety.SOS, error)
+	RespondSOS(ctx context.Context, a records.Actor, id, response string, etaMin int) (safety.SOS, error)
+	ResolveSOS(ctx context.Context, a records.Actor, id string) (safety.SOS, error)
 }
 
 func apiSafetyContacts(list []safety.Contact) SafetyContactList {
@@ -196,6 +200,50 @@ func safetyRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SafetyService) 
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	route("GET "+base+"/sos", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ss.SOSList(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := SafetySosList{Sos: make([]SafetySos, 0, len(list))}
+		for _, x := range list {
+			out.Sos = append(out.Sos, apiSOS(x))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/sos", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafetySosRequest
+		if r.ContentLength != 0 && !decode(w, r, &in) {
+			return
+		}
+		x, err := ss.StartSOS(r.Context(), a, derefString(in.Note), in.Practice != nil && *in.Practice)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiSOS(x))
+	})
+	route("POST "+base+"/sos/{sosId}/respond", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafetySosRespondRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		x, err := ss.RespondSOS(r.Context(), a, r.PathValue("sosId"), string(in.Response), derefInt(in.EtaMin))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSOS(x))
+	})
+	route("POST "+base+"/sos/{sosId}/resolve", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		x, err := ss.ResolveSOS(r.Context(), a, r.PathValue("sosId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiSOS(x))
+	})
 	route("GET "+base+"/rides", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := ss.Rides(r.Context(), a)
 		if err != nil {
@@ -254,6 +302,14 @@ func apiRide(r safety.Ride) SafetyRide {
 	out := SafetyRide{Id: r.ID, Asker: r.Asker, AskerId: r.AskerID, Note: r.Note, Status: SafetyRideStatus(r.Status), At: r.At, ExpiresAt: r.ExpiresAt, Answers: make([]SafetyRideAnswer, 0, len(r.Answers))}
 	for _, a := range r.Answers {
 		out.Answers = append(out.Answers, SafetyRideAnswer{MembershipId: a.MembershipID, Name: a.Name, Answer: SafetyRideAnswerAnswer(a.Answer), EtaMin: a.EtaMin, EtaState: SafetyRideAnswerEtaState(a.EtaState), AnsweredAt: a.AnsweredAt})
+	}
+	return out
+}
+
+func apiSOS(x safety.SOS) SafetySos {
+	out := SafetySos{Id: x.ID, Subject: x.Subject, SubjectId: x.SubjectID, Note: x.Note, Practice: x.Practice, State: SafetySosState(x.State), At: x.At, LastSentAt: x.LastSentAt, ResolvedAt: x.ResolvedAt, Recipients: make([]SafetySosRecipient, 0, len(x.Recipients))}
+	for _, r := range x.Recipients {
+		out.Recipients = append(out.Recipients, SafetySosRecipient{MembershipId: r.MembershipID, Name: r.Name, State: SafetySosRecipientState(r.State), SentAt: r.SentAt, Response: SafetySosRecipientResponse(r.Response), EtaMin: r.EtaMin, AnsweredAt: r.AnsweredAt})
 	}
 	return out
 }

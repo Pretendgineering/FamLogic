@@ -3198,19 +3198,19 @@ func (e SafetyRecipientRole) Valid() bool {
 
 // Defines values for SafetyRecipientState.
 const (
-	Failed    SafetyRecipientState = "failed"
-	Sent      SafetyRecipientState = "sent"
-	Simulated SafetyRecipientState = "simulated"
+	SafetyRecipientStateFailed    SafetyRecipientState = "failed"
+	SafetyRecipientStateSent      SafetyRecipientState = "sent"
+	SafetyRecipientStateSimulated SafetyRecipientState = "simulated"
 )
 
 // Valid indicates whether the value is a known member of the SafetyRecipientState enum.
 func (e SafetyRecipientState) Valid() bool {
 	switch e {
-	case Failed:
+	case SafetyRecipientStateFailed:
 		return true
-	case Sent:
+	case SafetyRecipientStateSent:
 		return true
-	case Simulated:
+	case SafetyRecipientStateSimulated:
 		return true
 	default:
 		return false
@@ -3295,6 +3295,84 @@ func (e SafetyRideAnswerRequestAnswer) Valid() bool {
 	case SafetyRideAnswerRequestAnswerCannot:
 		return true
 	case SafetyRideAnswerRequestAnswerOnMyWay:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetySosState.
+const (
+	SafetySosStateActive   SafetySosState = "active"
+	SafetySosStateResolved SafetySosState = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the SafetySosState enum.
+func (e SafetySosState) Valid() bool {
+	switch e {
+	case SafetySosStateActive:
+		return true
+	case SafetySosStateResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetySosRecipientResponse.
+const (
+	SafetySosRecipientResponseEmpty   SafetySosRecipientResponse = ""
+	SafetySosRecipientResponseOnMyWay SafetySosRecipientResponse = "on_my_way"
+	SafetySosRecipientResponseSeen    SafetySosRecipientResponse = "seen"
+)
+
+// Valid indicates whether the value is a known member of the SafetySosRecipientResponse enum.
+func (e SafetySosRecipientResponse) Valid() bool {
+	switch e {
+	case SafetySosRecipientResponseEmpty:
+		return true
+	case SafetySosRecipientResponseOnMyWay:
+		return true
+	case SafetySosRecipientResponseSeen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetySosRecipientState.
+const (
+	SafetySosRecipientStateFailed    SafetySosRecipientState = "failed"
+	SafetySosRecipientStateSent      SafetySosRecipientState = "sent"
+	SafetySosRecipientStateSimulated SafetySosRecipientState = "simulated"
+)
+
+// Valid indicates whether the value is a known member of the SafetySosRecipientState enum.
+func (e SafetySosRecipientState) Valid() bool {
+	switch e {
+	case SafetySosRecipientStateFailed:
+		return true
+	case SafetySosRecipientStateSent:
+		return true
+	case SafetySosRecipientStateSimulated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetySosRespondRequestResponse.
+const (
+	SafetySosRespondRequestResponseOnMyWay SafetySosRespondRequestResponse = "on_my_way"
+	SafetySosRespondRequestResponseSeen    SafetySosRespondRequestResponse = "seen"
+)
+
+// Valid indicates whether the value is a known member of the SafetySosRespondRequestResponse enum.
+func (e SafetySosRespondRequestResponse) Valid() bool {
+	switch e {
+	case SafetySosRespondRequestResponseOnMyWay:
+		return true
+	case SafetySosRespondRequestResponseSeen:
 		return true
 	default:
 		return false
@@ -8961,6 +9039,67 @@ type SafetyRideRequest struct {
 	To []string `json:"to"`
 }
 
+// SafetySos defines model for SafetySos.
+type SafetySos struct {
+	At         string `json:"at"`
+	Id         string `json:"id"`
+	LastSentAt string `json:"lastSentAt"`
+	Note       string `json:"note"`
+	Practice   bool   `json:"practice"`
+
+	// Recipients Empty when I have no contacts, so nobody was told.
+	Recipients []SafetySosRecipient `json:"recipients"`
+	ResolvedAt string               `json:"resolvedAt"`
+	State      SafetySosState       `json:"state"`
+	Subject    string               `json:"subject"`
+	SubjectId  string               `json:"subjectId"`
+}
+
+// SafetySosState defines model for SafetySos.State.
+type SafetySosState string
+
+// SafetySosList defines model for SafetySosList.
+type SafetySosList struct {
+	Sos []SafetySos `json:"sos"`
+}
+
+// SafetySosRecipient defines model for SafetySosRecipient.
+type SafetySosRecipient struct {
+	AnsweredAt   string                     `json:"answeredAt"`
+	EtaMin       int                        `json:"etaMin"`
+	MembershipId string                     `json:"membershipId"`
+	Name         string                     `json:"name"`
+	Response     SafetySosRecipientResponse `json:"response"`
+	SentAt       string                     `json:"sentAt"`
+
+	// State Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+	State SafetySosRecipientState `json:"state"`
+}
+
+// SafetySosRecipientResponse defines model for SafetySosRecipient.Response.
+type SafetySosRecipientResponse string
+
+// SafetySosRecipientState Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+type SafetySosRecipientState string
+
+// SafetySosRequest defines model for SafetySosRequest.
+type SafetySosRequest struct {
+	Note *string `json:"note,omitempty"`
+
+	// Practice A rehearsal: recorded, sent to nobody.
+	Practice *bool `json:"practice,omitempty"`
+}
+
+// SafetySosRespondRequest defines model for SafetySosRespondRequest.
+type SafetySosRespondRequest struct {
+	// EtaMin My own estimate in minutes, 1 to 120, for on my way.
+	EtaMin   *int                            `json:"etaMin,omitempty"`
+	Response SafetySosRespondRequestResponse `json:"response"`
+}
+
+// SafetySosRespondRequestResponse defines model for SafetySosRespondRequest.Response.
+type SafetySosRespondRequestResponse string
+
 // SaveDisplayProfileRequest defines model for SaveDisplayProfileRequest.
 type SaveDisplayProfileRequest struct {
 	Dimming     DisplayDimming  `json:"dimming"`
@@ -10838,6 +10977,12 @@ type AnswerSafetyRideJSONRequestBody = SafetyRideAnswerRequest
 
 // EndSafetyRideJSONRequestBody defines body for EndSafetyRide for application/json ContentType.
 type EndSafetyRideJSONRequestBody = SafetyRideEndRequest
+
+// StartSafetySosJSONRequestBody defines body for StartSafetySos for application/json ContentType.
+type StartSafetySosJSONRequestBody = SafetySosRequest
+
+// RespondSafetySosJSONRequestBody defines body for RespondSafetySos for application/json ContentType.
+type RespondSafetySosJSONRequestBody = SafetySosRespondRequest
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest
