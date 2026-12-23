@@ -25029,7 +25029,7 @@ components:
         modules:
           type: array
           minItems: 1
-          items: {type: string, enum: [tasks, calendars, contacts]}
+          items: {type: string, enum: [tasks, calendars, contacts, albums]}
           description: "What to export. Tasks include checklists, chores and routines."
         from: {type: string, description: "A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole."}
         to: {type: string, description: "A day such as 2026-12-31. Limits tasks to those made on or before it."}
@@ -25047,6 +25047,7 @@ components:
               label: {type: string}
               formats: {type: string}
               count: {type: integer}
+              bytes: {type: integer, format: int64, description: "The size of the files, for a part that holds files; left out otherwise."}
               note: {type: string}
         excluded:
           type: array
