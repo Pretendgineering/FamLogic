@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 // Synthetic group IDs, as in contracts/fixtures.
@@ -21,7 +21,7 @@ const (
 func testDB(t *testing.T) *sql.DB {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "f.db"))
+	db, err := testdb.Open(filepath.Join(dir, "f.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

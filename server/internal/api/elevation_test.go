@@ -11,12 +11,12 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 func TestElevationAPI(t *testing.T) {
 	dir := t.TempDir()
-	db, _ := store.Open(filepath.Join(dir, "f.db"))
+	db, _ := testdb.Open(filepath.Join(dir, "f.db"))
 	t.Cleanup(func() { db.Close() })
 	ms, _ := migrate.Embedded()
 	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
@@ -87,7 +87,7 @@ func (apiSealer) Open(_ context.Context, _, _ string, sealed, aad []byte) ([]byt
 
 func TestTotpAPIIsOptional(t *testing.T) {
 	dir := t.TempDir()
-	db, _ := store.Open(filepath.Join(dir, "f.db"))
+	db, _ := testdb.Open(filepath.Join(dir, "f.db"))
 	t.Cleanup(func() { db.Close() })
 	ms, _ := migrate.Embedded()
 	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {

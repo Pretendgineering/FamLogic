@@ -27,7 +27,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 // browser plays the receiving end: it holds the subscription keys and checks
@@ -126,7 +126,7 @@ type fx struct {
 func newFx(t *testing.T) (*fx, context.Context) {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "p.db"))
+	db, err := testdb.Open(filepath.Join(dir, "p.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
