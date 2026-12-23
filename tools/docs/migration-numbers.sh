@@ -6,6 +6,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 dir=server/internal/migrate/sql
+if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+  git fetch -q --unshallow origin 2>/dev/null || git fetch -q --deepen=200 origin 2>/dev/null || true # the common ancestor needs history
+fi
 git fetch -q origin main 2>/dev/null || true
 # A file this branch removed or renamed (it was in the common ancestor and is gone here) no longer
 # counts from main, so a pull request that renumbers a migration can pass.
