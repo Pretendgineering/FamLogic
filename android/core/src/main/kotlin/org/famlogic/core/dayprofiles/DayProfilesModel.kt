@@ -50,6 +50,8 @@ interface DayProfilesBackend {
     suspend fun absences(groupId: String): List<ChoreAbsence> = emptyList()
     suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest): Unit = error("no server")
     suspend fun removeAbsence(groupId: String, id: String): Unit = error("no server")
+    /** Comes back early: ends the time away from today. The person who is away may do this for themselves; otherwise it needs the assign grant. */
+    suspend fun returnAbsence(groupId: String, id: String): Unit = error("no server")
     /** What a kind of day changes in a clock or a timeline. */
     suspend fun wakeSchedules(groupId: String): List<WakeSchedule> = emptyList()
     suspend fun saveWake(groupId: String, scheduleId: String, request: SaveWakeScheduleRequest): WakeSchedule = error("no server")
@@ -79,6 +81,7 @@ class ApiDayProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun absences(groupId: String) = guarded { chores.listChoreAbsences(groupId).absences }
     override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { guarded { chores.addChoreAbsence(groupId, request) } }
     override suspend fun removeAbsence(groupId: String, id: String) { guarded { chores.removeChoreAbsence(groupId, id) } }
+    override suspend fun returnAbsence(groupId: String, id: String) { guarded { chores.returnFromChoreAbsence(groupId, id) } }
     override suspend fun wakeSchedules(groupId: String) = try { guarded { wake.listWakeSchedules(groupId).schedules } } catch (e: ShellProblem) { if (e.signedOut || e.offline) throw e else emptyList() }
     override suspend fun saveWake(groupId: String, scheduleId: String, request: SaveWakeScheduleRequest) = guarded { wake.saveWakeSchedule(groupId, scheduleId, request) }
     override suspend fun timelines(groupId: String) = try { guarded { lines.listTimelines(groupId).timelines } } catch (e: ShellProblem) { if (e.signedOut || e.offline) throw e else emptyList() }
@@ -225,6 +228,12 @@ class DayProfilesModel(
             val away = b.absences(g).filter { it.until >= today().toString() }
             _state.update { it.copy(absences = away) }
         }
+    }
+    /** "I am back" or "Back now": the days from today are no longer away. */
+    fun todayText() = today().toString()
+    fun backAway(id: String) = run { b, g ->
+        b.returnAbsence(g, id)
+        _state.update { it.copy(absences = b.absences(g).filter { a -> a.until >= today().toString() }) }
     }
     fun removeAway(id: String) = run { b, g -> b.removeAbsence(g, id); _state.update { it.copy(absences = it.absences.filter { a -> a.id != id }) } }
 

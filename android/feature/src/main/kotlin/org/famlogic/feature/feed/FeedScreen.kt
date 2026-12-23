@@ -12,7 +12,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import java.time.LocalDate
 import java.time.ZoneId
+import org.famlogic.core.api.models.FeedActivity
 import org.famlogic.core.feed.FeedModel
+import org.famlogic.core.feed.FeedView
+import org.famlogic.core.ui.FamTabs
+import org.famlogic.core.ui.NavItem
 import org.famlogic.core.feed.FeedWords
 import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.ButtonKind
@@ -32,6 +36,8 @@ fun FeedScreen(
     zone: ZoneId = ZoneId.systemDefault(),
     today: () -> LocalDate = { LocalDate.now() },
     polls: org.famlogic.core.polls.PollsModel? = null,
+    /** Where an activity entry opens: the screen its source lives in. */
+    onOpen: (FeedActivity.Kind) -> Unit = {},
 ) {
     val s by model.state.collectAsState()
     val c = Fam.colors
@@ -39,29 +45,80 @@ fun FeedScreen(
         FamText("Family Feed", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
         FamButton("Back to Home", onBack, kind = ButtonKind.Secondary)
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
-        if (s.canPost) {
+        FamTabs(feedViews, s.view.id, { id -> model.chooseView(FeedView.entries.first { it.id == id }) })
+        FeedFilter(s, model)
+        if (s.canPost && s.view != FeedView.Activity) {
             FamField("Write a post", s.text, model::type, singleLine = false)
             FamChoice("Pin to the top", selected = s.pinned, onSelect = { model.pin(!s.pinned) })
             FamButton("Post", { model.post() }, busy = s.busy, enabled = s.text.isNotBlank() && !s.busy)
         }
+        val shownPosts = FeedWords.filterPosts(s.posts, s.from, zone)
+        val shownActivity = FeedWords.filterActivity(s.activity, s.kinds, s.from, zone)
         when {
             !s.loaded -> FamText("Loading", color = c.muted)
-            s.posts.isEmpty() && !s.failed -> FamText("No posts yet", color = c.muted)
-            else -> {
-                for (d in FeedWords.grouped(s.posts, zone, today())) {
+            s.view == FeedView.Activity -> {
+                s.window?.takeIf { it.canChange }?.let { w ->
+                    FamText("Show activity from the last", weight = FontWeight.SemiBold)
+                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                        for (d in w.options) FamChoice("$d days", w.activityDays == d, { model.chooseWindow(d) })
+                    }
+                    FamText("This only changes this list. The tasks, events and notices themselves are never deleted.", style = FamTextStyle.Hint, color = c.muted)
+                }
+                if (shownActivity.isEmpty()) FamText(if (s.activity.isEmpty()) "No activity yet" else "Nothing matches. Change the filter above.", color = c.muted)
+                for (a in shownActivity) ActivityRow(a, s, zone, onOpen)
+                if (s.moreShown) FamButton("Older", { model.older() }, kind = ButtonKind.Secondary)
+            }
+            (if (s.view == FeedView.Posts) shownPosts.size else shownPosts.size + shownActivity.size) == 0 && !s.failed ->
+                FamText(if (s.filtering) "Nothing matches. Change the filter above." else if (s.view == FeedView.Posts) "No posts yet" else "Nothing yet", color = c.muted)
+            s.view == FeedView.Posts -> {
+                for (d in FeedWords.grouped(shownPosts, zone, today())) {
                     FamText(d.heading, style = FamTextStyle.Hint, color = c.muted, weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-                    for (p in d.posts) {
-                        FamText("${s.nameOf(p.author)}  ${FeedWords.timeOf(p.posted, zone)}", weight = FontWeight.Bold)
-                        FamText(p.text)
-                        if (p.canRemove) FamButton("Remove", { model.remove(p) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Remove post by ${s.nameOf(p.author)}" })
-                        PostTalk(model, p, s, polls)
+                    for (p in d.posts) PostRow(model, p, s, zone, polls)
+                }
+                if (s.moreShown) FamButton("Older posts", { model.older() }, kind = ButtonKind.Secondary)
+            }
+            else -> {
+                for (b in FeedWords.combined(shownPosts, shownActivity, zone, today())) {
+                    FamText(b.heading, style = FamTextStyle.Hint, color = c.muted, weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                    for (r in b.rows) {
+                        r.post?.let { PostRow(model, it, s, zone, polls) }
+                        r.activity?.let { ActivityRow(it, s, zone, onOpen) }
                     }
                 }
-                if (s.more) FamButton("Older posts", { model.older() }, kind = ButtonKind.Secondary)
+                if (s.moreShown) FamButton("Older", { model.older() }, kind = ButtonKind.Secondary)
             }
         }
     }
 }
+
+@Composable
+private fun PostRow(model: FeedModel, p: org.famlogic.core.api.models.FeedPost, s: org.famlogic.core.feed.FeedState, zone: ZoneId, polls: org.famlogic.core.polls.PollsModel?) {
+    FamText("${s.nameOf(p.author)}  ${FeedWords.timeOf(p.posted, zone)}", weight = FontWeight.Bold)
+    FamText(p.text)
+    if (p.canRemove) FamButton("Remove", { model.remove(p) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Remove post by ${s.nameOf(p.author)}" })
+    PostTalk(model, p, s, polls)
+}
+
+@Composable
+private fun ActivityRow(a: FeedActivity, s: org.famlogic.core.feed.FeedState, zone: ZoneId, onOpen: (FeedActivity.Kind) -> Unit) {
+    FamText(FeedWords.timeOf(a.at, zone), style = FamTextStyle.Hint, color = Fam.colors.muted)
+    FamText(FeedWords.activityText(a, s.nameOf(a.actor)))
+    FamButton("Open", { onOpen(a.kind) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Open, " + FeedWords.activityText(a, s.nameOf(a.actor)) })
+}
+
+/** Which kinds of activity to show, and nothing older than a day. Hides, never removes. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun FeedFilter(s: org.famlogic.core.feed.FeedState, model: FeedModel) {
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        if (s.view != FeedView.Posts) for (k in FeedActivity.Kind.entries) FamChoice(FeedWords.kindLabel(k), k in s.kinds, { model.toggleKind(k) })
+    }
+    org.famlogic.core.ui.FamDateTimeField("From", s.from, model::from, dateOnly = true)
+    if (s.filtering) FamButton("Show everything", { model.showEverything() }, kind = ButtonKind.Secondary)
+}
+
+/** The three views of the Feed, in the web's order. */
+private val feedViews = FeedView.entries.map { NavItem(it.id, it.label, listOf(when (it) { FeedView.Combined -> "M4 6h16M4 12h16M4 18h16"; FeedView.Posts -> "M5 4h14v12H9l-4 4z"; FeedView.Activity -> "M4 12h4l3-7 4 14 3-7h2" })) }
 
 /** Reactions, comments and polls under one post. Only what the person may do is offered; the server still checks every request. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

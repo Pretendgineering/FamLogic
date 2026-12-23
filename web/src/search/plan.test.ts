@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { isSearchHash, kindLabel, isShortcut, queryFromHash, routeFor, searchHash, sections, type Hit } from './plan';
+import { wantedRecord, isSearchHash, kindLabel, isShortcut, queryFromHash, routeFor, searchHash, sections, type Hit } from './plan';
 
 const hit = (module: string, id: string): Hit => ({ module, kind: 'x', id, title: id, link: `${module}/${id}`, groupId: 'g', groupName: 'Cedar' });
 
 describe('search plan', () => {
   it('knows where each module opens', () => {
     expect(routeFor({ module: 'tasks' })).toBe('#/tasks');
+    expect(routeFor({ module: 'tasks', id: 't1' })).toBe('#/tasks?task=t1');
+    expect(routeFor({ module: 'calendar', kind: 'event', id: 'e 1' })).toBe('#/calendar?event=e%201');
+    expect(routeFor({ module: 'calendar', kind: 'other', id: 'x' })).toBe('#/calendar');
+    expect(wantedRecord('#/calendar?event=e1', 'event')).toBe('e1');
+    expect(wantedRecord('#/calendar', 'event')).toBe('');
     expect(routeFor({ module: 'contacts' })).toBe('#/groups/contacts');
     expect(routeFor({ module: 'unknown' })).toBe('#/home');
   });

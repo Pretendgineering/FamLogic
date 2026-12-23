@@ -17,7 +17,10 @@ import org.famlogic.core.api.apis.GroupsApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.CreateFeedPostRequest
+import org.famlogic.core.api.models.FeedActivity
 import org.famlogic.core.api.models.FeedComment
+import org.famlogic.core.api.models.FeedSettings
+import org.famlogic.core.api.models.SetFeedSettingsRequest
 import org.famlogic.core.api.models.FeedPost
 import org.famlogic.core.api.models.FeedReaction
 import org.famlogic.core.api.models.CreateFeedCommentRequest
@@ -71,6 +74,42 @@ object FeedWords {
         return out.filter { it.count > 0 }.sortedBy { order.indexOf(it.kind) }
     }
 
+    /** One row of the Combined view: a post or an activity entry. */
+    data class Row(val at: OffsetDateTime, val pinned: Boolean, val post: FeedPost? = null, val activity: FeedActivity? = null)
+    data class Block(val heading: String, val rows: List<Row>)
+
+    /** Posts and activity together, pinned posts first, then newest first, grouped under day headings. */
+    fun combined(posts: List<FeedPost>, activity: List<FeedActivity>, zone: ZoneId, today: LocalDate): List<Block> {
+        val rows = posts.map { Row(it.posted, it.pinned, post = it) } + activity.map { Row(it.at, false, activity = it) }
+        val out = mutableListOf<Block>()
+        fun add(heading: String, r: Row) {
+            val last = out.lastOrNull()
+            if (last != null && last.heading == heading) out[out.size - 1] = last.copy(rows = last.rows + r) else out += Block(heading, listOf(r))
+        }
+        for (r in rows.filter { it.pinned }) add("Pinned", r)
+        for (r in rows.filter { !it.pinned }.sortedByDescending { it.at }) add(dayHeading(r.at, zone, today), r)
+        return out
+    }
+
+    /** What an activity entry says, in plain words. Same as web/src/feedscreen/feedscreen.ts. */
+    fun activityText(a: FeedActivity, who: String): String {
+        val title = a.title.trim()
+        return when (a.kind) {
+            FeedActivity.Kind.event -> if (title.isNotEmpty()) "$who added the event $title" else "$who added an event"
+            FeedActivity.Kind.notice -> if (title.isNotEmpty()) "$who put up a notice: $title" else "$who put up a notice"
+            FeedActivity.Kind.task -> if (title.isNotEmpty()) "$who finished the task $title" else "$who finished a task"
+        }
+    }
+
+    /** Hides, never removes: only the chosen kinds (all when none chosen), and nothing before the day (yyyy-MM-dd, local). */
+    fun filterActivity(list: List<FeedActivity>, kinds: Set<FeedActivity.Kind>, from: String, zone: ZoneId): List<FeedActivity> =
+        list.filter { (kinds.isEmpty() || it.kind in kinds) && (from.isEmpty() || it.at.atZoneSameInstant(zone).toLocalDate().toString() >= from) }
+
+    fun filterPosts(list: List<FeedPost>, from: String, zone: ZoneId): List<FeedPost> =
+        list.filter { from.isEmpty() || it.posted.atZoneSameInstant(zone).toLocalDate().toString() >= from }
+
+    fun kindLabel(k: FeedActivity.Kind) = when (k) { FeedActivity.Kind.event -> "Events"; FeedActivity.Kind.notice -> "Notices"; FeedActivity.Kind.task -> "Tasks" }
+
     fun commentsLabel(n: Int) = if (n == 0) "Comment" else if (n == 1) "1 comment" else "$n comments"
 
     fun timeOf(posted: OffsetDateTime, zone: ZoneId): String =
@@ -78,6 +117,9 @@ object FeedWords {
 }
 
 /** A page of posts, and whether this person may post. */
+/** A page of what other parts of FamLogic did, and where the page before it starts. */
+data class ActivityPage(val items: List<FeedActivity>, val next: Long?)
+
 data class FeedPage(val posts: List<FeedPost>, val canPost: Boolean, val canInteract: Boolean = false)
 
 interface FeedBackend {
@@ -89,6 +131,11 @@ interface FeedBackend {
     suspend fun comments(groupId: String, postId: String): List<FeedComment> = emptyList()
     suspend fun comment(groupId: String, postId: String, text: String, changeId: String): FeedComment = error("no server")
     suspend fun deleteComment(groupId: String, commentId: String): Unit = error("no server")
+    /** New events, new notices and tasks marked done, as far as I may see them. Nothing is stored. */
+    suspend fun activity(groupId: String, before: Long?, limit: Int): ActivityPage = ActivityPage(emptyList(), null)
+    /** How far back Activity reaches, the windows a group may choose, and whether I may change it. */
+    suspend fun window(groupId: String): FeedSettings? = null
+    suspend fun setWindow(groupId: String, days: Int): FeedSettings = error("no server")
 }
 
 object NoFeedBackend : FeedBackend {
@@ -114,6 +161,9 @@ class ApiFeedBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultCl
     override suspend fun comments(groupId: String, postId: String) = guarded { api.listFeedComments(groupId, postId).comments }
     override suspend fun comment(groupId: String, postId: String, text: String, changeId: String) = guarded { api.createFeedComment(groupId, postId, CreateFeedCommentRequest(text, changeId)) }
     override suspend fun deleteComment(groupId: String, commentId: String) = guarded { api.deleteFeedComment(groupId, commentId) }
+    override suspend fun activity(groupId: String, before: Long?, limit: Int) = guarded { api.listFeedActivity(groupId, before, limit).let { ActivityPage(it.items, it.next) } }
+    override suspend fun window(groupId: String) = guarded { api.getFeedSettings(groupId) }
+    override suspend fun setWindow(groupId: String, days: Int) = guarded { api.setFeedSettings(groupId, SetFeedSettingsRequest(days)) }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -124,6 +174,8 @@ class ApiFeedBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultCl
         throw ShellProblem("Cannot reach the server. Check the connection and try again.", offline = true)
     }
 }
+
+enum class FeedView(val id: String, val label: String) { Combined("combined", "Combined"), Posts("posts", "Posts"), Activity("activity", "Activity") }
 
 data class FeedState(
     val loaded: Boolean = false,
@@ -144,7 +196,17 @@ data class FeedState(
     /** The post whose polls are shown. */
     val polling: String = "",
     val error: String = "",
+    val view: FeedView = FeedView.Combined,
+    val activity: List<FeedActivity> = emptyList(),
+    val activityNext: Long? = null,
+    /** What the person chose to look at: which kinds of activity, and nothing older than a day (yyyy-MM-dd). */
+    val kinds: Set<FeedActivity.Kind> = emptySet(),
+    val from: String = "",
+    val window: FeedSettings? = null,
 ) {
+    val filtering: Boolean get() = kinds.isNotEmpty() || from.isNotEmpty()
+    /** Whether an older page can be asked for in this view. */
+    val moreShown: Boolean get() = when (view) { FeedView.Posts -> more; FeedView.Activity -> activityNext != null; FeedView.Combined -> more || activityNext != null }
     fun nameOf(id: String) = names[id] ?: "Someone"
 }
 
@@ -182,7 +244,9 @@ class FeedModel(
             val pageNow = b.posts(g, null, page)
             val posts = pageNow.posts
             val names = runCatching { b.names(g) }.getOrDefault(_state.value.names)
-            _state.update { it.copy(loaded = true, failed = false, canPost = pageNow.canPost, canInteract = pageNow.canInteract, posts = posts, names = names, more = posts.count { p -> !p.pinned } >= page, error = "") }
+            val act = runCatching { b.activity(g, null, page) }.getOrNull()
+            val window = runCatching { b.window(g) }.getOrNull()
+            _state.update { it.copy(loaded = true, failed = false, canPost = pageNow.canPost, canInteract = pageNow.canInteract, posts = posts, names = names, more = posts.count { p -> !p.pinned } >= page, activity = act?.items ?: emptyList(), activityNext = act?.next, window = window, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loaded = true, failed = true) }
             problem(e, "Could not load the feed.")
@@ -191,16 +255,43 @@ class FeedModel(
 
     fun older() {
         val g = groupId ?: return
-        val before = FeedWords.pageBefore(_state.value.posts) ?: return
+        val s0 = _state.value
         scope.launch {
             val b = backend() ?: return@launch
             try {
-                val more = b.posts(g, before, page).posts
-                _state.update { s ->
-                    val have = s.posts.map { it.id }.toSet()
-                    s.copy(posts = s.posts + more.filter { it.id !in have }, more = more.size >= page)
+                if (s0.view != FeedView.Activity && s0.more) {
+                    val before = FeedWords.pageBefore(s0.posts)
+                    if (before != null) {
+                        val more = b.posts(g, before, page).posts
+                        _state.update { s ->
+                            val have = s.posts.map { it.id }.toSet()
+                            s.copy(posts = s.posts + more.filter { it.id !in have }, more = more.size >= page)
+                        }
+                    }
+                }
+                val next = s0.activityNext
+                if (s0.view != FeedView.Posts && next != null) {
+                    val more = b.activity(g, next, page)
+                    _state.update { s ->
+                        val have = s.activity.map { it.seq }.toSet()
+                        s.copy(activity = s.activity + more.items.filter { it.seq !in have }, activityNext = more.next)
+                    }
                 }
             } catch (e: ShellProblem) { problem(e, "Could not load older posts.") }
+        }
+    }
+
+    fun chooseView(v: FeedView) = _state.update { it.copy(view = v) }
+    fun toggleKind(k: FeedActivity.Kind) = _state.update { it.copy(kinds = if (k in it.kinds) it.kinds - k else it.kinds + k) }
+    fun from(v: String) = _state.update { it.copy(from = v.trim()) }
+    fun showEverything() = _state.update { it.copy(kinds = emptySet(), from = "") }
+
+    /** Changes how far back Activity reaches. Nothing is deleted: only this list changes. */
+    fun chooseWindow(days: Int) {
+        val g = groupId ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            try { b.setWindow(g, days); load() } catch (e: ShellProblem) { problem(e, "Could not change how far back Activity reaches.") }
         }
     }
 

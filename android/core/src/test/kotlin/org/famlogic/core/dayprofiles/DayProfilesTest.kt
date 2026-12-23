@@ -39,6 +39,7 @@ class FakeDays(var canAssign: Boolean = true) : DayProfilesBackend {
     override suspend fun absences(groupId: String) = away
     override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { log += "away ${request.memberId} ${request.from}..${request.until} ${request.reason}" }
     override suspend fun removeAbsence(groupId: String, id: String) { log += "unaway $id" }
+    override suspend fun returnAbsence(groupId: String, id: String) { log += "back $id"; away = away.filter { it.id != id } }
     var wake = WakeSchedule("w1", "m2", "Jonas", "sun", "#3366aa", "Europe/London", mapOf("0" to WakeDay(390, 420, 1200)), true)
     override suspend fun wakeSchedules(groupId: String) = listOf(wake)
     override suspend fun saveWake(groupId: String, scheduleId: String, request: SaveWakeScheduleRequest): WakeSchedule { log += "wake ${request.kindDays}"; wake = wake.copy(kindDays = request.kindDays); return wake }
@@ -101,6 +102,17 @@ class DayProfilesTest {
         assertEquals("wake {}", b.log.last())
         assertEquals(390, DayWords.minutes("06:30")!! )
         assertEquals(null, DayWords.minutes("25:00"))
+    }
+
+    @Test fun comingBackEarlyEndsTimeAwayThatHasStarted() {
+        val b = FakeDays()
+        b.away = listOf(ChoreAbsence("a2", "m2", "2026-12-20", "2026-12-26", "Camp"))
+        val m = model(b)
+        m.open("g1")
+        assertEquals("2026-12-23", m.todayText())
+        m.backAway("a2")
+        assertEquals("back a2", b.log.last())
+        assertEquals(emptyList<String>(), m.state.value.absences.map { it.id })
     }
 
     @Test fun peopleWhoCannotAssignOnlyEditTheirOwnDays() {

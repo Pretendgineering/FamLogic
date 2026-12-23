@@ -31,7 +31,7 @@
   } = $props();
 
   const init = untrack(() => occurrence);
-  const writable = $derived(calendars.filter((c) => !c.readOnly && (c.can.includes('add_items') || c.id === init?.calendarId)));
+  const writable = $derived(calendars.filter((c) => !c.readOnly && (c.can.includes('add_items') || c.id === init?.calendarId || c.id === loaded?.calendarId)));
   let loaded = $state<CalendarEvent | null>(null);
   let offers = $state<{ title: string; templates: ChecklistTemplate[] } | null>(null);
   let pollMembers = $state<Member[]>([]);
@@ -68,12 +68,19 @@
         try {
           const e = await api.calendarEvent(groupId, init.eventId);
           loaded = e;
+          // Opened from a search result: only the event's id is known, so the form takes its words from the event.
+          if (!init.title && !title) {
+            title = e.title;
+            notes = e.notes;
+            location = e.location;
+          }
+          if (!calendarId) calendarId = e.calendarId;
           category = e.category ?? '';
           allDay = e.allDay;
           repeat = repeatIdOf(e.rule);
           customRule = e.rule;
           reminders = [...e.reminders];
-          scope = e.rule || e.rDates.length ? 'occurrence' : 'series';
+          scope = (e.rule || e.rDates.length) && key ? 'occurrence' : 'series';
           fillTimes(e);
         } catch (err) {
           loadError = err instanceof ApiError ? err.message : 'Could not open that event.';
