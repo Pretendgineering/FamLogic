@@ -62,6 +62,7 @@ type Service struct {
 	Allow  records.Authorize
 	Seal   records.Sealer
 	Notify Notifier
+	Files  Files // nil turns attachments off
 	Clock  func() time.Time
 	// Audit, when set, is told whenever a guardian reads a conversation through Chat Supervision. It never holds anything up.
 	Audit interface {
@@ -190,6 +191,8 @@ type Message struct {
 	EditedAt  string
 	Deleted   bool
 	Reactions []Reaction
+	// Attachments are the files on the message, empty once it is deleted for everyone.
+	Attachments []Attachment
 }
 
 type window struct{ from, to string } // to is exclusive; "" is open
@@ -604,6 +607,10 @@ func (s *Service) put(ctx context.Context, group, conv, sender, kind, text strin
 // Send posts a message. Only someone taking part sends, and only while they take part: reading through
 // supervision never lets a guardian write.
 func (s *Service) Send(ctx context.Context, a records.Actor, convID, text string) (Message, error) {
+	return s.send(ctx, a, convID, text, false)
+}
+
+func (s *Service) send(ctx context.Context, a records.Actor, convID, text string, hasFiles bool) (Message, error) {
 	if err := s.need(ctx, a, "interact"); err != nil {
 		return Message{}, err
 	}
@@ -612,7 +619,7 @@ func (s *Service) Send(ctx context.Context, a records.Actor, convID, text string
 		return Message{}, err
 	}
 	text = strings.TrimSpace(text)
-	if text == "" || utf8.RuneCountInString(text) > MaxBody {
+	if (text == "" && !hasFiles) || utf8.RuneCountInString(text) > MaxBody {
 		return Message{}, ErrBad
 	}
 	c, err := s.conv(ctx, a.GroupID, convID)
@@ -732,6 +739,9 @@ func (s *Service) Messages(ctx context.Context, a records.Actor, convID string, 
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
+	if err := s.fillAttachments(ctx, out); err != nil {
+		return nil, err
+	}
 	return out, s.reactions(ctx, me, out)
 }
 
@@ -792,6 +802,9 @@ func (s *Service) one(ctx context.Context, a records.Actor, id string) (Message,
 		}
 	}
 	ms := []Message{m}
+	if err := s.fillAttachments(ctx, ms); err != nil {
+		return Message{}, err
+	}
 	if err := s.reactions(ctx, me, ms); err != nil {
 		return Message{}, err
 	}

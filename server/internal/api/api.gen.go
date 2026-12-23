@@ -5506,6 +5506,14 @@ type ChangeMealRequest struct {
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
 }
 
+// ChatAttachment defines model for ChatAttachment.
+type ChatAttachment struct {
+	ContentType string `json:"contentType"`
+	Id          string `json:"id"`
+	Name        string `json:"name"`
+	Size        int64  `json:"size"`
+}
+
 // ChatBlockList defines model for ChatBlockList.
 type ChatBlockList struct {
 	Blocked []ChatPerson `json:"blocked"`
@@ -5570,6 +5578,9 @@ type ChatInterval struct {
 
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
+	// Attachments Files on the message. None once it is deleted for everyone.
+	Attachments *[]ChatAttachment `json:"attachments,omitempty"`
+
 	// Deleted Deleted for everyone: show a placeholder, text is empty.
 	Deleted  *bool   `json:"deleted,omitempty"`
 	Edited   *bool   `json:"edited,omitempty"`
@@ -5712,6 +5723,10 @@ type ChatReviewRead struct {
 
 // ChatSend defines model for ChatSend.
 type ChatSend struct {
+	// AttachmentIds Files uploaded first with the purpose chat. Pictures are cleaned of location and camera details on upload.
+	AttachmentIds *[]string `json:"attachmentIds,omitempty"`
+
+	// Text May be empty when files are sent.
 	Text string `json:"text"`
 }
 

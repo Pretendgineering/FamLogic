@@ -258,8 +258,35 @@ func (s *Service) Sweep(ctx context.Context) error {
 	if _, err := s.DB.ExecContext(ctx, `DELETE FROM chat_message_versions WHERE message_id IN (SELECT id FROM chat_messages WHERE deleted_at <> '' AND held_until <> '' AND held_until <= ? AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id AND r.state = 'open'))`, now); err != nil {
 		return err
 	}
-	_, err := s.DB.ExecContext(ctx, `UPDATE chat_messages SET sealed = x'' WHERE deleted_at <> '' AND held_until <> '' AND held_until <= ? AND length(sealed) > 0 AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id AND r.state = 'open')`, now)
-	return err
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, group_id FROM chat_messages WHERE deleted_at <> '' AND held_until <> '' AND held_until <= ? AND length(sealed) > 0 AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id AND r.state = 'open')`, now)
+	if err != nil {
+		return err
+	}
+	type gone struct{ id, group string }
+	var all []gone
+	for rows.Next() {
+		var g gone
+		if err := rows.Scan(&g.id, &g.group); err != nil {
+			rows.Close()
+			return err
+		}
+		all = append(all, g)
+	}
+	rows.Close()
+	for _, g := range all {
+		if s.Files != nil {
+			if err := s.Files.ForgetRecord(ctx, g.group, g.id); err != nil {
+				return err
+			}
+		}
+		if _, err := s.DB.ExecContext(ctx, `DELETE FROM chat_attachments WHERE message_id = ?`, g.id); err != nil {
+			return err
+		}
+		if _, err := s.DB.ExecContext(ctx, `UPDATE chat_messages SET sealed = x'' WHERE id = ?`, g.id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // React adds or removes my emoji on a message I can read. One person may use several, up to MaxReactions

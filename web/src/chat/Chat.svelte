@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, sentAt, supervisedLine, unreadLabel } from './words';
+  import { attachmentExplainer, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, sentAt, sizeLabel, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -15,6 +15,7 @@
   let openId = $state('');
   let messages = $state<ChatMessage[]>([]);
   let text = $state('');
+  let picked = $state<File[]>([]);
   let withIds = $state<string[]>([]);
   let title = $state('');
   let sup = $state<ChatSupervision | null>(null);
@@ -122,6 +123,11 @@
     act(`b${id}`, async () => {
       await api.setChatBlock(group.groupId, id, true);
     }, `${name} is blocked. You will not see what they send you, and they are not told.`);
+  const openFile = (messageId: string, at: { id: string; contentType: string }) =>
+    act(`f${at.id}`, async () => {
+      const blob = await api.chatAttachment(group.groupId, messageId, at.id);
+      window.open(URL.createObjectURL(blob), '_blank', 'noopener');
+    }, '');
   const pin = (id: string, shared: boolean) =>
     act(`pin${id}${shared}`, async () => {
       const days = Number.parseInt(pinDays, 10);
@@ -147,8 +153,11 @@
     }, remove ? 'Removed for everyone.' : 'Report dismissed.');
   const send = () =>
     act('send', async () => {
-      await api.sendChat(group.groupId, openId, text);
+      const ids: string[] = [];
+      for (const f of picked) ids.push((await api.uploadBlob(group.groupId, 'chat', f)).id);
+      await api.sendChat(group.groupId, openId, text, ids);
       text = '';
+      picked = [];
     }, '');
   const start = () =>
     act('start', async () => {
@@ -225,6 +234,13 @@
                   {#if !m.mine && m.senderId}<Button variant="secondary" busy={busy === `b${m.senderId}`} onclick={() => void blockPerson(m.senderId, m.sender)}>Block {m.sender}</Button>{/if}
                 </span>
               {/if}
+              {#if m.attachments && m.attachments.length > 0}
+                <ul class="plain" aria-label="Files on this message">
+                  {#each m.attachments as at (at.id)}
+                    <li><Button variant="secondary" busy={busy === `f${at.id}`} onclick={() => void openFile(m.id, at)}>Open {at.name || 'file'} ({sizeLabel(at.size)})</Button></li>
+                  {/each}
+                </ul>
+              {/if}
               {#if pinning === m.id}
                 <div class="stack" role="group" aria-label="Pin this message">
                   <label class="f">Keep it pinned for how many days (leave empty for no end) <input type="number" min="1" max="365" bind:value={pinDays} /></label>
@@ -271,7 +287,16 @@
       </ul>
       {#if !current.viaSupervision}
         <label class="f">Message <textarea rows="2" maxlength="4000" bind:value={text}></textarea></label>
-        <div class="acts"><Button busy={busy === 'send'} onclick={() => void send()}>Send</Button></div>
+        <label class="f">Add pictures or PDFs <input type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" onchange={(e) => { picked = Array.from(e.currentTarget.files ?? []).slice(0, attachmentLimit); }} /></label>
+        <p class="quiet">{attachmentExplainer}</p>
+        {#if picked.length > 0}
+          <ul class="plain" aria-label="Files to send">
+            {#each picked as f, i (f.name + i)}
+              <li class="acts"><span>{f.name} ({sizeLabel(f.size)})</span><Button variant="secondary" onclick={() => (picked = picked.filter((_, j) => j !== i))}>Remove {f.name}</Button></li>
+            {/each}
+          </ul>
+        {/if}
+        <div class="acts"><Button busy={busy === 'send'} disabled={text.trim() === '' && picked.length === 0} onclick={() => void send()}>Send</Button></div>
       {/if}
     </div>
   </Card>
