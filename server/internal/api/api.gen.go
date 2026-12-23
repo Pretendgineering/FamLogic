@@ -6582,6 +6582,34 @@ type MaintenanceSpend struct {
 	Visible    bool             `json:"visible"`
 }
 
+// MapSearchResult defines model for MapSearchResult.
+type MapSearchResult struct {
+	Lat  float64 `json:"lat"`
+	Lng  float64 `json:"lng"`
+	Name string  `json:"name"`
+}
+
+// MapSearchResults defines model for MapSearchResults.
+type MapSearchResults struct {
+	Results []MapSearchResult `json:"results"`
+}
+
+// MapServices defines model for MapServices.
+type MapServices struct {
+	Attribution string `json:"attribution"`
+	Search      bool   `json:"search"`
+
+	// TileUrl Tile address with {z}, {x} and {y}.
+	TileUrl string `json:"tileUrl"`
+	Tiles   bool   `json:"tiles"`
+}
+
+// MapServicesRequest defines model for MapServicesRequest.
+type MapServicesRequest struct {
+	Search *bool `json:"search,omitempty"`
+	Tiles  *bool `json:"tiles,omitempty"`
+}
+
 // Me defines model for Me.
 type Me struct {
 	AccountId string `json:"accountId"`
@@ -8758,6 +8786,11 @@ type ListAllMaintenanceDocumentsParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// SearchMapPlacesParams defines parameters for SearchMapPlaces.
+type SearchMapPlacesParams struct {
+	Q string `form:"q" json:"q"`
+}
+
 // ListMealsParams defines parameters for ListMeals.
 type ListMealsParams struct {
 	// From First day, 2026-12-21
@@ -9447,6 +9480,9 @@ type CreateBackupDestinationJSONRequestBody = BackupDestinationInput
 
 // UpdateBackupDestinationJSONRequestBody defines body for UpdateBackupDestination for application/json ContentType.
 type UpdateBackupDestinationJSONRequestBody = BackupDestinationInput
+
+// SetMapServicesJSONRequestBody defines body for SetMapServices for application/json ContentType.
+type SetMapServicesJSONRequestBody = MapServicesRequest
 
 // AllowOutboundHostJSONRequestBody defines body for AllowOutboundHost for application/json ContentType.
 type AllowOutboundHostJSONRequestBody = AllowOutboundHostRequest

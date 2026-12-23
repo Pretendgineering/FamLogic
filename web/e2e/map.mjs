@@ -33,6 +33,7 @@ const people = [
 ];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 const journeys = [];
+await page.route('https://tiles.example.test/**', (route) => route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') }));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
   const u = new URL(req.url());
@@ -65,6 +66,8 @@ await page.route('**/v1/**', (route) => {
   }
   if (u.pathname === '/v1/groups/g1/location/people') return json({ people });
   if (u.pathname === '/v1/groups/g1/location/viewers') return json({ viewers: settings.sharing ? settings.viewers.map((v) => ({ membershipId: v, precision: settings.precision })) : [] });
+  if (u.pathname === '/v1/groups/g1/map-services') return json({ tiles: true, tileUrl: 'https://tiles.example.test/{z}/{x}/{y}.png', attribution: 'Test map data', search: true });
+  if (u.pathname === '/v1/groups/g1/map-search') { calls.push('SEARCH ' + u.searchParams.get('q')); return json({ results: [{ name: 'Cedar Lake Park, Lakeside', lat: 12.5, lng: 22.25 }] }); }
   const jm = u.pathname.match(/^\/v1\/groups\/g1\/journeys(?:\/(incoming|saved|[^/]+))?(?:\/([^/]+))?$/);
   if (jm) {
     const [, a, b] = jm;
@@ -103,6 +106,11 @@ await map.getByRole('button', { name: 'Resume sharing' }).waitFor();
 await map.getByRole('button', { name: 'Add a place' }).click();
 const save = page.locator('dialog[open] button:has-text("Save place")');
 check(await save.isDisabled(), 'a nameless place could be saved');
+await page.fill('dialog[open] label:has-text("Search for an address") input', 'Cedar Lake');
+await page.getByRole('button', { name: 'Find address' }).click();
+await page.getByRole('button', { name: 'Cedar Lake Park, Lakeside' }).click();
+check(calls.includes('SEARCH Cedar Lake'), 'the typed words were searched');
+check((await page.inputValue('dialog[open] label:has-text("Latitude") input')) === '12.5', 'a found address fills the place');
 await page.fill('dialog[open] label:has-text("Name") input', 'Gran');
 await page.fill('dialog[open] label:has-text("Latitude") input', '51,52');
 await page.fill('dialog[open] label:has-text("Longitude") input', '-0.2');
@@ -125,6 +133,9 @@ check(calls.includes('JOURNEY Soccer practice 25 m2:e'), 'the journey was starte
 await page.getByRole('button', { name: 'I got to Soccer practice' }).click();
 await page.waitForSelector('text=Arrived.');
 check(calls.includes('ARRIVE'), 'arrival was sent');
+check(await page.locator('figure[aria-label="Map picture"]').count() === 1, 'a map picture is shown when map pictures are on');
+check((await page.locator('figure[aria-label="Map picture"] figcaption').innerText()) === 'Test map data', 'the attribution is shown');
+check((await page.locator('figure[aria-label="Map picture"] img').first().getAttribute('src')).startsWith('https://tiles.example.test/'), 'tiles come from the configured address');
 await ctx.close();
 await browser.close();
 server.close();

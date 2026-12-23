@@ -2,13 +2,15 @@
   // Map: who is sharing with me, my own sharing choices and who can see me, and saved places.
   // Position is worded as text first so a failed or absent map never hides useful status.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type LocationPerson, type LocationSettings, type LocationViewer, type Member, type Place } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type LocationPerson, type LocationSettings, type LocationViewer, type MapSearchResult, type MapServices, type Member, type Place } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Journeys from './Journeys.svelte';
+  import MapPicture from './MapPicture.svelte';
+  import type { Pt } from './tiles';
   import { parseCoord, placeLine, precisionWords, stateLine, whereLine } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -22,8 +24,32 @@
   let note = $state('');
   let loaded = $state(false);
   let busy = $state('');
+  let services = $state<MapServices | null>(null);
+  let findText = $state('');
+  let found = $state<MapSearchResult[]>([]);
+  let findNote = $state('');
 
   const name = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
+  const points = $derived<Pt[]>([
+    ...places.filter((pl) => pl.centre).map((pl) => ({ lat: pl.centre.lat, lng: pl.centre.lng, label: pl.name })),
+    ...people.filter((p) => p.position).map((p) => ({ lat: p.position!.lat, lng: p.position!.lng, label: name(p.membershipId) })),
+  ]);
+  async function find() {
+    findNote = '';
+    found = [];
+    try {
+      found = (await api.mapSearch(group.groupId, findText)).results;
+      if (found.length === 0) findNote = 'Nothing found.';
+    } catch (e) {
+      findNote = e instanceof ApiError ? e.message : 'Could not search.';
+    }
+  }
+  function pick(r: MapSearchResult) {
+    pName = pName || r.name.split(',')[0];
+    pLat = String(r.lat);
+    pLng = String(r.lng);
+    found = [];
+  }
   const others = $derived(members.filter((m) => m.membershipId !== group.membershipId));
 
   async function load() {
@@ -34,6 +60,7 @@
       set = s;
       people = await api.locationPeople(group.groupId).then((r) => r.people, () => []);
       viewers = await api.locationViewers(group.groupId).then((r) => r.viewers, () => []);
+      services = await api.mapServices(group.groupId).catch(() => null);
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load the map.';
@@ -149,6 +176,10 @@
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#if note}<Banner kind="info">{note}</Banner>{/if}
 
+    {#if services?.tiles && points.length > 0}
+      <MapPicture {points} template={services.tileUrl} attribution={services.attribution} />
+    {/if}
+
     <h3>Sharing with me</h3>
     {#if loaded && people.length === 0}
       <EmptyState what="people sharing with you yet" />
@@ -239,6 +270,15 @@
     <label class="f">Latitude <input inputmode="decimal" bind:value={pLat} /></label>
     <label class="f">Longitude <input inputmode="decimal" bind:value={pLng} /></label>
     <Button variant="secondary" onclick={useHere}>Use where I am now</Button>
+    {#if services?.search}
+      <label class="f">Search for an address <input bind:value={findText} maxlength="200" /></label>
+      <Button variant="secondary" disabled={findText.trim().length < 3} onclick={() => void find()}>Find address</Button>
+      {#if findNote}<p class="quiet" role="status">{findNote}</p>{/if}
+      <ul class="plain">
+        {#each found as r (r.name + r.lat)}<li><Button variant="secondary" onclick={() => pick(r)}>{r.name}</Button></li>{/each}
+      </ul>
+      <p class="quiet">Only the words you type are sent to the address search service.</p>
+    {/if}
     <label class="f">Radius in metres, 25 to 5000 <input inputmode="numeric" bind:value={pRadius} /></label>
     <label class="check"><input type="checkbox" bind:checked={pShared} /> Share this place with the group</label>
     {#snippet actions()}

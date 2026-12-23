@@ -20055,6 +20055,166 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/server/map-services:
+    get:
+      operationId: getMapServicesAdmin
+      summary: Which outside map services are on
+      description: Needs Server Admin Mode. Both start off.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapServices'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setMapServices
+      summary: Switch an outside map service on or off
+      description: Needs Server Admin Mode. Map pictures tell the tile server each viewer address and roughly the area they look at. Address search sends only the typed words, asked by this server.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MapServicesRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapServices'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/map-services:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getMapServices
+      summary: What the map may use here
+      description: Any member who can see the map. Gives the tile address only when map pictures are on.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapServices'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/map-search:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: q
+        in: query
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: searchMapPlaces
+      summary: Find a place by address
+      description: Only the typed words are sent to the search service, asked by this server, never anything about the person. Answers are kept a day and the service is asked at most once a second.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MapSearchResults'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Busy.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: The outside service is not available.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 
 components:
   securitySchemes:
@@ -26295,3 +26455,28 @@ components:
       required: [journeys]
       properties:
         journeys: {type: array, items: {$ref: '#/components/schemas/SavedJourney'}}
+    MapServices:
+      type: object
+      required: [tiles, tileUrl, attribution, search]
+      properties:
+        tiles: {type: boolean}
+        tileUrl: {type: string, description: "Tile address with {z}, {x} and {y}."}
+        attribution: {type: string}
+        search: {type: boolean}
+    MapServicesRequest:
+      type: object
+      properties:
+        tiles: {type: boolean}
+        search: {type: boolean}
+    MapSearchResult:
+      type: object
+      required: [name, lat, lng]
+      properties:
+        name: {type: string}
+        lat: {type: number, format: double}
+        lng: {type: number, format: double}
+    MapSearchResults:
+      type: object
+      required: [results]
+      properties:
+        results: {type: array, items: {$ref: '#/components/schemas/MapSearchResult'}}

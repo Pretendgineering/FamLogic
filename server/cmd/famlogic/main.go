@@ -44,6 +44,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/launcher"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/maintenance"
+	"github.com/pretendgineering/famlogic/server/internal/mapservices"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/meetings"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
@@ -270,6 +271,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
+	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
 	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
@@ -369,6 +371,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Location:           locationSvc,
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
+			MapServices:        mapSvc,
 			Pantry:             pantrySvc,
 			MealHandoff:        mealSvc,
 			Timelines:          timelineSvc,
