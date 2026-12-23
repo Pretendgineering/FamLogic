@@ -1,6 +1,7 @@
 // Plain words for the Screen time screens. The server checks every save and
 // decides every answer; these only say things plainly and keep drafts tidy.
 import type { LauncherAppRule, LauncherPolicy } from '../api/client';
+import { daysWords, hhmm } from '../timelines/words';
 
 /** What each level can really do, said without overselling it (spec 06AZ). */
 export const levels: { id: string; label: string; says: string }[] = [
@@ -35,7 +36,7 @@ export function conditionWords(r: LauncherAppRule): string {
 export function ruleWords(r: LauncherAppRule): string {
   const bits = [accessWords[r.access] ?? r.access];
   if (r.dailyMinutes) bits.push(`${r.dailyMinutes} minutes a day`);
-  if ((r.windows?.length ?? 0) > 0) bits.push('only in set times');
+  if (r.windows && r.windows.length > 0) bits.push('only ' + r.windows.map((x) => `${daysWords(x.days).toLowerCase()} ${hhmm(x.start)} to ${hhmm(x.end)}`).join(' and '));
   const c = conditionWords(r);
   if (c) bits.push(c);
   return bits.join(', ');

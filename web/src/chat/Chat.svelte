@@ -2,7 +2,7 @@
   // Chat: the group channel, direct conversations and private ones. Supervision is shown to everyone in a
   // conversation. A guardian who reads through supervision cannot write.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type ChatConversation, type ChatMessage, type ChatReport, type ChatReview, type ChatSupervision, type GroupMembership, type Member } from '../api/client';
+  import { Api, ApiError, type ChatConversation, type ChatMessage, type ChatPin, type ChatReport, type ChatReview, type ChatSupervision, type GroupMembership, type Member } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -31,6 +31,9 @@
   let reportNote = $state('');
   let reason = $state('');
   let reports = $state<ChatReport[]>([]);
+  let pins = $state<ChatPin[]>([]);
+  let pinning = $state('');
+  let pinDays = $state('');
   let review = $state<ChatReview | null>(null);
   let canModerate = $state(false);
   let moderators = $state<{ membershipId: string; name: string }[]>([]);
@@ -45,6 +48,7 @@
     if (!openId) return;
     try {
       messages = (await api.chatMessages(group.groupId, openId)).messages.slice().reverse();
+      pins = (await api.chatPins(group.groupId, openId).catch(() => ({ pins: [] }))).pins;
       now = Date.now();
       const here = conversations.find((c) => c.id === openId);
       if (here && !here.viaSupervision && (here.unread ?? 0) > 0) {
@@ -124,6 +128,13 @@
       const blob = await api.chatAttachment(group.groupId, messageId, at.id);
       window.open(URL.createObjectURL(blob), '_blank', 'noopener');
     }, '');
+  const pin = (id: string, shared: boolean) =>
+    act(`pin${id}${shared}`, async () => {
+      const days = Number.parseInt(pinDays, 10);
+      await api.pinChat(group.groupId, id, shared, days > 0 ? new Date(Date.now() + days * 86400000).toISOString() : undefined);
+      pinning = '';
+      pinDays = '';
+    }, shared ? 'Pinned for everyone in this conversation.' : 'Pinned for you.');
   const sendReport = (id: string) =>
     act(`p${id}`, async () => {
       const r = await api.reportChat(group.groupId, id, reason);
@@ -186,6 +197,16 @@
     <div class="stack">
       {#if supervisedLine(current)}<Banner kind="info">{supervisedLine(current)}</Banner>{/if}
       {#if messages.length === 0}<p class="quiet">No messages you can read yet.</p>{/if}
+      {#if pins.length > 0}
+        <section aria-label="Pinned messages" class="stack">
+          <h3>Pinned</h3>
+          <ul class="plain">
+            {#each pins as p (p.id)}
+              <li class="acts"><span>{p.shared ? 'For everyone' : 'Only you'} · {p.message.sender}: {p.message.text || 'Files'}{p.expiresAt ? ` · until ${sentAt(p.expiresAt)}` : ''}</span><Button variant="secondary" busy={busy === `u${p.id}`} onclick={() => void act(`u${p.id}`, () => api.unpinChat(group.groupId, p.id), 'Unpinned.')}>Unpin</Button></li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
       <ul class="plain log" aria-label="Messages">
         {#each messages as m (m.id)}
           <li class={m.kind === 'system' ? 'system' : m.mine ? 'mine' : ''}>
@@ -209,6 +230,7 @@
                   {#if canEditNow(m, now)}<Button variant="secondary" onclick={() => { editing = m.id; editText = m.text; deleting = ''; }}>Edit</Button>{/if}
                   <Button variant="secondary" onclick={() => { deleting = m.id; editing = ''; }}>Delete</Button>
                   {#if !m.mine}<Button variant="secondary" onclick={() => { reporting = m.id; reason = ''; deleting = ''; editing = ''; }}>Report</Button>{/if}
+                  {#if !m.deleted}<Button variant="secondary" onclick={() => { pinning = pinning === m.id ? '' : m.id; pinDays = ''; }}>Pin</Button>{/if}
                   {#if !m.mine && m.senderId}<Button variant="secondary" busy={busy === `b${m.senderId}`} onclick={() => void blockPerson(m.senderId, m.sender)}>Block {m.sender}</Button>{/if}
                 </span>
               {/if}
@@ -218,6 +240,16 @@
                     <li><Button variant="secondary" busy={busy === `f${at.id}`} onclick={() => void openFile(m.id, at)}>Open {at.name || 'file'} ({sizeLabel(at.size)})</Button></li>
                   {/each}
                 </ul>
+              {/if}
+              {#if pinning === m.id}
+                <div class="stack" role="group" aria-label="Pin this message">
+                  <label class="f">Keep it pinned for how many days (leave empty for no end) <input type="number" min="1" max="365" bind:value={pinDays} /></label>
+                  <div class="acts">
+                    <Button busy={busy === `pin${m.id}false`} onclick={() => void pin(m.id, false)}>Pin for me</Button>
+                    <Button busy={busy === `pin${m.id}true`} onclick={() => void pin(m.id, true)}>Pin for everyone</Button>
+                    <Button variant="secondary" onclick={() => (pinning = '')}>Cancel</Button>
+                  </div>
+                </div>
               {/if}
               {#if m.edited}
                 <Button variant="secondary" busy={busy === `v${m.id}`} onclick={() => void showVersions(m.id)}>Show earlier versions</Button>

@@ -1480,6 +1480,7 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 - [ ] Named Home pages, reached by swiping or direct selection, each independently arranged; Free scrolling and tile positions are preserved. (IDEA-021)
 - [ ] Time-of-day pages: choose which existing personal page shows by time, weekday, Day Profile, Timeline block, routine, device or authorized location condition, in Disabled, Suggest or Automatic mode. (IDEA-022)
 - [ ] Layout sharing: send a page or whole layout to people or groups, personal templates, cross-device duplication and layout file import and export. (IDEA-023)
+  - Built in S10 task 22 (Proposed engineering choices): layout files. While arranging, "Layout files" saves one page or all pages as a `.json` file and adds pages from a file after a preview. A file holds structure only: tile, size, place, page names and ordinary settings. A checklist, camera, board or board note, a note's own words, a launcher folder's apps and a tile's Data source are never written, and are dropped again on reading, so those tiles ask to be chosen again. Adding puts the new pages after the existing ones and changes nothing there; page rules are not carried. Tiles this version lacks, sizes not offered and tiles that do not fit this screen's columns are left out and named. Limits: 20 pages, 200 tiles, 1 MB. Sending to people or groups and personal templates are not built.
 - [ ] Tile badges that mark only what needs action, distinct from unread counts, shown with symbols and text, not colour alone. (IDEA-024)
 - [ ] Easy Viewing starter layouts: Photos & Family, Communication Only, Daily Essentials, Care & Support, each editable ([Easy Viewing](#easy-viewing)). (IDEA-323)
 - [ ] Add a feature…
@@ -3278,6 +3279,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
 
+**Built in S22 task 15 (Proposed engineering choices):** a meal's dialog offers its leftovers as a separate later meal (default the next day, Lunch when the group has that meal) using the existing leftover link, so they add nothing to the shopping preview and claim nothing about who ate the first dinner. When the recipe has a newer version the same dialog can list what changed (servings, ingredients added, removed or re-measured, reworded steps) before the person chooses the existing update. Web only; substitutions for a dietary conflict wait for a reviewed substitution list the spec does not yet define.
+
 #### Acceptance · `QA-MEALS` · not run
 
 - [ ] Move a dinner from Tuesday to Thursday and reopen its shopping preview. No duplicate ingredients are added; the old display date refreshes.
@@ -3530,6 +3533,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 | Checks | QA-PROFILES |
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
+
+**Built in S23 task 20 (23 December 2026).** A care card preview, shown to a manager, now includes only the sections that manager may read and says how many it left out; being allowed to share a card is not a right to read every detail on it. The recipient's view and the maker's own preview are unchanged. Guard tests in the policy package now cover the vault, kudos, credentials, webhooks, maintenance and meetings as well.
 
 #### Acceptance · `QA-PROFILES` · not run
 
@@ -7201,7 +7206,7 @@ Acceptance example: a synthetic private transaction is readable by its owner and
 
 **History, recycle bin, conflicts** ([02M](#d-02m), [02N](#d-02n)). Every write stores the prior revision (encrypted if the record is). Deletes set `deleted_at`; a retention job purges after the configured window. A write carrying a stale `revision` is merged field by field when the changed fields don't overlap; otherwise both versions are kept as a conflict for review. Money and audience fields never auto-merge.
 
-**Audit.** Append-only table, each row hashing the previous; retained 365 days by default ([02N](#d-02n)). Covers grants, presets, admin appointments, elevation and every elevated private read, deletes, restores, exports, key operations, backups and restores. *Built so far (23 December 2026, XC-AUDIT-T1):* the table and its chain check, elevation and every elevated Server Admin request, private opens, the one-time copy of the older partial logs, the 365-day purge, and the console view. Still to write to it: grants, presets and admin appointments, sign-in and key changes, chat supervision and reports, emergency card opens, exports, restores, deletes and purges.
+**Audit.** Append-only table, each row hashing the previous; retained 365 days by default ([02N](#d-02n)). Covers grants, presets, admin appointments, elevation and every elevated private read, deletes, restores, exports, key operations, backups and restores. *Built so far (23 December 2026, XC-AUDIT-T1):* the table and its chain check, elevation and every elevated Server Admin request, private opens, the one-time copy of the older partial logs, the 365-day purge, and the console view. *Added with XC-AUDIT-T2:* grants, presets and admin appointments, sign-in and key changes, chat supervision, emergency card opens, exports and the retention purge, each recorded after it succeeds and never allowed to hold up Safety. Still to write to it: chat reports, restores and key operations done with the offline commands, and deletes of ordinary records.
 
 <a id="sync"></a>
 ### 12.6 API, sync and offline

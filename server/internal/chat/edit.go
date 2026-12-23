@@ -249,6 +249,9 @@ func (s *Service) Delete(ctx context.Context, a records.Actor, id string, everyo
 // earlier versions. The placeholder stays. It never touches a message that was not deleted.
 func (s *Service) Sweep(ctx context.Context) error {
 	now := stamp(s.now())
+	if _, err := s.DB.ExecContext(ctx, `DELETE FROM chat_pins WHERE expires_at <> '' AND expires_at <= ?`, now); err != nil {
+		return err
+	}
 	if _, err := s.DB.ExecContext(ctx, `DELETE FROM chat_message_versions WHERE message_id IN (SELECT id FROM chat_messages WHERE deleted_at <> '' AND held_until <> '' AND held_until <= ? AND NOT EXISTS (SELECT 1 FROM chat_reports r WHERE r.message_id = chat_messages.id AND r.state = 'open'))`, now); err != nil {
 		return err
 	}

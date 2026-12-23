@@ -17,6 +17,12 @@ export function weekDays(start: Date): string[] {
   return Array.from({ length: 7 }, (_, i) => iso(new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)));
 }
 
+/** The ISO date a number of days after another ISO date. */
+export function addDays(day: string, n: number): string {
+  const [y, m, d] = day.split('-').map(Number);
+  return iso(new Date(y, m - 1, d + n));
+}
+
 /** "Mon 21 Dec" for an ISO date. */
 export function dayLabel(day: string): string {
   const [y, m, d] = day.split('-').map(Number);

@@ -5446,9 +5446,12 @@ type CareCardPick struct {
 type CareCardView struct {
 	AllowPrint bool      `json:"allowPrint"`
 	ExpiresAt  time.Time `json:"expiresAt"`
-	Name       string    `json:"name"`
-	Recipient  string    `json:"recipient"`
-	Sections   []struct {
+
+	// Hidden In a manager's preview only. How many chosen sections are left out because that manager may not read them. Absent when none.
+	Hidden    *int   `json:"hidden,omitempty"`
+	Name      string `json:"name"`
+	Recipient string `json:"recipient"`
+	Sections  []struct {
 		Fields []struct {
 			Label string `json:"label"`
 			Value string `json:"value"`
@@ -5613,6 +5616,36 @@ type ChatModeratorSet struct {
 type ChatPerson struct {
 	MembershipId string `json:"membershipId"`
 	Name         string `json:"name"`
+}
+
+// ChatPin defines model for ChatPin.
+type ChatPin struct {
+	CreatedAt string      `json:"createdAt"`
+	ExpiresAt *string     `json:"expiresAt,omitempty"`
+	Id        string      `json:"id"`
+	Message   ChatMessage `json:"message"`
+	PinnedBy  string      `json:"pinnedBy"`
+	Shared    bool        `json:"shared"`
+}
+
+// ChatPinCreated defines model for ChatPinCreated.
+type ChatPinCreated struct {
+	Id string `json:"id"`
+}
+
+// ChatPinList defines model for ChatPinList.
+type ChatPinList struct {
+	Pins []ChatPin `json:"pins"`
+}
+
+// ChatPinNew defines model for ChatPinNew.
+type ChatPinNew struct {
+	// ExpiresAt Optional end time, RFC 3339, at most a year ahead.
+	ExpiresAt *string `json:"expiresAt,omitempty"`
+	MessageId string  `json:"messageId"`
+
+	// Shared true pins for everyone in the conversation, false only for me.
+	Shared bool `json:"shared"`
 }
 
 // ChatReact defines model for ChatReact.
@@ -12249,6 +12282,9 @@ type ReportChatMessageJSONRequestBody = ChatReportRequest
 
 // SetChatModeratorJSONRequestBody defines body for SetChatModerator for application/json ContentType.
 type SetChatModeratorJSONRequestBody = ChatModeratorSet
+
+// PinChatMessageJSONRequestBody defines body for PinChatMessage for application/json ContentType.
+type PinChatMessageJSONRequestBody = ChatPinNew
 
 // ResolveChatReportJSONRequestBody defines body for ResolveChatReport for application/json ContentType.
 type ResolveChatReportJSONRequestBody = ChatResolve

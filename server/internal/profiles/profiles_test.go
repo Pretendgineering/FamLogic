@@ -919,3 +919,59 @@ func TestVaccinesAndTheirReminders(t *testing.T) {
 		t.Fatal("a teenager removed a vaccine")
 	}
 }
+
+// Being allowed to share a care card is not a right to read every detail on it. A Group Admin
+// who is not named on a private section reads nothing of it, directly or through a card someone
+// else made, and a private contact is its maker's alone. (Group Admin status is never read here.)
+func TestAGroupAdminWhoIsNotNamedReadsNoPrivateProfileData(t *testing.T) {
+	f, ctx := newFx(t)
+	pip, _ := f.t.Create(ctx, f.robin, CreateInput{CardInput: CardInput{Name: "Pip"}, ChangeID: "g1"})
+	only := policy.Audience{Kind: policy.AudienceSelected, IDs: []string{f.robinMem}}
+	health, err := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindHealth, Fields: []FieldInput{{Label: "Allergies", Value: "peanuts"}}, Audience: &only, ChangeID: "g2"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sizes, _ := f.t.AddSection(ctx, f.robin, pip.ID, SectionInput{Kind: KindSizes, Fields: []FieldInput{{Label: "Shoe", Value: "5"}}, ChangeID: "g3"})
+	if d, err := f.t.Get(ctx, f.jules, pip.ID); err != nil || len(d.Sections) != 1 || d.Sections[0].ID != sizes.ID {
+		t.Fatalf("a Group Admin who is not named saw %+v %v", d.Sections, err)
+	}
+	if _, _, _, err := f.t.section(ctx, f.jules, health.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a direct read by an unnamed Group Admin: %v", err)
+	}
+	if d, _ := f.t.Get(ctx, f.robin, pip.ID); len(d.Sections) != 2 {
+		t.Fatalf("the named reader lost it: %+v", d.Sections)
+	}
+
+	// A card made by someone else shows the admin only what the admin may read.
+	card, _, err := f.t.CreateCareCard(ctx, f.robin, pip.ID, CareInput{Recipient: "Sam the sitter", Template: "sitter", ExpiresAt: f.now.Add(48 * time.Hour),
+		Picks: []Pick{{Section: health.ID, Fields: []string{health.Fields[0].ID}}, {Section: sizes.ID, Fields: []string{sizes.Fields[0].ID}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := f.t.PreviewCareCard(ctx, f.jules, card.ID)
+	if err != nil || len(v.Sections) != 1 || v.Sections[0].Kind != KindSizes || v.Hidden != 1 {
+		t.Fatalf("a preview by an unnamed Group Admin: %+v %v", v, err)
+	}
+	for _, sec := range v.Sections {
+		for _, fl := range sec.Fields {
+			if fl.Value == "peanuts" {
+				t.Fatal("the private detail reached a preview")
+			}
+		}
+	}
+	if v, err := f.t.PreviewCareCard(ctx, f.robin, card.ID); err != nil || len(v.Sections) != 2 || v.Hidden != 0 {
+		t.Fatalf("the maker's own preview: %+v %v", v, err)
+	}
+
+	// A contact that is not shared is its maker's alone.
+	c, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Dr Private", Details: []ContactDetail{{Kind: "phone", Label: "Mobile", Value: "+1 555 010 0199"}}, ChangeID: "g4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.GetContact(ctx, f.jules, c.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("an unshared contact read by an unnamed Group Admin: %v", err)
+	}
+	if l, _ := f.t.Contacts(ctx, f.jules); len(l) != 0 {
+		t.Fatalf("an unshared contact listed for an unnamed Group Admin: %v", l)
+	}
+}

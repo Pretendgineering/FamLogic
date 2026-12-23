@@ -67,6 +67,9 @@ type CareView struct {
 	ExpiresAt  time.Time
 	AllowPrint bool
 	Sections   []CareSection
+	// Hidden counts chosen sections a manager's preview leaves out because that manager may not
+	// read them. The recipient's own view is never trimmed, so it is always zero there.
+	Hidden int
 }
 
 // CareSection is one block of chosen details.
@@ -280,7 +283,7 @@ func (s *Service) CareCardAccess(ctx context.Context, a Actor, id string) ([]tim
 }
 
 // view builds what a card shows right now from the profile's own records.
-func (s *Service) view(ctx context.Context, group string, c CareCard) (CareView, error) {
+func (s *Service) view(ctx context.Context, group string, c CareCard, readable map[string]bool) (CareView, error) {
 	all, err := s.Records.ListUnfiltered(ctx, group, Family)
 	if err != nil {
 		return CareView{}, err
@@ -307,6 +310,10 @@ func (s *Service) view(ctx context.Context, group string, c CareCard) (CareView,
 	for _, p := range c.Picks {
 		sec, ok := secs[p.Section]
 		if !ok || sec.Kind == KindGifts {
+			continue
+		}
+		if readable != nil && !readable[p.Section] {
+			v.Hidden++
 			continue
 		}
 		want := map[string]bool{}
@@ -340,7 +347,18 @@ func (s *Service) PreviewCareCard(ctx context.Context, a Actor, id string) (Care
 	if err != nil {
 		return CareView{}, err
 	}
-	return s.view(ctx, a.GroupID, c)
+	// A preview shows what the recipient would see, but only the parts the previewer may read
+	// themselves: being allowed to share a card is not a right to read every detail on it, and a
+	// Group Admin who is not named on a private section must not learn it from a preview.
+	d, err := s.Get(ctx, a, c.ProfileID)
+	if err != nil {
+		return CareView{}, err
+	}
+	readable := map[string]bool{}
+	for _, sec := range d.Sections {
+		readable[sec.ID] = true
+	}
+	return s.view(ctx, a.GroupID, c, readable)
 }
 
 // OpenCareCard is what the recipient's link does. It needs no account. An
@@ -358,7 +376,7 @@ func (s *Service) OpenCareCard(ctx context.Context, secret string) (CareView, er
 	if !c.Live(now) {
 		return CareView{}, ErrGone
 	}
-	v, err := s.view(ctx, group, c)
+	v, err := s.view(ctx, group, c, nil)
 	if err != nil {
 		return CareView{}, err
 	}

@@ -35,6 +35,9 @@ type ChatService interface {
 	Review(ctx context.Context, a records.Actor, id string) (chat.Review, error)
 	Resolve(ctx context.Context, a records.Actor, id string, remove bool) (chat.Report, error)
 	Moderators(ctx context.Context, a records.Actor) ([]chat.Person, error)
+	PinMessage(ctx context.Context, a records.Actor, in chat.PinInput) (string, error)
+	Unpin(ctx context.Context, a records.Actor, pinID string) error
+	Pins(ctx context.Context, a records.Actor, convID string) ([]chat.Pin, error)
 	Block(ctx context.Context, a records.Actor, who string, block bool) error
 	Blocked(ctx context.Context, a records.Actor) ([]chat.Person, error)
 	SetModerator(ctx context.Context, a records.Actor, who string, on bool) error
@@ -313,6 +316,45 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if _, err := io.Copy(w, rc); err != nil {
 			panic(http.ErrAbortHandler)
 		}
+	})
+	route("GET "+base+"/conversations/{conversationId}/pins", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		ps, err := cs.Pins(r.Context(), a, r.PathValue("conversationId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatPinList{Pins: make([]ChatPin, 0, len(ps))}
+		for _, p := range ps {
+			pin := ChatPin{Id: p.ID, Message: apiChatMessage(p.Message), Shared: p.Shared, PinnedBy: p.PinnedBy, CreatedAt: p.CreatedAt}
+			if p.ExpiresAt != "" {
+				pin.ExpiresAt = &p.ExpiresAt
+			}
+			out.Pins = append(out.Pins, pin)
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/pins", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatPinNew
+		if !decode(w, r, &in) {
+			return
+		}
+		exp := ""
+		if in.ExpiresAt != nil {
+			exp = *in.ExpiresAt
+		}
+		id, err := cs.PinMessage(r.Context(), a, chat.PinInput{MessageID: in.MessageId, Shared: in.Shared, ExpiresAt: exp})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, ChatPinCreated{Id: id})
+	})
+	route("DELETE "+base+"/pins/{pinId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.Unpin(r.Context(), a, r.PathValue("pinId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("GET "+base+"/blocks", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		ps, err := cs.Blocked(r.Context(), a)

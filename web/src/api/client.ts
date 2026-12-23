@@ -134,6 +134,7 @@ export type ChatMessage = components['schemas']['ChatMessage'];
 export type ChatSupervision = components['schemas']['ChatSupervision'];
 export type SafeJourney = components['schemas']['SafeJourney'];
 export type ChatReport = components['schemas']['ChatReport'];
+export type ChatPin = components['schemas']['ChatPin'];
 export type ChatReview = components['schemas']['ChatReview'];
 export type SafetyFix = components['schemas']['SafetyFix'];
 export type SafetyPosition = components['schemas']['SafetyPosition'];
@@ -890,6 +891,9 @@ export class Api {
   reviewChat = (groupId: string, id: string) => this.call<ChatReview>('GET', `${this.chatPath(groupId)}/reports/${encodeURIComponent(id)}`);
   resolveChat = (groupId: string, id: string, remove: boolean) => this.call<ChatReport>('POST', `${this.chatPath(groupId)}/reports/${encodeURIComponent(id)}/resolve`, { remove });
   chatModerators = (groupId: string) => this.call<{ moderators: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/moderators`);
+  chatPins = (groupId: string, conversationId: string) => this.call<{ pins: ChatPin[] }>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/pins`);
+  pinChat = (groupId: string, messageId: string, shared: boolean, expiresAt?: string) => this.call<{ id: string }>('POST', `${this.chatPath(groupId)}/pins`, expiresAt ? { messageId, shared, expiresAt } : { messageId, shared });
+  unpinChat = (groupId: string, pinId: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/pins/${encodeURIComponent(pinId)}`);
   chatBlocks = (groupId: string) => this.call<{ blocked: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/blocks`);
   setChatBlock = (groupId: string, membershipId: string, blocked: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/blocks/${encodeURIComponent(membershipId)}`, { blocked });
   setChatModerator = (groupId: string, membershipId: string, reviewer: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/moderators/${encodeURIComponent(membershipId)}`, { reviewer });
@@ -923,6 +927,7 @@ export class Api {
   recipes = (groupId: string) => this.call<{ recipes: Recipe[] }>('GET', this.recipePath(groupId));
   saveRecipe = (groupId: string, id: string | null, body: { title: string; servings: number; shared: boolean; ingredients: RecipeIngredient[]; steps: string[]; source?: string; notes?: string }) =>
     id ? this.call<Recipe>('PUT', `${this.recipePath(groupId)}/${encodeURIComponent(id)}`, body) : this.call<Recipe>('POST', this.recipePath(groupId), body);
+  recipe = (groupId: string, id: string, rev?: number) => this.call<Recipe>('GET', `${this.recipePath(groupId)}/${encodeURIComponent(id)}${rev ? `?rev=${rev}` : ''}`);
   retireRecipe = (groupId: string, id: string) => this.call<void>('DELETE', `${this.recipePath(groupId)}/${encodeURIComponent(id)}`);
   scaleRecipe = (groupId: string, id: string, servings: number) => this.call<{ servings: number; ingredients: RecipeIngredient[] }>('GET', `${this.recipePath(groupId)}/${encodeURIComponent(id)}/scaled?servings=${servings}`);
   private timerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/timers`;

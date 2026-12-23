@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -73,4 +74,38 @@ func mustPrincipal(t *testing.T, svc *identity.Service, token string) identity.P
 		t.Fatal(err)
 	}
 	return p
+}
+
+func TestChangesAreRecordedOnlyWhenTheySucceedAndNeverWithTheirContents(t *testing.T) {
+	dir := t.TempDir()
+	l, _ := datadir.Prepare(filepath.Join(dir, "data"))
+	db, _ := testdb.Open(filepath.Join(l.DB, "f.db"))
+	t.Cleanup(func() { db.Close() })
+	key, _ := crypto.NewKey()
+	au := &audit.Service{DB: db}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	svc.Audit = au
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: groups.NewService(db, nil), Audit: au,
+		Console: &serverstatus.Service{DB: db, Layout: l, Backup: key, Keep: 14, Version: "v", Started: time.Now()}})
+	const pw = "a long made-up password"
+	boot, _ := svc.Bootstrap(context.Background(), identity.BootstrapInput{Username: "Jules", Password: pw, GroupName: "Cedar", DeviceName: "Laptop", DeviceKind: "web"})
+	admin := boot.Session.Token
+	if rec := do(h, "POST", "/v1/app-passwords", admin, map[string]string{"name": ""}); rec.Code == 201 {
+		t.Fatalf("an empty name is refused: %d", rec.Code)
+	}
+	if rec := do(h, "POST", "/v1/app-passwords", admin, map[string]string{"name": "Kitchen tablet secret name"}); rec.Code != 201 {
+		t.Fatalf("create: %d %s", rec.Code, rec.Body)
+	}
+	do(h, "POST", "/v1/session/elevate", admin, map[string]string{"password": pw, "groupId": boot.Group.ID})
+	var log AuditLog
+	if rec := do(h, "GET", "/v1/server/audit?action=key.app-password.created", admin, nil); rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &log) != nil {
+		t.Fatalf("log: %d %s", rec.Code, rec.Body)
+	}
+	if len(log.Entries) != 1 || *log.Entries[0].Actor != "Jules" || log.Entries[0].Late {
+		t.Fatalf("one entry for the one that worked: %+v", log.Entries)
+	}
+	raw := do(h, "GET", "/v1/server/audit", admin, nil).Body.String()
+	if strings.Contains(raw, "Kitchen tablet") {
+		t.Fatalf("the contents never reach the log: %s", raw)
+	}
 }

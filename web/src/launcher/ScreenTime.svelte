@@ -115,6 +115,20 @@
     r.conditions ??= { mode: 'all', items: [] };
     r.conditions.items.push({ kind: 'responsibility', respKind: 'routine' });
   };
+  const addWindow = (i: number) => {
+    const r = policy.apps[i];
+    r.windows ??= [];
+    r.windows.push({ days: [0, 1, 2, 3, 4], start: 16 * 60, end: 19 * 60 });
+  };
+  const toggleWindowDay = (i: number, j: number, d: number) => {
+    const w = policy.apps[i].windows?.[j];
+    if (!w) return;
+    w.days = w.days.includes(d) ? w.days.filter((x) => x !== d) : [...w.days, d].sort();
+  };
+  const setWindowTime = (i: number, j: number, which: 'start' | 'end', text: string) => {
+    const w = policy.apps[i].windows?.[j];
+    if (w && text) w[which] = minutes(text);
+  };
   const toggleDay = (d: number) => (policy.school.days = policy.school.days.includes(d) ? policy.school.days.filter((x) => x !== d) : [...policy.school.days, d].sort());
   async function saveRules() {
     const d = ruling;
@@ -293,6 +307,19 @@
           <select bind:value={r.access}>{#each Object.entries(accessWords) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select>
         </label>
         <label class="f">Most minutes a day (0 for no limit) <input type="number" min="0" max="1440" bind:value={r.dailyMinutes} /></label>
+        {#each r.windows ?? [] as w, j (j)}
+          <div class="cond">
+            <p class="quiet">Open only in set times. {j === 0 ? 'Add more for other times.' : ''}</p>
+            <div class="dayset">
+              {#each weekdayNames as n, d (n)}<label class="check"><input type="checkbox" checked={w.days.includes(d)} onchange={() => toggleWindowDay(i, j, d)} /> {n}</label>{/each}
+            </div>
+            <div class="pair">
+              <label class="f">From <input type="time" value={hhmm(w.start)} onchange={(e) => setWindowTime(i, j, 'start', e.currentTarget.value)} /></label>
+              <label class="f">Until <input type="time" value={hhmm(w.end)} onchange={(e) => setWindowTime(i, j, 'end', e.currentTarget.value)} /></label>
+            </div>
+            <Button variant="secondary" onclick={() => r.windows?.splice(j, 1)}>Remove times {j + 1} from {r.label || r.app || 'this app'}</Button>
+          </div>
+        {/each}
         {#if r.conditions && r.conditions.items.length > 0}
           <label class="f">Opens when
             <select bind:value={r.conditions.mode}><option value="all">all of these are true</option><option value="any">any of these is true</option></select>
@@ -322,6 +349,7 @@
           {/each}
         {/if}
         <div class="acts">
+          <Button variant="secondary" onclick={() => addWindow(i)}>Add set times to {r.label || r.app || 'this app'}</Button>
           <Button variant="secondary" onclick={() => addCondition(i)}>Add a condition to {r.label || r.app || 'this app'}</Button>
           <Button variant="secondary" onclick={() => policy.apps.splice(i, 1)}>Remove {r.label || r.app || 'this app'}</Button>
         </div>
