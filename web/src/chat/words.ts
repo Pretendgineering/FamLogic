@@ -21,3 +21,29 @@ export function supervisedLine(c: Pick<ChatConversation, 'supervised' | 'supervi
 
 /** The time a message was sent, for a line of text. */
 export const sentAt = (iso: string): string => iso.slice(0, 16).replace('T', ' ') + ' UTC';
+
+/** The spec's default windows (06L). The server enforces them; these only decide which buttons to offer. */
+export const editWindowMs = 30 * 60 * 1000;
+export const deleteWindowMs = 24 * 60 * 60 * 1000;
+
+export const canEditNow = (m: { mine: boolean; kind: string; deleted?: boolean; sentAt: string }, now: number): boolean =>
+  m.mine && m.kind === 'message' && !m.deleted && now - Date.parse(m.sentAt) <= editWindowMs;
+export const canDeleteForEveryoneNow = (m: { mine: boolean; kind: string; deleted?: boolean; sentAt: string }, now: number): boolean =>
+  m.mine && m.kind === 'message' && !m.deleted && now - Date.parse(m.sentAt) <= deleteWindowMs;
+
+export const deletedPlaceholder = 'This message was deleted.';
+
+/** Said before deleting for everyone: what others see, how long it is kept and who can read it meanwhile. */
+export const deleteForEveryoneWarning =
+  'Everyone in the conversation will see that a message was deleted. The deleted text is kept for 30 days in case it is reported, then removed for good. Nobody can read it in that time, because review of reported messages is still being built.';
+export const deleteForMeWarning = 'This hides the message from your own view only. Everyone else still sees it.';
+
+/** The reactions on offer, each with the words a screen reader says. */
+export const reactionChoices: { emoji: string; label: string }[] = [
+  { emoji: '\u{1F44D}', label: 'Thumbs up' },
+  { emoji: '\u2764\uFE0F', label: 'Heart' },
+  { emoji: '\u{1F602}', label: 'Laugh' },
+  { emoji: '\u{1F389}', label: 'Celebrate' },
+];
+
+export const unreadLabel = (n: number): string => (n > 0 ? ` (${n} unread)` : '');

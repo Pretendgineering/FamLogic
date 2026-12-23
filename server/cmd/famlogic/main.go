@@ -385,8 +385,12 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "maintenance reminders: %s", err)
 	}
 	safetySvc.Register(jobEngine) // arrival windows: nudges, missed-arrival alerts and escalation
+	chatSvc.Register(jobEngine)   // empties deleted messages once their 30 day hold has passed
 	if err := safetySvc.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "safety sweep: %s", err)
+	}
+	if err := chatSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "chat sweep: %s", err)
 	}
 	locationSvc.Register(jobEngine) // history older than each person's retention is deleted daily
 	if err := locationSvc.EnsureSource(ctx, jobEngine); err != nil {

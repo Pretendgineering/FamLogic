@@ -4108,6 +4108,24 @@ func (e WakeStateSymbol) Valid() bool {
 	}
 }
 
+// Defines values for DeleteChatMessageParamsScope.
+const (
+	DeleteChatMessageParamsScopeEveryone DeleteChatMessageParamsScope = "everyone"
+	DeleteChatMessageParamsScopeMe       DeleteChatMessageParamsScope = "me"
+)
+
+// Valid indicates whether the value is a known member of the DeleteChatMessageParamsScope enum.
+func (e DeleteChatMessageParamsScope) Valid() bool {
+	switch e {
+	case DeleteChatMessageParamsScopeEveryone:
+		return true
+	case DeleteChatMessageParamsScopeMe:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetChoreFairnessParamsMeasure.
 const (
 	GetChoreFairnessParamsMeasureCount   GetChoreFairnessParamsMeasure = "count"
@@ -5396,6 +5414,9 @@ type ChatConversation struct {
 	SupervisedBy []string `json:"supervisedBy"`
 	Title        string   `json:"title"`
 
+	// Unread Messages from others, readable by me, after I last read.
+	Unread *int `json:"unread,omitempty"`
+
 	// ViaSupervision I can read it only through Chat Supervision, and cannot write.
 	ViaSupervision bool `json:"viaSupervision"`
 }
@@ -5403,6 +5424,11 @@ type ChatConversation struct {
 // ChatConversationList defines model for ChatConversationList.
 type ChatConversationList struct {
 	Conversations []ChatConversation `json:"conversations"`
+}
+
+// ChatEdit defines model for ChatEdit.
+type ChatEdit struct {
+	Text string `json:"text"`
 }
 
 // ChatInterval defines model for ChatInterval.
@@ -5417,15 +5443,20 @@ type ChatInterval struct {
 
 // ChatMessage defines model for ChatMessage.
 type ChatMessage struct {
-	Id string `json:"id"`
+	// Deleted Deleted for everyone: show a placeholder, text is empty.
+	Deleted  *bool   `json:"deleted,omitempty"`
+	Edited   *bool   `json:"edited,omitempty"`
+	EditedAt *string `json:"editedAt,omitempty"`
+	Id       string  `json:"id"`
 
 	// Kind message, or system for a permanent notice.
-	Kind     string `json:"kind"`
-	Mine     bool   `json:"mine"`
-	Sender   string `json:"sender"`
-	SenderId string `json:"senderId"`
-	SentAt   string `json:"sentAt"`
-	Text     string `json:"text"`
+	Kind      string          `json:"kind"`
+	Mine      bool            `json:"mine"`
+	Reactions *[]ChatReaction `json:"reactions,omitempty"`
+	Sender    string          `json:"sender"`
+	SenderId  string          `json:"senderId"`
+	SentAt    string          `json:"sentAt"`
+	Text      string          `json:"text"`
 }
 
 // ChatMessageList defines model for ChatMessageList.
@@ -5437,6 +5468,20 @@ type ChatMessageList struct {
 type ChatPerson struct {
 	MembershipId string `json:"membershipId"`
 	Name         string `json:"name"`
+}
+
+// ChatReact defines model for ChatReact.
+type ChatReact struct {
+	// Active true to add my reaction, false to take it back.
+	Active bool   `json:"active"`
+	Emoji  string `json:"emoji"`
+}
+
+// ChatReaction defines model for ChatReaction.
+type ChatReaction struct {
+	Count int    `json:"count"`
+	Emoji string `json:"emoji"`
+	Mine  bool   `json:"mine"`
 }
 
 // ChatSend defines model for ChatSend.
@@ -5461,6 +5506,17 @@ type ChatSupervision struct {
 // ChatSupervisionSet defines model for ChatSupervisionSet.
 type ChatSupervisionSet struct {
 	Supervised bool `json:"supervised"`
+}
+
+// ChatVersion defines model for ChatVersion.
+type ChatVersion struct {
+	ReplacedAt string `json:"replacedAt"`
+	Text       string `json:"text"`
+}
+
+// ChatVersionList defines model for ChatVersionList.
+type ChatVersionList struct {
+	Versions []ChatVersion `json:"versions"`
 }
 
 // ChecklistTemplate defines model for ChecklistTemplate.
@@ -11441,6 +11497,14 @@ type ListChatMessagesParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// DeleteChatMessageParams defines parameters for DeleteChatMessage.
+type DeleteChatMessageParams struct {
+	Scope DeleteChatMessageParamsScope `form:"scope" json:"scope"`
+}
+
+// DeleteChatMessageParamsScope defines parameters for DeleteChatMessage.
+type DeleteChatMessageParamsScope string
+
 // GetChoreFairnessParams defines parameters for GetChoreFairness.
 type GetChoreFairnessParams struct {
 	// Week Any date in the week, as YYYY-MM-DD. Default this week.
@@ -11819,6 +11883,12 @@ type StartChatConversationJSONRequestBody = ChatStart
 
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
+
+// EditChatMessageJSONRequestBody defines body for EditChatMessage for application/json ContentType.
+type EditChatMessageJSONRequestBody = ChatEdit
+
+// ReactToChatMessageJSONRequestBody defines body for ReactToChatMessage for application/json ContentType.
+type ReactToChatMessageJSONRequestBody = ChatReact
 
 // SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
 type SetChatSupervisionJSONRequestBody = ChatSupervisionSet

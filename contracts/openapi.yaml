@@ -26740,6 +26740,252 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/messages/{messageId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editChatMessage
+      summary: Edit my message
+      description: "Within 30 minutes of sending. The sent time does not change, so Chat Supervision still decides who may read it, and the earlier text stays available to people who can read the message."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatEdit'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Too late, the edit or delete window has passed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteChatMessage
+      summary: Delete a message
+      description: "scope=me hides my copy only, at any time. scope=everyone is the sender's own message within 24 hours and leaves a placeholder; the content is held for 30 days for reports and then emptied (Proposed)."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scope
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [me, everyone]
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Too late, the edit or delete window has passed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/messages/{messageId}/versions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: chatMessageVersions
+      summary: Earlier texts of an edited message
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatVersionList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/messages/{messageId}/reactions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: reactToChatMessage
+      summary: Add or take back my reaction
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatReact'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/read:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: markChatRead
+      summary: Mark a conversation read
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -34679,6 +34925,7 @@ components:
         supervisedBy: {type: array, items: {type: string}, description: "Names of guardians currently supervising someone in it."}
         createdAt: {type: string}
         lastAt: {type: string}
+        unread: {type: integer, description: "Messages from others, readable by me, after I last read."}
     ChatConversationList:
       type: object
       required: [conversations]
@@ -34706,6 +34953,10 @@ components:
         text: {type: string}
         sentAt: {type: string}
         mine: {type: boolean}
+        edited: {type: boolean}
+        editedAt: {type: string}
+        deleted: {type: boolean, description: "Deleted for everyone: show a placeholder, text is empty."}
+        reactions: {type: array, items: {$ref: '#/components/schemas/ChatReaction'}}
     ChatMessageList:
       type: object
       required: [messages]
@@ -34738,3 +34989,32 @@ components:
         membershipId: {type: string, description: "The person who may only message approved contacts."}
         contactId: {type: string}
         approved: {type: boolean}
+    ChatEdit:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string}
+    ChatReact:
+      type: object
+      required: [emoji, active]
+      properties:
+        emoji: {type: string}
+        active: {type: boolean, description: "true to add my reaction, false to take it back."}
+    ChatReaction:
+      type: object
+      required: [emoji, count, mine]
+      properties:
+        emoji: {type: string}
+        count: {type: integer}
+        mine: {type: boolean}
+    ChatVersion:
+      type: object
+      required: [text, replacedAt]
+      properties:
+        text: {type: string}
+        replacedAt: {type: string}
+    ChatVersionList:
+      type: object
+      required: [versions]
+      properties:
+        versions: {type: array, items: {$ref: '#/components/schemas/ChatVersion'}}

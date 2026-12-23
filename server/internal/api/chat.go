@@ -21,6 +21,11 @@ type ChatService interface {
 	Supervision(ctx context.Context, a records.Actor) (chat.SupervisionView, error)
 	SetSupervision(ctx context.Context, a records.Actor, who string, on bool) (chat.Interval, error)
 	ApproveContact(ctx context.Context, a records.Actor, who, contact string, approve bool) error
+	Edit(ctx context.Context, a records.Actor, id, text string) (chat.Message, error)
+	Delete(ctx context.Context, a records.Actor, id string, everyone bool) error
+	Versions(ctx context.Context, a records.Actor, id string) ([]chat.Version, error)
+	React(ctx context.Context, a records.Actor, id, emoji string, on bool) (chat.Message, error)
+	MarkRead(ctx context.Context, a records.Actor, conv string) error
 }
 
 func apiChatConversation(c chat.Conversation) ChatConversation {
@@ -32,7 +37,7 @@ func apiChatConversation(c chat.Conversation) ChatConversation {
 	if by == nil {
 		by = []string{}
 	}
-	return ChatConversation{Id: c.ID, Kind: c.Kind, Title: c.Title, Participants: ps, Mine: c.Mine, ViaSupervision: c.ViaSupervision, Supervised: c.Supervised, SupervisedBy: by, CreatedAt: c.CreatedAt, LastAt: c.LastAt}
+	return ChatConversation{Id: c.ID, Kind: c.Kind, Title: c.Title, Participants: ps, Mine: c.Mine, ViaSupervision: c.ViaSupervision, Supervised: c.Supervised, SupervisedBy: by, CreatedAt: c.CreatedAt, LastAt: c.LastAt, Unread: &c.Unread}
 }
 
 func apiChatInterval(i chat.Interval) ChatInterval {
@@ -40,7 +45,11 @@ func apiChatInterval(i chat.Interval) ChatInterval {
 }
 
 func apiChatMessage(m chat.Message) ChatMessage {
-	return ChatMessage{Id: m.ID, SenderId: m.SenderID, Sender: m.Sender, Kind: m.Kind, Text: m.Text, SentAt: m.SentAt, Mine: m.Mine}
+	rs := make([]ChatReaction, 0, len(m.Reactions))
+	for _, r := range m.Reactions {
+		rs = append(rs, ChatReaction{Emoji: r.Emoji, Count: r.Count, Mine: r.Mine})
+	}
+	return ChatMessage{Id: m.ID, SenderId: m.SenderID, Sender: m.Sender, Kind: m.Kind, Text: m.Text, SentAt: m.SentAt, Mine: m.Mine, Edited: &m.Edited, EditedAt: &m.EditedAt, Deleted: &m.Deleted, Reactions: &rs}
 }
 
 func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
@@ -49,6 +58,8 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		switch {
 		case errors.Is(err, chat.ErrNotFound):
 			writeError(w, http.StatusNotFound, "not found")
+		case errors.Is(err, chat.ErrTooLate):
+			writeError(w, http.StatusConflict, "it is too late to change that message")
 		case errors.Is(err, chat.ErrNotAllowed):
 			writeError(w, http.StatusForbidden, "you cannot do that here")
 		case errors.Is(err, chat.ErrBad), errors.Is(err, records.ErrBadInput):
@@ -122,6 +133,61 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiChatMessage(m))
+	})
+	route("PATCH "+base+"/messages/{messageId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatEdit
+		if !decode(w, r, &in) {
+			return
+		}
+		m, err := cs.Edit(r.Context(), a, r.PathValue("messageId"), in.Text)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiChatMessage(m))
+	})
+	route("DELETE "+base+"/messages/{messageId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		who := r.URL.Query().Get("scope")
+		if who != "me" && who != "everyone" {
+			writeError(w, http.StatusBadRequest, "say scope=me or scope=everyone")
+			return
+		}
+		if err := cs.Delete(r.Context(), a, r.PathValue("messageId"), who == "everyone"); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/messages/{messageId}/versions", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		vs, err := cs.Versions(r.Context(), a, r.PathValue("messageId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatVersionList{Versions: make([]ChatVersion, 0, len(vs))}
+		for _, v := range vs {
+			out.Versions = append(out.Versions, ChatVersion{Text: v.Text, ReplacedAt: v.ReplacedAt})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+base+"/messages/{messageId}/reactions", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatReact
+		if !decode(w, r, &in) {
+			return
+		}
+		m, err := cs.React(r.Context(), a, r.PathValue("messageId"), in.Emoji, in.Active)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiChatMessage(m))
+	})
+	route("POST "+base+"/conversations/{conversationId}/read", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.MarkRead(r.Context(), a, r.PathValue("conversationId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("GET "+base+"/supervision", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		v, err := cs.Supervision(r.Context(), a)
