@@ -28,6 +28,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/caldav"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/cameras"
 	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
@@ -381,6 +382,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if !cfg.Demo {
 		immichAPI = &immich.Service{DB: db, Seal: keyring, Albums: albumSvc}
 	}
+	// Cameras read from addresses the server admin allowed, so the demo, which calls nothing outside, has none.
+	var cameraAPI api.CameraService
+	if !cfg.Demo {
+		cameraAPI = &cameras.Service{DB: db, Seal: keyring, Allow: recordsSvc.Allow}
+	}
 	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now(), Demo: cfg.Demo}
 	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
 	if !cfg.Demo {
@@ -451,6 +457,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			SearchHistory:      searchHistory,
 			Albums:             albumSvc,
 			Immich:             immichAPI,
+			Cameras:            cameraAPI,
 			ScreenIdentity:     screenIDSvc,
 			Polls:              pollSvc,
 			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},

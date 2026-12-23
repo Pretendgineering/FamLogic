@@ -1,0 +1,14 @@
+# Household cameras (S33, spec 06AW). Seeing a camera is never a role or a preset: it is a
+# viewing grant for one person and one camera, which an admin gives and takes back. The only
+# action here is manage_area (add or remove a camera and give viewing grants), which a group
+# admin always has and no preset ever grants.
+id: camera
+label: "Cameras"
+order: 170
+actions: [manage_area]
+grants:
+  adult: []
+  teenager: []
+  older_child: []
+  younger_child: []
+  grandparent: []
