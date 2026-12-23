@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"os"
 	"path"
 	"sort"
 	"strings"
@@ -26,6 +27,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/meetings"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
@@ -40,6 +42,7 @@ const (
 	ModCalendars = "calendars"
 	ModContacts  = "contacts"
 	ModAlbums    = "albums"
+	ModMeetings  = "meetings"
 )
 
 type moduleInfo struct{ id, label, formats string }
@@ -49,6 +52,7 @@ var modules = []moduleInfo{
 	{ModCalendars, "Calendars and events", "iCalendar (.ics)"},
 	{ModContacts, "Contacts", "vCard (.vcf)"},
 	{ModAlbums, "Photo albums", "the original pictures, with a captions list"},
+	{ModMeetings, "Family meetings: topics, notes, jobs and minutes", "Markdown"},
 }
 
 // Tasks is what the export reads from the task service.
@@ -74,6 +78,11 @@ type Albums interface {
 	Photos(ctx context.Context, a records.Actor, albumID string) ([]albums.Photo, error)
 }
 
+// Meetings is what the export reads from Family Meetings.
+type Meetings interface {
+	List(ctx context.Context, a records.Actor) ([]meetings.Meeting, error)
+}
+
 // Files is what the export reads from the file store. It opens a file only if the person may read it.
 type Files interface {
 	Info(ctx context.Context, a records.Actor, id string) (blobs.Blob, error)
@@ -87,6 +96,7 @@ type Service struct {
 	Contacts  Contacts
 	Albums    Albums
 	Files     Files
+	Meetings  Meetings
 	// Member answers the actor's membership id in their group, so records written by others are marked shared.
 	Member func(ctx context.Context, a records.Actor) (string, error)
 	Now    func() time.Time
@@ -130,6 +140,8 @@ func (s *Service) available(id string) bool {
 		return s.Contacts != nil
 	case ModAlbums:
 		return s.Albums != nil && s.Files != nil
+	case ModMeetings:
+		return s.Meetings != nil
 	}
 	return false
 }
@@ -223,13 +235,22 @@ func (s *Service) Preview(ctx context.Context, a records.Actor, r Request) (Prev
 			}
 			l.Count = len(cs)
 		case ModAlbums:
-			ps, err := s.albumPhotos(ctx, a)
+			ps, _, err := s.albumPhotos(ctx, a)
 			if err != nil {
 				return Preview{}, err
 			}
 			l.Count = len(ps)
 			for _, p := range ps {
 				l.Bytes += p.info.Size
+			}
+		case ModMeetings:
+			ms, off, err := s.meetingList(ctx, a)
+			if err != nil {
+				return Preview{}, err
+			}
+			l.Count = len(ms)
+			if off {
+				l.Note = "Family meetings are switched off for this group."
 			}
 		}
 		p.Included = append(p.Included, l)
@@ -299,8 +320,23 @@ type taskOut struct {
 	Visibility string   `json:"visibility"` // "yours" or "shared with you"
 }
 
+// Skipped is a file the export could not include, with the reason. One damaged or missing file never
+// stops the rest; it is listed in the manifest and the README, and counted in Result.
+type Skipped struct {
+	What, Why string
+}
+
+// Result is what a finished export tells the caller.
+type Result struct{ Skipped []Skipped }
+
 // Write builds the zip for the person and writes it to w.
-func (s *Service) Write(ctx context.Context, a records.Actor, r Request, w io.Writer) error {
+func (s *Service) Write(ctx context.Context, a records.Actor, r Request, w io.Writer) (Result, error) {
+	var res Result
+	err := s.write(ctx, a, r, w, &res)
+	return res, err
+}
+
+func (s *Service) write(ctx context.Context, a records.Actor, r Request, w io.Writer, res *Result) error {
 	want, err := r.check(s)
 	if err != nil {
 		return err
@@ -395,16 +431,15 @@ func (s *Service) Write(ctx context.Context, a records.Actor, r Request, w io.Wr
 	}
 
 	if want[ModAlbums] {
-		ps, err := s.albumPhotos(ctx, a)
+		ps, skipped, err := s.albumPhotos(ctx, a)
 		if err != nil {
 			return err
 		}
-		counts[ModAlbums] = len(ps)
+		res.Skipped = append(res.Skipped, skipped...)
 		type row struct{ Album, File, Caption, Taken, AddedBy string }
 		var list []row
 		used := map[string]int{}
 		for _, p := range ps {
-			rc := func() (io.ReadCloser, error) { _, rc, err := s.Files.Open(ctx, a, p.photo.BlobID); return rc, err }
 			dir := safe(p.album.Name)
 			name := safe(strings.TrimSuffix(p.info.Name, path.Ext(p.info.Name)))
 			if p.photo.Caption != "" {
@@ -416,24 +451,44 @@ func (s *Service) Write(ctx context.Context, a records.Actor, r Request, w io.Wr
 			if used[key] > 1 {
 				name = fmt.Sprintf("%s (%d)", name, used[key])
 			}
+			full := "albums/" + dir + "/" + name + ext
 			note := ""
 			if p.album.Owner != mine {
 				note = "shared with you"
 			}
-			body, err := rc()
-			if err != nil {
-				return err
-			}
-			err = b.addStream("albums/"+dir+"/"+name+ext, note, body)
-			body.Close()
-			if err != nil {
-				return err
+			if why := s.addPicture(ctx, a, b, full, note, p.photo.BlobID); why != "" {
+				res.Skipped = append(res.Skipped, Skipped{What: p.album.Name + ": " + full, Why: why})
+				continue
 			}
 			list = append(list, row{Album: p.album.Name, File: dir + "/" + name + ext, Caption: p.photo.Caption, Taken: p.photo.Taken, AddedBy: p.photo.Author})
 		}
+		counts[ModAlbums] = len(list)
 		js, _ := json.MarshalIndent(list, "", "  ")
 		if err := b.add("albums/photos.json", "", append(js, '\n')); err != nil {
 			return err
+		}
+	}
+
+	if want[ModMeetings] {
+		ms, _, err := s.meetingList(ctx, a)
+		if err != nil {
+			return err
+		}
+		counts[ModMeetings] = len(ms)
+		used := map[string]int{}
+		for _, m := range ms {
+			name := safe(strings.TrimSpace(m.Scheduled + " " + m.Title))
+			used[name]++
+			if used[name] > 1 {
+				name = fmt.Sprintf("%s (%d)", name, used[name])
+			}
+			note := ""
+			if m.Organizer != mine {
+				note = "shared with you"
+			}
+			if err := b.add("meetings/"+name+".md", note, []byte(meetingMarkdown(m))); err != nil {
+				return err
+			}
 		}
 	}
 
@@ -444,17 +499,17 @@ func (s *Service) Write(ctx context.Context, a records.Actor, r Request, w io.Wr
 			mods = append(mods, m.id)
 		}
 	}
-	index := indexHTML(made, r, counts)
+	index := indexHTML(made, r, counts, res.Skipped)
 	if err := b.add("index.html", "", []byte(index)); err != nil {
 		return err
 	}
-	if err := b.add("README.txt", "", []byte(readme(made))); err != nil {
+	if err := b.add("README.txt", "", []byte(readme(made, res.Skipped))); err != nil {
 		return err
 	}
 	sort.Slice(b.files, func(i, j int) bool { return b.files[i].Path < b.files[j].Path })
 	man, _ := json.MarshalIndent(map[string]any{
 		"format": "famlogic-export", "version": 1, "made": made, "modules": mods, "from": r.From, "to": r.To,
-		"counts": counts, "excluded": excluded, "files": b.files, "checksum": "sha256 of each file's bytes, as stored in this archive",
+		"counts": counts, "excluded": excluded, "notIncluded": skippedOrEmpty(res.Skipped), "files": b.files, "checksum": "sha256 of each file's bytes, as stored in this archive",
 	}, "", "  ")
 	mw, err := b.zw.CreateHeader(&zip.FileHeader{Name: "manifest.json", Method: zip.Deflate, Modified: b.now}) // last, so it lists every other file
 	if err != nil {
@@ -466,15 +521,38 @@ func (s *Service) Write(ctx context.Context, a records.Actor, r Request, w io.Wr
 	return b.zw.Close()
 }
 
-func readme(made string) string {
-	return "This folder is an export from FamLogic, made " + made + ".\n\n" +
+func skippedOrEmpty(sk []Skipped) []map[string]string {
+	out := []map[string]string{}
+	for _, x := range sk {
+		out = append(out, map[string]string{"what": x.What, "why": x.Why})
+	}
+	return out
+}
+
+func readme(made string, sk []Skipped) string {
+	missing := ""
+	if len(sk) > 0 {
+		missing = "\nNOT INCLUDED: these could not be put in this export, and everything else was:\n"
+		for _, x := range sk {
+			missing += "  - " + x.What + " (" + x.Why + ")\n"
+		}
+	}
+	return "This folder is an export from FamLogic, made " + made + ".\n" + missing + "\n" +
 		"Open index.html in a web browser to see what is here. Nothing needs the internet or FamLogic to be read.\n" +
 		"manifest.json lists every file with a SHA-256 checksum so you can tell if one has changed.\n" +
 		"It holds your own records and the shared records you could read when it was made. It does not hold other people's private records, passwords, encryption keys or integration secrets.\n" +
 		"It is not a backup. To keep a copy of the whole server, use the server's backups.\n"
 }
 
-func indexHTML(made string, r Request, counts map[string]int) string {
+func indexHTML(made string, r Request, counts map[string]int, sk []Skipped) string {
+	var gone strings.Builder
+	if len(sk) > 0 {
+		gone.WriteString("<h2>Not included</h2>\n<p>These could not be put in this export. Everything else was.</p>\n<ul>\n")
+		for _, x := range sk {
+			fmt.Fprintf(&gone, "<li>%s (%s)</li>\n", html.EscapeString(x.What), html.EscapeString(x.Why))
+		}
+		gone.WriteString("</ul>\n")
+	}
 	var rows strings.Builder
 	for _, m := range modules {
 		if n, ok := counts[m.id]; ok {
@@ -482,7 +560,7 @@ func indexHTML(made string, r Request, counts map[string]int) string {
 		}
 	}
 	return "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><title>FamLogic export</title></head><body>\n" +
-		"<h1>FamLogic export</h1>\n<p>Made " + html.EscapeString(made) + ". It holds your own records and the shared records you could read then.</p>\n<ul>\n" + rows.String() + "</ul>\n" +
+		"<h1>FamLogic export</h1>\n<p>Made " + html.EscapeString(made) + ". It holds your own records and the shared records you could read then.</p>\n<ul>\n" + rows.String() + "</ul>\n" + gone.String() +
 		"<p>See <a href=\"README.txt\">README.txt</a> for what is left out, and <a href=\"manifest.json\">manifest.json</a> for the checksum of every file.</p>\n</body></html>\n"
 }
 
@@ -492,27 +570,63 @@ type albumPhoto struct {
 	info  blobs.Blob
 }
 
-// albumPhotos lists every picture in the albums the person can read, with its file details.
-func (s *Service) albumPhotos(ctx context.Context, a records.Actor) ([]albumPhoto, error) {
+// albumPhotos lists every picture in the albums the person can read, with its file details. A picture whose
+// file cannot be found is returned in skipped instead.
+func (s *Service) albumPhotos(ctx context.Context, a records.Actor) ([]albumPhoto, []Skipped, error) {
 	als, err := s.Albums.Albums(ctx, a)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var out []albumPhoto
+	var skipped []Skipped
 	for _, al := range als {
 		ps, err := s.Albums.Photos(ctx, a, al.ID)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, p := range ps {
 			info, err := s.Files.Info(ctx, a, p.BlobID)
 			if err != nil {
-				return nil, err
+				skipped = append(skipped, Skipped{What: al.Name + ": " + firstNonEmpty(p.Caption, "a picture"), Why: "its file was not found"})
+				continue
 			}
 			out = append(out, albumPhoto{album: al, photo: p, info: info})
 		}
 	}
-	return out, nil
+	return out, skipped, nil
+}
+
+func firstNonEmpty(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
+}
+
+// addPicture copies one file to a temporary file first, which also proves it reads to the end without damage,
+// and only then puts it in the zip. It returns why it could not, or "" when it did.
+func (s *Service) addPicture(ctx context.Context, a records.Actor, b *bundle, name, note, blobID string) string {
+	_, rc, err := s.Files.Open(ctx, a, blobID)
+	if err != nil {
+		return "its file could not be opened"
+	}
+	defer rc.Close()
+	tmp, err := os.CreateTemp("", "famlogic-export-file-*")
+	if err != nil {
+		return "no room to prepare it"
+	}
+	defer os.Remove(tmp.Name())
+	defer tmp.Close()
+	if _, err := io.Copy(tmp, rc); err != nil {
+		return "its file is damaged"
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
+		return "no room to prepare it"
+	}
+	if err := b.addStream(name, note, tmp); err != nil {
+		return "it could not be added" // the zip itself failed; the caller's next write will report it
+	}
+	return ""
 }
 
 // addStream writes a file stored as it is (pictures are already compressed) and records its checksum as it goes.
@@ -528,4 +642,45 @@ func (b *bundle) addStream(path, note string, src io.Reader) error {
 	}
 	b.files = append(b.files, fileEntry{Path: path, Size: int(n), SHA256: hex.EncodeToString(h.Sum(nil)), Note: note})
 	return nil
+}
+
+// meetingList reads the meetings the person can see; switched off is not an error, the part is just empty.
+func (s *Service) meetingList(ctx context.Context, a records.Actor) ([]meetings.Meeting, bool, error) {
+	ms, err := s.Meetings.List(ctx, a)
+	if errors.Is(err, meetings.ErrOff) {
+		return nil, true, nil
+	}
+	return ms, false, err
+}
+
+func meetingMarkdown(m meetings.Meeting) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\n", m.Title)
+	if m.Scheduled != "" {
+		fmt.Fprintf(&b, "Date: %s\n\n", m.Scheduled)
+	}
+	fmt.Fprintf(&b, "State: %s\n\n", m.State)
+	for _, it := range m.Items {
+		fmt.Fprintf(&b, "## %s\n\n", it.Title)
+		if it.Text != "" {
+			fmt.Fprintf(&b, "%s\n\n", it.Text)
+		}
+		if it.Notes != "" {
+			fmt.Fprintf(&b, "Notes: %s\n\n", it.Notes)
+		}
+		for _, j := range it.Jobs {
+			due := ""
+			if j.Due != "" {
+				due = " (due " + j.Due + ")"
+			}
+			fmt.Fprintf(&b, "- [ ] %s%s\n", j.Text, due)
+		}
+		if len(it.Jobs) > 0 {
+			b.WriteString("\n")
+		}
+	}
+	if m.Minutes != "" {
+		fmt.Fprintf(&b, "## Minutes\n\n%s\n", m.Minutes)
+	}
+	return b.String()
 }

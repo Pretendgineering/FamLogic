@@ -10974,7 +10974,7 @@ export interface components {
         };
         ExportRequest: {
             /** @description What to export. Tasks include checklists, chores and routines. */
-            modules: ("tasks" | "calendars" | "contacts" | "albums")[];
+            modules: ("tasks" | "calendars" | "contacts" | "albums" | "meetings")[];
             /** @description A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole. */
             from?: string;
             /** @description A day such as 2026-12-31. Limits tasks to those made on or before it. */
@@ -19036,9 +19036,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The export, as a zip. */
+            /** @description The export, as a zip. The X-Export-Not-Included header counts files that could not be put in it (a damaged or missing picture); they are listed in the zip's README.txt, index.html and manifest.json, and everything else is in it. */
             200: {
                 headers: {
+                    "X-Export-Not-Included"?: number;
                     [name: string]: unknown;
                 };
                 content: {

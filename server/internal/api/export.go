@@ -17,7 +17,7 @@ import (
 // ExportService is Export My Data: what the routes need.
 type ExportService interface {
 	Preview(ctx context.Context, a records.Actor, r export.Request) (export.Preview, error)
-	Write(ctx context.Context, a records.Actor, r export.Request, w io.Writer) error
+	Write(ctx context.Context, a records.Actor, r export.Request, w io.Writer) (export.Result, error)
 }
 
 // exportLine is one line of the generated ExportPreview, which the generator leaves unnamed.
@@ -98,7 +98,8 @@ func exportRoutes(mux *http.ServeMux, id Identity, gs Groups, es ExportService) 
 		}
 		defer os.Remove(tmp.Name())
 		defer tmp.Close()
-		if err := es.Write(r.Context(), a, req, tmp); err != nil {
+		res, err := es.Write(r.Context(), a, req, tmp)
+		if err != nil {
 			fail(w, err)
 			return
 		}
@@ -114,6 +115,8 @@ func exportRoutes(mux *http.ServeMux, id Identity, gs Groups, es ExportService) 
 		w.Header().Set("Content-Disposition", `attachment; filename="famlogic-export.zip"`)
 		w.Header().Set("Content-Length", strconv.FormatInt(size, 10))
 		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Export-Not-Included", strconv.Itoa(len(res.Skipped)))
+		w.Header().Set("Access-Control-Expose-Headers", "X-Export-Not-Included")
 		_, _ = io.Copy(w, tmp)
 	}))
 }

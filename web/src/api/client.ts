@@ -446,7 +446,7 @@ export class Api {
   }
   previewExport = (groupId: string, r: ExportRequest) => this.call<ExportPreview>('POST', `/v1/groups/${encodeURIComponent(groupId)}/exports/preview`, r);
   /** Makes Export My Data as a zip, to save. */
-  async makeExport(groupId: string, r: ExportRequest): Promise<Blob> {
+  async makeExport(groupId: string, r: ExportRequest): Promise<{ blob: Blob; notIncluded: number }> {
     const t = this.token();
     let res: Response;
     try {
@@ -458,7 +458,7 @@ export class Api {
       const data = (await res.json().catch(() => null)) as { error?: string } | null;
       throw new ApiError(data?.error ?? 'Could not make the export.', res.status, data);
     }
-    return res.blob();
+    return { blob: await res.blob(), notIncluded: Number(res.headers.get('X-Export-Not-Included') ?? 0) };
   }
   /** Fetches a stored file with the person's sign-in, to open or save it. */
   async downloadBlob(groupId: string, blobId: string): Promise<Blob> {
