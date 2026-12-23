@@ -401,6 +401,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
+        GroupFeature.Cameras -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId) }
+            org.famlogic.feature.cameras.CamerasCard(model.cameras, active.isGroupAdmin)
+        }
         GroupFeature.Map -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.map.open(active.groupId, active.membershipId) }
             org.famlogic.feature.map.MapCard(model.map, org.famlogic.feature.map.rememberPhoneLocation())
