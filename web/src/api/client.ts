@@ -18,6 +18,12 @@ export type BackupDestination = components['schemas']['BackupDestination'];
 export type BackupDestinationInput = components['schemas']['BackupDestinationInput'];
 export type Me = components['schemas']['Me'];
 export type HomeBadges = components['schemas']['HomeBadges'];
+export type DayProfileList = components['schemas']['DayProfileList'];
+export type DayAssignments = components['schemas']['DayAssignments'];
+export type DayResolution = components['schemas']['DayResolution'];
+export type DayPreview = components['schemas']['DayPreview'];
+export type DayRuleRequest = components['schemas']['DayRuleRequest'];
+export type DayOverrideRequest = components['schemas']['DayOverrideRequest'];
 export type GroupMembership = components['schemas']['GroupMembership'];
 export type GroupList = components['schemas']['GroupList'];
 export type UnreadCounts = components['schemas']['UnreadCounts'];
@@ -475,6 +481,16 @@ export class Api {
     if (!res.ok || !data?.id) throw new ApiError(data?.error ?? 'Could not store the file.', res.status, data);
     return { id: data.id };
   }
+  private dp = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/day-profiles`;
+  dayKinds = (groupId: string) => this.call<DayProfileList>('GET', `${this.dp(groupId)}/kinds`);
+  makeDayKind = (groupId: string, b: { name: string; color: string; icon?: string }) => this.call<components['schemas']['DayProfile']>('POST', `${this.dp(groupId)}/kinds`, b);
+  retireDayKind = (groupId: string, id: string) => this.call<void>('DELETE', `${this.dp(groupId)}/kinds/${encodeURIComponent(id)}`);
+  dayAssignments = (groupId: string, subject: string) => this.call<DayAssignments>('GET', `${this.dp(groupId)}/assignments?subject=${encodeURIComponent(subject)}`);
+  addDayRule = (groupId: string, b: DayRuleRequest) => this.call<components['schemas']['DayRule']>('POST', `${this.dp(groupId)}/rules`, b);
+  addDayOverride = (groupId: string, b: DayOverrideRequest) => this.call<components['schemas']['DayOverride']>('POST', `${this.dp(groupId)}/overrides`, b);
+  removeDayAssignment = (groupId: string, id: string) => this.call<void>('DELETE', `${this.dp(groupId)}/assignments/${encodeURIComponent(id)}`);
+  dayProfileDays = (groupId: string, subject: string, from: string, days = 14) => this.call<{ days: DayResolution[] }>('GET', `${this.dp(groupId)}/days?subject=${encodeURIComponent(subject)}&from=${from}&days=${days}`);
+  previewDayChange = (groupId: string, b: { subject?: string; from?: string; days?: number; group?: boolean; rule?: DayRuleRequest; override?: DayOverrideRequest }) => this.call<DayPreview>('POST', `${this.dp(groupId)}/preview`, b);
   previewExport = (groupId: string, r: ExportRequest) => this.call<ExportPreview>('POST', `/v1/groups/${encodeURIComponent(groupId)}/exports/preview`, r);
   /** Makes Export My Data as a zip, to save. */
   async makeExport(groupId: string, r: ExportRequest): Promise<{ blob: Blob; notIncluded: number }> {

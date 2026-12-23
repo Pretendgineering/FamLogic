@@ -14,6 +14,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/quickadd"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/search"
 )
 
 // Identity is what the handlers need from the identity service.
@@ -121,6 +122,8 @@ type Deps struct {
 	Progress ProgressService
 	// Export serves Export My Data. Nil leaves it off.
 	Export ExportService
+	// DayProfiles serves the kinds of day and their assignments. Nil leaves them off.
+	DayProfiles DayProfileService
 	// Places serves saved places on the map. Nil leaves them off.
 	Places PlacesService
 	// Location serves location sharing. Nil leaves it off.
@@ -175,6 +178,9 @@ type Deps struct {
 	Albums AlbumService
 	// Polls serves shared polls. Nil leaves them off.
 	Polls PollService
+	// Search and SearchHistory serve Universal Search. Nil leaves it off.
+	Search        *search.Service
+	SearchHistory *search.History
 	// Calendar serves calendars and events. Nil leaves them off.
 	Calendar CalendarService
 	// CalDAV is the calendar-app door (/dav/ and /.well-known/caldav). Nil leaves it off.
@@ -269,6 +275,9 @@ func Handler(d Deps) http.Handler {
 		if d.Chores != nil && d.Groups != nil {
 			choreRoutes(mux, d.Identity, d.Groups, d.Chores)
 		}
+		if d.DayProfiles != nil && d.Groups != nil {
+			dayProfilesRoutes(mux, d.Identity, d.Groups, d.DayProfiles)
+		}
 		if d.Export != nil && d.Groups != nil {
 			exportRoutes(mux, d.Identity, d.Groups, d.Export)
 		}
@@ -347,6 +356,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Rewards != nil && d.Groups != nil {
 			rewardRoutes(mux, d.Identity, d.Groups, d.Rewards)
+		}
+		if d.Search != nil && d.SearchHistory != nil {
+			searchRoutes(mux, d.Identity, d.Search, d.SearchHistory)
 		}
 		if d.Board != nil && d.Groups != nil {
 			boardRoutes(mux, d.Identity, d.Groups, d.Board)

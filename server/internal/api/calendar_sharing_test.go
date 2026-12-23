@@ -16,7 +16,9 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/search"
 	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
 
 type calFx struct {
@@ -26,6 +28,8 @@ type calFx struct {
 	g          string
 	cal        *calendar.Service
 	ids        *identity.Service
+	tasks      *tasks.Service
+	group      string
 }
 
 func newCalFx(t *testing.T) *calFx {
@@ -68,12 +72,14 @@ func newCalFx(t *testing.T) *calFx {
 	}
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
 	calSvc := &calendar.Service{DB: db, Records: rs}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Calendar: calSvc, CalDAV: &caldav.Handler{Cal: calSvc, Auth: svc}})
+	taskSvc := &tasks.Service{DB: db, Records: rs, Allow: allow}
+	searchSvc := &search.Service{Groups: gs, Adapters: []search.Adapter{tasks.SearchAdapter{S: taskSvc}}}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Calendar: calSvc, CalDAV: &caldav.Handler{Cal: calSvc, Auth: svc}, Search: searchSvc, SearchHistory: &search.History{DB: db}})
 	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
 	g := "/v1/groups/" + cedar.GroupID
-	return &calFx{h: h, jt: jt, rt: rt, ct: ct, mem: mem, g: g, cal: calSvc, ids: svc}
+	return &calFx{h: h, jt: jt, rt: rt, ct: ct, mem: mem, g: g, cal: calSvc, ids: svc, tasks: taskSvc, group: cedar.GroupID}
 }
 
 func TestCalendarSharingAPI(t *testing.T) {
