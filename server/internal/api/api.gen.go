@@ -1243,6 +1243,45 @@ func (e CreateTimerRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for DayResolutionScope.
+const (
+	DayResolutionScopeGroup  DayResolutionScope = "group"
+	DayResolutionScopePerson DayResolutionScope = "person"
+)
+
+// Valid indicates whether the value is a known member of the DayResolutionScope enum.
+func (e DayResolutionScope) Valid() bool {
+	switch e {
+	case DayResolutionScopeGroup:
+		return true
+	case DayResolutionScopePerson:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DayResolutionSource.
+const (
+	DayResolutionSourceNone     DayResolutionSource = "none"
+	DayResolutionSourceOverride DayResolutionSource = "override"
+	DayResolutionSourceRule     DayResolutionSource = "rule"
+)
+
+// Valid indicates whether the value is a known member of the DayResolutionSource enum.
+func (e DayResolutionSource) Valid() bool {
+	switch e {
+	case DayResolutionSourceNone:
+		return true
+	case DayResolutionSourceOverride:
+		return true
+	case DayResolutionSourceRule:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DietaryTagKind.
 const (
 	DietaryTagKindAllergy     DietaryTagKind = "allergy"
@@ -2676,22 +2715,22 @@ func (e QuickAddPreviewDestination) Valid() bool {
 
 // Defines values for QuickAddQuestionField.
 const (
-	Date   QuickAddQuestionField = "date"
-	Person QuickAddQuestionField = "person"
-	Repeat QuickAddQuestionField = "repeat"
-	Time   QuickAddQuestionField = "time"
+	QuickAddQuestionFieldDate   QuickAddQuestionField = "date"
+	QuickAddQuestionFieldPerson QuickAddQuestionField = "person"
+	QuickAddQuestionFieldRepeat QuickAddQuestionField = "repeat"
+	QuickAddQuestionFieldTime   QuickAddQuestionField = "time"
 )
 
 // Valid indicates whether the value is a known member of the QuickAddQuestionField enum.
 func (e QuickAddQuestionField) Valid() bool {
 	switch e {
-	case Date:
+	case QuickAddQuestionFieldDate:
 		return true
-	case Person:
+	case QuickAddQuestionFieldPerson:
 		return true
-	case Repeat:
+	case QuickAddQuestionFieldRepeat:
 		return true
-	case Time:
+	case QuickAddQuestionFieldTime:
 		return true
 	default:
 		return false
@@ -5271,6 +5310,136 @@ type CreatedCareCard struct {
 // CreatedPreset defines model for CreatedPreset.
 type CreatedPreset struct {
 	Id string `json:"id"`
+}
+
+// DayAssignments defines model for DayAssignments.
+type DayAssignments struct {
+	Overrides []DayOverride `json:"overrides"`
+	Rules     []DayRule     `json:"rules"`
+}
+
+// DayOverride defines model for DayOverride.
+type DayOverride struct {
+	From      string  `json:"from"`
+	Id        string  `json:"id"`
+	ProfileId string  `json:"profileId"`
+	Subject   *string `json:"subject,omitempty"`
+	To        string  `json:"to"`
+}
+
+// DayOverrideRequest defines model for DayOverrideRequest.
+type DayOverrideRequest struct {
+	From      string  `json:"from"`
+	Group     *bool   `json:"group,omitempty"`
+	ProfileId string  `json:"profileId"`
+	Subject   *string `json:"subject,omitempty"`
+	To        string  `json:"to"`
+}
+
+// DayPreview defines model for DayPreview.
+type DayPreview struct {
+	Changes []struct {
+		After  DayResolution `json:"after"`
+		Before DayResolution `json:"before"`
+		Date   string        `json:"date"`
+	} `json:"changes"`
+}
+
+// DayPreviewRequest defines model for DayPreviewRequest.
+type DayPreviewRequest struct {
+	Days *int    `json:"days,omitempty"`
+	From *string `json:"from,omitempty"`
+
+	// Group Preview the change for the whole group instead of the person.
+	Group    *bool               `json:"group,omitempty"`
+	Override *DayOverrideRequest `json:"override,omitempty"`
+	Rule     *DayRuleRequest     `json:"rule,omitempty"`
+
+	// Subject A membership id. Left out means me.
+	Subject *string `json:"subject,omitempty"`
+}
+
+// DayProfile defines model for DayProfile.
+type DayProfile struct {
+	Color string `json:"color"`
+	Icon  string `json:"icon"`
+	Id    string `json:"id"`
+	Name  string `json:"name"`
+}
+
+// DayProfileDays defines model for DayProfileDays.
+type DayProfileDays struct {
+	Days []DayResolution `json:"days"`
+}
+
+// DayProfileList defines model for DayProfileList.
+type DayProfileList struct {
+	// CanAssign I may set days for other people and the group.
+	CanAssign bool `json:"canAssign"`
+	CanMake   bool `json:"canMake"`
+
+	// CanSetMine I may set my own days.
+	CanSetMine *bool `json:"canSetMine,omitempty"`
+
+	// Me My membership id.
+	Me       string       `json:"me"`
+	Profiles []DayProfile `json:"profiles"`
+}
+
+// DayProfileRequest defines model for DayProfileRequest.
+type DayProfileRequest struct {
+	// Color Like #3366aa.
+	Color string  `json:"color"`
+	Icon  *string `json:"icon,omitempty"`
+	Name  string  `json:"name"`
+}
+
+// DayResolution defines model for DayResolution.
+type DayResolution struct {
+	// By The rule or override that decided.
+	By *string `json:"by,omitempty"`
+
+	// Conflict Two assignments of the same strength disagreed; the newest won.
+	Conflict bool      `json:"conflict"`
+	Date     string    `json:"date"`
+	Others   *[]string `json:"others,omitempty"`
+
+	// ProfileId Left out when no kind of day applies.
+	ProfileId *string             `json:"profileId,omitempty"`
+	Scope     *DayResolutionScope `json:"scope,omitempty"`
+	Source    DayResolutionSource `json:"source"`
+}
+
+// DayResolutionScope defines model for DayResolution.Scope.
+type DayResolutionScope string
+
+// DayResolutionSource defines model for DayResolution.Source.
+type DayResolutionSource string
+
+// DayRule defines model for DayRule.
+type DayRule struct {
+	From      *string `json:"from,omitempty"`
+	Id        string  `json:"id"`
+	ProfileId string  `json:"profileId"`
+
+	// Subject A membership id; left out for the whole group.
+	Subject *string `json:"subject,omitempty"`
+	To      *string `json:"to,omitempty"`
+
+	// Weekdays 0 is Monday; empty means every day.
+	Weekdays []int `json:"weekdays"`
+}
+
+// DayRuleRequest defines model for DayRuleRequest.
+type DayRuleRequest struct {
+	From      *string `json:"from,omitempty"`
+	Group     *bool   `json:"group,omitempty"`
+	ProfileId string  `json:"profileId"`
+
+	// Subject A membership id. Left out with group true means the whole group; left out otherwise means me.
+	Subject  *string `json:"subject,omitempty"`
+	To       *string `json:"to,omitempty"`
+	Weekdays *[]int  `json:"weekdays,omitempty"`
 }
 
 // DeclineRequest defines model for DeclineRequest.
@@ -9178,6 +9347,24 @@ type ExportContactVcardParams struct {
 	Notes *bool `form:"notes,omitempty" json:"notes,omitempty"`
 }
 
+// ListDayAssignmentsParams defines parameters for ListDayAssignments.
+type ListDayAssignmentsParams struct {
+	// Subject A membership id. Left out means me.
+	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
+}
+
+// DayProfileDaysParams defines parameters for DayProfileDays.
+type DayProfileDaysParams struct {
+	// Subject A membership id. Left out means me.
+	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
+
+	// From The first day, like 2026-12-25.
+	From string `form:"from" json:"from"`
+
+	// Days How many days, 1 to 62. Left out means 14.
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
 // ListDietaryTagsParams defines parameters for ListDietaryTags.
 type ListDietaryTagsParams struct {
 	Person *string `form:"person,omitempty" json:"person,omitempty"`
@@ -9476,6 +9663,21 @@ type SetContactAudienceJSONRequestBody = ProfileAudienceRequest
 
 // SetContactPhotoJSONRequestBody defines body for SetContactPhoto for application/json ContentType.
 type SetContactPhotoJSONRequestBody = SetProfilePhotoRequest
+
+// CreateDayProfileJSONRequestBody defines body for CreateDayProfile for application/json ContentType.
+type CreateDayProfileJSONRequestBody = DayProfileRequest
+
+// ChangeDayProfileJSONRequestBody defines body for ChangeDayProfile for application/json ContentType.
+type ChangeDayProfileJSONRequestBody = DayProfileRequest
+
+// AddDayOverrideJSONRequestBody defines body for AddDayOverride for application/json ContentType.
+type AddDayOverrideJSONRequestBody = DayOverrideRequest
+
+// PreviewDayChangeJSONRequestBody defines body for PreviewDayChange for application/json ContentType.
+type PreviewDayChangeJSONRequestBody = DayPreviewRequest
+
+// AddDayRuleJSONRequestBody defines body for AddDayRule for application/json ContentType.
+type AddDayRuleJSONRequestBody = DayRuleRequest
 
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest

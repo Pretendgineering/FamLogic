@@ -121,6 +121,8 @@ type Deps struct {
 	Progress ProgressService
 	// Export serves Export My Data. Nil leaves it off.
 	Export ExportService
+	// DayProfiles serves the kinds of day and their assignments. Nil leaves them off.
+	DayProfiles DayProfileService
 	// Places serves saved places on the map. Nil leaves them off.
 	Places PlacesService
 	// Location serves location sharing. Nil leaves it off.
@@ -266,6 +268,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Chores != nil && d.Groups != nil {
 			choreRoutes(mux, d.Identity, d.Groups, d.Chores)
+		}
+		if d.DayProfiles != nil && d.Groups != nil {
+			dayProfilesRoutes(mux, d.Identity, d.Groups, d.DayProfiles)
 		}
 		if d.Export != nil && d.Groups != nil {
 			exportRoutes(mux, d.Identity, d.Groups, d.Export)

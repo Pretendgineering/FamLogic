@@ -6912,6 +6912,498 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/kinds:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listDayProfiles
+      summary: The kinds of day in this group
+      description: "Names no one. Everyone who can view the area sees the list."
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayProfileList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createDayProfile
+      summary: Make a kind of day
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayProfileRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayProfile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/kinds/{profileId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: changeDayProfile
+      summary: Change a kind of day
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayProfileRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayProfile'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: retireDayProfile
+      summary: Remove a kind of day
+      description: "Assignments of it stop applying."
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/assignments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listDayAssignments
+      summary: What is set for a person
+      description: "Their own, or anyone with the assign grant. Includes the whole group."
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject
+          in: query
+          required: false
+          description: "A membership id. Left out means me."
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayAssignments'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/rules:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addDayRule
+      summary: Assign a kind of day by weekday and dates
+      description: "For someone else or the whole group with the assign grant; for myself with edit_own."
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayRuleRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayRule'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/overrides:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addDayOverride
+      summary: Set a kind of day for a span of dates, above every rule
+      description: "It leaves the rules as they are."
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayOverrideRequest'
+      responses:
+        '201':
+          description: Made.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayOverride'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/assignments/{assignmentId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: assignmentId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeDayAssignment
+      summary: Take away a rule or an override
+      description: "Needs the same permission as making it."
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/days:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: dayProfileDays
+      summary: Which kind of day each date is for a person
+      description: "Up to 62 days. Their own, or anyone with the assign grant."
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: subject
+          in: query
+          required: false
+          description: "A membership id. Left out means me."
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: true
+          description: "The first day, like 2026-12-25."
+          schema:
+            type: string
+        - name: days
+          in: query
+          required: false
+          description: "How many days, 1 to 62. Left out means 14."
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayProfileDays'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: previewDayChange
+      summary: See which days a change would alter, before saving it
+      description: "Saves nothing."
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DayPreviewRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DayPreview'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/contacts-import/preview:
     parameters:
       - name: groupId
@@ -27378,3 +27870,117 @@ components:
       required: [text]
       properties:
         text: {type: string}
+    DayProfile:
+      type: object
+      required: [id, name, color, icon]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        color: {type: string}
+        icon: {type: string}
+    DayProfileList:
+      type: object
+      required: [profiles, me, canMake, canAssign]
+      properties:
+        profiles:
+          type: array
+          items: {$ref: '#/components/schemas/DayProfile'}
+        me: {type: string, description: "My membership id."}
+        canMake: {type: boolean}
+        canAssign: {type: boolean, description: "I may set days for other people and the group."}
+        canSetMine: {type: boolean, description: "I may set my own days."}
+    DayProfileRequest:
+      type: object
+      required: [name, color]
+      properties:
+        name: {type: string, maxLength: 40}
+        color: {type: string, description: "Like #3366aa."}
+        icon: {type: string, maxLength: 16}
+    DayRule:
+      type: object
+      required: [id, profileId, weekdays]
+      properties:
+        id: {type: string}
+        subject: {type: string, description: "A membership id; left out for the whole group."}
+        profileId: {type: string}
+        weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}, description: "0 is Monday; empty means every day."}
+        from: {type: string}
+        to: {type: string}
+    DayOverride:
+      type: object
+      required: [id, profileId, from, to]
+      properties:
+        id: {type: string}
+        subject: {type: string}
+        profileId: {type: string}
+        from: {type: string}
+        to: {type: string}
+    DayRuleRequest:
+      type: object
+      required: [profileId]
+      properties:
+        subject: {type: string, description: "A membership id. Left out with group true means the whole group; left out otherwise means me."}
+        group: {type: boolean}
+        profileId: {type: string}
+        weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}}
+        from: {type: string}
+        to: {type: string}
+    DayOverrideRequest:
+      type: object
+      required: [profileId, from, to]
+      properties:
+        subject: {type: string}
+        group: {type: boolean}
+        profileId: {type: string}
+        from: {type: string}
+        to: {type: string}
+    DayAssignments:
+      type: object
+      required: [rules, overrides]
+      properties:
+        rules:
+          type: array
+          items: {$ref: '#/components/schemas/DayRule'}
+        overrides:
+          type: array
+          items: {$ref: '#/components/schemas/DayOverride'}
+    DayResolution:
+      type: object
+      required: [date, source, conflict]
+      properties:
+        date: {type: string}
+        profileId: {type: string, description: "Left out when no kind of day applies."}
+        source: {type: string, enum: [override, rule, none]}
+        scope: {type: string, enum: [person, group]}
+        by: {type: string, description: "The rule or override that decided."}
+        conflict: {type: boolean, description: "Two assignments of the same strength disagreed; the newest won."}
+        others: {type: array, items: {type: string}}
+    DayProfileDays:
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: array
+          items: {$ref: '#/components/schemas/DayResolution'}
+    DayPreviewRequest:
+      type: object
+      properties:
+        subject: {type: string, description: "A membership id. Left out means me."}
+        from: {type: string}
+        days: {type: integer, minimum: 1, maximum: 62}
+        group: {type: boolean, description: "Preview the change for the whole group instead of the person."}
+        rule: {$ref: '#/components/schemas/DayRuleRequest'}
+        override: {$ref: '#/components/schemas/DayOverrideRequest'}
+    DayPreview:
+      type: object
+      required: [changes]
+      properties:
+        changes:
+          type: array
+          items:
+            type: object
+            required: [date, before, after]
+            properties:
+              date: {type: string}
+              before: {$ref: '#/components/schemas/DayResolution'}
+              after: {$ref: '#/components/schemas/DayResolution'}
