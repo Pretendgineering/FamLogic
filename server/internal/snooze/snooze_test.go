@@ -10,7 +10,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/records"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 type log struct{ got []notify.Notice }
@@ -22,7 +22,7 @@ func (l *log) Notify(_ context.Context, n notify.Notice) (notify.Outcome, int, e
 
 func TestASnoozedReminderComesBackOnceAndOnlyForThatPerson(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "s.db"))
+	db, err := testdb.Open(filepath.Join(dir, "s.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
