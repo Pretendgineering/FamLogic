@@ -1,7 +1,7 @@
 // How a due maintenance job reads on a tile, and which come first across groups.
 import type { MaintenanceDueItem } from '../api/client';
 
-export type DueRow = MaintenanceDueItem & { group: string };
+export type DueRow = MaintenanceDueItem & { group: string; groupId: string };
 
 const rank = (d: DueRow) => (d.overdue ? 0 : d.soon ? 1 : 2);
 

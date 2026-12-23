@@ -285,6 +285,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/home/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether Home tiles may show action badges in this group
+         * @description An action badge marks only what needs this person (overdue, or waiting
+         *     on them), never an ordinary list or an unread count. `action` is false
+         *     when the person has muted the group, including a temporary mute that is
+         *     still running, so a muted group raises no action badge (IDEA-024).
+         */
+        get: operations["homeBadges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/members/{membershipId}/home": {
         parameters: {
             query: {
@@ -7217,6 +7240,10 @@ export interface components {
             label: string;
             tiles: components["schemas"]["HomeStarterTile"][];
         };
+        HomeBadges: {
+            /** @description Whether tiles may show action badges in this group. */
+            action: boolean;
+        };
         HomeStarters: {
             suggested: string;
             templates: components["schemas"]["HomeStarter"][];
@@ -11439,6 +11466,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeStarters"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description My membership here is suspended or the group is being deleted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    homeBadges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeBadges"];
                 };
             };
             /** @description Not signed in. */

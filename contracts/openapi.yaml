@@ -567,6 +567,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/home/badges:
+    get:
+      operationId: homeBadges
+      summary: Whether Home tiles may show action badges in this group
+      description: |
+        An action badge marks only what needs this person (overdue, or waiting
+        on them), never an ordinary list or an unread count. `action` is false
+        when the person has muted the group, including a temporary mute that is
+        still running, so a muted group raises no action badge (IDEA-024).
+      tags: [home]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The answer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeBadges'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: My membership here is suspended or the group is being deleted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/members/{membershipId}/home:
     parameters:
       - name: groupId
@@ -18907,6 +18950,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HomeStarterTile'
+    HomeBadges:
+      type: object
+      required: [action]
+      properties:
+        action: {type: boolean, description: Whether tiles may show action badges in this group.}
     HomeStarters:
       type: object
       required: [suggested, templates]
