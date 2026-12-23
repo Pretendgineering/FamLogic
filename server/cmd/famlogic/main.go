@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"io"
 	"net"
 	"net/http"
@@ -175,11 +176,16 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return 0
 	}
 
+	auditSvc := &audit.Service{DB: db}
 	ids, err := identity.NewService(db, identity.Params{}, time.Now)
 	if err != nil {
 		return fail(1, "%s", err)
 	}
 	ids.Sealer = keyring
+	ids.Audit = auditSvc
+	if err := auditSvc.ImportEarlier(ctx); err != nil {
+		return fail(1, "audit log: %s", err)
+	}
 	if need, err := ids.SetupNeeded(ctx); err == nil && need {
 		if cfg.Demo {
 			// the demo builds its own family below
@@ -450,12 +456,13 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}, &vault.Meetings{Records: recordsSvc, Service: meetingSvc}, &vault.Recipes{Service: recipeSvc}, &vault.MealWeeks{Service: mealSvc}, &vault.Maintenance{Records: recordsSvc}, &vault.Profiles{Records: recordsSvc}}}
 	vaultRunner := &vault.Runner{Engine: vaultEngine, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }, Logf: func(f string, a ...any) { fmt.Fprintf(errOut, f+"\n", a...) }}
 	go vaultRunner.Run(ctx)
-	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, blobSvc, errOut)
+	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db, Audit: auditSvc}, blobSvc, errOut)
 	srv := &http.Server{
 		Handler: api.Handler(api.Deps{
 			Version:      version.Version,
 			Checks:       checks(db, layout),
 			Identity:     ids,
+			Audit:        auditSvc,
 			Groups:       groupSvc,
 			Policy:       policySvc,
 			Live:         live.Source{DB: db},

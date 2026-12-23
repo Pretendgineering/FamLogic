@@ -4628,6 +4628,39 @@ type AssignTaskRequest struct {
 	ChangeId     string   `json:"changeId"`
 }
 
+// AuditChain defines model for AuditChain.
+type AuditChain struct {
+	// BrokenAt The first entry where the chain stops linking.
+	BrokenAt *string `json:"brokenAt,omitempty"`
+	Intact   bool    `json:"intact"`
+	Rows     int     `json:"rows"`
+}
+
+// AuditEntry defines model for AuditEntry.
+type AuditEntry struct {
+	Action string `json:"action"`
+
+	// Actor Who did it. A deleted account reads Deleted user.
+	Actor   *string   `json:"actor,omitempty"`
+	At      time.Time `json:"at"`
+	Detail  *string   `json:"detail,omitempty"`
+	GroupId *string   `json:"groupId,omitempty"`
+	Id      string    `json:"id"`
+
+	// Late True when the entry was written after the fact because the log was unavailable at the time.
+	Late    bool    `json:"late"`
+	Subject *string `json:"subject,omitempty"`
+
+	// Target An id, never a name.
+	Target *string `json:"target,omitempty"`
+}
+
+// AuditLog defines model for AuditLog.
+type AuditLog struct {
+	Chain   AuditChain   `json:"chain"`
+	Entries []AuditEntry `json:"entries"`
+}
+
 // AwardMeetingStarsRequest defines model for AwardMeetingStarsRequest.
 type AwardMeetingStarsRequest struct {
 	Amount   int    `json:"amount"`
@@ -11905,6 +11938,14 @@ type SearchParams struct {
 // SuggestSearchParams defines parameters for SuggestSearch.
 type SuggestSearchParams struct {
 	Q string `form:"q" json:"q"`
+}
+
+// ServerAuditLogParams defines parameters for ServerAuditLog.
+type ServerAuditLogParams struct {
+	Actor   *string `form:"actor,omitempty" json:"actor,omitempty"`
+	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
+	Action  *string `form:"action,omitempty" json:"action,omitempty"`
+	Limit   *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // CreateAppPasswordJSONRequestBody defines body for CreateAppPassword for application/json ContentType.

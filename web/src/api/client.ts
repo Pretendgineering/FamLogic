@@ -94,6 +94,7 @@ export type CareCardPick = components['schemas']['CareCardPick'];
 export type ProfileDetail = components['schemas']['ProfileDetail'];
 export type ProfileFieldInput = components['schemas']['ProfileFieldInput'];
 export type ChoreOccurrence = components['schemas']['ChoreOccurrence'];
+export type AuditLog = components['schemas']['AuditLog'];
 export type ReminderSnooze = components['schemas']['ReminderSnooze'];
 export type ChoreSettings = components['schemas']['ChoreSettings'];
 export type ChoreTrade = components['schemas']['ChoreTrade'];
@@ -500,6 +501,7 @@ export class Api {
   reminderSnoozes = (groupId: string) => this.call<{ snoozes: ReminderSnooze[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`);
   snoozeReminder = (groupId: string, recordRef: string, until: string) => this.call<ReminderSnooze>('POST', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`, { recordRef, until });
   cancelSnooze = (groupId: string, snoozeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/snoozes/${encodeURIComponent(snoozeId)}`);
+  serverAudit = () => this.call<AuditLog>('GET', '/v1/server/audit');
   mySettings = (groupId: string) => this.call<{ settings: MySetting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/me/settings`);
   setMySetting = (groupId: string, key: string, value: boolean | string | number) => this.call<MySetting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`, { value });
   resetMySetting = (groupId: string, key: string) => this.call<MySetting>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`);

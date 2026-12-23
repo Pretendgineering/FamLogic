@@ -34,6 +34,7 @@ type Identity interface {
 	TOTPDisable(ctx context.Context, p identity.Principal, password string) error
 	Elevated(ctx context.Context, p identity.Principal) (identity.Elevation, bool, error)
 	EndElevation(ctx context.Context, p identity.Principal) error
+	RecordElevatedUse(ctx context.Context, p identity.Principal, group, action, detail string) error
 	OnGroupSwitch(ctx context.Context, p identity.Principal, newGroupID string) error
 	PrivateAccessLog(ctx context.Context, subjectAccountID string) ([]identity.PrivateAccess, error)
 	SetupNeeded(ctx context.Context) (bool, error)
@@ -118,6 +119,8 @@ type Deps struct {
 	Chores ChoreService
 	// Snoozes serves a person's own snoozed reminders. Nil leaves them off.
 	Snoozes SnoozeService
+	// Audit serves the audit log to an elevated Server Admin. Nil leaves it off.
+	Audit AuditService
 	// Timers serves timers and stopwatches. Nil leaves them off.
 	Timers TimerService
 	// Progress serves the Progress Tracker. Nil leaves it off.
@@ -336,6 +339,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Places != nil && d.Groups != nil {
 			placeRoutes(mux, d.Identity, d.Groups, d.Places)
+		}
+		if d.Audit != nil {
+			auditRoutes(mux, d.Identity, d.Audit)
 		}
 		if d.Snoozes != nil && d.Groups != nil {
 			snoozeRoutes(mux, d.Identity, d.Groups, d.Snoozes)

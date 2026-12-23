@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"strings"
 	"sync"
 	"time"
@@ -78,6 +79,11 @@ var elevLimit elevationLimiter
 
 func (s *Service) event(ctx context.Context, db execer, p Principal, group, event string) {
 	now := s.Now().UTC()
+	if s.Audit != nil {
+		// Ending, expiring and refusing are written to the audit log only; starting is written by Elevate, which refuses if it cannot.
+		_ = s.Audit.Record(ctx, audit.Entry{At: now, Group: group, Actor: p.AccountID, DeviceID: p.DeviceID, Action: "elevation." + event})
+		return
+	}
 	db.ExecContext(ctx, `INSERT INTO elevation_events (id, account_id, device_id, group_id, event, at) VALUES (?, ?, ?, ?, ?, ?)`,
 		ids.New("evt", now), p.AccountID, p.DeviceID, group, event, now.Format(time.RFC3339Nano))
 }
@@ -130,7 +136,15 @@ func (s *Service) Elevate(ctx context.Context, p Principal, password, groupID, c
 		p.SessionID, p.AccountID, groupID, stamp, stamp); err != nil {
 		return Elevation{}, err
 	}
-	s.event(ctx, s.DB, p, groupID, "started")
+	if s.Audit != nil {
+		// Server Admin Mode only starts if its start is on the record.
+		if err := s.Audit.Record(ctx, audit.Entry{At: now, Group: groupID, Actor: p.AccountID, DeviceID: p.DeviceID, Action: audit.ElevationStarted}); err != nil {
+			_, _ = s.DB.ExecContext(ctx, `DELETE FROM elevations WHERE session_id = ?`, p.SessionID)
+			return Elevation{}, err
+		}
+	} else {
+		s.event(ctx, s.DB, p, groupID, "started")
+	}
 	return Elevation{GroupID: groupID, ExpiresAt: now.Add(ElevationIdle)}, nil
 }
 
@@ -205,6 +219,10 @@ func (s *Service) AuditPrivateAccess(ctx context.Context, p Principal, groupID, 
 		ids.New("pax", now), p.AccountID, subjectAccountID, groupID, recordID, reason, p.DeviceID, stamp); err != nil {
 		return err
 	}
+	// The same fact goes into the audit log in the same transaction, so a private record is never opened without it.
+	if err := audit.Append(ctx, tx, audit.Entry{At: now, Group: groupID, Actor: p.AccountID, Subject: subjectAccountID, DeviceID: p.DeviceID, Action: audit.PrivateOpened, Target: recordID, Detail: reason}); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE elevations SET last_used_at = ? WHERE session_id = ?`, stamp, p.SessionID); err != nil {
 		return err
 	}
@@ -232,6 +250,15 @@ func (s *Service) PrivateAccessLog(ctx context.Context, subjectAccountID string)
 		out = append(out, x)
 	}
 	return out, rows.Err()
+}
+
+// RecordElevatedUse writes one entry for something done with Server Admin Mode, before the action answers. If it cannot be written the
+// caller refuses the action. The detail is the route pattern, never a body or a result.
+func (s *Service) RecordElevatedUse(ctx context.Context, p Principal, group, action, detail string) error {
+	if s.Audit == nil {
+		return nil
+	}
+	return s.Audit.Record(ctx, audit.Entry{At: s.Now().UTC(), Group: group, Actor: p.AccountID, DeviceID: p.DeviceID, Action: action, Detail: detail})
 }
 
 // IsServerAdmin reports whether the account is a Server Admin. It only says

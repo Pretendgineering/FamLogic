@@ -5,6 +5,7 @@
   import Field from '../ui/Field.svelte';
   import Button from '../ui/Button.svelte';
   import Banner from '../ui/Banner.svelte';
+  import AuditLog from './AuditLog.svelte';
   import BackupDestinations from './BackupDestinations.svelte';
   import MapServicesAdmin from './MapServicesAdmin.svelte';
   import OutboundHosts from './OutboundHosts.svelte';
@@ -99,6 +100,7 @@
 {#if status}
   <BackupDestinations {api} changed={() => api.serverStatus().then((s) => (status = s)).catch(() => {})} />
   <MapServicesAdmin {api} />
+  <AuditLog {api} />
 {/if}
 
 <style>

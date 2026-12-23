@@ -2629,6 +2629,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/server/audit:
+    get:
+      operationId: serverAuditLog
+      summary: The audit log, newest first
+      description: |
+        Needs Server Admin Mode, and reading it is itself recorded. Each entry says what was done, by whom and about whom, with a few plain facts and never the contents of anything. The chain result says whether every row still links to the one before it; that shows tampering but cannot stop someone who controls the server's files.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: actor
+          in: query
+          schema:
+            type: string
+        - name: subject
+          in: query
+          schema:
+            type: string
+        - name: action
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The entries and whether the chain is whole.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLog'
+        '403':
+          description: Server Admin Mode is not on.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          description: Could not be read, or could not be recorded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me/totp:
     get:
       operationId: totpStatus
@@ -28035,6 +28080,53 @@ components:
         at:
           type: string
           format: date-time
+    AuditEntry:
+      type: object
+      required: [id, at, action, late]
+      properties:
+        id:
+          type: string
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+        late:
+          type: boolean
+          description: True when the entry was written after the fact because the log was unavailable at the time.
+        groupId:
+          type: string
+        actor:
+          type: string
+          description: Who did it. A deleted account reads Deleted user.
+        subject:
+          type: string
+        target:
+          type: string
+          description: An id, never a name.
+        detail:
+          type: string
+    AuditChain:
+      type: object
+      required: [rows, intact]
+      properties:
+        rows:
+          type: integer
+        intact:
+          type: boolean
+        brokenAt:
+          type: string
+          description: The first entry where the chain stops linking.
+    AuditLog:
+      type: object
+      required: [entries, chain]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditEntry'
+        chain:
+          $ref: '#/components/schemas/AuditChain'
     PrivateAccessList:
       type: object
       required: [accesses]
