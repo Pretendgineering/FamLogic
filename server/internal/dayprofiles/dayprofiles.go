@@ -35,6 +35,8 @@ type Profile struct {
 	Name  string `json:"name"`
 	Color string `json:"color"`
 	Icon  string `json:"icon"`
+	// Handover marks a change into or out of this kind as a change of home, which is reminded the day before.
+	Handover bool `json:"handover"`
 }
 
 // ProfileInput makes or changes a kind of day.
@@ -43,6 +45,8 @@ type ProfileInput struct {
 	Name  string
 	Color string
 	Icon  string
+	// Handover is the new choice; nil leaves it as it was (a client that does not know it).
+	Handover *bool
 }
 
 // Service holds the day profiles.
@@ -50,6 +54,8 @@ type Service struct {
 	DB    *sql.DB
 	Allow records.Authorize
 	Clock func() time.Time
+	// Notify tells people about a handover. Nil leaves handover reminders off.
+	Notify HandoverNotifier
 }
 
 func (s *Service) now() time.Time {
@@ -101,7 +107,7 @@ func (s *Service) Profiles(ctx context.Context, a records.Actor) ([]Profile, err
 	if !s.may(ctx, a, "view") {
 		return nil, ErrNotAllowed
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, color, icon FROM day_profiles WHERE group_id = ? AND retired_at IS NULL ORDER BY name_key`, a.GroupID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, color, icon, handover FROM day_profiles WHERE group_id = ? AND retired_at IS NULL ORDER BY name_key`, a.GroupID)
 	if err != nil {
 		return nil, err
 	}
@@ -109,9 +115,11 @@ func (s *Service) Profiles(ctx context.Context, a records.Actor) ([]Profile, err
 	out := []Profile{}
 	for rows.Next() {
 		var p Profile
-		if err := rows.Scan(&p.ID, &p.Name, &p.Color, &p.Icon); err != nil {
+		var h int
+		if err := rows.Scan(&p.ID, &p.Name, &p.Color, &p.Icon, &h); err != nil {
 			return nil, err
 		}
+		p.Handover = h == 1
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -135,13 +143,18 @@ func (s *Service) SaveProfile(ctx context.Context, a records.Actor, in ProfileIn
 		return Profile{}, err
 	}
 	key := strings.ToLower(in.Name)
+	hand := 0
+	if in.Handover != nil && *in.Handover {
+		hand = 1
+	}
+	keep := in.Handover == nil
 	if in.ID == "" {
 		in.ID = ids.New("dp", s.now())
-		_, err = s.DB.ExecContext(ctx, `INSERT INTO day_profiles (id, group_id, name, name_key, color, icon, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-			in.ID, a.GroupID, in.Name, key, in.Color, in.Icon, me, s.now().UTC().Format(time.RFC3339))
+		_, err = s.DB.ExecContext(ctx, `INSERT INTO day_profiles (id, group_id, name, name_key, color, icon, handover, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			in.ID, a.GroupID, in.Name, key, in.Color, in.Icon, hand, me, s.now().UTC().Format(time.RFC3339))
 	} else {
 		var res sql.Result
-		res, err = s.DB.ExecContext(ctx, `UPDATE day_profiles SET name = ?, name_key = ?, color = ?, icon = ? WHERE id = ? AND group_id = ? AND retired_at IS NULL`, in.Name, key, in.Color, in.Icon, in.ID, a.GroupID)
+		res, err = s.DB.ExecContext(ctx, `UPDATE day_profiles SET name = ?, name_key = ?, color = ?, icon = ?, handover = CASE WHEN ? THEN handover ELSE ? END WHERE id = ? AND group_id = ? AND retired_at IS NULL`, in.Name, key, in.Color, in.Icon, keep, hand, in.ID, a.GroupID)
 		if err == nil {
 			if n, _ := res.RowsAffected(); n == 0 {
 				return Profile{}, ErrNotFound
@@ -154,7 +167,9 @@ func (s *Service) SaveProfile(ctx context.Context, a records.Actor, in ProfileIn
 		}
 		return Profile{}, err
 	}
-	return Profile{ID: in.ID, Name: in.Name, Color: in.Color, Icon: in.Icon}, nil
+	var h int
+	_ = s.DB.QueryRowContext(ctx, `SELECT handover FROM day_profiles WHERE id = ?`, in.ID).Scan(&h)
+	return Profile{ID: in.ID, Name: in.Name, Color: in.Color, Icon: in.Icon, Handover: h == 1}, nil
 }
 
 // RetireProfile removes a kind of day. Assignments of it stop applying. Needs edit_shared.

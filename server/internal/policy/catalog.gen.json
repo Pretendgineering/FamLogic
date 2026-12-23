@@ -285,6 +285,20 @@
       ]
     },
     {
+      "id": "trips",
+      "label": "Trips",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_own",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "shopping",
       "label": "Shopping lists",
       "actions": [
@@ -630,6 +644,14 @@
           "adjust",
           "manage_catalog"
         ],
+        "trips": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "edit_shared",
+          "delete_own",
+          "restore"
+        ],
         "shopping": [
           "view",
           "interact",
@@ -819,6 +841,12 @@
           "view",
           "request"
         ],
+        "trips": [
+          "view",
+          "create_shared",
+          "edit_own",
+          "delete_own"
+        ],
         "shopping": [
           "view",
           "interact",
@@ -942,6 +970,9 @@
         "rewards": [
           "view",
           "request"
+        ],
+        "trips": [
+          "view"
         ],
         "shopping": [
           "view",
@@ -1157,6 +1188,9 @@
         "rewards": [
           "view",
           "request"
+        ],
+        "trips": [
+          "view"
         ],
         "shopping": [
           "view",

@@ -26,6 +26,7 @@ const page = await ctx.newPage();
 const calls = [];
 let contacts = [];
 let card = { membershipId: 'm1', name: 'Robin', mine: true, exists: false, conditions: [], allergies: [], medications: [], notes: '', lockScreen: false, updatedAt: '', viewers: [], views: [{ viewerId: 'm2', viewer: 'Casey', at: '2026-12-23T10:00:00Z' }] };
+let journeys = [];
 let plans = [];
 let alerts = [{ id: 'a1', subject: 'Sam', subjectId: 'm3', kind: 'missed_arrival', ref: 'p1', practice: false, at: new Date().toISOString(), recipients: [{ membershipId: 'm1', name: 'Robin', role: 'primary', state: 'sent', sentAt: new Date().toISOString(), acknowledgedAt: '' }] }];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
@@ -65,6 +66,9 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/safety/nudges' && req.method() === 'GET') return json({ nudges: [{ id: 'n1', kind: 'call_me', from: 'Casey', fromId: 'm2', to: 'Robin', toId: 'm1', at: '', seen: false }] });
   if (u.pathname === '/v1/groups/g1/safety/nudges') { const b = req.postDataJSON(); calls.push(`NUDGE ${b.kind} ${b.to}`); return json({ id: 'n2', kind: b.kind, from: 'Robin', fromId: 'm1', to: 'Casey', toId: b.to, at: '', seen: false }, 201); }
   if (u.pathname === '/v1/groups/g1/safety/nudges/n1/seen') { calls.push('SEEN n1'); return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/safety/journeys' && req.method() === 'GET') return json({ journeys: journeys });
+  if (u.pathname === '/v1/groups/g1/safety/journeys') { const b = req.postDataJSON(); calls.push(`JOURNEY ${b.durationMin} ${b.watchers.join(',')} ${b.practice}`); journeys = [{ id: 'j1', subject: 'Robin', subjectId: 'm1', destination: b.destination, practice: b.practice, state: 'active', startedAt: '', expiresAt: new Date(Date.now() + 1800000).toISOString(), checkInEveryMin: 0, nextCheckInAt: '', graceMin: 10, extensions: 0, closedAt: '', mine: true, watching: 'waiting', watchers: b.watchers.map((w) => ({ membershipId: w, name: 'Casey', state: 'requested', requestedAt: '', acknowledgedAt: '' })) }]; return json(journeys[0], 201); }
+  if (u.pathname === '/v1/groups/g1/safety/journeys/j1/arrived') { calls.push('ARRIVED'); journeys = journeys.map((j) => ({ ...j, state: 'arrived' })); return json(journeys[0]); }
   if (u.pathname === '/v1/groups/g1/safety/emergency/shared') return json({ people: [{ membershipId: 'm2', name: 'Casey' }] });
   if (u.pathname === '/v1/groups/g1/safety/emergency/m2') { calls.push('OPEN_CARD'); return json({ membershipId: 'm2', name: 'Casey', mine: false, exists: true, conditions: [], allergies: ['Peanuts'], medications: ['Inhaler'], notes: 'Blue bag', lockScreen: false, updatedAt: '' }); }
   if (u.pathname === '/v1/groups/g1/safety/emergency' && req.method() === 'PUT') { const b = req.postDataJSON(); calls.push(`CARD ${b.allergies.join('+')} ${b.viewers.join(',')} ${b.lockScreen}`); card = { ...card, allergies: b.allergies, exists: true, viewers: b.viewers.map((v) => ({ membershipId: v, name: 'Casey' })) }; return json(card); }
@@ -139,6 +143,15 @@ check(calls.includes('SOS true'), 'a practice SOS is sent as practice after the 
 await safety.getByRole('button', { name: 'I am OK' }).click();
 await page.waitForSelector('text=Ended. Your contacts were told.');
 check(calls.includes('SOS_OK'), 'I am OK ends my SOS');
+await safety.getByLabel('Where to, if you want to say').fill('School');
+await safety.getByRole('group', { name: 'Who to ask to watch' }).getByLabel('Casey').check();
+await safety.getByRole('button', { name: 'Start a Safe Journey' }).click();
+await page.waitForSelector('text=Waiting for someone to watch.');
+check(calls.includes('JOURNEY 30 m2 false'), 'a journey started with its watcher: ' + calls.join('|'));
+check((await text()).includes('Started. Nobody is watching until they say so.'), 'the journey says nobody is watching yet');
+await safety.getByRole('button', { name: 'Mark this journey as arrived' }).click();
+await page.waitForSelector('text=Marked as arrived.');
+check(calls.includes('ARRIVED'), 'a manual safe arrival was sent');
 await safety.getByLabel('Allergies, one per line').fill('Peanuts\nBee stings');
 await safety.getByLabel('Let my phone show this card').check();
 await safety.getByRole('group', { name: 'Who may read it' }).getByLabel('Casey').check();

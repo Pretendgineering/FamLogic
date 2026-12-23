@@ -58,6 +58,8 @@ export type AgentScope = components['schemas']['AgentScope'];
 export type MySetting = components['schemas']['MySetting'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
+export type Trip = components['schemas']['Trip'];
+export type TripStop = components['schemas']['TripStop'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
 export type MaintenanceDueItem = components['schemas']['MaintenanceDueItem'];
 export type MaintenanceAssetDetail = components['schemas']['MaintenanceAssetDetail'];
@@ -120,6 +122,7 @@ export type SafetyNudge = components['schemas']['SafetyNudge'];
 export type SafetyRide = components['schemas']['SafetyRide'];
 export type SafetySosRecipient = components['schemas']['SafetySosRecipient'];
 export type SafetySos = components['schemas']['SafetySos'];
+export type SafeJourney = components['schemas']['SafeJourney'];
 export type EmergencyCard = components['schemas']['EmergencyCard'];
 export type EmergencyCardInput = components['schemas']['EmergencyCardInput'];
 export type SafetyPerson = components['schemas']['SafetyPerson'];
@@ -544,7 +547,8 @@ export class Api {
   }
   private dp = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/day-profiles`;
   dayKinds = (groupId: string) => this.call<DayProfileList>('GET', `${this.dp(groupId)}/kinds`);
-  makeDayKind = (groupId: string, b: { name: string; color: string; icon?: string }) => this.call<components['schemas']['DayProfile']>('POST', `${this.dp(groupId)}/kinds`, b);
+  makeDayKind = (groupId: string, b: { name: string; color: string; icon?: string; handover?: boolean }) => this.call<components['schemas']['DayProfile']>('POST', `${this.dp(groupId)}/kinds`, b);
+  saveDayKind = (groupId: string, id: string, b: { name: string; color: string; icon?: string; handover?: boolean }) => this.call<components['schemas']['DayProfile']>('PUT', `${this.dp(groupId)}/kinds/${encodeURIComponent(id)}`, b);
   retireDayKind = (groupId: string, id: string) => this.call<void>('DELETE', `${this.dp(groupId)}/kinds/${encodeURIComponent(id)}`);
   dayAssignments = (groupId: string, subject: string) => this.call<DayAssignments>('GET', `${this.dp(groupId)}/assignments?subject=${encodeURIComponent(subject)}`);
   addDayRule = (groupId: string, b: DayRuleRequest) => this.call<components['schemas']['DayRule']>('POST', `${this.dp(groupId)}/rules`, b);
@@ -712,6 +716,22 @@ export class Api {
   setToolEnabled = (groupId: string, toolId: string, enabled: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}`, { enabled });
   setToolHidden = (groupId: string, toolId: string, hidden: boolean) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tools/${encodeURIComponent(toolId)}/shortcut`, { hidden });
   // Timers and stopwatches (S16).
+  private tripPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/trips`;
+  trips = (groupId: string) => this.call<{ trips: Trip[] }>('GET', this.tripPath(groupId));
+  createTrip = (groupId: string, body: { name: string; destination?: string; start?: string; end?: string; notes?: string; travelers?: string[]; guests?: string[]; changeId: string }) => this.call<Trip>('POST', this.tripPath(groupId), body);
+  editTrip = (groupId: string, id: string, body: { baseRevision: number; changeId: string; name?: string; destination?: string; start?: string; end?: string; notes?: string; travelers?: string[]; guests?: string[]; archived?: boolean }) =>
+    this.call<Trip>('PATCH', `${this.tripPath(groupId)}/${encodeURIComponent(id)}`, body);
+  removeTrip = (groupId: string, id: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}`);
+  setTripAudience = (groupId: string, id: string, audience: { kind: 'everyone' | 'selected'; ids?: string[] }) =>
+    this.call<Trip>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/audience`, { audience });
+  tripStops = (groupId: string, id: string) => this.call<{ stops: TripStop[] }>('GET', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stops`);
+  addTripStop = (groupId: string, id: string, body: { kind: TripStop['kind']; title: string; day?: string; place?: string; start?: string; end?: string; notes?: string; changeId: string }) =>
+    this.call<TripStop>('POST', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stops`, body);
+  editTripStop = (groupId: string, id: string, stopId: string, body: { baseRevision: number; changeId: string; kind?: TripStop['kind']; title?: string; day?: string; place?: string; start?: string; end?: string; notes?: string }) =>
+    this.call<TripStop>('PATCH', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stops/${encodeURIComponent(stopId)}`, body);
+  removeTripStop = (groupId: string, id: string, stopId: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stops/${encodeURIComponent(stopId)}`);
+  reorderTripStops = (groupId: string, id: string, stops: { id: string; day: string }[]) =>
+    this.call<{ stops: TripStop[] }>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/stop-order`, { stops });
   private mealPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/meals`;
   meals = (groupId: string, from: string, days: number) => this.call<{ meals: Meal[] }>('GET', `${this.mealPath(groupId)}?from=${from}&days=${days}`);
   mealSlots = (groupId: string) => this.call<{ slots: string[] }>('GET', `${this.mealPath(groupId)}/slots`);
@@ -783,6 +803,10 @@ export class Api {
   removeMyEmergencyCard = (groupId: string) => this.call<void>('DELETE', `${this.safetyPath(groupId)}/emergency`);
   sharedEmergencyCards = (groupId: string) => this.call<{ people: SafetyPerson[] }>('GET', `${this.safetyPath(groupId)}/emergency/shared`);
   emergencyCardOf = (groupId: string, membershipId: string) => this.call<EmergencyCard>('GET', `${this.safetyPath(groupId)}/emergency/${encodeURIComponent(membershipId)}`);
+  safeJourneys = (groupId: string) => this.call<{ journeys: SafeJourney[] }>('GET', `${this.safetyPath(groupId)}/journeys`);
+  startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);
+  safeJourneyAction = (groupId: string, id: string, action: 'watch' | 'checkin' | 'arrived' | 'end') => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/${action}`);
+  extendSafeJourney = (groupId: string, id: string, minutes: number) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/extend`, { minutes });
   safetySos = (groupId: string) => this.call<{ sos: SafetySos[] }>('GET', `${this.safetyPath(groupId)}/sos`);
   startSafetySos = (groupId: string, note: string, practice: boolean) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos`, { note, practice });
   respondSafetySos = (groupId: string, id: string, response: 'seen' | 'on_my_way', etaMin: number) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/respond`, { response, etaMin });
