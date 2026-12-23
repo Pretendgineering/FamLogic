@@ -10,6 +10,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 )
@@ -35,7 +36,8 @@ func TestMySettingsAPI(t *testing.T) {
 	gs := groups.NewService(db, time.Now)
 	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
 	inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
-	if _, err := gs.Accept(ctx, robin.ID, inv.Token, "Robin"); err != nil {
+	rm, err := gs.Accept(ctx, robin.ID, inv.Token, "Robin")
+	if err != nil {
 		t.Fatal(err)
 	}
 	cat, err := settings.Load()
@@ -123,6 +125,50 @@ func TestMySettingsAPI(t *testing.T) {
 	for _, s := range list.Settings {
 		if s.Key == "notice.preview" && (!s.Locked || s.Value != "hidden" || s.Source != Lock) {
 			t.Fatalf("lock not shown: %+v", s)
+		}
+	}
+
+	// What the person chose here is what delivery follows: a mute and quiet hours
+	// stop an ordinary notice but never an urgent one such as an SOS.
+	noon := time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC)
+	for _, c := range []struct{ key, val string }{{"notice.mode", "muted"}} {
+		if rec := do(h, "PUT", base+"/"+c.key, rt.Token, map[string]any{"value": c.val}); rec.Code != 200 {
+			t.Fatalf("%s: %d", c.key, rec.Code)
+		}
+	}
+	prefs, err := notify.PrefsFor(ctx, ss, cedar.GroupID, rm.MembershipID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := notify.Decide(prefs, notify.Normal, noon); got != notify.Nothing {
+		t.Fatalf("a muted group let an ordinary notice through: %v", got)
+	}
+	if got, _ := notify.Decide(prefs, notify.Urgent, noon); got != notify.Alert {
+		t.Fatalf("a muted group held an urgent notice: %v", got)
+	}
+	for _, c := range []struct {
+		key string
+		val any
+	}{{"notice.mode", "all"}, {"notice.quiet.enabled", true}, {"notice.quiet.start", "22:00"}, {"notice.quiet.end", "07:00"}, {"notice.timezone", "Europe/London"}} {
+		if rec := do(h, "PUT", base+"/"+c.key, rt.Token, map[string]any{"value": c.val}); rec.Code != 200 {
+			t.Fatalf("%s: %d %s", c.key, rec.Code, rec.Body.String())
+		}
+	}
+	prefs, _ = notify.PrefsFor(ctx, ss, cedar.GroupID, rm.MembershipID)
+	if got, _ := notify.Decide(prefs, notify.Normal, noon); got != notify.CountOnly {
+		t.Fatalf("quiet hours let an ordinary notice alert: %v", got)
+	}
+	if got, _ := notify.Decide(prefs, notify.Urgent, noon); got != notify.Alert {
+		t.Fatalf("quiet hours held an urgent notice: %v", got)
+	}
+
+	// Values the delivery code could not read are refused, so a typo never stops notifications.
+	for _, c := range []struct {
+		key string
+		val any
+	}{{"notice.timezone", "Mars/Base"}, {"notice.quiet.start", "late"}, {"notice.mute_until", "tomorrow"}} {
+		if rec := do(h, "PUT", base+"/"+c.key, rt.Token, map[string]any{"value": c.val}); rec.Code != 400 {
+			t.Fatalf("%s %v: %d", c.key, c.val, rec.Code)
 		}
 	}
 }
