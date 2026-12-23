@@ -3034,6 +3034,135 @@ func (e RoutineStepDurationKind) Valid() bool {
 	}
 }
 
+// Defines values for SafetyAlertKind.
+const (
+	Checkin       SafetyAlertKind = "checkin"
+	MissedArrival SafetyAlertKind = "missed_arrival"
+)
+
+// Valid indicates whether the value is a known member of the SafetyAlertKind enum.
+func (e SafetyAlertKind) Valid() bool {
+	switch e {
+	case Checkin:
+		return true
+	case MissedArrival:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyCheckInKind.
+const (
+	SafetyCheckInKindArrived SafetyCheckInKind = "arrived"
+	SafetyCheckInKindSafe    SafetyCheckInKind = "safe"
+)
+
+// Valid indicates whether the value is a known member of the SafetyCheckInKind enum.
+func (e SafetyCheckInKind) Valid() bool {
+	switch e {
+	case SafetyCheckInKindArrived:
+		return true
+	case SafetyCheckInKindSafe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyCheckInRequestKind.
+const (
+	SafetyCheckInRequestKindArrived SafetyCheckInRequestKind = "arrived"
+	SafetyCheckInRequestKindSafe    SafetyCheckInRequestKind = "safe"
+)
+
+// Valid indicates whether the value is a known member of the SafetyCheckInRequestKind enum.
+func (e SafetyCheckInRequestKind) Valid() bool {
+	switch e {
+	case SafetyCheckInRequestKindArrived:
+		return true
+	case SafetyCheckInRequestKindSafe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyContactRole.
+const (
+	SafetyContactRoleEscalation SafetyContactRole = "escalation"
+	SafetyContactRolePrimary    SafetyContactRole = "primary"
+)
+
+// Valid indicates whether the value is a known member of the SafetyContactRole enum.
+func (e SafetyContactRole) Valid() bool {
+	switch e {
+	case SafetyContactRoleEscalation:
+		return true
+	case SafetyContactRolePrimary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyContactInputRole.
+const (
+	SafetyContactInputRoleEscalation SafetyContactInputRole = "escalation"
+	SafetyContactInputRolePrimary    SafetyContactInputRole = "primary"
+)
+
+// Valid indicates whether the value is a known member of the SafetyContactInputRole enum.
+func (e SafetyContactInputRole) Valid() bool {
+	switch e {
+	case SafetyContactInputRoleEscalation:
+		return true
+	case SafetyContactInputRolePrimary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRecipientRole.
+const (
+	SafetyRecipientRoleEscalation SafetyRecipientRole = "escalation"
+	SafetyRecipientRolePrimary    SafetyRecipientRole = "primary"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRecipientRole enum.
+func (e SafetyRecipientRole) Valid() bool {
+	switch e {
+	case SafetyRecipientRoleEscalation:
+		return true
+	case SafetyRecipientRolePrimary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRecipientState.
+const (
+	Failed    SafetyRecipientState = "failed"
+	Sent      SafetyRecipientState = "sent"
+	Simulated SafetyRecipientState = "simulated"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRecipientState enum.
+func (e SafetyRecipientState) Valid() bool {
+	switch e {
+	case Failed:
+		return true
+	case Sent:
+		return true
+	case Simulated:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendPollRequestDestination.
 const (
 	SendPollRequestDestinationCalendar SendPollRequestDestination = "calendar"
@@ -8461,6 +8590,147 @@ type RoutineStep struct {
 // RoutineStepDurationKind defines model for RoutineStep.DurationKind.
 type RoutineStepDurationKind string
 
+// SafetyAlert defines model for SafetyAlert.
+type SafetyAlert struct {
+	At         string            `json:"at"`
+	Id         string            `json:"id"`
+	Kind       SafetyAlertKind   `json:"kind"`
+	Practice   bool              `json:"practice"`
+	Recipients []SafetyRecipient `json:"recipients"`
+	Ref        string            `json:"ref"`
+	Subject    string            `json:"subject"`
+	SubjectId  string            `json:"subjectId"`
+}
+
+// SafetyAlertKind defines model for SafetyAlert.Kind.
+type SafetyAlertKind string
+
+// SafetyAlertList defines model for SafetyAlertList.
+type SafetyAlertList struct {
+	Alerts []SafetyAlert `json:"alerts"`
+}
+
+// SafetyCheckIn defines model for SafetyCheckIn.
+type SafetyCheckIn struct {
+	// AlertId Empty when I have no primary contacts, so nobody was told.
+	AlertId  string            `json:"alertId"`
+	At       string            `json:"at"`
+	Id       string            `json:"id"`
+	Kind     SafetyCheckInKind `json:"kind"`
+	Note     string            `json:"note"`
+	Practice bool              `json:"practice"`
+}
+
+// SafetyCheckInKind defines model for SafetyCheckIn.Kind.
+type SafetyCheckInKind string
+
+// SafetyCheckInRequest defines model for SafetyCheckInRequest.
+type SafetyCheckInRequest struct {
+	Kind SafetyCheckInRequestKind `json:"kind"`
+	Note *string                  `json:"note,omitempty"`
+
+	// Practice A rehearsal: nothing is sent.
+	Practice *bool `json:"practice,omitempty"`
+}
+
+// SafetyCheckInRequestKind defines model for SafetyCheckInRequest.Kind.
+type SafetyCheckInRequestKind string
+
+// SafetyContact defines model for SafetyContact.
+type SafetyContact struct {
+	MembershipId string            `json:"membershipId"`
+	Name         string            `json:"name"`
+	Role         SafetyContactRole `json:"role"`
+}
+
+// SafetyContactRole defines model for SafetyContact.Role.
+type SafetyContactRole string
+
+// SafetyContactInput defines model for SafetyContactInput.
+type SafetyContactInput struct {
+	MembershipId string                 `json:"membershipId"`
+	Role         SafetyContactInputRole `json:"role"`
+}
+
+// SafetyContactInputRole defines model for SafetyContactInput.Role.
+type SafetyContactInputRole string
+
+// SafetyContactList defines model for SafetyContactList.
+type SafetyContactList struct {
+	Contacts []SafetyContact `json:"contacts"`
+}
+
+// SafetyContactsRequest defines model for SafetyContactsRequest.
+type SafetyContactsRequest struct {
+	Contacts []SafetyContactInput `json:"contacts"`
+}
+
+// SafetyPlan defines model for SafetyPlan.
+type SafetyPlan struct {
+	Days        []int  `json:"days"`
+	EndMin      int    `json:"endMin"`
+	EscalateMin int    `json:"escalateMin"`
+	GraceMin    int    `json:"graceMin"`
+	Id          string `json:"id"`
+	Label       string `json:"label"`
+	Practice    bool   `json:"practice"`
+	SetBy       string `json:"setBy"`
+	SetById     string `json:"setById"`
+	StartMin    int    `json:"startMin"`
+	Subject     string `json:"subject"`
+	SubjectId   string `json:"subjectId"`
+
+	// Today waiting, nudged, arrived, missed or escalated; empty when the window is not today.
+	Today string `json:"today"`
+	Zone  string `json:"zone"`
+}
+
+// SafetyPlanList defines model for SafetyPlanList.
+type SafetyPlanList struct {
+	Plans []SafetyPlan `json:"plans"`
+}
+
+// SafetyPlanRequest defines model for SafetyPlanRequest.
+type SafetyPlanRequest struct {
+	// Days 0 is Sunday.
+	Days   []int `json:"days"`
+	EndMin int   `json:"endMin"`
+
+	// EscalateMin Minutes after the grace period before escalation contacts hear; 0 for none.
+	EscalateMin *int   `json:"escalateMin,omitempty"`
+	GraceMin    *int   `json:"graceMin,omitempty"`
+	Label       string `json:"label"`
+	Practice    *bool  `json:"practice,omitempty"`
+
+	// StartMin Minutes after midnight in the zone.
+	StartMin int `json:"startMin"`
+
+	// Subject Membership id; left out for myself.
+	Subject *string `json:"subject,omitempty"`
+
+	// Zone An IANA time zone name.
+	Zone string `json:"zone"`
+}
+
+// SafetyRecipient defines model for SafetyRecipient.
+type SafetyRecipient struct {
+	// AcknowledgedAt Empty until that person explicitly acknowledged.
+	AcknowledgedAt string              `json:"acknowledgedAt"`
+	MembershipId   string              `json:"membershipId"`
+	Name           string              `json:"name"`
+	Role           SafetyRecipientRole `json:"role"`
+	SentAt         string              `json:"sentAt"`
+
+	// State Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+	State SafetyRecipientState `json:"state"`
+}
+
+// SafetyRecipientRole defines model for SafetyRecipient.Role.
+type SafetyRecipientRole string
+
+// SafetyRecipientState Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+type SafetyRecipientState string
+
 // SaveDisplayProfileRequest defines model for SaveDisplayProfileRequest.
 type SaveDisplayProfileRequest struct {
 	Dimming     DisplayDimming  `json:"dimming"`
@@ -10317,6 +10587,15 @@ type UpdateRoutineJSONRequestBody = RoutineInput
 
 // StartRoutineJSONRequestBody defines body for StartRoutine for application/json ContentType.
 type StartRoutineJSONRequestBody = StartRoutineRequest
+
+// CreateSafetyCheckInJSONRequestBody defines body for CreateSafetyCheckIn for application/json ContentType.
+type CreateSafetyCheckInJSONRequestBody = SafetyCheckInRequest
+
+// SetSafetyContactsJSONRequestBody defines body for SetSafetyContacts for application/json ContentType.
+type SetSafetyContactsJSONRequestBody = SafetyContactsRequest
+
+// CreateSafetyPlanJSONRequestBody defines body for CreateSafetyPlan for application/json ContentType.
+type CreateSafetyPlanJSONRequestBody = SafetyPlanRequest
 
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest
