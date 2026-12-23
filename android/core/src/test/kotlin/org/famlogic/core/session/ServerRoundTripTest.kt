@@ -546,6 +546,13 @@ class ServerRoundTripTest {
         b.calendar.clearLeaveBy(gid, dueEvent.id)
         assertEquals(null, b.calendar.leaveBy(gid, dueEvent.id).travelMinutes)
         assertTrue(b.calendar.savedTrips(gid).isEmpty())
+        val tpl = b.templates.save(gid, null, org.famlogic.core.api.models.ChecklistTemplateRequest("Swim kit", listOf("Towel", "Goggles"), listOf(org.famlogic.core.api.models.ChecklistTemplateLink(org.famlogic.core.api.models.ChecklistTemplateLink.Kind.event_category, "Swimming"))))
+        assertEquals(listOf("Swim kit"), b.templates.list(gid).map { it.name })
+        assertEquals("Swimming", org.famlogic.core.tasks.TemplateWords.categories(b.templates.save(gid, tpl.id, org.famlogic.core.api.models.ChecklistTemplateRequest("Swim kit", listOf("Towel", "Goggles", "Cap"), tpl.links))))
+        b.templates.start(gid, tpl.id, null)
+        assertEquals(3, b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Checklists).first { it.title == "Swim kit" }.items.size)
+        b.templates.retire(gid, tpl.id)
+        assertTrue(b.templates.list(gid).isEmpty())
         // Search finds what was just made, saves a search and forgets it.
         val sr = b.search
         assertTrue(sr.modules().isNotEmpty())
