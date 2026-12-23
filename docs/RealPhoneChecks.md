@@ -112,6 +112,19 @@ Use two real phones signed in to two accounts of one test group (one will share,
 3. Tick a task off in FamLogic. At the next update it leaves the widget. A task assigned to someone else, a checklist and a routine never appear.
 4. Sign out of FamLogic. At the next update the widget says to sign in and shows nothing. Turn the phone dark: the widget turns dark. Tap the widget: FamLogic opens.
 
+## Shopping lists widget on another launcher (XC-ANDROID)
+
+1. Add the FamLogic Shopping lists widget. It asks whether to show the items. Leave it ticked: what is still to buy on the shopping checklist appears in list order, and a ticked item is not shown.
+2. Add a second widget and untick the box. It says only how many items are left to buy.
+3. Tick an item off in FamLogic. At the next update it leaves the widget. With nothing left it says Nothing to buy.
+4. Sign out of FamLogic. At the next update the widget says to sign in and shows nothing. Tap the widget: FamLogic opens.
+
+## Routines widget on another launcher (XC-ANDROID)
+
+1. Add the FamLogic Routines widget. It asks whether to show routine titles. Leave it ticked: routines under way show how many steps are done, then the routines you may start show ready to start. A reference routine never appears.
+2. Add a second widget and untick the box. It shows only how far each is.
+3. Finish a routine in FamLogic. At the next update it leaves the under-way lines. Sign out: the widget says to sign in and shows nothing. Tap it: FamLogic opens.
+
 ## Cameras on a shared screen (S24 and S33)
 
 1. Register a camera that gives a still picture. Give the kitchen screen a Cameras tile, tick Cameras for that screen, and allow the camera for that screen under Cameras, Who can view. The kitchen screen shows the camera's name and a picture that updates at the chosen interval.
