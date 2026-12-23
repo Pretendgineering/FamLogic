@@ -7,6 +7,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -50,6 +51,7 @@ class FakeRoutines(var manage: Boolean = false) : RoutinesBackend by NoRoutinesB
     val log = mutableListOf<String>()
     val bank = listOf(Routine("rt1", "Morning", Routine.Kind.routine, listOf("m-g1"), 60, true, true, true, false, listOf(), emoji = "\u2600\uFE0F"))
     var saved: org.famlogic.core.api.models.RoutineInput? = null
+    override suspend fun dayKinds(groupId: String) = listOf("k1" to "School day", "k2" to "Holiday")
     override suspend fun save(groupId: String, input: org.famlogic.core.api.models.RoutineInput): Routine {
         saved = input
         return bank.first()
@@ -147,6 +149,27 @@ class RoutinesTest {
         assertEquals(listOf("Pyjamas" to 300, "Read a story" to 0), i.steps.map { it.text to it.durationSecs })
         assertEquals(org.famlogic.core.api.models.RoutineStep.DurationKind.minimum, i.steps[0].durationKind)
         assertEquals(org.famlogic.core.api.models.RoutineStep.DurationKind.none, i.steps[1].durationKind)
+    }
+
+    @Config(sdk = [35], qualifiers = "w390dp-h3600dp-xxhdpi")
+    @Test fun `a routine can be limited to or kept off kinds of day`() {
+        val b = FakeRoutines(manage = true)
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("New routine").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Name").performTextInput("Homework")
+        rule.onNodeWithText("Ada").performClick()
+        rule.onNodeWithContentDescription("Step 1").performTextInput("Open the bag")
+        rule.onNodeWithText("Only on these kinds of day (none ticked means every day)").assertExists()
+        rule.onAllNodesWithText("School day")[0].performClick()
+        rule.onAllNodesWithText("Holiday")[1].performClick()
+        assertEquals(setOf("k1"), m.state.value.editing!!.onlyKinds)
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("k1"), b.saved!!.onlyKinds)
+        assertEquals(listOf("k2"), b.saved!!.exceptKinds)
     }
 
     @Test fun `a reference needs no people or start and steps can be moved`() {

@@ -115,6 +115,16 @@ class TasksModel(
 
     fun reload() { scope.launch { load() } }
 
+    /** A task asked for by id (a search result): opens it on its own tab once it is known, and does nothing when it is not there. */
+    fun reveal(taskId: String) { wanted = taskId; showWanted() }
+    private var wanted: String? = null
+    private fun showWanted() {
+        val id = wanted ?: return
+        val t = _state.value.all.firstOrNull { it.id == id } ?: return
+        wanted = null
+        _state.update { it.copy(tab = TaskTab.of(t.kind), editing = Editing.Existing(t), editorError = "", confirmDelete = null) }
+    }
+
     private suspend fun load() {
         val b = backend() ?: return
         val g = groupId ?: return
@@ -122,6 +132,7 @@ class TasksModel(
             val all = TaskTab.entries.flatMap { b.list(g, it) }
             val waiting = queue?.waiting(g)?.map { it.second } ?: emptyList()
             _state.update { it.copy(all = TaskOverlay.apply(all, waiting), waitingNew = TaskOverlay.newTitles(waiting), loading = false, error = "") }
+            showWanted()
         } catch (e: ShellProblem) {
             if (e.signedOut) onSignedOut()
             // With no connection the Offline banner already says so, and the list on screen stays.

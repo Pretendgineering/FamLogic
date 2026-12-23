@@ -11,6 +11,48 @@ import (
 // invited to, exported or shared from here.
 const BirthdaysLayer = "layer:birthdays"
 
+// DaysLayer is the id of the derived layer of days with a kind set for a person (a holiday, a sick day, a
+// custody swap). It is read-only and each viewer sees only the people they may read.
+const DaysLayer = "layer:days"
+
+// DayShown is one day of that layer.
+type DayShown struct {
+	Date       string // 2026-12-25
+	Title      string // "Casey: Holiday"
+	SubjectRef string
+}
+
+// DaySource supplies the layer of days with a kind set. The permission check stays with the source.
+type DaySource interface {
+	DaysShown(ctx context.Context, a Actor, from, to time.Time) ([]DayShown, error)
+}
+
+// dayInstances turns the layer's days into all-day showings.
+func dayInstances(ds []DayShown) []Instance {
+	var out []Instance
+	for _, d := range ds {
+		start, err := time.Parse("2006-01-02", d.Date)
+		if err != nil {
+			continue
+		}
+		out = append(out, Instance{CalendarID: DaysLayer, OccurrenceKey: start.Format("2006-01-02T15:04:05") + "/" + d.SubjectRef, Title: d.Title,
+			Zone: "UTC", Start: start, End: start.AddDate(0, 0, 1), AllDay: true, Derived: true, SubjectRef: d.SubjectRef})
+	}
+	return out
+}
+
+// dayKindInstances asks the source for what this viewer may see; a failing source shows nothing.
+func (s *Service) dayKindInstances(ctx context.Context, a Actor, from, to time.Time) []Instance {
+	if s.Days == nil {
+		return nil
+	}
+	ds, err := s.Days.DaysShown(ctx, a, from, to)
+	if err != nil {
+		return nil
+	}
+	return dayInstances(ds)
+}
+
 // SignificantDate is one date that repeats every year, as the profiles side
 // reports it for one viewer.
 type SignificantDate struct {

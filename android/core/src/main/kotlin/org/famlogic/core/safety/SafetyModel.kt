@@ -18,7 +18,18 @@ import org.famlogic.core.api.models.SafetyCheckInRequest
 import org.famlogic.core.api.models.SafetyContact
 import org.famlogic.core.api.models.SafetyContactInput
 import org.famlogic.core.api.models.SafetyContactsRequest
+import org.famlogic.core.api.models.SafetyNudge
+import org.famlogic.core.api.models.SafetyNudgeRequest
 import org.famlogic.core.api.models.SafetyPlan
+import org.famlogic.core.api.models.SafetyRide
+import org.famlogic.core.api.models.SafetyRideAnswer
+import org.famlogic.core.api.models.SafetyRideAnswerRequest
+import org.famlogic.core.api.models.SafetyRideEndRequest
+import org.famlogic.core.api.models.SafetyRideRequest
+import org.famlogic.core.api.models.SafetySos
+import org.famlogic.core.api.models.SafetySosRecipient
+import org.famlogic.core.api.models.SafetySosRequest
+import org.famlogic.core.api.models.SafetySosRespondRequest
 import org.famlogic.core.api.models.SafetyPlanRequest
 import org.famlogic.core.session.ApiProblem
 import org.famlogic.core.session.ShellProblem
@@ -37,6 +48,17 @@ interface SafetyBackend {
     suspend fun addPlan(groupId: String, request: SafetyPlanRequest): SafetyPlan = error("no server")
     suspend fun removePlan(groupId: String, planId: String) { error("no server") }
     suspend fun acknowledge(groupId: String, alertId: String) { error("no server") }
+    suspend fun sos(groupId: String): List<SafetySos> = emptyList()
+    suspend fun startSos(groupId: String, note: String, practice: Boolean): SafetySos = error("no server")
+    suspend fun resolveSos(groupId: String, sosId: String): SafetySos = error("no server")
+    suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int): SafetySos = error("no server")
+    suspend fun nudges(groupId: String): List<SafetyNudge> = emptyList()
+    suspend fun sendNudge(groupId: String, to: String, kind: SafetyNudgeRequest.Kind): SafetyNudge = error("no server")
+    suspend fun seeNudge(groupId: String, nudgeId: String) { error("no server") }
+    suspend fun rides(groupId: String): List<SafetyRide> = emptyList()
+    suspend fun requestRide(groupId: String, note: String, to: List<String>): SafetyRide = error("no server")
+    suspend fun answerRide(groupId: String, rideId: String, answer: SafetyRideAnswerRequest.Answer, etaMin: Int): SafetyRide = error("no server")
+    suspend fun endRide(groupId: String, rideId: String, done: Boolean): SafetyRide = error("no server")
 }
 
 object NoSafetyBackend : SafetyBackend
@@ -53,6 +75,17 @@ class ApiSafetyBackend(baseUrl: String, client: Call.Factory = ApiClient.default
     override suspend fun addPlan(groupId: String, request: SafetyPlanRequest) = guarded { api.createSafetyPlan(groupId, request) }
     override suspend fun removePlan(groupId: String, planId: String) { guarded { api.removeSafetyPlan(groupId, planId) } }
     override suspend fun acknowledge(groupId: String, alertId: String) { guarded { api.acknowledgeSafetyAlert(groupId, alertId) } }
+    override suspend fun sos(groupId: String) = guarded { api.listSafetySos(groupId).sos }
+    override suspend fun startSos(groupId: String, note: String, practice: Boolean) = guarded { api.startSafetySos(groupId, SafetySosRequest(note.ifEmpty { null }, practice)) }
+    override suspend fun resolveSos(groupId: String, sosId: String) = guarded { api.resolveSafetySos(groupId, sosId) }
+    override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int) = guarded { api.respondSafetySos(groupId, sosId, SafetySosRespondRequest(response, etaMin)) }
+    override suspend fun nudges(groupId: String) = guarded { api.listSafetyNudges(groupId).nudges }
+    override suspend fun sendNudge(groupId: String, to: String, kind: SafetyNudgeRequest.Kind) = guarded { api.sendSafetyNudge(groupId, SafetyNudgeRequest(to, kind)) }
+    override suspend fun seeNudge(groupId: String, nudgeId: String) { guarded { api.seeSafetyNudge(groupId, nudgeId) } }
+    override suspend fun rides(groupId: String) = guarded { api.listSafetyRides(groupId).rides }
+    override suspend fun requestRide(groupId: String, note: String, to: List<String>) = guarded { api.requestSafetyRide(groupId, SafetyRideRequest(to, note.ifEmpty { null })) }
+    override suspend fun answerRide(groupId: String, rideId: String, answer: SafetyRideAnswerRequest.Answer, etaMin: Int) = guarded { api.answerSafetyRide(groupId, rideId, SafetyRideAnswerRequest(answer, etaMin)) }
+    override suspend fun endRide(groupId: String, rideId: String, done: Boolean) = guarded { api.endSafetyRide(groupId, rideId, SafetyRideEndRequest(done)) }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -103,6 +136,42 @@ object SafetyWords {
 
     fun planLine(p: SafetyPlan) = p.days.joinToString(", ") { dayNames.getOrElse(it) { "" } } + ", ${time(p.startMin)} to ${time(p.endMin)}" + (if (p.practice) ", practice" else "") + (if (p.today.isNotEmpty()) ". Today: ${p.today}" else "")
 
+    val nudgeLabels = listOf(
+        SafetyNudgeRequest.Kind.heart to "Heart", SafetyNudgeRequest.Kind.thumbs_up to "Thumbs up", SafetyNudgeRequest.Kind.here_i_am to "Here I am",
+        SafetyNudgeRequest.Kind.call_me to "Call me", SafetyNudgeRequest.Kind.where_are_you to "Where are you?",
+    )
+
+    fun nudgeLine(n: SafetyNudge) = when (n.kind) {
+        SafetyNudge.Kind.heart -> "${n.from} sent a heart"
+        SafetyNudge.Kind.thumbs_up -> "${n.from} sent a thumbs up"
+        SafetyNudge.Kind.here_i_am -> "${n.from} says here I am"
+        SafetyNudge.Kind.call_me -> "${n.from} asks you to call"
+        SafetyNudge.Kind.where_are_you -> "${n.from} asks where you are"
+    }
+
+    private fun minutesWord(n: Int) = "$n ${if (n == 1) "minute" else "minutes"}"
+
+    fun rideAnswerLine(a: SafetyRideAnswer): String {
+        if (a.answer == "cannot") return "${a.name} cannot"
+        if (a.answer != "on_my_way") return "${a.name} has not answered"
+        val base = "${a.name} is on the way, about ${minutesWord(a.etaMin)}"
+        return if (a.etaState == SafetyRideAnswer.EtaState.stale) "$base, not updated for a while" else base
+    }
+
+    fun rideStatus(r: SafetyRide) = when (r.status) {
+        SafetyRide.Status.open -> "open"; SafetyRide.Status.done -> "picked up"; SafetyRide.Status.cancelled -> "cancelled"; else -> "ended"
+    }
+
+    /** A contact's row: how the notice went, and separately whether and how they answered. */
+    fun sosRecipientLine(r: SafetySosRecipient): String {
+        val sent = when (r.state) { SafetySosRecipient.State.simulated -> "Would have been sent"; SafetySosRecipient.State.failed -> "Could not be sent"; else -> "Sent" }
+        val answer = when (r.response) { "on_my_way" -> "on the way, about ${minutesWord(r.etaMin)}"; "seen" -> "has seen it"; else -> "no answer yet" }
+        return "${r.name}: $sent, $answer"
+    }
+
+    const val SOS_ABOUT = "Tells everyone you chose, at once, even if they have quiet hours on. It does not contact emergency services and does not send where you are. If you need help right now, call emergency services yourself."
+    const val RIDE_ABOUT = "Asks the people you choose for a lift. No position is sent: say where you are in the note. It ends by itself after 90 minutes."
+
     fun checkedIn(c: SafetyCheckIn) = when {
         c.alertId.isEmpty() -> "Checked in. You have no contacts chosen, so nobody was told."
         c.practice -> "Practice only: nothing was sent."
@@ -128,6 +197,17 @@ data class SafetyState(
     val grace: String = "15",
     val escalate: String = "0",
     val planPractice: Boolean = false,
+    val sos: List<SafetySos> = emptyList(),
+    val nudges: List<SafetyNudge> = emptyList(),
+    val rides: List<SafetyRide> = emptyList(),
+    /** Seconds left before an SOS is sent; 0 when no countdown is running. */
+    val counting: Int = 0,
+    val sosPractice: Boolean = false,
+    val nudgeTo: String = "",
+    val rideNote: String = "",
+    val rideTo: Set<String> = emptySet(),
+    /** Minutes until I get there, typed per SOS or ride id. */
+    val eta: Map<String, String> = emptyMap(),
     val busy: String = "",
     val error: String = "",
     val note: String = "",
@@ -137,6 +217,8 @@ class SafetyModel(
     private val backend: () -> SafetyBackend?,
     private val scope: CoroutineScope,
     private val zone: () -> String = { java.time.ZoneId.systemDefault().id },
+    /** One second of the SOS countdown; tests pass a faster one. */
+    private val tick: suspend () -> Unit = { kotlinx.coroutines.delay(1000) },
     private val onSignedOut: () -> Unit = {},
 ) {
     private val _state = MutableStateFlow(SafetyState())
@@ -155,14 +237,15 @@ class SafetyModel(
         scope.launch { load() }
     }
 
-    fun clear() { groupId = null; me = ""; _state.value = SafetyState() }
+    fun clear() { counter?.cancel(); groupId = null; me = ""; _state.value = SafetyState() }
 
     private suspend fun load() {
         val b = backend() ?: return
         val g = groupId ?: return
         try {
             val members = b.members(g); val contacts = b.contacts(g); val alerts = b.alerts(g); val plans = b.plans(g)
-            _state.update { it.copy(loaded = true, members = members, contacts = contacts, alerts = alerts, plans = plans, roles = contacts.associate { c -> c.membershipId to c.role.value }) }
+            val sos = b.sos(g); val nudges = b.nudges(g); val rides = b.rides(g)
+            _state.update { it.copy(loaded = true, members = members, contacts = contacts, alerts = alerts, plans = plans, sos = sos, nudges = nudges, rides = rides, roles = contacts.associate { c -> c.membershipId to c.role.value }) }
         } catch (p: ShellProblem) {
             if (p.signedOut) onSignedOut()
             _state.update { it.copy(loaded = true, error = p.message ?: "Could not load Safety.") }
@@ -180,6 +263,57 @@ class SafetyModel(
     fun grace(v: String) = _state.update { it.copy(grace = v.filter(Char::isDigit)) }
     fun escalate(v: String) = _state.update { it.copy(escalate = v.filter(Char::isDigit)) }
     fun planPractice(on: Boolean) = _state.update { it.copy(planPractice = on) }
+
+    fun sosPractice(on: Boolean) = _state.update { it.copy(sosPractice = on) }
+    fun nudgeTo(id: String) = _state.update { it.copy(nudgeTo = id) }
+    fun rideNote(v: String) = _state.update { it.copy(rideNote = v.take(200)) }
+    fun rideTo(id: String, on: Boolean) = _state.update { it.copy(rideTo = if (on) it.rideTo + id else it.rideTo - id) }
+    fun eta(id: String, v: String) = _state.update { it.copy(eta = it.eta + (id to v.filter(Char::isDigit).take(3))) }
+    private fun etaOf(id: String) = _state.value.eta[id]?.toIntOrNull() ?: 0
+
+    private var counter: kotlinx.coroutines.Job? = null
+
+    /** Starts the cancel countdown. Nothing is sent until it reaches zero, and Cancel sends nothing at all. */
+    fun beginSos() {
+        if (_state.value.counting > 0) return
+        _state.update { it.copy(counting = 5, error = "", note = "") }
+        counter = scope.launch {
+            while (_state.value.counting > 0) {
+                tick()
+                _state.update { it.copy(counting = (it.counting - 1).coerceAtLeast(0)) }
+            }
+            sendSos()
+        }
+    }
+
+    fun cancelSos() {
+        counter?.cancel()
+        _state.update { it.copy(counting = 0, note = "Cancelled. Nothing was sent.") }
+    }
+
+    private fun sendSos() {
+        val s = _state.value
+        act("sos", "Could not send the SOS.") { b, g -> b.startSos(g, s.checkNote.trim(), s.sosPractice); if (s.sosPractice) "Practice SOS: nothing was sent." else "SOS sent." }
+    }
+
+    fun sosAgain(x: SafetySos) = act("sos", "Could not send the SOS.") { b, g -> b.startSos(g, _state.value.checkNote.trim(), x.practice); "Sent again to anyone who has not answered." }
+    fun endSos(x: SafetySos) = act("ok${x.id}", "Could not end the SOS.") { b, g -> b.resolveSos(g, x.id); "Ended. Your contacts were told." }
+    fun seeSos(x: SafetySos) = act("se${x.id}", "Could not answer.") { b, g -> b.respondSos(g, x.id, SafetySosRespondRequest.Response.seen, 0); "Marked as seen." }
+    fun onMyWaySos(x: SafetySos) = act("om${x.id}", "Could not answer.") { b, g -> b.respondSos(g, x.id, SafetySosRespondRequest.Response.on_my_way, etaOf(x.id)); "Answered." }
+
+    fun nudge(kind: SafetyNudgeRequest.Kind) {
+        val to = _state.value.nudgeTo.ifEmpty { return }
+        act("n${kind.value}", "Could not send it.") { b, g -> b.sendNudge(g, to, kind); "Sent." }
+    }
+    fun dismissNudge(id: String) = act("s$id", "Could not dismiss it.") { b, g -> b.seeNudge(g, id); "" }
+
+    fun askForLift() {
+        val s = _state.value
+        if (s.rideTo.isEmpty()) return
+        act("ride", "Could not ask for a lift.") { b, g -> b.requestRide(g, s.rideNote.trim(), s.rideTo.toList()); _state.update { it.copy(rideNote = "", rideTo = emptySet()) }; "Asked." }
+    }
+    fun answerLift(r: SafetyRide, answer: SafetyRideAnswerRequest.Answer) = act("w${r.id}$answer", "Could not answer.") { b, g -> b.answerRide(g, r.id, answer, if (answer == SafetyRideAnswerRequest.Answer.cannot) 0 else etaOf(r.id)); "Answered." }
+    fun endLift(r: SafetyRide, done: Boolean) = act("d${r.id}$done", "Could not end the request.") { b, g -> b.endRide(g, r.id, done); if (done) "Marked as picked up." else "Cancelled." }
 
     fun checkIn(kind: SafetyCheckInRequest.Kind) {
         val s = _state.value

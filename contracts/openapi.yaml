@@ -27577,6 +27577,7 @@ components:
         id: {type: string}
         eventId: {type: string}
         occurrenceKey: {type: string, description: The date of a repeating event it is for; empty for a single event.}
+        allDates: {type: boolean, description: Every date of the repeating event moves to the proposed time of day.}
         start: {type: string, description: Wall-clock start in the event's own zone.}
         end: {type: string}
         proposedBy: {type: string}
@@ -27603,6 +27604,7 @@ components:
       required: [start]
       properties:
         occurrenceKey: {type: string}
+        allDates: {type: boolean, description: 'For a repeating event, change the time of day of every date, not just this one. The start must keep the same day as occurrenceKey.'}
         start: {type: string}
         end: {type: string}
     VoteCalendarProposalRequest:

@@ -4801,6 +4801,8 @@ type CalendarOverride struct {
 
 // CalendarProposal defines model for CalendarProposal.
 type CalendarProposal struct {
+	// AllDates Every date of the repeating event moves to the proposed time of day.
+	AllDates  *bool     `json:"allDates,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	End       *string   `json:"end,omitempty"`
 	EventId   string    `json:"eventId"`
@@ -5622,6 +5624,8 @@ type CreateCalendarFeedRequest struct {
 
 // CreateCalendarProposalRequest defines model for CreateCalendarProposalRequest.
 type CreateCalendarProposalRequest struct {
+	// AllDates For a repeating event, change the time of day of every date, not just this one. The start must keep the same day as occurrenceKey.
+	AllDates      *bool   `json:"allDates,omitempty"`
 	End           *string `json:"end,omitempty"`
 	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
 	Start         string  `json:"start"`

@@ -50,6 +50,12 @@ object ProposalWords {
     }
 
     fun vote(v: org.famlogic.core.api.models.CalendarProposalVote.Vote) = v.value
+
+    /** The proposed start for "every date": the named date at a new time of day (HH:MM). */
+    fun everyDateStart(occurrence: String, time: String): String {
+        if (occurrence.length < 10 || !Regex("^\\d\\d:\\d\\d$").matches(time.trim())) return ""
+        return "${occurrence.take(10)}T${time.trim()}:00"
+    }
 }
 
 data class ProposalsState(
@@ -57,6 +63,8 @@ data class ProposalsState(
     val invited: Boolean = false,
     val members: List<Member> = emptyList(),
     val when_: String = "",
+    val everyDate: Boolean = false,
+    val newTime: String = "",
     val busy: Boolean = false,
     val error: String = "",
     /** Set once a proposal has moved the event. */
@@ -95,6 +103,10 @@ class ProposalsModel(
     val visible: Boolean get() = canEdit || _state.value.proposals.isNotEmpty()
     fun mine(p: CalendarProposal) = p.proposedBy == me
     fun `when`(v: String) = _state.update { it.copy(when_ = v, error = "") }
+    fun everyDate(on: Boolean) = _state.update { it.copy(everyDate = on, error = "") }
+    fun newTime(v: String) = _state.update { it.copy(newTime = v.take(5), error = "") }
+    /** "Change the time of every date" is offered for one date of a repeating, timed event. */
+    val canChangeEvery: Boolean get() = !allDay && !occurrence.isNullOrEmpty()
 
     private suspend fun load(b: CalendarBackend) {
         val list = try { b.proposals(groupId, eventId) } catch (_: ShellProblem) { emptyList() }
@@ -116,6 +128,17 @@ class ProposalsModel(
     }
 
     fun propose() {
+        if (_state.value.everyDate && canChangeEvery) {
+            val st = ProposalWords.everyDateStart(occurrence.orEmpty(), _state.value.newTime)
+            if (st.isEmpty()) { _state.update { it.copy(error = "Choose the new time first.") }; return }
+            val e = ProposalWords.sameLength(start, end, st)
+            run("Could not propose that time.") { b ->
+                b.propose(groupId, eventId, CreateCalendarProposalRequest(start = st, end = e.ifEmpty { null }, occurrenceKey = occurrence, allDates = true))
+                _state.update { it.copy(newTime = "") }
+                load(b)
+            }
+            return
+        }
         val typed = _state.value.when_.trim()
         if (typed.isEmpty()) { _state.update { it.copy(error = "Choose the new date and time first.") }; return }
         val s = WallTime.fromInput(typed, allDay)
