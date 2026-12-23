@@ -132,6 +132,7 @@ private fun Invitations(list: List<CalendarInvitation>, model: CalendarModel, vi
                     inviteWhen(i) + (if (i.required) " · needed" else ""),
                     style = FamTextStyle.Hint, color = Fam.colors.muted,
                 )
+                i.rsvpBy?.let { FamText(org.famlogic.core.calendar.answerByText(it), style = FamTextStyle.Hint, color = Fam.colors.muted) }
                 @OptIn(ExperimentalLayoutApi::class)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     FamButton("Attending", { model.answer(i.eventId, CalendarRsvpRequest.Response.attending) })

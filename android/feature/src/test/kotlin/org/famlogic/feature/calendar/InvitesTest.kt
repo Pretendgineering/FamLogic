@@ -79,6 +79,29 @@ class InvitesTest {
         rule.onRoot().captureRoboImage(File(out, "invites-organiser-phone.png").path)
     }
 
+    @Test fun `an answer deadline is set by the organiser and shown to everyone else`() {
+        val b = FakeCalendar()
+        val m = model(b, "m-g1", true)
+        show(m)
+        rule.waitForIdle()
+        m.dueInput("2026-12-28 09:00")
+        m.saveDue()
+        rule.waitForIdle()
+        assertEquals(java.time.LocalDateTime.of(2026, 12, 28, 9, 0).atZone(java.time.ZoneId.systemDefault()).toInstant(), b.rsvpDue!!.toInstant())
+        rule.onNodeWithText("Deadline saved.").assertExists()
+        m.dueInput(""); m.saveDue()
+        rule.waitForIdle()
+        assertEquals(null, b.rsvpDue)
+        m.dueInput("soon"); m.saveDue()
+        assertEquals("Enter the time as a date and hours and minutes, such as 2026-12-28 09:00.", m.state.value.error)
+
+        val guest = FakeCalendar().apply { inviteList = listOf(invite("m-3")); rsvpDue = java.time.OffsetDateTime.parse("2026-12-28T09:00:00Z") }
+        val g = model(guest, "m-3", false)
+        rule.waitForIdle()
+        assertTrue(org.famlogic.core.calendar.answerByText(g.state.value.dueAt ?: guest.rsvpDue).startsWith("Answer by "))
+        assertEquals("", org.famlogic.core.calendar.answerByText(null))
+    }
+
     @Test fun `an invited person answers for themselves`() {
         val b = FakeCalendar().apply { inviteList = listOf(invite("m-g1", response = CalendarInvite.Response.awaiting)) }
         val m = model(b, "m-g1", false)

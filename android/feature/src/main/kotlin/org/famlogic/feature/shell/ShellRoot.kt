@@ -227,6 +227,11 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val wantsMeeting = homeItems.any { it.tile == "next_meeting" }
         LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting) }
         val tiles by model.tileData.state.collectAsState()
+        var quickOpen by rememberSaveable { mutableStateOf(false) }
+        if (quickOpen) {
+            LaunchedEffect(active.groupId) { model.quickAdd.open(active.groupId) }
+            org.famlogic.feature.quickadd.QuickAddCard(model.quickAdd, onClose = { quickOpen = false })
+        } else FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Secondary)
         HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {

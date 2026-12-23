@@ -520,6 +520,23 @@ class ServerRoundTripTest {
         assertTrue(m.previewZones(gid, 51.5, -0.12).isNotEmpty())
         m.removeZone(gid, zone.id)
         assertTrue(m.zones(gid).isEmpty())
+        // Quick add: the server reads a line and writes nothing; saving uses the normal create calls.
+        val q = b.quickAdd
+        val read = q.preview(gid, "Buy milk tomorrow", "UTC")
+        assertEquals("task", read.destination.value)
+        assertTrue(read.title.contains("milk", ignoreCase = true))
+        val plan = org.famlogic.core.quickadd.QuickDraft.of(read)
+        q.createTask(gid, org.famlogic.core.quickadd.QuickAddPlan.taskBody(plan, java.time.ZoneId.of("UTC"), org.famlogic.core.tasks.newChangeId()))
+        val ev = q.preview(gid, "Dentist 2027-01-08 at 15:00", "UTC")
+        assertEquals("event", ev.destination.value)
+        val cal = q.calendars(gid).first()
+        q.createEvent(gid, org.famlogic.core.quickadd.QuickAddPlan.eventBody(org.famlogic.core.quickadd.QuickDraft.of(ev), cal.id, "UTC", org.famlogic.core.tasks.newChangeId()), emptyList())
+        // An answer deadline on an event, set and removed.
+        val dueEvent = b.calendar.create(gid, org.famlogic.core.quickadd.QuickAddPlan.eventBody(org.famlogic.core.quickadd.QuickDraft("event", "Deadline check", "2027-02-01", "10:00"), cal.id, "UTC", org.famlogic.core.tasks.newChangeId()))
+        assertEquals(null, b.calendar.rsvpBy(gid, dueEvent.id))
+        val due = java.time.OffsetDateTime.parse("2027-01-30T09:00:00Z")
+        assertEquals(due.toInstant(), b.calendar.setRsvpBy(gid, dueEvent.id, due)!!.toInstant())
+        assertEquals(null, b.calendar.setRsvpBy(gid, dueEvent.id, null))
         // My own notification settings: choose, lock-free reset, and the reminder switches.
         val st = b.mySettings
         assertEquals("all", st.list(gid).first { it.key == "notice.mode" }.value)
