@@ -3361,6 +3361,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/tasks/{taskId}/held-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Due times whose reminders for a task were held back for me
+         * @description Only the signed-in person's own, newest first. It says nothing about which kind of day it was.
+         */
+        get: operations["listHeldTaskReminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -8305,6 +8328,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/display/cameras": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cameras a screen may show
+         * @description Called with the screen's own token. Answers only if the screen's settings list cameras. Lists only the cameras an admin granted to this one screen, with their names and nothing else.
+         */
+        get: operations["getDisplayCameras"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/cameras/{cameraId}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One picture from a camera on a screen
+         * @description Called with the screen's own token. A picture only if this screen was granted this camera; any other screen is told it does not exist, and a grant taken back stops the next picture. Sent with no-store and never kept.
+         */
+        get: operations["getDisplayCameraSnapshot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/display/albums": {
         parameters: {
             query?: never;
@@ -11506,6 +11571,12 @@ export interface components {
             ids?: string[];
         };
         Task: {
+            /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             id: string;
             revision: number;
             /**
@@ -11581,6 +11652,12 @@ export interface components {
             activityDays: number;
         };
         CreateTaskRequest: {
+            /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             title: string;
             notes?: string;
             /** @enum {string} */
@@ -11594,6 +11671,12 @@ export interface components {
             changeId: string;
         };
         EditTaskRequest: {
+            /** @description Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
+            reminders?: number[];
+            /** @description Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Replaces the list. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             baseRevision: number;
             changeId: string;
             title?: string;
@@ -12415,6 +12498,13 @@ export interface components {
         };
         AllowOutboundHostRequest: {
             host: string;
+        };
+        ScreenCamera: {
+            id: string;
+            name: string;
+        };
+        ScreenCameraList: {
+            cameras: components["schemas"]["ScreenCamera"][];
         };
         ScreenPinStatus: {
             set: boolean;
@@ -25354,6 +25444,49 @@ export interface operations {
             };
             /** @description The group is archived, or the task changed in a way that could not be merged. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHeldTaskReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due times. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        due: string[];
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such task. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41758,6 +41891,102 @@ export interface operations {
             };
             /** @description No such group, album or photo, or I may not see it. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayCameras: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenCameraList"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not show that. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayCameraSnapshot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picture. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such camera for this screen. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Asked again too soon. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The camera could not be reached. */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

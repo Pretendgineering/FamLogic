@@ -8396,6 +8396,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/held-reminders:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHeldTaskReminders
+      summary: Due times whose reminders for a task were held back for me
+      description: |
+        Only the signed-in person's own, newest first. It says nothing about which kind of day it was.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The due times.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [due]
+                properties:
+                  due:
+                    type: array
+                    items:
+                      type: string
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such task.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks/{taskId}:
     parameters:
       - name: groupId
@@ -21639,6 +21684,81 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display/cameras:
+    get:
+      operationId: getDisplayCameras
+      summary: Cameras a screen may show
+      description: >-
+        Called with the screen's own token. Answers only if the screen's settings list cameras. Lists only the cameras an admin granted to this one screen, with their names and nothing else.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenCameraList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not show that.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/cameras/{cameraId}/snapshot:
+    parameters:
+      - name: cameraId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getDisplayCameraSnapshot
+      summary: One picture from a camera on a screen
+      description: >-
+        Called with the screen's own token. A picture only if this screen was granted this camera; any other screen is told it does not exist, and a grant taken back stops the next picture. Sent with no-store and never kept.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: The picture.
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such camera for this screen.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Asked again too soon.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: The camera could not be reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/display/albums:
     get:
       operationId: getDisplayAlbums
@@ -28628,6 +28748,27 @@ components:
       type: object
       required: [id, revision, kind, title, notes, priority, status, start, due, assignees, items, prerequisites, waiting, owner, private, audience, completedAt, completedBy, history]
       properties:
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: |
+            Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
         id:
           type: string
         revision:
@@ -28788,6 +28929,27 @@ components:
       type: object
       required: [title, changeId]
       properties:
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: |
+            Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Optional. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
         title:
           type: string
         notes:
@@ -28817,6 +28979,27 @@ components:
       type: object
       required: [baseRevision, changeId]
       properties:
+        reminders:
+          type: array
+          maxItems: 5
+          items:
+            type: integer
+            minimum: 0
+            maximum: 10080
+          description: |
+            Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
+        onlyKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
+        exceptKinds:
+          type: array
+          items:
+            type: string
+          description: |
+            Replaces the list. Reminders are held back from people whose kind of day on the due date is one of these. The person can see which were held. Urgent and Safety reminders never use it.
         baseRevision:
           type: integer
           minimum: 1
@@ -30178,6 +30361,17 @@ components:
       required: [host]
       properties:
         host: {type: string}
+    ScreenCamera:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+    ScreenCameraList:
+      type: object
+      required: [cameras]
+      properties:
+        cameras: {type: array, items: {$ref: '#/components/schemas/ScreenCamera'}}
     ScreenPinStatus:
       type: object
       required: [set]

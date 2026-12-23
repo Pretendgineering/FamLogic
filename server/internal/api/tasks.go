@@ -35,11 +35,26 @@ type TaskService interface {
 	PlanConvert(ctx context.Context, a records.Actor, id, to string, repeat *tasks.Recurrence, addItems []string) (tasks.Plan, tasks.Task, error)
 	Versions(ctx context.Context, a records.Actor, id string) ([]tasks.Version, error)
 	RestoreVersion(ctx context.Context, a records.Actor, id string, revision int, changeID string) (tasks.Task, error)
+	HeldReminders(ctx context.Context, a records.Actor, id string) ([]string, error)
+}
+
+func taskKindsPtr(k []string) *[]string {
+	if len(k) == 0 {
+		return nil
+	}
+	return &k
+}
+
+func remindersPtr(l []int) *[]int {
+	if len(l) == 0 {
+		return nil
+	}
+	return &l
 }
 
 func apiTask(t tasks.Task, w tasks.Waiting) Task {
 	out := Task{Id: t.ID, Revision: t.Revision, Kind: TaskKind(t.Kind), Title: t.Title, Notes: t.Notes, Priority: TaskPriority(t.Priority),
-		Status: TaskStatus(t.Status), Start: t.Start, Due: t.Due, Assignees: nonNil(t.Assignees), Prerequisites: nonNil(t.Prerequisites), Owner: t.Owner,
+		Status: TaskStatus(t.Status), Start: t.Start, Due: t.Due, Assignees: nonNil(t.Assignees), Prerequisites: nonNil(t.Prerequisites), Reminders: remindersPtr(t.Reminders), OnlyKinds: taskKindsPtr(t.OnlyKinds), ExceptKinds: taskKindsPtr(t.ExceptKinds), Owner: t.Owner,
 		Waiting: apiWaiting(w), Private: t.Private, CompletedAt: t.CompletedAt, CompletedBy: t.CompletedBy, Items: make([]TaskItem, 0, len(t.Items)), History: make([]TaskEntry, 0, len(t.History))}
 	aud := TaskAudience{Kind: TaskAudienceKind(t.Audience.Kind)}
 	if len(t.Audience.IDs) > 0 {
@@ -179,6 +194,15 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService, ag A
 		if in.Items != nil {
 			c.Items = *in.Items
 		}
+		if in.Reminders != nil {
+			c.Reminders = *in.Reminders
+		}
+		if in.OnlyKinds != nil {
+			c.OnlyKinds = *in.OnlyKinds
+		}
+		if in.ExceptKinds != nil {
+			c.ExceptKinds = *in.ExceptKinds
+		}
 		if in.Repeat != nil {
 			c.Recurrence = &tasks.Recurrence{Rule: in.Repeat.Rule}
 		}
@@ -195,6 +219,20 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService, ag A
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiTask(t, tasks.Waiting{}))
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}/held-reminders", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		d, err := ts.HeldReminders(r.Context(), a, r.PathValue("taskId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, struct {
+			Due []string `json:"due"`
+		}{d})
 	}))
 	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}", agentOr(id, ag, "tasks", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
@@ -217,7 +255,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService, ag A
 		if !decode(w, r, &in) {
 			return
 		}
-		e := tasks.EditInput{Title: in.Title, Notes: in.Notes, Start: in.Start, Due: in.Due}
+		e := tasks.EditInput{Title: in.Title, Notes: in.Notes, Start: in.Start, Due: in.Due, Reminders: in.Reminders, OnlyKinds: in.OnlyKinds, ExceptKinds: in.ExceptKinds}
 		if in.Priority != nil {
 			s := string(*in.Priority)
 			e.Priority = &s

@@ -44,11 +44,13 @@ func (s *Service) List(ctx context.Context, a Actor, tab string) ([]Task, error)
 
 // EditInput names only what changes; a nil field is left alone.
 type EditInput struct {
-	Title      *string
-	Notes      *string
-	Priority   *string
-	Start, Due *string
-	Items      *[]Item
+	Title                  *string
+	Notes                  *string
+	Priority               *string
+	Start, Due             *string
+	Items                  *[]Item
+	Reminders              *[]int
+	OnlyKinds, ExceptKinds *[]string
 	// Recurrence: nil leaves it alone; a pointer to nil removes it.
 	Recurrence **Recurrence
 }
@@ -87,6 +89,18 @@ func (s *Service) Edit(ctx context.Context, a Actor, id string, base int, in Edi
 			return Task{}, fmt.Errorf("%w: the due date must look like 2026-12-25T09:00:00Z", ErrBad)
 		}
 		patch["due"] = *in.Due
+	}
+	if in.Reminders != nil {
+		if err := checkReminders(*in.Reminders); err != nil {
+			return Task{}, err
+		}
+		patch["reminders"] = intsAny(*in.Reminders)
+	}
+	if in.OnlyKinds != nil {
+		patch["onlyKinds"] = toAny(*in.OnlyKinds)
+	}
+	if in.ExceptKinds != nil {
+		patch["exceptKinds"] = toAny(*in.ExceptKinds)
 	}
 	if in.Items != nil {
 		me, err := s.membership(ctx, a)

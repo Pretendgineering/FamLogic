@@ -2,12 +2,13 @@
   // One camera on Home, asked for on demand. Nothing loads until the person taps: the picture is
   // read when asked, shown with the time it was taken and the words "not live video", and dropped
   // when the tile goes away. If the person may no longer see the camera, the tile says so and
-  // shows nothing. There is no automatic refresh.
+  // shows nothing. Refreshing on its own happens only when the tile's settings ask for it, never
+  // faster than every 30 seconds, and only while the tile is on screen and the page is in view.
   import { onDestroy, onMount, untrack } from 'svelte';
   import { ApiError, type Api, type Camera } from '../../api/client';
   import { takenAt } from '../../cameras/plan';
 
-  let { api, groupId, camera, empty, denied, refresh = 0 }: { api: Api; groupId: string; camera: string; empty: string; denied: string; refresh?: number } = $props();
+  let { api, groupId, camera, empty, denied, every = '', refresh = 0 }: { api: Api; groupId: string; camera: string; empty: string; denied: string; every?: string; refresh?: number } = $props();
 
   let info = $state<Camera | null>(null);
   let phase = $state<'loading' | 'ok' | 'gone'>('loading');
@@ -42,7 +43,36 @@
     }
   });
 
+  // Optional refresh: off unless the settings chose an interval.
+  const seconds = $derived(Math.max(30, Number(every) || 0) * (Number(every) > 0 ? 1 : 0));
+  let box: HTMLElement | undefined = $state();
+  let inView = $state(false);
+  let pageVisible = $state(typeof document === 'undefined' || document.visibilityState === 'visible');
+  onMount(() => {
+    const seen = () => (pageVisible = document.visibilityState === 'visible');
+    document.addEventListener('visibilitychange', seen);
+    return () => document.removeEventListener('visibilitychange', seen);
+  });
+  $effect(() => {
+    if (!box || typeof IntersectionObserver === 'undefined') {
+      inView = !!box;
+      return;
+    }
+    const io = new IntersectionObserver((entries) => (inView = entries.some((e) => e.isIntersecting)));
+    io.observe(box);
+    return () => io.disconnect();
+  });
+  $effect(() => {
+    if (seconds <= 0 || phase !== 'ok' || !inView || !pageVisible) return;
+    untrack(() => {
+      if (!pic || Date.now() - pic.at.getTime() >= seconds * 1000) void show();
+    });
+    const t = setInterval(() => void show(), seconds * 1000);
+    return () => clearInterval(t);
+  });
+
   async function show() {
+    if (busy) return;
     busy = true;
     note = '';
     try {
@@ -69,7 +99,7 @@
 {:else if phase === 'gone' || !info}
   <p class="quiet">{denied}</p>
 {:else}
-  <div class="cam">
+  <div class="cam" bind:this={box}>
     {#if pic}
       <img src={pic.url} alt="Picture from {info.name}" />
       <p class="quiet">{info.name}. Snapshot at {takenAt(pic.at)}, not live video.</p>

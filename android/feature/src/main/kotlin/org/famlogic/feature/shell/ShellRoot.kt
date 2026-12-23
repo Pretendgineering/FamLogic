@@ -403,6 +403,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
+        GroupFeature.Cameras -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId) }
+            org.famlogic.feature.cameras.CamerasCard(model.cameras, active.isGroupAdmin)
+        }
         GroupFeature.Map -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.map.open(active.groupId, active.membershipId) }
             org.famlogic.feature.map.MapCard(model.map, org.famlogic.feature.map.rememberPhoneLocation())
@@ -413,6 +417,9 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         GroupFeature.Safety -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.safety.open(active.groupId, active.membershipId) }
             org.famlogic.feature.safety.SafetyCard(model.safety)
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.emergency.open(active.groupId) }
+            val safetyState by model.safety.state.collectAsState()
+            org.famlogic.feature.safety.EmergencyCardBlock(model.emergency, model.safety.others(safetyState))
         }
         GroupFeature.DayProfiles -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.dayProfiles.open(active.groupId) }

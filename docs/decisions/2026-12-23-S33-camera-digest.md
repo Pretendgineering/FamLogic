@@ -1,0 +1,1 @@
+| 2026-12-23 | S33 task 5 (Proposed engineering choices): cameras that ask for Digest sign-in (MD5 or SHA-256, with or without qop auth) are supported, and a camera's login is sent only after it asks for one, never on the first request; Basic remains the answer when a camera asks for it or does not say. | Spec 06AW; `server/internal/cameras/digest.go` |

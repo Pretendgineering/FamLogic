@@ -34,28 +34,30 @@ func apiCamera(c cameras.Camera) Camera {
 	return out
 }
 
+// cameraFail answers a camera error. Every answer is generic on purpose: nothing a camera or the
+// network said, and no address or login, is ever passed on.
+func cameraFail(w http.ResponseWriter, err error) {
+	switch {
+	case errors.Is(err, cameras.ErrNotAllowed):
+		writeError(w, http.StatusForbidden, "you cannot do that here")
+	case errors.Is(err, cameras.ErrNotFound):
+		writeError(w, http.StatusNotFound, "no such camera")
+	case errors.Is(err, cameras.ErrHostNotListed):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, cameras.ErrBad):
+		writeError(w, http.StatusBadRequest, err.Error())
+	case errors.Is(err, cameras.ErrTooSoon):
+		writeError(w, http.StatusTooManyRequests, err.Error())
+	case errors.Is(err, cameras.ErrUnreachable):
+		writeError(w, http.StatusBadGateway, err.Error())
+	default:
+		writeError(w, http.StatusInternalServerError, "something went wrong")
+	}
+}
+
 func cameraRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CameraService) {
 	resolve := groupActor(gs)
-	// Every answer here is generic on purpose: nothing a camera or the network said, and no
-	// address or login, is ever passed on.
-	fail := func(w http.ResponseWriter, err error) {
-		switch {
-		case errors.Is(err, cameras.ErrNotAllowed):
-			writeError(w, http.StatusForbidden, "you cannot do that here")
-		case errors.Is(err, cameras.ErrNotFound):
-			writeError(w, http.StatusNotFound, "no such camera")
-		case errors.Is(err, cameras.ErrHostNotListed):
-			writeError(w, http.StatusConflict, err.Error())
-		case errors.Is(err, cameras.ErrBad):
-			writeError(w, http.StatusBadRequest, err.Error())
-		case errors.Is(err, cameras.ErrTooSoon):
-			writeError(w, http.StatusTooManyRequests, err.Error())
-		case errors.Is(err, cameras.ErrUnreachable):
-			writeError(w, http.StatusBadGateway, err.Error())
-		default:
-			writeError(w, http.StatusInternalServerError, "something went wrong")
-		}
-	}
+	fail := cameraFail
 	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
 		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 			a, ok := resolve(w, r, p, write)
