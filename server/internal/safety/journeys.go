@@ -40,6 +40,8 @@ type JourneyInput struct {
 	GraceMin     int // 0 means the default of 10
 	Watchers     []string
 	Practice     bool
+	// ShareLocation lets the people who acknowledged watching see where I am for as long as the journey is active.
+	ShareLocation bool
 }
 
 // Watcher is one person asked to watch.
@@ -69,6 +71,9 @@ type Journey struct {
 	Mine          bool
 	Watching      string // "waiting", "watched" or "nobody" while active
 	Watchers      []Watcher
+	ShareLocation bool
+	// Position is where I was last outside my private zones, for me and for the people who acknowledged watching, only while active.
+	Position *Position
 }
 
 func (s *Service) tellOne(ctx context.Context, group, member, ref, priority string) {
@@ -132,8 +137,8 @@ func (s *Service) StartJourney(ctx context.Context, a records.Actor, in JourneyI
 		return Journey{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO safety_journeys (id, group_id, subject, destination, practice, state, started_at, expires_at, checkin_every_min, next_checkin_at, grace_min)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, a.GroupID, me, dest, b(in.Practice), JourneyActive, stamp(now), stamp(now.Add(time.Duration(in.DurationMin)*time.Minute)), in.CheckInEvery, next, grace); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO safety_journeys (id, group_id, subject, destination, practice, state, started_at, expires_at, checkin_every_min, next_checkin_at, grace_min, share_location)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, a.GroupID, me, dest, b(in.Practice), JourneyActive, stamp(now), stamp(now.Add(time.Duration(in.DurationMin)*time.Minute)), in.CheckInEvery, next, grace, b(in.ShareLocation && !in.Practice)); err != nil {
 		return Journey{}, err
 	}
 	for _, w := range watchers {
@@ -154,19 +159,19 @@ func (s *Service) StartJourney(ctx context.Context, a records.Actor, in JourneyI
 
 type dbJourney struct {
 	id, group, subject, dest, state, started, expires, next, alert, closed string
-	practice                                                               bool
+	practice, share                                                        bool
 	every, grace, ext, esc                                                 int
 }
 
 func (s *Service) load(ctx context.Context, id string) (dbJourney, error) {
 	var j dbJourney
-	var pr int
-	err := s.DB.QueryRowContext(ctx, `SELECT id, group_id, subject, destination, practice, state, started_at, expires_at, checkin_every_min, next_checkin_at, grace_min, extensions, alert_id, escalated, closed_at FROM safety_journeys WHERE id = ?`, id).
-		Scan(&j.id, &j.group, &j.subject, &j.dest, &pr, &j.state, &j.started, &j.expires, &j.every, &j.next, &j.grace, &j.ext, &j.alert, &j.esc, &j.closed)
+	var pr, sh int
+	err := s.DB.QueryRowContext(ctx, `SELECT id, group_id, subject, destination, practice, state, started_at, expires_at, checkin_every_min, next_checkin_at, grace_min, extensions, alert_id, escalated, closed_at, share_location FROM safety_journeys WHERE id = ?`, id).
+		Scan(&j.id, &j.group, &j.subject, &j.dest, &pr, &j.state, &j.started, &j.expires, &j.every, &j.next, &j.grace, &j.ext, &j.alert, &j.esc, &j.closed, &sh)
 	if errors.Is(err, sql.ErrNoRows) {
 		return dbJourney{}, ErrNotFound
 	}
-	j.practice = pr == 1
+	j.practice, j.share = pr == 1, sh == 1
 	return j, err
 }
 
@@ -192,6 +197,18 @@ func (s *Service) view(ctx context.Context, j dbJourney, me string) (Journey, er
 		}
 		if out.Mine || w.MembershipID == me {
 			out.Watchers = append(out.Watchers, w)
+		}
+	}
+	out.ShareLocation = j.share
+	watching := false
+	for _, w := range out.Watchers {
+		if w.MembershipID == me && w.State == WatcherAcknowledged {
+			watching = true
+		}
+	}
+	if j.share && j.state == JourneyActive && (out.Mine || watching) {
+		if out.Position, err = s.read(ctx, "safety_journeys", j.id, j.group, "jpos"); err != nil {
+			return Journey{}, err
 		}
 	}
 	switch {
@@ -384,7 +401,7 @@ func (s *Service) closeJourney(ctx context.Context, a records.Actor, id, state s
 	if j.state != JourneyActive && !(state == JourneyArrived && j.state == JourneyMissed) {
 		return Journey{}, ErrNotFound
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE safety_journeys SET state = ?, closed_at = ? WHERE id = ?`, state, stamp(s.now()), id); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `UPDATE safety_journeys SET state = ?, closed_at = ?, pos_sealed = NULL, pos_at = '' WHERE id = ?`, state, stamp(s.now()), id); err != nil {
 		return Journey{}, err
 	}
 	prio := notify.Normal
@@ -487,7 +504,7 @@ func (s *Service) sweepJourneys(ctx context.Context) error {
 			if err != nil {
 				return err
 			}
-			if _, err := s.DB.ExecContext(ctx, `UPDATE safety_journeys SET state = ?, alert_id = ? WHERE id = ?`, JourneyMissed, alert, id); err != nil {
+			if _, err := s.DB.ExecContext(ctx, `UPDATE safety_journeys SET state = ?, alert_id = ?, pos_sealed = NULL, pos_at = '' WHERE id = ?`, JourneyMissed, alert, id); err != nil {
 				return err
 			}
 			continue
@@ -520,4 +537,20 @@ func (s *Service) sweepJourneys(ctx context.Context) error {
 		}
 	}
 	return nil
+}
+
+// ShareJourneyPosition reports where I am on a journey I chose to share position on. Readings inside any of my
+// private zones are dropped without saying so; the people watching see the newest one from outside.
+func (s *Service) ShareJourneyPosition(ctx context.Context, a records.Actor, id string, current, lastKnown *Fix) (Journey, error) {
+	j, _, err := s.mine(ctx, a, id)
+	if err != nil {
+		return Journey{}, err
+	}
+	if j.state != JourneyActive || !j.share {
+		return Journey{}, ErrNotFound
+	}
+	if err := s.keep(ctx, "safety_journeys", id, a.GroupID, j.subject, "jpos", current, lastKnown); err != nil {
+		return Journey{}, err
+	}
+	return s.journey(ctx, a, id)
 }
