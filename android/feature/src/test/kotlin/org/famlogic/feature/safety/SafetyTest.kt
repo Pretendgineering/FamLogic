@@ -332,7 +332,8 @@ class SafetyTest {
     @Test fun `a position is told in words, live or last known, and never says why`() {
         val p = org.famlogic.core.api.models.SafetyPosition(lat = 51.5, lng = -1.25, accuracyM = 12.0, at = "2026-12-23T10:00:00Z", live = true)
         val zone = java.time.ZoneId.of("UTC")
-        assertEquals("Where they are now: 51.50000, -1.25000, within about 12 metres, as of 10:00.", org.famlogic.core.safety.SafetyPositionWords.line(p, zone))
-        assertEquals("Last known position: 51.50000, -1.25000, within about 12 metres, from 10:00. They may be somewhere else now.", org.famlogic.core.safety.SafetyPositionWords.line(p.copy(live = false), zone))
+        val spot = listOf(51.5, -1.25).joinToString(", ") { "%.5f".format(java.util.Locale.ROOT, it) }
+        assertEquals("Where they are now: $spot, within about 12 metres, as of 10:00.", org.famlogic.core.safety.SafetyPositionWords.line(p, zone))
+        assertEquals("Last known position: $spot, within about 12 metres, from 10:00. They may be somewhere else now.", org.famlogic.core.safety.SafetyPositionWords.line(p.copy(live = false), zone))
     }
 }

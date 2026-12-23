@@ -139,7 +139,8 @@ class SafeJourneyBlockTest {
         rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { SafeJourneyBlock(m, others) } } }
         rule.waitForIdle()
         assertEquals(1, b.shared.size)
-        rule.onNodeWithText("Last known position: 51.50000, -1.25000, within about 12 metres, from 08:10. They may be somewhere else now.").assertExists()
+        val spot = listOf(51.5, -1.25).joinToString(", ") { "%.5f".format(java.util.Locale.ROOT, it) }
+        rule.onNodeWithText("Last known position: $spot, within about 12 metres, from 08:10. They may be somewhere else now.").assertExists()
         m.clear()
     }
 }
