@@ -13256,8 +13256,8 @@ export interface components {
         SafetyRideAnswer: {
             membershipId: string;
             name: string;
-            /** @enum {string} */
-            answer: "" | "on_my_way" | "cannot";
+            /** @description Empty until answered, then on_my_way or cannot. */
+            answer: string;
             etaMin: number;
             /** @enum {string} */
             etaState: "ok" | "stale" | "unavailable";

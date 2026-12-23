@@ -253,7 +253,7 @@ func apiNudge(n safety.Nudge) SafetyNudge {
 func apiRide(r safety.Ride) SafetyRide {
 	out := SafetyRide{Id: r.ID, Asker: r.Asker, AskerId: r.AskerID, Note: r.Note, Status: SafetyRideStatus(r.Status), At: r.At, ExpiresAt: r.ExpiresAt, Answers: make([]SafetyRideAnswer, 0, len(r.Answers))}
 	for _, a := range r.Answers {
-		out.Answers = append(out.Answers, SafetyRideAnswer{MembershipId: a.MembershipID, Name: a.Name, Answer: SafetyRideAnswerAnswer(a.Answer), EtaMin: a.EtaMin, EtaState: SafetyRideAnswerEtaState(a.EtaState), AnsweredAt: a.AnsweredAt})
+		out.Answers = append(out.Answers, SafetyRideAnswer{MembershipId: a.MembershipID, Name: a.Name, Answer: a.Answer, EtaMin: a.EtaMin, EtaState: SafetyRideAnswerEtaState(a.EtaState), AnsweredAt: a.AnsweredAt})
 	}
 	return out
 }

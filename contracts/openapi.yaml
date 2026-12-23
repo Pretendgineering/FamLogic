@@ -29767,7 +29767,7 @@ components:
       properties:
         membershipId: {type: string}
         name: {type: string}
-        answer: {type: string, enum: ["", on_my_way, cannot]}
+        answer: {type: string, description: "Empty until answered, then on_my_way or cannot."}
         etaMin: {type: integer}
         etaState: {type: string, enum: [ok, stale, unavailable]}
         answeredAt: {type: string}
