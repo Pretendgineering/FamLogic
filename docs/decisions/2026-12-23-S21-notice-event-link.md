@@ -1,0 +1,1 @@
+| 2026-12-23 | Notices linked to events (Proposed, coordinator's pick, not yet Taylor's): expire at the event's start or end plus an optional offset, follow reschedules, hide (never delete) when the event is removed; a repeating event follows the first occurrence not yet ended when the notice was posted | `docs/FamLogic-Rebuild.md` Notices linked to events |

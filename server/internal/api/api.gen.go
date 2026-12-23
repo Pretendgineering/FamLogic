@@ -262,6 +262,24 @@ func (e BlobState) Valid() bool {
 	}
 }
 
+// Defines values for BoardNoticeEventAt.
+const (
+	BoardNoticeEventAtEnd   BoardNoticeEventAt = "end"
+	BoardNoticeEventAtStart BoardNoticeEventAt = "start"
+)
+
+// Valid indicates whether the value is a known member of the BoardNoticeEventAt enum.
+func (e BoardNoticeEventAt) Valid() bool {
+	switch e {
+	case BoardNoticeEventAtEnd:
+		return true
+	case BoardNoticeEventAtStart:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BoardNoticePriority.
 const (
 	BoardNoticePriorityLow    BoardNoticePriority = "low"
@@ -1033,6 +1051,24 @@ func (e ConvertTaskRequestTo) Valid() bool {
 	case ConvertTaskRequestToRoutine:
 		return true
 	case ConvertTaskRequestToSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateBoardNoticeRequestEventAt.
+const (
+	CreateBoardNoticeRequestEventAtEnd   CreateBoardNoticeRequestEventAt = "end"
+	CreateBoardNoticeRequestEventAtStart CreateBoardNoticeRequestEventAt = "start"
+)
+
+// Valid indicates whether the value is a known member of the CreateBoardNoticeRequestEventAt enum.
+func (e CreateBoardNoticeRequestEventAt) Valid() bool {
+	switch e {
+	case CreateBoardNoticeRequestEventAtEnd:
+		return true
+	case CreateBoardNoticeRequestEventAtStart:
 		return true
 	default:
 		return false
@@ -4247,12 +4283,19 @@ type BoardNotice struct {
 	BoardId string `json:"boardId"`
 
 	// CanRemove Whether I may remove this notice.
-	CanRemove bool                `json:"canRemove"`
-	Expires   *time.Time          `json:"expires,omitempty"`
-	Id        string              `json:"id"`
-	Pinned    bool                `json:"pinned"`
-	Posted    time.Time           `json:"posted"`
-	Priority  BoardNoticePriority `json:"priority"`
+	CanRemove bool `json:"canRemove"`
+
+	// Event A calendar event this notice expires with.
+	Event   *string             `json:"event,omitempty"`
+	EventAt *BoardNoticeEventAt `json:"eventAt,omitempty"`
+
+	// EventOffsetMinutes Minutes after (or, negative, before) the event's start or end.
+	EventOffsetMinutes *int                `json:"eventOffsetMinutes,omitempty"`
+	Expires            *time.Time          `json:"expires,omitempty"`
+	Id                 string              `json:"id"`
+	Pinned             bool                `json:"pinned"`
+	Posted             time.Time           `json:"posted"`
+	Priority           BoardNoticePriority `json:"priority"`
 
 	// Required The author asked people to acknowledge it. Seeing it never counts as acknowledging.
 	Required bool   `json:"required"`
@@ -4260,6 +4303,9 @@ type BoardNotice struct {
 	Text     string `json:"text"`
 	Title    string `json:"title"`
 }
+
+// BoardNoticeEventAt defines model for BoardNotice.EventAt.
+type BoardNoticeEventAt string
 
 // BoardNoticePriority defines model for BoardNotice.Priority.
 type BoardNoticePriority string
@@ -5233,17 +5279,27 @@ type CreateAppPasswordRequest struct {
 // CreateBoardNoticeRequest defines model for CreateBoardNoticeRequest.
 type CreateBoardNoticeRequest struct {
 	// AckDeadline Needs required reading and a time in the future.
-	AckDeadline *time.Time                        `json:"ackDeadline,omitempty"`
-	ChangeId    string                            `json:"changeId"`
-	Expires     *time.Time                        `json:"expires,omitempty"`
-	Pinned      *bool                             `json:"pinned,omitempty"`
-	Priority    *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
+	AckDeadline *time.Time `json:"ackDeadline,omitempty"`
+	ChangeId    string     `json:"changeId"`
+
+	// Event A calendar event I can see. The notice expires with it and takes no expiry of its own.
+	Event   *string                          `json:"event,omitempty"`
+	EventAt *CreateBoardNoticeRequestEventAt `json:"eventAt,omitempty"`
+
+	// EventOffsetMinutes Minutes after (or, negative, before) the event's start or end.
+	EventOffsetMinutes *int                              `json:"eventOffsetMinutes,omitempty"`
+	Expires            *time.Time                        `json:"expires,omitempty"`
+	Pinned             *bool                             `json:"pinned,omitempty"`
+	Priority           *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
 
 	// Required Ask people to acknowledge the notice.
 	Required *bool   `json:"required,omitempty"`
 	Text     string  `json:"text"`
 	Title    *string `json:"title,omitempty"`
 }
+
+// CreateBoardNoticeRequestEventAt defines model for CreateBoardNoticeRequest.EventAt.
+type CreateBoardNoticeRequestEventAt string
 
 // CreateBoardNoticeRequestPriority defines model for CreateBoardNoticeRequest.Priority.
 type CreateBoardNoticeRequestPriority string

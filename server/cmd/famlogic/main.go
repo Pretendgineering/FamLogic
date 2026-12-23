@@ -327,6 +327,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
 	boardSvc.Notify = outbox
+	boardSvc.Events = calendarSvc // a notice linked to an event expires with it
 	boardSvc.Register(jobEngine) // acknowledgement reminders; before the loop starts
 	if err := boardSvc.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "board reminders: %s", err)

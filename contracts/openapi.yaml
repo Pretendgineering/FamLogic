@@ -27360,6 +27360,15 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this notice.
+        event:
+          type: string
+          description: A calendar event this notice expires with.
+        eventAt:
+          type: string
+          enum: [start, end]
+        eventOffsetMinutes:
+          type: integer
+          description: Minutes after (or, negative, before) the event's start or end.
         ackDeadline:
           type: string
           format: date-time
@@ -27405,6 +27414,15 @@ components:
         expires:
           type: string
           format: date-time
+        event:
+          type: string
+          description: A calendar event I can see. The notice expires with it and takes no expiry of its own.
+        eventAt:
+          type: string
+          enum: [start, end]
+        eventOffsetMinutes:
+          type: integer
+          description: Minutes after (or, negative, before) the event's start or end.
         ackDeadline:
           type: string
           format: date-time
