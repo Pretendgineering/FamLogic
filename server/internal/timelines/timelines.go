@@ -119,6 +119,9 @@ type Service struct {
 	Allow   records.Authorize
 	Enabled func(ctx context.Context, groupID, toolID string) (bool, error)
 	Clock   func() time.Time
+	// Kinds says which kind of day each of the next days is for a person (profile ids by date). Nil means no
+	// day profiles: nothing is looked up and people follow their weekday assignments.
+	Kinds func(ctx context.Context, groupID, subject, from string, days int) (map[string]string, error)
 }
 
 func (s *Service) now() time.Time {
@@ -413,6 +416,82 @@ func (s *Service) Assign(ctx context.Context, a records.Actor, id, subject strin
 	return tx.Commit()
 }
 
+// AssignKinds sets the kinds of day on which a person follows a timeline, in place of their weekday
+// assignment. An empty list stops them. The same permission as Assign: oneself needs create_personal,
+// anyone else assign. A person follows one timeline per kind of day.
+func (s *Service) AssignKinds(ctx context.Context, a records.Actor, id, subject string, kinds []string) error {
+	me, err := s.gate(ctx, a)
+	if err != nil {
+		return err
+	}
+	if _, err := s.Get(ctx, a, id); err != nil {
+		return err
+	}
+	need := "assign"
+	if subject == me {
+		need = "create_personal"
+	}
+	if ok, err := s.may(ctx, a, need); err != nil {
+		return err
+	} else if !ok {
+		return ErrNotAllowed
+	}
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, subject, a.GroupID).Scan(&n); err != nil || n != 1 {
+		return ErrNotFound
+	}
+	for _, k := range kinds {
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM day_profiles WHERE id = ? AND group_id = ? AND retired_at IS NULL`, k, a.GroupID).Scan(&n); err != nil || n != 1 {
+			return fmt.Errorf("%w: that kind of day does not exist", ErrBad)
+		}
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM timeline_kind_assignments WHERE group_id = ? AND subject = ? AND timeline_id = ?`, a.GroupID, subject, id); err != nil {
+		return err
+	}
+	for _, k := range kinds {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO timeline_kind_assignments (group_id, subject, profile_id, timeline_id) VALUES (?, ?, ?, ?)
+			ON CONFLICT (group_id, subject, profile_id) DO UPDATE SET timeline_id = excluded.timeline_id`, a.GroupID, subject, k, id); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// KindAssignments lists who follows a timeline on which kinds of day (profile ids). Needs the assign grant.
+func (s *Service) KindAssignments(ctx context.Context, a records.Actor, id string) (map[string][]string, error) {
+	if _, err := s.gate(ctx, a); err != nil {
+		return nil, err
+	}
+	if ok, err := s.may(ctx, a, "assign"); err != nil {
+		return nil, err
+	} else if !ok {
+		return nil, ErrNotAllowed
+	}
+	if _, err := s.Get(ctx, a, id); err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT x.subject, x.profile_id FROM timeline_kind_assignments x
+		JOIN day_profiles p ON p.id = x.profile_id AND p.retired_at IS NULL WHERE x.group_id = ? AND x.timeline_id = ? ORDER BY x.subject, x.profile_id`, a.GroupID, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string][]string{}
+	for rows.Next() {
+		var sub, k string
+		if err := rows.Scan(&sub, &k); err != nil {
+			return nil, err
+		}
+		out[sub] = append(out[sub], k)
+	}
+	return out, rows.Err()
+}
+
 // Assignments lists who follows a timeline on which weekdays. Needs the assign grant.
 func (s *Service) Assignments(ctx context.Context, a records.Actor, id string) (map[string][]int, error) {
 	if _, err := s.gate(ctx, a); err != nil {
@@ -490,8 +569,29 @@ func (s *Service) Now(ctx context.Context, a records.Actor, subject string, at t
 	weekday := (int(local.Weekday()) + 6) % 7
 	min := local.Hour()*60 + local.Minute()
 	view := NowView{Minute: min, Zone: zone}
+	// The kind of day for today and yesterday, when the person has any day profiles in use.
+	kindOn := map[string]string{}
+	if s.Kinds != nil && !strings.HasPrefix(subject, "display:") {
+		var has int
+		_ = s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM timeline_kind_assignments WHERE group_id = ? AND subject = ?`, a.GroupID, subject).Scan(&has)
+		if has > 0 {
+			if m, err := s.Kinds(ctx, a.GroupID, subject, local.AddDate(0, 0, -1).Format("2006-01-02"), 2); err == nil {
+				kindOn = m
+			}
+		}
+	}
 	pick := func(day int) (string, string, string) {
 		var id, name, z string
+		// day is the weekday asked for: today's, or yesterday's for an overnight block.
+		date := local.Format("2006-01-02")
+		if day != weekday {
+			date = local.AddDate(0, 0, -1).Format("2006-01-02")
+		}
+		if k := kindOn[date]; k != "" {
+			if err := s.DB.QueryRowContext(ctx, `SELECT t.id, t.name, t.zone FROM timeline_kind_assignments x JOIN timelines t ON t.id = x.timeline_id WHERE x.group_id = ? AND x.subject = ? AND x.profile_id = ? AND t.retired_at IS NULL`, a.GroupID, subject, k).Scan(&id, &name, &z); err == nil {
+				return id, name, z
+			}
+		}
 		_ = s.DB.QueryRowContext(ctx, `SELECT t.id, t.name, t.zone FROM timeline_assignments x JOIN timelines t ON t.id = x.timeline_id WHERE x.group_id = ? AND x.subject = ? AND x.weekday = ? AND t.retired_at IS NULL`, a.GroupID, subject, day).Scan(&id, &name, &z)
 		return id, name, z
 	}

@@ -39,6 +39,18 @@ func apiWake(s wakeclock.Schedule) WakeSchedule {
 		}
 		out.Exceptions = &ex
 	}
+	for _, m := range []struct {
+		from map[string]wakeclock.Day
+		to   **map[string]WakeDay
+	}{{s.KindDays, &out.KindDays}, {s.Resolved, &out.Resolved}} {
+		if len(m.from) > 0 {
+			x := map[string]WakeDay{}
+			for k, d := range m.from {
+				x[k] = apiWakeDay(d)
+			}
+			*m.to = &x
+		}
+	}
 	return out
 }
 
@@ -90,6 +102,12 @@ func wakeRoutes(mux *http.ServeMux, id Identity, gs Groups, ws WakeClockService)
 				return wakeclock.Input{}, false
 			}
 			x.Days[n] = wakeclock.Day{Nearly: d.Nearly, Wake: d.Wake, Bedtime: d.Bedtime}
+		}
+		if in.KindDays != nil {
+			x.KindDays = map[string]wakeclock.Day{}
+			for k, d := range *in.KindDays {
+				x.KindDays[k] = wakeclock.Day{Nearly: d.Nearly, Wake: d.Wake, Bedtime: d.Bedtime}
+			}
 		}
 		return x, true
 	}

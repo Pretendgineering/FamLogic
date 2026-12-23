@@ -7543,16 +7543,22 @@ type Place struct {
 	Centre  PlacePoint   `json:"centre"`
 	Color   PlaceColor   `json:"color"`
 	Corners []PlacePoint `json:"corners"`
-	Icon    string       `json:"icon"`
-	Id      string       `json:"id"`
-	Name    string       `json:"name"`
-	OwnerId string       `json:"ownerId"`
+
+	// Home True when the person marked one of their own places as their home.
+	Home    *bool  `json:"home,omitempty"`
+	Icon    string `json:"icon"`
+	Id      string `json:"id"`
+	Name    string `json:"name"`
+	OwnerId string `json:"ownerId"`
 
 	// RadiusM Metres for a circle; 0 for a polygon.
-	RadiusM   int        `json:"radiusM"`
-	Shape     PlaceShape `json:"shape"`
-	Shared    bool       `json:"shared"`
-	UpdatedAt string     `json:"updatedAt"`
+	RadiusM int        `json:"radiusM"`
+	Shape   PlaceShape `json:"shape"`
+	Shared  bool       `json:"shared"`
+
+	// TimeZone The IANA time zone the place is in, such as Europe/London. Empty when unknown.
+	TimeZone  *string `json:"timeZone,omitempty"`
+	UpdatedAt string  `json:"updatedAt"`
 }
 
 // PlaceColor defines model for Place.Color.
@@ -7614,13 +7620,19 @@ type PlaceRequest struct {
 
 	// Corners 3 to 50 corners for a polygon.
 	Corners *[]PlacePoint `json:"corners,omitempty"`
-	Icon    *string       `json:"icon,omitempty"`
-	Name    string        `json:"name"`
+
+	// Home Marks one of the person's own places as their home. Left out keeps it. A shared place cannot be a home.
+	Home *bool   `json:"home,omitempty"`
+	Icon *string `json:"icon,omitempty"`
+	Name string  `json:"name"`
 
 	// RadiusM 25 to 5000 metres. Left out means 150.
 	RadiusM *int              `json:"radiusM,omitempty"`
 	Shape   PlaceRequestShape `json:"shape"`
 	Shared  *bool             `json:"shared,omitempty"`
+
+	// TimeZone An IANA time zone. Left out keeps the saved one; an empty string clears it.
+	TimeZone *string `json:"timeZone,omitempty"`
 }
 
 // PlaceRequestColor defines model for PlaceRequest.Color.
@@ -8472,12 +8484,15 @@ type SaveVehicleCardRequest struct {
 
 // SaveWakeScheduleRequest defines model for SaveWakeScheduleRequest.
 type SaveWakeScheduleRequest struct {
-	Color     string             `json:"color"`
-	Days      map[string]WakeDay `json:"days"`
-	HomeZone  string             `json:"homeZone"`
-	Icon      string             `json:"icon"`
-	Label     string             `json:"label"`
-	SubjectId string             `json:"subjectId"`
+	Color    string             `json:"color"`
+	Days     map[string]WakeDay `json:"days"`
+	HomeZone string             `json:"homeZone"`
+	Icon     string             `json:"icon"`
+
+	// KindDays Times for a kind of day, keyed by the kind's id. Left out keeps what is set; an empty object clears it.
+	KindDays  *map[string]WakeDay `json:"kindDays,omitempty"`
+	Label     string              `json:"label"`
+	SubjectId string              `json:"subjectId"`
 
 	// TravelZone Empty turns travel mode off
 	TravelZone *string `json:"travelZone,omitempty"`
@@ -8786,6 +8801,11 @@ type SetTimelineAssignmentRequest struct {
 	Weekdays []int `json:"weekdays"`
 }
 
+// SetTimelineKindAssignmentRequest defines model for SetTimelineKindAssignmentRequest.
+type SetTimelineKindAssignmentRequest struct {
+	Kinds []string `json:"kinds"`
+}
+
 // SetToolEnabledRequest defines model for SetToolEnabledRequest.
 type SetToolEnabledRequest struct {
 	Enabled bool `json:"enabled"`
@@ -9030,6 +9050,11 @@ type TimelineBlock struct {
 
 	// Start Minutes after midnight
 	Start int `json:"start"`
+}
+
+// TimelineKindAssignments defines model for TimelineKindAssignments.
+type TimelineKindAssignments struct {
+	Assignments map[string][]string `json:"assignments"`
 }
 
 // TimelineList defines model for TimelineList.
@@ -9360,7 +9385,13 @@ type WakeSchedule struct {
 	HomeZone   string              `json:"homeZone"`
 	Icon       string              `json:"icon"`
 	Id         string              `json:"id"`
-	Label      string              `json:"label"`
+
+	// KindDays Times for a kind of day, keyed by the kind's id. Only people who can edit see them.
+	KindDays *map[string]WakeDay `json:"kindDays,omitempty"`
+	Label    string              `json:"label"`
+
+	// Resolved Times that apply on the next 14 days because of a kind of day, keyed by local date, like exceptions. It names no kind.
+	Resolved   *map[string]WakeDay `json:"resolved,omitempty"`
 	SubjectId  string              `json:"subjectId"`
 	TravelZone *string             `json:"travelZone,omitempty"`
 }
@@ -10242,6 +10273,9 @@ type SaveTimelineJSONRequestBody = SaveTimelineRequest
 
 // AssignTimelineJSONRequestBody defines body for AssignTimeline for application/json ContentType.
 type AssignTimelineJSONRequestBody = SetTimelineAssignmentRequest
+
+// AssignTimelineKindsJSONRequestBody defines body for AssignTimelineKinds for application/json ContentType.
+type AssignTimelineKindsJSONRequestBody = SetTimelineKindAssignmentRequest
 
 // CreateTimerJSONRequestBody defines body for CreateTimer for application/json ContentType.
 type CreateTimerJSONRequestBody = CreateTimerRequest

@@ -40,7 +40,7 @@ const fresh = () => ({
   'profiles.vaccine_reminders': def('profiles.vaccine_reminders', 'Remind me when a vaccination is due or overdue', 'boolean', true),
 });
 
-async function start(width, scheme, lockPreview = false) {
+async function start(width, scheme, lockPreview = false, homes = []) {
   const ctx = await browser.newContext({ viewport: { width, height: 1300 }, deviceScaleFactor: 2, colorScheme: scheme, timezoneId: 'Europe/London' });
   const page = await ctx.newPage();
   const st = fresh();
@@ -58,6 +58,7 @@ async function start(width, scheme, lockPreview = false) {
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
     if (u.pathname === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, managed: false, items: [] });
     if (u.pathname === '/v1/groups/g1/home/starters') return route.abort();
+    if (u.pathname === '/v1/groups/g1/places') return json({ places: homes.map((h, i) => ({ id: 'p' + i, ownerId: 'm1', shared: false, name: h[0], icon: '', color: 'blue', shape: 'circle', centre: { lat: 1, lng: 1 }, radiusM: 100, corners: [], address: '', timeZone: h[1], home: true, canEdit: true, updatedAt: '' })) });
     const m = u.pathname.match(/^\/v1\/groups\/g1\/me\/settings(?:\/([^/]+))?$/);
     if (m) {
       const key = m[1];
@@ -125,6 +126,41 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   check(calls.includes('PUT profiles.vaccine_reminders false'), `calls: ${calls}`);
   await shot(page, 'notifications-phone');
   check(st['notice.preview'].value === 'hidden', 'the locked value changed');
+  await ctx.close();
+}
+
+{
+  // A saved home sets the zone, ahead of this device's.
+  const { ctx, page, calls } = await start(390, 'light', false, [['Home', 'America/New_York']]);
+  await box(page).getByLabel(/Hold alerts during quiet hours/).check();
+  await box(page).getByLabel('From', { exact: true }).waitFor();
+  check(calls.includes('PUT notice.timezone "America/New_York"'), `the home zone was not used: ${calls}`);
+  check(!calls.includes('PUT notice.timezone "Europe/London"'), 'the device zone beat the home zone');
+  check((await box(page).innerText()).includes('Quiet hours run on America/New_York time; this device is on Europe/London'), 'the zone in use was not stated');
+  await ctx.close();
+}
+
+{
+  // Homes in two zones: the person picks, nothing is guessed and quiet hours wait for the choice.
+  const { ctx, page, calls } = await start(390, 'light', false, [["Mum's", 'Europe/London'], ["Dad's", 'Australia/Sydney']]);
+  await box(page).getByLabel(/Hold alerts during quiet hours/).check();
+  await page.waitForSelector('[aria-label="Which time zone"]');
+  check(!calls.some((c) => c.startsWith('PUT notice.quiet.enabled')), 'quiet hours were switched on before a zone was chosen');
+  await box(page).getByRole('button', { name: /Dad's/ }).click();
+  await box(page).getByLabel('From', { exact: true }).waitFor();
+  check(calls.includes('PUT notice.timezone "Australia/Sydney"'), `calls: ${calls}`);
+  await ctx.close();
+}
+
+{
+  // A zone already chosen is never replaced by a home's.
+  const { ctx, page, calls, st } = await start(390, 'light', false, [['Home', 'America/New_York']]);
+  Object.assign(st['notice.timezone'], { value: 'Asia/Tokyo', source: 'choice' });
+  await page.reload();
+  await box(page).getByLabel(/Hold alerts during quiet hours/).waitFor();
+  await box(page).getByLabel(/Hold alerts during quiet hours/).check();
+  await box(page).getByLabel('From', { exact: true }).waitFor();
+  check(!calls.some((c) => c.startsWith('PUT notice.timezone')), `a chosen zone was changed: ${calls}`);
   await ctx.close();
 }
 
