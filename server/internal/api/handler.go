@@ -179,6 +179,8 @@ type Deps struct {
 	// Immich serves the server admin's allow-list of outside addresses and Immich
 	// sources for picture frames. Nil leaves them off.
 	Immich ImmichService
+	// Cameras serves the household camera registry, viewing grants and snapshots. Nil leaves them off.
+	Cameras CameraService
 	// Albums serves photo albums and the pictures a paired screen shows. Nil leaves them off.
 	Albums AlbumService
 	// Polls serves shared polls. Nil leaves them off.
@@ -346,6 +348,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Immich != nil && d.Albums != nil && d.Groups != nil {
 			immichRoutes(mux, d.Identity, d.Groups, d.Albums, d.Immich)
+		}
+		if d.Cameras != nil && d.Groups != nil {
+			cameraRoutes(mux, d.Identity, d.Groups, d.Cameras)
 		}
 		if d.Displays != nil && d.Groups != nil {
 			displayRoutes(mux, d.Identity, d.Groups, d.Displays)

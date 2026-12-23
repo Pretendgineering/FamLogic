@@ -183,3 +183,30 @@ func TestRedirectFromAListedHostToAnUnlistedOneIsRefused(t *testing.T) {
 		t.Fatal("a redirect to link-local was followed")
 	}
 }
+
+func TestNoLoopbackRefusesTheServersOwnAddressEvenWhenListed(t *testing.T) {
+	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("x")) }))
+	defer inner.Close()
+	ctx := context.Background()
+	all := func(string) bool { return true }
+	// Control: the same listed address is reachable when loopback is not refused.
+	ok := &Fetcher{AllowHost: all}
+	res, err := ok.Open(ctx, inner.URL, nil)
+	if err != nil {
+		t.Fatalf("control: %v", err)
+	}
+	res.Body.Close()
+	for name, f := range map[string]*Fetcher{
+		"listed":        {AllowHost: all, NoLoopback: true},
+		"allow private": {AllowPrivate: true, NoLoopback: true},
+	} {
+		for _, u := range []string{inner.URL, strings.Replace(inner.URL, "127.0.0.1", "localhost", 1)} {
+			if res, err := f.Open(ctx, u, nil); err == nil {
+				res.Body.Close()
+				t.Fatalf("%s: loopback was reached at %s", name, u)
+			} else if !errors.Is(err, ErrRefused) {
+				t.Fatalf("%s: refused, not a network error: %v", name, err)
+			}
+		}
+	}
+}

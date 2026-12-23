@@ -28,6 +28,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/caldav"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/cameras"
 	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
@@ -322,6 +323,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc
+	calendarSvc.Days = calendarDays{dayProfileSvc}
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
@@ -380,6 +382,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	var immichAPI api.ImmichService
 	if !cfg.Demo {
 		immichAPI = &immich.Service{DB: db, Seal: keyring, Albums: albumSvc}
+	}
+	// Cameras read from addresses the server admin allowed, so the demo, which calls nothing outside, has none.
+	var cameraAPI api.CameraService
+	if !cfg.Demo {
+		cameraAPI = &cameras.Service{DB: db, Seal: keyring, Allow: recordsSvc.Allow}
 	}
 	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now(), Demo: cfg.Demo}
 	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
@@ -451,6 +458,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			SearchHistory:      searchHistory,
 			Albums:             albumSvc,
 			Immich:             immichAPI,
+			Cameras:            cameraAPI,
 			ScreenIdentity:     screenIDSvc,
 			Polls:              pollSvc,
 			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
@@ -601,4 +609,19 @@ type meetingStars struct{ r *rewards.Service }
 func (m meetingStars) Award(ctx context.Context, a records.Actor, member string, amount int, reason, changeID string) (string, error) {
 	e, err := m.r.Adjust(ctx, a, member, amount, reason, changeID)
 	return e.ID, err
+}
+
+// calendarDays shows days with a kind set on the calendar, for the people the viewer may read.
+type calendarDays struct{ d *dayprofiles.Service }
+
+func (c calendarDays) DaysShown(ctx context.Context, a calendar.Actor, from, to time.Time) ([]calendar.DayShown, error) {
+	list, err := c.d.ShownKinds(ctx, a, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]calendar.DayShown, 0, len(list))
+	for _, x := range list {
+		out = append(out, calendar.DayShown{Date: x.Date, Title: x.Person + ": " + x.Kind, SubjectRef: x.Subject})
+	}
+	return out, nil
 }
