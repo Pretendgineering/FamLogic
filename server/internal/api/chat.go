@@ -143,7 +143,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if !decode(w, r, &in) {
 			return
 		}
-		i, err := cs.SetSupervision(r.Context(), a, r.PathValue("membershipId"), in.On)
+		i, err := cs.SetSupervision(r.Context(), a, r.PathValue("membershipId"), in.Supervised)
 		if err != nil {
 			fail(w, err)
 			return

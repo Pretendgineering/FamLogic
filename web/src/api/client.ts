@@ -827,7 +827,7 @@ export class Api {
   chatMessages = (groupId: string, id: string) => this.call<{ messages: ChatMessage[] }>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(id)}/messages`);
   sendChat = (groupId: string, id: string, text: string) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(id)}/messages`, { text });
   chatSupervision = (groupId: string) => this.call<ChatSupervision>('GET', `${this.chatPath(groupId)}/supervision`);
-  setChatSupervision = (groupId: string, membershipId: string, on: boolean) => this.call<unknown>('PUT', `${this.chatPath(groupId)}/supervision/${encodeURIComponent(membershipId)}`, { on });
+  setChatSupervision = (groupId: string, membershipId: string, on: boolean) => this.call<unknown>('PUT', `${this.chatPath(groupId)}/supervision/${encodeURIComponent(membershipId)}`, { supervised: on });
   setChatContact = (groupId: string, membershipId: string, contactId: string, approved: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/contacts`, { membershipId, contactId, approved });
   safeJourneys = (groupId: string) => this.call<{ journeys: SafeJourney[] }>('GET', `${this.safetyPath(groupId)}/journeys`);
   startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);

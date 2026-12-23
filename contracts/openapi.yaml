@@ -33594,9 +33594,9 @@ components:
         of: {type: array, items: {$ref: '#/components/schemas/ChatInterval'}}
     ChatSupervisionSet:
       type: object
-      required: [on]
+      required: [supervised]
       properties:
-        on: {type: boolean}
+        supervised: {type: boolean}
     ChatContactSet:
       type: object
       required: [membershipId, contactId, approved]

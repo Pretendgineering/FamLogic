@@ -15049,7 +15049,7 @@ export interface components {
             of: components["schemas"]["ChatInterval"][];
         };
         ChatSupervisionSet: {
-            on: boolean;
+            supervised: boolean;
         };
         ChatContactSet: {
             /** @description The person who may only message approved contacts. */

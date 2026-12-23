@@ -48,7 +48,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/conversations/c2/messages') return json({ messages: [{ id: 'y1', senderId: 'm3', sender: 'Sam', kind: 'message', text: 'Seen only by supervision', sentAt: '2026-12-23T10:05:00.000Z', mine: false }] });
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}`); log.push({ id: 'x2', senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: '2026-12-23T10:10:00.000Z', mine: true }); return json(log[log.length - 1], 201); }
   if (u.pathname === '/v1/groups/g1/chat/supervision' && req.method() === 'GET') return json({ mine: supervised ? [{ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }] : [], of: [] });
-  if (u.pathname === '/v1/groups/g1/chat/supervision/m2') { const b = req.postDataJSON(); calls.push(`SUPERVISE ${b.on}`); supervised = b.on; return json({ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }); }
+  if (u.pathname === '/v1/groups/g1/chat/supervision/m2') { const b = req.postDataJSON(); calls.push(`SUPERVISE ${b.supervised}`); supervised = b.supervised; return json({ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not found"}' });
 });
 await page.goto(base + '#/groups/chat');

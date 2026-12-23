@@ -5394,7 +5394,7 @@ type ChatSupervision struct {
 
 // ChatSupervisionSet defines model for ChatSupervisionSet.
 type ChatSupervisionSet struct {
-	On bool `json:"on"`
+	Supervised bool `json:"supervised"`
 }
 
 // ChecklistTemplate defines model for ChecklistTemplate.
