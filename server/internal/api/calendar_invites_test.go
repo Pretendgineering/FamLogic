@@ -281,3 +281,48 @@ func TestCalendarRsvpByAPI(t *testing.T) {
 		t.Fatalf("signed out: %d", rec.Code)
 	}
 }
+
+func TestCalendarLeaveByAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Robin", "changeId": "c1"}).Body.Bytes(), &cal)
+	var e CalendarEvent
+	_ = json.Unmarshal(do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Dentist", "start": "2099-12-28T15:00:00", "zone": "UTC", "changeId": "e1"}).Body.Bytes(), &e)
+	do(h, "PUT", g+"/events/"+e.Id+"/invites", fx.rt.Token, map[string]any{"invites": []map[string]any{{"member": fx.mem["Jules"]}}})
+	p := g + "/events/" + e.Id + "/leave-by"
+	if rec := do(h, "PUT", p, fx.jt.Token, map[string]any{"travelMinutes": 20}); rec.Code != 403 {
+		t.Fatalf("an invitee set it: %d", rec.Code)
+	}
+	for _, bad := range []map[string]any{{}, {"travelMinutes": 0}, {"travelMinutes": 9999}, {"savedTripId": "nope"}} {
+		if rec := do(h, "PUT", p, fx.rt.Token, bad); rec.Code != 400 {
+			t.Fatalf("%v: %d %s", bad, rec.Code, rec.Body.String())
+		}
+	}
+	var got CalendarLeaveBy
+	rec := do(h, "PUT", p, fx.rt.Token, map[string]any{"travelMinutes": 20})
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != 200 || got.TravelMinutes == nil || *got.TravelMinutes != 20 || *got.PrepMinutes != 10 || *got.BufferMinutes != 5 {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	got = CalendarLeaveBy{}
+	rec = do(h, "GET", p, fx.jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &got)
+	if rec.Code != 200 || got.TravelMinutes == nil || *got.TravelMinutes != 20 {
+		t.Fatalf("an invitee should read it: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", p, fx.ct.Token, nil); rec.Code != 404 {
+		t.Fatalf("someone who cannot read the event: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", p, fx.jt.Token, nil); rec.Code != 403 {
+		t.Fatalf("an invitee cleared it: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", p, fx.rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("clear: %d", rec.Code)
+	}
+	got = CalendarLeaveBy{}
+	_ = json.Unmarshal(do(h, "GET", p, fx.rt.Token, nil).Body.Bytes(), &got)
+	if got.TravelMinutes != nil {
+		t.Fatal("still set")
+	}
+}

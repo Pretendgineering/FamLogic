@@ -55,6 +55,9 @@ type Service struct {
 	Now     func() time.Time
 	// Notify sends reminders; nil turns them off.
 	Notify Notifier
+	// Trips gives the minutes of one of the actor's saved trips, for leave-by
+	// reminders. Nil turns "use a saved trip" off; typed minutes still work.
+	Trips func(ctx context.Context, a Actor, id string) (int, error)
 	// Routines reads when routines are due, for conflict hints; nil leaves that hint out.
 	Routines RoutineSlots
 	// Fetch reads outside calendars; nil turns subscribing off.
