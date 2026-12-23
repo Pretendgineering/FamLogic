@@ -469,6 +469,42 @@ func (e CalendarInviteResponse) Valid() bool {
 	}
 }
 
+// Defines values for CalendarProposalMyVote.
+const (
+	CalendarProposalMyVoteNo  CalendarProposalMyVote = "no"
+	CalendarProposalMyVoteYes CalendarProposalMyVote = "yes"
+)
+
+// Valid indicates whether the value is a known member of the CalendarProposalMyVote enum.
+func (e CalendarProposalMyVote) Valid() bool {
+	switch e {
+	case CalendarProposalMyVoteNo:
+		return true
+	case CalendarProposalMyVoteYes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarProposalVoteVote.
+const (
+	CalendarProposalVoteVoteNo  CalendarProposalVoteVote = "no"
+	CalendarProposalVoteVoteYes CalendarProposalVoteVote = "yes"
+)
+
+// Valid indicates whether the value is a known member of the CalendarProposalVoteVote enum.
+func (e CalendarProposalVoteVote) Valid() bool {
+	switch e {
+	case CalendarProposalVoteVoteNo:
+		return true
+	case CalendarProposalVoteVoteYes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarRideLeg.
 const (
 	CalendarRideLegDropoff CalendarRideLeg = "dropoff"
@@ -3604,6 +3640,24 @@ func (e UpdateDietaryTagRequestLevel) Valid() bool {
 	}
 }
 
+// Defines values for VoteCalendarProposalRequestVote.
+const (
+	VoteCalendarProposalRequestVoteNo  VoteCalendarProposalRequestVote = "no"
+	VoteCalendarProposalRequestVoteYes VoteCalendarProposalRequestVote = "yes"
+)
+
+// Valid indicates whether the value is a known member of the VoteCalendarProposalRequestVote enum.
+func (e VoteCalendarProposalRequestVote) Valid() bool {
+	switch e {
+	case VoteCalendarProposalRequestVoteNo:
+		return true
+	case VoteCalendarProposalRequestVoteYes:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WakeStateState.
 const (
 	WakeStateStateNearly WakeStateState = "nearly"
@@ -4041,6 +4095,12 @@ type AppPasswordCreated struct {
 // AppPasswordList defines model for AppPasswordList.
 type AppPasswordList struct {
 	AppPasswords []AppPassword `json:"appPasswords"`
+}
+
+// ApplyCalendarProposalRequest defines model for ApplyCalendarProposalRequest.
+type ApplyCalendarProposalRequest struct {
+	BaseRevision int    `json:"baseRevision"`
+	ChangeId     string `json:"changeId"`
 }
 
 // AskLauncherRequest defines model for AskLauncherRequest.
@@ -4515,6 +4575,49 @@ type CalendarOverride struct {
 	Start     *string `json:"start,omitempty"`
 	Title     *string `json:"title,omitempty"`
 }
+
+// CalendarProposal defines model for CalendarProposal.
+type CalendarProposal struct {
+	CreatedAt time.Time `json:"createdAt"`
+	End       *string   `json:"end,omitempty"`
+	EventId   string    `json:"eventId"`
+	Id        string    `json:"id"`
+
+	// MyClash The new time overlaps something on my own calendar.
+	MyClash bool                    `json:"myClash"`
+	MyVote  *CalendarProposalMyVote `json:"myVote,omitempty"`
+	NoCount int                     `json:"noCount"`
+
+	// OccurrenceKey The date of a repeating event it is for; empty for a single event.
+	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
+	ProposedBy    string  `json:"proposedBy"`
+
+	// Start Wall-clock start in the event's own zone.
+	Start string `json:"start"`
+
+	// Votes Who answered what. Only for those who may edit the event or organise it.
+	Votes    *[]CalendarProposalVote `json:"votes,omitempty"`
+	YesCount int                     `json:"yesCount"`
+}
+
+// CalendarProposalMyVote defines model for CalendarProposal.MyVote.
+type CalendarProposalMyVote string
+
+// CalendarProposalList defines model for CalendarProposalList.
+type CalendarProposalList struct {
+	Proposals []CalendarProposal `json:"proposals"`
+}
+
+// CalendarProposalVote defines model for CalendarProposalVote.
+type CalendarProposalVote struct {
+	// Clash The new time overlaps something on their own calendar. Never says what.
+	Clash    bool                     `json:"clash"`
+	MemberId string                   `json:"memberId"`
+	Vote     CalendarProposalVoteVote `json:"vote"`
+}
+
+// CalendarProposalVoteVote defines model for CalendarProposalVote.Vote.
+type CalendarProposalVoteVote string
 
 // CalendarRide defines model for CalendarRide.
 type CalendarRide struct {
@@ -5282,6 +5385,13 @@ type CreateCalendarFeedRequest struct {
 	// CalendarId Limit the feed to one calendar; omit for everything I can read.
 	CalendarId *string `json:"calendarId,omitempty"`
 	Name       string  `json:"name"`
+}
+
+// CreateCalendarProposalRequest defines model for CreateCalendarProposalRequest.
+type CreateCalendarProposalRequest struct {
+	End           *string `json:"end,omitempty"`
+	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
+	Start         string  `json:"start"`
 }
 
 // CreateCalendarRequest defines model for CreateCalendarRequest.
@@ -9794,6 +9904,14 @@ type VolunteerRequest struct {
 	Take     bool   `json:"take"`
 }
 
+// VoteCalendarProposalRequest defines model for VoteCalendarProposalRequest.
+type VoteCalendarProposalRequest struct {
+	Vote VoteCalendarProposalRequestVote `json:"vote"`
+}
+
+// VoteCalendarProposalRequestVote defines model for VoteCalendarProposalRequest.Vote.
+type VoteCalendarProposalRequestVote string
+
 // WakeDay defines model for WakeDay.
 type WakeDay struct {
 	Bedtime int `json:"bedtime"`
@@ -10349,6 +10467,9 @@ type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
 // SetCalendarEventLeaveByJSONRequestBody defines body for SetCalendarEventLeaveBy for application/json ContentType.
 type SetCalendarEventLeaveByJSONRequestBody = SetCalendarLeaveByRequest
 
+// ProposeCalendarEventTimeJSONRequestBody defines body for ProposeCalendarEventTime for application/json ContentType.
+type ProposeCalendarEventTimeJSONRequestBody = CreateCalendarProposalRequest
+
 // ChangeCalendarEventRideJSONRequestBody defines body for ChangeCalendarEventRide for application/json ContentType.
 type ChangeCalendarEventRideJSONRequestBody = CalendarRideRequest
 
@@ -10621,6 +10742,12 @@ type UpdateTrackerJSONRequestBody = TrackerRequest
 
 // AddTrackerEntryJSONRequestBody defines body for AddTrackerEntry for application/json ContentType.
 type AddTrackerEntryJSONRequestBody = TrackerEntryRequest
+
+// ApplyCalendarProposalJSONRequestBody defines body for ApplyCalendarProposal for application/json ContentType.
+type ApplyCalendarProposalJSONRequestBody = ApplyCalendarProposalRequest
+
+// VoteCalendarProposalJSONRequestBody defines body for VoteCalendarProposal for application/json ContentType.
+type VoteCalendarProposalJSONRequestBody = VoteCalendarProposalRequest
 
 // PreviewQuickAddJSONRequestBody defines body for PreviewQuickAdd for application/json ContentType.
 type PreviewQuickAddJSONRequestBody = QuickAddRequest
