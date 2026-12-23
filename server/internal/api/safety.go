@@ -32,6 +32,11 @@ type SafetyService interface {
 	SOSList(ctx context.Context, a records.Actor) ([]safety.SOS, error)
 	RespondSOS(ctx context.Context, a records.Actor, id, response string, etaMin int) (safety.SOS, error)
 	ResolveSOS(ctx context.Context, a records.Actor, id string) (safety.SOS, error)
+	SaveCard(ctx context.Context, a records.Actor, in safety.CardInput) (safety.Card, error)
+	MyCard(ctx context.Context, a records.Actor) (safety.Card, error)
+	CardOf(ctx context.Context, a records.Actor, owner string) (safety.Card, error)
+	SharedWithMe(ctx context.Context, a records.Actor) ([]safety.Contact, error)
+	RemoveCard(ctx context.Context, a records.Actor) error
 }
 
 func apiSafetyContacts(list []safety.Contact) SafetyContactList {
@@ -244,6 +249,60 @@ func safetyRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SafetyService) 
 		}
 		writeJSON(w, http.StatusOK, apiSOS(x))
 	})
+	route("GET "+base+"/emergency", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		c, err := ss.MyCard(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiEmergencyCard(c))
+	})
+	route("PUT "+base+"/emergency", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in EmergencyCardInput
+		if !decode(w, r, &in) {
+			return
+		}
+		list := func(p *[]string) []string {
+			if p == nil {
+				return nil
+			}
+			return *p
+		}
+		c, err := ss.SaveCard(r.Context(), a, safety.CardInput{Conditions: list(in.Conditions), Allergies: list(in.Allergies), Medications: list(in.Medications),
+			Notes: derefString(in.Notes), LockScreen: in.LockScreen != nil && *in.LockScreen, Viewers: list(in.Viewers)})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiEmergencyCard(c))
+	})
+	route("DELETE "+base+"/emergency", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ss.RemoveCard(r.Context(), a); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/emergency/shared", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ss.SharedWithMe(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := EmergencyPeopleList{People: make([]SafetyPerson, 0, len(list))}
+		for _, c := range list {
+			out.People = append(out.People, SafetyPerson{MembershipId: c.MembershipID, Name: c.Name})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("GET "+base+"/emergency/{membershipId}", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		c, err := ss.CardOf(r.Context(), a, r.PathValue("membershipId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiEmergencyCard(c))
+	})
 	route("GET "+base+"/rides", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := ss.Rides(r.Context(), a)
 		if err != nil {
@@ -310,6 +369,22 @@ func apiSOS(x safety.SOS) SafetySos {
 	out := SafetySos{Id: x.ID, Subject: x.Subject, SubjectId: x.SubjectID, Note: x.Note, Practice: x.Practice, State: SafetySosState(x.State), At: x.At, LastSentAt: x.LastSentAt, ResolvedAt: x.ResolvedAt, Recipients: make([]SafetySosRecipient, 0, len(x.Recipients))}
 	for _, r := range x.Recipients {
 		out.Recipients = append(out.Recipients, SafetySosRecipient{MembershipId: r.MembershipID, Name: r.Name, State: SafetySosRecipientState(r.State), SentAt: r.SentAt, Response: r.Response, EtaMin: r.EtaMin, AnsweredAt: r.AnsweredAt})
+	}
+	return out
+}
+
+func apiEmergencyCard(c safety.Card) EmergencyCard {
+	out := EmergencyCard{MembershipId: c.MembershipID, Name: c.Name, Mine: c.Mine, Exists: c.Exists, Conditions: c.Conditions, Allergies: c.Allergies, Medications: c.Medications, Notes: c.Notes, LockScreen: c.LockScreen, UpdatedAt: c.UpdatedAt}
+	if c.Mine {
+		vs := make([]SafetyPerson, 0, len(c.Viewers))
+		for _, v := range c.Viewers {
+			vs = append(vs, SafetyPerson{MembershipId: v.MembershipID, Name: v.Name})
+		}
+		ws := make([]EmergencyCardView, 0, len(c.Views))
+		for _, v := range c.Views {
+			ws = append(ws, EmergencyCardView{ViewerId: v.ViewerID, Viewer: v.Viewer, At: v.At})
+		}
+		out.Viewers, out.Views = &vs, &ws
 	}
 	return out
 }

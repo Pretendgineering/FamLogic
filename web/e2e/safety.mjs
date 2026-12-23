@@ -25,6 +25,7 @@ const ctx = await browser.newContext({ viewport: { width: 390, height: 1600 } })
 const page = await ctx.newPage();
 const calls = [];
 let contacts = [];
+let card = { membershipId: 'm1', name: 'Robin', mine: true, exists: false, conditions: [], allergies: [], medications: [], notes: '', lockScreen: false, updatedAt: '', viewers: [], views: [{ viewerId: 'm2', viewer: 'Casey', at: '2026-12-23T10:00:00Z' }] };
 let plans = [];
 let alerts = [{ id: 'a1', subject: 'Sam', subjectId: 'm3', kind: 'missed_arrival', ref: 'p1', practice: false, at: new Date().toISOString(), recipients: [{ membershipId: 'm1', name: 'Robin', role: 'primary', state: 'sent', sentAt: new Date().toISOString(), acknowledgedAt: '' }] }];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
@@ -64,6 +65,10 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/safety/nudges' && req.method() === 'GET') return json({ nudges: [{ id: 'n1', kind: 'call_me', from: 'Casey', fromId: 'm2', to: 'Robin', toId: 'm1', at: '', seen: false }] });
   if (u.pathname === '/v1/groups/g1/safety/nudges') { const b = req.postDataJSON(); calls.push(`NUDGE ${b.kind} ${b.to}`); return json({ id: 'n2', kind: b.kind, from: 'Robin', fromId: 'm1', to: 'Casey', toId: b.to, at: '', seen: false }, 201); }
   if (u.pathname === '/v1/groups/g1/safety/nudges/n1/seen') { calls.push('SEEN n1'); return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/safety/emergency/shared') return json({ people: [{ membershipId: 'm2', name: 'Casey' }] });
+  if (u.pathname === '/v1/groups/g1/safety/emergency/m2') { calls.push('OPEN_CARD'); return json({ membershipId: 'm2', name: 'Casey', mine: false, exists: true, conditions: [], allergies: ['Peanuts'], medications: ['Inhaler'], notes: 'Blue bag', lockScreen: false, updatedAt: '' }); }
+  if (u.pathname === '/v1/groups/g1/safety/emergency' && req.method() === 'PUT') { const b = req.postDataJSON(); calls.push(`CARD ${b.allergies.join('+')} ${b.viewers.join(',')} ${b.lockScreen}`); card = { ...card, allergies: b.allergies, exists: true, viewers: b.viewers.map((v) => ({ membershipId: v, name: 'Casey' })) }; return json(card); }
+  if (u.pathname === '/v1/groups/g1/safety/emergency') return json(card);
   if (u.pathname === '/v1/groups/g1/safety/sos' && req.method() === 'GET') return json({ sos: [{ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [{ membershipId: 'm2', name: 'Casey', state: 'sent', sentAt: '', response: '', etaMin: 0, answeredAt: '' }] }] });
   if (u.pathname === '/v1/groups/g1/safety/sos') { const b = req.postDataJSON(); calls.push(`SOS ${b.practice}`); return json({ id: 's2', subject: 'Robin', subjectId: 'm1', note: '', practice: b.practice, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }, 201); }
   if (u.pathname === '/v1/groups/g1/safety/sos/s1/resolve') { calls.push('SOS_OK'); return json({ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'resolved', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }); }
@@ -134,6 +139,16 @@ check(calls.includes('SOS true'), 'a practice SOS is sent as practice after the 
 await safety.getByRole('button', { name: 'I am OK' }).click();
 await page.waitForSelector('text=Ended. Your contacts were told.');
 check(calls.includes('SOS_OK'), 'I am OK ends my SOS');
+await safety.getByLabel('Allergies, one per line').fill('Peanuts\nBee stings');
+await safety.getByLabel('Let my phone show this card').check();
+await safety.getByRole('group', { name: 'Who may read it' }).getByLabel('Casey').check();
+await safety.getByRole('button', { name: 'Save my card' }).click();
+await page.waitForSelector('text=Saved.');
+check(calls.includes('CARD Peanuts+Bee stings m2 true'), 'the card saved with its list and the lock screen choice: ' + calls.join('|'));
+check((await text()).includes('Casey read it on 2026-12-23'), 'the owner sees who read the card');
+await safety.getByRole('button', { name: "Open Casey's card" }).click();
+await page.waitForSelector("text=Peanuts");
+check(calls.includes('OPEN_CARD') && (await text()).includes('Opening a card tells its owner.'), 'opening a shared card is said to tell its owner');
 await ctx.close();
 await browser.close();
 server.close();

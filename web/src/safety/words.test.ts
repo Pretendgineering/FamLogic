@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
+import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine } from './words';
 
 describe('safety words', () => {
   it('reads and writes times', () => {
@@ -25,5 +25,10 @@ describe('safety words', () => {
     expect(sosRecipientLine({ name: 'Jules', state: 'sent', response: 'on_my_way', etaMin: 15 })).toBe('Jules: Sent, on the way, about 15 minutes');
     expect(sosRecipientLine({ name: 'Pat', state: 'failed', response: '', etaMin: 0 })).toBe('Pat: Could not be sent, no answer yet');
     expect(sosRecipientLine({ name: 'Pat', state: 'simulated', response: 'seen', etaMin: 0 })).toBe('Pat: Would have been sent, has seen it');
+  });
+  it('turns lines into card items and back, and words who read a card', () => {
+    expect(linesToItems('Peanuts\n  \n Bee stings ')).toEqual(['Peanuts', 'Bee stings']);
+    expect(itemsToLines(['Peanuts', 'Bee stings'])).toBe('Peanuts\nBee stings');
+    expect(viewLine({ viewer: 'Jules', at: '2026-12-23T10:00:00Z' })).toBe('Jules read it on 2026-12-23');
   });
 });
