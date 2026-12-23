@@ -235,7 +235,7 @@
                 {#each t.items as it (it.id)}
                   <li>
                     <label class="item"><input type="checkbox" checked={it.done} onchange={(e) => void tick(t, it.id, (e.currentTarget as HTMLInputElement).checked)} /> <span class={it.done ? 'struck' : ''}>{it.text}</span></label>
-                    {#if it.done && it.by}<span class="by">{who.get(it.by) ?? 'Someone'}</span>{/if}
+                    {#if it.done && it.by}<span class="by">{who.get(it.by) ?? 'Someone'}{it.via ? `, through ${it.via}` : ''}</span>{/if}
                   </li>
                 {/each}
               </ul>

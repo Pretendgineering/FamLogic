@@ -7,6 +7,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/agents"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 // AgentAuth checks an agent credential on each use (see agents.Service.Authorize).
@@ -14,6 +15,12 @@ type AgentAuth interface {
 	Authorize(ctx context.Context, secret, groupID, area, action string) (agents.Decision, error)
 	Touch(ctx context.Context, credentialID string) error
 }
+
+// agentSession starts the session id of a request made with a credential.
+const agentSession = "agent:"
+
+// isAgent says whether a request was made with a credential rather than a person's own sign-in.
+func isAgent(p identity.Principal) bool { return strings.HasPrefix(p.SessionID, agentSession) }
 
 // agentOr is authed for a route an agent credential may also use. A person's own sign-in works exactly
 // as before. A credential (its secret starts with agents.SecretPrefix) works only here, only for the
@@ -52,6 +59,7 @@ func agentOr(id Identity, ag AgentAuth, area, action string, h func(http.Respons
 			return
 		}
 		_ = ag.Touch(r.Context(), d.CredentialID)
-		h(w, r, identity.Principal{AccountID: d.AccountID, SessionID: "agent:" + d.CredentialID})
+		r = r.WithContext(records.WithVia(r.Context(), "AI and API access: "+d.Name))
+		h(w, r, identity.Principal{AccountID: d.AccountID, SessionID: agentSession + d.CredentialID})
 	}
 }
