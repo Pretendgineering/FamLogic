@@ -483,6 +483,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/quickadd/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a line of plain words as a proposed task or event
+         * @description Uses fixed rules, never AI, for common dates, times, repeats and member names. Writes nothing; the client saves through the ordinary create calls, which check permissions. Anything unclear comes back as a question and nothing is guessed.
+         */
+        post: operations["previewQuickAdd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/members/{membershipId}/admin": {
         parameters: {
             query?: never;
@@ -7999,6 +8019,32 @@ export interface components {
             until?: string;
             confirmed: boolean;
         };
+        QuickAddRequest: {
+            text: string;
+            /** @description IANA time zone the person's own clock is in. Defaults to UTC. */
+            zone?: string;
+        };
+        QuickAddQuestion: {
+            /** @enum {string} */
+            field: "date" | "time" | "person" | "repeat";
+            message: string;
+            options?: string[];
+        };
+        QuickAddPreview: {
+            /** @enum {string} */
+            destination: "task" | "event";
+            title: string;
+            /** @description YYYY-MM-DD in the person's zone. */
+            date?: string;
+            /** @description HH:MM, 24 hour. */
+            time?: string;
+            /** @description An RRULE value. */
+            repeat?: string;
+            people?: string[];
+            questions?: components["schemas"]["QuickAddQuestion"][];
+            /** @description True when nothing is unclear; the person still confirms. */
+            ready: boolean;
+        };
         MemberList: {
             members: components["schemas"]["Member"][];
         };
@@ -12969,6 +13015,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MemberList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I am not an active member of it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewQuickAdd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuickAddRequest"];
+            };
+        };
+        responses: {
+            /** @description The proposed record and what is still unclear. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuickAddPreview"];
+                };
+            };
+            /** @description The line is empty, too long, or the time zone is unknown. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Not signed in. */

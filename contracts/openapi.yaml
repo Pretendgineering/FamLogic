@@ -1027,6 +1027,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/quickadd/preview:
+    post:
+      operationId: previewQuickAdd
+      summary: Read a line of plain words as a proposed task or event
+      description: Uses fixed rules, never AI, for common dates, times, repeats and member names. Writes nothing; the client saves through the ordinary create calls, which check permissions. Anything unclear comes back as a question and nothing is guessed.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: groupId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuickAddRequest'
+      responses:
+        '200':
+          description: The proposed record and what is still unclear.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickAddPreview'
+        '400':
+          description: The line is empty, too long, or the time zone is unknown.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I am not an active member of it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/members/{membershipId}/admin:
     put:
       operationId: setGroupAdmin
@@ -20791,6 +20836,38 @@ components:
           description: Optional end of the suspension.
         confirmed:
           type: boolean
+    QuickAddRequest:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string, maxLength: 300}
+        zone: {type: string, description: "IANA time zone the person's own clock is in. Defaults to UTC."}
+    QuickAddQuestion:
+      type: object
+      required: [field, message]
+      properties:
+        field: {type: string, enum: [date, time, person, repeat]}
+        message: {type: string}
+        options:
+          type: array
+          items: {type: string}
+    QuickAddPreview:
+      type: object
+      required: [destination, title, ready]
+      properties:
+        destination: {type: string, enum: [task, event]}
+        title: {type: string}
+        date: {type: string, description: "YYYY-MM-DD in the person's zone."}
+        time: {type: string, description: "HH:MM, 24 hour."}
+        repeat: {type: string, description: An RRULE value.}
+        people:
+          type: array
+          items: {type: string, description: Membership id.}
+        questions:
+          type: array
+          items:
+            $ref: '#/components/schemas/QuickAddQuestion'
+        ready: {type: boolean, description: True when nothing is unclear; the person still confirms.}
     MemberList:
       type: object
       required: [members]
