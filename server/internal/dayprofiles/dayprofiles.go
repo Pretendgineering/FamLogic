@@ -37,6 +37,9 @@ type Profile struct {
 	Icon  string `json:"icon"`
 	// Handover marks a change into or out of this kind as a change of home, which is reminded the day before.
 	Handover bool `json:"handover"`
+	// Packing is a short note to take along when the day comes (a change of home). It is given only to people
+	// who may set days, to edit it; people who may only read a person's days see it on the days themselves.
+	Packing string `json:"packing,omitempty"`
 }
 
 // ProfileInput makes or changes a kind of day.
@@ -47,6 +50,8 @@ type ProfileInput struct {
 	Icon  string
 	// Handover is the new choice; nil leaves it as it was (a client that does not know it).
 	Handover *bool
+	// Packing is the new note; nil leaves it as it was.
+	Packing *string
 }
 
 // Service holds the day profiles.
@@ -107,7 +112,8 @@ func (s *Service) Profiles(ctx context.Context, a records.Actor) ([]Profile, err
 	if !s.may(ctx, a, "view") {
 		return nil, ErrNotAllowed
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, color, icon, handover FROM day_profiles WHERE group_id = ? AND retired_at IS NULL ORDER BY name_key`, a.GroupID)
+	canSeePacking := s.may(ctx, a, "assign")
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, name, color, icon, handover, packing FROM day_profiles WHERE group_id = ? AND retired_at IS NULL ORDER BY name_key`, a.GroupID)
 	if err != nil {
 		return nil, err
 	}
@@ -116,10 +122,13 @@ func (s *Service) Profiles(ctx context.Context, a records.Actor) ([]Profile, err
 	for rows.Next() {
 		var p Profile
 		var h int
-		if err := rows.Scan(&p.ID, &p.Name, &p.Color, &p.Icon, &h); err != nil {
+		if err := rows.Scan(&p.ID, &p.Name, &p.Color, &p.Icon, &h, &p.Packing); err != nil {
 			return nil, err
 		}
 		p.Handover = h == 1
+		if !canSeePacking {
+			p.Packing = ""
+		}
 		out = append(out, p)
 	}
 	return out, rows.Err()
@@ -148,13 +157,20 @@ func (s *Service) SaveProfile(ctx context.Context, a records.Actor, in ProfileIn
 		hand = 1
 	}
 	keep := in.Handover == nil
+	pack, keepPack := "", in.Packing == nil
+	if in.Packing != nil {
+		pack = strings.TrimSpace(*in.Packing)
+		if len([]rune(pack)) > 500 {
+			return Profile{}, fmt.Errorf("%w: a packing note is up to 500 characters", ErrBad)
+		}
+	}
 	if in.ID == "" {
 		in.ID = ids.New("dp", s.now())
-		_, err = s.DB.ExecContext(ctx, `INSERT INTO day_profiles (id, group_id, name, name_key, color, icon, handover, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-			in.ID, a.GroupID, in.Name, key, in.Color, in.Icon, hand, me, s.now().UTC().Format(time.RFC3339))
+		_, err = s.DB.ExecContext(ctx, `INSERT INTO day_profiles (id, group_id, name, name_key, color, icon, handover, packing, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			in.ID, a.GroupID, in.Name, key, in.Color, in.Icon, hand, pack, me, s.now().UTC().Format(time.RFC3339))
 	} else {
 		var res sql.Result
-		res, err = s.DB.ExecContext(ctx, `UPDATE day_profiles SET name = ?, name_key = ?, color = ?, icon = ?, handover = CASE WHEN ? THEN handover ELSE ? END WHERE id = ? AND group_id = ? AND retired_at IS NULL`, in.Name, key, in.Color, in.Icon, keep, hand, in.ID, a.GroupID)
+		res, err = s.DB.ExecContext(ctx, `UPDATE day_profiles SET name = ?, name_key = ?, color = ?, icon = ?, handover = CASE WHEN ? THEN handover ELSE ? END, packing = CASE WHEN ? THEN packing ELSE ? END WHERE id = ? AND group_id = ? AND retired_at IS NULL`, in.Name, key, in.Color, in.Icon, keep, hand, keepPack, pack, in.ID, a.GroupID)
 		if err == nil {
 			if n, _ := res.RowsAffected(); n == 0 {
 				return Profile{}, ErrNotFound
@@ -168,8 +184,9 @@ func (s *Service) SaveProfile(ctx context.Context, a records.Actor, in ProfileIn
 		return Profile{}, err
 	}
 	var h int
-	_ = s.DB.QueryRowContext(ctx, `SELECT handover FROM day_profiles WHERE id = ?`, in.ID).Scan(&h)
-	return Profile{ID: in.ID, Name: in.Name, Color: in.Color, Icon: in.Icon, Handover: h == 1}, nil
+	var packing string
+	_ = s.DB.QueryRowContext(ctx, `SELECT handover, packing FROM day_profiles WHERE id = ?`, in.ID).Scan(&h, &packing)
+	return Profile{ID: in.ID, Name: in.Name, Color: in.Color, Icon: in.Icon, Handover: h == 1, Packing: packing}, nil
 }
 
 // RetireProfile removes a kind of day. Assignments of it stop applying. Needs edit_shared.
@@ -381,9 +398,20 @@ func (s *Service) Days(ctx context.Context, a records.Actor, subject, from strin
 	if err != nil {
 		return nil, err
 	}
+	notes := map[string]string{}
+	if pr, err := s.DB.QueryContext(ctx, `SELECT id, packing FROM day_profiles WHERE group_id = ? AND packing <> '' AND retired_at IS NULL`, a.GroupID); err == nil {
+		for pr.Next() {
+			var id, p string
+			if pr.Scan(&id, &p) == nil {
+				notes[id] = p
+			}
+		}
+		pr.Close()
+	}
 	out := make([]Resolution, len(dates))
 	for i, d := range dates {
 		out[i] = Resolve(subject, d, as.Rules, as.Overrides)
+		out[i].Packing = notes[out[i].ProfileID]
 	}
 	return out, nil
 }
