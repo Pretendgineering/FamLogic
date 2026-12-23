@@ -298,6 +298,10 @@ export class Api {
   eventRides = (groupId: string, eventId: string) => this.call<CalendarRides>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`);
   changeRide = (groupId: string, eventId: string, body: { leg: 'dropoff' | 'pickup'; action: 'offer' | 'ask' | 'swap' | 'accept' | 'decline' | 'step_down'; occurrence?: string; member?: string }) =>
     this.call<CalendarRide>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`, body);
+  eventLeaveBy = (groupId: string, eventId: string) => this.call<components['schemas']['CalendarLeaveBy']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`);
+  setEventLeaveBy = (groupId: string, eventId: string, body: components['schemas']['SetCalendarLeaveByRequest']) =>
+    this.call<components['schemas']['CalendarLeaveBy']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`, body);
+  clearEventLeaveBy = (groupId: string, eventId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`);
   eventRsvpBy = (groupId: string, eventId: string) => this.call<{ dueAt?: string }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`);
   setEventRsvpBy = (groupId: string, eventId: string, dueAt: string | null) =>
     this.call<{ dueAt?: string }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`, dueAt ? { dueAt } : {});

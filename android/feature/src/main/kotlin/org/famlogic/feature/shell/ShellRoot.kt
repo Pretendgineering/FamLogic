@@ -228,10 +228,34 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting) }
         val tiles by model.tileData.state.collectAsState()
         var quickOpen by rememberSaveable { mutableStateOf(false) }
-        if (quickOpen) {
+        var searchOpen by rememberSaveable { mutableStateOf(false) }
+        // A search result for the Board or the Feed asks Home to open that screen.
+        val wanted by model.openHome.collectAsState()
+        LaunchedEffect(wanted) {
+            when (wanted) { "board" -> boardOpen = true; "feed" -> feedOpen = true }
+            if (wanted != null) { searchOpen = false; model.openHome.value = null }
+        }
+        if (searchOpen) {
+            LaunchedEffect(Unit) { model.search.open() }
+            org.famlogic.feature.search.SearchCard(model.search, state.groups, onClose = { searchOpen = false }, onOpen = { hit ->
+                if (hit.groupId != active.groupId) model.choose(hit.groupId)
+                searchOpen = false
+                when (val d = org.famlogic.core.search.SearchWords.destination(hit.module)) {
+                    org.famlogic.core.search.Destination.Tasks -> model.go(Section.Tasks)
+                    org.famlogic.core.search.Destination.Calendar -> model.go(Section.Calendar)
+                    is org.famlogic.core.search.Destination.GroupPart -> { model.openPart.value = d.feature; model.go(Section.Groups) }
+                    org.famlogic.core.search.Destination.Board -> model.openHome.value = "board"
+                    org.famlogic.core.search.Destination.Feed -> model.openHome.value = "feed"
+                    org.famlogic.core.search.Destination.Home -> {}
+                }
+            })
+        } else if (quickOpen) {
             LaunchedEffect(active.groupId) { model.quickAdd.open(active.groupId) }
             org.famlogic.feature.quickadd.QuickAddCard(model.quickAdd, onClose = { quickOpen = false })
-        } else FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Secondary)
+        } else androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Fam.space(2))) {
+            FamButton("Search", { searchOpen = true }, kind = ButtonKind.Secondary)
+            FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Secondary)
+        }
         HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {
@@ -251,6 +275,9 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
     val active = state.active
     // Groups is a short list of the parts of the group; each opens on its own screen with a way back (as on the web).
     var part by rememberSaveable { mutableStateOf<String?>(null) }
+    // A search result for a part of the group opens it.
+    val requested by model.openPart.collectAsState()
+    LaunchedEffect(requested) { requested?.let { part = it; model.openPart.value = null } }
     LaunchedEffect(active?.groupId, active?.membershipId) { model.loadViewable() }
     val feature = part?.let { runCatching { GroupFeature.valueOf(it) }.getOrNull() }
     if (feature != null && active != null && feature in GroupFeature.visible(active.isGroupAdmin, state.viewable)) {

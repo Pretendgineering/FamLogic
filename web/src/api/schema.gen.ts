@@ -4241,6 +4241,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/leave-by": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * An event's leave-by setting
+         * @description Anyone who can read the event may ask. Empty when none is set.
+         */
+        get: operations["getCalendarEventLeaveBy"];
+        /**
+         * Set when to leave for an event
+         * @description Needs the right to edit the event. Give the travel minutes by hand, or name one of my saved trips to copy its minutes (no automatic travel time). The reminder goes to the driver of each leg, or the organiser for the way there when nobody is driving, once it is time to start getting ready.
+         */
+        put: operations["setCalendarEventLeaveBy"];
+        post?: never;
+        /** Remove an event's leave-by setting */
+        delete: operations["clearCalendarEventLeaveBy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/events/{eventId}/rsvp-by": {
         parameters: {
             query?: never;
@@ -10570,6 +10598,22 @@ export interface components {
         };
         CalendarHints: {
             hints: components["schemas"]["CalendarHint"][];
+        };
+        CalendarLeaveBy: {
+            travelMinutes?: number;
+            /** @description Time to get ready before leaving. */
+            prepMinutes?: number;
+            /** @description Time to arrive early. */
+            bufferMinutes?: number;
+        };
+        SetCalendarLeaveByRequest: {
+            travelMinutes?: number;
+            /** @description One of my saved trips; its minutes are copied. */
+            savedTripId?: string;
+            /** @description Default 10. */
+            prepMinutes?: number;
+            /** @description Default 5. */
+            bufferMinutes?: number;
         };
         CalendarRsvpBy: {
             /** Format: date-time */
@@ -26443,6 +26487,158 @@ export interface operations {
                 };
             };
             /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCalendarEventLeaveBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarLeaveBy"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setCalendarEventLeaveBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCalendarLeaveByRequest"];
+            };
+        };
+        responses: {
+            /** @description The setting as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarLeaveBy"];
+                };
+            };
+            /** @description The minutes are out of range, or the saved trip is not one of mine. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description I may not edit this event. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clearCalendarEventLeaveBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description I may not edit this event. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event. */
             404: {
                 headers: {
                     [name: string]: unknown;
