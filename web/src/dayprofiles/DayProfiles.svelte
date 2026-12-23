@@ -7,6 +7,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import DayChanges from './DayChanges.svelte';
   import Away from './Away.svelte';
+  import SchoolCalendar from './SchoolCalendar.svelte';
 
   let { api, group }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -231,6 +232,7 @@
 {/if}
 
 {#if kinds && kinds.canAssign && kinds.profiles.length > 0 && loaded}
+  <SchoolCalendar {api} {group} {kinds} {members} />
   <DayChanges {api} {group} {kinds} {members} />
 {/if}
 

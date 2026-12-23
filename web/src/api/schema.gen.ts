@@ -3014,6 +3014,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/day-profiles/school-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a child's days off from a school calendar file
+         * @description Reads the all-day events of an iCalendar file and sets the chosen kind of day on those dates for one person, above their weekly rules. With apply left out or false it only says what would be made. Saving replaces that person's earlier school import and nothing else.
+         */
+        post: operations["importSchoolCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/day-profiles/assignments/{assignmentId}": {
         parameters: {
             query?: never;
@@ -13590,6 +13612,30 @@ export interface components {
             from?: string;
             to?: string;
         };
+        SchoolImportRequest: {
+            /** @description The membership id of the child the calendar is for. */
+            subject: string;
+            /** @description The kind of day to set on the days the calendar marks off, such as Holiday. */
+            kindId: string;
+            /** @description The iCalendar file as text. */
+            ics: string;
+            /** @description A time zone for times with none, like Europe/London. */
+            zone?: string;
+            /** @description Save it. Left out or false only shows what would be made. */
+            apply?: boolean;
+        };
+        SchoolSpan: {
+            from: string;
+            to: string;
+        };
+        SchoolImportResult: {
+            spans: components["schemas"]["SchoolSpan"][];
+            /** @description Events that were not days off (timed or repeating) or could not be read. */
+            skipped: number;
+            /** @description Stretches from this person's earlier import that saving replaces. */
+            replaced: number;
+            saved: boolean;
+        };
         DayOverrideRequest: {
             subject?: string;
             group?: boolean;
@@ -23111,6 +23157,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DayOverride"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, person or kind of day. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    importSchoolCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchoolImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Read, and saved when apply was true. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolImportResult"];
                 };
             };
             /** @description Not valid. */

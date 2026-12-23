@@ -542,6 +542,7 @@ export class Api {
   retireDayKind = (groupId: string, id: string) => this.call<void>('DELETE', `${this.dp(groupId)}/kinds/${encodeURIComponent(id)}`);
   dayAssignments = (groupId: string, subject: string) => this.call<DayAssignments>('GET', `${this.dp(groupId)}/assignments?subject=${encodeURIComponent(subject)}`);
   addDayRule = (groupId: string, b: DayRuleRequest) => this.call<components['schemas']['DayRule']>('POST', `${this.dp(groupId)}/rules`, b);
+  importSchoolCalendar = (groupId: string, b: { subject: string; kindId: string; ics: string; zone?: string; apply?: boolean }) => this.call<components['schemas']['SchoolImportResult']>('POST', `${this.dp(groupId)}/school-import`, b);
   addDayOverride = (groupId: string, b: DayOverrideRequest) => this.call<components['schemas']['DayOverride']>('POST', `${this.dp(groupId)}/overrides`, b);
   removeDayAssignment = (groupId: string, id: string) => this.call<void>('DELETE', `${this.dp(groupId)}/assignments/${encodeURIComponent(id)}`);
   dayProfileDays = (groupId: string, subject: string, from: string, days = 14) => this.call<{ days: DayResolution[] }>('GET', `${this.dp(groupId)}/days?subject=${encodeURIComponent(subject)}&from=${from}&days=${days}`);

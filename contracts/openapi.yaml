@@ -7482,6 +7482,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/school-import:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: importSchoolCalendar
+      summary: Mark a child's days off from a school calendar file
+      description: Reads the all-day events of an iCalendar file and sets the chosen kind of day on those dates for one person, above their weekly rules. With apply left out or false it only says what would be made. Saving replaces that person's earlier school import and nothing else.
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolImportRequest'
+      responses:
+        '200':
+          description: Read, and saved when apply was true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolImportResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/day-profiles/assignments/{assignmentId}:
     parameters:
       - name: groupId
@@ -30664,6 +30715,46 @@ components:
         weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}}
         from: {type: string}
         to: {type: string}
+    SchoolImportRequest:
+      type: object
+      required: [subject, kindId, ics]
+      properties:
+        subject:
+          type: string
+          description: The membership id of the child the calendar is for.
+        kindId:
+          type: string
+          description: The kind of day to set on the days the calendar marks off, such as Holiday.
+        ics:
+          type: string
+          description: The iCalendar file as text.
+        zone:
+          type: string
+          description: A time zone for times with none, like Europe/London.
+        apply:
+          type: boolean
+          description: Save it. Left out or false only shows what would be made.
+    SchoolSpan:
+      type: object
+      required: [from, to]
+      properties:
+        from: {type: string}
+        to: {type: string}
+    SchoolImportResult:
+      type: object
+      required: [spans, skipped, replaced, saved]
+      properties:
+        spans:
+          type: array
+          items: {$ref: '#/components/schemas/SchoolSpan'}
+        skipped:
+          type: integer
+          description: Events that were not days off (timed or repeating) or could not be read.
+        replaced:
+          type: integer
+          description: Stretches from this person's earlier import that saving replaces.
+        saved:
+          type: boolean
     DayOverrideRequest:
       type: object
       required: [profileId, from, to]

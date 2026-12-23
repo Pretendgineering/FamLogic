@@ -9493,6 +9493,41 @@ type ScaledIngredients struct {
 	Servings    int                `json:"servings"`
 }
 
+// SchoolImportRequest defines model for SchoolImportRequest.
+type SchoolImportRequest struct {
+	// Apply Save it. Left out or false only shows what would be made.
+	Apply *bool `json:"apply,omitempty"`
+
+	// Ics The iCalendar file as text.
+	Ics string `json:"ics"`
+
+	// KindId The kind of day to set on the days the calendar marks off, such as Holiday.
+	KindId string `json:"kindId"`
+
+	// Subject The membership id of the child the calendar is for.
+	Subject string `json:"subject"`
+
+	// Zone A time zone for times with none, like Europe/London.
+	Zone *string `json:"zone,omitempty"`
+}
+
+// SchoolImportResult defines model for SchoolImportResult.
+type SchoolImportResult struct {
+	// Replaced Stretches from this person's earlier import that saving replaces.
+	Replaced int  `json:"replaced"`
+	Saved    bool `json:"saved"`
+
+	// Skipped Events that were not days off (timed or repeating) or could not be read.
+	Skipped int          `json:"skipped"`
+	Spans   []SchoolSpan `json:"spans"`
+}
+
+// SchoolSpan defines model for SchoolSpan.
+type SchoolSpan struct {
+	From string `json:"from"`
+	To   string `json:"to"`
+}
+
 // ScreenIdentifyRequest defines model for ScreenIdentifyRequest.
 type ScreenIdentifyRequest struct {
 	MembershipId string `json:"membershipId"`
@@ -10873,6 +10908,9 @@ type PreviewDayChangeJSONRequestBody = DayPreviewRequest
 
 // AddDayRuleJSONRequestBody defines body for AddDayRule for application/json ContentType.
 type AddDayRuleJSONRequestBody = DayRuleRequest
+
+// ImportSchoolCalendarJSONRequestBody defines body for ImportSchoolCalendar for application/json ContentType.
+type ImportSchoolCalendarJSONRequestBody = SchoolImportRequest
 
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest

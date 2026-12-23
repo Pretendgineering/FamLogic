@@ -26,6 +26,7 @@ type DayProfileService interface {
 	Assignments(ctx context.Context, a records.Actor, subject string) (dayprofiles.Assignments, error)
 	Days(ctx context.Context, a records.Actor, subject, from string, days int) ([]dayprofiles.Resolution, error)
 	Preview(ctx context.Context, a records.Actor, subject, from string, days int, c dayprofiles.Change) ([]dayprofiles.Difference, error)
+	ImportSchool(ctx context.Context, a records.Actor, subject, kindID, zone string, ics []byte, apply bool) (dayprofiles.SchoolImport, error)
 }
 
 func str(p *string) string {
@@ -217,6 +218,24 @@ func dayProfilesRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DayProfile
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiDayOverride(o))
+	})
+	route("POST "+base+"/school-import", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SchoolImportRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 2<<20)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send the school calendar file as text, up to 2 MB")
+			return
+		}
+		apply := in.Apply != nil && *in.Apply
+		res, err := ds.ImportSchool(r.Context(), a, in.Subject, in.KindId, str(in.Zone), []byte(in.Ics), apply)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := SchoolImportResult{Skipped: res.Skipped, Replaced: res.Replaced, Saved: res.Saved, Spans: []SchoolSpan{}}
+		for _, sp := range res.Spans {
+			out.Spans = append(out.Spans, SchoolSpan{From: sp.From, To: sp.To})
+		}
+		writeJSON(w, http.StatusOK, out)
 	})
 	route("DELETE "+base+"/assignments/{assignmentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := ds.Remove(r.Context(), a, r.PathValue("assignmentId")); err != nil {
