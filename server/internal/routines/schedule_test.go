@@ -9,7 +9,13 @@ import (
 func TestTheScheduleListsWhenRoutinesAreDueWithoutStartingAnything(t *testing.T) {
 	f, ctx := newFx(t)
 	f.bedtime(t, nil)
-	f.bedtime(t, func(r *Routine) { r.Title = "Once"; r.Rule = ""; r.Start = "2026-12-23T07:30:00"; r.EndsAfterMin = 0; r.EndWhenDone = false })
+	f.bedtime(t, func(r *Routine) {
+		r.Title = "Once"
+		r.Rule = ""
+		r.Start = "2026-12-23T07:30:00"
+		r.EndsAfterMin = 0
+		r.EndWhenDone = false
+	})
 	f.bedtime(t, func(r *Routine) { r.Title = "On demand"; r.Start = ""; r.Rule = ""; r.Zone = ""; r.EndsAfterMin = 0 })
 	day := time.Date(2026, 12, 23, 0, 0, 0, 0, time.UTC)
 	slots, err := f.c.Schedule(ctx, f.casey, day, day.Add(24*time.Hour))

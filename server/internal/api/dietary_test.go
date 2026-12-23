@@ -16,14 +16,14 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 // Dietary tags over HTTP: an adult tags a child and checks a meal; a younger
 // child sees nothing and cannot check; the result never says a meal is safe.
 func TestDietaryAPI(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "m.db"))
+	db, err := testdb.Open(filepath.Join(dir, "m.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

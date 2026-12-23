@@ -13,12 +13,12 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/recoverykit"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 func TestRecoveryKitAPI(t *testing.T) {
 	dir := t.TempDir()
-	db, _ := store.Open(filepath.Join(dir, "f.db"))
+	db, _ := testdb.Open(filepath.Join(dir, "f.db"))
 	t.Cleanup(func() { db.Close() })
 	ms, _ := migrate.Embedded()
 	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {

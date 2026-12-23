@@ -8,12 +8,12 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 func TestAwayIsReadFromTheStoredAbsencesByDate(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "a.db"))
+	db, err := testdb.Open(filepath.Join(dir, "a.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func mustExec(t *testing.T, db *sql.DB, q string) {
 
 func TestSharedShowsOnlyThoseWhoChoseToShare(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "a.db"))
+	db, err := testdb.Open(filepath.Join(dir, "a.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

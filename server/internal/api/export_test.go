@@ -21,15 +21,15 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
-	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 // Export My Data through the real task service: a person's export holds their own private task and the
 // shared ones they can read, and never another person's private task.
 func TestExportHoldsOnlyWhatThePersonCanRead(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "t.db"))
+	db, err := testdb.Open(filepath.Join(dir, "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestExportHoldsOnlyWhatThePersonCanRead(t *testing.T) {
 // the albums they can read, and never a picture from another person's private album.
 func TestExportOfAlbumsHoldsOnlyPicturesThePersonCanRead(t *testing.T) {
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "t.db"))
+	db, err := testdb.Open(filepath.Join(dir, "t.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
