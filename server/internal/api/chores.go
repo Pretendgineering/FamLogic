@@ -60,7 +60,7 @@ func apiChoreSettings(s chores.Settings) ChoreSettings {
 	open, due, retired, skip := s.OpensBeforeMin, s.DueAfterMin, s.Retired, s.SkipUnavailable
 	adv := ChoreSettingsAdvance(s.Advance)
 	out := ChoreSettings{ChoreId: &s.ChoreID, Mode: ChoreSettingsMode(s.Mode), Members: nonNil(s.Members), Zone: s.Zone, Start: s.Start, Rule: s.Rule,
-		OpensBeforeMinutes: &open, DueAfterMinutes: &due, Retired: &retired, UpdatedAt: &s.UpdatedAt, Advance: &adv, SkipUnavailable: &skip}
+		OpensBeforeMinutes: &open, DueAfterMinutes: &due, Retired: &retired, UpdatedAt: &s.UpdatedAt, Advance: &adv, SkipUnavailable: &skip, OnlyKinds: &s.OnlyKinds, ExceptKinds: &s.ExceptKinds, Essential: &s.Essential}
 	if s.BonusBase > 0 || s.BonusStep > 0 || s.BonusMax > 0 {
 		b := ChoreBonus{Base: &s.BonusBase, Step: &s.BonusStep, EveryMinutes: &s.BonusEveryMin, Max: &s.BonusMax}
 		out.Bonus = &b
@@ -193,6 +193,13 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			set.Advance = string(*in.Advance)
 		}
 		set.SkipUnavailable = in.SkipUnavailable == nil || *in.SkipUnavailable
+		if in.OnlyKinds != nil {
+			set.OnlyKinds = *in.OnlyKinds
+		}
+		if in.ExceptKinds != nil {
+			set.ExceptKinds = *in.ExceptKinds
+		}
+		set.Essential = in.Essential != nil && *in.Essential
 		if b := in.Bonus; b != nil {
 			if b.Base != nil {
 				set.BonusBase = *b.Base

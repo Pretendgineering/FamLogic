@@ -12094,6 +12094,12 @@ export interface components {
             advance?: "schedule" | "completion";
             /** @description Pass over a member who is away on the occurrence's date. Default true. */
             skipUnavailable?: boolean;
+            /** @description Day profile ids. An occurrence is made only for a person whose own day is one of these kinds. Empty or left out is every day. An essential chore ignores it. */
+            onlyKinds?: string[];
+            /** @description Day profile ids. No occurrence is made for a person whose own day is one of these kinds. When nobody's day fits, the occurrence is made as skipped, with a note. */
+            exceptKinds?: string[];
+            /** @description Animal care, medication and the like. No kind of day stops it. Default false. */
+            essential?: boolean;
             bonus?: components["schemas"]["ChoreBonus"];
             /** @description Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never. */
             fallbackAfterMinutes?: number;

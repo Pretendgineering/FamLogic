@@ -5328,6 +5328,12 @@ type ChoreSettings struct {
 	// EffortWeight Weight for the fairness view. Default 1.
 	EffortWeight *int `json:"effortWeight,omitempty"`
 
+	// Essential Animal care, medication and the like. No kind of day stops it. Default false.
+	Essential *bool `json:"essential,omitempty"`
+
+	// ExceptKinds Day profile ids. No occurrence is made for a person whose own day is one of these kinds. When nobody's day fits, the occurrence is made as skipped, with a note.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+
 	// FallbackAfterMinutes Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never.
 	FallbackAfterMinutes *int `json:"fallbackAfterMinutes,omitempty"`
 
@@ -5335,9 +5341,12 @@ type ChoreSettings struct {
 	InSeason *bool `json:"inSeason,omitempty"`
 
 	// Members Who may do it. Fixed takes exactly one; individual makes one copy for each.
-	Members            []string          `json:"members"`
-	Mode               ChoreSettingsMode `json:"mode"`
-	OpensBeforeMinutes *int              `json:"opensBeforeMinutes,omitempty"`
+	Members []string          `json:"members"`
+	Mode    ChoreSettingsMode `json:"mode"`
+
+	// OnlyKinds Day profile ids. An occurrence is made only for a person whose own day is one of these kinds. Empty or left out is every day. An essential chore ignores it.
+	OnlyKinds          *[]string `json:"onlyKinds,omitempty"`
+	OpensBeforeMinutes *int      `json:"opensBeforeMinutes,omitempty"`
 
 	// RequiresApproval Hold the stars until an adult with the approve grant verifies the chore. Default false.
 	RequiresApproval *bool `json:"requiresApproval,omitempty"`
