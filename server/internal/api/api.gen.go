@@ -4602,6 +4602,16 @@ type CalendarLayers struct {
 	Hidden []string `json:"hidden"`
 }
 
+// CalendarLeaveBy defines model for CalendarLeaveBy.
+type CalendarLeaveBy struct {
+	// BufferMinutes Time to arrive early.
+	BufferMinutes *int `json:"bufferMinutes,omitempty"`
+
+	// PrepMinutes Time to get ready before leaving.
+	PrepMinutes   *int `json:"prepMinutes,omitempty"`
+	TravelMinutes *int `json:"travelMinutes,omitempty"`
+}
+
 // CalendarList defines model for CalendarList.
 type CalendarList struct {
 	Calendars []Calendar `json:"calendars"`
@@ -9283,6 +9293,19 @@ type SetCalendarInvitesRequest struct {
 	} `json:"invites"`
 }
 
+// SetCalendarLeaveByRequest defines model for SetCalendarLeaveByRequest.
+type SetCalendarLeaveByRequest struct {
+	// BufferMinutes Default 5.
+	BufferMinutes *int `json:"bufferMinutes,omitempty"`
+
+	// PrepMinutes Default 10.
+	PrepMinutes *int `json:"prepMinutes,omitempty"`
+
+	// SavedTripId One of my saved trips; its minutes are copied.
+	SavedTripId   *string `json:"savedTripId,omitempty"`
+	TravelMinutes *int    `json:"travelMinutes,omitempty"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -10470,6 +10493,9 @@ type PreviewCalendarEventEditJSONRequestBody = EditCalendarEventRequest
 
 // SetCalendarEventInvitesJSONRequestBody defines body for SetCalendarEventInvites for application/json ContentType.
 type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
+
+// SetCalendarEventLeaveByJSONRequestBody defines body for SetCalendarEventLeaveBy for application/json ContentType.
+type SetCalendarEventLeaveByJSONRequestBody = SetCalendarLeaveByRequest
 
 // ChangeCalendarEventRideJSONRequestBody defines body for ChangeCalendarEventRide for application/json ContentType.
 type ChangeCalendarEventRideJSONRequestBody = CalendarRideRequest

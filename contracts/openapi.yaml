@@ -10869,6 +10869,115 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/events/{eventId}/leave-by:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: eventId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCalendarEventLeaveBy
+      summary: An event's leave-by setting
+      description: Anyone who can read the event may ask. Empty when none is set.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The setting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarLeaveBy'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setCalendarEventLeaveBy
+      summary: Set when to leave for an event
+      description: Needs the right to edit the event. Give the travel minutes by hand, or name one of my saved trips to copy its minutes (no automatic travel time). The reminder goes to the driver of each leg, or the organiser for the way there when nobody is driving, once it is time to start getting ready.
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetCalendarLeaveByRequest'
+      responses:
+        '200':
+          description: The setting as saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CalendarLeaveBy'
+        '400':
+          description: The minutes are out of range, or the saved trip is not one of mine.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: I may not edit this event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: clearCalendarEventLeaveBy
+      summary: Remove an event's leave-by setting
+      tags: [calendar]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: I may not edit this event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/events/{eventId}/rsvp-by:
     parameters:
       - name: groupId
@@ -26485,6 +26594,19 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/CalendarHint'
+    CalendarLeaveBy:
+      type: object
+      properties:
+        travelMinutes: {type: integer, minimum: 1, maximum: 720}
+        prepMinutes: {type: integer, minimum: 0, maximum: 240, description: Time to get ready before leaving.}
+        bufferMinutes: {type: integer, minimum: 0, maximum: 120, description: Time to arrive early.}
+    SetCalendarLeaveByRequest:
+      type: object
+      properties:
+        travelMinutes: {type: integer, minimum: 1, maximum: 720}
+        savedTripId: {type: string, description: One of my saved trips; its minutes are copied.}
+        prepMinutes: {type: integer, minimum: 0, maximum: 240, description: Default 10.}
+        bufferMinutes: {type: integer, minimum: 0, maximum: 120, description: Default 5.}
     CalendarRsvpBy:
       type: object
       properties:

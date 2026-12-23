@@ -47,6 +47,8 @@ export type NextMeeting = components['schemas']['NextMeeting'];
 export type MeetingSettings = components['schemas']['MeetingSettings'];
 export type MeetingStanding = components['schemas']['MeetingStanding'];
 export type Task = components['schemas']['Task'];
+export type ChecklistTemplate = components['schemas']['ChecklistTemplate'];
+export type ChecklistTemplateLink = components['schemas']['ChecklistTemplateLink'];
 export type Profile = components['schemas']['Profile'];
 export type WakeSchedule = components['schemas']['WakeSchedule'];
 export type WakeState = components['schemas']['WakeState'];
@@ -305,6 +307,10 @@ export class Api {
   eventRides = (groupId: string, eventId: string) => this.call<CalendarRides>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`);
   changeRide = (groupId: string, eventId: string, body: { leg: 'dropoff' | 'pickup'; action: 'offer' | 'ask' | 'swap' | 'accept' | 'decline' | 'step_down'; occurrence?: string; member?: string }) =>
     this.call<CalendarRide>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`, body);
+  eventLeaveBy = (groupId: string, eventId: string) => this.call<components['schemas']['CalendarLeaveBy']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`);
+  setEventLeaveBy = (groupId: string, eventId: string, body: components['schemas']['SetCalendarLeaveByRequest']) =>
+    this.call<components['schemas']['CalendarLeaveBy']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`, body);
+  clearEventLeaveBy = (groupId: string, eventId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`);
   eventRsvpBy = (groupId: string, eventId: string) => this.call<{ dueAt?: string }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`);
   setEventRsvpBy = (groupId: string, eventId: string, dueAt: string | null) =>
     this.call<{ dueAt?: string }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`, dueAt ? { dueAt } : {});
@@ -410,6 +416,14 @@ export class Api {
   putMemberHome = (groupId: string, membershipId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; locked: boolean }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/home?surface=${surface}&mode=${mode}`, body);
   tasks = (groupId: string, tab: TaskTab) => this.call<{ tasks: Task[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks?tab=${tab}`);
+  checklistTemplates = (groupId: string) => this.call<{ templates: ChecklistTemplate[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates`);
+  saveChecklistTemplate = (groupId: string, id: string | null, body: components['schemas']['ChecklistTemplateRequest']) =>
+    id
+      ? this.call<ChecklistTemplate>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}`, body)
+      : this.call<ChecklistTemplate>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates`, body);
+  retireChecklistTemplate = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}`);
+  acceptChecklistTemplate = (groupId: string, id: string, body: components['schemas']['AcceptChecklistTemplateRequest']) =>
+    this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}/accept`, body);
   createTask = (groupId: string, body: components['schemas']['CreateTaskRequest']) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks`, body);
   editTask = (groupId: string, taskId: string, body: components['schemas']['EditTaskRequest']) => this.call<Task>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`, body);
   completeTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/complete`, { baseRevision, changeId });

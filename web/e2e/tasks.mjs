@@ -35,6 +35,7 @@ async function start() {
   const page = await ctx.newPage();
   const db = [mk({ title: 'Buy paint' }), mk({ title: 'Paint the fence', prerequisites: ['t1'], waiting: { blocked: true, blockers: [{ id: 't1', title: 'Buy paint' }], hidden: 0 } })];
   const calls = [];
+  const templates = [];
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const req = route.request();
@@ -49,6 +50,15 @@ async function start() {
     if (u.pathname === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, managed: false, items: [{ id: 'tm', tile: 'tasks.mine', w: 2, h: 2, col: 0, row: 0 }] });
     if (u.pathname === '/v1/groups/g1/home/starters') return route.abort();
     if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
+    const tm = u.pathname.match(/^\/v1\/groups\/g1\/checklist-templates(?:\/([^/]+))?(?:\/(accept))?$/);
+    if (tm) {
+      const [, tid, acc] = tm;
+      calls.push(`${req.method()} templates${tid ? '/' + tid : ''}${acc ? '/accept' : ''}`);
+      if (req.method() === 'GET') return json({ templates: templates.map((x) => ({ ...x })) });
+      if (req.method() === 'POST' && !tid) { const x = { id: 'ct' + (templates.length + 1), name: body.name, items: body.items, links: body.links ?? [], createdBy: 'm1', createdAt: '2026-12-23T00:00:00Z', updatedAt: '2026-12-23T00:00:00Z' }; templates.push(x); return json(x, 201); }
+      if (acc) { const x = templates.find((y) => y.id === tid); const t = mk({ title: x.name, items: x.items.map((text, i) => ({ id: 'i' + i, text, done: false })), assignees: body.for ? [body.for] : [] }); db.push(t); return json({ ...t, kind: 'checklist' }, 201); }
+      return route.abort();
+    }
     const m = u.pathname.match(/^\/v1\/groups\/g1\/tasks(?:\/([^/]+))?(?:\/([^/]+))?(?:\/([^/]+))?$/);
     if (!m) return route.abort();
     const [, id, sub, itemId] = m;
@@ -94,7 +104,7 @@ const tasksIn = (page) => page.locator('section[aria-label=Tasks]');
 const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.locator('.title', { hasText: new RegExp(`^${title}$`) }) });
 
 {
-  const { ctx, page, db } = await start();
+  const { ctx, page, db, calls } = await start();
   const tabs = await tasksIn(page).locator('[role=tab]').allInnerTexts();
   check(tabs.map((t) => t.trim()).join() === 'Tasks,Checklists,Chores,Routines', `tabs were ${tabs}`);
   check(await tasksIn(page).locator('[role=tab][aria-selected=true]').innerText().then((s) => s.trim()) === 'Tasks', 'did not start on Tasks');
@@ -160,6 +170,23 @@ const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.
   await page.waitForSelector('.routines');
   check(await tasksIn(page).locator('.quick').count() === 0, 'the task quick add showed on Routines');
 
+  // Templates: keep one, start a copy for Casey, and see the copy unticked.
+  await tasksIn(page).locator('[role=tab]', { hasText: 'Checklists' }).click();
+  await page.waitForSelector('section[aria-label="Checklist templates"]');
+  await page.click('section[aria-label="Checklist templates"] button:has-text("New template")');
+  await page.fill('dialog input[maxlength="100"]', 'Swim kit');
+  await page.fill('dialog textarea', 'Towel\nGoggles');
+  await page.click('dialog button:has-text("Save")');
+  await page.waitForSelector('section[aria-label="Checklist templates"] li:has-text("Swim kit")');
+  check(/2 items/.test(await page.locator('section[aria-label="Checklist templates"] li').innerText()), 'the template did not show its items');
+  await page.click('section[aria-label="Checklist templates"] button:has-text("Start a copy")');
+  await page.selectOption('dialog select', 'm2');
+  await page.click('dialog button:has-text("Start")');
+  await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+  check(calls.includes('POST templates/ct1/accept'), 'starting a copy did not reach the server');
+  check(db.some((t) => t.title === 'Swim kit' && t.items.every((i) => !i.done) && t.assignees[0] === 'm2'), 'the copy was not unticked and for Casey');
+  await tasksIn(page).locator('[role=tab]', { hasText: 'Tasks' }).click();
+
   // Delete from the editor.
   await tasksIn(page).locator('[role=tab]', { hasText: 'Tasks' }).click();
   await card(page, 'Buy batteries').locator('.more').click();
@@ -175,4 +202,4 @@ if (failures.length) {
   console.error(`${failures.length} Tasks problems:\n` + failures.join('\n'));
   process.exit(1);
 }
-console.log('Tasks checks passed: tabs in order, quick add, complete, blocked reason, tick attribution, convert preview and confirm, chores and routines tabs, delete');
+console.log('Tasks checks passed: tabs in order, quick add, complete, blocked reason, tick attribution, convert preview and confirm, chores and routines tabs, templates kept and started, delete');

@@ -292,6 +292,19 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
 	safetySvc := &safety.Service{DB: db, Allow: taskSvc.Allow, Notify: outbox}
 	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
+	// Leave-by reminders may copy the minutes of one of the person's own saved trips.
+	calendarSvc.Trips = func(ctx context.Context, act records.Actor, id string) (int, error) {
+		saved, err := journeySvc.Saved(ctx, act)
+		if err != nil {
+			return 0, err
+		}
+		for _, x := range saved {
+			if x.ID == id && x.Minutes > 0 {
+				return x.Minutes, nil
+			}
+		}
+		return 0, calendar.ErrNotFound
+	}
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
