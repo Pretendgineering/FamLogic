@@ -141,3 +141,23 @@ func TestCooldownAndOwnershipAndChecks(t *testing.T) {
 		t.Fatalf("removed: %+v", got)
 	}
 }
+
+func TestASettledArrivalTellsWhatWaitsForIt(t *testing.T) {
+	f, _ := newFx(t)
+	home := f.home(t)
+	var told []string
+	f.c.OnArrive = func(_ context.Context, group, account, place string) error {
+		told = append(told, account+" "+place)
+		return nil
+	}
+	f.see(t, 500)
+	f.see(t, 50)
+	if len(told) != 0 {
+		t.Fatalf("one reading is not an arrival: %v", told)
+	}
+	f.see(t, 30)
+	f.see(t, 20)
+	if len(told) != 1 || told[0] != "acc_robin "+home.ID {
+		t.Fatalf("a settled arrival is told once, with no reminder needed: %v", told)
+	}
+}

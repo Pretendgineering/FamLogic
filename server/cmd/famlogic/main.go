@@ -355,7 +355,14 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			return calendar.Family, nil
 		}
 		return "", snooze.ErrNotFound
+	}, Place: func(ctx context.Context, a records.Actor, placeID string) error {
+		_, err := placeSvc.Get(ctx, a, placeID)
+		return err
 	}}
+	fenceSvc.OnArrive = func(ctx context.Context, group, account, place string) error {
+		_, err := snoozeSvc.Arrived(ctx, group, account, place)
+		return err
+	}
 	boardSvc.Notify = outbox
 	boardSvc.Events = calendarSvc // a notice linked to an event expires with it
 	boardSvc.Register(jobEngine)  // acknowledgement reminders; before the loop starts

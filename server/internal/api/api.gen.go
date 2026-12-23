@@ -9419,9 +9419,14 @@ type RedeemPairingCodeRequestDeviceKind string
 
 // ReminderSnooze defines model for ReminderSnooze.
 type ReminderSnooze struct {
-	Id        string    `json:"id"`
-	RecordRef string    `json:"recordRef"`
-	WakeAt    time.Time `json:"wakeAt"`
+	Id string `json:"id"`
+
+	// PlaceId Set when the reminder comes back on arrival at this saved place.
+	PlaceId   *string `json:"placeId,omitempty"`
+	RecordRef string  `json:"recordRef"`
+
+	// WakeAt When it comes back; for a snooze that waits for a place, the latest it waits.
+	WakeAt time.Time `json:"wakeAt"`
 }
 
 // ReminderSnoozeList defines model for ReminderSnoozeList.
@@ -10724,9 +10729,14 @@ type SkipChoreRequest struct {
 
 // SnoozeReminderRequest defines model for SnoozeReminderRequest.
 type SnoozeReminderRequest struct {
+	// PlaceId A saved place the person can see. The reminder comes back when they arrive there, or at until if they have not.
+	PlaceId *string `json:"placeId,omitempty"`
+
 	// RecordRef The id of the task or event whose reminder is put off.
-	RecordRef string    `json:"recordRef"`
-	Until     time.Time `json:"until"`
+	RecordRef string `json:"recordRef"`
+
+	// Until When it comes back; with a placeId, the latest it waits for the person to arrive.
+	Until time.Time `json:"until"`
 }
 
 // StartJourneyRequest defines model for StartJourneyRequest.

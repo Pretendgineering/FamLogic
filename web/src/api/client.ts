@@ -496,7 +496,7 @@ export class Api {
   agentCredentialAction = (groupId: string, id: string, action: 'suspend' | 'resume' | 'revoke') => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(id)}/${action}`);
   rotateAgentCredential = (groupId: string, id: string) => this.call<{ secret: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(id)}/rotate`);
   reminderSnoozes = (groupId: string) => this.call<{ snoozes: ReminderSnooze[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`);
-  snoozeReminder = (groupId: string, recordRef: string, until: string) => this.call<ReminderSnooze>('POST', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`, { recordRef, until });
+  snoozeReminder = (groupId: string, recordRef: string, until: string, placeId?: string) => this.call<ReminderSnooze>('POST', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`, placeId ? { recordRef, until, placeId } : { recordRef, until });
   cancelSnooze = (groupId: string, snoozeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/snoozes/${encodeURIComponent(snoozeId)}`);
   mySettings = (groupId: string) => this.call<{ settings: MySetting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/me/settings`);
   setMySetting = (groupId: string, key: string, value: boolean | string | number) => this.call<MySetting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`, { value });

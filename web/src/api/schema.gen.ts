@@ -12144,8 +12144,13 @@ export interface components {
         ReminderSnooze: {
             id: string;
             recordRef: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it comes back; for a snooze that waits for a place, the latest it waits.
+             */
             wakeAt: string;
+            /** @description Set when the reminder comes back on arrival at this saved place. */
+            placeId?: string;
         };
         ReminderSnoozeList: {
             snoozes: components["schemas"]["ReminderSnooze"][];
@@ -12153,8 +12158,13 @@ export interface components {
         SnoozeReminderRequest: {
             /** @description The id of the task or event whose reminder is put off. */
             recordRef: string;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description When it comes back; with a placeId, the latest it waits for the person to arrive.
+             */
             until: string;
+            /** @description A saved place the person can see. The reminder comes back when they arrive there, or at until if they have not. */
+            placeId?: string;
         };
         CreateTaskRequest: {
             /** @description Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
