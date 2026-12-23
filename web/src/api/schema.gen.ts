@@ -7743,6 +7743,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/privacy-zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My private zones
+         * @description Only my own. Nobody else can list them, and no reader is told one exists.
+         */
+        get: operations["listPrivacyZones"];
+        put?: never;
+        /**
+         * Add a private zone
+         * @description Inside it my location is hidden, shown as words only, or coarser than I normally share. Overlapping zones take the most restrictive. A temporary zone ends by itself.
+         */
+        post: operations["createPrivacyZone"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/privacy-zones/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What people would see from here
+         * @description In plain words, what a reader sees if I were at this point at a given sharing level.
+         */
+        get: operations["previewPrivacyZones"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/privacy-zones/{zoneId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                zoneId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a private zone */
+        delete: operations["removePrivacyZone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11530,6 +11598,8 @@ export interface components {
             pausedUntil: string;
             /** @description True while a position is actually being kept and shown. */
             sharing: boolean;
+            /** @description Also share my battery level and charging state with the people who see my location. Off until I choose it. */
+            battery?: boolean;
         };
         LocationPause: {
             minutes: number;
@@ -11541,6 +11611,8 @@ export interface components {
             lng: number;
             /** Format: double */
             accuracyM?: number;
+            batteryPercent?: number;
+            charging?: boolean;
         };
         LocationReportResult: {
             kept: boolean;
@@ -11561,6 +11633,13 @@ export interface components {
             state: "live" | "recent" | "stale" | "paused" | "unavailable";
             at: string;
             position?: components["schemas"]["LocationShown"];
+            /** @description Words only, when the person is inside a zone they chose to show as words. */
+            status?: string;
+            battery?: components["schemas"]["LocationBattery"];
+        };
+        LocationBattery: {
+            percent: number;
+            charging: boolean;
         };
         LocationPeople: {
             people: components["schemas"]["LocationPerson"][];
@@ -11726,6 +11805,38 @@ export interface components {
         };
         MapSearchResults: {
             results: components["schemas"]["MapSearchResult"][];
+        };
+        PrivacyZone: {
+            id: string;
+            name: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            radiusM: number;
+            /** @enum {string} */
+            mode: "hidden" | "status" | "city" | "approximate";
+            status: string;
+            until: string;
+        };
+        PrivacyZoneInput: {
+            name: string;
+            /** Format: double */
+            lat: number;
+            /** Format: double */
+            lng: number;
+            radiusM: number;
+            /** @enum {string} */
+            mode: "hidden" | "status" | "city" | "approximate";
+            status?: string;
+            /** @description RFC 3339 end time for a temporary zone. */
+            until?: string;
+        };
+        PrivacyZoneList: {
+            zones: components["schemas"]["PrivacyZone"][];
+        };
+        PrivacyZonePreview: {
+            text: string;
         };
     };
     responses: never;
@@ -37011,6 +37122,227 @@ export interface operations {
             };
             /** @description The outside service is not available. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPrivacyZones: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyZoneList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createPrivacyZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PrivacyZoneInput"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyZone"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewPrivacyZones: {
+        parameters: {
+            query: {
+                lat: number;
+                lng: number;
+                precision?: "exact" | "approximate" | "city";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrivacyZonePreview"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removePrivacyZone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                zoneId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
