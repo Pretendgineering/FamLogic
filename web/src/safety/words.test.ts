@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, minutesToTime, timeToMinutes } from './words';
+import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, timeToMinutes } from './words';
 
 describe('safety words', () => {
   it('reads and writes times', () => {
@@ -12,5 +12,12 @@ describe('safety words', () => {
   it('words an alert without claiming anything about help', () => {
     expect(alertLine({ kind: 'missed_arrival', subject: 'Robin', subjectId: 'm2' }, 'Casey')).toBe('Robin did not check in by the end of the arrival window');
     expect(alertLine({ kind: 'checkin', subject: 'Casey', subjectId: 'm1' }, 'Casey')).toBe('You checked in');
+  });
+  it('words nudges and ride answers', () => {
+    expect(nudgeLine({ kind: 'call_me', from: 'Sam' })).toBe('Sam asks you to call');
+    expect(rideAnswerLine({ name: 'Pat', answer: '', etaMin: 0, etaState: 'unavailable' })).toBe('Pat has not answered');
+    expect(rideAnswerLine({ name: 'Pat', answer: 'on_my_way', etaMin: 1, etaState: 'ok' })).toBe('Pat is on the way, about 1 minute');
+    expect(rideAnswerLine({ name: 'Pat', answer: 'on_my_way', etaMin: 12, etaState: 'stale' })).toBe('Pat is on the way, about 12 minutes, not updated for a while');
+    expect(rideAnswerLine({ name: 'Pat', answer: 'cannot', etaMin: 0, etaState: 'unavailable' })).toBe('Pat cannot');
   });
 });

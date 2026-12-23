@@ -23059,6 +23059,324 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/nudges:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSafetyNudges
+      summary: Nudges sent to me
+      description: "Newest first. A nudge carries no position."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyNudgeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: sendSafetyNudge
+      summary: Send a nudge
+      description: "A heart, a thumbs up, here I am, call me, or where are you. Where are you is a grown-up nudge and only goes between adults."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyNudgeRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyNudge'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/nudges/{nudgeId}/seen:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: nudgeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: seeSafetyNudge
+      summary: I have seen this nudge
+      description: ""
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/rides:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSafetyRides
+      summary: Ride requests I made or was asked
+      description: "A recipient sees only their own answer; the asker sees every answer."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyRideList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: requestSafetyRide
+      summary: Ask for a lift
+      description: "No place or position is sent; the note says where. It ends after 90 minutes."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyRideRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyRide'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/rides/{rideId}/answer:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: rideId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: answerSafetyRide
+      summary: Answer a ride request
+      description: "On my way with my own estimate in minutes, or cannot."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyRideAnswerRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyRide'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/rides/{rideId}/end:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: rideId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: endSafetyRide
+      summary: End my ride request
+      description: "Picked up, or no longer needed. Only the asker."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyRideEndRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyRide'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -30150,3 +30468,70 @@ components:
       required: [plans]
       properties:
         plans: {type: array, items: {$ref: '#/components/schemas/SafetyPlan'}}
+    SafetyNudgeRequest:
+      type: object
+      required: [to, kind]
+      properties:
+        to: {type: string, description: "Membership id."}
+        kind: {type: string, enum: [heart, thumbs_up, here_i_am, call_me, where_are_you]}
+    SafetyNudge:
+      type: object
+      required: [id, kind, from, fromId, to, toId, at, seen]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [heart, thumbs_up, here_i_am, call_me, where_are_you]}
+        from: {type: string}
+        fromId: {type: string}
+        to: {type: string}
+        toId: {type: string}
+        at: {type: string}
+        seen: {type: boolean}
+    SafetyNudgeList:
+      type: object
+      required: [nudges]
+      properties:
+        nudges: {type: array, items: {$ref: '#/components/schemas/SafetyNudge'}}
+    SafetyRideRequest:
+      type: object
+      required: [to]
+      properties:
+        note: {type: string}
+        to: {type: array, items: {type: string}, description: "Membership ids asked."}
+    SafetyRideAnswerRequest:
+      type: object
+      required: [answer]
+      properties:
+        answer: {type: string, enum: [on_my_way, cannot]}
+        etaMin: {type: integer, description: "My own estimate in minutes, 1 to 120, for on my way."}
+    SafetyRideEndRequest:
+      type: object
+      required: [done]
+      properties:
+        done: {type: boolean, description: "True when picked up, false when no longer needed."}
+    SafetyRideAnswer:
+      type: object
+      required: [membershipId, name, answer, etaMin, etaState, answeredAt]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+        answer: {type: string, description: "Empty until answered, then on_my_way or cannot."}
+        etaMin: {type: integer}
+        etaState: {type: string, enum: [ok, stale, unavailable]}
+        answeredAt: {type: string}
+    SafetyRide:
+      type: object
+      required: [id, asker, askerId, note, status, at, expiresAt, answers]
+      properties:
+        id: {type: string}
+        asker: {type: string}
+        askerId: {type: string}
+        note: {type: string}
+        status: {type: string, enum: [open, done, cancelled, expired]}
+        at: {type: string}
+        expiresAt: {type: string}
+        answers: {type: array, items: {$ref: '#/components/schemas/SafetyRideAnswer'}}
+    SafetyRideList:
+      type: object
+      required: [rides]
+      properties:
+        rides: {type: array, items: {$ref: '#/components/schemas/SafetyRide'}}

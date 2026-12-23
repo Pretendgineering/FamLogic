@@ -3196,6 +3196,60 @@ func (e SafetyContactInputRole) Valid() bool {
 	}
 }
 
+// Defines values for SafetyNudgeKind.
+const (
+	SafetyNudgeKindCallMe      SafetyNudgeKind = "call_me"
+	SafetyNudgeKindHeart       SafetyNudgeKind = "heart"
+	SafetyNudgeKindHereIAm     SafetyNudgeKind = "here_i_am"
+	SafetyNudgeKindThumbsUp    SafetyNudgeKind = "thumbs_up"
+	SafetyNudgeKindWhereAreYou SafetyNudgeKind = "where_are_you"
+)
+
+// Valid indicates whether the value is a known member of the SafetyNudgeKind enum.
+func (e SafetyNudgeKind) Valid() bool {
+	switch e {
+	case SafetyNudgeKindCallMe:
+		return true
+	case SafetyNudgeKindHeart:
+		return true
+	case SafetyNudgeKindHereIAm:
+		return true
+	case SafetyNudgeKindThumbsUp:
+		return true
+	case SafetyNudgeKindWhereAreYou:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyNudgeRequestKind.
+const (
+	SafetyNudgeRequestKindCallMe      SafetyNudgeRequestKind = "call_me"
+	SafetyNudgeRequestKindHeart       SafetyNudgeRequestKind = "heart"
+	SafetyNudgeRequestKindHereIAm     SafetyNudgeRequestKind = "here_i_am"
+	SafetyNudgeRequestKindThumbsUp    SafetyNudgeRequestKind = "thumbs_up"
+	SafetyNudgeRequestKindWhereAreYou SafetyNudgeRequestKind = "where_are_you"
+)
+
+// Valid indicates whether the value is a known member of the SafetyNudgeRequestKind enum.
+func (e SafetyNudgeRequestKind) Valid() bool {
+	switch e {
+	case SafetyNudgeRequestKindCallMe:
+		return true
+	case SafetyNudgeRequestKindHeart:
+		return true
+	case SafetyNudgeRequestKindHereIAm:
+		return true
+	case SafetyNudgeRequestKindThumbsUp:
+		return true
+	case SafetyNudgeRequestKindWhereAreYou:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SafetyRecipientRole.
 const (
 	SafetyRecipientRoleEscalation SafetyRecipientRole = "escalation"
@@ -3229,6 +3283,69 @@ func (e SafetyRecipientState) Valid() bool {
 	case Sent:
 		return true
 	case Simulated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRideStatus.
+const (
+	SafetyRideStatusCancelled SafetyRideStatus = "cancelled"
+	SafetyRideStatusDone      SafetyRideStatus = "done"
+	SafetyRideStatusExpired   SafetyRideStatus = "expired"
+	SafetyRideStatusOpen      SafetyRideStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRideStatus enum.
+func (e SafetyRideStatus) Valid() bool {
+	switch e {
+	case SafetyRideStatusCancelled:
+		return true
+	case SafetyRideStatusDone:
+		return true
+	case SafetyRideStatusExpired:
+		return true
+	case SafetyRideStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRideAnswerEtaState.
+const (
+	SafetyRideAnswerEtaStateOk          SafetyRideAnswerEtaState = "ok"
+	SafetyRideAnswerEtaStateStale       SafetyRideAnswerEtaState = "stale"
+	SafetyRideAnswerEtaStateUnavailable SafetyRideAnswerEtaState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRideAnswerEtaState enum.
+func (e SafetyRideAnswerEtaState) Valid() bool {
+	switch e {
+	case SafetyRideAnswerEtaStateOk:
+		return true
+	case SafetyRideAnswerEtaStateStale:
+		return true
+	case SafetyRideAnswerEtaStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRideAnswerRequestAnswer.
+const (
+	Cannot  SafetyRideAnswerRequestAnswer = "cannot"
+	OnMyWay SafetyRideAnswerRequestAnswer = "on_my_way"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRideAnswerRequestAnswer enum.
+func (e SafetyRideAnswerRequestAnswer) Valid() bool {
+	switch e {
+	case Cannot:
+		return true
+	case OnMyWay:
 		return true
 	default:
 		return false
@@ -8869,6 +8986,37 @@ type SafetyContactsRequest struct {
 	Contacts []SafetyContactInput `json:"contacts"`
 }
 
+// SafetyNudge defines model for SafetyNudge.
+type SafetyNudge struct {
+	At     string          `json:"at"`
+	From   string          `json:"from"`
+	FromId string          `json:"fromId"`
+	Id     string          `json:"id"`
+	Kind   SafetyNudgeKind `json:"kind"`
+	Seen   bool            `json:"seen"`
+	To     string          `json:"to"`
+	ToId   string          `json:"toId"`
+}
+
+// SafetyNudgeKind defines model for SafetyNudge.Kind.
+type SafetyNudgeKind string
+
+// SafetyNudgeList defines model for SafetyNudgeList.
+type SafetyNudgeList struct {
+	Nudges []SafetyNudge `json:"nudges"`
+}
+
+// SafetyNudgeRequest defines model for SafetyNudgeRequest.
+type SafetyNudgeRequest struct {
+	Kind SafetyNudgeRequestKind `json:"kind"`
+
+	// To Membership id.
+	To string `json:"to"`
+}
+
+// SafetyNudgeRequestKind defines model for SafetyNudgeRequest.Kind.
+type SafetyNudgeRequestKind string
+
 // SafetyPlan defines model for SafetyPlan.
 type SafetyPlan struct {
 	Days        []int  `json:"days"`
@@ -8934,6 +9082,65 @@ type SafetyRecipientRole string
 
 // SafetyRecipientState Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
 type SafetyRecipientState string
+
+// SafetyRide defines model for SafetyRide.
+type SafetyRide struct {
+	Answers   []SafetyRideAnswer `json:"answers"`
+	Asker     string             `json:"asker"`
+	AskerId   string             `json:"askerId"`
+	At        string             `json:"at"`
+	ExpiresAt string             `json:"expiresAt"`
+	Id        string             `json:"id"`
+	Note      string             `json:"note"`
+	Status    SafetyRideStatus   `json:"status"`
+}
+
+// SafetyRideStatus defines model for SafetyRide.Status.
+type SafetyRideStatus string
+
+// SafetyRideAnswer defines model for SafetyRideAnswer.
+type SafetyRideAnswer struct {
+	// Answer Empty until answered, then on_my_way or cannot.
+	Answer       string                   `json:"answer"`
+	AnsweredAt   string                   `json:"answeredAt"`
+	EtaMin       int                      `json:"etaMin"`
+	EtaState     SafetyRideAnswerEtaState `json:"etaState"`
+	MembershipId string                   `json:"membershipId"`
+	Name         string                   `json:"name"`
+}
+
+// SafetyRideAnswerEtaState defines model for SafetyRideAnswer.EtaState.
+type SafetyRideAnswerEtaState string
+
+// SafetyRideAnswerRequest defines model for SafetyRideAnswerRequest.
+type SafetyRideAnswerRequest struct {
+	Answer SafetyRideAnswerRequestAnswer `json:"answer"`
+
+	// EtaMin My own estimate in minutes, 1 to 120, for on my way.
+	EtaMin *int `json:"etaMin,omitempty"`
+}
+
+// SafetyRideAnswerRequestAnswer defines model for SafetyRideAnswerRequest.Answer.
+type SafetyRideAnswerRequestAnswer string
+
+// SafetyRideEndRequest defines model for SafetyRideEndRequest.
+type SafetyRideEndRequest struct {
+	// Done True when picked up, false when no longer needed.
+	Done bool `json:"done"`
+}
+
+// SafetyRideList defines model for SafetyRideList.
+type SafetyRideList struct {
+	Rides []SafetyRide `json:"rides"`
+}
+
+// SafetyRideRequest defines model for SafetyRideRequest.
+type SafetyRideRequest struct {
+	Note *string `json:"note,omitempty"`
+
+	// To Membership ids asked.
+	To []string `json:"to"`
+}
 
 // SaveDisplayProfileRequest defines model for SaveDisplayProfileRequest.
 type SaveDisplayProfileRequest struct {
@@ -10876,8 +11083,20 @@ type CreateSafetyCheckInJSONRequestBody = SafetyCheckInRequest
 // SetSafetyContactsJSONRequestBody defines body for SetSafetyContacts for application/json ContentType.
 type SetSafetyContactsJSONRequestBody = SafetyContactsRequest
 
+// SendSafetyNudgeJSONRequestBody defines body for SendSafetyNudge for application/json ContentType.
+type SendSafetyNudgeJSONRequestBody = SafetyNudgeRequest
+
 // CreateSafetyPlanJSONRequestBody defines body for CreateSafetyPlan for application/json ContentType.
 type CreateSafetyPlanJSONRequestBody = SafetyPlanRequest
+
+// RequestSafetyRideJSONRequestBody defines body for RequestSafetyRide for application/json ContentType.
+type RequestSafetyRideJSONRequestBody = SafetyRideRequest
+
+// AnswerSafetyRideJSONRequestBody defines body for AnswerSafetyRide for application/json ContentType.
+type AnswerSafetyRideJSONRequestBody = SafetyRideAnswerRequest
+
+// EndSafetyRideJSONRequestBody defines body for EndSafetyRide for application/json ContentType.
+type EndSafetyRideJSONRequestBody = SafetyRideEndRequest
 
 // SetScreenPinJSONRequestBody defines body for SetScreenPin for application/json ContentType.
 type SetScreenPinJSONRequestBody = SetScreenPinRequest
