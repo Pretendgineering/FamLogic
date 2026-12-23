@@ -2,13 +2,15 @@
 # group channel and in conversations they are in. "message_anyone" is who may start a direct or private
 # conversation with anyone; people without it (children) may only message approved contacts, which a
 # guardian approves. "supervise" lets an authorised guardian who is also a Group Admin read, and only for a
-# member they were designated for, only for messages sent while supervision was on.
+# member they were designated for, only for messages sent while supervision was on. "moderate" reviews
+# reported messages (and only those) and removes them for everyone; it is a preset grant, never a side effect
+# of being a Group Admin.
 id: chat
 label: "Chat"
 order: 180
-actions: [view, interact, message_anyone, supervise, manage_area]
+actions: [view, interact, message_anyone, supervise, moderate, manage_area]
 grants:
-  adult: [view, interact, message_anyone, supervise]
+  adult: [view, interact, message_anyone, supervise, moderate]
   teenager: [view, interact, message_anyone]
   older_child: [view, interact]
   younger_child: [view, interact]

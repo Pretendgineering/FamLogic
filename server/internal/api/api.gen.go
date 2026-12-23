@@ -5484,6 +5484,59 @@ type ChatReaction struct {
 	Mine  bool   `json:"mine"`
 }
 
+// ChatReport defines model for ChatReport.
+type ChatReport struct {
+	// Conversation The kind of conversation: channel, direct or multi. Never who is in it.
+	Conversation string `json:"conversation"`
+	CreatedAt    string `json:"createdAt"`
+	Id           string `json:"id"`
+	MessageId    string `json:"messageId"`
+	Reason       string `json:"reason"`
+	Reporter     string `json:"reporter"`
+	ResolvedAt   string `json:"resolvedAt"`
+	ResolvedBy   string `json:"resolvedBy"`
+
+	// State open, dismissed or removed.
+	State string `json:"state"`
+}
+
+// ChatReportList defines model for ChatReportList.
+type ChatReportList struct {
+	Reports []ChatReport `json:"reports"`
+}
+
+// ChatReportRequest defines model for ChatReportRequest.
+type ChatReportRequest struct {
+	// Reason Up to 500 characters.
+	Reason string `json:"reason"`
+}
+
+// ChatResolve defines model for ChatResolve.
+type ChatResolve struct {
+	// Remove true removes the message for everyone, false dismisses the report.
+	Remove bool `json:"remove"`
+}
+
+// ChatReview defines model for ChatReview.
+type ChatReview struct {
+	Deleted bool `json:"deleted"`
+
+	// Held false once the 30 day hold ended and the content was emptied.
+	Held     bool             `json:"held"`
+	Reads    []ChatReviewRead `json:"reads"`
+	Report   ChatReport       `json:"report"`
+	Sender   string           `json:"sender"`
+	SentAt   string           `json:"sentAt"`
+	Text     string           `json:"text"`
+	Versions []ChatVersion    `json:"versions"`
+}
+
+// ChatReviewRead defines model for ChatReviewRead.
+type ChatReviewRead struct {
+	At       string `json:"at"`
+	Reviewer string `json:"reviewer"`
+}
+
 // ChatSend defines model for ChatSend.
 type ChatSend struct {
 	Text string `json:"text"`
@@ -11889,6 +11942,12 @@ type EditChatMessageJSONRequestBody = ChatEdit
 
 // ReactToChatMessageJSONRequestBody defines body for ReactToChatMessage for application/json ContentType.
 type ReactToChatMessageJSONRequestBody = ChatReact
+
+// ReportChatMessageJSONRequestBody defines body for ReportChatMessage for application/json ContentType.
+type ReportChatMessageJSONRequestBody = ChatReportRequest
+
+// ResolveChatReportJSONRequestBody defines body for ResolveChatReport for application/json ContentType.
+type ResolveChatReportJSONRequestBody = ChatResolve
 
 // SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
 type SetChatSupervisionJSONRequestBody = ChatSupervisionSet

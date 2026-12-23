@@ -26986,6 +26986,195 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/messages/{messageId}/report:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: reportChatMessage
+      summary: Report a message
+      description: "A message I can read and did not write. The reason is sealed. The message's content is kept while the report is open, even if it is deleted. Only people allowed to review reports are told."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatReportRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReport'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/reports:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: chatReports
+      summary: Reported messages waiting for review
+      description: "Needs the moderate action. Shows the reason and who reported, never the message."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReportList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/reports/{reportId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: reviewChatReport
+      summary: Open a report
+      description: "The reported message and its earlier texts, nothing else of the conversation. Every opening is recorded and shown. Not for the sender or the reporter."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReview'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/reports/{reportId}/resolve:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: reportId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: resolveChatReport
+      summary: Close a report
+      description: "Dismiss it, or remove the message for everyone, which leaves a placeholder and holds the content for 30 days."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatResolve'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatReport'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -35018,3 +35207,49 @@ components:
       required: [versions]
       properties:
         versions: {type: array, items: {$ref: '#/components/schemas/ChatVersion'}}
+    ChatReportRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, description: "Up to 500 characters."}
+    ChatResolve:
+      type: object
+      required: [remove]
+      properties:
+        remove: {type: boolean, description: "true removes the message for everyone, false dismisses the report."}
+    ChatReport:
+      type: object
+      required: [id, messageId, conversation, reporter, reason, createdAt, state, resolvedBy, resolvedAt]
+      properties:
+        id: {type: string}
+        messageId: {type: string}
+        conversation: {type: string, description: "The kind of conversation: channel, direct or multi. Never who is in it."}
+        reporter: {type: string}
+        reason: {type: string}
+        createdAt: {type: string}
+        state: {type: string, description: "open, dismissed or removed."}
+        resolvedBy: {type: string}
+        resolvedAt: {type: string}
+    ChatReportList:
+      type: object
+      required: [reports]
+      properties:
+        reports: {type: array, items: {$ref: '#/components/schemas/ChatReport'}}
+    ChatReviewRead:
+      type: object
+      required: [reviewer, at]
+      properties:
+        reviewer: {type: string}
+        at: {type: string}
+    ChatReview:
+      type: object
+      required: [report, sender, sentAt, text, deleted, held, versions, reads]
+      properties:
+        report: {$ref: '#/components/schemas/ChatReport'}
+        sender: {type: string}
+        sentAt: {type: string}
+        text: {type: string}
+        deleted: {type: boolean}
+        held: {type: boolean, description: "false once the 30 day hold ended and the content was emptied."}
+        versions: {type: array, items: {$ref: '#/components/schemas/ChatVersion'}}
+        reads: {type: array, items: {$ref: '#/components/schemas/ChatReviewRead'}}

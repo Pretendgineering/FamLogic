@@ -41,7 +41,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
   if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
   if (u.pathname === '/v1/groups/g1/members') return json({ members: ['Robin', 'Casey', 'Sam'].map((n, i) => ({ membershipId: 'm' + (i + 1), displayName: n, isGroupAdmin: i === 0, suspended: false })) });
-  if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: [{ area: 'chat', action: 'view', allowed: true, source: 'preset' }] });
+  if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: [{ area: 'chat', action: 'view', allowed: true, source: 'preset' }, { area: 'chat', action: 'moderate', allowed: true, source: 'preset' }] });
   if (u.pathname === '/v1/groups/g1/chat/conversations' && req.method() === 'GET') return json({ conversations: convs() });
   if (u.pathname === '/v1/groups/g1/chat/conversations') { const b = req.postDataJSON(); calls.push(`START ${b.with.join(',')}`); return json({ ...convs()[0], id: 'c3', kind: 'direct' }, 201); }
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages' && req.method() === 'GET') return json({ messages: [...log].reverse() });
@@ -52,6 +52,10 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/messages/x2/versions') return json({ versions: [{ text: 'Yes please', replacedAt: new Date().toISOString() }] });
   if (u.pathname === '/v1/groups/g1/chat/messages/x2/reactions') { const b = req.postDataJSON(); calls.push(`REACT ${b.emoji} ${b.active}`); const m = log.find((x) => x.id === 'x2'); m.reactions = b.active ? [{ emoji: b.emoji, count: 1, mine: true }] : []; return json(m); }
   if (u.pathname.endsWith('/read')) { calls.push('READ'); return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/chat/messages/x1/report') { const b = req.postDataJSON(); calls.push(`REPORT ${b.reason}`); return json({ id: 'r9', messageId: 'x1', conversation: 'channel', reporter: 'Robin', reason: b.reason, createdAt: new Date().toISOString(), state: 'open', resolvedBy: '', resolvedAt: '' }, 201); }
+  if (u.pathname === '/v1/groups/g1/chat/reports') return json({ reports: [{ id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: new Date().toISOString(), state: 'open', resolvedBy: '', resolvedAt: '' }] });
+  if (u.pathname === '/v1/groups/g1/chat/reports/r1') return json({ report: { id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: '', state: 'open', resolvedBy: '', resolvedAt: '' }, sender: 'Casey', sentAt: new Date().toISOString(), text: 'the reported words', deleted: false, held: true, versions: [{ text: 'older words', replacedAt: new Date().toISOString() }], reads: [{ reviewer: 'Robin', at: new Date().toISOString() }] });
+  if (u.pathname === '/v1/groups/g1/chat/reports/r1/resolve') { const b = req.postDataJSON(); calls.push(`RESOLVE ${b.remove}`); return json({ id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: '', state: b.remove ? 'removed' : 'dismissed', resolvedBy: 'Robin', resolvedAt: '' }); }
   if (u.pathname === '/v1/groups/g1/chat/supervision' && req.method() === 'GET') return json({ mine: supervised ? [{ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }] : [], of: [] });
   if (u.pathname === '/v1/groups/g1/chat/supervision/m2') { const b = req.postDataJSON(); calls.push(`SUPERVISE ${b.supervised}`); supervised = b.supervised; return json({ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not found"}' });
@@ -83,6 +87,19 @@ check((await text()).includes('hides the message from your own view only'), 'and
 await page.getByRole('button', { name: 'Delete for everyone' }).click();
 await page.waitForSelector('text=This message was deleted.');
 check(calls.includes('DELETE everyone'), 'deleted for everyone leaves a placeholder');
+const casey = page.getByRole('listitem').filter({ hasText: 'Pizza tonight?' });
+await casey.getByRole('button', { name: 'Report', exact: true }).click();
+check((await text()).includes('Adults in this group who are allowed to review reports will see your reason and this one message'), 'the report form says who will see it');
+await page.getByRole('textbox', { name: 'Why are you reporting it' }).fill('Not kind');
+await page.getByRole('button', { name: 'Send report' }).click();
+await page.waitForSelector('text=Reported. Only people allowed to review reports will see it.');
+check(calls.includes('REPORT Not kind'), 'a report was sent');
+await page.getByRole('button', { name: 'Review', exact: true }).click();
+await page.waitForSelector('text=the reported words');
+check((await text()).includes('older words') && (await text()).includes('Opened by: Robin'), 'a review shows the message, its earlier text and who has looked');
+await page.getByRole('button', { name: 'Remove for everyone' }).click();
+await page.waitForSelector('text=Removed for everyone.');
+check(calls.includes('RESOLVE true'), 'a reviewer removed the message');
 await page.getByRole('button', { name: /Casey, Sam/ }).click();
 await page.waitForSelector('text=Seen only by supervision');
 check((await text()).includes('You can read this only through Chat Supervision. You cannot write in it.'), 'a guardian reading through supervision is told it is read only');

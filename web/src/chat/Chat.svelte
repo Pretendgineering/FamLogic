@@ -2,11 +2,12 @@
   // Chat: the group channel, direct conversations and private ones. Supervision is shown to everyone in a
   // conversation. A guardian who reads through supervision cannot write.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type ChatConversation, type ChatMessage, type ChatSupervision, type GroupMembership, type Member } from '../api/client';
+  import { Api, ApiError, type ChatConversation, type ChatMessage, type ChatReport, type ChatReview, type ChatSupervision, type GroupMembership, type Member } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, reactionChoices, sealedStatement, sentAt, supervisedLine, unreadLabel } from './words';
+  import { allowed } from '../chores/stars';
+  import { canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, reactionChoices, reportExplainer, reportStateLine, sealedStatement, sentAt, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -26,6 +27,11 @@
   let deleting = $state('');
   let versionsOf = $state<Record<string, { text: string; replacedAt: string }[]>>({});
   let now = $state(Date.now());
+  let reporting = $state('');
+  let reason = $state('');
+  let reports = $state<ChatReport[]>([]);
+  let review = $state<ChatReview | null>(null);
+  let canModerate = $state(false);
   let note = $state('');
   let error = $state('');
 
@@ -53,6 +59,8 @@
       members = m.members;
       conversations = c.conversations;
       sup = s;
+      canModerate = allowed((await api.permissions(group.groupId, group.membershipId).catch(() => ({ entries: [] }))).entries, 'chat', 'moderate');
+      reports = canModerate ? (await api.chatReports(group.groupId).catch(() => ({ reports: [] }))).reports : [];
       if (!openId && c.conversations.length > 0) openId = c.conversations[0].id;
       await loadMessages();
     } catch (e) {
@@ -101,6 +109,21 @@
     act(`v${id}`, async () => {
       versionsOf[id] = (await api.chatVersions(group.groupId, id)).versions;
     }, '');
+  const sendReport = (id: string) =>
+    act(`p${id}`, async () => {
+      await api.reportChat(group.groupId, id, reason);
+      reporting = '';
+      reason = '';
+    }, 'Reported. Only people allowed to review reports will see it.');
+  const openReview = (id: string) =>
+    act(`o${id}`, async () => {
+      review = await api.reviewChat(group.groupId, id);
+    }, '');
+  const resolve = (id: string, remove: boolean) =>
+    act(`x${id}`, async () => {
+      await api.resolveChat(group.groupId, id, remove);
+      review = null;
+    }, remove ? 'Removed for everyone.' : 'Report dismissed.');
   const send = () =>
     act('send', async () => {
       await api.sendChat(group.groupId, openId, text);
@@ -165,6 +188,7 @@
                   {/each}
                   {#if canEditNow(m, now)}<Button variant="secondary" onclick={() => { editing = m.id; editText = m.text; deleting = ''; }}>Edit</Button>{/if}
                   <Button variant="secondary" onclick={() => { deleting = m.id; editing = ''; }}>Delete</Button>
+                  {#if !m.mine}<Button variant="secondary" onclick={() => { reporting = m.id; reason = ''; deleting = ''; editing = ''; }}>Report</Button>{/if}
                 </span>
               {/if}
               {#if m.edited}
@@ -178,6 +202,13 @@
               {#if editing === m.id}
                 <label class="f">Edit message <textarea rows="2" maxlength="4000" bind:value={editText}></textarea></label>
                 <div class="acts"><Button busy={busy === `e${m.id}`} onclick={() => void saveEdit(m.id)}>Save</Button><Button variant="secondary" onclick={() => (editing = '')}>Cancel</Button></div>
+              {/if}
+              {#if reporting === m.id}
+                <div class="stack" role="group" aria-label="Report this message">
+                  <p>{reportExplainer}</p>
+                  <label class="f">Why are you reporting it <textarea rows="2" maxlength="500" bind:value={reason}></textarea></label>
+                  <div class="acts"><Button busy={busy === `p${m.id}`} onclick={() => void sendReport(m.id)}>Send report</Button><Button variant="secondary" onclick={() => (reporting = '')}>Cancel</Button></div>
+                </div>
               {/if}
               {#if deleting === m.id}
                 <div class="stack" role="group" aria-label="Delete this message">
@@ -197,6 +228,38 @@
       {#if !current.viaSupervision}
         <label class="f">Message <textarea rows="2" maxlength="4000" bind:value={text}></textarea></label>
         <div class="acts"><Button busy={busy === 'send'} onclick={() => void send()}>Send</Button></div>
+      {/if}
+    </div>
+  </Card>
+{/if}
+
+{#if canModerate}
+  <Card title="Reported messages">
+    <div class="stack">
+      <p class="quiet">Only people allowed to review reports see this. Opening a report shows the reported message and nothing else from its conversation, and each time it is opened is recorded for the next reviewer to see.</p>
+      {#if reports.length === 0}<p class="quiet">Nothing has been reported.</p>{/if}
+      <ul class="plain">
+        {#each reports as r (r.id)}
+          <li>
+            <strong>{r.reporter}</strong>: {r.reason} <span class="quiet">{reportStateLine(r.state)}, {sentAt(r.createdAt)}</span>
+            {#if r.state === 'open'}<Button variant="secondary" busy={busy === `o${r.id}`} onclick={() => void openReview(r.id)}>Review</Button>{/if}
+          </li>
+        {/each}
+      </ul>
+      {#if review}
+        <div class="stack" role="group" aria-label="Reviewing a report">
+          <p><strong>{review.sender}</strong> wrote, {sentAt(review.sentAt)}:</p>
+          {#if review.held}<p>{review.deleted ? '(deleted) ' : ''}{review.text}</p>{:else}<p class="quiet">The content is no longer held.</p>{/if}
+          {#if review.versions.length > 0}
+            <ul class="plain sub" aria-label="Earlier versions">{#each review.versions as v (v.replacedAt)}<li>{v.text} <span class="quiet">replaced {sentAt(v.replacedAt)}</span></li>{/each}</ul>
+          {/if}
+          <p class="quiet">Opened by: {review.reads.map((x) => `${x.reviewer} ${sentAt(x.at)}`).join(', ')}</p>
+          <div class="acts">
+            <Button variant="secondary" busy={busy === `x${review.report.id}`} onclick={() => void resolve(review!.report.id, false)}>Dismiss report</Button>
+            <Button busy={busy === `x${review.report.id}`} onclick={() => void resolve(review!.report.id, true)}>Remove for everyone</Button>
+            <Button variant="secondary" onclick={() => (review = null)}>Close</Button>
+          </div>
+        </div>
       {/if}
     </div>
   </Card>

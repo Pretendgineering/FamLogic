@@ -47,3 +47,9 @@ export const reactionChoices: { emoji: string; label: string }[] = [
 ];
 
 export const unreadLabel = (n: number): string => (n > 0 ? ` (${n} unread)` : '');
+
+/** Said when reporting: who sees the report and what happens to the message. */
+export const reportExplainer =
+  'Adults in this group who are allowed to review reports will see your reason and this one message, and nothing else from the conversation. The message is kept while the report is open, even if it is deleted. The person who wrote it is not told who reported it.';
+
+export const reportStateLine = (state: string): string => (state === 'open' ? 'Waiting for review' : state === 'removed' ? 'Message removed for everyone' : 'Dismissed');
