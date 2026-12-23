@@ -322,6 +322,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc
+	calendarSvc.Days = calendarDays{dayProfileSvc}
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
@@ -601,4 +602,19 @@ type meetingStars struct{ r *rewards.Service }
 func (m meetingStars) Award(ctx context.Context, a records.Actor, member string, amount int, reason, changeID string) (string, error) {
 	e, err := m.r.Adjust(ctx, a, member, amount, reason, changeID)
 	return e.ID, err
+}
+
+// calendarDays shows days with a kind set on the calendar, for the people the viewer may read.
+type calendarDays struct{ d *dayprofiles.Service }
+
+func (c calendarDays) DaysShown(ctx context.Context, a calendar.Actor, from, to time.Time) ([]calendar.DayShown, error) {
+	list, err := c.d.ShownKinds(ctx, a, from, to)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]calendar.DayShown, 0, len(list))
+	for _, x := range list {
+		out = append(out, calendar.DayShown{Date: x.Date, Title: x.Person + ": " + x.Kind, SubjectRef: x.Subject})
+	}
+	return out, nil
 }
