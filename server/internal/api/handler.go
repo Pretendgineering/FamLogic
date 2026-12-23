@@ -182,6 +182,8 @@ type Deps struct {
 	Routines RoutineService
 	// Rewards serves the star ledger and reward catalog. Nil leaves them off.
 	Rewards RewardService
+	// Kudos serves thank-yous between members. Nil leaves them off.
+	Kudos KudosService
 	// Feed serves the Family Feed. Nil leaves it off.
 	Feed FeedService
 	// Board serves the Bulletin Board. Nil leaves it off.
@@ -399,6 +401,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Rewards != nil && d.Groups != nil {
 			rewardRoutes(mux, d.Identity, d.Groups, d.Rewards)
+		}
+		if d.Kudos != nil && d.Groups != nil {
+			kudosRoutes(mux, d.Identity, d.Groups, d.Kudos)
 		}
 		if d.Search != nil && d.SearchHistory != nil {
 			searchRoutes(mux, d.Identity, d.Search, d.SearchHistory)

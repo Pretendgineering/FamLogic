@@ -217,6 +217,7 @@ export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
 export type FeedPost = components['schemas']['FeedPost'];
 export type FeedActivity = components['schemas']['FeedActivity'];
+export type Kudos = components['schemas']['Kudos'];
 export type FeedComment = components['schemas']['FeedComment'];
 export type FeedReactionKind = components['schemas']['FeedReaction']['kind'];
 export type Board = components['schemas']['Board'];
@@ -401,6 +402,11 @@ export class Api {
   feedMemories = (groupId: string, date: string, zone: string) => this.call<FeedMemories>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories?date=${encodeURIComponent(date)}&zone=${encodeURIComponent(zone)}`);
   feedMemorySettings = (groupId: string) => this.call<FeedMemorySettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`);
   setFeedMemorySettings = (groupId: string, s: FeedMemorySettings) => this.call<FeedMemorySettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`, s);
+  kudos = (groupId: string) => this.call<{ kudos: Kudos[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/kudos`);
+  kudosWaiting = (groupId: string) => this.call<{ kudos: Kudos[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/kudos/waiting`);
+  giveKudos = (groupId: string, body: { toMemberId: string; note: string; stars: number; private: boolean; changeId: string }) => this.call<Kudos>('POST', `/v1/groups/${encodeURIComponent(groupId)}/kudos`, body);
+  decideKudos = (groupId: string, id: string, verb: 'approve' | 'decline') => this.call<Kudos>('POST', `/v1/groups/${encodeURIComponent(groupId)}/kudos/${encodeURIComponent(id)}/${verb}`);
+  reverseKudos = (groupId: string, id: string, reason: string) => this.call<Kudos>('POST', `/v1/groups/${encodeURIComponent(groupId)}/kudos/${encodeURIComponent(id)}/reverse`, { reason });
   feedActivity = (groupId: string, before?: number, limit?: number) => {
     const q = new URLSearchParams();
     if (before) q.set('before', String(before));

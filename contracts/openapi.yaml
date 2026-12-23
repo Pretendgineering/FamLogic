@@ -14341,6 +14341,277 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/kudos:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listKudos
+      summary: List the kudos I gave or received
+      description: Newest first. A private kudos is for its giver and its receiver only. There are no counts and no rankings.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KudosList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: giveKudos
+      summary: Thank someone
+      description: Anyone who may post in the Family Feed can give one. A public kudos also appears in the Feed as a post. Stars from someone who may adjust stars are credited at once; from anyone else they wait for approval. The same change id never gives twice.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GiveKudosRequest'
+      responses:
+        '201':
+          description: Given.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kudos'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/kudos/waiting:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listKudosWaiting
+      summary: List kudos whose stars wait for approval
+      description: Only someone who may adjust stars sees any; everyone else gets an empty list. A private kudos shows no note.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KudosList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/kudos/{kudosId}/approve:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: kudosId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: approveKudosStars
+      summary: Credit the stars on a kudos
+      description: Needs the right to adjust stars.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kudos'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/kudos/{kudosId}/decline:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: kudosId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: declineKudosStars
+      summary: Leave the stars on a kudos uncredited
+      description: Needs the right to adjust stars. The thank-you itself stays.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kudos'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/kudos/{kudosId}/reverse:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: kudosId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: reverseKudosStars
+      summary: Correct credited stars
+      description: Needs the right to adjust stars. Adds a linked reversal to the star ledger; history is never edited.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReverseKudosRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Kudos'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/rewards/adjust:
     parameters:
       - name: groupId
@@ -32797,6 +33068,62 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RewardEntry'
+    Kudos:
+      type: object
+      required: [id, fromMemberId, toMemberId, note, private, stars, status, createdAt, canDecide]
+      properties:
+        id:
+          type: string
+        fromMemberId:
+          type: string
+        toMemberId:
+          type: string
+        note:
+          type: string
+        private:
+          type: boolean
+        stars:
+          type: integer
+        status:
+          type: string
+          enum: [none, proposed, credited, declined, reversed]
+        createdAt:
+          type: string
+          format: date-time
+        canDecide:
+          type: boolean
+          description: Whether the reader may approve, decline or reverse the stars.
+    KudosList:
+      type: object
+      required: [kudos]
+      properties:
+        kudos:
+          type: array
+          items:
+            $ref: '#/components/schemas/Kudos'
+    GiveKudosRequest:
+      type: object
+      required: [toMemberId, note, changeId]
+      properties:
+        toMemberId:
+          type: string
+        note:
+          type: string
+          maxLength: 500
+        private:
+          type: boolean
+        stars:
+          type: integer
+          minimum: 0
+          maximum: 20
+        changeId:
+          type: string
+    ReverseKudosRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason:
+          type: string
     AdjustStarsRequest:
       type: object
       required: [memberId, amount, reason, changeId]

@@ -2110,6 +2110,33 @@ func (e JourneyStatus) Valid() bool {
 	}
 }
 
+// Defines values for KudosStatus.
+const (
+	KudosStatusCredited KudosStatus = "credited"
+	KudosStatusDeclined KudosStatus = "declined"
+	KudosStatusNone     KudosStatus = "none"
+	KudosStatusProposed KudosStatus = "proposed"
+	KudosStatusReversed KudosStatus = "reversed"
+)
+
+// Valid indicates whether the value is a known member of the KudosStatus enum.
+func (e KudosStatus) Valid() bool {
+	switch e {
+	case KudosStatusCredited:
+		return true
+	case KudosStatusDeclined:
+		return true
+	case KudosStatusNone:
+		return true
+	case KudosStatusProposed:
+		return true
+	case KudosStatusReversed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LocationHistoryPointPrecision.
 const (
 	LocationHistoryPointPrecisionApproximate LocationHistoryPointPrecision = "approximate"
@@ -7376,6 +7403,15 @@ type FuelLog struct {
 	Note string `json:"note"`
 }
 
+// GiveKudosRequest defines model for GiveKudosRequest.
+type GiveKudosRequest struct {
+	ChangeId   string `json:"changeId"`
+	Note       string `json:"note"`
+	Private    *bool  `json:"private,omitempty"`
+	Stars      *int   `json:"stars,omitempty"`
+	ToMemberId string `json:"toMemberId"`
+}
+
 // GrantChange defines model for GrantChange.
 type GrantChange struct {
 	Action  string `json:"action"`
@@ -7802,6 +7838,28 @@ type JourneyRecipientInput struct {
 	Departure bool   `json:"departure"`
 	Eta       bool   `json:"eta"`
 	Member    string `json:"member"`
+}
+
+// Kudos defines model for Kudos.
+type Kudos struct {
+	// CanDecide Whether the reader may approve, decline or reverse the stars.
+	CanDecide    bool        `json:"canDecide"`
+	CreatedAt    time.Time   `json:"createdAt"`
+	FromMemberId string      `json:"fromMemberId"`
+	Id           string      `json:"id"`
+	Note         string      `json:"note"`
+	Private      bool        `json:"private"`
+	Stars        int         `json:"stars"`
+	Status       KudosStatus `json:"status"`
+	ToMemberId   string      `json:"toMemberId"`
+}
+
+// KudosStatus defines model for Kudos.Status.
+type KudosStatus string
+
+// KudosList defines model for KudosList.
+type KudosList struct {
+	Kudos []Kudos `json:"kudos"`
 }
 
 // LauncherAppRule defines model for LauncherAppRule.
@@ -9574,6 +9632,11 @@ type ReturnFromChoreAbsenceRequest struct {
 
 // ReverseEntryRequest defines model for ReverseEntryRequest.
 type ReverseEntryRequest struct {
+	Reason string `json:"reason"`
+}
+
+// ReverseKudosRequest defines model for ReverseKudosRequest.
+type ReverseKudosRequest struct {
 	Reason string `json:"reason"`
 }
 
@@ -11737,6 +11800,11 @@ type PutHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// ListKudosParams defines parameters for ListKudos.
+type ListKudosParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // RevokeLauncherAccessParams defines parameters for RevokeLauncherAccess.
 type RevokeLauncherAccessParams struct {
 	App *string `form:"app,omitempty" json:"app,omitempty"`
@@ -12220,6 +12288,12 @@ type SaveJourneyJSONRequestBody = SaveJourneyRequest
 
 // SetJourneyEtaJSONRequestBody defines body for SetJourneyEta for application/json ContentType.
 type SetJourneyEtaJSONRequestBody = JourneyEtaRequest
+
+// GiveKudosJSONRequestBody defines body for GiveKudos for application/json ContentType.
+type GiveKudosJSONRequestBody = GiveKudosRequest
+
+// ReverseKudosStarsJSONRequestBody defines body for ReverseKudosStars for application/json ContentType.
+type ReverseKudosStarsJSONRequestBody = ReverseKudosRequest
 
 // CreateLauncherDeviceJSONRequestBody defines body for CreateLauncherDevice for application/json ContentType.
 type CreateLauncherDeviceJSONRequestBody = SaveLauncherDeviceRequest
