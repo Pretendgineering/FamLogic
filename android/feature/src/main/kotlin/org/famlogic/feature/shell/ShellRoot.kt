@@ -403,6 +403,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
+        GroupFeature.Trips -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.trips.open(active.groupId, active.membershipId) }
+            org.famlogic.feature.trips.TripsCard(model.trips, model.tripPolls)
+        }
         GroupFeature.Cameras -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId) }
             org.famlogic.feature.cameras.CamerasCard(model.cameras, active.isGroupAdmin)
