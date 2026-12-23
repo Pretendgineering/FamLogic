@@ -31,6 +31,8 @@ type ChatService interface {
 	Review(ctx context.Context, a records.Actor, id string) (chat.Review, error)
 	Resolve(ctx context.Context, a records.Actor, id string, remove bool) (chat.Report, error)
 	Moderators(ctx context.Context, a records.Actor) ([]chat.Person, error)
+	Block(ctx context.Context, a records.Actor, who string, block bool) error
+	Blocked(ctx context.Context, a records.Actor) ([]chat.Person, error)
 	SetModerator(ctx context.Context, a records.Actor, who string, on bool) error
 }
 
@@ -272,6 +274,29 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		if err := cs.SetModerator(r.Context(), a, r.PathValue("membershipId"), in.Reviewer); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/blocks", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		ps, err := cs.Blocked(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatBlockList{Blocked: make([]ChatPerson, 0, len(ps))}
+		for _, p := range ps {
+			out.Blocked = append(out.Blocked, ChatPerson{MembershipId: p.MembershipID, Name: p.Name})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+base+"/blocks/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatBlockSet
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := cs.Block(r.Context(), a, r.PathValue("membershipId"), in.Blocked); err != nil {
 			fail(w, err)
 			return
 		}

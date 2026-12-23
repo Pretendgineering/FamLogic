@@ -33,6 +33,7 @@
   let review = $state<ChatReview | null>(null);
   let canModerate = $state(false);
   let moderators = $state<{ membershipId: string; name: string }[]>([]);
+  let blocked = $state<{ membershipId: string; name: string }[]>([]);
   let note = $state('');
   let error = $state('');
 
@@ -60,6 +61,7 @@
       members = m.members;
       conversations = c.conversations;
       sup = s;
+      blocked = (await api.chatBlocks(group.groupId).catch(() => ({ blocked: [] }))).blocked;
       moderators = (await api.chatModerators(group.groupId).catch(() => ({ moderators: [] }))).moderators;
       const mine = await api.chatReports(group.groupId).catch(() => null);
       canModerate = mine !== null;
@@ -112,6 +114,10 @@
     act(`v${id}`, async () => {
       versionsOf[id] = (await api.chatVersions(group.groupId, id)).versions;
     }, '');
+  const blockPerson = (id: string, name: string) =>
+    act(`b${id}`, async () => {
+      await api.setChatBlock(group.groupId, id, true);
+    }, `${name} is blocked. You will not see what they send you, and they are not told.`);
   const sendReport = (id: string) =>
     act(`p${id}`, async () => {
       const r = await api.reportChat(group.groupId, id, reason);
@@ -194,6 +200,7 @@
                   {#if canEditNow(m, now)}<Button variant="secondary" onclick={() => { editing = m.id; editText = m.text; deleting = ''; }}>Edit</Button>{/if}
                   <Button variant="secondary" onclick={() => { deleting = m.id; editing = ''; }}>Delete</Button>
                   {#if !m.mine}<Button variant="secondary" onclick={() => { reporting = m.id; reason = ''; deleting = ''; editing = ''; }}>Report</Button>{/if}
+                  {#if !m.mine && m.senderId}<Button variant="secondary" busy={busy === `b${m.senderId}`} onclick={() => void blockPerson(m.senderId, m.sender)}>Block {m.sender}</Button>{/if}
                 </span>
               {/if}
               {#if m.edited}
@@ -282,6 +289,17 @@
     <div class="acts"><Button busy={busy === 'start'} onclick={() => void start()}>Start</Button></div>
   </div>
 </Card>
+
+{#if blocked.length > 0}
+  <Card title="People you blocked">
+    <div class="stack">
+      <p class="quiet">You do not see what they send you and cannot message each other directly. They are not told. A guardian using Chat Supervision can still read a supervised conversation.</p>
+      {#each blocked as p (p.membershipId)}
+        <div class="acts"><span>{p.name}</span><Button variant="secondary" busy={busy === `u${p.membershipId}`} onclick={() => void act(`u${p.membershipId}`, () => api.setChatBlock(group.groupId, p.membershipId, false), `${p.name} is unblocked.`)}>Unblock</Button></div>
+      {/each}
+    </div>
+  </Card>
+{/if}
 
 {#if group.isGroupAdmin}
   <Card title="Who reviews reports">
