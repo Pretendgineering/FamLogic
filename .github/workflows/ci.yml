@@ -51,6 +51,9 @@ jobs:
       - name: review records are one line per file
         working-directory: .
         run: tools/docs/reviews.sh > /dev/null
+      - name: server tests open their database from the migrated template
+        working-directory: .
+        run: tools/docs/testdb.sh
       - run: go test ./...
       - run: go test -race -timeout 20m ./...
       # A Raspberry Pi or another ARM64 home server must be able to build and run the same server.
