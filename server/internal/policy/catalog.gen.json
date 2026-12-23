@@ -547,6 +547,18 @@
         "supervise",
         "manage_area"
       ]
+    },
+    {
+      "id": "ledger",
+      "label": "Budget",
+      "actions": [
+        "view",
+        "create_personal",
+        "edit_own",
+        "delete_own",
+        "restore",
+        "manage_area"
+      ]
     }
   ],
   "presets": [
@@ -953,6 +965,13 @@
           "view",
           "interact",
           "message_anyone"
+        ],
+        "ledger": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
         ]
       }
     },

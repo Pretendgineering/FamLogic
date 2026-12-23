@@ -20232,6 +20232,513 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/accounts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerAccounts
+      summary: My ledger accounts
+      description: "The accounts in my own personal ledger with their balances, one total for each currency in use (never a total across currencies), and the currencies Budget supports. Nobody else can read it, whatever their role. Reading works even when Budget is off."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerAccount
+      summary: Add an account
+      description: "Adds an account to my personal ledger in one currency. Needs a personal ledger to be switched on for me and Budget on for the group. A retry with the same change id changes nothing."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerAccountRequest'
+      responses:
+        '201':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccount'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/accounts/{accountId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerAccount
+      summary: Rename or archive an account
+      description: "Renames an account or archives it. An archived account keeps its history, takes no new transactions and drops out of the totals. Its currency and kind never change."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerAccountUpdate'
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccount'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/categories:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerCategories
+      summary: My ledger categories
+      description: "My categories, parents before their subcategories."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The categories.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerCategoryList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerCategory
+      summary: Add a category
+      description: "Adds an income or expense category, or a subcategory under a top-level one of the same flow."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerCategoryRequest'
+      responses:
+        '201':
+          description: The category.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerCategory'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/categories/{categoryId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerCategory
+      summary: Rename or archive a category
+      description: "Transactions keep an archived category."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerCategoryUpdate'
+      responses:
+        '200':
+          description: The category.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerCategory'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/transactions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerTransactions
+      summary: My transactions
+      description: "My transactions, newest first, at most 500. Filter by one account and by days (inclusive)."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: accountId, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}, description: "First day, such as 2026-12-01."}
+        - {name: to, in: query, schema: {type: string}, description: "Last day, inclusive."}
+        - {name: limit, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: The transactions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTransactionList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addLedgerTransaction
+      summary: Add a transaction
+      description: "Adds one transaction in one open account. The amount is a signed whole number of minor units (cents) in the account's currency: money in is positive. Give one category, or splits that add up to the amount exactly, or an even split across categories (any odd cent goes to the first parts). A retry with the same change id changes nothing."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerTransactionRequest'
+      responses:
+        '201':
+          description: The transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTransaction'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/transactions/{transactionId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerTransaction
+      summary: Change a transaction
+      description: "Replaces the date, amount, payee, note, category or splits and status of a transaction. The account never changes. A transfer is changed by deleting it and making it again."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerTransactionRequest'
+      responses:
+        '200':
+          description: The transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTransaction'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerTransaction
+      summary: Delete a transaction
+      description: "Moves it to my recycle bin. Deleting one side of a transfer deletes both. It works even when Budget is off."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/transfers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addLedgerTransfer
+      summary: Record a transfer between accounts
+      description: "Keeps the books for money moving between two of my accounts in the same currency, as two linked transactions. It never moves any real money. A retry with the same change id returns the same pair."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerTransferRequest'
+      responses:
+        '201':
+          description: The two transactions, money out first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTransactionList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/progress:
     parameters:
       - name: groupId
@@ -35443,6 +35950,151 @@ components:
       required: [trackers]
       properties:
         trackers: {type: array, items: {$ref: '#/components/schemas/Tracker'}}
+    LedgerAccount:
+      type: object
+      required: [id, name, kind, currency, opening, archived, balance, cleared, count]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string, enum: [checking, savings, cash, credit, loan, mortgage, other]}
+        currency: {type: string, description: "Three-letter code; every amount in the account is in whole minor units of it."}
+        opening: {type: integer, format: int64}
+        archived: {type: boolean}
+        balance: {type: integer, format: int64, description: "Opening balance plus every transaction, in minor units."}
+        cleared: {type: integer, format: int64, description: "The same without pending transactions."}
+        count: {type: integer}
+    LedgerCurrencyTotal:
+      type: object
+      required: [currency, balance, cleared]
+      properties:
+        currency: {type: string}
+        balance: {type: integer, format: int64}
+        cleared: {type: integer, format: int64}
+    LedgerCurrency:
+      type: object
+      required: [code, digits]
+      properties:
+        code: {type: string}
+        digits: {type: integer, description: "Digits after the decimal point; 2 for cents."}
+    LedgerAccountList:
+      type: object
+      required: [accounts, totals, currencies]
+      properties:
+        accounts:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerAccount'}
+        totals:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerCurrencyTotal'}
+        currencies:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerCurrency'}
+    LedgerAccountRequest:
+      type: object
+      required: [name, kind, currency, changeId]
+      properties:
+        name: {type: string}
+        kind: {type: string, enum: [checking, savings, cash, credit, loan, mortgage, other]}
+        currency: {type: string}
+        opening: {type: integer, format: int64}
+        changeId: {type: string}
+    LedgerAccountUpdate:
+      type: object
+      required: [name, changeId]
+      properties:
+        name: {type: string}
+        archived: {type: boolean}
+        changeId: {type: string}
+    LedgerCategory:
+      type: object
+      required: [id, name, flow, archived]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        flow: {type: string, enum: [income, expense]}
+        parentId: {type: string}
+        archived: {type: boolean}
+    LedgerCategoryList:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerCategory'}
+    LedgerCategoryRequest:
+      type: object
+      required: [name, flow, changeId]
+      properties:
+        name: {type: string}
+        flow: {type: string, enum: [income, expense]}
+        parentId: {type: string}
+        changeId: {type: string}
+    LedgerCategoryUpdate:
+      type: object
+      required: [name, changeId]
+      properties:
+        name: {type: string}
+        archived: {type: boolean}
+        changeId: {type: string}
+    LedgerSplit:
+      type: object
+      required: [categoryId, amount]
+      properties:
+        categoryId: {type: string}
+        amount: {type: integer, format: int64}
+    LedgerTransaction:
+      type: object
+      required: [id, accountId, currency, date, amount, status]
+      properties:
+        id: {type: string}
+        accountId: {type: string}
+        currency: {type: string}
+        date: {type: string}
+        amount: {type: integer, format: int64, description: "Signed minor units: money in is positive."}
+        payee: {type: string}
+        note: {type: string}
+        categoryId: {type: string}
+        splits:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerSplit'}
+        status: {type: string, enum: [pending, cleared]}
+        transferId: {type: string, description: "Set on both sides of a transfer."}
+    LedgerTransactionList:
+      type: object
+      required: [transactions]
+      properties:
+        transactions:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerTransaction'}
+    LedgerTransactionRequest:
+      type: object
+      required: [date, amount, changeId]
+      properties:
+        accountId: {type: string, description: "Needed to add; ignored when changing."}
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        payee: {type: string}
+        note: {type: string}
+        categoryId: {type: string}
+        splits:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerSplit'}
+        splitEvenly:
+          type: array
+          items: {type: string}
+          description: "Category ids to share the amount across; the parts add up exactly."
+        status: {type: string, enum: [pending, cleared]}
+        changeId: {type: string}
+    LedgerTransferRequest:
+      type: object
+      required: [fromAccountId, toAccountId, date, amount, changeId]
+      properties:
+        fromAccountId: {type: string}
+        toAccountId: {type: string}
+        date: {type: string}
+        amount: {type: integer, format: int64, description: "Above zero, in the minor units of the shared currency."}
+        note: {type: string}
+        changeId: {type: string}
     TrackerRequest:
       type: object
       required: [name, kind]

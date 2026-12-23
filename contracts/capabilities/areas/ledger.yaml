@@ -1,0 +1,13 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# Budget (S28, spec 06AU). A personal ledger is private to its owner, sealed, and never reachable through a
+# Group Admin's grants: every record in it is private, so a grant only says whether a person may keep one.
+# Values are Proposed: a teenager keeps a personal ledger from the start (02A); an adult's is switched on
+# for them per person; younger children, grandparents and friends have none. No preset gets a shared ledger.
+id: ledger
+label: "Budget"
+order: 190
+actions: [view, create_personal, edit_own, delete_own, restore, manage_area]
+grants:
+  teenager: [view, create_personal, edit_own, delete_own, restore]
