@@ -48,3 +48,14 @@ Use a paired TV or screen and two accounts in the Cedar test group (one adult, o
 4. Enter the right PIN. Check only that person's own open tasks show, with nothing from other people, and that a child sees no more than on their own phone.
 5. Leave the screen alone for the idle time. Check it returns to the shared view and none of the person's tasks remain. Touch it during the countdown and check the time is extended, but never past ten minutes.
 6. Press Done and check the same. Remove the PIN on a phone while identified and check the screen returns to the shared view within seconds.
+
+## Android TV app (S24, TV-01)
+
+Use an Android TV or Google TV device (or a TV box) and the debug build of FamLogic TV (`org.famlogic.v1.tv.foss.dev`).
+
+1. Install the APK and open FamLogic from the TV's app row. Check it shows in the row with its banner, and asks for the server address, readable from across the room.
+2. Type the address with the remote and connect. Check the screen shows a code, and pair it from Family Display.
+3. Press left and right and the centre button on the remote. Check pages change and the centre button pauses and resumes. Check the day bar stays visible while pages rotate.
+4. Press Menu or Settings. Check the server address can be changed. Turn the server off for ten minutes. Check the TV shows the page's quiet note or the retry screen, then recovers.
+5. Leave the TV on overnight with a night mode. Check the dimming runs on time and the TV does not go to its own screensaver while a page shows.
+6. Choose Lock and unpair in Family Display. Check the TV goes back to a code and shows nothing private.
