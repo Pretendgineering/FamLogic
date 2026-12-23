@@ -2524,6 +2524,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S32 task 2 (23 December 2026).** Bookings with confirmation numbers: sealed, each with an audience of its own (the trip's maker, the person who added it and the readers the maker picks from the people on the trip), never following the trip when it is shared or when travelers change, and left out of the itinerary, notices, shared screens and Search. Not built yet: linking a booking to an expense, essentials kept for offline use, travel document files.
 
+**Built in S32 task 3 (23 December 2026).** Packing lists made from a checklist template for the people on the trip (or privately), kept in Tasks and linked from the trip; and a trip with dates put on a calendar as one all-day entry carrying only its name and dates, readable by the trip's own readers and kept in step with it. Not built yet: per-stop calendar entries with a preview, the countdown tile and reminders.
+
 #### Acceptance · `QA-TRAVEL` · not run
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.

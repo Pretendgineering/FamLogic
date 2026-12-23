@@ -30,6 +30,10 @@ type TripService interface {
 	EditBooking(ctx context.Context, a records.Actor, id string, base int, in trips.BookingEdit, changeID string) (trips.Booking, error)
 	RemoveBooking(ctx context.Context, a records.Actor, id string) error
 	SetBookingReaders(ctx context.Context, a records.Actor, tripID string, readers []string) (trips.Trip, error)
+	StartPacking(ctx context.Context, a records.Actor, tripID, templateID string, forMembers []string, changeID string) (trips.Packing, error)
+	Packing(ctx context.Context, a records.Actor, tripID string) ([]trips.Packing, error)
+	AddToCalendar(ctx context.Context, a records.Actor, tripID, calendarID, zone string) (trips.CalendarLink, error)
+	RemoveFromCalendar(ctx context.Context, a records.Actor, tripID string) error
 }
 
 func apiTrip(t trips.Trip) Trip {
@@ -39,8 +43,12 @@ func apiTrip(t trips.Trip) Trip {
 		aud.Ids = &ids
 	}
 	readers := nonNil(t.BookingReaders)
+	var cal *TripCalendarLink
+	if t.Calendar != nil {
+		cal = &TripCalendarLink{CalendarId: t.Calendar.Calendar, EventId: t.Calendar.Event, Zone: t.Calendar.Zone}
+	}
 	return Trip{Id: t.ID, Revision: t.Revision, Name: t.Name, Destination: t.Destination, Start: t.Start, End: t.End, Notes: t.Notes,
-		Travelers: nonNil(t.Travelers), Guests: nonNil(t.Guests), Archived: t.Archived, Owner: t.Owner, Audience: aud, BookingReaders: &readers}
+		Travelers: nonNil(t.Travelers), Guests: nonNil(t.Guests), Archived: t.Archived, Owner: t.Owner, Audience: aud, BookingReaders: &readers, Calendar: cal}
 }
 
 func apiTripStop(s trips.Stop) TripStop {
@@ -289,5 +297,56 @@ func tripRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TripService) {
 			return
 		}
 		writeJSON(w, http.StatusOK, apiTrip(t))
+	})
+	route("GET "+base+"/{tripId}/packing", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		l, err := ts.Packing(r.Context(), a, r.PathValue("tripId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := TripPackingList{Lists: make([]TripPacking, 0, len(l))}
+		for _, p := range l {
+			out.Lists = append(out.Lists, TripPacking{Id: p.ID, Title: p.Title})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/{tripId}/packing", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in StartTripPackingRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		var forWho []string
+		if in.For != nil {
+			forWho = *in.For
+		}
+		p, err := ts.StartPacking(r.Context(), a, r.PathValue("tripId"), in.TemplateId, forWho, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, TripPacking{Id: p.ID, Title: p.Title})
+	})
+	route("PUT "+base+"/{tripId}/calendar", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in TripCalendarRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		if _, err := ts.AddToCalendar(r.Context(), a, r.PathValue("tripId"), in.CalendarId, in.Zone); err != nil {
+			fail(w, err)
+			return
+		}
+		t, err := ts.Get(r.Context(), a, r.PathValue("tripId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiTrip(t))
+	})
+	route("DELETE "+base+"/{tripId}/calendar", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ts.RemoveFromCalendar(r.Context(), a, r.PathValue("tripId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 }

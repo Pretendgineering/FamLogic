@@ -10293,6 +10293,15 @@ type StartRoutineRequest struct {
 	Once     *bool   `json:"once,omitempty"`
 }
 
+// StartTripPackingRequest defines model for StartTripPackingRequest.
+type StartTripPackingRequest struct {
+	ChangeId string `json:"changeId"`
+
+	// For Membership ids of people on the trip. Empty means a private list for me.
+	For        *[]string `json:"for,omitempty"`
+	TemplateId string    `json:"templateId"`
+}
+
 // Task defines model for Task.
 type Task struct {
 	Assignees   []string     `json:"assignees"`
@@ -10679,8 +10688,9 @@ type Trip struct {
 	Audience TaskAudience `json:"audience"`
 
 	// BookingReaders Membership ids of the people the maker picked to read the bookings, besides themselves.
-	BookingReaders *[]string `json:"bookingReaders,omitempty"`
-	Destination    string    `json:"destination"`
+	BookingReaders *[]string         `json:"bookingReaders,omitempty"`
+	Calendar       *TripCalendarLink `json:"calendar,omitempty"`
+	Destination    string            `json:"destination"`
 
 	// End Last day, or empty when undated
 	End string `json:"end"`
@@ -10738,9 +10748,36 @@ type TripBookingReadersRequest struct {
 	Readers []string `json:"readers"`
 }
 
+// TripCalendarLink defines model for TripCalendarLink.
+type TripCalendarLink struct {
+	CalendarId string `json:"calendarId"`
+	EventId    string `json:"eventId"`
+	Zone       string `json:"zone"`
+}
+
+// TripCalendarRequest defines model for TripCalendarRequest.
+type TripCalendarRequest struct {
+	CalendarId string `json:"calendarId"`
+
+	// Zone A time zone name, such as Europe/London
+	Zone string `json:"zone"`
+}
+
 // TripList defines model for TripList.
 type TripList struct {
 	Trips []Trip `json:"trips"`
+}
+
+// TripPacking defines model for TripPacking.
+type TripPacking struct {
+	// Id The checklist's id in Tasks
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// TripPackingList defines model for TripPackingList.
+type TripPackingList struct {
+	Lists []TripPacking `json:"lists"`
 }
 
 // TripStop defines model for TripStop.
@@ -11902,6 +11939,12 @@ type AddTripBookingJSONRequestBody = CreateTripBookingRequest
 
 // EditTripBookingJSONRequestBody defines body for EditTripBooking for application/json ContentType.
 type EditTripBookingJSONRequestBody = EditTripBookingRequest
+
+// AddTripToCalendarJSONRequestBody defines body for AddTripToCalendar for application/json ContentType.
+type AddTripToCalendarJSONRequestBody = TripCalendarRequest
+
+// StartTripPackingJSONRequestBody defines body for StartTripPacking for application/json ContentType.
+type StartTripPackingJSONRequestBody = StartTripPackingRequest
 
 // ReorderTripStopsJSONRequestBody defines body for ReorderTripStops for application/json ContentType.
 type ReorderTripStopsJSONRequestBody = ReorderTripStopsRequest

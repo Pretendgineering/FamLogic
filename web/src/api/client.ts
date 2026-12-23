@@ -60,6 +60,7 @@ export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type Trip = components['schemas']['Trip'];
 export type TripBooking = components['schemas']['TripBooking'];
+export type TripPacking = components['schemas']['TripPacking'];
 export type TripStop = components['schemas']['TripStop'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
 export type MaintenanceDueItem = components['schemas']['MaintenanceDueItem'];
@@ -738,6 +739,12 @@ export class Api {
     this.call<TripBooking>('PATCH', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings/${encodeURIComponent(bookingId)}`, body);
   removeTripBooking = (groupId: string, id: string, bookingId: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/bookings/${encodeURIComponent(bookingId)}`);
   setTripBookingReaders = (groupId: string, id: string, readers: string[]) => this.call<Trip>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/booking-readers`, { readers });
+  tripPacking = (groupId: string, id: string) => this.call<{ lists: TripPacking[] }>('GET', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/packing`);
+  startTripPacking = (groupId: string, id: string, body: { templateId: string; for?: string[]; changeId: string }) =>
+    this.call<TripPacking>('POST', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/packing`, body);
+  addTripToCalendar = (groupId: string, id: string, calendarId: string, zone: string) =>
+    this.call<Trip>('PUT', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/calendar`, { calendarId, zone });
+  removeTripFromCalendar = (groupId: string, id: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/calendar`);
   private mealPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/meals`;
   meals = (groupId: string, from: string, days: number) => this.call<{ meals: Meal[] }>('GET', `${this.mealPath(groupId)}?from=${from}&days=${days}`);
   mealSlots = (groupId: string) => this.call<{ slots: string[] }>('GET', `${this.mealPath(groupId)}/slots`);

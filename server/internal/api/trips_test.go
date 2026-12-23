@@ -110,6 +110,15 @@ func TestTripsAPI(t *testing.T) {
 	if rec := do(h, "PUT", g+"/"+tr.Id+"/stop-order", rt1.Token, map[string]any{"stops": []map[string]any{}}); rec.Code != 400 {
 		t.Fatalf("an empty order: %d", rec.Code)
 	}
+	var pk TripPackingList
+	rec = do(h, "GET", g+"/"+tr.Id+"/packing", rt1.Token, nil)
+	read(rec.Body.Bytes(), &pk)
+	if rec.Code != 200 || len(pk.Lists) != 0 {
+		t.Fatalf("packing: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", g+"/"+tr.Id+"/calendar", rt1.Token, map[string]any{"calendarId": "c", "zone": "Europe/London"}); rec.Code != 404 {
+		t.Fatalf("the calendar link is off in this build: %d", rec.Code)
+	}
 	var bk TripBooking
 	rec = do(h, "POST", g+"/"+tr.Id+"/bookings", rt1.Token, map[string]any{"kind": "lodging", "title": "Cabin", "reference": "CONF-77", "changeId": "b1"})
 	read(rec.Body.Bytes(), &bk)

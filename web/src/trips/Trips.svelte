@@ -4,7 +4,7 @@
   // whole group is a separate, deliberate step. A stop moves by pressing, holding and dragging it
   // (touch: a short hold first), or with Alt and the up and down arrows.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type Trip, type TripBooking, type TripStop } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Member, type Calendar, type ChecklistTemplate, type Trip, type TripBooking, type TripPacking, type TripStop } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -31,6 +31,9 @@
   let open = $state<Trip | null>(null);
   let stops = $state<TripStop[]>([]);
   let bookings = $state<TripBooking[]>([]);
+  let packing = $state<TripPacking[]>([]);
+  let templates = $state<ChecklistTemplate[]>([]);
+  let calendars = $state<Calendar[]>([]);
   let loading = $state(true);
   let error = $state('');
   let busy = $state(false);
@@ -51,6 +54,7 @@
           open = again;
           stops = (await api.tripStops(group.groupId, again.id)).stops;
           bookings = (await api.tripBookings(group.groupId, again.id)).bookings;
+          packing = (await api.tripPacking(group.groupId, again.id)).lists;
         } else open = null;
       }
     } catch (e) {
@@ -61,6 +65,8 @@
   }
   onMount(() => {
     api.members(group.groupId).then((r) => (members = r.members)).catch(() => {});
+    api.checklistTemplates(group.groupId).then((r) => (templates = r.templates)).catch(() => {});
+    api.calendars(group.groupId).then((r) => (calendars = r.calendars)).catch(() => {});
   });
   // Load now, and again whenever the group's change feed says something moved.
   $effect(() => {
@@ -85,9 +91,11 @@
     open = t;
     stops = [];
     bookings = [];
+    packing = [];
     try {
       stops = (await api.tripStops(group.groupId, t.id)).stops;
       bookings = (await api.tripBookings(group.groupId, t.id)).bookings;
+      packing = (await api.tripPacking(group.groupId, t.id)).lists;
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load this itinerary.';
     }
@@ -242,6 +250,33 @@
     await act(() => api.setTripBookingReaders(group.groupId, t.id, next), 'Could not change who can read the bookings.');
   }
 
+  // Packing lists are ordinary checklists in Tasks, copied from a template; the trip only links them.
+  let packTemplate = $state('');
+  let packFor = $state<string[]>([]);
+  async function startPacking() {
+    const t = open;
+    if (!t || !packTemplate) return;
+    const body = { templateId: packTemplate, for: packFor, changeId: newChangeId() };
+    packTemplate = '';
+    packFor = [];
+    await act(() => api.startTripPacking(group.groupId, t.id, body), 'Could not make this packing list.');
+  }
+  function togglePack(id: string) {
+    packFor = packFor.includes(id) ? packFor.filter((x) => x !== id) : [...packFor, id];
+  }
+  // The calendar shows the trip's name and dates only, never the places or bookings.
+  let calChoice = $state('');
+  async function putOnCalendar() {
+    const t = open;
+    if (!t || !calChoice) return;
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    await act(() => api.addTripToCalendar(group.groupId, t.id, calChoice, zone), 'Could not put this trip on the calendar.');
+  }
+  async function offCalendar() {
+    const t = open;
+    if (t) await act(() => api.removeTripFromCalendar(group.groupId, t.id), 'Could not take this trip off the calendar.');
+  }
+
   // Days shown: every day of a dated trip (so a stop can land on an empty day), plus any other with stops.
   const shown = $derived.by(() => {
     const groups = groupByDay(stops);
@@ -339,6 +374,45 @@
           <Button variant="secondary" onclick={() => (confirmShare = true)}>Share with everyone</Button>
         {/if}
         <Button variant="secondary" onclick={() => (confirmRemove = true)}>Remove trip</Button>
+      </div>
+      <div class="day" data-testid="packing">
+        <h3 class="dayname">Packing lists</h3>
+        {#each packing as p (p.id)}<p class="quiet">{p.title}. Find it under Tasks, then Checklists.</p>{:else}<p class="quiet">No packing lists yet.</p>{/each}
+        {#if templates.length}
+          <label class="f">Start from a template
+            <select bind:value={packTemplate}>
+              <option value="">Choose one</option>
+              {#each templates as t (t.id)}<option value={t.id}>{t.name}</option>{/each}
+            </select>
+          </label>
+          <fieldset class="who">
+            <legend>Who is it for (none means just you)</legend>
+            {#each [open.owner, ...open.travelers.filter((x) => x !== open!.owner)] as id (id)}
+              <label class="check"><input type="checkbox" checked={packFor.includes(id)} onchange={() => togglePack(id)} /> {named(id)}</label>
+            {/each}
+          </fieldset>
+          <Button disabled={!packTemplate} onclick={() => void startPacking()}>Make the list</Button>
+        {:else}
+          <p class="quiet">Save a packing template under Tasks to start lists from it.</p>
+        {/if}
+      </div>
+      <div class="day" data-testid="calendar">
+        <h3 class="dayname">Calendar</h3>
+        {#if open.calendar}
+          <p class="quiet">On the calendar as one entry from the first day to the last. It shows only the name and the dates.</p>
+          <Button variant="secondary" onclick={() => void offCalendar()}>Take off the calendar</Button>
+        {:else if !open.start}
+          <p class="quiet">Give the trip its dates to put it on the calendar.</p>
+        {:else}
+          <label class="f">Calendar
+            <select bind:value={calChoice}>
+              <option value="">Choose one</option>
+              {#each calendars as c (c.id)}<option value={c.id}>{c.name}</option>{/each}
+            </select>
+          </label>
+          <p class="quiet">The entry shows only the name and the dates, never the places or bookings.</p>
+          <Button disabled={!calChoice} onclick={() => void putOnCalendar()}>Put on the calendar</Button>
+        {/if}
       </div>
       <div class="day" data-testid="bookings">
         <h3 class="dayname">Bookings</h3>
