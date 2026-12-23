@@ -1,0 +1,1 @@
+| 2026-12-23 | Proposed: a family card note carries only likes, routines, a pet's identity and feeding, and custom sections; contact, relatives and emergency contacts, school, sizes, health, vet, gifts and photos are never written; read-only | `docs/FamLogic-Rebuild.md` Vault bridge, S12 task 8 |

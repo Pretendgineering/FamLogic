@@ -2,3 +2,4 @@
 | S12 task 5 | 23 December 2026: recipes as notes (shared recipes at their latest revision; notes written from outside save a new revision; ingredients, steps and servings read-only). Next: meal weeks, chores, routines, maintenance notes, profiles' non-sensitive cards. | 
 | S12 task 6 | 23 December 2026: meal weeks as read-only notes, one a week. Chores and routines are tasks of those kinds, so shared ones already appear with the tasks. Next: maintenance notes, profiles' non-sensitive cards. | 
 | S12 task 7 | 23 December 2026: maintenance notes (assets with details, jobs and history, read-only, no costs). Left: profiles' non-sensitive cards. | 
+| S12 task 8 | 23 December 2026: family cards as read-only notes with only the plain family sections. This completes the families the spec names (tasks, chores and routines with tasks, meetings, recipes, meal weeks, maintenance notes, profile cards); lists and checklists are tasks of that kind. | 
