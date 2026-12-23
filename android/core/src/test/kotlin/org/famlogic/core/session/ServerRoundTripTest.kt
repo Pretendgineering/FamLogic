@@ -1,5 +1,6 @@
 package org.famlogic.core.session
 
+import org.famlogic.core.api.models.CalendarRideRequest as RideReq
 import kotlinx.coroutines.runBlocking
 import org.famlogic.core.home.HomeEditor
 import org.famlogic.core.home.HomeGrid
@@ -479,6 +480,21 @@ class ServerRoundTripTest {
         zip.delete()
     }
 
+    // Who is driving: the organiser offers the drop-off, steps down, and the record keeps both.
+    private suspend fun ridesRoundTrip(b: ApiBackend, gid: String) {
+        val cal = b.calendar
+        val own = cal.calendars(gid).first { !it.readOnly }
+        val ev = cal.create(gid, org.famlogic.core.api.models.CreateCalendarEventRequest(calendarId = own.id, title = "Lake swim lesson", start = "2027-01-09T09:00:00", zone = "UTC", changeId = org.famlogic.core.tasks.newChangeId(), end = "2027-01-09T10:00:00"))
+        assertTrue(cal.rides(gid, ev.id).rides.isEmpty())
+        cal.changeRide(gid, ev.id, RideReq(RideReq.Leg.dropoff, RideReq.Action.offer))
+        val driving = cal.rides(gid, ev.id).rides.single { it.leg.value == "dropoff" }
+        assertTrue(driving.driver.isNotEmpty() && driving.asked.isEmpty())
+        cal.changeRide(gid, ev.id, RideReq(RideReq.Leg.dropoff, RideReq.Action.step_down))
+        assertTrue(cal.rides(gid, ev.id).rides.none { it.leg.value == "dropoff" && it.driver.isNotEmpty() })
+        assertTrue(cal.rides(gid, ev.id).log.size >= 2)
+        cal.delete(gid, ev.id)
+    }
+
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
     // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
     // on again brings back exactly the same data.
@@ -510,6 +526,7 @@ class ServerRoundTripTest {
         toolsRoundTrip(b, gid)
         routineSetupRoundTrip(b, gid, mine)
         calendarConnectionsRoundTrip(b, gid)
+        ridesRoundTrip(b, gid)
         feedRoundTrip(b, gid, mine)
         mealsRoundTrip(b, gid, mine)
         renewalsAndDocumentsRoundTrip(b, gid)
@@ -665,14 +682,21 @@ class ServerRoundTripTest {
         val meter = m.detail(gid, car.id).asset.meters.single()
         m.addReading(gid, car.id, org.famlogic.core.api.models.AddMaintenanceReadingRequest(meter.id, 41000.0, org.famlogic.core.tasks.newChangeId(), true))
         m.addRule(gid, car.id, org.famlogic.core.api.models.CreateMaintenanceRuleRequest("Oil change", org.famlogic.core.tasks.newChangeId(), 365, meter.id, 10000.0))
+        // A seasonal job carries its range, and sending both ends empty clears it.
+        m.addRule(gid, car.id, org.famlogic.core.api.models.CreateMaintenanceRuleRequest("Winter tyres", org.famlogic.core.tasks.newChangeId(), 365, seasonFrom = "10-01", seasonTo = "11-30"))
+        val tyres = m.detail(gid, car.id).due.single { it.rule.title == "Winter tyres" }.rule
+        assertEquals("10-01", tyres.seasonFrom)
+        assertEquals("11-30", tyres.seasonTo)
+        m.changeRule(gid, car.id, tyres.id, org.famlogic.core.api.models.ChangeMaintenanceRuleRequest(tyres.revision, java.time.LocalDate.now().plusDays(1).toString(), org.famlogic.core.tasks.newChangeId(), everyDays = 365, seasonFrom = "", seasonTo = ""))
+        assertTrue(m.detail(gid, car.id).due.any { it.rule.title == "Winter tyres" && it.rule.seasonFrom.isNullOrEmpty() && it.rule.effectiveUntil.isEmpty() })
         m.logService(gid, car.id, org.famlogic.core.api.models.LogMaintenanceServiceRequest("Brake pads", org.famlogic.core.tasks.newChangeId(), cost = org.famlogic.core.api.models.MaintenanceCostInput(1250, "USD", org.famlogic.core.api.models.MaintenanceCostInput.Kind.actual)))
         val d = m.detail(gid, car.id)
-        assertEquals("Oil change", d.due.single().rule.title)
+        assertEquals("Oil change", d.due.single { it.rule.title == "Oil change" }.rule.title)
         assertTrue(d.history.any { it.title == "Brake pads" })
         assertTrue(d.spend.visible)
         assertTrue(org.famlogic.core.maintenance.MaintenanceWords.spend(d)!!.contains("12.50 USD"))
         // A schedule changes from a date: the old rule ends the day before, a new one takes over.
-        val oil = d.due.single().rule
+        val oil = d.due.single { it.rule.title == "Oil change" }.rule
         val from = java.time.LocalDate.now().plusDays(30).toString()
         m.changeRule(gid, car.id, oil.id, org.famlogic.core.api.models.ChangeMaintenanceRuleRequest(oil.revision, from, org.famlogic.core.tasks.newChangeId(), everyDays = 180))
         val after = m.detail(gid, car.id).due.map { it.rule }
