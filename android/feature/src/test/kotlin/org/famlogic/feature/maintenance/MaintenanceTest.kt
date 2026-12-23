@@ -1,6 +1,7 @@
 package org.famlogic.feature.maintenance
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -143,6 +144,14 @@ class MaintenanceTest {
         assertEquals("2026-11-02 \u00b7 New tyres \u00b7 240.00 USD", MaintenanceWords.historyLine(detail.history[0]))
         assertEquals("Spent: 240.00 USD", MaintenanceWords.spend(detail))
         assertEquals("Vehicle \u00b7 Driveway", MaintenanceWords.assetLine(car))
+    }
+
+    @Test fun addAnAssetIsOfferedOnlyWhenTheMaintenanceRuleAllowsIt() {
+        val m = model(FakeMaintenance())
+        rule.setContent { androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.shell.LocalMay provides { area, action -> !(area == "maintenance" && action == "create_shared") }) { FamTheme(UiPrefs()) { MaintenanceCard(m) } } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Cedar family car").assertExists()
+        rule.onAllNodesWithText("Add an asset").assertCountEquals(0)
     }
 
     @Test fun anAssetOpensShowingWhatIsDueAndDone() {

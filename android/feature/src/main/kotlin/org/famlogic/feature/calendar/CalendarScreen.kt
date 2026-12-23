@@ -77,6 +77,7 @@ private val palette = CreateCalendarRequest.Color.entries
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String, today: () -> LocalDate = { LocalDate.now() }) {
+    val may = org.famlogic.feature.shell.LocalMay.current
     state.sharing?.let { c ->
         val sm = model.sharingModel
         if (sm != null) { SharingScreen(sm, model::closeSharing); return }
@@ -108,7 +109,7 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
                     model.edit(EventTarget(null, day))
                 })
             }
-            FamButton(if (state.addingCalendar) "Cancel" else "New calendar", { model.showNewCalendar(!state.addingCalendar) }, kind = ButtonKind.Secondary)
+            if (may("calendar", "create_personal")) FamButton(if (state.addingCalendar) "Cancel" else "New calendar", { model.showNewCalendar(!state.addingCalendar) }, kind = ButtonKind.Secondary)
             FamButton("Connect other calendars", model::openConnect, kind = ButtonKind.Secondary)
             if (state.view != CalView.Month) FamButton(if (state.showHints) "Hide heads-ups" else "Show heads-ups", model::toggleHints, kind = ButtonKind.Secondary)
             if (state.view == CalView.Day) FamButton(if (state.showRoutines) "Hide routines" else "Show routines", model::toggleRoutines, kind = ButtonKind.Secondary)
@@ -182,21 +183,23 @@ private fun NewCalendar(state: CalendarState, model: CalendarModel) {
     var name by rememberSaveable { mutableStateOf("") }
     var color by rememberSaveable { mutableStateOf(CreateCalendarRequest.Color.blue.value) }
     var shared by rememberSaveable { mutableStateOf(false) }
+    val may = org.famlogic.feature.shell.LocalMay.current
+    val canShare = may("calendar", "create_shared")
     FamCard(title = "New calendar") {
         FamField("Calendar name", name, { name = it })
         FamText("Colour", weight = FontWeight.SemiBold)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (c in palette) Swatch(c.value, c.value == color) { color = c.value }
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (canShare) Row(verticalAlignment = Alignment.CenterVertically) {
             FamCheckbox(shared, { shared = it }, label = "Share with everyone in the group")
             FamText("Share with everyone in the group", modifier = Modifier.weight(1f))
         }
         FamText(
-            if (shared) "Everyone can see it and add events." else "Only you can see it. Share one event from it, or the whole calendar later.",
+            if (shared && canShare) "Everyone can see it and add events." else "Only you can see it. Share one event from it, or the whole calendar later.",
             style = FamTextStyle.Hint, color = Fam.colors.muted,
         )
-        FamButton("Create calendar", { model.addCalendar(name, palette.first { it.value == color }, shared) }, enabled = name.isNotBlank(), busy = state.busy)
+        FamButton("Create calendar", { model.addCalendar(name, palette.first { it.value == color }, shared && canShare) }, enabled = name.isNotBlank(), busy = state.busy)
     }
 }
 

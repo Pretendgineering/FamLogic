@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -53,7 +54,8 @@ private class FakeTrips : TripsBackend {
     var stops = listOf(stop("s1", "2027-02-12", 0, "Cabin"), stop("s2", "2027-02-12", 1, "Canoe"))
     var bookings = listOf(TripBooking("b1", 1, "t1", "", TripBooking.Kind.lodging, "Cabin booking", "Lake Lodge", "ABC123", ""))
     var packing = emptyList<TripPacking>()
-    override suspend fun trips(groupId: String) = listOf(trip)
+    var none = false
+    override suspend fun trips(groupId: String) = if (none) emptyList() else listOf(trip)
     override suspend fun members(groupId: String) = listOf(Member("m1", "Ash Cedar", true, false), Member("m2", "Birch Cedar", false, false), Member("m3", "Cleo Lake", false, false))
     override suspend fun templates(groupId: String) = listOf(ChecklistTemplate("tpl1", "Beach bag", listOf("Towel"), emptyList(), "m1", java.time.OffsetDateTime.parse("2026-12-01T00:00:00Z"), java.time.OffsetDateTime.parse("2026-12-01T00:00:00Z")))
     override suspend fun calendars(groupId: String) = listOf(Calendar("cal1", 1, "Cedar family", Calendar.Color.blue, "", "", "", false, "m1", false, CalendarAudience(CalendarAudience.Kind.everyone), listOf("add_items")))
@@ -83,10 +85,10 @@ private class FakeTrips : TripsBackend {
 class TripsCardTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun show(b: FakeTrips): TripsModel {
+    private fun show(b: FakeTrips, may: (String, String) -> Boolean = { _, _ -> true }): TripsModel {
         val m = TripsModel({ b }, CoroutineScope(Dispatchers.Unconfined), zone = { "UTC" })
         m.open("g1", "m1")
-        rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { TripsCard(m) } } }
+        rule.setContent { androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.shell.LocalMay provides may) { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { TripsCard(m) } } } }
         rule.waitForIdle()
         return m
     }
@@ -100,6 +102,12 @@ class TripsCardTest {
         rule.onNodeWithText("Only Ash Cedar, Birch Cedar can see this trip. Also going: Aunt Wren", substring = false).assertExists()
         rule.onNodeWithContentDescription("Activity \u00B7 Cabin").assertExists()
         rule.onNodeWithContentDescription("Activity \u00B7 Canoe").assertExists()
+    }
+
+    @Test fun planATripIsOfferedOnlyWhenTheTripsRuleAllowsIt() {
+        show(FakeTrips().also { it.none = true }, may = { area, action -> !(area == "trips" && action == "create_shared") })
+        rule.onNodeWithText("No trips yet.", substring = false).assertExists()
+        rule.onAllNodesWithText("Plan a trip").assertCountEquals(0)
     }
 
     @Test fun planningATripSendsTheTravelersAndGuests() {

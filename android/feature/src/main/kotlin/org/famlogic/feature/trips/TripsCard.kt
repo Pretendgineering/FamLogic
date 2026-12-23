@@ -90,8 +90,10 @@ fun TripsCard(model: TripsModel, polls: org.famlogic.core.polls.PollsModel? = nu
 @Composable
 private fun TripList(model: TripsModel, s: TripsState) {
     val c = Fam.colors
-    if (s.trips.isEmpty()) FamText(TripWords.EMPTY, color = c.muted)
-    FamButton("Plan a trip", { model.startTrip(null) }, busy = s.busy, enabled = !s.busy)
+    // Planning a trip needs the Trips rule's create_shared; the server refuses it otherwise.
+    val canPlan = org.famlogic.feature.shell.LocalMay.current("trips", "create_shared")
+    if (s.trips.isEmpty()) FamText(if (canPlan) TripWords.EMPTY else TripWords.EMPTY_PLAIN, color = c.muted)
+    if (canPlan) FamButton("Plan a trip", { model.startTrip(null) }, busy = s.busy, enabled = !s.busy)
     for (t in s.trips) {
         Column(Modifier.fillMaxWidth().border(BorderStroke(1.dp, c.line), RoundedCornerShape(Fam.radius("tile"))).clickable(role = Role.Button, onClickLabel = "Open ${t.name}") { model.show(t) }.padding(Fam.space(3))) {
             FamText(t.name, weight = FontWeight.SemiBold)

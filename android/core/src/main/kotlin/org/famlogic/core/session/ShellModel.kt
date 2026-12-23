@@ -61,7 +61,10 @@ data class ShellState(
     val creatingGroup: Boolean = false,
     /** The permission areas the person may view in the open group; decides which parts Groups lists. */
     val viewable: Set<String> = emptySet(),
+    /** Every "area.action" the person is allowed, or null when it could not be read. Screens hide what the rules refuse; the server still decides. */
+    val permitted: Set<String>? = null,
 ) {
+    fun may(area: String, action: String): Boolean = permitted == null || "$area.$action" in permitted
     val active: GroupMembership? get() = groups.firstOrNull { it.groupId == activeGroupId }
 }
 
@@ -171,7 +174,8 @@ class ShellModel(
         val b = backend ?: return
         scope.launch {
             val areas = try { b.viewableAreas(a.groupId, a.membershipId) } catch (e: Exception) { emptySet() }
-            _state.update { it.copy(viewable = areas) }
+            val allowed = try { b.permittedActions(a.groupId, a.membershipId) } catch (e: Exception) { null }
+            _state.update { it.copy(viewable = areas, permitted = allowed) }
         }
     }
 

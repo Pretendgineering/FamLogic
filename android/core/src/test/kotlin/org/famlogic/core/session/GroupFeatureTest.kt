@@ -27,4 +27,15 @@ class GroupFeatureTest {
     @Test fun `the vault is never shown to someone who is not a group admin`() {
         assertEquals(false, "Vault" in names(false, setOf("meals", "recipes", "pantry", "tools", "profiles", "maintenance")))
     }
+
+    @Test fun `parts are listed under four headings in the web's order, empty headings left out`() {
+        val all = GroupFeature.grouped(true, emptySet())
+        assertEquals(listOf("Household", "People", "Safety and screens", "You and this server"), all.map { it.first.label })
+        assertEquals(listOf("Meals", "Recipes", "Pantry", "Maintenance", "Trips"), all[0].second.map { it.name })
+        assertEquals(listOf("People", "DayProfiles", "Profiles", "Contacts"), all[1].second.map { it.name })
+        assertEquals(listOf("Tools", "Map", "Safety", "Cameras", "ScreenTime"), all[2].second.map { it.name })
+        assertEquals(listOf("Vault", "Notifications", "Export", "Appearance"), all[3].second.map { it.name })
+        assertEquals(listOf("People", "You and this server"), GroupFeature.grouped(false, emptySet()).map { it.first.label }.let { l -> l.filter { it == "People" || it == "You and this server" } })
+        assertEquals(false, "Household" in GroupFeature.grouped(false, emptySet()).map { it.first.label })
+    }
 }

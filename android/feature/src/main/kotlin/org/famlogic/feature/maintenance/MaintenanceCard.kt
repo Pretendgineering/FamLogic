@@ -41,6 +41,8 @@ import org.famlogic.core.ui.FamTextStyle
 fun MaintenanceCard(model: MaintenanceModel) {
     val s by model.state.collectAsState()
     val c = Fam.colors
+    // Adding an asset needs the Maintenance rule's create_shared; the server refuses it otherwise.
+    val canAdd = org.famlogic.feature.shell.LocalMay.current("maintenance", "create_shared")
     FamCard(title = "Maintenance") {
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         val d = s.detail
@@ -121,13 +123,13 @@ fun MaintenanceCard(model: MaintenanceModel) {
                 }
             }
             s.assets.isEmpty() -> {
-                FamText("Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.", color = c.muted)
-                FamButton("Add an asset", { model.startAsset() })
+                FamText(if (canAdd) "Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due." else "Nothing here yet.", color = c.muted)
+                if (canAdd) FamButton("Add an asset", { model.startAsset() })
             }
             else -> {
                 for (a in s.assets) FamChoice(a.name, selected = false, onSelect = { model.openAsset(a) }, hint = MaintenanceWords.assetLine(a))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-                    FamButton("Add an asset", { model.startAsset() }, kind = ButtonKind.Secondary)
+                    if (canAdd) FamButton("Add an asset", { model.startAsset() }, kind = ButtonKind.Secondary)
                     FamButton("All documents", { model.showLibrary() }, kind = ButtonKind.Secondary)
                     if (s.archived.isNotEmpty()) FamButton(if (s.showArchived) "Hide archived" else "Archived (${s.archived.size})", { model.toggleArchived() }, kind = ButtonKind.Secondary)
                 }
