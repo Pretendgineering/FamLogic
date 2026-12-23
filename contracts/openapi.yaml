@@ -7337,6 +7337,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display/feed/posts:
+    get:
+      operationId: getDisplayFeedPosts
+      summary: The Family Feed on a shared screen
+      description: >-
+        For a paired screen that may show the feed. Current posts for the whole group, pinned first, at most 20.
+        The author is given by first name only (authorName), author is empty, and there are no comments or reactions.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedPostList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: This screen may not show the feed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/feed/posts:
     parameters:
       - name: groupId
@@ -22742,6 +22771,9 @@ components:
       type: object
       required: [id, revision, author, text, pinned, posted, canRemove, comments, reactions]
       properties:
+        authorName:
+          type: string
+          description: The author's first name. Set only for a shared screen, where author is empty.
         id:
           type: string
         revision:

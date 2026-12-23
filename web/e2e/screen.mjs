@@ -32,7 +32,7 @@ const sent = [];
 const items = (n) => [{ id: n + 'a', tile: 'clock', w: 2, h: 2, col: 0, row: 0 }, { id: n + 'b', tile: n === 'x' ? 'calendar' : 'meals', w: 2, h: 2, col: 2, row: 0 }];
 const profile = {
   id: 'dp1', version: 1, orientation: 'landscape', textScale: 100,
-  pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }, { id: 'p3', name: 'Wall', columns: 4, pageRows: 4, items: [{ id: 'wa', tile: 'board', w: 2, h: 2, col: 0, row: 0 }, { id: 'wb', tile: 'family_members', w: 2, h: 1, col: 2, row: 0 }, { id: 'wc', tile: 'wake_up_clock', w: 2, h: 1, col: 2, row: 1 }, { id: 'wd', tile: 'shopping', w: 2, h: 1, col: 0, row: 2 }, { id: 'we', tile: 'maintenance', w: 2, h: 1, col: 2, row: 2 }, { id: 'wf', tile: 'picture_frame', w: 4, h: 1, col: 0, row: 3, settings: { seconds: '8' } }] }],
+  pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }, { id: 'p3', name: 'Wall', columns: 4, pageRows: 4, items: [{ id: 'wa', tile: 'board', w: 2, h: 2, col: 0, row: 0 }, { id: 'wb', tile: 'family_members', w: 2, h: 1, col: 2, row: 0 }, { id: 'wc', tile: 'wake_up_clock', w: 2, h: 1, col: 2, row: 1 }, { id: 'wd', tile: 'shopping', w: 2, h: 1, col: 0, row: 2 }, { id: 'we', tile: 'maintenance', w: 2, h: 1, col: 2, row: 2 }, { id: 'wg', tile: 'feed', w: 2, h: 1, col: 2, row: 3 }, { id: 'wf', tile: 'picture_frame', w: 2, h: 1, col: 0, row: 3, settings: { seconds: '8' } }] }],
   rotation: { enabled: false, seconds: 30 }, schedule: [],
   dimming: { dimAfterMinutes: 0, nightStart: -1, nightEnd: -1, nightMode: 'dim' },
   timeline: { enabled: true, timelineId: 'tl1', edge: 'bottom', size: 'medium', ticks: true },
@@ -59,6 +59,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/display/photos') return json({ photos: [{ id: 'ph1', revision: 1, albumId: 'al1', fileId: 'blob_a', caption: 'Beach day', taken: '', added: new Date().toISOString(), canRemove: false }] });
   if (u.pathname === '/v1/display/photos/blob_a/file') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
   if (u.pathname === '/v1/display/timeline') return json({ id: 'tl1', ownerId: '', name: 'School day', zone: 'UTC', audience: 'group', rev: 1, canEdit: false, blocks: [{ start: 0, end: 360, label: 'Sleep', emoji: 'Z', color: '#1d3557' }, { start: 360, end: 1320, label: 'Day', emoji: 'D', color: '#ffd166' }, { start: 1320, end: 0, label: 'Night', emoji: 'N', color: '#1d3557' }] });
+  if (u.pathname === '/v1/display/feed/posts') return json({ posts: [{ id: 'fp1', revision: 1, author: '', authorName: 'Robin', text: 'Pizza on Friday', pinned: false, posted: new Date().toISOString(), canRemove: false, comments: 0, reactions: [] }], canPost: false, canInteract: false });
   if (u.pathname === '/v1/display/announcements') return json({ notices: [{ id: 'n9', revision: 1, boardId: 'b1', author: '', title: 'Back door', text: 'The back door is stuck, use the front', priority: 'urgent', pinned: false, posted: new Date().toISOString(), canRemove: false, required: true, acknowledged: false, acknowledgedBy: [] }], canInteract: false });
   if (u.pathname === '/v1/display/screen') {
     if (locked) return json({ error: 'this screen is not paired' }, 401);
@@ -95,6 +96,8 @@ await page.waitForSelector('text=Pip');
 await page.waitForSelector('text=Still sleeping');
 await page.waitForSelector('text=Oat milk');
 await page.waitForSelector('text=Annual test');
+await page.waitForSelector('.tile-feed >> text=Pizza on Friday');
+check(await page.locator('.tile-feed strong >> text=Robin').count() === 1, 'the feed on a screen names the author by first name');
 check(await page.locator('.announce').count() === 1 && (await page.locator('.announce').textContent()).includes('Urgent') && (await page.locator('.announce').textContent()).includes('back door is stuck'), 'an urgent announcement breaks into every page and says it is urgent in words');
 await page.waitForSelector('img[alt="Beach day"]');
 check(sent.some((x) => x.includes('/v1/display/photos/blob_a/file Bearer dsp_abc')), 'the picture frame fetches pictures with the screen token');

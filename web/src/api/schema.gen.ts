@@ -2916,6 +2916,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/display/feed/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Family Feed on a shared screen
+         * @description For a paired screen that may show the feed. Current posts for the whole group, pinned first, at most 20. The author is given by first name only (authorName), author is empty, and there are no comments or reactions.
+         */
+        get: operations["getDisplayFeedPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/feed/posts": {
         parameters: {
             query?: never;
@@ -9260,6 +9280,8 @@ export interface components {
             answer?: string;
         };
         FeedPost: {
+            /** @description The author's first name. Set only for a shared screen, where author is empty. */
+            authorName?: string;
             id: string;
             revision: number;
             /** @description The author's membership id. */
@@ -20035,6 +20057,44 @@ export interface operations {
             };
             /** @description No such group. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayFeedPosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedPostList"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen may not show the feed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

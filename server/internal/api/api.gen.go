@@ -5090,6 +5090,9 @@ type FeedPost struct {
 	// Author The author's membership id.
 	Author string `json:"author"`
 
+	// AuthorName The author's first name. Set only for a shared screen, where author is empty.
+	AuthorName *string `json:"authorName,omitempty"`
+
 	// CanRemove Whether I may remove this post. The server still checks every request.
 	CanRemove bool `json:"canRemove"`
 

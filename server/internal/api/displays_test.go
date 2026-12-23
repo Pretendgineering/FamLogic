@@ -15,6 +15,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
+	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/maintenance"
@@ -172,7 +173,7 @@ func TestDisplaysAPI(t *testing.T) {
 	}
 	// A screen's reads answer only for modules it may show, with the plain fields.
 	mux := http.NewServeMux()
-	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}, Tasks: fakeScreenTasks{}, Maintenance: fakeScreenMaintenance{}, Albums: fakeScreenAlbums{}, Timelines: fakeScreenTimelines{}})
+	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}, Tasks: fakeScreenTasks{}, Maintenance: fakeScreenMaintenance{}, Albums: fakeScreenAlbums{}, Timelines: fakeScreenTimelines{}, Feed: fakeScreenFeed{}})
 	if rec := do(mux, "GET", "/v1/display/calendar/occurrences?from=2026-12-24T00:00:00Z&to=2026-12-25T00:00:00Z", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Pizza night") || strings.Contains(rec.Body.String(), "good plates") {
 		t.Fatalf("the screen's calendar: %d %s", rec.Code, rec.Body.String())
 	}
@@ -189,12 +190,12 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(mux, "GET", "/v1/display/meals?from=2026-12-24&days=1", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Soup") {
 		t.Fatalf("the screen's meals: %d %s", rec.Code, rec.Body.String())
 	}
-	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/announcements", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles", "/v1/display/checklists", "/v1/display/maintenance/due", "/v1/display/albums", "/v1/display/photos", "/v1/display/photos/blob_1/file"} {
+	for _, p := range []string{"/v1/display/boards", "/v1/display/boards/b1/notices", "/v1/display/announcements", "/v1/display/wake-schedules", "/v1/display/wake-schedules/w1/now", "/v1/display/profiles", "/v1/display/checklists", "/v1/display/maintenance/due", "/v1/display/albums", "/v1/display/photos", "/v1/display/photos/blob_1/file", "/v1/display/feed/posts"} {
 		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 404 {
 			t.Fatalf("%s is not shown by this screen: %d", p, rec.Code)
 		}
 	}
-	sc["viewer"] = map[string]any{"modules": []string{"board", "wakeclock", "profiles", "shopping", "maintenance", "photos"}, "albums": []string{"alb_1", "alb_2"}, "addGroceries": false, "timers": false}
+	sc["viewer"] = map[string]any{"modules": []string{"board", "wakeclock", "profiles", "shopping", "maintenance", "photos", "feed"}, "albums": []string{"alb_1", "alb_2"}, "addGroceries": false, "timers": false}
 	if rec := do(h, "PUT", g+"/displays/"+disp.Id, jt.Token, sc); rec.Code != 200 {
 		t.Fatalf("allow board, wake clock and family: %d %s", rec.Code, rec.Body.String())
 	}
@@ -207,6 +208,9 @@ func TestDisplaysAPI(t *testing.T) {
 		if rec := do(mux, "GET", p, *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), want) {
 			t.Fatalf("%s: %d %s", p, rec.Code, rec.Body.String())
 		}
+	}
+	if rec := do(mux, "GET", "/v1/display/feed/posts", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"authorName":"Robin"`) || strings.Contains(rec.Body.String(), "mem_robin") {
+		t.Fatalf("the feed on a screen names the author by first name only: %d %s", rec.Code, rec.Body.String())
 	}
 	if rec := do(mux, "GET", "/v1/display/photos/blob_other/file", *cl.Token, nil); rec.Code != 404 {
 		t.Fatalf("a picture outside the albums is not found: %d", rec.Code)
@@ -325,4 +329,11 @@ func (fakeScreenTimelines) ScreenTimeline(_ context.Context, _, id string) (time
 		return timelines.Timeline{}, timelines.ErrNotFound
 	}
 	return timelines.Timeline{ID: id, Name: "School day", Zone: "UTC", Audience: "group", Blocks: []timelines.Block{{Start: 420, End: 540, Label: "Morning"}}}, nil
+}
+
+// fakeScreenFeed answers as the feed service does for a screen: first name only.
+type fakeScreenFeed struct{}
+
+func (fakeScreenFeed) ScreenPosts(context.Context, string) ([]feed.Post, error) {
+	return []feed.Post{{ID: "p1", Text: "Pizza on Friday", AuthorName: "Robin", Posted: time.Date(2026, 12, 23, 9, 0, 0, 0, time.UTC)}}, nil
 }
