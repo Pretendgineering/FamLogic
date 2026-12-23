@@ -373,6 +373,120 @@ func (e CalendarInviteResponse) Valid() bool {
 	}
 }
 
+// Defines values for CalendarRideLeg.
+const (
+	CalendarRideLegDropoff CalendarRideLeg = "dropoff"
+	CalendarRideLegPickup  CalendarRideLeg = "pickup"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideLeg enum.
+func (e CalendarRideLeg) Valid() bool {
+	switch e {
+	case CalendarRideLegDropoff:
+		return true
+	case CalendarRideLegPickup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRideLogEntryKind.
+const (
+	CalendarRideLogEntryKindAccept   CalendarRideLogEntryKind = "accept"
+	CalendarRideLogEntryKindAsk      CalendarRideLogEntryKind = "ask"
+	CalendarRideLogEntryKindDecline  CalendarRideLogEntryKind = "decline"
+	CalendarRideLogEntryKindOffer    CalendarRideLogEntryKind = "offer"
+	CalendarRideLogEntryKindStepDown CalendarRideLogEntryKind = "step_down"
+	CalendarRideLogEntryKindSwap     CalendarRideLogEntryKind = "swap"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideLogEntryKind enum.
+func (e CalendarRideLogEntryKind) Valid() bool {
+	switch e {
+	case CalendarRideLogEntryKindAccept:
+		return true
+	case CalendarRideLogEntryKindAsk:
+		return true
+	case CalendarRideLogEntryKindDecline:
+		return true
+	case CalendarRideLogEntryKindOffer:
+		return true
+	case CalendarRideLogEntryKindStepDown:
+		return true
+	case CalendarRideLogEntryKindSwap:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRideLogEntryLeg.
+const (
+	CalendarRideLogEntryLegDropoff CalendarRideLogEntryLeg = "dropoff"
+	CalendarRideLogEntryLegPickup  CalendarRideLogEntryLeg = "pickup"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideLogEntryLeg enum.
+func (e CalendarRideLogEntryLeg) Valid() bool {
+	switch e {
+	case CalendarRideLogEntryLegDropoff:
+		return true
+	case CalendarRideLogEntryLegPickup:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRideRequestAction.
+const (
+	CalendarRideRequestActionAccept   CalendarRideRequestAction = "accept"
+	CalendarRideRequestActionAsk      CalendarRideRequestAction = "ask"
+	CalendarRideRequestActionDecline  CalendarRideRequestAction = "decline"
+	CalendarRideRequestActionOffer    CalendarRideRequestAction = "offer"
+	CalendarRideRequestActionStepDown CalendarRideRequestAction = "step_down"
+	CalendarRideRequestActionSwap     CalendarRideRequestAction = "swap"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideRequestAction enum.
+func (e CalendarRideRequestAction) Valid() bool {
+	switch e {
+	case CalendarRideRequestActionAccept:
+		return true
+	case CalendarRideRequestActionAsk:
+		return true
+	case CalendarRideRequestActionDecline:
+		return true
+	case CalendarRideRequestActionOffer:
+		return true
+	case CalendarRideRequestActionStepDown:
+		return true
+	case CalendarRideRequestActionSwap:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarRideRequestLeg.
+const (
+	CalendarRideRequestLegDropoff CalendarRideRequestLeg = "dropoff"
+	CalendarRideRequestLegPickup  CalendarRideRequestLeg = "pickup"
+)
+
+// Valid indicates whether the value is a known member of the CalendarRideRequestLeg enum.
+func (e CalendarRideRequestLeg) Valid() bool {
+	switch e {
+	case CalendarRideRequestLegDropoff:
+		return true
+	case CalendarRideRequestLegPickup:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarRsvpRequestResponse.
 const (
 	CalendarRsvpRequestResponseAttending    CalendarRsvpRequestResponse = "attending"
@@ -3808,6 +3922,72 @@ type CalendarOverride struct {
 	Notes     *string `json:"notes,omitempty"`
 	Start     *string `json:"start,omitempty"`
 	Title     *string `json:"title,omitempty"`
+}
+
+// CalendarRide defines model for CalendarRide.
+type CalendarRide struct {
+	// Asked Membership id of the person asked to take it and not yet answered; empty if none.
+	Asked string `json:"asked"`
+
+	// AskedBy Membership id of whoever asked; empty if none.
+	AskedBy string `json:"askedBy"`
+
+	// Driver Membership id of the person who has said yes; empty while the ride is open.
+	Driver  string          `json:"driver"`
+	EventId string          `json:"eventId"`
+	Leg     CalendarRideLeg `json:"leg"`
+
+	// Occurrence The wall-clock start of one date; empty means every date.
+	Occurrence string `json:"occurrence"`
+}
+
+// CalendarRideLeg defines model for CalendarRide.Leg.
+type CalendarRideLeg string
+
+// CalendarRideList defines model for CalendarRideList.
+type CalendarRideList struct {
+	Rides []CalendarRide `json:"rides"`
+}
+
+// CalendarRideLogEntry defines model for CalendarRideLogEntry.
+type CalendarRideLogEntry struct {
+	Actor      string                   `json:"actor"`
+	At         time.Time                `json:"at"`
+	From       string                   `json:"from"`
+	Kind       CalendarRideLogEntryKind `json:"kind"`
+	Leg        CalendarRideLogEntryLeg  `json:"leg"`
+	Occurrence string                   `json:"occurrence"`
+	To         string                   `json:"to"`
+}
+
+// CalendarRideLogEntryKind defines model for CalendarRideLogEntry.Kind.
+type CalendarRideLogEntryKind string
+
+// CalendarRideLogEntryLeg defines model for CalendarRideLogEntry.Leg.
+type CalendarRideLogEntryLeg string
+
+// CalendarRideRequest defines model for CalendarRideRequest.
+type CalendarRideRequest struct {
+	Action CalendarRideRequestAction `json:"action"`
+	Leg    CalendarRideRequestLeg    `json:"leg"`
+
+	// Member Membership id, for ask and swap.
+	Member *string `json:"member,omitempty"`
+
+	// Occurrence One date of a repeating event; omit for every date.
+	Occurrence *string `json:"occurrence,omitempty"`
+}
+
+// CalendarRideRequestAction defines model for CalendarRideRequest.Action.
+type CalendarRideRequestAction string
+
+// CalendarRideRequestLeg defines model for CalendarRideRequest.Leg.
+type CalendarRideRequestLeg string
+
+// CalendarRides defines model for CalendarRides.
+type CalendarRides struct {
+	Log   []CalendarRideLogEntry `json:"log"`
+	Rides []CalendarRide         `json:"rides"`
 }
 
 // CalendarRsvpRequest defines model for CalendarRsvpRequest.
@@ -8685,6 +8865,9 @@ type PreviewCalendarEventEditJSONRequestBody = EditCalendarEventRequest
 
 // SetCalendarEventInvitesJSONRequestBody defines body for SetCalendarEventInvites for application/json ContentType.
 type SetCalendarEventInvitesJSONRequestBody = SetCalendarInvitesRequest
+
+// ChangeCalendarEventRideJSONRequestBody defines body for ChangeCalendarEventRide for application/json ContentType.
+type ChangeCalendarEventRideJSONRequestBody = CalendarRideRequest
 
 // AnswerCalendarEventInviteJSONRequestBody defines body for AnswerCalendarEventInvite for application/json ContentType.
 type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
