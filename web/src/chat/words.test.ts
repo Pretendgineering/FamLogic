@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { conversationName, sealedStatement, sentAt, supervisedLine } from './words';
+import { canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, sealedStatement, sentAt, supervisedLine, unreadLabel } from './words';
 
 describe('chat words', () => {
   it('names a conversation by who else is in it', () => {
@@ -17,5 +17,28 @@ describe('chat words', () => {
     expect(sealedStatement).toContain('not end-to-end encrypted');
     expect(sealedStatement).toContain('audit');
     expect(sentAt('2026-12-23T10:05:00.000Z')).toBe('2026-12-23 10:05 UTC');
+  });
+});
+
+describe('editing and deleting words', () => {
+  const sent = '2026-12-23T10:00:00Z';
+  const at = (min: number) => Date.parse(sent) + min * 60000;
+  const mine = { mine: true, kind: 'message', sentAt: sent };
+  it('offers edit for thirty minutes and delete for everyone for a day, to the sender only', () => {
+    expect(canEditNow(mine, at(30))).toBe(true);
+    expect(canEditNow(mine, at(31))).toBe(false);
+    expect(canDeleteForEveryoneNow(mine, at(24 * 60))).toBe(true);
+    expect(canDeleteForEveryoneNow(mine, at(24 * 60 + 1))).toBe(false);
+    expect(canEditNow({ ...mine, mine: false }, at(1))).toBe(false);
+    expect(canEditNow({ ...mine, deleted: true }, at(1))).toBe(false);
+    expect(canDeleteForEveryoneNow({ ...mine, kind: 'system' }, at(1))).toBe(false);
+  });
+  it('says how long deleted text is kept and who can read it meanwhile', () => {
+    expect(deleteForEveryoneWarning).toContain('30 days');
+    expect(deleteForEveryoneWarning).toContain('Nobody can read it');
+  });
+  it('shows unread counts only when there are some', () => {
+    expect(unreadLabel(0)).toBe('');
+    expect(unreadLabel(3)).toBe(' (3 unread)');
   });
 });

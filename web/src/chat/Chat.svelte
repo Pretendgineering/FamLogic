@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { conversationName, sealedStatement, sentAt, supervisedLine } from './words';
+  import { canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, reactionChoices, sealedStatement, sentAt, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -21,6 +21,11 @@
   let contactWho = $state('');
   let contactWith = $state('');
   let busy = $state('');
+  let editing = $state('');
+  let editText = $state('');
+  let deleting = $state('');
+  let versionsOf = $state<Record<string, { text: string; replacedAt: string }[]>>({});
+  let now = $state(Date.now());
   let note = $state('');
   let error = $state('');
 
@@ -31,6 +36,12 @@
     if (!openId) return;
     try {
       messages = (await api.chatMessages(group.groupId, openId)).messages.slice().reverse();
+      now = Date.now();
+      const here = conversations.find((c) => c.id === openId);
+      if (here && !here.viaSupervision && (here.unread ?? 0) > 0) {
+        await api.markChatRead(group.groupId, openId);
+        here.unread = 0;
+      }
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'That did not load.';
     }
@@ -74,6 +85,22 @@
     await loadMessages();
   }
 
+  const saveEdit = (id: string) =>
+    act(`e${id}`, async () => {
+      await api.editChat(group.groupId, id, editText);
+      editing = '';
+      delete versionsOf[id];
+    }, 'Edited.');
+  const remove = (id: string, who: 'me' | 'everyone') =>
+    act(`d${id}`, async () => {
+      await api.deleteChat(group.groupId, id, who);
+      deleting = '';
+    }, who === 'me' ? 'Hidden from your view.' : 'Deleted for everyone.');
+  const react = (m: ChatMessage, emoji: string) => act(`r${m.id}`, () => api.reactChat(group.groupId, m.id, emoji, !(m.reactions ?? []).some((r) => r.emoji === emoji && r.mine)), '');
+  const showVersions = (id: string) =>
+    act(`v${id}`, async () => {
+      versionsOf[id] = (await api.chatVersions(group.groupId, id)).versions;
+    }, '');
   const send = () =>
     act('send', async () => {
       await api.sendChat(group.groupId, openId, text);
@@ -102,7 +129,7 @@
         {#each conversations as c (c.id)}
           <li>
             <button type="button" class="conv" aria-current={c.id === openId ? 'true' : undefined} onclick={() => void openConversation(c.id)}>
-              {conversationName(c, group.membershipId)}{c.supervised ? ' (supervised)' : ''}{c.viaSupervision ? ' (read only)' : ''}
+              {conversationName(c, group.membershipId)}{c.supervised ? ' (supervised)' : ''}{c.viaSupervision ? ' (read only)' : ''}{unreadLabel(c.unread ?? 0)}
             </button>
           </li>
         {/each}
@@ -119,8 +146,51 @@
       <ul class="plain log" aria-label="Messages">
         {#each messages as m (m.id)}
           <li class={m.kind === 'system' ? 'system' : m.mine ? 'mine' : ''}>
-            {#if m.kind === 'system'}<em>{m.text}</em>{:else}<strong>{m.mine ? 'You' : m.sender}</strong>: {m.text}{/if}
+            {#if m.kind === 'system'}<em>{m.text}</em>
+            {:else if m.deleted}<em class="quiet">{deletedPlaceholder}</em>
+            {:else}<strong>{m.mine ? 'You' : m.sender}</strong>: {m.text}{#if m.edited} <span class="quiet">(Edited)</span>{/if}{/if}
             <span class="quiet"> {sentAt(m.sentAt)}</span>
+            {#if m.kind !== 'system' && !m.deleted}
+              {#if (m.reactions ?? []).length > 0}
+                <span class="reacts">
+                  {#each m.reactions ?? [] as r (r.emoji)}
+                    <button type="button" class="chip" aria-pressed={r.mine} aria-label={`${r.emoji} from ${r.count} ${r.count === 1 ? 'person' : 'people'}${r.mine ? ', including you' : ''}`} disabled={current.viaSupervision} onclick={() => void react(m, r.emoji)}>{r.emoji} {r.count}</button>
+                  {/each}
+                </span>
+              {/if}
+              {#if !current.viaSupervision}
+                <span class="acts tight">
+                  {#each reactionChoices as c (c.emoji)}
+                    <button type="button" class="chip" aria-label={`React with ${c.label}`} onclick={() => void react(m, c.emoji)}>{c.emoji}</button>
+                  {/each}
+                  {#if canEditNow(m, now)}<Button variant="secondary" onclick={() => { editing = m.id; editText = m.text; deleting = ''; }}>Edit</Button>{/if}
+                  <Button variant="secondary" onclick={() => { deleting = m.id; editing = ''; }}>Delete</Button>
+                </span>
+              {/if}
+              {#if m.edited}
+                <Button variant="secondary" busy={busy === `v${m.id}`} onclick={() => void showVersions(m.id)}>Show earlier versions</Button>
+                {#if versionsOf[m.id]}
+                  <ul class="plain sub" aria-label="Earlier versions">
+                    {#each versionsOf[m.id] as v (v.replacedAt)}<li>{v.text} <span class="quiet">replaced {sentAt(v.replacedAt)}</span></li>{/each}
+                  </ul>
+                {/if}
+              {/if}
+              {#if editing === m.id}
+                <label class="f">Edit message <textarea rows="2" maxlength="4000" bind:value={editText}></textarea></label>
+                <div class="acts"><Button busy={busy === `e${m.id}`} onclick={() => void saveEdit(m.id)}>Save</Button><Button variant="secondary" onclick={() => (editing = '')}>Cancel</Button></div>
+              {/if}
+              {#if deleting === m.id}
+                <div class="stack" role="group" aria-label="Delete this message">
+                  <p>{deleteForMeWarning}</p>
+                  {#if canDeleteForEveryoneNow(m, now)}<p>{deleteForEveryoneWarning}</p>{/if}
+                  <div class="acts">
+                    <Button variant="secondary" busy={busy === `d${m.id}`} onclick={() => void remove(m.id, 'me')}>Delete for me</Button>
+                    {#if canDeleteForEveryoneNow(m, now)}<Button busy={busy === `d${m.id}`} onclick={() => void remove(m.id, 'everyone')}>Delete for everyone</Button>{/if}
+                    <Button variant="secondary" onclick={() => (deleting = '')}>Cancel</Button>
+                  </div>
+                </div>
+              {/if}
+            {/if}
           </li>
         {/each}
       </ul>
@@ -175,4 +245,9 @@
   .conv[aria-current='true'] { border-color: var(--c-accent); font-weight: bold; }
   .log li { padding: var(--s1) 0; overflow-wrap: anywhere; }
   .system { color: var(--c-muted); }
+  .reacts { display: inline-flex; gap: var(--s1); flex-wrap: wrap; }
+  .tight { gap: var(--s1); }
+  .chip { min-height: var(--control-min); min-width: var(--control-min); font: inherit; border: 1px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); cursor: pointer; }
+  .chip[aria-pressed='true'] { border-color: var(--c-accent); }
+  .sub { padding-inline-start: var(--s3); }
 </style>

@@ -143,6 +143,7 @@ type Conversation struct {
 	SupervisedBy   []string
 	CreatedAt      string
 	LastAt         string
+	Unread         int // messages from others, readable by me, after I last read
 }
 
 // Person is a name and a membership id.
@@ -160,6 +161,12 @@ type Message struct {
 	Text     string
 	SentAt   string
 	Mine     bool
+	// Edited and EditedAt mark a message whose text was changed; Deleted marks one deleted for everyone, whose
+	// text is then empty and shown as a placeholder.
+	Edited    bool
+	EditedAt  string
+	Deleted   bool
+	Reactions []Reaction
 }
 
 type window struct{ from, to string } // to is exclusive; "" is open
@@ -405,6 +412,9 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Conversation, er
 		idl = append(idl, id)
 	}
 	rows.Close()
+	if ch.Unread, err = s.Unread(ctx, a, ch, me); err != nil {
+		return nil, err
+	}
 	out := []Conversation{ch}
 	for _, id := range idl {
 		c, err := s.conv(ctx, a.GroupID, id)
@@ -416,6 +426,9 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Conversation, er
 			return nil, err
 		}
 		if ok {
+			if v.Unread, err = s.Unread(ctx, a, c, me); err != nil {
+				return nil, err
+			}
 			out = append(out, v)
 		}
 	}
@@ -637,8 +650,8 @@ func (s *Service) Messages(ctx context.Context, a records.Actor, convID string, 
 	if limit > MaxLimit {
 		limit = MaxLimit
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT m.id, m.sender, COALESCE(x.display_name, ''), m.kind, m.sent_at, m.sealed FROM chat_messages m LEFT JOIN memberships x ON x.id = m.sender
-		WHERE m.conversation_id = ? ORDER BY m.sent_at DESC, m.id DESC`, c.ID)
+	rows, err := s.DB.QueryContext(ctx, `SELECT m.id, m.sender, COALESCE(x.display_name, ''), m.kind, m.sent_at, m.sealed, m.edited_at, m.deleted_at FROM chat_messages m LEFT JOIN memberships x ON x.id = m.sender
+		WHERE m.conversation_id = ? AND NOT EXISTS (SELECT 1 FROM chat_hidden h WHERE h.message_id = m.id AND h.membership_id = ?) ORDER BY m.sent_at DESC, m.id DESC`, c.ID, me.id)
 	if err != nil {
 		return nil, err
 	}
@@ -647,22 +660,86 @@ func (s *Service) Messages(ctx context.Context, a records.Actor, convID string, 
 	for rows.Next() && len(out) < limit {
 		var m Message
 		var sealed []byte
-		if err := rows.Scan(&m.ID, &m.SenderID, &m.Sender, &m.Kind, &m.SentAt, &sealed); err != nil {
+		var deleted string
+		if err := rows.Scan(&m.ID, &m.SenderID, &m.Sender, &m.Kind, &m.SentAt, &sealed, &m.EditedAt, &deleted); err != nil {
 			return nil, err
 		}
 		if !in(ws, m.SentAt) {
 			continue
 		}
-		raw, err := s.Seal.Open(ctx, a.GroupID, crypto.ClassSensitive, sealed, aad(m.ID))
-		if err != nil {
-			return nil, err
+		m.Mine, m.Edited, m.Deleted = m.SenderID == me.id, m.EditedAt != "", deleted != ""
+		if !m.Deleted {
+			if m.Text, err = s.open(ctx, a.GroupID, sealed, aad(m.ID)); err != nil {
+				return nil, err
+			}
 		}
-		var b body
-		if err := json.Unmarshal(raw, &b); err != nil {
-			return nil, err
-		}
-		m.Text, m.Mine = b.Text, m.SenderID == me.id
 		out = append(out, m)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return out, s.reactions(ctx, me, out)
+}
+
+// reactions fills in each message's reactions: how many people used each emoji and whether I did.
+func (s *Service) reactions(ctx context.Context, me member, ms []Message) error {
+	if len(ms) == 0 {
+		return nil
+	}
+	at := map[string]int{}
+	args := make([]any, 0, len(ms))
+	marks := make([]string, 0, len(ms))
+	for i, m := range ms {
+		at[m.ID] = i
+		args = append(args, m.ID)
+		marks = append(marks, "?")
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT message_id, emoji, membership_id FROM chat_reactions WHERE message_id IN (`+strings.Join(marks, ",")+`) ORDER BY message_id, emoji`, args...)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, emoji, who string
+		if err := rows.Scan(&id, &emoji, &who); err != nil {
+			return err
+		}
+		m := &ms[at[id]]
+		if m.Deleted {
+			continue
+		}
+		found := false
+		for i := range m.Reactions {
+			if m.Reactions[i].Emoji == emoji {
+				m.Reactions[i].Count++
+				m.Reactions[i].Mine = m.Reactions[i].Mine || who == me.id
+				found = true
+			}
+		}
+		if !found {
+			m.Reactions = append(m.Reactions, Reaction{Emoji: emoji, Count: 1, Mine: who == me.id})
+		}
+	}
+	return rows.Err()
+}
+
+// one reads a single message the actor may read, as Messages would show it.
+func (s *Service) one(ctx context.Context, a records.Actor, id string) (Message, error) {
+	r, me, _, err := s.readable(ctx, a, id)
+	if err != nil {
+		return Message{}, err
+	}
+	var name string
+	s.DB.QueryRowContext(ctx, `SELECT COALESCE(display_name, '') FROM memberships WHERE id = ?`, r.sender).Scan(&name)
+	m := Message{ID: r.id, SenderID: r.sender, Sender: name, Kind: r.kind, SentAt: r.sentAt, EditedAt: r.edited, Edited: r.edited != "", Deleted: r.deleted != "", Mine: r.sender == me.id}
+	if !m.Deleted {
+		if m.Text, err = s.open(ctx, a.GroupID, r.sealed, aad(r.id)); err != nil {
+			return Message{}, err
+		}
+	}
+	ms := []Message{m}
+	if err := s.reactions(ctx, me, ms); err != nil {
+		return Message{}, err
+	}
+	return ms[0], nil
 }

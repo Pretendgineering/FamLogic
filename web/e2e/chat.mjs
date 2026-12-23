@@ -26,7 +26,7 @@ const page = await ctx.newPage();
 const calls = [];
 let supervised = false;
 const convs = () => [
-  { id: 'c1', kind: 'channel', title: 'Everyone', participants: [{ membershipId: 'm1', name: 'Robin' }, { membershipId: 'm2', name: 'Casey' }], mine: true, viaSupervision: false, supervised, supervisedBy: supervised ? ['Robin'] : [], createdAt: '', lastAt: '' },
+  { id: 'c1', kind: 'channel', title: 'Everyone', participants: [{ membershipId: 'm1', name: 'Robin' }, { membershipId: 'm2', name: 'Casey' }], mine: true, viaSupervision: false, supervised, supervisedBy: supervised ? ['Robin'] : [], createdAt: '', lastAt: '', unread: 2 },
   { id: 'c2', kind: 'direct', title: '', participants: [{ membershipId: 'm2', name: 'Casey' }, { membershipId: 'm3', name: 'Sam' }], mine: false, viaSupervision: true, supervised: true, supervisedBy: ['Robin'], createdAt: '', lastAt: '' },
 ];
 let log = [{ id: 'x1', senderId: 'm2', sender: 'Casey', kind: 'message', text: 'Pizza tonight?', sentAt: '2026-12-23T10:00:00.000Z', mine: false }];
@@ -46,19 +46,43 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/conversations') { const b = req.postDataJSON(); calls.push(`START ${b.with.join(',')}`); return json({ ...convs()[0], id: 'c3', kind: 'direct' }, 201); }
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages' && req.method() === 'GET') return json({ messages: [...log].reverse() });
   if (u.pathname === '/v1/groups/g1/chat/conversations/c2/messages') return json({ messages: [{ id: 'y1', senderId: 'm3', sender: 'Sam', kind: 'message', text: 'Seen only by supervision', sentAt: '2026-12-23T10:05:00.000Z', mine: false }] });
-  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}`); log.push({ id: 'x2', senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: '2026-12-23T10:10:00.000Z', mine: true }); return json(log[log.length - 1], 201); }
+  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}`); log.push({ id: 'x2', senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: new Date().toISOString(), mine: true }); return json(log[log.length - 1], 201); }
+  if (u.pathname === '/v1/groups/g1/chat/messages/x2' && req.method() === 'PATCH') { const b = req.postDataJSON(); calls.push(`EDIT ${b.text}`); const m = log.find((x) => x.id === 'x2'); m.text = b.text; m.edited = true; return json(m); }
+  if (u.pathname === '/v1/groups/g1/chat/messages/x2' && req.method() === 'DELETE') { calls.push(`DELETE ${u.searchParams.get('for')}`); const m = log.find((x) => x.id === 'x2'); if (u.searchParams.get('for') === 'everyone') { m.deleted = true; m.text = ''; } else log = log.filter((x) => x.id !== 'x2'); return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/chat/messages/x2/versions') return json({ versions: [{ text: 'Yes please', replacedAt: new Date().toISOString() }] });
+  if (u.pathname === '/v1/groups/g1/chat/messages/x2/reactions') { const b = req.postDataJSON(); calls.push(`REACT ${b.emoji} ${b.active}`); const m = log.find((x) => x.id === 'x2'); m.reactions = b.active ? [{ emoji: b.emoji, count: 1, mine: true }] : []; return json(m); }
+  if (u.pathname.endsWith('/read')) { calls.push('READ'); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/supervision' && req.method() === 'GET') return json({ mine: supervised ? [{ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }] : [], of: [] });
   if (u.pathname === '/v1/groups/g1/chat/supervision/m2') { const b = req.postDataJSON(); calls.push(`SUPERVISE ${b.supervised}`); supervised = b.supervised; return json({ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not found"}' });
 });
 await page.goto(base + '#/groups/chat');
 await page.waitForSelector('text=Pizza tonight?');
+check(calls.includes('READ'), 'opening a conversation marks it read');
 const text = async () => page.locator('body').innerText();
 check((await text()).includes('not end-to-end encrypted') && (await text()).includes('audit'), 'the screen says plainly that messages are sealed but not end-to-end encrypted');
 await page.getByRole('textbox', { name: 'Message' }).fill('Yes please');
 await page.getByRole('button', { name: 'Send' }).click();
 await page.waitForSelector('text=Yes please');
 check(calls.includes('SEND Yes please'), 'a message was sent');
+const yes = page.getByRole('listitem').filter({ hasText: 'Yes please' });
+await yes.getByRole('button', { name: 'React with Thumbs up' }).click();
+await page.waitForSelector('button[aria-pressed="true"]');
+check(calls.includes('REACT \u{1F44D} true'), 'a reaction was sent: ' + calls.join('|'));
+await yes.getByRole('button', { name: 'Edit', exact: true }).click();
+await page.getByRole('textbox', { name: 'Edit message' }).fill('Yes, at seven');
+await page.getByRole('button', { name: 'Save' }).click();
+await page.waitForSelector('text=Yes, at seven');
+check(calls.includes('EDIT Yes, at seven'), 'an edit was sent');
+check((await text()).includes('(Edited)'), 'an edited message is labelled Edited');
+await page.getByRole('button', { name: 'Show earlier versions' }).click();
+await page.waitForSelector('text=replaced');
+await page.getByRole('listitem').filter({ hasText: 'Yes, at seven' }).getByRole('button', { name: 'Delete', exact: true }).click();
+check((await text()).includes('kept for 30 days in case it is reported') && (await text()).includes('Nobody can read it in that time'), 'the delete dialog says how long the text is kept and who can read it');
+check((await text()).includes('hides the message from your own view only'), 'and what deleting for me does');
+await page.getByRole('button', { name: 'Delete for everyone' }).click();
+await page.waitForSelector('text=This message was deleted.');
+check(calls.includes('DELETE everyone'), 'deleted for everyone leaves a placeholder');
 await page.getByRole('button', { name: /Casey, Sam/ }).click();
 await page.waitForSelector('text=Seen only by supervision');
 check((await text()).includes('You can read this only through Chat Supervision. You cannot write in it.'), 'a guardian reading through supervision is told it is read only');
