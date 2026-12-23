@@ -160,6 +160,8 @@ export type Album = components['schemas']['Album'];
 export type AlbumPhoto = components['schemas']['AlbumPhoto'];
 export type ImmichSource = components['schemas']['ImmichSource'];
 export type Camera = components['schemas']['Camera'];
+export type FeedMemories = components['schemas']['FeedMemories'];
+export type FeedMemorySettings = components['schemas']['FeedMemorySettings'];
 export type CameraViewer = components['schemas']['CameraViewer'];
 export type AddCameraRequest = components['schemas']['AddCameraRequest'];
 export type DisplayPage = components['schemas']['DisplayPage'];
@@ -381,6 +383,9 @@ export class Api {
   };
   feedSettings = (groupId: string) => this.call<components['schemas']['FeedSettings']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`);
   setFeedSettings = (groupId: string, activityDays: number) => this.call<components['schemas']['FeedSettings']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`, { activityDays });
+  feedMemories = (groupId: string, date: string, zone: string) => this.call<FeedMemories>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories?date=${encodeURIComponent(date)}&zone=${encodeURIComponent(zone)}`);
+  feedMemorySettings = (groupId: string) => this.call<FeedMemorySettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`);
+  setFeedMemorySettings = (groupId: string, s: FeedMemorySettings) => this.call<FeedMemorySettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`, s);
   feedActivity = (groupId: string, before?: number, limit?: number) => {
     const q = new URLSearchParams();
     if (before) q.set('before', String(before));

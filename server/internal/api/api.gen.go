@@ -6949,6 +6949,25 @@ type FeedCommentList struct {
 	Comments []FeedComment `json:"comments"`
 }
 
+// FeedMemories defines model for FeedMemories.
+type FeedMemories struct {
+	// Enabled Whether this person has Memories turned on.
+	Enabled bool       `json:"enabled"`
+	Posts   []FeedPost `json:"posts"`
+}
+
+// FeedMemorySettings defines model for FeedMemorySettings.
+type FeedMemorySettings struct {
+	Enabled bool `json:"enabled"`
+
+	// HiddenDates Days of the year written month-day, such as 12-25.
+	HiddenDates []string `json:"hiddenDates"`
+
+	// HiddenPeople Membership ids.
+	HiddenPeople []string `json:"hiddenPeople"`
+	HiddenPosts  []string `json:"hiddenPosts"`
+}
+
 // FeedPost defines model for FeedPost.
 type FeedPost struct {
 	// Author The author's membership id.
@@ -11222,6 +11241,15 @@ type ListFeedActivityParams struct {
 	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// GetFeedMemoriesParams defines parameters for GetFeedMemories.
+type GetFeedMemoriesParams struct {
+	// Date The person's own today, as year-month-day.
+	Date string `form:"date" json:"date"`
+
+	// Zone The person's time zone name, so a late post is counted on the right day.
+	Zone *string `form:"zone,omitempty" json:"zone,omitempty"`
+}
+
 // ListFeedPostsParams defines parameters for ListFeedPosts.
 type ListFeedPostsParams struct {
 	Before *time.Time `form:"before,omitempty" json:"before,omitempty"`
@@ -11652,6 +11680,9 @@ type MakeExportJSONRequestBody = ExportRequest
 
 // PreviewExportJSONRequestBody defines body for PreviewExport for application/json ContentType.
 type PreviewExportJSONRequestBody = ExportRequest
+
+// SetFeedMemorySettingsJSONRequestBody defines body for SetFeedMemorySettings for application/json ContentType.
+type SetFeedMemorySettingsJSONRequestBody = FeedMemorySettings
 
 // CreateFeedPostJSONRequestBody defines body for CreateFeedPost for application/json ContentType.
 type CreateFeedPostJSONRequestBody = CreateFeedPostRequest

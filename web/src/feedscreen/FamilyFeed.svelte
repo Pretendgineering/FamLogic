@@ -8,6 +8,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import PostTalk from './PostTalk.svelte';
+  import Memories from './Memories.svelte';
   import { activityHref, activityText, combined, filterActivity, filterPosts, filtering, grouped, pageBefore, type ActivityKind } from './feedscreen';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -152,6 +153,7 @@
     <label class="check"><input type="checkbox" bind:checked={pinned} /> Pin to the top</label>
     <Button type="submit" disabled={busy || !text.trim()}>Post</Button>
   </form>{/if}
+  {#if loaded && view !== 'activity' && !filtering(filter)}<Memories {api} groupId={group.groupId} {nameOf} refresh={refresh} />{/if}
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if view === 'activity'}
