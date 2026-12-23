@@ -57,7 +57,7 @@ func apiTripStop(s trips.Stop) TripStop {
 }
 
 func apiBooking(b trips.Booking) TripBooking {
-	return TripBooking{Id: b.ID, Revision: b.Revision, TripId: b.Trip, Stop: b.Stop, Kind: TripBookingKind(b.Kind), Title: b.Title, Provider: b.Provider, Reference: b.Reference, Notes: b.Notes}
+	return TripBooking{Id: b.ID, Revision: b.Revision, TripId: b.Trip, Stop: b.Stop, Kind: TripBookingKind(b.Kind), Title: b.Title, Provider: b.Provider, Reference: b.Reference, Notes: b.Notes, Expires: &b.Expires}
 }
 
 func apiTripStops(l []trips.Stop) TripStopList {
@@ -255,7 +255,7 @@ func tripRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TripService) {
 			return
 		}
 		b, err := ts.AddBooking(r.Context(), a, r.PathValue("tripId"), trips.BookingInput{Stop: deref(in.Stop), Kind: string(in.Kind), Title: in.Title,
-			Provider: deref(in.Provider), Reference: deref(in.Reference), Notes: deref(in.Notes), ChangeID: in.ChangeId})
+			Provider: deref(in.Provider), Reference: deref(in.Reference), Notes: deref(in.Notes), Expires: deref(in.Expires), ChangeID: in.ChangeId})
 		if err != nil {
 			fail(w, err)
 			return
@@ -267,7 +267,7 @@ func tripRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TripService) {
 		if !decode(w, r, &in) {
 			return
 		}
-		e := trips.BookingEdit{Stop: in.Stop, Title: in.Title, Provider: in.Provider, Reference: in.Reference, Notes: in.Notes}
+		e := trips.BookingEdit{Stop: in.Stop, Title: in.Title, Provider: in.Provider, Reference: in.Reference, Notes: in.Notes, Expires: in.Expires}
 		if in.Kind != nil {
 			k := string(*in.Kind)
 			e.Kind = &k

@@ -120,9 +120,9 @@ func TestTripsAPI(t *testing.T) {
 		t.Fatalf("the calendar link is off in this build: %d", rec.Code)
 	}
 	var bk TripBooking
-	rec = do(h, "POST", g+"/"+tr.Id+"/bookings", rt1.Token, map[string]any{"kind": "lodging", "title": "Cabin", "reference": "CONF-77", "changeId": "b1"})
+	rec = do(h, "POST", g+"/"+tr.Id+"/bookings", rt1.Token, map[string]any{"kind": "lodging", "title": "Cabin", "reference": "CONF-77", "expires": "2027-05-01", "changeId": "b1"})
 	read(rec.Body.Bytes(), &bk)
-	if rec.Code != 201 || bk.Reference != "CONF-77" {
+	if rec.Code != 201 || bk.Reference != "CONF-77" || bk.Expires == nil || *bk.Expires != "2027-05-01" {
 		t.Fatalf("booking: %d %s", rec.Code, rec.Body.String())
 	}
 	// The trip is shared with everyone by now, and Jules still reads no booking.
