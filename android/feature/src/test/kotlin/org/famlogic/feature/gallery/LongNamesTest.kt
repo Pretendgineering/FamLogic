@@ -140,4 +140,25 @@ class LongNamesTest {
         m.toggle(m.state.value.list.first())
         look("long-recipe-open")
     }
+
+    @Test fun `home tiles with long titles stay on screen`() {
+        val at = java.time.OffsetDateTime.parse("2026-12-22T10:00:00Z")
+        val later = java.time.OffsetDateTime.now().plusDays(1)
+        val data = org.famlogic.core.home.TileData(
+            chores = org.famlogic.core.home.TileLoad(true, false, listOf(org.famlogic.core.api.models.ChoreOccurrence("1", "c1", "$sentence $long", "k1", org.famlogic.core.api.models.ChoreOccurrence.Status.open, "x", "2020-01-01T00:00:00Z", "x", stars = 2))),
+            meals = org.famlogic.core.home.TileLoad(true, false, listOf(org.famlogic.core.api.models.Meal("m1", "2026-12-22", "Dinner", "$sentence $long", 4))),
+            events = org.famlogic.core.home.TileLoad(true, false, listOf(org.famlogic.core.api.models.CalendarOccurrence("e1", "cal", "k", "$sentence $long", "", "", "UTC", later, later.plusHours(1), false, false, false))),
+            maintenance = org.famlogic.core.home.TileLoad(true, false, listOf(org.famlogic.core.api.models.MaintenanceDueItem("a1", "$sentence $long", "r1", "$sentence $long", "", true, false, "2026-12-01", null))),
+            people = org.famlogic.core.home.TileLoad(true, false, listOf(org.famlogic.core.api.models.Profile(id = "p1", revision = 1, name = "$long $long", preferredName = "", pronouns = "", photo = "", photoRevision = 0, birthday = "", emoji = "", color = "", member = "", species = "", memorial = false, mine = false, createdAt = at, updatedAt = at))),
+            badges = true,
+        )
+        val items = listOf(
+            org.famlogic.core.home.TileItem("a", "chores", 4, 2, 0, 0), org.famlogic.core.home.TileItem("b", "meals", 4, 2, 0, 2), org.famlogic.core.home.TileItem("c", "calendar", 4, 2, 0, 4),
+            org.famlogic.core.home.TileItem("d", "maintenance", 4, 2, 0, 6), org.famlogic.core.home.TileItem("e", "family_members", 4, 2, 0, 8),
+        )
+        val state = org.famlogic.core.home.HomeState.Ready(org.famlogic.core.home.HomeGrid(org.famlogic.core.home.Surface.Phone.columns, org.famlogic.core.home.Surface.Phone.pageRows, items), managed = false, saved = true)
+        val editor = org.famlogic.core.home.HomeEditor({ null }, scope)
+        start { org.famlogic.feature.home.HomeView(state, editor, org.famlogic.feature.shell.group("g1", "Cedar family"), 0, tiles = data) }
+        look("long-home-tiles")
+    }
 }
