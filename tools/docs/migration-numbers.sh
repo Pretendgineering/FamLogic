@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fails when two migrations share a number, counting what is on main now as well as this branch.
+# Fails when two migrations share a number, or when a branch adds an old-style four-digit one instead of a
+# timestamp-named one. Counts what is on main now as well as this branch.
 # Two pull requests that each add the next number merge without a git conflict and break the server
 # (it refuses to start), so this checks against the current main, not only the branch.
 set -euo pipefail
@@ -29,6 +30,16 @@ if [ -n "$dups" ]; then
     printf '%s\n' "$files" | grep "^${n}_" | sed 's/^/  /'
   done
   echo "Renumber yours above the highest number on main, then merge main again."
+  exit 1
+fi
+# New migrations are named for a UTC timestamp (tools/ops/new-migration.sh); a new file with a four-digit
+# number would take a number someone else may take too. The numbered ones (0001 to 0083) are history.
+main_all="$(git ls-tree --name-only origin/main "$dir/" 2>/dev/null | sed 's#.*/##' | sort -u)"
+new_numbered="$(comm -23 <(ls "$dir" | sort -u) <(printf '%s\n' "$main_all") | grep -E '^[0-9]{4}_' || true)"
+if [ -n "$new_numbered" ]; then
+  echo "new migrations are named for a UTC timestamp, not a number:"
+  printf '%s\n' "$new_numbered" | sed 's/^/  /'
+  echo "Make one with tools/ops/new-migration.sh <name> and move the SQL into it."
   exit 1
 fi
 echo "migration numbers are unique"
