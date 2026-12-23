@@ -2530,6 +2530,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S32 task 4 (23 December 2026).** A vote on where to go: the trip hosts shared polls, which follow the trip's audience (everyone, or the owner and travelers) and are re-aligned whenever travelers or sharing change, so a person taken off the trip loses its votes. A closed poll does not change the trip by itself. Not built yet: the countdown tile and reminders, document expiry reminders, archive and templates.
 
+**Built in S32 task 5 (23 December 2026).** Pre-trip reminders: a daily sweep tells the trip's maker and named travelers a week before and the day before the first day, once each, with the trip's name and the number of days only. Archived trips and trips without a start date are skipped. Not built yet: document expiry reminders, a countdown tile bound to a trip (the Countdown tile already counts down to a trip that is on the calendar), archive and templates.
+
 #### Acceptance · `QA-TRAVEL` · not run
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.
