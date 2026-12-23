@@ -53,6 +53,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/places"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/polls"
+	"github.com/pretendgineering/famlogic/server/internal/privacyzones"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/progress"
 	"github.com/pretendgineering/famlogic/server/internal/push"
@@ -273,7 +274,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
 	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
-	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc}
+	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
+	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -369,6 +371,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Export:             exportSvc,
 			Places:             placeSvc,
 			Location:           locationSvc,
+			PrivacyZones:       zoneSvc,
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
 			MapServices:        mapSvc,

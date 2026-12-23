@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../api/client';
-import { parseCoord, placeLine, stateLine, whereLine } from './words';
+import { batteryLine, parseCoord, placeLine, stateLine, whereLine } from './words';
 
 const now = new Date('2026-12-22T12:00:00Z');
 const HOME = { lat: 51.5, lng: -0.12 };
@@ -26,5 +26,16 @@ describe('map words', () => {
     expect(parseCoord('95', 90)).toBeUndefined();
     expect(parseCoord('', 90)).toBeUndefined();
     expect(parseCoord('abc', 180)).toBeUndefined();
+  });
+});
+
+describe('battery and status lines', () => {
+  it('says nothing unless the person chose to share battery', () => {
+    expect(batteryLine({})).toBe('');
+    expect(batteryLine({ battery: { percent: 42, charging: false } })).toBe('Battery 42%');
+    expect(batteryLine({ battery: { percent: 8, charging: true } })).toBe('Battery 8%, charging');
+  });
+  it('shows a status as the whole of the where line', () => {
+    expect(whereLine({ membershipId: 'm', state: 'live', at: '', status: 'At school' }, [])).toBe('At school');
   });
 });

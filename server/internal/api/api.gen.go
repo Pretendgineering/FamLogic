@@ -2461,6 +2461,54 @@ func (e PresetImpactEffect) Valid() bool {
 	}
 }
 
+// Defines values for PrivacyZoneMode.
+const (
+	PrivacyZoneModeApproximate PrivacyZoneMode = "approximate"
+	PrivacyZoneModeCity        PrivacyZoneMode = "city"
+	PrivacyZoneModeHidden      PrivacyZoneMode = "hidden"
+	PrivacyZoneModeStatus      PrivacyZoneMode = "status"
+)
+
+// Valid indicates whether the value is a known member of the PrivacyZoneMode enum.
+func (e PrivacyZoneMode) Valid() bool {
+	switch e {
+	case PrivacyZoneModeApproximate:
+		return true
+	case PrivacyZoneModeCity:
+		return true
+	case PrivacyZoneModeHidden:
+		return true
+	case PrivacyZoneModeStatus:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrivacyZoneInputMode.
+const (
+	PrivacyZoneInputModeApproximate PrivacyZoneInputMode = "approximate"
+	PrivacyZoneInputModeCity        PrivacyZoneInputMode = "city"
+	PrivacyZoneInputModeHidden      PrivacyZoneInputMode = "hidden"
+	PrivacyZoneInputModeStatus      PrivacyZoneInputMode = "status"
+)
+
+// Valid indicates whether the value is a known member of the PrivacyZoneInputMode enum.
+func (e PrivacyZoneInputMode) Valid() bool {
+	switch e {
+	case PrivacyZoneInputModeApproximate:
+		return true
+	case PrivacyZoneInputModeCity:
+		return true
+	case PrivacyZoneInputModeHidden:
+		return true
+	case PrivacyZoneInputModeStatus:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProfileKind.
 const (
 	ProfileKindContact  ProfileKind = "contact"
@@ -3304,6 +3352,27 @@ func (e ListChoreOccurrencesParamsTab) Valid() bool {
 	case ListChoreOccurrencesParamsTabDone:
 		return true
 	case ListChoreOccurrencesParamsTabOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PreviewPrivacyZonesParamsPrecision.
+const (
+	PreviewPrivacyZonesParamsPrecisionApproximate PreviewPrivacyZonesParamsPrecision = "approximate"
+	PreviewPrivacyZonesParamsPrecisionCity        PreviewPrivacyZonesParamsPrecision = "city"
+	PreviewPrivacyZonesParamsPrecisionExact       PreviewPrivacyZonesParamsPrecision = "exact"
+)
+
+// Valid indicates whether the value is a known member of the PreviewPrivacyZonesParamsPrecision enum.
+func (e PreviewPrivacyZonesParamsPrecision) Valid() bool {
+	switch e {
+	case PreviewPrivacyZonesParamsPrecisionApproximate:
+		return true
+	case PreviewPrivacyZonesParamsPrecisionCity:
+		return true
+	case PreviewPrivacyZonesParamsPrecisionExact:
 		return true
 	default:
 		return false
@@ -6192,6 +6261,12 @@ type LinkProfileRequest struct {
 	Member string `json:"member"`
 }
 
+// LocationBattery defines model for LocationBattery.
+type LocationBattery struct {
+	Charging bool `json:"charging"`
+	Percent  int  `json:"percent"`
+}
+
 // LocationHistory defines model for LocationHistory.
 type LocationHistory struct {
 	Points []LocationHistoryPoint `json:"points"`
@@ -6222,9 +6297,13 @@ type LocationPeople struct {
 // LocationPerson defines model for LocationPerson.
 type LocationPerson struct {
 	At           string              `json:"at"`
+	Battery      *LocationBattery    `json:"battery,omitempty"`
 	MembershipId string              `json:"membershipId"`
 	Position     *LocationShown      `json:"position,omitempty"`
 	State        LocationPersonState `json:"state"`
+
+	// Status Words only, when the person is inside a zone they chose to show as words.
+	Status *string `json:"status,omitempty"`
 }
 
 // LocationPersonState defines model for LocationPerson.State.
@@ -6232,9 +6311,11 @@ type LocationPersonState string
 
 // LocationReading defines model for LocationReading.
 type LocationReading struct {
-	AccuracyM *float64 `json:"accuracyM,omitempty"`
-	Lat       float64  `json:"lat"`
-	Lng       float64  `json:"lng"`
+	AccuracyM      *float64 `json:"accuracyM,omitempty"`
+	BatteryPercent *int     `json:"batteryPercent,omitempty"`
+	Charging       *bool    `json:"charging,omitempty"`
+	Lat            float64  `json:"lat"`
+	Lng            float64  `json:"lng"`
 }
 
 // LocationReportResult defines model for LocationReportResult.
@@ -6245,8 +6326,11 @@ type LocationReportResult struct {
 // LocationSettings defines model for LocationSettings.
 type LocationSettings struct {
 	Audience LocationSettingsAudience `json:"audience"`
-	Enabled  bool                     `json:"enabled"`
-	History  bool                     `json:"history"`
+
+	// Battery Also share my battery level and charging state with the people who see my location. Off until I choose it.
+	Battery *bool `json:"battery,omitempty"`
+	Enabled bool  `json:"enabled"`
+	History bool  `json:"history"`
 
 	// HistoryViewers Membership ids who may replay my past movements. A separate grant from seeing me now.
 	HistoryViewers *[]string                 `json:"historyViewers,omitempty"`
@@ -7200,6 +7284,47 @@ type PresetImpactEffect string
 // PresetImpactList defines model for PresetImpactList.
 type PresetImpactList struct {
 	Impacts []PresetImpact `json:"impacts"`
+}
+
+// PrivacyZone defines model for PrivacyZone.
+type PrivacyZone struct {
+	Id      string          `json:"id"`
+	Lat     float64         `json:"lat"`
+	Lng     float64         `json:"lng"`
+	Mode    PrivacyZoneMode `json:"mode"`
+	Name    string          `json:"name"`
+	RadiusM int             `json:"radiusM"`
+	Status  string          `json:"status"`
+	Until   string          `json:"until"`
+}
+
+// PrivacyZoneMode defines model for PrivacyZone.Mode.
+type PrivacyZoneMode string
+
+// PrivacyZoneInput defines model for PrivacyZoneInput.
+type PrivacyZoneInput struct {
+	Lat     float64              `json:"lat"`
+	Lng     float64              `json:"lng"`
+	Mode    PrivacyZoneInputMode `json:"mode"`
+	Name    string               `json:"name"`
+	RadiusM int                  `json:"radiusM"`
+	Status  *string              `json:"status,omitempty"`
+
+	// Until RFC 3339 end time for a temporary zone.
+	Until *string `json:"until,omitempty"`
+}
+
+// PrivacyZoneInputMode defines model for PrivacyZoneInput.Mode.
+type PrivacyZoneInputMode string
+
+// PrivacyZoneList defines model for PrivacyZoneList.
+type PrivacyZoneList struct {
+	Zones []PrivacyZone `json:"zones"`
+}
+
+// PrivacyZonePreview defines model for PrivacyZonePreview.
+type PrivacyZonePreview struct {
+	Text string `json:"text"`
 }
 
 // PrivateAccess defines model for PrivateAccess.
@@ -8835,6 +8960,16 @@ type ListPollsParams struct {
 	HostKind *string `form:"hostKind,omitempty" json:"hostKind,omitempty"`
 }
 
+// PreviewPrivacyZonesParams defines parameters for PreviewPrivacyZones.
+type PreviewPrivacyZonesParams struct {
+	Lat       float64                             `form:"lat" json:"lat"`
+	Lng       float64                             `form:"lng" json:"lng"`
+	Precision *PreviewPrivacyZonesParamsPrecision `form:"precision,omitempty" json:"precision,omitempty"`
+}
+
+// PreviewPrivacyZonesParamsPrecision defines parameters for PreviewPrivacyZones.
+type PreviewPrivacyZonesParamsPrecision string
+
 // GetRecipeParams defines parameters for GetRecipe.
 type GetRecipeParams struct {
 	// Rev A revision number. Omit for the latest.
@@ -9267,6 +9402,9 @@ type UpdateGroupPresetJSONRequestBody = PresetChangesRequest
 
 // PreviewPresetChangeJSONRequestBody defines body for PreviewPresetChange for application/json ContentType.
 type PreviewPresetChangeJSONRequestBody = PresetChangesRequest
+
+// CreatePrivacyZoneJSONRequestBody defines body for CreatePrivacyZone for application/json ContentType.
+type CreatePrivacyZoneJSONRequestBody = PrivacyZoneInput
 
 // EditProfileSectionJSONRequestBody defines body for EditProfileSection for application/json ContentType.
 type EditProfileSectionJSONRequestBody = EditProfileSectionRequest

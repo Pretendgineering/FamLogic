@@ -260,3 +260,42 @@ func TestHistoryIsThinnedPurgedAndDeletedOnRequest(t *testing.T) {
 		t.Fatalf("turning history off deletes it: %d", n)
 	}
 }
+
+func TestBatteryIsOffUntilChosenAndFollowsTheLocationAudience(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, err := f.c.SetSettings(ctx, f.casey, on(f, f.robinMem)); err != nil {
+		t.Fatal(err)
+	}
+	pct, charging := 42, true
+	reading := Position{Lat: 10.5, Lng: 20.5, AccuracyM: 10, BatteryPercent: &pct, Charging: &charging}
+	if _, err := f.c.Report(ctx, f.casey, reading); err != nil {
+		t.Fatal(err)
+	}
+	people, _ := f.c.People(ctx, f.robin)
+	if len(people) != 1 || people[0].Battery != nil {
+		t.Fatalf("battery is off until the person chooses: %+v", people)
+	}
+	set := on(f, f.robinMem)
+	set.Battery = true
+	if got, err := f.c.SetSettings(ctx, f.casey, set); err != nil || !got.Battery {
+		t.Fatalf("choosing battery: %v %+v", err, got)
+	}
+	f.c.Report(ctx, f.casey, reading)
+	people, _ = f.c.People(ctx, f.robin)
+	if len(people) != 1 || people[0].Battery == nil || people[0].Battery.Percent != 42 || !people[0].Battery.Charging {
+		t.Fatalf("the chosen viewer sees it: %+v", people)
+	}
+	if other, _ := f.c.People(ctx, f.jules); len(other) != 0 {
+		t.Fatalf("someone outside the audience sees neither location nor battery: %+v", other)
+	}
+	bad := 101
+	if _, err := f.c.Report(ctx, f.casey, Position{Lat: 10.5, Lng: 20.5, BatteryPercent: &bad}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a battery level over 100 is not valid: %v", err)
+	}
+	set.Battery = false
+	f.c.SetSettings(ctx, f.casey, set)
+	people, _ = f.c.People(ctx, f.robin)
+	if len(people) != 1 || people[0].Battery != nil {
+		t.Fatalf("switching it off takes it away at once: %+v", people)
+	}
+}

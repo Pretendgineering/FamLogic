@@ -71,6 +71,8 @@ type Settings struct {
 	// HistoryViewers are the people who may replay my past movements; it is a separate grant from seeing me now.
 	HistoryViewers []string `json:"historyViewers"`
 	PausedUntil    string   `json:"pausedUntil"`
+	// Battery is its own choice: when on, the people who see me also see my battery level and whether it is charging.
+	Battery bool `json:"battery"`
 	// Sharing is true while a position is actually being kept and shown.
 	Sharing bool `json:"sharing"`
 }
@@ -80,6 +82,9 @@ type Position struct {
 	Lat       float64 `json:"lat"`
 	Lng       float64 `json:"lng"`
 	AccuracyM float64 `json:"accuracyM"`
+	// BatteryPercent and Charging come from the phone and are shown only when the person chose to share battery.
+	BatteryPercent *int  `json:"batteryPercent,omitempty"`
+	Charging       *bool `json:"charging,omitempty"`
 }
 
 // Shown is a position as a reader may see it: already blurred to the owner's precision.
@@ -96,6 +101,45 @@ type Person struct {
 	State        string `json:"state"`
 	At           string `json:"at"`
 	Position     *Shown `json:"position,omitempty"`
+	// Status is the words the person chose to show instead of a position while inside a private zone.
+	Status string `json:"status,omitempty"`
+	// Battery is set only when its owner chose to share it and a reading carried it.
+	Battery *Battery `json:"battery,omitempty"`
+}
+
+// Battery is a phone's charge as a reader may see it.
+type Battery struct {
+	Percent  int  `json:"percent"`
+	Charging bool `json:"charging"`
+}
+
+// Restriction is what a private zone does to a reading. Mode is empty when no zone applies.
+type Restriction struct {
+	Mode   string // hidden, status, city or approximate
+	Status string
+}
+
+// Zones finds the strictest private zone a reading of a person falls in. The zone's name and place never
+// leave it: only the mode and the person's own status words do.
+type Zones interface {
+	Restrict(ctx context.Context, group, member string, lat, lng float64) (Restriction, error)
+}
+
+// Zone modes, most restrictive first.
+const (
+	ZoneHidden      = "hidden"
+	ZoneStatus      = "status"
+	ZoneCity        = City
+	ZoneApproximate = Approximate
+)
+
+// coarser returns the less exact of two precisions.
+func coarser(a, b string) string {
+	rank := map[string]int{Exact: 0, Approximate: 1, City: 2}
+	if rank[b] > rank[a] {
+		return b
+	}
+	return a
 }
 
 // Viewer is someone who can see me, and how closely.
@@ -112,7 +156,9 @@ type Service struct {
 	// Observer sees each valid reading of a person at their own exact position, sharing or not, so personal place
 	// reminders work without sharing with anyone. It must never store the position.
 	Observer Observer
-	Clock    func() time.Time
+	// Zones applies private zones before anything is kept for history or shown. Nil means none.
+	Zones Zones
+	Clock func() time.Time
 }
 
 // Observer is told of each reading.
@@ -154,13 +200,13 @@ func (s *Service) active(set Settings) bool {
 
 func (s *Service) load(ctx context.Context, me string) (Settings, error) {
 	set := Settings{Audience: Selected, Precision: Approximate, Mode: Indefinite, Viewers: []string{}}
-	var enabled, history int
-	err := s.DB.QueryRowContext(ctx, `SELECT enabled, audience, precision, mode, until_at, history, paused_until FROM location_sharing WHERE membership_id = ?`, me).
-		Scan(&enabled, &set.Audience, &set.Precision, &set.Mode, &set.Until, &history, &set.PausedUntil)
+	var enabled, history, battery int
+	err := s.DB.QueryRowContext(ctx, `SELECT enabled, audience, precision, mode, until_at, history, paused_until, battery FROM location_sharing WHERE membership_id = ?`, me).
+		Scan(&enabled, &set.Audience, &set.Precision, &set.Mode, &set.Until, &history, &set.PausedUntil, &battery)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return set, err
 	}
-	set.Enabled, set.History = enabled == 1, history == 1
+	set.Enabled, set.History, set.Battery = enabled == 1, history == 1, battery == 1
 	rows, err := s.DB.QueryContext(ctx, `SELECT viewer_id FROM location_viewers WHERE membership_id = ? ORDER BY viewer_id`, me)
 	if err != nil {
 		return set, err
@@ -263,6 +309,9 @@ func (s *Service) SetSettings(ctx context.Context, a records.Actor, in Settings)
 	if _, err := tx.ExecContext(ctx, `DELETE FROM location_viewers WHERE membership_id = ?`, me); err != nil {
 		return Settings{}, err
 	}
+	if _, err := tx.ExecContext(ctx, `UPDATE location_sharing SET battery = ? WHERE membership_id = ?`, b2i(in.Battery), me); err != nil {
+		return Settings{}, err
+	}
 	for _, v := range viewers {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO location_viewers (membership_id, viewer_id) VALUES (?, ?)`, me, v); err != nil {
 			return Settings{}, err
@@ -347,7 +396,8 @@ func (s *Service) Pause(ctx context.Context, a records.Actor, minutes int) (Sett
 }
 
 func validPosition(p Position) bool {
-	return !math.IsNaN(p.Lat) && !math.IsNaN(p.Lng) && p.Lat >= -90 && p.Lat <= 90 && p.Lng >= -180 && p.Lng <= 180 && p.AccuracyM >= 0 && p.AccuracyM < 1e6
+	return !math.IsNaN(p.Lat) && !math.IsNaN(p.Lng) && p.Lat >= -90 && p.Lat <= 90 && p.Lng >= -180 && p.Lng <= 180 && p.AccuracyM >= 0 && p.AccuracyM < 1e6 &&
+		(p.BatteryPercent == nil || (*p.BatteryPercent >= 0 && *p.BatteryPercent <= 100))
 }
 
 // Report keeps a reading when, and only when, the person is actively sharing. It says whether it
@@ -376,6 +426,17 @@ func (s *Service) Report(ctx context.Context, a records.Actor, p Position) (bool
 	if err := s.Seal.EnsureGroup(ctx, a.GroupID); err != nil {
 		return false, err
 	}
+	var zone Restriction
+	if s.Zones != nil {
+		if zone, err = s.Zones.Restrict(ctx, a.GroupID, me, p.Lat, p.Lng); err != nil {
+			return false, err
+		}
+	}
+	if zone.Mode == ZoneHidden {
+		// Inside a hidden zone nothing is kept: no position, no time, no trace of a gap.
+		_, err := s.DB.ExecContext(ctx, `DELETE FROM location_positions WHERE membership_id = ?`, me)
+		return true, err
+	}
 	raw, _ := json.Marshal(p)
 	sealed, err := s.Seal.Seal(ctx, a.GroupID, crypto.ClassSensitive, raw, []byte("loc:"+me))
 	if err != nil {
@@ -386,7 +447,7 @@ func (s *Service) Report(ctx context.Context, a records.Actor, p Position) (bool
 		ON CONFLICT (membership_id) DO UPDATE SET sealed = excluded.sealed, at = excluded.at`, me, a.GroupID, sealed, at); err != nil {
 		return false, err
 	}
-	if set.History {
+	if set.History && zone.Mode == "" {
 		if err := s.record(ctx, a, me, raw, at); err != nil {
 			return false, err
 		}
@@ -472,8 +533,31 @@ func (s *Service) People(ctx context.Context, a records.Actor) ([]Person, error)
 		if err := json.Unmarshal(raw, &pos); err != nil {
 			return nil, err
 		}
-		shown := Blur(pos, set.Precision)
-		p.Position, p.At = &shown, at
+		precision := set.Precision
+		var shown *Shown
+		if s.Zones != nil {
+			z, err := s.Zones.Restrict(ctx, a.GroupID, id, pos.Lat, pos.Lng)
+			if err != nil {
+				return nil, err
+			}
+			switch z.Mode {
+			case ZoneHidden:
+				out = append(out, Person{MembershipID: id, State: Unavailable})
+				continue
+			case ZoneStatus:
+				p.Status = z.Status
+			case ZoneCity, ZoneApproximate:
+				precision = coarser(precision, z.Mode)
+			}
+		}
+		if p.Status == "" {
+			b := Blur(pos, precision)
+			shown = &b
+		}
+		if set.Battery && pos.BatteryPercent != nil {
+			p.Battery = &Battery{Percent: *pos.BatteryPercent, Charging: pos.Charging != nil && *pos.Charging}
+		}
+		p.Position, p.At = shown, at
 		switch age := now.Sub(parse(at)); {
 		case age <= LiveFor:
 			p.State = Live
