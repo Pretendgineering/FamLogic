@@ -426,6 +426,24 @@
       "denied": "Only Server Admins see this"
     },
     {
+      "id": "search",
+      "label": "Search",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "A search box",
+        "2x2": "A search box and your latest searches",
+        "4x2": "A search box and your latest searches"
+      },
+      "empty": "Search everything you can open",
+      "denied": "Search needs no permission",
+      "easy": true
+    },
+    {
       "id": "board",
       "label": "Bulletin Board",
       "module": "board",
