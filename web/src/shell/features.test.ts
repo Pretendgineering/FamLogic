@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { assetFromHash, assetLink, featureFromHash, featureHash, features, visibleFeatures } from './features';
+import { assetFromHash, assetLink, featureFromHash, featureHash, features, groupedFeatures, visibleFeatures } from './features';
 
 const ids = (v: Parameters<typeof visibleFeatures>[0]) => visibleFeatures(v).map((f) => f.id);
 
@@ -39,5 +39,17 @@ describe('asset links', () => {
     expect(assetFromHash('#/groups/maintenance')).toBeNull();
     expect(assetFromHash('#/groups/pantry?group=g1&asset=a1')).toBeNull();
     expect(assetFromHash('#/groups/maintenance?asset=a1')).toBeNull();
+  });
+});
+
+describe('Groups headings', () => {
+  it('puts every feature under one heading and drops empty headings', () => {
+    const everyone = visibleFeatures({ isGroupAdmin: true, serverAdmin: true, viewable: new Set() });
+    const grouped = groupedFeatures(everyone);
+    expect(grouped.map((h) => h.label)).toEqual(['Household', 'People', 'Safety and screens', 'You and this server']);
+    expect(grouped.flatMap((h) => h.items).length).toBe(everyone.length);
+    const plain = groupedFeatures(visibleFeatures({ isGroupAdmin: false, serverAdmin: false, viewable: new Set() }));
+    expect(plain.every((h) => h.items.length > 0)).toBe(true);
+    expect(plain.flatMap((h) => h.items.map((f) => f.id))).not.toContain('vault');
   });
 });
