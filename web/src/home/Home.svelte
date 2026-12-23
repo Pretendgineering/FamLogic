@@ -578,7 +578,7 @@
             {:else if item.tile === 'rewards'}
               <StarsMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'rewards')?.empty ?? ''} title={label('rewards')} />
             {:else if item.tile === 'countdown'}
-              <Countdown {api} sources={sourcesOf(item)} w={item.w} h={item.h} unit={item.settings?.unit === 'sleeps' ? 'sleeps' : 'days'} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'countdown')?.empty ?? ''} title={label('countdown')} />
+              <Countdown {api} sources={sourcesOf(item)} w={item.w} h={item.h} unit={item.settings?.unit === 'sleeps' ? 'sleeps' : 'days'} trips={item.settings?.include === 'events_trips'} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'countdown')?.empty ?? ''} title={label('countdown')} />
             {:else if item.tile === 'next_meeting'}
               <NextMeeting {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'next_meeting')?.empty ?? ''} title={label('next_meeting')} />
             {:else if item.tile === 'meals'}

@@ -29,3 +29,18 @@ export function countdownRows(list: Upcoming[], now: Date, limit: number): Upcom
     })
     .slice(0, limit);
 }
+
+/** The trips a person can read that have not started or ended yet, as countdown rows. */
+export function tripRows(trips: { id: string; name: string; start?: string; end?: string; archived?: boolean }[], group: string, now: Date): Upcoming[] {
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  return trips
+    .filter((t) => !t.archived && t.start && (t.end || t.start) >= today)
+    .map((t): Upcoming => ({ eventId: `trip:${t.id}`, title: t.name, start: `${t.start}T00:00:00`, end: `${t.end || t.start}T23:59:59`, allDay: true, group, calendarId: '', occurrenceKey: `trip:${t.id}`, notes: '', location: '', zone: '', recurring: false, moved: false }));
+}
+
+/** Calendar rows with trip rows added, leaving out a trip that is already on the calendar as an event with its name on its first day. */
+export function withTrips(events: Upcoming[], trips: Upcoming[]): Upcoming[] {
+  const day = (s: string) => s.slice(0, 10);
+  const have = new Set(events.map((e) => `${e.group}|${e.title}|${day(e.start)}`));
+  return [...events, ...trips.filter((t) => !have.has(`${t.group}|${t.title}|${day(t.start)}`))];
+}
