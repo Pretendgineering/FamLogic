@@ -64,6 +64,10 @@ func apiTask(t tasks.Task, w tasks.Waiting) Task {
 	out.Audience = aud
 	for _, i := range t.Items {
 		it := TaskItem{Id: i.ID, Text: i.Text, Done: i.Done}
+		if i.Via != "" {
+			v := i.Via
+			it.Via = &v
+		}
 		if i.By != "" {
 			by, at := i.By, i.At
 			it.By, it.At = &by, &at
@@ -76,6 +80,10 @@ func apiTask(t tasks.Task, w tasks.Waiting) Task {
 		if e.Note != "" {
 			n := e.Note
 			te.Note = &n
+		}
+		if e.Via != "" {
+			v := e.Via
+			te.Via = &v
 		}
 		out.History = append(out.History, te)
 	}
@@ -106,7 +114,7 @@ func nonNil(in []string) []string {
 	return in
 }
 
-func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
+func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService, ag AgentAuth) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
 		var res *policy.ResolutionError
@@ -141,7 +149,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 		}
 		return true
 	}
-	mux.HandleFunc("GET /v1/groups/{groupId}/tasks", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+	mux.HandleFunc("GET /v1/groups/{groupId}/tasks", agentOr(id, ag, "tasks", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
 		if !ok {
 			return
@@ -234,7 +242,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 			Due []string `json:"due"`
 		}{d})
 	}))
-	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}", agentOr(id, ag, "tasks", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
 		if !ok {
 			return
@@ -290,7 +298,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 		}
 		reply(w, r, a, t)
 	}))
-	complete := authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+	complete := agentOr(id, ag, "tasks", "complete", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)
 		if !ok {
 			return
@@ -301,6 +309,11 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 		}
 		var t tasks.Task
 		var err error
+		if in.OverrideReason != nil && isAgent(p) {
+			// Finishing a task over its prerequisites is a person's decision, never an agent's.
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+			return
+		}
 		if in.OverrideReason != nil {
 			t, err = ts.CompleteOverride(r.Context(), a, r.PathValue("taskId"), in.BaseRevision, in.ChangeId, *in.OverrideReason)
 		} else {
@@ -364,7 +377,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 		}
 		reply(w, r, a, t)
 	}))
-	mux.HandleFunc("PUT /v1/groups/{groupId}/tasks/{taskId}/items/{itemId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+	mux.HandleFunc("PUT /v1/groups/{groupId}/tasks/{taskId}/items/{itemId}", agentOr(id, ag, "tasks", "complete", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)
 		if !ok {
 			return

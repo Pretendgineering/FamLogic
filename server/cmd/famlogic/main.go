@@ -295,9 +295,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}}
 	searchHistory := &search.History{DB: db}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
+	agentSvc := &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)}
 	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
+	taskSvc.Zone, calendarSvc.Zone = placeSvc.HomeZone, placeSvc.HomeZone
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
 	safetySvc := &safety.Service{DB: db, Allow: taskSvc.Allow, Notify: outbox, Seal: keyring}
@@ -318,7 +320,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	safetySvc.Zones = zoneInside{zoneSvc}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
-	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At}
+	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At, Zone: placeSvc.HomeZone}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
 		if toolID == timers.Tool {
@@ -331,7 +333,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc
 	calendarSvc.Days = calendarDays{dayProfileSvc}
-	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc, Kind: dayProfileSvc.KindOn}
+	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc, Kind: dayProfileSvc.KindOn, Zone: placeSvc.HomeZone}
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
@@ -423,7 +425,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	// Cameras read from addresses the server admin allowed, so the demo, which calls nothing outside, has none.
 	var cameraAPI api.CameraService
 	if !cfg.Demo {
-		cameraAPI = &cameras.Service{DB: db, Seal: keyring, Allow: recordsSvc.Allow}
+		cameraSvc := &cameras.Service{DB: db, Seal: keyring, Allow: recordsSvc.Allow, Notify: outbox}
+		cameraAPI = cameraSvc
+		go cameraSvc.Loop(ctx, cameras.PollEvery, func(err error) { fmt.Fprintf(errOut, "camera alerts: %s\n", err) })
 	}
 	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now(), Demo: cfg.Demo}
 	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
@@ -477,7 +481,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 					return err == nil && on
 				})
 			},
-			Agents:             &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)},
+			Agents:             agentSvc,
+			AgentAuth:          agentSvc,
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
 			Safety:             safetySvc,

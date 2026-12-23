@@ -139,6 +139,8 @@ type Deps struct {
 	AwayShared func(ctx context.Context, group string, members []string, at time.Time) map[string]string
 	// Agents manages agent credentials. Nil leaves it off.
 	Agents AgentService
+	// AgentAuth accepts an agent credential on the few routes that opt in. Nil refuses every credential.
+	AgentAuth AgentAuth
 	// PlaceReminders serves personal place reminders. Nil leaves them off.
 	PlaceReminders PlaceReminderService
 	// MapServices serves the outside map services, off until a server admin switches them on. Nil leaves them off.
@@ -265,7 +267,7 @@ func Handler(d Deps) http.Handler {
 			homeRoutes(mux, d.Identity, d.Groups, d.Home)
 		}
 		if d.Tasks != nil && d.Groups != nil {
-			taskRoutes(mux, d.Identity, d.Groups, d.Tasks)
+			taskRoutes(mux, d.Identity, d.Groups, d.Tasks, d.AgentAuth)
 			if tt, ok := d.Tasks.(TemplateService); ok {
 				templateRoutes(mux, d.Identity, d.Groups, tt)
 			}

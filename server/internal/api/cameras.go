@@ -25,6 +25,32 @@ type CameraService interface {
 	RevokeDisplay(ctx context.Context, a records.Actor, id, displayID string) error
 }
 
+// CameraAlertService is camera alerts from Frigate. A camera service that has it gets these routes too.
+type CameraAlertService interface {
+	SetFrigate(ctx context.Context, a records.Actor, in cameras.FrigateInput) (cameras.FrigateInfo, error)
+	Frigate(ctx context.Context, a records.Actor) (cameras.FrigateInfo, error)
+	RemoveFrigate(ctx context.Context, a records.Actor) error
+	MapCamera(ctx context.Context, a records.Actor, cameraID, frigateName string) error
+	AlertPrefs(ctx context.Context, a records.Actor) (cameras.AlertPrefs, error)
+	SetAlertPrefs(ctx context.Context, a records.Actor, p cameras.AlertPrefs) (cameras.AlertPrefs, error)
+}
+
+func apiFrigate(i cameras.FrigateInfo) CameraFrigate {
+	out := CameraFrigate{Connected: i.Connected, Matches: make([]FrigateMatch, 0, len(i.Mappings))}
+	if i.Connected {
+		h := i.Host
+		out.Host = &h
+		out.Status = ptrOf(CameraFrigateStatus(i.Status))
+		out.CheckedAt = i.CheckedAt
+	}
+	for _, m := range i.Mappings {
+		out.Matches = append(out.Matches, FrigateMatch{CameraId: m.CameraID, FrigateName: m.FrigateName})
+	}
+	return out
+}
+
+func ptrOf[T any](v T) *T { return &v }
+
 func apiCamera(c cameras.Camera) Camera {
 	out := Camera{Id: c.ID, Name: c.Name, Created: c.Created, CanView: c.CanView, Status: CameraStatus(c.Status), CheckedAt: c.CheckedAt}
 	if c.Host != "" {
@@ -43,6 +69,8 @@ func cameraFail(w http.ResponseWriter, err error) {
 	case errors.Is(err, cameras.ErrNotFound):
 		writeError(w, http.StatusNotFound, "no such camera")
 	case errors.Is(err, cameras.ErrHostNotListed):
+		writeError(w, http.StatusConflict, err.Error())
+	case errors.Is(err, cameras.ErrFrigateOff):
 		writeError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, cameras.ErrBad):
 		writeError(w, http.StatusBadRequest, err.Error())
@@ -100,6 +128,79 @@ func cameraRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CameraService) 
 		}
 		writeJSON(w, http.StatusCreated, apiCamera(c))
 	})
+	if al, ok := cs.(CameraAlertService); ok {
+		route("GET "+g+"/frigate", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			info, err := al.Frigate(r.Context(), a)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, apiFrigate(info))
+		})
+		route("PUT "+g+"/frigate", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in SetFrigateRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&in); err != nil {
+				writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+				return
+			}
+			input := cameras.FrigateInput{Address: in.Address}
+			if in.Username != nil {
+				input.Username = *in.Username
+			}
+			if in.Password != nil {
+				input.Password = *in.Password
+			}
+			info, err := al.SetFrigate(r.Context(), a, input)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, apiFrigate(info))
+		})
+		route("DELETE "+g+"/frigate", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			if err := al.RemoveFrigate(r.Context(), a); err != nil {
+				fail(w, err)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+		route("PUT "+g+"/{cameraId}/frigate", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in MatchFrigateRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+				writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+				return
+			}
+			if err := al.MapCamera(r.Context(), a, r.PathValue("cameraId"), in.Name); err != nil {
+				fail(w, err)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+		alerts := func(w http.ResponseWriter, p cameras.AlertPrefs) {
+			writeJSON(w, http.StatusOK, CameraAlertPrefs{Enabled: p.Enabled, Labels: append([]string{}, p.Labels...)})
+		}
+		route("GET "+g+"/alerts", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			p, err := al.AlertPrefs(r.Context(), a)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			alerts(w, p)
+		})
+		route("PUT "+g+"/alerts", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in CameraAlertPrefs
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil {
+				writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+				return
+			}
+			p, err := al.SetAlertPrefs(r.Context(), a, cameras.AlertPrefs{Enabled: in.Enabled, Labels: in.Labels})
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			alerts(w, p)
+		})
+	}
 	route("DELETE "+g+"/{cameraId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := cs.Delete(r.Context(), a, r.PathValue("cameraId")); err != nil {
 			fail(w, err)

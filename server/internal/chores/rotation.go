@@ -489,7 +489,7 @@ func (s *Service) ReturnEarly(ctx context.Context, a Actor, id, day string) erro
 		return err
 	}
 	if day == "" {
-		day = s.now().UTC().Format("2006-01-02")
+		day = s.today(ctx, a.GroupID, me)
 	}
 	if !validDate(day) {
 		return fmt.Errorf("%w: give a date like 2026-12-24", ErrBad)
@@ -582,4 +582,17 @@ func (s *Service) PreviewTurns(ctx context.Context, a Actor, choreID string, dat
 		pos = after
 	}
 	return out, nil
+}
+
+// today is the person's own date in their home time zone, UTC when unknown.
+func (s *Service) today(ctx context.Context, group, member string) string {
+	loc := time.UTC
+	if s.Zone != nil {
+		if z := s.Zone(ctx, group, member); z != "" {
+			if l, err := time.LoadLocation(z); err == nil {
+				loc = l
+			}
+		}
+	}
+	return s.now().In(loc).Format("2006-01-02")
 }

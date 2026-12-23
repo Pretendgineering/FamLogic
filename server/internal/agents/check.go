@@ -26,6 +26,7 @@ type Decision struct {
 	Allowed      bool
 	Reason       string // empty when allowed
 	CredentialID string
+	Name         string // the credential's name, for the record of what it did
 	AccountID    string // the person it acts for, for the record
 	GroupID      string
 }
@@ -46,9 +47,9 @@ func (s *Service) Authorize(ctx context.Context, secret, groupID, area, action s
 	var grants, expires string
 	var susp, rev sql.NullString
 	var disabled sql.NullString
-	err := s.DB.QueryRowContext(ctx, `SELECT c.id, c.account_id, c.group_id, c.grants, c.expires_at, c.suspended_at, c.revoked_at, a.disabled_at
+	err := s.DB.QueryRowContext(ctx, `SELECT c.id, c.name, c.account_id, c.group_id, c.grants, c.expires_at, c.suspended_at, c.revoked_at, a.disabled_at
 		FROM agent_credentials c JOIN accounts a ON a.id = c.account_id WHERE c.secret_hash = ?`, hash(secret)).
-		Scan(&d.CredentialID, &d.AccountID, &d.GroupID, &grants, &expires, &susp, &rev, &disabled)
+		Scan(&d.CredentialID, &d.Name, &d.AccountID, &d.GroupID, &grants, &expires, &susp, &rev, &disabled)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Decision{Reason: DenyUnknown}, nil
 	}

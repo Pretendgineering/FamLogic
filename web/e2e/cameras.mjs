@@ -126,11 +126,11 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
       await page.getByLabel('Name', { exact: true }).fill('Garage');
       await page.getByLabel('Picture address').fill('http://192.168.1.21/snap.jpg');
       await page.getByLabel('Username (if the camera asks)').fill('viewer');
-      await page.getByLabel('Password').fill('made-up-pass');
+      await page.getByLabel('Password', { exact: true }).fill('made-up-pass');
       await page.getByRole('button', { name: 'Add camera' }).click();
       await page.getByRole('heading', { name: 'Garage' }).waitFor();
       check(state.added?.snapshotUrl === 'http://192.168.1.21/snap.jpg' && state.added?.password === 'made-up-pass', `${label}: the new camera was not sent as typed`);
-      check(await page.getByText('made-up-pass').count() === 0 && await page.locator('input[type=password]').inputValue() === '', `${label}: the password stayed on screen`);
+      check(await page.getByText('made-up-pass').count() === 0 && await page.getByLabel('Password', { exact: true }).inputValue() === '', `${label}: the password stayed on screen`);
       if (shots) await page.screenshot({ path: path.join(shots, `${label}-admin-added.png`), fullPage: true });
       await page.getByRole('button', { name: 'Remove' }).first().click();
       await page.getByRole('button', { name: 'Remove camera' }).click();

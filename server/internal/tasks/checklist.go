@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 func itemsAny(items []Item) []any {
@@ -13,6 +15,9 @@ func itemsAny(items []Item) []any {
 		m := map[string]any{"id": it.ID, "text": it.Text, "done": it.Done}
 		if it.Done {
 			m["by"], m["at"] = it.By, it.At
+			if it.Via != "" {
+				m["via"] = it.Via
+			}
 		}
 		out = append(out, m)
 	}
@@ -48,8 +53,9 @@ func (s *Service) SetItem(ctx context.Context, a Actor, id string, base int, ite
 		items[i].Done = done
 		if done {
 			items[i].By, items[i].At = me, s.now().UTC().Format(time.RFC3339)
+			items[i].Via = records.Via(ctx)
 		} else {
-			items[i].By, items[i].At = "", ""
+			items[i].By, items[i].At, items[i].Via = "", "", ""
 		}
 	}
 	if !found {

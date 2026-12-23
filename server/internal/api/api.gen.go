@@ -742,6 +742,27 @@ func (e CameraStatus) Valid() bool {
 	}
 }
 
+// Defines values for CameraFrigateStatus.
+const (
+	CameraFrigateStatusOffline CameraFrigateStatus = "offline"
+	CameraFrigateStatusOk      CameraFrigateStatus = "ok"
+	CameraFrigateStatusUnknown CameraFrigateStatus = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the CameraFrigateStatus enum.
+func (e CameraFrigateStatus) Valid() bool {
+	switch e {
+	case CameraFrigateStatusOffline:
+		return true
+	case CameraFrigateStatusOk:
+		return true
+	case CameraFrigateStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChecklistTemplateLinkKind.
 const (
 	EventCalendar ChecklistTemplateLinkKind = "event_calendar"
@@ -5192,10 +5213,34 @@ type Camera struct {
 // CameraStatus How the last read went: unknown before any read, ok, or offline after a failed read.
 type CameraStatus string
 
+// CameraAlertPrefs defines model for CameraAlertPrefs.
+type CameraAlertPrefs struct {
+	Enabled bool `json:"enabled"`
+
+	// Labels Kinds of object that alert you, such as person or car.
+	Labels []string `json:"labels"`
+}
+
 // CameraDisplayList defines model for CameraDisplayList.
 type CameraDisplayList struct {
 	DisplayIds []string `json:"displayIds"`
 }
+
+// CameraFrigate defines model for CameraFrigate.
+type CameraFrigate struct {
+	CheckedAt *time.Time `json:"checkedAt,omitempty"`
+	Connected bool       `json:"connected"`
+
+	// Host The host name only.
+	Host    *string        `json:"host,omitempty"`
+	Matches []FrigateMatch `json:"matches"`
+
+	// Status How the last ask of Frigate went.
+	Status *CameraFrigateStatus `json:"status,omitempty"`
+}
+
+// CameraFrigateStatus How the last ask of Frigate went.
+type CameraFrigateStatus string
 
 // CameraList defines model for CameraList.
 type CameraList struct {
@@ -7074,6 +7119,12 @@ type FollowedCalendar struct {
 	Source   CalendarSource `json:"source"`
 }
 
+// FrigateMatch defines model for FrigateMatch.
+type FrigateMatch struct {
+	CameraId    string `json:"cameraId"`
+	FrigateName string `json:"frigateName"`
+}
+
 // FuelInterval defines model for FuelInterval.
 type FuelInterval struct {
 	// Distance Kilometres, or hours when the meter counts hours.
@@ -8216,6 +8267,12 @@ type MapServices struct {
 type MapServicesRequest struct {
 	Search *bool `json:"search,omitempty"`
 	Tiles  *bool `json:"tiles,omitempty"`
+}
+
+// MatchFrigateRequest defines model for MatchFrigateRequest.
+type MatchFrigateRequest struct {
+	// Name The name of the camera in Frigate; empty clears the match.
+	Name string `json:"name"`
 }
 
 // Me defines model for Me.
@@ -10342,6 +10399,16 @@ type SetFeedSettingsRequest struct {
 	ActivityDays int `json:"activityDays"`
 }
 
+// SetFrigateRequest defines model for SetFrigateRequest.
+type SetFrigateRequest struct {
+	// Address The http or https address of Frigate (host and port only), with no login in it.
+	Address  string  `json:"address"`
+	Password *string `json:"password,omitempty"`
+
+	// Username With the password, used to sign in to Frigate.
+	Username *string `json:"username,omitempty"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -10605,6 +10672,9 @@ type TaskEntry struct {
 
 	// Note The reason, for an override.
 	Note *string `json:"note,omitempty"`
+
+	// Via Names the agent credential the change came through, when it was not the person directly.
+	Via *string `json:"via,omitempty"`
 }
 
 // TaskEntryAction defines model for TaskEntry.Action.
@@ -10620,6 +10690,9 @@ type TaskItem struct {
 	Done bool    `json:"done"`
 	Id   string  `json:"id"`
 	Text string  `json:"text"`
+
+	// Via Names the agent credential that checked it, when a credential and not the person directly did.
+	Via *string `json:"via,omitempty"`
 }
 
 // TaskItemInput defines model for TaskItemInput.
@@ -11605,6 +11678,15 @@ type SetCalendarSharingJSONRequestBody = CalendarSharing
 
 // AddCameraJSONRequestBody defines body for AddCamera for application/json ContentType.
 type AddCameraJSONRequestBody = AddCameraRequest
+
+// SetCameraAlertsJSONRequestBody defines body for SetCameraAlerts for application/json ContentType.
+type SetCameraAlertsJSONRequestBody = CameraAlertPrefs
+
+// SetFrigateJSONRequestBody defines body for SetFrigate for application/json ContentType.
+type SetFrigateJSONRequestBody = SetFrigateRequest
+
+// MatchFrigateCameraJSONRequestBody defines body for MatchFrigateCamera for application/json ContentType.
+type MatchFrigateCameraJSONRequestBody = MatchFrigateRequest
 
 // OfferChecklistTemplatesJSONRequestBody defines body for OfferChecklistTemplates for application/json ContentType.
 type OfferChecklistTemplatesJSONRequestBody = ChecklistTemplateOffersRequest
