@@ -13,6 +13,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/pretendgineering/famlogic/server/internal/season"
 	"strings"
 	"time"
 
@@ -543,25 +544,10 @@ func (s *Service) Loop(ctx context.Context, every time.Duration, report func(err
 }
 
 // validMD reports whether s is a month-day such as "06-01". 29 February is fine.
-func validMD(s string) bool {
-	if len(s) != 5 || s[2] != '-' {
-		return false
-	}
-	_, err := time.Parse("2006-01-02", "2000-"+s) // 2000 was a leap year
-	return err == nil
-}
+func validMD(s string) bool { return season.Valid(s) }
 
 // InSeason reports whether a local date (or wall-clock key starting with one,
 // "2026-12-20T09:00:00") falls in the yearly range from..to, both as month-day
 // and both inclusive. The range may wrap the new year, as 11-01 to 02-28 does.
-// No range means all year.
-func InSeason(from, to, date string) bool {
-	if from == "" || to == "" || len(date) < 10 {
-		return true
-	}
-	md := date[5:10]
-	if from <= to {
-		return md >= from && md <= to
-	}
-	return md >= from || md <= to
-}
+// No range means all year. Seasonal maintenance jobs use the same rule.
+func InSeason(from, to, date string) bool { return season.In(from, to, date) }

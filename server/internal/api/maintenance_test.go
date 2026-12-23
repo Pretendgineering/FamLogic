@@ -156,6 +156,29 @@ func TestMaintenanceAPI(t *testing.T) {
 	if rec := do(h, "POST", chg, rt.Token, map[string]any{"baseRevision": first.Revision + 1, "everyDays": 60, "effectiveFrom": "2999-06-01", "changeId": "k3"}); rec.Code != 409 {
 		t.Fatalf("change of an ended schedule: %d", rec.Code)
 	}
+	// A seasonal range rides on a schedule change: both ends or neither, kept on a later change, cleared with both empty.
+	chg2 := base + "/" + house.Id + "/rules/" + nr.Id + "/change"
+	if rec := do(h, "POST", chg2, rt.Token, map[string]any{"baseRevision": nr.Revision, "everyDays": 90, "effectiveFrom": "2999-06-01", "seasonFrom": "10-01", "changeId": "k4"}); rec.Code != 400 {
+		t.Fatalf("one end of a season: %d", rec.Code)
+	}
+	var sr MaintenanceRule
+	rec = do(h, "POST", chg2, rt.Token, map[string]any{"baseRevision": nr.Revision, "everyDays": 90, "effectiveFrom": "2999-06-01", "seasonFrom": "10-01", "seasonTo": "11-30", "changeId": "k5"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &sr)
+	if rec.Code != 201 || sr.SeasonFrom == nil || *sr.SeasonFrom != "10-01" || *sr.SeasonTo != "11-30" {
+		t.Fatalf("season set: %d %s", rec.Code, rec.Body.String())
+	}
+	var kept MaintenanceRule
+	rec = do(h, "POST", base+"/"+house.Id+"/rules/"+sr.Id+"/change", rt.Token, map[string]any{"baseRevision": sr.Revision, "everyDays": 60, "effectiveFrom": "2999-09-01", "changeId": "k6"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &kept)
+	if rec.Code != 201 || kept.SeasonFrom == nil || *kept.SeasonFrom != "10-01" {
+		t.Fatalf("season kept: %d %s", rec.Code, rec.Body.String())
+	}
+	var cleared MaintenanceRule
+	rec = do(h, "POST", base+"/"+house.Id+"/rules/"+kept.Id+"/change", rt.Token, map[string]any{"baseRevision": kept.Revision, "everyDays": 60, "effectiveFrom": "2999-12-01", "seasonFrom": "", "seasonTo": "", "changeId": "k7"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &cleared)
+	if rec.Code != 201 || cleared.SeasonFrom != nil {
+		t.Fatalf("season cleared: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := do(h, "PUT", base+"/"+house.Id+"/home-features/gutters", ct.Token, map[string]any{"ticked": false, "changeId": "c3"}); rec.Code != 403 {
 		t.Fatalf("child unticks: %d", rec.Code)
 	}

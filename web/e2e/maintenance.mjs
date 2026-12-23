@@ -93,7 +93,7 @@ await page.route('**/v1/**', (route) => {
     if (req.method() === 'PUT') { calls.push(`tick gutters ${body.ticked}`); ticked = body.ticked; }
     return json({ features: [{ id: 'gutters', label: 'Gutters', ticked, jobs: [{ title: 'Clean the gutters', everyDays: 180 }] }, { id: 'furnace', label: 'Furnace or heat pump', ticked: false, jobs: [] }] });
   }
-  if (p === base + '/a1/rules/r1/change') { calls.push(`change ${body.everyMeter} ${body.effectiveFrom}`); return json({ id: 'r2' }, 201); }
+  if (p === base + '/a1/rules/r1/change') { calls.push(`change ${body.everyMeter} ${body.effectiveFrom}`); calls.push(`season ${body.seasonFrom}..${body.seasonTo}`); return json({ id: 'r2' }, 201); }
   if (p === base + '/a1/services') { calls.push(`service ${body.title} ${body.cost?.cents}`); history = [{ id: 'e1', asset: 'a1', rule: '', state: 'done', title: body.title, date: '2026-12-22', notes: '', cost: { id: 'c1', cents: body.cost.cents, currency: 'USD', kind: 'actual', note: '' } }]; return json(history[0], 201); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not mocked"}' });
 });
@@ -120,10 +120,16 @@ if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-asset-phon
 await box.locator('li:has-text("Oil change") button:has-text("Change schedule")').click();
 await dlg.getByLabel('Or every how much use').fill('15000');
 await dlg.getByLabel('Starts on').fill('2027-01-05');
+await dlg.getByLabel('From month').selectOption('10');
+await dlg.getByLabel('From day').selectOption('1');
+// A season needs both ends: with one it cannot be saved.
+check(await dlg.locator('button:has-text("Change")').last().isDisabled(), 'a one-ended season could be saved');
+await dlg.getByLabel('Until month').selectOption('11');
+await dlg.getByLabel('Until day').selectOption('30');
 if (shots) await dlg.screenshot({ path: path.join(shots, 'maintenance-change-schedule-phone.png') });
 await dlg.locator('button:has-text("Change")').last().click();
 await page.waitForFunction(() => !document.querySelector('dialog[open]'));
-check(calls.includes('change 15000 2027-01-05'), `calls: ${calls}`);
+check(calls.includes('change 15000 2027-01-05') && calls.includes('season 10-01..11-30'), `calls: ${calls}`);
 await box.locator('button:has-text("Add something that expires")').click();
 await dlg.getByLabel('Name', { exact: true }).fill('Car insurance');
 await dlg.getByLabel('Expires').fill('2027-03-31');
