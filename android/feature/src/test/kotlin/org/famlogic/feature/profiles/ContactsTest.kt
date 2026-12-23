@@ -87,6 +87,16 @@ class ContactsTest {
         assertEquals(false, b.log.any { it.startsWith("save") })
     }
 
+    @Test fun `a contact asked for by id opens with its details`() {
+        val m = ContactsModel({ FakeContacts() }, CoroutineScope(Dispatchers.Unconfined))
+        m.reveal("c2")
+        m.open("g1", "m-g1")
+        assertEquals("c2", m.state.value.open?.id)
+        val other = model(FakeContacts())
+        other.reveal("missing")
+        assertEquals(null, other.state.value.open)
+    }
+
     @Test fun `contacts are listed, found by typing, and open with their details and my notes`() {
         show(model(FakeContacts()))
         rule.waitForIdle()
