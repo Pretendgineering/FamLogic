@@ -3,3 +3,5 @@
 Piece 14: reminders before a task is due (up to five, assignees or owner), with only on or not on kinds of day and held reminders shown to the person (migration `task_reminders`, additive).
 
 Piece 12: event reminders can follow each person's kind of day (only on or never on), held reminders shown to the person, unknown kinds still reminded (migration `calendar_reminder_kinds`, additive). Task reminders do not exist yet.
+
+Snooze (XC-SNOOZE) is tracked in its own review record, `XC-SNOOZE-T1`: snooze a task or event reminder until a time (migration `reminder_snoozes`, additive). Place arrival and the shortcut list are still to build.

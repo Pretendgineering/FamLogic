@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
@@ -73,6 +74,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/search"
 	"github.com/pretendgineering/famlogic/server/internal/serverstatus"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
+	"github.com/pretendgineering/famlogic/server/internal/snooze"
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/thereabouts"
@@ -334,6 +336,22 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
 	taskSvc.Notify = outbox
+	snoozeSvc := &snooze.Service{DB: db, Notify: outbox, Resolve: func(ctx context.Context, a records.Actor, ref string) (string, error) {
+		// Only a task or an event the person can read; nothing in Safety or anywhere else.
+		switch {
+		case strings.HasPrefix(ref, "task_"):
+			if _, err := taskSvc.Get(ctx, a, ref); err != nil {
+				return "", snooze.ErrNotFound
+			}
+			return tasks.Family, nil
+		case strings.HasPrefix(ref, "cale_"):
+			if _, err := calendarSvc.GetEvent(ctx, a, ref); err != nil {
+				return "", snooze.ErrNotFound
+			}
+			return calendar.Family, nil
+		}
+		return "", snooze.ErrNotFound
+	}}
 	boardSvc.Notify = outbox
 	boardSvc.Events = calendarSvc // a notice linked to an event expires with it
 	boardSvc.Register(jobEngine)  // acknowledgement reminders; before the loop starts
@@ -370,9 +388,13 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "journey expiry: %s", err)
 	}
 	taskSvc.Register(jobEngine)
+	snoozeSvc.Register(jobEngine)
 	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
 	if err := calendarSvc.EnsureSourceSweep(ctx, jobEngine); err != nil {
 		return fail(1, "calendar sources: %s", err)
+	}
+	if err := snoozeSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "snoozed reminders: %s", err)
 	}
 	if err := taskSvc.EnsureReminderSource(ctx, jobEngine); err != nil {
 		return fail(1, "task reminders: %s", err)
@@ -435,6 +457,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Vault:        vaultEngine,
 			Chores:       choreSvc,
 			Rewards:      rewardSvc,
+			Snoozes:      snoozeSvc,
 			Timers:       timerSvc,
 			Recipes:      recipeSvc,
 			Meals:        mealSvc,
