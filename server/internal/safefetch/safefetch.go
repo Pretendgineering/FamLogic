@@ -39,7 +39,11 @@ type Fetcher struct {
 	// unspecified one. Everything else still has to be public. The list is checked
 	// at connect time, on every redirect, and against the address actually
 	// resolved, never against a name resolved earlier.
-	AllowHost    func(host string) bool
+	AllowHost func(host string) bool
+	// NoLoopback never connects to the server's own loopback address (127.0.0.0/8
+	// or ::1), even for a listed host and even when AllowPrivate is set. Cameras
+	// use it so a camera address can never point back at this server.
+	NoLoopback   bool
 	Timeout      time.Duration
 	MaxRedirects int
 	// Resolver and Dialer exist for tests.
@@ -66,6 +70,9 @@ func Lan(a netip.Addr) bool {
 
 // mayConnect is the one decision about whether to connect to a resolved address.
 func (f *Fetcher) mayConnect(host string, ip netip.Addr) bool {
+	if f.NoLoopback && (ip.Unmap().IsLoopback() || ip.Unmap().IsUnspecified()) {
+		return false
+	}
 	if f.AllowPrivate || Public(ip) {
 		return true
 	}

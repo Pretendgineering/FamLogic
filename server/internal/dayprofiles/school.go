@@ -136,3 +136,70 @@ func (s *Service) ImportSchool(ctx context.Context, a records.Actor, subject, ki
 	out.Saved = true
 	return out, nil
 }
+
+// Shown is one day, for one person, that a viewer may see on the calendar.
+type Shown struct {
+	Date, Person, Subject, Kind string
+}
+
+// ShownKinds lists, for the calendar layer, the days in [from, to) that have a kind set by a dated override for
+// the people the viewer may read: themselves, or everyone with the assign grant. Plain weekly rules are left
+// out, so ordinary school days do not fill the calendar; holidays, sick days and swaps do. Nothing is shown
+// to a person who could not read the day on the Day profiles screen.
+func (s *Service) ShownKinds(ctx context.Context, a records.Actor, from, to time.Time) ([]Shown, error) {
+	me, err := s.me(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	if !s.may(ctx, a, "view") {
+		return nil, nil
+	}
+	days := int(to.Sub(from).Hours() / 24)
+	if days < 1 {
+		return nil, nil
+	}
+	if days > maxDays {
+		days = maxDays
+	}
+	people := map[string]string{}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, display_name FROM memberships WHERE group_id = ? AND removed_at IS NULL ORDER BY id`, a.GroupID)
+	if err != nil {
+		return nil, err
+	}
+	var order []string
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		people[id] = name
+		order = append(order, id)
+	}
+	rows.Close()
+	kinds, err := s.Profiles(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	names := map[string]string{}
+	for _, k := range kinds {
+		names[k.ID] = k.Name
+	}
+	var out []Shown
+	for _, subject := range order {
+		if !s.canRead(ctx, a, me, subject) {
+			continue
+		}
+		res, err := s.Days(ctx, a, subject, from.UTC().Format(day), days)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range res {
+			if r.ProfileID == "" || r.Source != "override" || names[r.ProfileID] == "" {
+				continue
+			}
+			out = append(out, Shown{Date: r.Date, Person: people[subject], Subject: subject, Kind: names[r.ProfileID]})
+		}
+	}
+	return out, nil
+}
