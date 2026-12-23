@@ -159,8 +159,8 @@ var excluded = []string{
 	"Other people's private records",
 	"Passwords, sign-in sessions and device tokens",
 	"Encryption keys and integration secrets",
-	"Health, money and location (not part of this export yet)",
-	"Photos and attached files (not part of this export yet)",
+	"Health, money and location (still being built)",
+	"Photos and attached files (still being built)",
 }
 
 // Preview counts what the person's export would hold.
@@ -191,7 +191,9 @@ func (s *Service) Preview(ctx context.Context, a records.Actor, r Request) (Prev
 				return Preview{}, err
 			}
 			l.Count = len(cs)
-			l.Note = "Whole calendars; the dates you chose do not limit them."
+			if r.From != "" || r.To != "" {
+				l.Note = "Whole calendars; the dates you chose do not limit them."
+			}
 		case ModContacts:
 			cs, err := s.Contacts.Contacts(ctx, a)
 			if err != nil {

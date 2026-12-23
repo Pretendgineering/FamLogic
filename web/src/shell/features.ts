@@ -2,7 +2,7 @@
 // screen at #/groups/<id>, so the page stays short and the back button works. The list is
 // permission-aware: a person sees a feature only when the server lets them view it.
 // A screen hiding something is never the control; the server still decides every action.
-export type FeatureId = 'people' | 'tools' | 'map' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'vault' | 'displays' | 'screentime' | 'server' | 'appearance';
+export type FeatureId = 'people' | 'tools' | 'map' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'vault' | 'displays' | 'screentime' | 'server' | 'export' | 'appearance';
 
 export interface Feature {
   id: FeatureId;
@@ -27,6 +27,7 @@ export const features: Feature[] = [
   { id: 'screentime', label: 'Screen time', hint: 'Devices, app rules and requests for a child\'s phone', area: 'launcher' },
   { id: 'vault', label: 'Vault', hint: 'Sealed family documents', admin: 'group' },
   { id: 'server', label: 'This server', hint: 'Backups and health', admin: 'server' },
+  { id: 'export', label: 'Export my data', hint: 'Download your own records' },
   { id: 'appearance', label: 'Appearance', hint: 'View, theme and colors' },
 ];
 
