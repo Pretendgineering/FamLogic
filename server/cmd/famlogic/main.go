@@ -224,8 +224,6 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	feedSvc := &feed.Service{Records: recordsSvc}
 	boardSvc := &board.Service{Records: recordsSvc}
-	searchSvc := &search.Service{Groups: groupSvc, Adapters: []search.Adapter{tasks.SearchAdapter{S: taskSvc}}}
-	searchHistory := &search.History{DB: db}
 	albumSvc := &albums.Service{Records: recordsSvc, Files: blobSvc}
 	pollSvc := &polls.Service{Records: recordsSvc, DB: db}
 	calendarSvc.Polls = pollSvc
@@ -274,6 +272,17 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	displaySvc := &displays.Service{DB: db, Allow: taskSvc.Allow, Tiles: tileCatalog}
 	recipeSvc := &recipes.Service{DB: db, Allow: taskSvc.Allow}
+	// Universal Search: each module reads as the person with its own rules.
+	searchSvc := &search.Service{Groups: groupSvc, Adapters: []search.Adapter{
+		tasks.SearchAdapter{S: taskSvc},
+		calendar.SearchAdapter{S: calendarSvc},
+		recipes.SearchAdapter{S: recipeSvc},
+		profiles.ContactsSearch{S: profileSvc},
+		profiles.ProfilesSearch{S: profileSvc},
+		board.SearchAdapter{S: boardSvc},
+		feed.SearchAdapter{S: feedSvc},
+	}}
+	searchHistory := &search.History{DB: db}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
