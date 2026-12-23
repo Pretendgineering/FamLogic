@@ -37,7 +37,7 @@ func str(p *string) string {
 }
 
 func apiDayRule(r dayprofiles.Rule) DayRule {
-	return DayRule{Id: r.ID, Subject: optional(r.Subject), ProfileId: r.ProfileID, Weekdays: dayprofiles.WeekdaysList(r.Weekdays), From: optional(r.From), To: optional(r.To)}
+	return DayRule{Id: r.ID, Subject: optional(r.Subject), ProfileId: r.ProfileID, Weekdays: dayprofiles.WeekdaysList(r.Weekdays), From: optional(r.From), To: optional(r.To), EveryWeeks: &r.EveryWeeks}
 }
 
 func apiDayOverride(o dayprofiles.Override) DayOverride {
@@ -175,6 +175,9 @@ func dayProfilesRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DayProfile
 		ri := dayprofiles.RuleInput{Subject: sub, ProfileID: in.ProfileId, From: str(in.From), To: str(in.To)}
 		if in.Weekdays != nil {
 			ri.Weekdays = *in.Weekdays
+		}
+		if in.EveryWeeks != nil {
+			ri.EveryWeeks = *in.EveryWeeks
 		}
 		return ri, nil
 	}

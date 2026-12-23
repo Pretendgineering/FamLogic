@@ -266,3 +266,34 @@ func TestASchoolCalendarMarksOffItsDaysForOneChildAndReplacesTheLastImport(t *te
 		t.Fatal("a file that is not a calendar is refused")
 	}
 }
+
+func TestARuleEveryOtherWeekAlternatesFromTheWeekOfItsFirstDay(t *testing.T) {
+	f, ctx := newFx(t)
+	away, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "At the other home", Color: "#aa6633"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// From Monday 2026-12-21: that week and every second one after it, on Friday to Sunday.
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: away.ID, Weekdays: []int{4, 5, 6}, From: "2026-12-21", EveryWeeks: 2}); err != nil {
+		t.Fatal(err)
+	}
+	for date, want := range map[string]bool{
+		"2026-12-25": true,  // Friday of the first week
+		"2026-12-27": true,  // Sunday of it
+		"2026-12-23": false, // a Wednesday
+		"2027-01-01": false, // Friday of the second week
+		"2027-01-08": true,  // Friday two weeks on
+		"2026-12-18": false, // before the first day
+	} {
+		k, _, _ := f.c.KindOn(ctx, f.group, f.caseyMem, date)
+		if (k == away.ID) != want {
+			t.Errorf("%s: at the other home = %v, want %v", date, k == away.ID, want)
+		}
+	}
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: away.ID, EveryWeeks: 2}); err == nil {
+		t.Fatal("every other week needs a first day")
+	}
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: away.ID, From: "2026-12-21", EveryWeeks: 20}); err == nil {
+		t.Fatal("too many weeks apart is refused")
+	}
+}

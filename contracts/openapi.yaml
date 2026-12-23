@@ -30696,6 +30696,7 @@ components:
         weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}, description: "0 is Monday; empty means every day."}
         from: {type: string}
         to: {type: string}
+        everyWeeks: {type: integer, minimum: 1, maximum: 8, description: "Repeats every that many weeks, counted from the week of the first day. 1 is every week."}
     DayOverride:
       type: object
       required: [id, profileId, from, to]
@@ -30715,6 +30716,7 @@ components:
         weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}}
         from: {type: string}
         to: {type: string}
+        everyWeeks: {type: integer, minimum: 1, maximum: 8, description: "Every that many weeks from the week of the first day, which it then needs. Left out is every week."}
     SchoolImportRequest:
       type: object
       required: [subject, kindId, ics]
