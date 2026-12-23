@@ -305,6 +305,26 @@ class TasksTest {
         assertEquals(listOf(title.id to java.time.OffsetDateTime.parse("2026-12-23T18:00:00Z")), b.snoozed)
     }
 
+    @Test fun `a task can be snoozed until I get to a saved place, with a day as the longest wait`() {
+        val b = FakeTasks().also { it.snoozePlaces = listOf("pl1" to "Home", "pl2" to "School") }
+        val m = TasksModel({ b }, CoroutineScope(Dispatchers.Unconfined), zone = java.time.ZoneId.of("UTC"), clock = { java.time.Instant.parse("2026-12-23T10:00:00Z") }).also { it.open("g1") }
+        show(m)
+        rule.waitForIdle()
+        val title = b.tasks.first { it.kind == Task.Kind.single && it.status != Task.Status.done }
+        rule.onNodeWithContentDescription("Snooze ${title.title}").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("School").performClick()
+        rule.onNodeWithText("Snooze until I get there").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf(title.id to java.time.OffsetDateTime.parse("2026-12-24T10:00:00Z")), b.snoozed)
+        assertEquals(listOf<String?>("pl2"), b.snoozedAt)
+    }
+
+    @Test fun `a snooze that waits for a place says so and that location must be shared`() {
+        val words = org.famlogic.core.tasks.SnoozeWords.untilArrival("School", java.time.OffsetDateTime.parse("2026-12-24T08:00:00Z"), java.time.ZoneId.of("UTC"))
+        assertEquals("Comes back when you get to School, or Thu 24 Dec, 8:00 AM if you have not. It needs your location to be shared.", words)
+    }
+
     @Test fun `a waiting snooze can be cancelled and my shortcuts changed`() {
         val b = FakeTasks()
         val title = b.tasks.first { it.kind == Task.Kind.single && it.status != Task.Status.done }

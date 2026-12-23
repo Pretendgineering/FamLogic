@@ -252,7 +252,8 @@ class TasksModel(
             try {
                 val mine = b.snoozes(g).filter { it.recordRef == task.id }
                 val value = b.snoozeShortcuts(g)
-                snooze { it.copy(loaded = true, mine = mine, value = value) }
+                val places = b.places(g)
+                snooze { it.copy(loaded = true, mine = mine, value = value, places = places) }
             } catch (p: ShellProblem) {
                 if (p.signedOut) onSignedOut()
                 snooze { it.copy(loaded = true, error = p.message ?: "Could not open this.") }
@@ -276,14 +277,22 @@ class TasksModel(
         snoozeUntil(at.atZone(zone).toOffsetDateTime())
     }
 
-    private fun snoozeUntil(until: java.time.OffsetDateTime) {
+    fun snoozePlace(id: String) = snooze { it.copy(placeId = id) }
+
+    /** Until I get to the chosen place, and never longer than a day: a reminder is not lost while location is off. */
+    fun snoozeAtPlace() {
+        val place = _state.value.snoozing?.placeId?.takeIf { it.isNotEmpty() } ?: return
+        snoozeUntil(clock().plusSeconds(24 * 3600L).atZone(zone).toOffsetDateTime(), place)
+    }
+
+    private fun snoozeUntil(until: java.time.OffsetDateTime, placeId: String? = null) {
         val g = groupId ?: return
         val task = _state.value.snoozing?.task ?: return
         snooze { it.copy(busy = true, error = "") }
         scope.launch {
             val b = backend() ?: return@launch
             try {
-                b.snooze(g, task.id, until)
+                b.snooze(g, task.id, until, placeId)
                 _state.update { it.copy(snoozing = null) }
                 load()
             } catch (p: ShellProblem) {
