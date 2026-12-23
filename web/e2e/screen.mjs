@@ -20,6 +20,8 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 const failures = [];
+let identified = false;
+const me = () => ({ identified: true, firstName: 'Robin', expiresAt: new Date(Date.now() + 20000).toISOString(), tasks: [{ id: 't2', title: 'Return library books', priority: 'normal', due: '2026-12-24' }] });
 const check = (ok, msg) => { if (!ok) failures.push(msg); };
 const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
 const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
@@ -60,10 +62,18 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/display/photos/blob_a/file') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
   if (u.pathname === '/v1/display/timeline') return json({ id: 'tl1', ownerId: '', name: 'School day', zone: 'UTC', audience: 'group', rev: 1, canEdit: false, blocks: [{ start: 0, end: 360, label: 'Sleep', emoji: 'Z', color: '#1d3557' }, { start: 360, end: 1320, label: 'Day', emoji: 'D', color: '#ffd166' }, { start: 1320, end: 0, label: 'Night', emoji: 'N', color: '#1d3557' }] });
   if (u.pathname === '/v1/display/feed/posts') return json({ posts: [{ id: 'fp1', revision: 1, author: '', authorName: 'Robin', text: 'Pizza on Friday', pinned: false, posted: new Date().toISOString(), canRemove: false, comments: 0, reactions: [] }], canPost: false, canInteract: false });
+  if (u.pathname === '/v1/display/people') return json({ people: [{ membershipId: 'm_robin', firstName: 'Robin' }] });
+  if (u.pathname === '/v1/display/identify' && req.method() === 'POST') {
+    if (req.postDataJSON().pin !== '2580') return json({ error: 'that did not work' }, 401);
+    identified = true;
+    return json(me());
+  }
+  if (u.pathname === '/v1/display/identify' && req.method() === 'DELETE') { identified = false; return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/display/me') return json(identified ? me() : { identified: false, tasks: [] });
   if (u.pathname === '/v1/display/announcements') return json({ notices: [{ id: 'n9', revision: 1, boardId: 'b1', author: '', title: 'Back door', text: 'The back door is stuck, use the front', priority: 'urgent', pinned: false, posted: new Date().toISOString(), canRemove: false, required: true, acknowledged: false, acknowledgedBy: [] }], canInteract: false });
   if (u.pathname === '/v1/display/screen') {
     if (locked) return json({ error: 'this screen is not paired' }, 401);
-    return json({ display: { id: 'ds1', name: 'Kitchen TV', room: 'Kitchen' }, profile, viewer: { modules: ['meals', 'board'], addGroceries: false, timers: false }, at: new Date().toISOString() });
+    return json({ display: { id: 'ds1', name: 'Kitchen TV', room: 'Kitchen' }, profile, viewer: { modules: ['meals', 'board'], addGroceries: false, timers: false, identify: true, identifySeconds: 20 }, at: new Date().toISOString() });
   }
   return route.abort();
 });
@@ -105,6 +115,21 @@ check((await page.locator('img[alt="Beach day"]').getAttribute('src')).startsWit
 check(sent.some((x) => x.includes('/v1/display/boards/b1/notices Bearer dsp_abc')), 'the board, family and wake clock read through screen routes');
 check(!sent.some((x) => /\/v1\/groups\//.test(x)), 'still no account route');
 if (shots) await page.screenshot({ path: path.join(shots, 'screen-running-wall.png') });
+await page.click('button:has-text("Who is here?")');
+await page.click('.names button:has-text("Robin")');
+for (const d of '9999') await page.click(`.pad button:text-is("${d}")`);
+await page.click('.pad button:text-is("OK")');
+await page.waitForSelector('text=That did not work');
+check((await page.locator('.dots').textContent()).trim() === '', 'a wrong PIN is cleared');
+for (const d of '2580') await page.click(`.pad button:text-is("${d}")`);
+await page.click('.pad button:text-is("OK")');
+await page.waitForSelector("text=Robin's tasks");
+await page.waitForSelector('text=Return library books');
+if (shots) await page.screenshot({ path: path.join(shots, 'screen-my-tasks.png') });
+check(!sent.some((x) => /\/v1\/groups\//.test(x)), 'identifying uses only screen routes');
+await page.click('button:has-text("Done")');
+await page.waitForSelector('button:has-text("Who is here?")');
+check(await page.locator('text=Return library books').count() === 0, 'nothing of theirs stays on the screen');
 await page.keyboard.press('Enter');
 check(await page.locator('text=, paused').count() === 0, 'enter resumes');
 locked = true;

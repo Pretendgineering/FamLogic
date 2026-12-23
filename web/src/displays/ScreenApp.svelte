@@ -9,6 +9,7 @@
   import UpcomingEvents from '../home/tiles/UpcomingEvents.svelte';
   import MealsToday from '../home/tiles/MealsToday.svelte';
   import BoardTile from '../home/tiles/BoardTile.svelte';
+  import WhoIsHere from './WhoIsHere.svelte';
   import FeedTile from '../home/tiles/FeedTile.svelte';
   import FamilyMembers from '../home/tiles/FamilyMembers.svelte';
   import WakeClock from '../home/tiles/WakeClock.svelte';
@@ -270,6 +271,7 @@
       {/if}
     </div>
   {/if}
+  {#if token && screen?.viewer.identify && profile}<WhoIsHere {api} />{/if}
   {#if dim && profile && nightMode !== 'off'}<div class="dim" aria-hidden="true"></div>{/if}
   {#if message && token}<p class="note" role="status">{message}</p>{/if}
 </div>
