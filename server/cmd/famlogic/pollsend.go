@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
@@ -31,4 +32,31 @@ func (d calendarDestination) Send(ctx context.Context, a records.Actor, p polls.
 		return "", err
 	}
 	return ev.ID, nil
+}
+
+// servingsDestination sets a planned meal's servings from a closed "Who's home for dinner?" poll
+// (IDEA-128): the chosen option is the one that means "I'll be there", and the number of people
+// who chose it becomes the meal's servings. Only a poll hung on a planned meal can be sent here,
+// it happens once per poll, and the meal planner's own permission decides.
+type servingsDestination struct{ meals servingsSetter }
+
+type servingsSetter interface {
+	SetServings(ctx context.Context, a records.Actor, id string, servings int) (meals.Entry, error)
+}
+
+func (d servingsDestination) Send(ctx context.Context, a records.Actor, p polls.Poll, chosen polls.Option, _ polls.SendParams) (string, error) {
+	if p.HostKind != "meal" || p.HostID == "" {
+		return "", fmt.Errorf("%w: only a poll on a planned meal can set its servings", polls.ErrBad)
+	}
+	if chosen.Votes == nil {
+		return "", fmt.Errorf("%w: the answers are hidden, so there is no number to use", polls.ErrBad)
+	}
+	n := *chosen.Votes
+	if n < 1 {
+		n = 1
+	}
+	if _, err := d.meals.SetServings(ctx, a, p.HostID, n); err != nil {
+		return "", err
+	}
+	return p.HostID, nil
 }

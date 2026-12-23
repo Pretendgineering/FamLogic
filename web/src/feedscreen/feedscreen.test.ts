@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FeedActivity, FeedPost } from '../api/client';
-import { activityHref, activityText, combined, dayHeading, grouped, pageBefore, withReaction } from './feedscreen';
+import { activityHref, activityText, combined, dayHeading, filterActivity, filterPosts, filtering, grouped, pageBefore, withReaction } from './feedscreen';
 
 const post = (id: string, posted: string, pinned = false): FeedPost => ({ id, revision: 1, author: 'm1', text: id, pinned, posted, canRemove: false, comments: 0, reactions: [] });
 const now = new Date('2026-12-22T12:00:00');
@@ -44,5 +44,24 @@ describe('feed screen', () => {
     expect(withReaction(withReaction(base, 'love', true), 'love', true)).toEqual([{ kind: 'love', count: 3, mine: true }]);
     expect(withReaction([{ kind: 'like', count: 1, mine: true }], 'like', false)).toEqual([]);
     expect(base).toEqual([{ kind: 'love', count: 2, mine: false }]);
+  });
+});
+
+describe('feed filter', () => {
+  const act = (seq: number, at: string, kind: FeedActivity['kind']): FeedActivity => ({ seq, at, kind, recordId: 'r' + seq, title: 't', actor: 'm1' });
+  const list = [act(3, '2026-12-22T12:00:00', 'task'), act(2, '2026-12-20T12:00:00', 'event'), act(1, '2026-12-10T12:00:00', 'notice')];
+  it('keeps everything when nothing is chosen', () => {
+    expect(filterActivity(list, { kinds: [], from: '' })).toHaveLength(3);
+    expect(filtering({ kinds: [], from: '' })).toBe(false);
+  });
+  it('limits to the chosen kinds and to the day onward', () => {
+    expect(filterActivity(list, { kinds: ['event', 'notice'], from: '' }).map((a) => a.seq)).toEqual([2, 1]);
+    expect(filterActivity(list, { kinds: [], from: '2026-12-20' }).map((a) => a.seq)).toEqual([3, 2]);
+    expect(filterActivity(list, { kinds: ['notice'], from: '2026-12-20' })).toHaveLength(0);
+    expect(filtering({ kinds: ['task'], from: '' })).toBe(true);
+  });
+  it('limits posts to the day onward', () => {
+    const ps = [post('a', '2026-12-22T09:00:00'), post('b', '2026-12-01T09:00:00')];
+    expect(filterPosts(ps, { kinds: [], from: '2026-12-15' }).map((p) => p.id)).toEqual(['a']);
   });
 });

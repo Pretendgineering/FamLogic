@@ -13092,6 +13092,58 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chores/absences/{absenceId}/return:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: absenceId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: returnFromChoreAbsence
+      summary: Come back early
+      description: Ends the time away from a day (today when none is given). The person who is away may do this for themselves; otherwise it needs the assign grant.
+      tags: [chores]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReturnFromChoreAbsenceRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or absence, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chores/occurrences/{occurrenceId}/claim:
     parameters:
       - name: groupId
@@ -27415,7 +27467,7 @@ components:
       type: object
       required: [destination]
       properties:
-        destination: {type: string, enum: [meal, calendar]}
+        destination: {type: string, enum: [meal, meal_servings, calendar], description: "meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal."}
         optionId: {type: string, description: "Leave out to send the winner."}
         day: {type: string, description: "For a meal: the day, 2026-12-25."}
         slot: {type: string, description: "For a meal: the slot, such as dinner."}
@@ -27649,6 +27701,15 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this notice.
+        event:
+          type: string
+          description: A calendar event this notice expires with.
+        eventAt:
+          type: string
+          enum: [start, end]
+        eventOffsetMinutes:
+          type: integer
+          description: Minutes after (or, negative, before) the event's start or end.
         ackDeadline:
           type: string
           format: date-time
@@ -27694,6 +27755,15 @@ components:
         expires:
           type: string
           format: date-time
+        event:
+          type: string
+          description: A calendar event I can see. The notice expires with it and takes no expiry of its own.
+        eventAt:
+          type: string
+          enum: [start, end]
+        eventOffsetMinutes:
+          type: integer
+          description: Minutes after (or, negative, before) the event's start or end.
         ackDeadline:
           type: string
           format: date-time
@@ -27991,6 +28061,12 @@ components:
           type: string
         member:
           type: string
+    ReturnFromChoreAbsenceRequest:
+      type: object
+      properties:
+        day:
+          type: string
+          description: The first day back, like 2026-12-24. Today when left out.
     ChoreAbsence:
       type: object
       required: [id, memberId, from, until]

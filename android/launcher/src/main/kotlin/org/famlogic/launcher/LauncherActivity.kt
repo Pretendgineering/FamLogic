@@ -86,11 +86,13 @@ class LauncherActivity : ComponentActivity() {
     private val vm: LauncherViewModel by viewModels()
     private lateinit var installed: InstalledApps
     private var launched: Pair<String, Instant>? = null
+    private lateinit var dayWatch: DayWatch
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         installed = InstalledApps(this)
+        dayWatch = DayWatch(this, vm.launcher) { installed.list() }
         setContent { LauncherRoot() }
     }
 
@@ -110,6 +112,12 @@ class LauncherActivity : ComponentActivity() {
         }
         launched = null
         vm.launcher.refresh(installed.list())
+        dayWatch.start()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        dayWatch.stop()
     }
 
     override fun onStop() {

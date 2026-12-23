@@ -5065,6 +5065,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chores/absences/{absenceId}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                absenceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Come back early
+         * @description Ends the time away from a day (today when none is given). The person who is away may do this for themselves; otherwise it needs the assign grant.
+         */
+        post: operations["returnFromChoreAbsence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chores/occurrences/{occurrenceId}/claim": {
         parameters: {
             query?: never;
@@ -11290,8 +11313,11 @@ export interface components {
             sentTo: string[];
         };
         SendPollRequest: {
-            /** @enum {string} */
-            destination: "meal" | "calendar";
+            /**
+             * @description meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal.
+             * @enum {string}
+             */
+            destination: "meal" | "meal_servings" | "calendar";
             /** @description Leave out to send the winner. */
             optionId?: string;
             /** @description For a meal: the day, 2026-12-25. */
@@ -11471,6 +11497,12 @@ export interface components {
             posted: string;
             /** @description Whether I may remove this notice. */
             canRemove: boolean;
+            /** @description A calendar event this notice expires with. */
+            event?: string;
+            /** @enum {string} */
+            eventAt?: "start" | "end";
+            /** @description Minutes after (or, negative, before) the event's start or end. */
+            eventOffsetMinutes?: number;
             /**
              * Format: date-time
              * @description When the author wants acknowledgements by. People who have not yet are reminded in the last day and once it has passed, and the author is told once with a count.
@@ -11496,6 +11528,12 @@ export interface components {
             pinned?: boolean;
             /** Format: date-time */
             expires?: string;
+            /** @description A calendar event I can see. The notice expires with it and takes no expiry of its own. */
+            event?: string;
+            /** @enum {string} */
+            eventAt?: "start" | "end";
+            /** @description Minutes after (or, negative, before) the event's start or end. */
+            eventOffsetMinutes?: number;
             /**
              * Format: date-time
              * @description Needs required reading and a time in the future.
@@ -11652,6 +11690,10 @@ export interface components {
         ChoreSubstituteRequest: {
             occurrenceKey: string;
             member: string;
+        };
+        ReturnFromChoreAbsenceRequest: {
+            /** @description The first day back, like 2026-12-24. Today when left out. */
+            day?: string;
         };
         ChoreAbsence: {
             id: string;
@@ -29694,6 +29736,67 @@ export interface operations {
                 };
             };
             /** @description No such group or chore, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    returnFromChoreAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                absenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReturnFromChoreAbsenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or absence, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
