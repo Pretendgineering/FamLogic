@@ -1357,6 +1357,30 @@ func (e CreateTimerRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for CreateTripBookingRequestKind.
+const (
+	CreateTripBookingRequestKindActivity  CreateTripBookingRequestKind = "activity"
+	CreateTripBookingRequestKindLodging   CreateTripBookingRequestKind = "lodging"
+	CreateTripBookingRequestKindOther     CreateTripBookingRequestKind = "other"
+	CreateTripBookingRequestKindTransport CreateTripBookingRequestKind = "transport"
+)
+
+// Valid indicates whether the value is a known member of the CreateTripBookingRequestKind enum.
+func (e CreateTripBookingRequestKind) Valid() bool {
+	switch e {
+	case CreateTripBookingRequestKindActivity:
+		return true
+	case CreateTripBookingRequestKindLodging:
+		return true
+	case CreateTripBookingRequestKindOther:
+		return true
+	case CreateTripBookingRequestKindTransport:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CreateTripStopRequestKind.
 const (
 	CreateTripStopRequestKindActivity  CreateTripStopRequestKind = "activity"
@@ -1597,6 +1621,30 @@ func (e EditTaskRequestPriority) Valid() bool {
 	case EditTaskRequestPriorityNormal:
 		return true
 	case EditTaskRequestPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for EditTripBookingRequestKind.
+const (
+	EditTripBookingRequestKindActivity  EditTripBookingRequestKind = "activity"
+	EditTripBookingRequestKindLodging   EditTripBookingRequestKind = "lodging"
+	EditTripBookingRequestKindOther     EditTripBookingRequestKind = "other"
+	EditTripBookingRequestKindTransport EditTripBookingRequestKind = "transport"
+)
+
+// Valid indicates whether the value is a known member of the EditTripBookingRequestKind enum.
+func (e EditTripBookingRequestKind) Valid() bool {
+	switch e {
+	case EditTripBookingRequestKindActivity:
+		return true
+	case EditTripBookingRequestKindLodging:
+		return true
+	case EditTripBookingRequestKindOther:
+		return true
+	case EditTripBookingRequestKindTransport:
 		return true
 	default:
 		return false
@@ -3907,6 +3955,30 @@ func (e TrackerRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for TripBookingKind.
+const (
+	TripBookingKindActivity  TripBookingKind = "activity"
+	TripBookingKindLodging   TripBookingKind = "lodging"
+	TripBookingKindOther     TripBookingKind = "other"
+	TripBookingKindTransport TripBookingKind = "transport"
+)
+
+// Valid indicates whether the value is a known member of the TripBookingKind enum.
+func (e TripBookingKind) Valid() bool {
+	switch e {
+	case TripBookingKindActivity:
+		return true
+	case TripBookingKindLodging:
+		return true
+	case TripBookingKindOther:
+		return true
+	case TripBookingKindTransport:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TripStopKind.
 const (
 	TripStopKindActivity  TripStopKind = "activity"
@@ -6126,6 +6198,20 @@ type CreateTimerRequest struct {
 // CreateTimerRequestKind defines model for CreateTimerRequest.Kind.
 type CreateTimerRequestKind string
 
+// CreateTripBookingRequest defines model for CreateTripBookingRequest.
+type CreateTripBookingRequest struct {
+	ChangeId  string                       `json:"changeId"`
+	Kind      CreateTripBookingRequestKind `json:"kind"`
+	Notes     *string                      `json:"notes,omitempty"`
+	Provider  *string                      `json:"provider,omitempty"`
+	Reference *string                      `json:"reference,omitempty"`
+	Stop      *string                      `json:"stop,omitempty"`
+	Title     string                       `json:"title"`
+}
+
+// CreateTripBookingRequestKind defines model for CreateTripBookingRequest.Kind.
+type CreateTripBookingRequestKind string
+
 // CreateTripRequest defines model for CreateTripRequest.
 type CreateTripRequest struct {
 	ChangeId    string    `json:"changeId"`
@@ -6689,6 +6775,21 @@ type EditTaskRequest struct {
 
 // EditTaskRequestPriority defines model for EditTaskRequest.Priority.
 type EditTaskRequestPriority string
+
+// EditTripBookingRequest defines model for EditTripBookingRequest.
+type EditTripBookingRequest struct {
+	BaseRevision int                         `json:"baseRevision"`
+	ChangeId     string                      `json:"changeId"`
+	Kind         *EditTripBookingRequestKind `json:"kind,omitempty"`
+	Notes        *string                     `json:"notes,omitempty"`
+	Provider     *string                     `json:"provider,omitempty"`
+	Reference    *string                     `json:"reference,omitempty"`
+	Stop         *string                     `json:"stop,omitempty"`
+	Title        *string                     `json:"title,omitempty"`
+}
+
+// EditTripBookingRequestKind defines model for EditTripBookingRequest.Kind.
+type EditTripBookingRequestKind string
 
 // EditTripRequest defines model for EditTripRequest.
 type EditTripRequest struct {
@@ -10364,6 +10465,15 @@ type StartRoutineRequest struct {
 	Once     *bool   `json:"once,omitempty"`
 }
 
+// StartTripPackingRequest defines model for StartTripPackingRequest.
+type StartTripPackingRequest struct {
+	ChangeId string `json:"changeId"`
+
+	// For Membership ids of people on the trip. Empty means a private list for me.
+	For        *[]string `json:"for,omitempty"`
+	TemplateId string    `json:"templateId"`
+}
+
 // Task defines model for Task.
 type Task struct {
 	Assignees   []string     `json:"assignees"`
@@ -10746,9 +10856,13 @@ type TrackerRequestKind string
 
 // Trip defines model for Trip.
 type Trip struct {
-	Archived    bool         `json:"archived"`
-	Audience    TaskAudience `json:"audience"`
-	Destination string       `json:"destination"`
+	Archived bool         `json:"archived"`
+	Audience TaskAudience `json:"audience"`
+
+	// BookingReaders Membership ids of the people the maker picked to read the bookings, besides themselves.
+	BookingReaders *[]string         `json:"bookingReaders,omitempty"`
+	Calendar       *TripCalendarLink `json:"calendar,omitempty"`
+	Destination    string            `json:"destination"`
 
 	// End Last day, or empty when undated
 	End string `json:"end"`
@@ -10775,9 +10889,67 @@ type TripAudienceRequest struct {
 	Audience TaskAudience `json:"audience"`
 }
 
+// TripBooking defines model for TripBooking.
+type TripBooking struct {
+	Id       string          `json:"id"`
+	Kind     TripBookingKind `json:"kind"`
+	Notes    string          `json:"notes"`
+	Provider string          `json:"provider"`
+
+	// Reference Confirmation number or booking reference
+	Reference string `json:"reference"`
+	Revision  int    `json:"revision"`
+
+	// Stop The itinerary stop it belongs to, or empty
+	Stop   string `json:"stop"`
+	Title  string `json:"title"`
+	TripId string `json:"tripId"`
+}
+
+// TripBookingKind defines model for TripBooking.Kind.
+type TripBookingKind string
+
+// TripBookingList defines model for TripBookingList.
+type TripBookingList struct {
+	Bookings []TripBooking `json:"bookings"`
+}
+
+// TripBookingReadersRequest defines model for TripBookingReadersRequest.
+type TripBookingReadersRequest struct {
+	// Readers Membership ids of people on the trip.
+	Readers []string `json:"readers"`
+}
+
+// TripCalendarLink defines model for TripCalendarLink.
+type TripCalendarLink struct {
+	CalendarId string `json:"calendarId"`
+	EventId    string `json:"eventId"`
+	Zone       string `json:"zone"`
+}
+
+// TripCalendarRequest defines model for TripCalendarRequest.
+type TripCalendarRequest struct {
+	CalendarId string `json:"calendarId"`
+
+	// Zone A time zone name, such as Europe/London
+	Zone string `json:"zone"`
+}
+
 // TripList defines model for TripList.
 type TripList struct {
 	Trips []Trip `json:"trips"`
+}
+
+// TripPacking defines model for TripPacking.
+type TripPacking struct {
+	// Id The checklist's id in Tasks
+	Id    string `json:"id"`
+	Title string `json:"title"`
+}
+
+// TripPackingList defines model for TripPackingList.
+type TripPackingList struct {
+	Lists []TripPacking `json:"lists"`
 }
 
 // TripStop defines model for TripStop.
@@ -11953,6 +12125,21 @@ type EditTripJSONRequestBody = EditTripRequest
 
 // SetTripAudienceJSONRequestBody defines body for SetTripAudience for application/json ContentType.
 type SetTripAudienceJSONRequestBody = TripAudienceRequest
+
+// SetTripBookingReadersJSONRequestBody defines body for SetTripBookingReaders for application/json ContentType.
+type SetTripBookingReadersJSONRequestBody = TripBookingReadersRequest
+
+// AddTripBookingJSONRequestBody defines body for AddTripBooking for application/json ContentType.
+type AddTripBookingJSONRequestBody = CreateTripBookingRequest
+
+// EditTripBookingJSONRequestBody defines body for EditTripBooking for application/json ContentType.
+type EditTripBookingJSONRequestBody = EditTripBookingRequest
+
+// AddTripToCalendarJSONRequestBody defines body for AddTripToCalendar for application/json ContentType.
+type AddTripToCalendarJSONRequestBody = TripCalendarRequest
+
+// StartTripPackingJSONRequestBody defines body for StartTripPacking for application/json ContentType.
+type StartTripPackingJSONRequestBody = StartTripPackingRequest
 
 // ReorderTripStopsJSONRequestBody defines body for ReorderTripStops for application/json ContentType.
 type ReorderTripStopsJSONRequestBody = ReorderTripStopsRequest
