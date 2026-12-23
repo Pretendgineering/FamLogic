@@ -53,6 +53,7 @@ export type AddMaintenanceReadingRequest = components['schemas']['AddMaintenance
 export type HomeFeatureList = components['schemas']['HomeFeatureList'];
 export type MaintenanceRenewal = components['schemas']['MaintenanceRenewal'];
 export type MaintenanceDocument = components['schemas']['MaintenanceDocument'];
+export type EditMaintenanceAssetRequest = components['schemas']['EditMaintenanceAssetRequest'];
 export type AddMaintenanceDocumentRequest = components['schemas']['AddMaintenanceDocumentRequest'];
 export type VehicleCard = components['schemas']['VehicleCard'];
 export type VehicleCardField = components['schemas']['VehicleCardField'];
@@ -417,6 +418,8 @@ export class Api {
   vehicleCard = (groupId: string, assetId: string) => this.call<VehicleCard>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/card`);
   saveVehicleCard = (groupId: string, assetId: string, baseRevision: number, fields: VehicleCardField[], changeId: string) => this.call<VehicleCard>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/card`, { baseRevision, fields, changeId });
   maintenanceDocuments = (groupId: string, assetId: string, q = '') => this.call<{ documents: MaintenanceDocument[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  maintenanceLibrary = (groupId: string, q = '') => this.call<{ documents: MaintenanceDocument[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/documents${q ? `?q=${encodeURIComponent(q)}` : ''}`);
+  editMaintenanceAsset = (groupId: string, assetId: string, body: EditMaintenanceAssetRequest) => this.call<MaintenanceAsset>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}`, body);
   addMaintenanceDocument = (groupId: string, assetId: string, body: AddMaintenanceDocumentRequest) => this.call<MaintenanceDocument>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents`, body);
   removeMaintenanceDocument = (groupId: string, assetId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/documents/${encodeURIComponent(id)}`);
   /** Stores a file for the group and returns its id, to attach to a record. */

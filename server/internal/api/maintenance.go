@@ -522,6 +522,22 @@ func maintenanceRoutes(mux *http.ServeMux, id Identity, gs Groups, ms Maintenanc
 		}
 		writeJSON(w, http.StatusOK, apiRenewal(rn))
 	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/maintenance/documents", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		ds, err := ms.Documents(r.Context(), a, "", r.URL.Query().Get("q"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := MaintenanceDocumentList{Documents: make([]MaintenanceDocument, 0, len(ds))}
+		for _, d := range ds {
+			out.Documents = append(out.Documents, apiDocument(d))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
 	mux.HandleFunc("GET "+base+"/{assetId}/documents", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
 		if !ok {

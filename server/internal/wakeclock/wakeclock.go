@@ -28,7 +28,7 @@ var (
 	ErrBad        = errors.New("that wake schedule is not valid")
 	ErrNotAllowed = records.ErrNotAllowed
 	ErrNotFound   = records.ErrNotFound
-	ErrOff        = errors.New("the Wake Up Clock is switched off for this group")
+	ErrOff        = errors.New("The Wake Up Clock is switched off for this group.")
 )
 
 var colorRe = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
