@@ -50,6 +50,12 @@ interface CalendarBackend {
     /** When an answer is wanted by, if the organiser set a deadline. Late answers are still accepted. */
     suspend fun rsvpBy(groupId: String, eventId: String): OffsetDateTime? = null
     suspend fun setRsvpBy(groupId: String, eventId: String, dueAt: OffsetDateTime?): OffsetDateTime? = error("no server")
+    /** When to leave for an event: minutes to get there, to get ready and to spare. Nothing is read from the phone's position. */
+    suspend fun leaveBy(groupId: String, eventId: String): org.famlogic.core.api.models.CalendarLeaveBy = org.famlogic.core.api.models.CalendarLeaveBy()
+    suspend fun setLeaveBy(groupId: String, eventId: String, request: org.famlogic.core.api.models.SetCalendarLeaveByRequest): org.famlogic.core.api.models.CalendarLeaveBy = error("no server")
+    suspend fun clearLeaveBy(groupId: String, eventId: String): Unit = error("no server")
+    /** My saved trips with a known time, to copy the minutes from. */
+    suspend fun savedTrips(groupId: String): List<org.famlogic.core.api.models.SavedJourney> = emptyList()
     suspend fun create(groupId: String, request: CreateCalendarEventRequest): CalendarEvent
     suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest): CalendarEvent
     /** The dates a whole-series change would send back to the series. */
@@ -127,6 +133,10 @@ class ApiCalendarBackend(private val baseUrl: String, private val client: Call.F
         guarded { api.answerCalendarEventInvite(groupId, eventId, CalendarRsvpRequest(response, guests, occurrence)) }
     override suspend fun rides(groupId: String, eventId: String) = guarded { api.listCalendarEventRides(groupId, eventId) }
     override suspend fun changeRide(groupId: String, eventId: String, request: org.famlogic.core.api.models.CalendarRideRequest) { guarded { api.changeCalendarEventRide(groupId, eventId, request) } }
+    override suspend fun leaveBy(groupId: String, eventId: String) = guarded { api.getCalendarEventLeaveBy(groupId, eventId) }
+    override suspend fun setLeaveBy(groupId: String, eventId: String, request: org.famlogic.core.api.models.SetCalendarLeaveByRequest) = guarded { api.setCalendarEventLeaveBy(groupId, eventId, request) }
+    override suspend fun clearLeaveBy(groupId: String, eventId: String) { guarded { api.clearCalendarEventLeaveBy(groupId, eventId) } }
+    override suspend fun savedTrips(groupId: String) = guarded { org.famlogic.core.api.apis.MapApi(baseUrl, client).listSavedJourneys(groupId).journeys }
     override suspend fun create(groupId: String, request: CreateCalendarEventRequest) = guarded { api.createCalendarEvent(groupId, request) }
     override suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest) = guarded { api.editCalendarEvent(groupId, eventId, request).event }
     override suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest) = guarded { api.previewCalendarEventEdit(groupId, eventId, request).dropped }
