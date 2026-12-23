@@ -24151,6 +24151,9 @@ components:
         awaitingApproval:
           type: boolean
           description: True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
+        awayUntil:
+          type: string
+          description: The last day of the time away they are on now. Present only when that person chose to let the group see when they are away.
     SetSuspensionRequest:
       type: object
       required: [suspended, confirmed]

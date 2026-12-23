@@ -1,0 +1,1 @@
+| 2026-12-23 | XC-SEARCH task 4 (Proposed engineering choices): a Search tile on Home (2x1, 2x2 and 4x2) with a search box that opens Universal Search with the typed words, and with room lists the last three of the person's own recent searches. It needs no permission and keeps nothing of its own. | Spec section 6; `web/src/home/tiles/SearchTile.svelte` |

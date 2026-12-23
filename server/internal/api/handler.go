@@ -132,6 +132,9 @@ type Deps struct {
 	PrivacyZones PrivacyZoneService
 	// Settings serves a person's own settings in a group. Nil leaves it off.
 	Settings PersonalSettings
+	// AwayShared says which of the members are away now and chose to let the group see it (member id to
+	// the last day away). Nil shows nobody.
+	AwayShared func(ctx context.Context, group string, members []string, at time.Time) map[string]string
 	// Agents manages agent credentials. Nil leaves it off.
 	Agents AgentService
 	// PlaceReminders serves personal place reminders. Nil leaves them off.
@@ -239,7 +242,7 @@ func Handler(d Deps) http.Handler {
 			if d.Calendar != nil {
 				_, _ = d.Calendar.CreateCalendar(ctx, a, calendar.CalendarInput{Name: "Family", Color: "blue", Audience: &policy.Audience{Kind: policy.AudienceEveryone}, ChangeID: "family-calendar:" + a.GroupID})
 			}
-		})
+		}, d.AwayShared)
 		if d.BackupDestinations != nil {
 			backupDestinationRoutes(mux, d.Identity, d.BackupDestinations)
 		}
@@ -410,7 +413,7 @@ func Handler(d Deps) http.Handler {
 
 const maxBody = 64 << 10
 
-func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy, demo bool, groupStarted func(context.Context, records.Actor)) {
+func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Groups, pol Policy, demo bool, groupStarted func(context.Context, records.Actor), awayShared func(ctx context.Context, group string, members []string, at time.Time) map[string]string) {
 	mux.HandleFunc("GET /v1/setup", func(w http.ResponseWriter, r *http.Request) {
 		need, err := id.SetupNeeded(r.Context())
 		if err != nil {
@@ -693,8 +696,19 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 				writeError(w, http.StatusInternalServerError, "something went wrong")
 			default:
 				out := make([]Member, 0, len(list))
+				var away map[string]string
+				if awayShared != nil {
+					ids := make([]string, 0, len(list))
+					for _, m := range list {
+						ids = append(ids, m.MembershipID)
+					}
+					away = awayShared(r.Context(), r.PathValue("groupId"), ids, time.Now().UTC())
+				}
 				for _, m := range list {
 					mem := Member{MembershipId: m.MembershipID, DisplayName: m.DisplayName, IsGroupAdmin: m.IsGroupAdmin, Suspended: m.Suspended}
+					if u, ok := away[m.MembershipID]; ok {
+						mem.AwayUntil = &u
+					}
 					if m.Preset != "" {
 						pr := m.Preset
 						mem.Preset = &pr

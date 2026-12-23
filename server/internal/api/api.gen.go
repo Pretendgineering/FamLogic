@@ -7965,10 +7965,13 @@ type MeetingStarAward struct {
 // Member defines model for Member.
 type Member struct {
 	// AwaitingApproval True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
-	AwaitingApproval *bool  `json:"awaitingApproval,omitempty"`
-	DisplayName      string `json:"displayName"`
-	IsGroupAdmin     bool   `json:"isGroupAdmin"`
-	MembershipId     string `json:"membershipId"`
+	AwaitingApproval *bool `json:"awaitingApproval,omitempty"`
+
+	// AwayUntil The last day of the time away they are on now. Present only when that person chose to let the group see when they are away.
+	AwayUntil    *string `json:"awayUntil,omitempty"`
+	DisplayName  string  `json:"displayName"`
+	IsGroupAdmin bool    `json:"isGroupAdmin"`
+	MembershipId string  `json:"membershipId"`
 
 	// Preset The id of the member's preset. Shown to Group Admins only.
 	Preset *string `json:"preset,omitempty"`
