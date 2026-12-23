@@ -143,6 +143,8 @@ type Deps struct {
 	MapServices MapServicesService
 	// Journeys serves "I'm leaving now" and ETA sharing. Nil leaves them off.
 	Journeys JourneyService
+	// Chat serves conversations and messages. Nil leaves them off.
+	Chat ChatService
 	// Safety serves check-ins and arrival windows. Nil leaves them off.
 	Safety SafetyService
 	// Blobs serves file uploads and downloads. Nil leaves them off.
@@ -307,6 +309,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Safety != nil && d.Groups != nil {
 			safetyRoutes(mux, d.Identity, d.Groups, d.Safety)
+		}
+		if d.Chat != nil && d.Groups != nil {
+			chatRoutes(mux, d.Identity, d.Groups, d.Chat)
 		}
 		if d.Agents != nil && d.Groups != nil {
 			agentRoutes(mux, d.Identity, d.Groups, d.Agents)

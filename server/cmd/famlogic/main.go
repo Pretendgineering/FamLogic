@@ -29,6 +29,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/caldav"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/cameras"
+	"github.com/pretendgineering/famlogic/server/internal/chat"
 	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
@@ -296,6 +297,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
+	chatSvc := &chat.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Notify: outbox}
 	safetySvc := &safety.Service{DB: db, Allow: taskSvc.Allow, Notify: outbox, Seal: keyring}
 	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
 	// Leave-by reminders may copy the minutes of one of the person's own saved trips.
@@ -339,7 +341,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
 	dayProfileSvc.Notify = outbox
 	dayProfileSvc.Register(jobEngine) // handover reminders; before the loop starts
-	profileSvc.Register(jobEngine) // size reminders; before the loop starts
+	profileSvc.Register(jobEngine)    // size reminders; before the loop starts
 	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
 		return fail(1, "profile size reminders: %s", err)
 	}
@@ -449,6 +451,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Agents:             &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)},
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
+			Chat:               chatSvc,
 			Safety:             safetySvc,
 			MapServices:        mapSvc,
 			Pantry:             pantrySvc,

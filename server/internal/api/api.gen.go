@@ -5233,6 +5233,98 @@ type ChangeMealRequest struct {
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
 }
 
+// ChatContactSet defines model for ChatContactSet.
+type ChatContactSet struct {
+	Approved  bool   `json:"approved"`
+	ContactId string `json:"contactId"`
+
+	// MembershipId The person who may only message approved contacts.
+	MembershipId string `json:"membershipId"`
+}
+
+// ChatConversation defines model for ChatConversation.
+type ChatConversation struct {
+	CreatedAt string `json:"createdAt"`
+	Id        string `json:"id"`
+
+	// Kind channel, direct or multi.
+	Kind         string       `json:"kind"`
+	LastAt       string       `json:"lastAt"`
+	Mine         bool         `json:"mine"`
+	Participants []ChatPerson `json:"participants"`
+	Supervised   bool         `json:"supervised"`
+
+	// SupervisedBy Names of guardians currently supervising someone in it.
+	SupervisedBy []string `json:"supervisedBy"`
+	Title        string   `json:"title"`
+
+	// ViaSupervision I can read it only through Chat Supervision, and cannot write.
+	ViaSupervision bool `json:"viaSupervision"`
+}
+
+// ChatConversationList defines model for ChatConversationList.
+type ChatConversationList struct {
+	Conversations []ChatConversation `json:"conversations"`
+}
+
+// ChatInterval defines model for ChatInterval.
+type ChatInterval struct {
+	// EndAt Empty while supervision is on.
+	EndAt      string     `json:"endAt"`
+	Guardian   ChatPerson `json:"guardian"`
+	Id         string     `json:"id"`
+	StartAt    string     `json:"startAt"`
+	Supervised ChatPerson `json:"supervised"`
+}
+
+// ChatMessage defines model for ChatMessage.
+type ChatMessage struct {
+	Id string `json:"id"`
+
+	// Kind message, or system for a permanent notice.
+	Kind     string `json:"kind"`
+	Mine     bool   `json:"mine"`
+	Sender   string `json:"sender"`
+	SenderId string `json:"senderId"`
+	SentAt   string `json:"sentAt"`
+	Text     string `json:"text"`
+}
+
+// ChatMessageList defines model for ChatMessageList.
+type ChatMessageList struct {
+	Messages []ChatMessage `json:"messages"`
+}
+
+// ChatPerson defines model for ChatPerson.
+type ChatPerson struct {
+	MembershipId string `json:"membershipId"`
+	Name         string `json:"name"`
+}
+
+// ChatSend defines model for ChatSend.
+type ChatSend struct {
+	Text string `json:"text"`
+}
+
+// ChatStart defines model for ChatStart.
+type ChatStart struct {
+	Title *string `json:"title,omitempty"`
+
+	// With Membership ids, one for a direct conversation or several for a private one.
+	With []string `json:"with"`
+}
+
+// ChatSupervision defines model for ChatSupervision.
+type ChatSupervision struct {
+	Mine []ChatInterval `json:"mine"`
+	Of   []ChatInterval `json:"of"`
+}
+
+// ChatSupervisionSet defines model for ChatSupervisionSet.
+type ChatSupervisionSet struct {
+	On bool `json:"on"`
+}
+
 // ChecklistTemplate defines model for ChecklistTemplate.
 type ChecklistTemplate struct {
 	CreatedAt time.Time               `json:"createdAt"`
@@ -10925,6 +11017,11 @@ type GroupChangesParams struct {
 	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListChatMessagesParams defines parameters for ListChatMessages.
+type ListChatMessagesParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetChoreFairnessParams defines parameters for GetChoreFairness.
 type GetChoreFairnessParams struct {
 	// Week Any date in the week, as YYYY-MM-DD. Default this week.
@@ -11265,6 +11362,18 @@ type SetCalendarSharingJSONRequestBody = CalendarSharing
 
 // AddCameraJSONRequestBody defines body for AddCamera for application/json ContentType.
 type AddCameraJSONRequestBody = AddCameraRequest
+
+// SetChatContactJSONRequestBody defines body for SetChatContact for application/json ContentType.
+type SetChatContactJSONRequestBody = ChatContactSet
+
+// StartChatConversationJSONRequestBody defines body for StartChatConversation for application/json ContentType.
+type StartChatConversationJSONRequestBody = ChatStart
+
+// SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
+type SendChatMessageJSONRequestBody = ChatSend
+
+// SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
+type SetChatSupervisionJSONRequestBody = ChatSupervisionSet
 
 // OfferChecklistTemplatesJSONRequestBody defines body for OfferChecklistTemplates for application/json ContentType.
 type OfferChecklistTemplatesJSONRequestBody = ChecklistTemplateOffersRequest
