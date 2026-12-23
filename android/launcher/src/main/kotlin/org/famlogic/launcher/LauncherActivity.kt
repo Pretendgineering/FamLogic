@@ -190,7 +190,7 @@ class LauncherActivity : ComponentActivity() {
                         BackHandler { apps = false }
                         AppDrawer(vm.launcher, prefs, ::open, { prefs = it; vm.drawerStore.save(it) })
                     }
-                    car.active && !famlogic -> CarHome(vm.car, onOpen = ::openCar, onFamLogic = { famlogic = true })
+                    car.active && !famlogic -> CarHome(vm.car, accountName = main?.me?.username ?: "this account", onOpen = ::openCar, onFamLogic = { famlogic = true })
                     l.global.bedtime || l.global.windDown -> CalmPage(if (l.global.bedtime) "It is bedtime." else "Bedtime is soon.") { apps = false }
                     main != null && !l.chosen && !skipped && shell.activeGroupId != null ->
                         ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(), onSkip = { skipped = true })

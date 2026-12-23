@@ -9,7 +9,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import { hhmm, minutes, weekdayNames } from '../timelines/words';
-  import { carAlwaysOpen, carFunctions, carWords, accessWords, draftOf, emptyPolicy, levels, levelSays, listOf, modes, requestWords, ruleWords, tidy } from './words';
+  import { carAlwaysOpen, carFunctions, carWords, carAccountWords, accessWords, draftOf, emptyPolicy, levels, levelSays, listOf, modes, requestWords, ruleWords, tidy } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -205,6 +205,7 @@
 {#if car}
   <Dialog open={true} title={`Car settings for ${car.device.name}`} onclose={() => (car = null)}>
     <p class="quiet">{carWords}</p>
+    <p class="quiet">{carAccountWords}</p>
     <label class="f">Vehicle (Maintenance asset id, optional) <input bind:value={car.vehicleId} maxlength="64" /></label>
     <h3>People who can be chosen as the driver</h3>
     {#each members as m (m.membershipId)}

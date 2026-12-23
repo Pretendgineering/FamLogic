@@ -32,7 +32,7 @@ class CarHomeTest {
         captureRoboImage(File(out, "$name.png").path) { FamTheme(UiPrefs()) { content() } }
     }
 
-    private fun screen(car: CarState, parked: ParkedState = ParkedState()) = @Composable { CarHomeContent(car, parked, drivers, {}, {}, {}, {}) }
+    private fun screen(car: CarState, parked: ParkedState = ParkedState()) = @Composable { CarHomeContent(car, parked, "Cedar car", drivers, {}, {}, {}, {}) }
 
     @Test fun noDriverIsTheMostRestrictedView() {
         shoot("car-no-driver", screen(CarState()))

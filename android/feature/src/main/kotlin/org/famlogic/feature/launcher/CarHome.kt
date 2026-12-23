@@ -45,12 +45,13 @@ internal val carTiles = listOf(
  * chosen driver, and parked opens all of FamLogic. Notifications are a count and never their words.
  */
 @Composable
-fun CarHome(model: CarHomeModel, onOpen: (CarFunction) -> Unit, onFamLogic: () -> Unit) {
+fun CarHome(model: CarHomeModel, accountName: String, onOpen: (CarFunction) -> Unit, onFamLogic: () -> Unit) {
     val s by model.state.collectAsState()
     val parked by model.parked.state.collectAsState()
     CarHomeContent(
         car = s.car,
         parked = parked,
+        accountName = accountName,
         drivers = s.profile?.drivers?.map { it.membershipId to it.name }.orEmpty(),
         onDriver = model::chooseDriver,
         onPark = model::confirmParked,
@@ -63,6 +64,7 @@ fun CarHome(model: CarHomeModel, onOpen: (CarFunction) -> Unit, onFamLogic: () -
 internal fun CarHomeContent(
     car: CarState,
     parked: ParkedState,
+    accountName: String,
     drivers: List<Pair<String, String>>,
     onDriver: (String?) -> Unit,
     onPark: () -> Unit,
@@ -91,6 +93,7 @@ internal fun CarHomeContent(
         }
         if (car.effective == DriveState.Parked) {
             // Each section is drawn only if the car state lets it through now and this sign-in may see it, with no hint of one it may not.
+            if (!parked.empty) FamText("Shown for the account signed in on this screen (" + accountName + "), not for the driver.", color = Fam.colors.muted)
             if (parked.unreachable) FamBanner(BannerKind.Warn, "Cannot reach the server. Check the connection and try again.")
             if (car.gate(CarFunction.Maintenance).allowed) parked.maintenance?.let { ParkedSection("Maintenance", it) }
             if (car.gate(CarFunction.Fuel).allowed) parked.fuel?.let { ParkedSection("Fuel", it) }
