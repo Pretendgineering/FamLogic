@@ -27617,6 +27617,216 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/scheduled:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChatScheduled
+      summary: My scheduled messages
+      description: "Messages waiting for their time, held for my review, or that could not be sent. Private to the sender."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatScheduledList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: scheduleChatMessage
+      summary: Send a message later
+      description: "Held sealed on the server. At its time the sender's rights, membership and the conversation are checked again; if who would receive it changed it is held for the sender instead of sent. Times are RFC 3339, at least a minute ahead and at most a year."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatScheduleNew'
+      responses:
+        '201':
+          description: Scheduled.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatScheduled'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/scheduled/{scheduledId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: scheduledId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: editChatScheduled
+      summary: Change a scheduled message
+      description: "Changes the words or the time. Saving a held message looks at who would receive it again, so it can go."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatScheduleNew'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatScheduled'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: cancelChatScheduled
+      summary: Cancel a scheduled message
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Cancelled. Nothing is sent and nobody is told.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/scheduled/{scheduledId}/send:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: scheduledId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: sendHeldChatScheduled
+      summary: Send a held message now
+      description: "For a message held because who would receive it changed. Only its sender."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/contacts:
     parameters:
       - name: groupId
@@ -36556,6 +36766,28 @@ components:
       required: [pins]
       properties:
         pins: {type: array, items: {$ref: '#/components/schemas/ChatPin'}}
+    ChatScheduleNew:
+      type: object
+      required: [text, sendAt]
+      properties:
+        text: {type: string}
+        sendAt: {type: string, description: "RFC 3339."}
+        conversationId: {type: string, description: "Needed when scheduling, ignored when changing."}
+    ChatScheduled:
+      type: object
+      required: [id, conversationId, text, sendAt, state]
+      properties:
+        id: {type: string}
+        conversationId: {type: string}
+        text: {type: string}
+        sendAt: {type: string}
+        state: {type: string, description: "pending, held (waiting for the sender to look at it) or failed."}
+        reason: {type: string, description: "Why it is held or failed, in plain words."}
+    ChatScheduledList:
+      type: object
+      required: [scheduled]
+      properties:
+        scheduled: {type: array, items: {$ref: '#/components/schemas/ChatScheduled'}}
     ChatModeratorSet:
       type: object
       required: [reviewer]

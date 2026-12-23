@@ -2,11 +2,11 @@
   // Chat: the group channel, direct conversations and private ones. Supervision is shown to everyone in a
   // conversation. A guardian who reads through supervision cannot write.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type ChatConversation, type ChatMessage, type ChatPin, type ChatReport, type ChatReview, type ChatSupervision, type GroupMembership, type Member } from '../api/client';
+  import { Api, ApiError, type ChatConversation, type ChatMessage, type ChatPin, type ChatReport, type ChatScheduled, type ChatReview, type ChatSupervision, type GroupMembership, type Member } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { attachmentExplainer, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, sentAt, sizeLabel, supervisedLine, unreadLabel } from './words';
+  import { attachmentExplainer, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -32,6 +32,11 @@
   let reason = $state('');
   let reports = $state<ChatReport[]>([]);
   let pins = $state<ChatPin[]>([]);
+  let later = $state('');
+  let scheduled = $state<ChatScheduled[]>([]);
+  let editingSched = $state('');
+  let schedText = $state('');
+  let schedWhen = $state('');
   let pinning = $state('');
   let pinDays = $state('');
   let review = $state<ChatReview | null>(null);
@@ -66,6 +71,7 @@
       members = m.members;
       conversations = c.conversations;
       sup = s;
+      scheduled = (await api.chatScheduled(group.groupId).catch(() => ({ scheduled: [] }))).scheduled;
       blocked = (await api.chatBlocks(group.groupId).catch(() => ({ blocked: [] }))).blocked;
       moderators = (await api.chatModerators(group.groupId).catch(() => ({ moderators: [] }))).moderators;
       const mine = await api.chatReports(group.groupId).catch(() => null);
@@ -151,6 +157,21 @@
       await api.resolveChat(group.groupId, id, remove);
       review = null;
     }, remove ? 'Removed for everyone.' : 'Report dismissed.');
+  const schedule = () =>
+    act('schedule', async () => {
+      const at = whenToIso(later);
+      if (!at) throw new ApiError('Choose the date and time to send it.', 400);
+      await api.scheduleChat(group.groupId, openId, text, at);
+      text = '';
+      later = '';
+    }, 'Scheduled. You can change or cancel it under Scheduled messages.');
+  const saveSched = (id: string) =>
+    act(`es${id}`, async () => {
+      const at = whenToIso(schedWhen);
+      if (!at) throw new ApiError('Choose the date and time to send it.', 400);
+      await api.editScheduledChat(group.groupId, id, schedText, at);
+      editingSched = '';
+    }, 'Saved.');
   const send = () =>
     act('send', async () => {
       const ids: string[] = [];
@@ -296,6 +317,11 @@
             {/each}
           </ul>
         {/if}
+        <label class="f">Send later (optional) <input type="datetime-local" bind:value={later} /></label>
+        {#if later}<p class="quiet">{scheduleExplainer}</p>{/if}
+        <div class="acts">
+          {#if later}<Button busy={busy === 'schedule'} disabled={text.trim() === ''} onclick={() => void schedule()}>Schedule</Button>{/if}
+        </div>
         <div class="acts"><Button busy={busy === 'send'} disabled={text.trim() === '' && picked.length === 0} onclick={() => void send()}>Send</Button></div>
       {/if}
     </div>
@@ -346,6 +372,31 @@
     <div class="acts"><Button busy={busy === 'start'} onclick={() => void start()}>Start</Button></div>
   </div>
 </Card>
+
+{#if scheduled.length > 0}
+  <Card title="Scheduled messages">
+    <ul class="plain stack">
+      {#each scheduled as x (x.id)}
+        <li class="stack">
+          <span>{conversationName(conversations.find((c) => c.id === x.conversationId) ?? { kind: 'multi', title: 'a conversation', participants: [] }, group.membershipId)} · {sentAt(x.sendAt)} · {scheduledStateLine(x.state)}</span>
+          {#if x.reason}<span class="quiet">{x.reason}</span>{/if}
+          {#if editingSched === x.id}
+            <label class="f">Message <textarea rows="2" maxlength="4000" bind:value={schedText}></textarea></label>
+            <label class="f">Send at <input type="datetime-local" bind:value={schedWhen} /></label>
+            <div class="acts"><Button busy={busy === `es${x.id}`} onclick={() => void saveSched(x.id)}>Save</Button><Button variant="secondary" onclick={() => (editingSched = '')}>Cancel editing</Button></div>
+          {:else}
+            <span>{x.text}</span>
+            <div class="acts">
+              {#if x.state !== 'failed'}<Button variant="secondary" onclick={() => { editingSched = x.id; schedText = x.text; schedWhen = isoToLocal(x.sendAt); }}>Change</Button>{/if}
+              {#if x.state === 'held'}<Button busy={busy === `sh${x.id}`} onclick={() => void act(`sh${x.id}`, () => api.sendHeldChat(group.groupId, x.id), 'Sent.')}>Send now</Button>{/if}
+              <Button variant="secondary" busy={busy === `cs${x.id}`} onclick={() => void act(`cs${x.id}`, () => api.cancelScheduledChat(group.groupId, x.id), 'Cancelled. Nothing was sent.')}>Cancel this message</Button>
+            </div>
+          {/if}
+        </li>
+      {/each}
+    </ul>
+  </Card>
+{/if}
 
 {#if blocked.length > 0}
   <Card title="People you blocked">

@@ -72,3 +72,20 @@ export function sizeLabel(bytes: number): string {
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+export const scheduleExplainer =
+  'The message is kept sealed on the server and sent at that time. Just before it goes, the server checks again that you may send it there; if the people who would receive it have changed, it waits for you to look at it first.';
+export const scheduledStateLine = (state: string): string =>
+  state === 'held' ? 'Waiting for you to look at it' : state === 'failed' ? 'Could not be sent' : 'Waiting for its time';
+/** A local date and time field value as an RFC 3339 time. Empty when it is not a time. */
+export function whenToIso(local: string): string {
+  const t = new Date(local);
+  return Number.isNaN(t.getTime()) ? '' : t.toISOString();
+}
+/** An RFC 3339 time as the value of a local date and time field. */
+export function isoToLocal(iso: string): string {
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return '';
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`;
+}
