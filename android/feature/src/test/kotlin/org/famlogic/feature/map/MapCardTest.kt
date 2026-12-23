@@ -54,6 +54,8 @@ private class Fake : MapBackend {
     override suspend fun viewers(groupId: String) = if (set.sharing) listOf(LocationViewer("m2", LocationViewer.Precision.approximate)) else emptyList()
     override suspend fun services(groupId: String): MapServices? = null
     override suspend fun search(groupId: String, text: String) = emptyList<org.famlogic.core.api.models.MapSearchResult>()
+    var keep = true
+    override suspend fun report(groupId: String, reading: org.famlogic.core.api.models.LocationReading): Boolean { log += "report ${reading.lat > 0} acc=${reading.accuracyM} battery=${reading.batteryPercent}"; return keep }
     override suspend fun zones(groupId: String) = emptyList<org.famlogic.core.api.models.PrivacyZone>()
     override suspend fun addZone(groupId: String, zone: org.famlogic.core.api.models.PrivacyZoneInput) { log += "zone ${zone.name} ${zone.mode.value}" }
     override suspend fun previewZones(groupId: String, lat: Double, lng: Double) = "People would see nothing."
@@ -105,5 +107,44 @@ class MapCardTest {
         rule.onNodeWithText("Remove School").performClick()
         rule.waitForIdle()
         assertEquals("remove p1", b.log.last())
+    }
+
+    private class FakePhone(override var allowed: Boolean) : PhoneLocation {
+        var asked = 0
+        override fun ask() { asked++ }
+        override suspend fun fix() = org.famlogic.core.map.PhoneFix(HOME.lat, HOME.lng, 12.0, 80, false)
+    }
+
+    @Test fun locationIsAskedForOnlyOnceSharingIsOnAndExplainedFirst() {
+        val b = Fake().apply { set = set.copy(enabled = true, sharing = true) }
+        val m = MapModel({ b }, CoroutineScope(Dispatchers.Unconfined))
+        m.open("g1", "m1")
+        val phone = FakePhone(false)
+        rule.mainClock.autoAdvance = false
+        rule.setContent { FamTheme(UiPrefs()) { MapCard(m, phone) } }
+        rule.mainClock.advanceTimeByFrame()
+        rule.onNodeWithText(org.famlogic.core.map.PositionWords.WHY).assertExists()
+        assertEquals(0, phone.asked)
+        rule.onNodeWithText("Allow location").performClick()
+        assertEquals(1, phone.asked)
+        assertEquals(emptyList<String>(), b.log.filter { it.startsWith("report") })
+    }
+
+    @Test fun anAllowedPhoneSendsItsPositionWhileSharingIsOnAndSaysSo() {
+        val b = Fake().apply { set = set.copy(enabled = true, sharing = true) }
+        val m = MapModel({ b }, CoroutineScope(Dispatchers.Unconfined))
+        m.open("g1", "m1")
+        rule.mainClock.autoAdvance = false
+        rule.setContent { FamTheme(UiPrefs()) { MapCard(m, FakePhone(true)) } }
+        rule.mainClock.advanceTimeByFrame()
+        rule.mainClock.advanceTimeBy(100)
+        rule.onNodeWithText("Sharing is on. This phone sends where you are while this screen is open.", substring = true).assertExists()
+        assertEquals("report true acc=12.0 battery=80", b.log.last { it.startsWith("report") })
+        rule.onNodeWithText("Allow location").assertDoesNotExist()
+        // The server keeps nothing while sharing is paused, and the screen says so.
+        b.keep = false
+        m.report(org.famlogic.core.map.PhoneFix(HOME.lat, HOME.lng))
+        rule.mainClock.advanceTimeBy(100)
+        assertEquals(org.famlogic.core.map.PositionWords.NOT_KEPT, m.state.value.sentLine)
     }
 }

@@ -504,7 +504,10 @@ class ServerRoundTripTest {
         val on = m.saveSettings(gid, first.copy(enabled = true, audience = org.famlogic.core.api.models.LocationSettings.Audience.everyone, precision = org.famlogic.core.api.models.LocationSettings.Precision.city))
         assertEquals(true, on.enabled)
         assertEquals("city", on.precision.value)
+        // This phone's position is kept while sharing is on, and not while it is paused.
+        assertEquals(true, m.report(gid, org.famlogic.core.api.models.LocationReading(51.5, -0.12, 10.0, 80, false)))
         assertEquals(true, org.famlogic.core.map.MapWords.paused(m.pause(gid, 60)))
+        assertEquals(false, m.report(gid, org.famlogic.core.api.models.LocationReading(51.5, -0.12)))
         assertEquals(false, org.famlogic.core.map.MapWords.paused(m.resume(gid)))
         m.saveSettings(gid, m.settings(gid).copy(enabled = false))
         assertEquals(false, m.settings(gid).sharing)

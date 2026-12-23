@@ -364,7 +364,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         }
         GroupFeature.Map -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.map.open(active.groupId, active.membershipId) }
-            org.famlogic.feature.map.MapCard(model.map)
+            org.famlogic.feature.map.MapCard(model.map, org.famlogic.feature.map.rememberPhoneLocation())
             val mapState by model.map.state.collectAsState()
             LaunchedEffect(active.groupId, mapState.members, LocalChangesSeen.current) { model.journeys.open(active.groupId, active.membershipId, mapState.members) }
             org.famlogic.feature.map.JourneysCard(model.journeys, mapState.places)

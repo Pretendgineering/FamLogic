@@ -5,6 +5,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.famlogic.core.map.PositionWords
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -34,13 +39,28 @@ import org.famlogic.core.ui.FamTextStyle
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun MapCard(model: MapModel) {
+fun MapCard(model: MapModel, phone: PhoneLocation = NoPhoneLocation) {
     val s by model.state.collectAsState()
     val c = Fam.colors
+    val scope = rememberCoroutineScope()
+    val active = s.settings?.sharing == true
+    // While sharing is on, this phone sends where it is every minute for as long as this screen is open.
+    LaunchedEffect(active, phone.allowed) {
+        if (active && phone.allowed) while (true) { model.report(phone.fix()); delay(60_000) }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         FamText("Map", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
+
+        if (active) {
+            FamBanner(BannerKind.Info, "Sharing is on. This phone sends where you are while this screen is open." + if (s.sentLine.isNotEmpty()) " ${s.sentLine}" else "")
+        }
+        if (s.settings?.enabled == true && !phone.allowed) {
+            FamText("Where this phone is", weight = FontWeight.SemiBold)
+            FamText(PositionWords.WHY, style = FamTextStyle.Hint, color = c.muted)
+            FamButton("Allow location", phone::ask)
+        }
 
         FamText("Sharing with me", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         if (s.loaded && s.people.isEmpty()) FamText("No people sharing with you yet.", style = FamTextStyle.Hint, color = c.muted)
@@ -72,6 +92,7 @@ fun MapCard(model: MapModel) {
                 for (r in s.found) FamButton(r.name, { model.pick(r) }, kind = ButtonKind.Secondary)
                 FamText("Only the words you type are sent to the address search service.", style = FamTextStyle.Hint, color = c.muted)
             }
+            if (phone.allowed) FamButton("Use where I am now", { scope.launch { model.useHere(phone.fix()) } }, kind = ButtonKind.Secondary)
             FamField("Radius in metres, 25 to 5000", adding.radius, { model.editPlace(adding.copy(radius = it.filter(Char::isDigit).take(4))) }, keyboardType = KeyboardType.Number)
             FamChoice("Share this place with the group", adding.shared, { model.editPlace(adding.copy(shared = !adding.shared)) })
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
@@ -79,15 +100,16 @@ fun MapCard(model: MapModel) {
                 FamButton("Cancel", model::cancelPlace, kind = ButtonKind.Secondary)
             }
         }
-        PrivateZones(model)
+        PrivateZones(model, phone)
     }
 }
 
 /** Private zones: places where I show less than I normally share. Only I ever see this list. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PrivateZones(model: MapModel) {
+private fun PrivateZones(model: MapModel, phone: PhoneLocation) {
     val s by model.state.collectAsState()
+    val scope = rememberCoroutineScope()
     val c = Fam.colors
     FamText("Private zones", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
     FamText("Inside a private zone, people see less of you than you normally share. Only you can see this list. Where zones overlap, the most private one applies.", style = FamTextStyle.Hint, color = c.muted)
@@ -103,6 +125,7 @@ private fun PrivateZones(model: MapModel) {
     FamField("Zone name", d.name, { model.editZone(d.copy(name = it.take(60))) })
     FamField("Zone latitude", d.lat, { model.editZone(d.copy(lat = it)) }, keyboardType = KeyboardType.Decimal)
     FamField("Zone longitude", d.lng, { model.editZone(d.copy(lng = it)) }, keyboardType = KeyboardType.Decimal)
+    if (phone.allowed) FamButton("Use where I am now for the zone", { scope.launch { model.useHere(phone.fix()) } }, kind = ButtonKind.Secondary)
     FamField("Zone radius in metres, 25 to 5000", d.radius, { model.editZone(d.copy(radius = it.filter(Char::isDigit).take(4))) }, keyboardType = KeyboardType.Number)
     FamText("Inside it, people see", weight = FontWeight.SemiBold)
     for ((id, label) in org.famlogic.core.map.ZoneWords.modes) FamChoice(label, d.mode == id, { model.editZone(d.copy(mode = id)) })

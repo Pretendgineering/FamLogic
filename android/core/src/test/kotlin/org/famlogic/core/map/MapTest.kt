@@ -130,6 +130,21 @@ class MapTest {
         assertEquals("Choose an end time in the future, or leave it empty for always.", m.state.value.error)
     }
 
+    @Test fun thisPhonesPositionFillsTheFormsAndAMissingFixIsSaidPlainly() {
+        val b = Fake()
+        val m = MapModel({ b }, CoroutineScope(Dispatchers.Unconfined))
+        m.open("g1", "m1")
+        m.startPlace(); m.startZone()
+        m.useHere(PhoneFix(HOME.lat, HOME.lng))
+        assertEquals(String.format(java.util.Locale.ROOT, "%.5f", HOME.lat), m.state.value.adding!!.lat)
+        assertEquals(m.state.value.adding!!.lng, m.state.value.zone!!.lng)
+        m.useHere(null)
+        assertEquals(PositionWords.NO_FIX, m.state.value.error)
+        m.report(null)
+        assertEquals(PositionWords.NO_FIX, m.state.value.sentLine)
+        assertEquals("Position sent at 9:05 AM.".replace(" AM", java.time.format.DateTimeFormatter.ofPattern(" a", java.util.Locale.getDefault()).format(java.time.LocalTime.of(9, 5))), PositionWords.sent(java.time.LocalTime.of(9, 5)))
+    }
+
     @Test fun aTimedShareNeedsATimeInTheFuture() {
         val b = Fake()
         val m = MapModel({ b }, CoroutineScope(Dispatchers.Unconfined))

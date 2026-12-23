@@ -41,6 +41,8 @@ interface MapBackend {
     suspend fun viewers(groupId: String): List<LocationViewer>
     suspend fun services(groupId: String): MapServices?
     suspend fun search(groupId: String, text: String): List<org.famlogic.core.api.models.MapSearchResult>
+    /** Sends this phone's position. True when the server kept it (sharing is on and not paused). */
+    suspend fun report(groupId: String, reading: org.famlogic.core.api.models.LocationReading): Boolean = false
     /** Only my own private zones; nobody else ever sees this list. */
     suspend fun zones(groupId: String): List<org.famlogic.core.api.models.PrivacyZone> = emptyList()
     suspend fun addZone(groupId: String, zone: org.famlogic.core.api.models.PrivacyZoneInput): Unit = error("no server")
@@ -79,6 +81,7 @@ class ApiMapBackend(private val baseUrl: String, client: Call.Factory = ApiClien
     override suspend fun viewers(groupId: String) = try { guarded { api.listLocationViewers(groupId).viewers } } catch (e: ShellProblem) { if (e.offline || e.signedOut) throw e else emptyList() }
     override suspend fun services(groupId: String) = try { guarded { api.getMapServices(groupId) } } catch (e: ShellProblem) { if (e.offline || e.signedOut) throw e else null }
     override suspend fun search(groupId: String, text: String) = guarded { api.searchMapPlaces(groupId, text).results }
+    override suspend fun report(groupId: String, reading: org.famlogic.core.api.models.LocationReading) = guarded { api.reportLocation(groupId, reading).kept }
     override suspend fun zones(groupId: String) = guarded { api.listPrivacyZones(groupId).zones }
     override suspend fun addZone(groupId: String, zone: org.famlogic.core.api.models.PrivacyZoneInput) { guarded { api.createPrivacyZone(groupId, zone) } }
     override suspend fun removeZone(groupId: String, zoneId: String) { guarded { api.removePrivacyZone(groupId, zoneId) } }
@@ -178,6 +181,16 @@ object ZoneWords {
             (if (z.until.isNotEmpty()) ", until ${MapWords.untilText(z.until, zone)}" else "")
 }
 
+/** Where this phone is now, as read by the phone's own location service. */
+data class PhoneFix(val lat: Double, val lng: Double, val accuracyM: Double? = null, val batteryPercent: Int? = null, val charging: Boolean? = null)
+
+object PositionWords {
+    const val WHY = "To share where you are, FamLogic needs to see where this phone is. It reads the location only while this screen is open, and only to share it with the people you chose. You can switch sharing off or pause it at any time."
+    const val NOT_KEPT = "Sharing is off or paused, so nothing was kept."
+    const val NO_FIX = "This phone could not find where it is. Check that location is turned on in its settings."
+    fun sent(at: java.time.LocalTime) = "Position sent at ${java.time.format.DateTimeFormatter.ofPattern("h:mm a", java.util.Locale.getDefault()).format(at)}."
+}
+
 /** A private zone being added; the centre is typed and [until] is empty for always. */
 data class ZoneDraft(val name: String = "", val lat: String = "", val lng: String = "", val radius: String = "150", val mode: String = "hidden", val status: String = "", val until: String = "") {
     fun ready() = name.isNotBlank() && MapWords.parseCoord(lat, 90.0) != null && MapWords.parseCoord(lng, 180.0) != null && (radius.trim().toIntOrNull() ?: 0) in 25..5000 && (mode != "status" || status.isNotBlank())
@@ -204,6 +217,8 @@ data class MapState(
     val zones: List<org.famlogic.core.api.models.PrivacyZone> = emptyList(),
     val zone: ZoneDraft? = null,
     val zonePreview: String = "",
+    /** Said after this phone sends its position, until the next send. */
+    val sentLine: String = "",
     val found: List<org.famlogic.core.api.models.MapSearchResult> = emptyList(),
     val findNote: String = "",
     val busy: String = "",
@@ -374,5 +389,35 @@ class MapModel(
                 _state.update { it.copy(zonePreview = text, error = "") }
             } catch (e: ShellProblem) { fail(e, "That did not work.") }
         }
+    }
+
+    // This phone's position. Only sent while sharing is active; nothing here asks for permission.
+    fun report(fix: PhoneFix?, now: java.time.LocalTime = java.time.LocalTime.now()) {
+        val g = groupId ?: return
+        if (fix == null) { _state.update { it.copy(sentLine = PositionWords.NO_FIX) }; return }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val kept = b.report(g, org.famlogic.core.api.models.LocationReading(fix.lat, fix.lng, fix.accuracyM, fix.batteryPercent, fix.charging))
+                _state.update { it.copy(sentLine = if (kept) PositionWords.sent(now) else PositionWords.NOT_KEPT) }
+                if (kept) reloadPeople()
+            } catch (e: ShellProblem) { fail(e, "Could not send your position.") }
+        }
+    }
+
+    private fun reloadPeople() {
+        val g = groupId ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            try { val people = b.people(g); _state.update { it.copy(people = people) } } catch (_: ShellProblem) {}
+        }
+    }
+
+    /** "Use where I am now" in the place and zone forms. */
+    fun useHere(fix: PhoneFix?) {
+        if (fix == null) { _state.update { it.copy(error = PositionWords.NO_FIX) }; return }
+        val lat = "%.5f".format(java.util.Locale.ROOT, fix.lat)
+        val lng = "%.5f".format(java.util.Locale.ROOT, fix.lng)
+        _state.update { s -> s.copy(error = "", adding = s.adding?.copy(lat = lat, lng = lng), zone = s.zone?.copy(lat = lat, lng = lng)) }
     }
 }
