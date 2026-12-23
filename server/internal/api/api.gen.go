@@ -6148,12 +6148,15 @@ type IncomingJourney struct {
 	EtaAt       string `json:"etaAt"`
 
 	// EtaState ok, stale or unavailable; empty without the ETA grant.
-	EtaState    string `json:"etaState"`
-	ExpiresAt   string `json:"expiresAt"`
-	Id          string `json:"id"`
-	StartedAt   string `json:"startedAt"`
-	Traveller   string `json:"traveller"`
-	TravellerId string `json:"travellerId"`
+	EtaState  string `json:"etaState"`
+	ExpiresAt string `json:"expiresAt"`
+	Id        string `json:"id"`
+
+	// NearAt When the traveller came close to the destination; empty without the ETA grant or before then. Never a position.
+	NearAt      *string `json:"nearAt,omitempty"`
+	StartedAt   string  `json:"startedAt"`
+	Traveller   string  `json:"traveller"`
+	TravellerId string  `json:"travellerId"`
 }
 
 // IncomingJourneyList defines model for IncomingJourneyList.
@@ -6227,7 +6230,9 @@ type Journey struct {
 	EtaState    JourneyEtaState    `json:"etaState"`
 	ExpiresAt   string             `json:"expiresAt"`
 	Id          string             `json:"id"`
+	NearAt      *string            `json:"nearAt,omitempty"`
 	PlaceId     string             `json:"placeId"`
+	ProximityM  *int               `json:"proximityM,omitempty"`
 	Recipients  []JourneyRecipient `json:"recipients"`
 	StartedAt   string             `json:"startedAt"`
 	Status      JourneyStatus      `json:"status"`
@@ -6573,6 +6578,9 @@ type LocationSettings struct {
 	Battery *bool `json:"battery,omitempty"`
 	Enabled bool  `json:"enabled"`
 	History bool  `json:"history"`
+
+	// HistoryDays How many days my detailed history is kept. 30 when left out; 0 keeps it until I delete it.
+	HistoryDays *int `json:"historyDays,omitempty"`
 
 	// HistoryViewers Membership ids who may replay my past movements. A separate grant from seeing me now.
 	HistoryViewers *[]string                 `json:"historyViewers,omitempty"`
@@ -8562,8 +8570,11 @@ type StartJourneyRequest struct {
 	ExpiresMinutes *int `json:"expiresMinutes,omitempty"`
 
 	// Minutes My estimate from now, 0 for none yet.
-	Minutes    *int                     `json:"minutes,omitempty"`
-	PlaceId    *string                  `json:"placeId,omitempty"`
+	Minutes *int    `json:"minutes,omitempty"`
+	PlaceId *string `json:"placeId,omitempty"`
+
+	// ProximityM Tell the people with the ETA grant once when I am within this many metres (50 to 5000) of the saved place. 0 or left out is off. They learn only that I am close, never where.
+	ProximityM *int                     `json:"proximityM,omitempty"`
 	Recipients *[]JourneyRecipientInput `json:"recipients,omitempty"`
 }
 

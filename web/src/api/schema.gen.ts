@@ -11893,6 +11893,8 @@ export interface components {
             pausedUntil: string;
             /** @description True while a position is actually being kept and shown. */
             sharing: boolean;
+            /** @description How many days my detailed history is kept. 30 when left out; 0 keeps it until I delete it. */
+            historyDays?: number;
             /** @description Also share my battery level and charging state with the people who see my location. Off until I choose it. */
             battery?: boolean;
         };
@@ -12028,6 +12030,8 @@ export interface components {
             minutes?: number;
             /** @description When it ends by itself, up to 24 hours. Default 180. */
             expiresMinutes?: number;
+            /** @description Tell the people with the ETA grant once when I am within this many metres (50 to 5000) of the saved place. 0 or left out is off. They learn only that I am close, never where. */
+            proximityM?: number;
         };
         SaveJourneyRequest: {
             name: string;
@@ -12050,6 +12054,8 @@ export interface components {
             etaAt: string;
             /** @enum {string} */
             etaState: "ok" | "stale" | "unavailable";
+            proximityM?: number;
+            nearAt?: string;
             recipients: components["schemas"]["JourneyRecipient"][];
         };
         JourneyList: {
@@ -12065,6 +12071,8 @@ export interface components {
             etaAt: string;
             /** @description ok, stale or unavailable; empty without the ETA grant. */
             etaState: string;
+            /** @description When the traveller came close to the destination; empty without the ETA grant or before then. Never a position. */
+            nearAt?: string;
         };
         IncomingJourneyList: {
             journeys: components["schemas"]["IncomingJourney"][];

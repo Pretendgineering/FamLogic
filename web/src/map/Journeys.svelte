@@ -23,6 +23,7 @@
   let placeId = $state('');
   let destination = $state('');
   let minutes = $state('');
+  let nearM = $state('0');
   let tripName = $state('');
   let choices = $state<Record<string, RecipientChoice>>({});
   let newEta = $state<Record<string, string>>({});
@@ -65,6 +66,7 @@
     placeId: placeId || undefined,
     recipients: recipients(),
     minutes: Number(minutes) > 0 ? Number(minutes) : 0,
+    proximityM: placeId ? Number(nearM) : 0,
   });
 
   async function act(key: string, fn: () => Promise<unknown>, done = '') {
@@ -108,6 +110,16 @@
       </select>
     </label>
     {#if placeId === ''}<label class="f">Destination <input bind:value={destination} maxlength="120" /></label>{/if}
+    {#if placeId !== ''}
+      <label class="f">Tell people with my ETA when I am nearly there
+        <select bind:value={nearM}>
+          <option value="0">No</option>
+          <option value="250">Within about 250 m</option>
+          <option value="500">Within about 500 m</option>
+          <option value="1000">Within about 1 km</option>
+        </select>
+      </label>
+    {/if}
     <label class="f">My estimate in minutes, if I know <input inputmode="numeric" bind:value={minutes} /></label>
     {#if others.length > 0}
       <fieldset>
@@ -152,7 +164,7 @@
     {:else}
       <ul class="plain">
         {#each incoming as j (j.id)}
-          <li><strong>{j.traveller}</strong> is going to {j.destination}. <span class="quiet">{etaWords(j.etaAt, j.etaState, now())}</span></li>
+          <li><strong>{j.traveller}</strong> is going to {j.destination}. <span class="quiet">{etaWords(j.etaAt, j.etaState, now())}{j.nearAt ? '. Nearly there.' : ''}</span></li>
         {/each}
       </ul>
     {/if}
