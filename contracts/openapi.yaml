@@ -22281,6 +22281,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/launcher/devices/{deviceId}/car:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: deviceId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLauncherCarProfile
+      summary: A car screen's profile
+      description: The vehicle, the people who may be chosen as the driver and the functions that stay open while driving. Only a device in car mode has one; none saved reads as the strictest defaults.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherCarProfile'
+        '400':
+          description: Not a device in car mode.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: saveLauncherCarProfile
+      summary: Set a car screen's profile
+      description: Needs edit_shared on launcher. Calls and Safety stay open whatever is sent; a screen that can only be opened when parked (maintenance, fuel, driver card) is refused in the open list.
+      tags: [launcher]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SaveLauncherCarProfileRequest'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LauncherCarProfile'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/launcher/devices/{deviceId}/policy:
     parameters:
       - name: groupId
@@ -32301,6 +32395,32 @@ components:
             bedtime: {$ref: '#/components/schemas/LauncherBedtime'}
             school: {$ref: '#/components/schemas/LauncherSchool'}
             dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
+    LauncherCarProfile:
+      type: object
+      required: [vehicleId, drivers, openWhileDriving]
+      properties:
+        vehicleId: {type: string, description: 'The Maintenance asset of the vehicle, or empty.'}
+        drivers:
+          type: array
+          items:
+            type: object
+            required: [membershipId, name]
+            properties:
+              membershipId: {type: string}
+              name: {type: string}
+        openWhileDriving:
+          type: array
+          items: {type: string}
+          description: 'Functions that stay open while driving, from navigation, calls, media, safety, rides and settings. Calls and safety are always in it.'
+    SaveLauncherCarProfileRequest:
+      type: object
+      required: [drivers, openWhileDriving]
+      properties:
+        vehicleId: {type: string, maxLength: 64}
+        drivers: {type: array, maxItems: 12, items: {type: string}}
+        openWhileDriving:
+          type: array
+          items: {type: string}
     LauncherPolicyView:
       type: object
       required: [deviceId, version, policy]

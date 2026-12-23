@@ -100,6 +100,37 @@ func TestLauncherAPI(t *testing.T) {
 	if ev.Decisions[0].Reasons == nil || (*ev.Decisions[0].Reasons)[0].Code != "condition" {
 		t.Fatalf("games say why: %+v", ev.Decisions[0])
 	}
+	// A device that is not in car mode has no car profile.
+	if rec := do(h, "GET", g+"/devices/"+made.Id+"/car", rt.Token, nil); rec.Code != 400 {
+		t.Fatalf("car profile on a phone: %d", rec.Code)
+	}
+	carDev := map[string]any{"name": "Cedar car", "mode": "car", "managed": false, "zone": "UTC", "level": "launch"}
+	var car LauncherDevice
+	rec = do(h, "POST", g+"/devices", rt.Token, carDev)
+	read(rec.Body.Bytes(), &car)
+	if rec.Code != 201 {
+		t.Fatalf("register car: %d %s", rec.Code, rec.Body.String())
+	}
+	cp := g + "/devices/" + car.Id + "/car"
+	var prof LauncherCarProfile
+	rec = do(h, "GET", cp, rt.Token, nil)
+	read(rec.Body.Bytes(), &prof)
+	if rec.Code != 200 || len(prof.Drivers) != 0 || len(prof.OpenWhileDriving) != 4 {
+		t.Fatalf("strict defaults: %d %s", rec.Code, rec.Body.String())
+	}
+	save := map[string]any{"vehicleId": "", "drivers": []string{mem["Robin"]}, "openWhileDriving": []string{"navigation"}}
+	if rec := do(h, "PUT", cp, ct.Token, save); rec.Code != 403 {
+		t.Fatalf("a child set the car profile: %d", rec.Code)
+	}
+	rec = do(h, "PUT", cp, rt.Token, save)
+	read(rec.Body.Bytes(), &prof)
+	if rec.Code != 200 || len(prof.Drivers) != 1 || len(prof.OpenWhileDriving) != 3 {
+		t.Fatalf("save car profile (calls and safety stay open): %d %s", rec.Code, rec.Body.String())
+	}
+	save["openWhileDriving"] = []string{"navigation", "maintenance"}
+	if rec := do(h, "PUT", cp, rt.Token, save); rec.Code != 400 {
+		t.Fatalf("a parked-only screen opened while driving: %d", rec.Code)
+	}
 	var q LauncherRequest
 	rec = do(h, "POST", g+"/devices/"+made.Id+"/requests", ct.Token, map[string]any{"kind": "app", "app": "video", "label": "Video"})
 	read(rec.Body.Bytes(), &q)

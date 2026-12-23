@@ -171,6 +171,8 @@ export type DisplayPairing = components['schemas']['DisplayPairing'];
 export type DisplayClaim = components['schemas']['DisplayClaim'];
 export type DisplayScreen = components['schemas']['DisplayScreen'];
 export type LauncherDevice = components['schemas']['LauncherDevice'];
+export type LauncherCarProfile = components['schemas']['LauncherCarProfile'];
+export type SaveLauncherCarProfileRequest = components['schemas']['SaveLauncherCarProfileRequest'];
 export type SaveLauncherDeviceRequest = components['schemas']['SaveLauncherDeviceRequest'];
 export type LauncherPolicy = components['schemas']['LauncherPolicy'];
 export type LauncherPolicyView = components['schemas']['LauncherPolicyView'];
@@ -880,6 +882,8 @@ export class Api {
   launcherPolicy = (groupId: string, id: string) => this.call<LauncherPolicyView>('GET', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/policy`);
   saveLauncherPolicy = (groupId: string, id: string, version: number, policy: LauncherPolicy) =>
     this.call<LauncherPolicyView>('PUT', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/policy`, { version, policy });
+  launcherCar = (groupId: string, id: string) => this.call<LauncherCarProfile>('GET', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/car`);
+  saveLauncherCar = (groupId: string, id: string, body: SaveLauncherCarProfileRequest) => this.call<LauncherCarProfile>('PUT', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/car`, body);
   grantLauncherAccess = (groupId: string, id: string, body: LauncherGrantRequest) => this.call<unknown>('POST', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/grants`, body);
   revokeLauncherAccess = (groupId: string, id: string, app?: string) =>
     this.call<void>('DELETE', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/grants${app ? `?app=${encodeURIComponent(app)}` : ''}`);
