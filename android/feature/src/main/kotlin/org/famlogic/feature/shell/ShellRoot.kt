@@ -357,6 +357,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
+        GroupFeature.Map -> {
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.map.open(active.groupId, active.membershipId) }
+            org.famlogic.feature.map.MapCard(model.map)
+        }
         GroupFeature.Export -> {
             LaunchedEffect(active.groupId) { model.exportData.open(active.groupId) }
             org.famlogic.feature.export.ExportCard(model.exportData)

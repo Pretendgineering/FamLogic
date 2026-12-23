@@ -495,6 +495,26 @@ class ServerRoundTripTest {
         cal.delete(gid, ev.id)
     }
 
+    // Map: sharing starts off, is switched on with a chosen audience and paused, and a saved place is added and removed.
+    private suspend fun mapRoundTrip(b: ApiBackend, gid: String) {
+        val m = b.map
+        val first = m.settings(gid)
+        assertEquals(false, first.enabled)
+        assertEquals(false, first.sharing)
+        val on = m.saveSettings(gid, first.copy(enabled = true, audience = org.famlogic.core.api.models.LocationSettings.Audience.everyone, precision = org.famlogic.core.api.models.LocationSettings.Precision.city))
+        assertEquals(true, on.enabled)
+        assertEquals("city", on.precision.value)
+        assertEquals(true, org.famlogic.core.map.MapWords.paused(m.pause(gid, 60)))
+        assertEquals(false, org.famlogic.core.map.MapWords.paused(m.resume(gid)))
+        m.saveSettings(gid, m.settings(gid).copy(enabled = false))
+        assertEquals(false, m.settings(gid).sharing)
+        val place = m.addPlace(gid, org.famlogic.core.api.models.PlaceRequest("Lake dock", org.famlogic.core.api.models.PlaceRequest.Shape.circle, centre = org.famlogic.core.api.models.PlacePoint(51.5, -0.12), radiusM = 200, shared = true))
+        assertTrue(m.places(gid).any { it.id == place.id && it.shared && it.radiusM == 200 })
+        m.removePlace(gid, place.id)
+        assertTrue(m.places(gid).none { it.id == place.id })
+        assertTrue(m.members(gid).isNotEmpty())
+    }
+
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
     // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
     // on again brings back exactly the same data.
@@ -527,6 +547,7 @@ class ServerRoundTripTest {
         routineSetupRoundTrip(b, gid, mine)
         calendarConnectionsRoundTrip(b, gid)
         ridesRoundTrip(b, gid)
+        mapRoundTrip(b, gid)
         feedRoundTrip(b, gid, mine)
         mealsRoundTrip(b, gid, mine)
         renewalsAndDocumentsRoundTrip(b, gid)
