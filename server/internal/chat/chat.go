@@ -494,6 +494,11 @@ func (s *Service) Start(ctx context.Context, a records.Actor, in StartInput) (Co
 		return Conversation{}, err
 	}
 	for _, o := range others {
+		if b, err := s.blockedEither(ctx, a.GroupID, me.id, o.id); err != nil {
+			return Conversation{}, err
+		} else if b {
+			return Conversation{}, ErrNotAllowed
+		}
 		if !anyone {
 			if ok, err := s.approved(ctx, a.GroupID, me.id, o.id); err != nil {
 				return Conversation{}, err
@@ -602,17 +607,32 @@ func (s *Service) Send(ctx context.Context, a records.Actor, convID, text string
 			return Message{}, ErrNotFound
 		}
 	}
-	id, err := s.put(ctx, a.GroupID, c.ID, me.id, MsgMessage, text)
+	people, err := s.people(ctx, c, a.GroupID)
 	if err != nil {
 		return Message{}, err
 	}
-	people, err := s.people(ctx, c, a.GroupID)
+	if c.Kind == KindDirect {
+		for _, p := range people {
+			if p.MembershipID == me.id {
+				continue
+			}
+			if b, err := s.blockedEither(ctx, a.GroupID, me.id, p.MembershipID); err != nil {
+				return Message{}, err
+			} else if b {
+				return Message{}, ErrNotAllowed
+			}
+		}
+	}
+	id, err := s.put(ctx, a.GroupID, c.ID, me.id, MsgMessage, text)
 	if err != nil {
 		return Message{}, err
 	}
 	if s.Notify != nil {
 		for _, p := range people {
 			if p.MembershipID == me.id {
+				continue
+			}
+			if b, err := s.blockedEither(ctx, a.GroupID, me.id, p.MembershipID); err != nil || b {
 				continue
 			}
 			if m, err := s.member(ctx, a.GroupID, p.MembershipID); err == nil {
@@ -637,12 +657,16 @@ func (s *Service) Messages(ctx context.Context, a records.Actor, convID string, 
 	if err != nil {
 		return nil, err
 	}
-	ws, _, _, err := s.readWindows(ctx, a.GroupID, c, me)
+	ws, mine, _, err := s.readWindows(ctx, a.GroupID, c, me)
 	if err != nil {
 		return nil, err
 	}
 	if len(ws) == 0 {
 		return nil, ErrNotFound
+	}
+	blocked, err := s.blockedSet(ctx, a.GroupID, me.id)
+	if err != nil {
+		return nil, err
 	}
 	if limit <= 0 {
 		limit = DefaultLimit
@@ -665,6 +689,10 @@ func (s *Service) Messages(ctx context.Context, a records.Actor, convID string, 
 			return nil, err
 		}
 		if !in(ws, m.SentAt) {
+			continue
+		}
+		// What someone I blocked sends me is hidden, but a guardian still reads a supervised interval in full.
+		if mine && blocked[m.SenderID] && in(ws[:1], m.SentAt) && !in(ws[1:], m.SentAt) {
 			continue
 		}
 		m.Mine, m.Edited, m.Deleted = m.SenderID == me.id, m.EditedAt != "", deleted != ""

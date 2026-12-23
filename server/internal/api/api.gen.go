@@ -5476,6 +5476,16 @@ type ChangeMealRequest struct {
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
 }
 
+// ChatBlockList defines model for ChatBlockList.
+type ChatBlockList struct {
+	Blocked []ChatPerson `json:"blocked"`
+}
+
+// ChatBlockSet defines model for ChatBlockSet.
+type ChatBlockSet struct {
+	Blocked bool `json:"blocked"`
+}
+
 // ChatContactSet defines model for ChatContactSet.
 type ChatContactSet struct {
 	Approved  bool   `json:"approved"`
@@ -12132,6 +12142,9 @@ type SetFrigateJSONRequestBody = SetFrigateRequest
 
 // MatchFrigateCameraJSONRequestBody defines body for MatchFrigateCamera for application/json ContentType.
 type MatchFrigateCameraJSONRequestBody = MatchFrigateRequest
+
+// SetChatBlockJSONRequestBody defines body for SetChatBlock for application/json ContentType.
+type SetChatBlockJSONRequestBody = ChatBlockSet
 
 // SetChatContactJSONRequestBody defines body for SetChatContact for application/json ContentType.
 type SetChatContactJSONRequestBody = ChatContactSet
