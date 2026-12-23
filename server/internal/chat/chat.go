@@ -473,6 +473,39 @@ type StartInput struct {
 	With  []string
 }
 
+// mayReach says whether I may start or join a conversation with someone: not if either of us blocked the other, and
+// someone who may only message approved contacts, on either side, needs the approval first.
+func (s *Service) mayReach(ctx context.Context, group string, me, o member) error {
+	if b, err := s.blockedEither(ctx, group, me.id, o.id); err != nil {
+		return err
+	} else if b {
+		return ErrNotAllowed
+	}
+	anyone, err := s.can(ctx, me.account, group, "message_anyone")
+	if err != nil {
+		return err
+	}
+	if !anyone {
+		if ok, err := s.approved(ctx, group, me.id, o.id); err != nil {
+			return err
+		} else if !ok {
+			return ErrNotAllowed
+		}
+	}
+	oAny, err := s.can(ctx, o.account, group, "message_anyone")
+	if err != nil {
+		return err
+	}
+	if !oAny {
+		if ok, err := s.approved(ctx, group, o.id, me.id); err != nil {
+			return err
+		} else if !ok {
+			return ErrNotAllowed
+		}
+	}
+	return nil
+}
+
 func pairKey(a, b string) string {
 	if a > b {
 		a, b = b, a
@@ -520,33 +553,9 @@ func (s *Service) Start(ctx context.Context, a records.Actor, in StartInput) (Co
 	if len(others) == 0 || len(others)+1 > MaxMulti {
 		return Conversation{}, ErrBad
 	}
-	anyone, err := s.can(ctx, me.account, a.GroupID, "message_anyone")
-	if err != nil {
-		return Conversation{}, err
-	}
 	for _, o := range others {
-		if b, err := s.blockedEither(ctx, a.GroupID, me.id, o.id); err != nil {
+		if err := s.mayReach(ctx, a.GroupID, me, o); err != nil {
 			return Conversation{}, err
-		} else if b {
-			return Conversation{}, ErrNotAllowed
-		}
-		if !anyone {
-			if ok, err := s.approved(ctx, a.GroupID, me.id, o.id); err != nil {
-				return Conversation{}, err
-			} else if !ok {
-				return Conversation{}, ErrNotAllowed
-			}
-		}
-		oAny, err := s.can(ctx, o.account, a.GroupID, "message_anyone")
-		if err != nil {
-			return Conversation{}, err
-		}
-		if !oAny {
-			if ok, err := s.approved(ctx, a.GroupID, o.id, me.id); err != nil {
-				return Conversation{}, err
-			} else if !ok {
-				return Conversation{}, ErrNotAllowed
-			}
 		}
 	}
 	kind, key := KindMulti, ""
@@ -575,6 +584,15 @@ func (s *Service) Start(ctx context.Context, a records.Actor, in StartInput) (Co
 	}
 	if err := tx.Commit(); err != nil {
 		return Conversation{}, err
+	}
+	if kind == KindMulti {
+		names := make([]string, 0, len(others))
+		for _, o := range others {
+			names = append(names, o.name)
+		}
+		if _, err := s.put(ctx, a.GroupID, id, "", MsgSystem, me.name+" started this conversation with "+joinNames(names)+". Everyone here sees only messages sent from now on."); err != nil {
+			return Conversation{}, err
+		}
 	}
 	return s.get(ctx, a, me, id)
 }
