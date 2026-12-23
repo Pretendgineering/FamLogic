@@ -1,0 +1,76 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/audit"
+	"github.com/pretendgineering/famlogic/server/internal/crypto"
+	"github.com/pretendgineering/famlogic/server/internal/datadir"
+	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/serverstatus"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
+)
+
+func TestElevatedUseIsRecordedAndFailsWhenItCannotBe(t *testing.T) {
+	dir := t.TempDir()
+	l, _ := datadir.Prepare(filepath.Join(dir, "data"))
+	db, _ := testdb.Open(filepath.Join(l.DB, "f.db"))
+	t.Cleanup(func() { db.Close() })
+	key, _ := crypto.NewKey()
+	au := &audit.Service{DB: db}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	svc.Audit = au
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: groups.NewService(db, nil), Audit: au,
+		Console: &serverstatus.Service{DB: db, Layout: l, Backup: key, Keep: 14, Version: "v", Started: time.Now()}})
+	const pw = "a long made-up password"
+	boot, _ := svc.Bootstrap(context.Background(), identity.BootstrapInput{Username: "Jules", Password: pw, GroupName: "Cedar", DeviceName: "Laptop", DeviceKind: "web"})
+	svc.CreateAccount(context.Background(), "Casey", pw)
+	cs, _ := svc.Login(context.Background(), "Casey", pw, "Phone", "phone")
+	admin, member := boot.Session.Token, cs.Token
+	if rec := do(h, "GET", "/v1/server/audit", member, nil); rec.Code != 403 {
+		t.Fatalf("a member cannot read the log: %d", rec.Code)
+	}
+	if rec := do(h, "POST", "/v1/session/elevate", admin, map[string]string{"password": pw, "groupId": boot.Group.ID}); rec.Code != 200 {
+		t.Fatalf("elevate: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", "/v1/server/status", admin, nil); rec.Code != 200 {
+		t.Fatalf("status: %d", rec.Code)
+	}
+	var log AuditLog
+	if rec := do(h, "GET", "/v1/server/audit", admin, nil); rec.Code != 200 || json.Unmarshal(rec.Body.Bytes(), &log) != nil {
+		t.Fatalf("log: %d %s", rec.Code, rec.Body)
+	}
+	if !log.Chain.Intact || len(log.Entries) != 3 {
+		t.Fatalf("started, the status read and the log read are all there: %+v", log)
+	}
+	if log.Entries[0].Action != "server.read" || log.Entries[2].Action != "elevation.started" || *log.Entries[2].Actor != "Jules" {
+		t.Fatalf("%+v", log.Entries)
+	}
+	// If the log cannot take the entry, the elevated action does not happen.
+	db.Exec(`CREATE TRIGGER audit_closed BEFORE INSERT ON audit_log BEGIN SELECT RAISE(ABORT, 'closed'); END`)
+	if rec := do(h, "GET", "/v1/server/status", admin, nil); rec.Code != 500 {
+		t.Fatalf("an unrecorded elevated read is refused: %d", rec.Code)
+	}
+	// And Server Admin Mode does not start if its start cannot be recorded.
+	do(h, "DELETE", "/v1/session/elevate", admin, nil)
+	if rec := do(h, "POST", "/v1/session/elevate", admin, map[string]string{"password": pw, "groupId": boot.Group.ID}); rec.Code == 200 {
+		t.Fatalf("elevation starts only on the record: %d", rec.Code)
+	}
+	if _, ok, _ := svc.Elevated(context.Background(), mustPrincipal(t, svc, admin)); ok {
+		t.Fatal("no elevation was left behind")
+	}
+}
+
+func mustPrincipal(t *testing.T, svc *identity.Service, token string) identity.Principal {
+	t.Helper()
+	p, err := svc.Authenticate(context.Background(), token)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}

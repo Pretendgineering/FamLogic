@@ -1187,6 +1187,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/server/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audit log, newest first
+         * @description Needs Server Admin Mode, and reading it is itself recorded. Each entry says what was done, by whom and about whom, with a few plain facts and never the contents of anything. The chain result says whether every row still links to the one before it; that shows tampering but cannot stop someone who controls the server's files.
+         */
+        get: operations["serverAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/totp": {
         parameters: {
             query?: never;
@@ -11298,6 +11318,31 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        AuditEntry: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            action: string;
+            /** @description True when the entry was written after the fact because the log was unavailable at the time. */
+            late: boolean;
+            groupId?: string;
+            /** @description Who did it. A deleted account reads Deleted user. */
+            actor?: string;
+            subject?: string;
+            /** @description An id, never a name. */
+            target?: string;
+            detail?: string;
+        };
+        AuditChain: {
+            rows: number;
+            intact: boolean;
+            /** @description The first entry where the chain stops linking. */
+            brokenAt?: string;
+        };
+        AuditLog: {
+            entries: components["schemas"]["AuditEntry"][];
+            chain: components["schemas"]["AuditChain"];
+        };
         PrivateAccessList: {
             accesses: components["schemas"]["PrivateAccess"][];
         };
@@ -19375,6 +19420,49 @@ export interface operations {
             };
             /** @description Not signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    serverAuditLog: {
+        parameters: {
+            query?: {
+                actor?: string;
+                subject?: string;
+                action?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries and whether the chain is whole. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLog"];
+                };
+            };
+            /** @description Server Admin Mode is not on. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Could not be read, or could not be recorded. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };

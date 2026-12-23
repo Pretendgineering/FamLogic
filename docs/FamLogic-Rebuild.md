@@ -7199,7 +7199,7 @@ Acceptance example: a synthetic private transaction is readable by its owner and
 
 **History, recycle bin, conflicts** ([02M](#d-02m), [02N](#d-02n)). Every write stores the prior revision (encrypted if the record is). Deletes set `deleted_at`; a retention job purges after the configured window. A write carrying a stale `revision` is merged field by field when the changed fields don't overlap; otherwise both versions are kept as a conflict for review. Money and audience fields never auto-merge.
 
-**Audit.** Append-only table, each row hashing the previous; retained 365 days by default ([02N](#d-02n)). Covers grants, presets, admin appointments, elevation and every elevated private read, deletes, restores, exports, key operations, backups and restores.
+**Audit.** Append-only table, each row hashing the previous; retained 365 days by default ([02N](#d-02n)). Covers grants, presets, admin appointments, elevation and every elevated private read, deletes, restores, exports, key operations, backups and restores. *Built so far (23 December 2026, XC-AUDIT-T1):* the table and its chain check, elevation and every elevated Server Admin request, private opens, the one-time copy of the older partial logs, the 365-day purge, and the console view. Still to write to it: grants, presets and admin appointments, sign-in and key changes, chat supervision and reports, emergency card opens, exports, restores, deletes and purges.
 
 <a id="sync"></a>
 ### 12.6 API, sync and offline

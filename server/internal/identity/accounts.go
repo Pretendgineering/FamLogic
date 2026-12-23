@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"regexp"
 	"strings"
 	"time"
@@ -40,6 +41,8 @@ type Service struct {
 	Now    func() time.Time
 	// Sealer protects authenticator-app secrets. Nil turns that option off.
 	Sealer Sealer
+	// Audit records Server Admin Mode and every elevated use. Nil leaves only the older tables (tests).
+	Audit *audit.Service
 
 	limiter   codeLimiter
 	dummyHash string // checked when the username is unknown, so timing doesn't reveal it

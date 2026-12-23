@@ -95,6 +95,7 @@ export type CareCardPick = components['schemas']['CareCardPick'];
 export type ProfileDetail = components['schemas']['ProfileDetail'];
 export type ProfileFieldInput = components['schemas']['ProfileFieldInput'];
 export type ChoreOccurrence = components['schemas']['ChoreOccurrence'];
+export type AuditLog = components['schemas']['AuditLog'];
 export type ReminderSnooze = components['schemas']['ReminderSnooze'];
 export type ChoreSettings = components['schemas']['ChoreSettings'];
 export type ChoreTrade = components['schemas']['ChoreTrade'];
@@ -504,6 +505,7 @@ export class Api {
   reminderSnoozes = (groupId: string) => this.call<{ snoozes: ReminderSnooze[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`);
   snoozeReminder = (groupId: string, recordRef: string, until: string, placeId?: string) => this.call<ReminderSnooze>('POST', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`, placeId ? { recordRef, until, placeId } : { recordRef, until });
   cancelSnooze = (groupId: string, snoozeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/snoozes/${encodeURIComponent(snoozeId)}`);
+  serverAudit = () => this.call<AuditLog>('GET', '/v1/server/audit');
   webhooks = (groupId: string, credentialId: string) => this.call<{ webhooks: Webhook[]; kinds: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(credentialId)}/webhooks`);
   createWebhook = (groupId: string, credentialId: string, url: string, kinds: string[]) => this.call<{ webhook: Webhook; secret: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(credentialId)}/webhooks`, { url, kinds });
   deleteWebhook = (groupId: string, credentialId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(credentialId)}/webhooks/${encodeURIComponent(id)}`);
