@@ -44,6 +44,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/profiles') return json({ profiles: [{ id: 'pr1', name: 'Sam', preferredName: 'Sam', species: '', memorial: false }, { id: 'pr2', name: 'Biscuit', preferredName: 'Biscuit', species: 'Dog', memorial: false }] });
   if (u.pathname === '/v1/groups/g1/dietary-check') { const b = req.postDataJSON(); calls.push(`DIET ${b.diners.join('+')}`); return json({ conflicts: [{ ingredient: 'Peanut butter', person: 'pr1', tag: 't1', label: 'peanuts', kind: 'allergy', level: 'required' }], unchecked: ['Rice'], diners: b.diners.length, note: 'Matching is by ingredient name only.' }); }
   if (u.pathname === '/v1/groups/g1/meals/slots') return json({ slots: ['Breakfast', 'Lunch', 'Dinner'] });
+  if (u.pathname === '/v1/groups/g1/meals/suggestions') { calls.push(`IDEAS ${u.searchParams.get('day')}`); return json({ suggestions: [{ title: 'Tacos', times: 3, lastPlanned: '2026-11-16' }] }); }
   if (u.pathname === '/v1/groups/g1/meals/shopping-preview') return json({ lines: [] });
   if (u.pathname === '/v1/groups/g1/meals' && req.method() === 'GET') return json({ meals });
   if (u.pathname === '/v1/groups/g1/tasks' && u.searchParams.get('tab') === 'chores') return json({ tasks: [{ id: 'ch1', title: 'Cooking' }] });
@@ -94,6 +95,13 @@ check(calls.includes('LINK ch1'), 'choosing a chore links its rotation');
 await page.click('.meals button:has-text("Choose cooks for this week")');
 await page.waitForSelector('.meals [role=status] >> text=Chose a cook for 1 meal');
 check(calls.includes('FILL'), 'filling cooks was sent');
+// ideas from past weeks fill the description
+await page.locator('.meals button:has-text("Plan Lunch on")').first().click();
+await page.waitForSelector('dialog[open] button.idea');
+check((await page.locator('dialog[open] button.idea').first().innerText()).includes('Tacos (3)'), 'an idea shows how often it was planned');
+await page.click('dialog[open] button.idea');
+check((await page.inputValue('dialog[open] input[maxlength="160"]')) === 'Tacos', 'choosing an idea fills the description');
+check(calls.some((c) => c.startsWith('IDEAS ')), 'ideas were asked for the day');
 await browser.close();
 server.close();
 if (failures.length) { console.error(failures.join('\n') + '\n' + lines.join('\n')); process.exit(1); }

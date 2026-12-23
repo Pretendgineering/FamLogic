@@ -93,6 +93,18 @@ func TestMealsAPI(t *testing.T) {
 	if rec.Code != 200 || len(pv.Lines) != 1 || *pv.Lines[0].Quantity != 600 {
 		t.Fatalf("preview scaled to 6 servings: %d %s", rec.Code, rec.Body.String())
 	}
+	var sg MealSuggestions
+	rec = do(h, "GET", g+"/suggestions?day=2027-01-20", ct.Token, nil)
+	read(rec.Body.Bytes(), &sg)
+	if rec.Code != 200 || len(sg.Suggestions) != 1 || sg.Suggestions[0].Times != 1 || sg.Suggestions[0].LastPlanned != "2026-12-24" {
+		t.Fatalf("suggestions: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g+"/suggestions?day=2026-12-28", ct.Token, nil); rec.Code != 200 || len(sg.Suggestions) != 1 {
+		t.Fatalf("suggestions near: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/suggestions?day=soon", ct.Token, nil); rec.Code != 400 {
+		t.Fatalf("a bad day: %d", rec.Code)
+	}
 	if rec := do(h, "DELETE", g+"/"+m.Id, ct.Token, nil); rec.Code != 403 {
 		t.Fatalf("a child removed a meal: %d", rec.Code)
 	}

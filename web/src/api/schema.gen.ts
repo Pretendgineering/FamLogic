@@ -6598,6 +6598,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meals/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Meals the family has had before, for a day
+         * @description Worked out from the plan's own history, with no outside service. Most often planned first, then the longest since last planned. Leaves out anything planned within the last avoidDays before the day or already coming up, and leftovers. Needs view. Nothing is changed.
+         */
+        get: operations["suggestMeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meals/{mealId}": {
         parameters: {
             query?: never;
@@ -12257,6 +12279,17 @@ export interface components {
         };
         MealShoppingPreview: {
             lines: components["schemas"]["MealPreviewLine"][];
+        };
+        MealSuggestion: {
+            title: string;
+            recipeId?: string;
+            /** @description How often it was planned in the last six months */
+            times: number;
+            /** @description The most recent day it was planned, such as 2026-12-21 */
+            lastPlanned: string;
+        };
+        MealSuggestions: {
+            suggestions: components["schemas"]["MealSuggestion"][];
         };
         MealCookChore: {
             choreId: string;
@@ -34683,6 +34716,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MealShoppingPreview"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    suggestMeals: {
+        parameters: {
+            query: {
+                /** @description The day to suggest for, 2026-12-21 */
+                day: string;
+                /** @description Days to leave out a meal after it was planned, 10 if left out, at most 60 */
+                avoidDays?: number;
+                /** @description How many to return, 8 if left out, at most 20 */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealSuggestions"];
                 };
             };
             /** @description Not valid. */

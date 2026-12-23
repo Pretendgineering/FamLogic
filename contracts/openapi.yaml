@@ -17185,6 +17185,70 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/suggestions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: suggestMeals
+      summary: Meals the family has had before, for a day
+      description: Worked out from the plan's own history, with no outside service. Most often planned first, then the longest since last planned. Leaves out anything planned within the last avoidDays before the day or already coming up, and leftovers. Needs view. Nothing is changed.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: day
+          in: query
+          required: true
+          description: The day to suggest for, 2026-12-21
+          schema:
+            type: string
+        - name: avoidDays
+          in: query
+          required: false
+          description: Days to leave out a meal after it was planned, 10 if left out, at most 60
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          required: false
+          description: How many to return, 8 if left out, at most 20
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealSuggestions'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meals/{mealId}:
     parameters:
       - name: groupId
@@ -28776,6 +28840,19 @@ components:
       required: [lines]
       properties:
         lines: {type: array, items: {$ref: '#/components/schemas/MealPreviewLine'}}
+    MealSuggestion:
+      type: object
+      required: [title, times, lastPlanned]
+      properties:
+        title: {type: string}
+        recipeId: {type: string}
+        times: {type: integer, description: "How often it was planned in the last six months"}
+        lastPlanned: {type: string, description: "The most recent day it was planned, such as 2026-12-21"}
+    MealSuggestions:
+      type: object
+      required: [suggestions]
+      properties:
+        suggestions: {type: array, items: {$ref: '#/components/schemas/MealSuggestion'}}
     MealCookChore:
       type: object
       required: [choreId]

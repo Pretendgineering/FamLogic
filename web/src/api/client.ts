@@ -133,6 +133,7 @@ export type LocationPerson = components['schemas']['LocationPerson'];
 export type LocationViewer = components['schemas']['LocationViewer'];
 export type MealCookable = components['schemas']['MealCookable'];
 export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
+export type MealSuggestion = components['schemas']['MealSuggestion'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
 export type PantryAdjustment = components['schemas']['PantryAdjustment'];
@@ -683,6 +684,7 @@ export class Api {
     this.call<Meal>('PATCH', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`, body);
   removeMeal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`);
   mealShopping = (groupId: string, from: string, days: number) => this.call<{ lines: MealPreviewLine[] }>('GET', `${this.mealPath(groupId)}/shopping-preview?from=${from}&days=${days}`);
+  mealSuggestions = (groupId: string, day: string) => this.call<{ suggestions: MealSuggestion[] }>('GET', `${this.mealPath(groupId)}/suggestions?day=${day}`);
   mealCookChore = (groupId: string) => this.call<{ choreId: string }>('GET', `${this.mealPath(groupId)}/cooks`);
   setMealCookChore = (groupId: string, choreId: string) => this.call<{ choreId: string }>('PUT', `${this.mealPath(groupId)}/cooks`, { choreId });
   fillMealCooks = (groupId: string, from: string, days: number) => this.call<{ set: number }>('POST', `${this.mealPath(groupId)}/cooks/fill`, { from, days });

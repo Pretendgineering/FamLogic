@@ -7633,6 +7633,22 @@ type MealSlots struct {
 	Slots []string `json:"slots"`
 }
 
+// MealSuggestion defines model for MealSuggestion.
+type MealSuggestion struct {
+	// LastPlanned The most recent day it was planned, such as 2026-12-21
+	LastPlanned string  `json:"lastPlanned"`
+	RecipeId    *string `json:"recipeId,omitempty"`
+
+	// Times How often it was planned in the last six months
+	Times int    `json:"times"`
+	Title string `json:"title"`
+}
+
+// MealSuggestions defines model for MealSuggestions.
+type MealSuggestions struct {
+	Suggestions []MealSuggestion `json:"suggestions"`
+}
+
 // Meeting defines model for Meeting.
 type Meeting struct {
 	Can []string `json:"can"`
@@ -10218,6 +10234,18 @@ type PreviewMealShoppingParams struct {
 
 	// Days How many days
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
+}
+
+// SuggestMealsParams defines parameters for SuggestMeals.
+type SuggestMealsParams struct {
+	// Day The day to suggest for, 2026-12-21
+	Day string `form:"day" json:"day"`
+
+	// AvoidDays Days to leave out a meal after it was planned, 10 if left out, at most 60
+	AvoidDays *int `form:"avoidDays,omitempty" json:"avoidDays,omitempty"`
+
+	// Limit How many to return, 8 if left out, at most 20
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // WhatCanIMakeParams defines parameters for WhatCanIMake.

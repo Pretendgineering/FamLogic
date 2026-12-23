@@ -157,6 +157,28 @@ func mealRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MealService) {
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	route("GET "+base+"/suggestions", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		sg, ok := ms.(interface {
+			Suggestions(ctx context.Context, a records.Actor, day string, avoidDays, limit int) ([]meals.Suggestion, error)
+		})
+		if !ok {
+			writeError(w, http.StatusNotFound, "not found")
+			return
+		}
+		q := r.URL.Query()
+		avoid, _ := strconv.Atoi(q.Get("avoidDays"))
+		limit, _ := strconv.Atoi(q.Get("limit"))
+		list, err := sg.Suggestions(r.Context(), a, q.Get("day"), avoid, limit)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := MealSuggestions{Suggestions: make([]MealSuggestion, 0, len(list))}
+		for _, x := range list {
+			out.Suggestions = append(out.Suggestions, MealSuggestion{Title: x.Title, RecipeId: optional(x.RecipeID), Times: x.Times, LastPlanned: x.LastPlanned})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
 	route("PATCH "+base+"/{mealId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var in ChangeMealRequest
 		if !decode(w, r, &in) {

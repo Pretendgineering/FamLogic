@@ -2,7 +2,7 @@
   // The meal plan: a week of slots. A meal moves by pressing, holding and
   // dragging it to another day or slot, or with Alt and the arrow keys.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Meal, type MealPreviewLine, type Member, type Recipe, type Task } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Meal, type MealPreviewLine, type MealSuggestion, type Member, type Recipe, type Task } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -100,11 +100,19 @@
 
   const mealsIn = (day: string, slot: string) => list.filter((m) => m.day === day && m.slot === slot);
 
+  let ideas = $state<MealSuggestion[]>([]);
   function startPlan(day: string, slot: string) {
     planning = { day, slot };
     recipeId = '';
     text = '';
     servings = '4';
+    ideas = [];
+    // Ideas from past weeks are a convenience: a failure just leaves the list empty.
+    api.mealSuggestions(group.groupId, day).then((r) => { if (planning?.day === day) ideas = r.suggestions; }).catch(() => {});
+  }
+  function useIdea(i: MealSuggestion) {
+    recipeId = i.recipeId ?? '';
+    text = i.recipeId ? '' : i.title;
   }
   async function savePlan() {
     const p = planning;
@@ -277,6 +285,14 @@
 
 {#if planning}
   <Dialog open={true} title="Plan {planning.slot} on {dayLabel(planning.day)}" onclose={() => (planning = null)}>
+    {#if ideas.length}
+      <div class="chips" role="group" aria-label="Meals you have had before">
+        <span class="quiet">Had before</span>
+        {#each ideas as i (i.title + (i.recipeId ?? ''))}
+          <button type="button" class="idea" onclick={() => useIdea(i)}>{i.title}{i.times > 1 ? ` (${i.times})` : ''}</button>
+        {/each}
+      </div>
+    {/if}
     <label class="f">Recipe
       <select bind:value={recipeId}>
         <option value="">No recipe, just a description</option>
@@ -334,6 +350,7 @@
   .slot { color: var(--c-muted); font-size: var(--font-hint); }
   .chips { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; min-width: 0; }
   .chip { font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-text); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); touch-action: pan-y; user-select: none; cursor: grab; max-width: 100%; overflow-wrap: anywhere; }
+  .idea { font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); cursor: pointer; max-width: 100%; overflow-wrap: anywhere; }
   .chip.lifted { opacity: 0.7; cursor: grabbing; }
   .plain { margin: 0; padding-left: var(--s4); overflow-wrap: anywhere; }
   .send, .cooks { display: grid; gap: var(--s2); min-width: 0; }
