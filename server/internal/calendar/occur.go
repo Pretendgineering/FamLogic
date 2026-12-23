@@ -348,6 +348,7 @@ type Patch struct {
 	Category                           *string
 	Start, End, Zone, Rule             *string
 	Reminders                          *[]int
+	OnlyKinds, ExceptKinds             *[]string
 }
 
 func (p Patch) apply(e Event) Event {
@@ -367,6 +368,12 @@ func (p Patch) apply(e Event) Event {
 	set(&e.Rule, p.Rule)
 	if p.Reminders != nil {
 		e.Reminders = *p.Reminders
+	}
+	if p.OnlyKinds != nil {
+		e.OnlyKinds = *p.OnlyKinds
+	}
+	if p.ExceptKinds != nil {
+		e.ExceptKinds = *p.ExceptKinds
 	}
 	return e
 }
@@ -451,7 +458,7 @@ func (s *Service) EditSeries(ctx context.Context, a Actor, id string, base int, 
 		}
 	}
 	patch := map[string]any{"calendar": n.CalendarID, "title": n.Title, "notes": n.Notes, "location": n.Location, "category": strings.TrimSpace(n.Category), "start": n.Start, "end": n.End,
-		"zone": n.Zone, "rule": n.Rule, "overrides": overridesAny(kept), "reminders": intsAny(n.Reminders)}
+		"zone": n.Zone, "rule": n.Rule, "overrides": overridesAny(kept), "reminders": intsAny(n.Reminders), "onlyKinds": strList(n.OnlyKinds), "exceptKinds": strList(n.ExceptKinds)}
 	res, err := s.Records.Update(ctx, a, id, base, patch, changeID)
 	if err != nil {
 		return Event{}, err
@@ -568,6 +575,7 @@ func (s *Service) EditFuture(ctx context.Context, a Actor, id string, base int, 
 	payload["split_from"] = ev.ID
 	payload["follows"] = ev.Follows
 	payload["reminders"] = intsAny(n.Reminders)
+	payload["onlyKinds"], payload["exceptKinds"] = strList(n.OnlyKinds), strList(n.ExceptKinds)
 	created, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, Payload: payload, ChangeID: changeID + ":split"})
 	if err != nil {
 		return Event{}, Event{}, err
