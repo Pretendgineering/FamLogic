@@ -9324,6 +9324,8 @@ export interface components {
             preset?: string;
             /** @description True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member. */
             awaitingApproval?: boolean;
+            /** @description The last day of the time away they are on now. Present only when that person chose to let the group see when they are away. */
+            awayUntil?: string;
         };
         SetSuspensionRequest: {
             suspended: boolean;

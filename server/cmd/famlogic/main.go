@@ -328,7 +328,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	calendarSvc.Notify = outbox
 	boardSvc.Notify = outbox
 	boardSvc.Events = calendarSvc // a notice linked to an event expires with it
-	boardSvc.Register(jobEngine) // acknowledgement reminders; before the loop starts
+	boardSvc.Register(jobEngine)  // acknowledgement reminders; before the loop starts
 	if err := boardSvc.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "board reminders: %s", err)
 	}
@@ -394,35 +394,43 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, blobSvc, errOut)
 	srv := &http.Server{
 		Handler: api.Handler(api.Deps{
-			Version:            version.Version,
-			Checks:             checks(db, layout),
-			Identity:           ids,
-			Groups:             groupSvc,
-			Policy:             policySvc,
-			Live:               live.Source{DB: db},
-			Push:               pushSvc,
-			Unread:             outbox,
-			Changes:            recordsSvc,
-			Home:               homeSvc,
-			Tasks:              taskSvc,
-			Profiles:           profileSvc,
-			Maintenance:        maintSvc,
-			Meetings:           meetingSvc,
-			Dietary:            dietarySvc,
-			Blobs:              blobSvc,
-			Vault:              vaultEngine,
-			Chores:             choreSvc,
-			Rewards:            rewardSvc,
-			Timers:             timerSvc,
-			Recipes:            recipeSvc,
-			Meals:              mealSvc,
-			Progress:           progressSvc,
-			Export:             exportSvc,
-			DayProfiles:        dayProfileSvc,
-			Places:             placeSvc,
-			Location:           locationSvc,
-			PrivacyZones:       zoneSvc,
-			Settings:           &settings.Service{DB: db, Cat: settingsCat},
+			Version:      version.Version,
+			Checks:       checks(db, layout),
+			Identity:     ids,
+			Groups:       groupSvc,
+			Policy:       policySvc,
+			Live:         live.Source{DB: db},
+			Push:         pushSvc,
+			Unread:       outbox,
+			Changes:      recordsSvc,
+			Home:         homeSvc,
+			Tasks:        taskSvc,
+			Profiles:     profileSvc,
+			Maintenance:  maintSvc,
+			Meetings:     meetingSvc,
+			Dietary:      dietarySvc,
+			Blobs:        blobSvc,
+			Vault:        vaultEngine,
+			Chores:       choreSvc,
+			Rewards:      rewardSvc,
+			Timers:       timerSvc,
+			Recipes:      recipeSvc,
+			Meals:        mealSvc,
+			Progress:     progressSvc,
+			Export:       exportSvc,
+			DayProfiles:  dayProfileSvc,
+			Places:       placeSvc,
+			Location:     locationSvc,
+			PrivacyZones: zoneSvc,
+			Settings:     &settings.Service{DB: db, Cat: settingsCat},
+			AwayShared: func(ctx context.Context, group string, members []string, at time.Time) map[string]string {
+				st := &settings.Service{DB: db, Cat: settingsCat}
+				return awaySvc.Shared(ctx, group, members, at, func(ctx context.Context, group, member string) bool {
+					v, err := st.Get(ctx, "away.share", group, member)
+					on, _ := v.Value.(bool)
+					return err == nil && on
+				})
+			},
 			Agents:             &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)},
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
