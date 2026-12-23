@@ -40,6 +40,10 @@ class FakeDays(var canAssign: Boolean = true) : DayProfilesBackend {
     override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { log += "away ${request.memberId} ${request.from}..${request.until} ${request.reason}" }
     override suspend fun removeAbsence(groupId: String, id: String) { log += "unaway $id" }
     override suspend fun householdAway(groupId: String, from: String, until: String, reason: String?, except: List<String>) { log += "household $from..$until $reason except=$except" }
+    override suspend fun importSchool(groupId: String, request: org.famlogic.core.api.models.SchoolImportRequest): org.famlogic.core.api.models.SchoolImportResult {
+        log += "school ${request.subject} ${request.kindId} apply=${request.apply} ics=${request.ics.length}"
+        return org.famlogic.core.api.models.SchoolImportResult(listOf(org.famlogic.core.api.models.SchoolSpan("2026-12-24", "2027-01-04")), 1, 0, request.apply == true)
+    }
     var share = false
     override suspend fun shareAway(groupId: String) = share
     override suspend fun setShareAway(groupId: String, on: Boolean) { log += "share $on"; share = on }
@@ -150,6 +154,24 @@ class DayProfilesTest {
         m.toggleShare()
         assertEquals("share true", b.log.last())
         assertTrue(m.state.value.awayShare)
+    }
+
+    @Test fun aSchoolCalendarFileIsReadFirstAndOnlySavedWhenAsked() {
+        val b = FakeDays()
+        val m = model(b)
+        m.open("g1")
+        m.importSchool(false)
+        assertTrue(b.log.none { it.startsWith("school") })
+        m.schoolFile("term.ics", "BEGIN:VCALENDAR")
+        m.schoolWho("m2")
+        m.importSchool(false)
+        assertEquals("school m2 k1 apply=false ics=15", b.log.last())
+        assertFalse(m.state.value.schoolResult!!.saved)
+        m.schoolKind("k2")
+        assertEquals(null, m.state.value.schoolResult)
+        m.importSchool(true)
+        assertEquals("school m2 k2 apply=true ics=15", b.log.last())
+        assertTrue(m.state.value.schoolResult!!.saved)
     }
 
     @Test fun peopleWhoCannotAssignOnlyEditTheirOwnDays() {

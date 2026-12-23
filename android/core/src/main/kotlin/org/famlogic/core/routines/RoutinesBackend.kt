@@ -28,6 +28,8 @@ interface RoutinesBackend {
     suspend fun bank(groupId: String, routineId: String)
     /** Makes a routine, or changes the one named by [RoutineInput.id]. */
     suspend fun save(groupId: String, input: org.famlogic.core.api.models.RoutineInput): Routine
+    /** The kinds of day a routine can be limited to, as (id, name). */
+    suspend fun dayKinds(groupId: String): List<Pair<String, String>> = emptyList()
 }
 
 object NoRoutinesBackend : RoutinesBackend {
@@ -43,7 +45,7 @@ object NoRoutinesBackend : RoutinesBackend {
     override suspend fun save(groupId: String, input: org.famlogic.core.api.models.RoutineInput) = none()
 }
 
-class ApiRoutinesBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : RoutinesBackend {
+class ApiRoutinesBackend(private val baseUrl: String, private val client: Call.Factory = ApiClient.defaultClient) : RoutinesBackend {
     private val api = RoutinesApi(baseUrl, client)
     private val policy = PolicyApi(baseUrl, client)
     private val groups = org.famlogic.core.api.apis.GroupsApi(baseUrl, client)
@@ -67,6 +69,8 @@ class ApiRoutinesBackend(baseUrl: String, client: Call.Factory = ApiClient.defau
     override suspend fun save(groupId: String, input: org.famlogic.core.api.models.RoutineInput) = guarded {
         if (input.id == null) api.createRoutine(groupId, input) else api.updateRoutine(groupId, input.id, input)
     }
+
+    override suspend fun dayKinds(groupId: String) = guarded { org.famlogic.core.api.apis.DayprofilesApi(baseUrl, client).listDayProfiles(groupId).profiles.map { it.id to it.name } }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()

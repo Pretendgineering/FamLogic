@@ -62,7 +62,7 @@ class DayProfilesCardTest {
         rule.onNodeWithText("Nobody is away now or coming up.").assertExists()
         rule.onNodeWithText("School day: Monday, Tuesday, Wednesday, Thursday, Friday (You)").assertExists()
         rule.onAllNodesWithText("Jonas").onFirst().performClick()
-        rule.onAllNodesWithText("Sick day").onLast().performClick()
+        rule.onAllNodesWithText("Sick day")[1].performClick()
         rule.onNodeWithText("Save").performClick()
         rule.waitForIdle()
         assertEquals("rule k2 m2", b.log.last())

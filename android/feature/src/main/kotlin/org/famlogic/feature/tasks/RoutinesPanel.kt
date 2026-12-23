@@ -174,6 +174,12 @@ private fun RoutineEditor(e: org.famlogic.core.routines.RoutineEditing, s: org.f
                 FamField("Lasts (minutes, 0 for until the next one)", e.lengthMin, { model.edit(e.copy(lengthMin = it)) })
                 FamText("Times are in ${e.zone}.", style = FamTextStyle.Hint, color = Fam.colors.muted)
             }
+            if (e.scheduled && s.dayKinds.isNotEmpty()) {
+                FamText("Only on these kinds of day (none ticked means every day)")
+                for ((id, name) in s.dayKinds) Tick(name, id in e.onlyKinds) { model.toggleKind(id, true) }
+                FamText("Not on these kinds of day")
+                for ((id, name) in s.dayKinds) Tick(name, id in e.exceptKinds) { model.toggleKind(id, false) }
+            }
             Tick("Ends when every step is done", e.endWhenDone) { model.edit(e.copy(endWhenDone = it)) }
             Tick("Bring steps left undone to the next time", e.carryover) { model.edit(e.copy(carryover = it)) }
             Tick("Guided: one step at a time with times", e.guided) { model.edit(e.copy(guided = it)) }
