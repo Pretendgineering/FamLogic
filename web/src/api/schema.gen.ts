@@ -8008,6 +8008,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/cameras/frigate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * How Frigate stands
+         * @description Only a group admin. Shows the host name of Frigate (never its full address or login), whether it can be reached, and which cameras are matched.
+         */
+        get: operations["getFrigate"];
+        /**
+         * Connect Frigate for camera alerts
+         * @description Only a group admin, and only for an address the server admin has allowed. The server asks Frigate for new events every few seconds and alerts people holding a viewing grant for the matched camera. Events from before this call never alert. The login is sealed and never shown again.
+         */
+        put: operations["setFrigate"];
+        post?: never;
+        /**
+         * Disconnect Frigate
+         * @description Only a group admin. Forgets the address, the sealed login and the camera matches.
+         */
+        delete: operations["removeFrigate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/cameras/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My camera alert choices
+         * @description Alerts are on for people until you choose. They reach you only for cameras you hold a viewing grant for.
+         */
+        get: operations["getCameraAlerts"];
+        /**
+         * Choose my camera alerts
+         * @description Turns your own camera alerts on or off and picks which kinds of object alert you.
+         */
+        put: operations["setCameraAlerts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/cameras/{cameraId}/frigate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Match a camera to a Frigate camera
+         * @description Only a group admin. An empty name clears the match. Alerts for a camera need a match.
+         */
+        put: operations["matchFrigateCamera"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/cameras/{cameraId}/displays": {
         parameters: {
             query?: never;
@@ -12511,6 +12590,39 @@ export interface components {
              * @description When the camera was last read.
              */
             checkedAt?: string;
+        };
+        SetFrigateRequest: {
+            /** @description The http or https address of Frigate (host and port only), with no login in it. */
+            address: string;
+            /** @description With the password, used to sign in to Frigate. */
+            username?: string;
+            password?: string;
+        };
+        FrigateMatch: {
+            cameraId: string;
+            frigateName: string;
+        };
+        CameraFrigate: {
+            connected: boolean;
+            /** @description The host name only. */
+            host?: string;
+            /**
+             * @description How the last ask of Frigate went.
+             * @enum {string}
+             */
+            status?: "unknown" | "ok" | "offline";
+            /** Format: date-time */
+            checkedAt?: string;
+            matches: components["schemas"]["FrigateMatch"][];
+        };
+        MatchFrigateRequest: {
+            /** @description The name of the camera in Frigate; empty clears the match. */
+            name: string;
+        };
+        CameraAlertPrefs: {
+            enabled: boolean;
+            /** @description Kinds of object that alert you, such as person or car. */
+            labels: string[];
         };
         CameraList: {
             cameras: components["schemas"]["Camera"][];
@@ -40923,6 +41035,291 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getFrigate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraFrigate"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setFrigate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFrigateRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraFrigate"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The server admin has not allowed this address yet. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Frigate could not be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeFrigate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCameraAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraAlertPrefs"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setCameraAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CameraAlertPrefs"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraAlertPrefs"];
+                };
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    matchFrigateCamera: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchFrigateRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Not signed in. */
             401: {

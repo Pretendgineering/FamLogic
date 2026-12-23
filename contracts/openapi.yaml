@@ -20894,6 +20894,228 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/cameras/frigate:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFrigate
+      summary: How Frigate stands
+      description: >-
+        Only a group admin. Shows the host name of Frigate (never its full address or login), whether it can be reached, and which cameras are matched.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraFrigate'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setFrigate
+      summary: Connect Frigate for camera alerts
+      description: >-
+        Only a group admin, and only for an address the server admin has allowed. The server asks Frigate for new events every few seconds and alerts people holding a viewing grant for the matched camera. Events from before this call never alert. The login is sealed and never shown again.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetFrigateRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraFrigate'
+        '400':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The server admin has not allowed this address yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Frigate could not be reached.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: removeFrigate
+      summary: Disconnect Frigate
+      description: >-
+        Only a group admin. Forgets the address, the sealed login and the camera matches.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/cameras/alerts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getCameraAlerts
+      summary: My camera alert choices
+      description: >-
+        Alerts are on for people until you choose. They reach you only for cameras you hold a viewing grant for.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraAlertPrefs'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setCameraAlerts
+      summary: Choose my camera alerts
+      description: >-
+        Turns your own camera alerts on or off and picks which kinds of object alert you.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CameraAlertPrefs'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CameraAlertPrefs'
+        '400':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/cameras/{cameraId}/frigate:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: cameraId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: matchFrigateCamera
+      summary: Match a camera to a Frigate camera
+      description: >-
+        Only a group admin. An empty name clears the match. Alerts for a camera need a match.
+      tags: [cameras]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MatchFrigateRequest'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: The request is not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/cameras/{cameraId}/displays:
     parameters:
       - name: groupId
@@ -30458,6 +30680,42 @@ components:
           enum: ['unknown', 'ok', 'offline']
           description: "How the last read went: unknown before any read, ok, or offline after a failed read."
         checkedAt: {type: string, format: date-time, description: When the camera was last read.}
+    SetFrigateRequest:
+      type: object
+      required: [address]
+      properties:
+        address: {type: string, description: "The http or https address of Frigate (host and port only), with no login in it."}
+        username: {type: string, description: "With the password, used to sign in to Frigate."}
+        password: {type: string, writeOnly: true}
+    FrigateMatch:
+      type: object
+      required: [cameraId, frigateName]
+      properties:
+        cameraId: {type: string}
+        frigateName: {type: string}
+    CameraFrigate:
+      type: object
+      required: [connected, matches]
+      properties:
+        connected: {type: boolean}
+        host: {type: string, description: "The host name only."}
+        status:
+          type: string
+          enum: ['unknown', 'ok', 'offline']
+          description: "How the last ask of Frigate went."
+        checkedAt: {type: string, format: date-time}
+        matches: {type: array, items: {$ref: '#/components/schemas/FrigateMatch'}}
+    MatchFrigateRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string, maxLength: 64, description: "The name of the camera in Frigate; empty clears the match."}
+    CameraAlertPrefs:
+      type: object
+      required: [enabled, labels]
+      properties:
+        enabled: {type: boolean}
+        labels: {type: array, maxItems: 10, items: {type: string, maxLength: 32}, description: "Kinds of object that alert you, such as person or car."}
     CameraList:
       type: object
       required: [cameras]
