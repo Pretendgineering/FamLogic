@@ -12029,6 +12029,26 @@ export interface components {
             bedtime: components["schemas"]["LauncherBedtime"];
             school: components["schemas"]["LauncherSchool"];
             dailyMinutes?: number;
+            /** @description Rules for a kind of day, kept for guardians. The device never receives them; it gets today's rules in the fields above. */
+            kinds?: components["schemas"]["LauncherKindRule"][];
+            day?: components["schemas"]["LauncherDayRules"];
+        };
+        LauncherKindRule: {
+            /** @description The id of a kind of day. */
+            kind: string;
+            bedtime?: components["schemas"]["LauncherBedtime"];
+            school?: components["schemas"]["LauncherSchool"];
+            dailyMinutes?: number;
+        };
+        /** @description Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead. */
+        LauncherDayRules: {
+            /** @description The local date the rules are for, like 2026-12-21. */
+            date: string;
+            base: {
+                bedtime: components["schemas"]["LauncherBedtime"];
+                school: components["schemas"]["LauncherSchool"];
+                dailyMinutes?: number;
+            };
         };
         LauncherPolicyView: {
             deviceId: string;

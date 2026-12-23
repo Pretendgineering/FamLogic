@@ -92,6 +92,9 @@ type Service struct {
 	Sources Sources
 	Enabled func(ctx context.Context, groupID, toolID string) (bool, error)
 	Clock   func() time.Time
+	// Day says which kind of day a local date is for a person and who set it (a membership id). Nil means
+	// no day profiles: a policy's kinds are never applied.
+	Day func(ctx context.Context, groupID, subject, date string) (kind, setBy string, err error)
 }
 
 func (s *Service) now() time.Time {
@@ -381,12 +384,80 @@ func (s *Service) loadPolicy(ctx context.Context, deviceID string) (PolicyView, 
 	return v, nil
 }
 
-// GetPolicy returns a device's rules. The person it belongs to and guardians may read them.
+// GetPolicy returns a device's rules. The person it belongs to and guardians may read them. A guardian
+// reads them as written, with each kind of day's rules; the person the device belongs to gets today's
+// rules, with no kind named.
 func (s *Service) GetPolicy(ctx context.Context, a records.Actor, deviceID string) (PolicyView, error) {
-	if _, err := s.GetDevice(ctx, a, deviceID); err != nil {
+	d, err := s.GetDevice(ctx, a, deviceID)
+	if err != nil {
 		return PolicyView{}, err
 	}
-	return s.loadPolicy(ctx, deviceID)
+	pv, err := s.loadPolicy(ctx, deviceID)
+	if err != nil {
+		return pv, err
+	}
+	if me, err := s.member(ctx, a); err == nil && d.SubjectID == me {
+		loc, _ := time.LoadLocation(d.Zone)
+		pv.Policy = s.effective(ctx, a.GroupID, d.SubjectID, pv.Policy, s.now(), loc)
+	}
+	return pv, nil
+}
+
+// effective is the policy for today: the usual rules, or a kind of day's when the person's day has a kind the
+// policy has rules for and the person who set that day may set launcher rules. Anyone else's say (the child's
+// own, or someone with day-profile rights only) never changes a rule, so a looser day needs a guardian.
+// Kinds are never in the result.
+func (s *Service) effective(ctx context.Context, group, subject string, p Policy, at time.Time, loc *time.Location) Policy {
+	date := localDay(at, loc)
+	if len(p.Kinds) == 0 || s.Day == nil || subject == "" {
+		return p.ForKind("", date)
+	}
+	kind, setBy, err := s.Day(ctx, group, subject, date)
+	if err != nil || kind == "" || setBy == "" || setBy == subject {
+		return p.ForKind("", date)
+	}
+	var account string
+	if err := s.DB.QueryRowContext(ctx, `SELECT account_id FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, setBy, group).Scan(&account); err != nil {
+		return p.ForKind("", date)
+	}
+	if ok, err := s.Allow(ctx, account, group, Area, "edit_shared"); err != nil || !ok {
+		return p.ForKind("", date)
+	}
+	return p.ForKind(kind, date)
+}
+
+// checkKinds validates a policy's rules for kinds of day: each kind exists in the group, appears once, and
+// its replacement parts are valid as a policy's own would be.
+func (s *Service) checkKinds(ctx context.Context, group string, p Policy, screenTime bool) error {
+	if len(p.Kinds) > 30 {
+		return bad("too many kinds of day")
+	}
+	seen := map[string]bool{}
+	for _, k := range p.Kinds {
+		if k.Kind == "" || seen[k.Kind] {
+			return bad("each kind of day appears once")
+		}
+		seen[k.Kind] = true
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM day_profiles WHERE id = ? AND group_id = ? AND retired_at IS NULL`, k.Kind, group).Scan(&n); err != nil || n != 1 {
+			return bad("that kind of day does not exist")
+		}
+		q := p
+		q.Kinds, q.Day = nil, nil
+		if k.Bedtime != nil {
+			q.Bedtime = *k.Bedtime
+		}
+		if k.School != nil {
+			q.School = *k.School
+		}
+		if k.DailyMinutes != nil {
+			q.DailyMinutes = *k.DailyMinutes
+		}
+		if err := ValidatePolicy(q, screenTime); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // SavePolicy replaces a managed device's rules. Needs edit_shared and the
@@ -410,7 +481,11 @@ func (s *Service) SavePolicy(ctx context.Context, a records.Actor, deviceID stri
 	if d.SubjectID == me {
 		return PolicyView{}, bad("you cannot change the rules of your own device")
 	}
+	p.Day = nil // the server's own mark, never a guardian's
 	if err := ValidatePolicy(p, s.screenTimeOn(ctx, a.GroupID)); err != nil {
+		return PolicyView{}, err
+	}
+	if err := s.checkKinds(ctx, a.GroupID, p, s.screenTimeOn(ctx, a.GroupID)); err != nil {
 		return PolicyView{}, err
 	}
 	body, _ := json.Marshal(p)
@@ -720,11 +795,13 @@ func (s *Service) Evaluate(ctx context.Context, a records.Actor, deviceID string
 	if err != nil {
 		return Evaluation{}, err
 	}
-	if !d.Managed {
-		pv.Policy = Policy{Default: AccessAllowed, Apps: []AppRule{}}
-	}
 	loc, _ := time.LoadLocation(d.Zone)
 	at := s.now()
+	if !d.Managed {
+		pv.Policy = Policy{Default: AccessAllowed, Apps: []AppRule{}}
+	} else {
+		pv.Policy = s.effective(ctx, a.GroupID, d.SubjectID, pv.Policy, at, loc)
+	}
 	day := localDay(at, loc)
 	if d.SubjectID == me && len(usage) > 0 {
 		for app, m := range usage {

@@ -469,3 +469,24 @@ func (s *Service) KindsFor(ctx context.Context, group, subject, from string, day
 	}
 	return out, nil
 }
+
+// KindOn says which kind of day a date is for a person and who set it (a membership id), or "" for both when
+// none applies. Like KindsFor it checks no permission: the caller decides what the setter's word is worth.
+func (s *Service) KindOn(ctx context.Context, group, subject, date string) (kind, setBy string, err error) {
+	rules, overrides, err := s.load(ctx, group, subject)
+	if err != nil {
+		return "", "", err
+	}
+	r := Resolve(subject, date, rules, overrides)
+	if r.ProfileID == "" {
+		return "", "", nil
+	}
+	table := "day_profile_rules"
+	if r.Source == "override" {
+		table = "day_profile_overrides"
+	}
+	if err := s.DB.QueryRowContext(ctx, `SELECT created_by FROM `+table+` WHERE id = ?`, r.By).Scan(&setBy); err != nil {
+		return r.ProfileID, "", nil // setter unknown: the caller treats it as untrusted
+	}
+	return r.ProfileID, setBy, nil
+}
