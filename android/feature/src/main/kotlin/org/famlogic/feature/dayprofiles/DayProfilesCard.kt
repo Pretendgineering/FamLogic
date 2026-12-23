@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -111,6 +112,7 @@ private fun Away(model: DayProfilesModel, canSet: Boolean, me: String) {
     if (s.loaded && s.absences.isEmpty()) FamText("Nobody is away now or coming up.", style = FamTextStyle.Hint, color = c.muted)
     for (a in s.absences) {
         FamText("${model.personName(a.memberId)}: ${a.from}${if (a.until != a.from) " to ${a.until}" else ""}${if (!a.reason.isNullOrEmpty()) ". ${a.reason}" else ""}")
+        if ((canSet || a.memberId == me) && a.from <= model.todayText()) FamButton(if (a.memberId == me) "I am back" else "Back now", { model.backAway(a.id) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = (if (a.memberId == me) "I am back, away from " else "Back now, ${model.personName(a.memberId)} away from ") + a.from })
         if (canSet) FamButton("Remove time away for ${model.personName(a.memberId)} from ${a.from}", { model.removeAway(a.id) }, kind = ButtonKind.Secondary, enabled = !s.busy)
     }
     if (!canSet) return

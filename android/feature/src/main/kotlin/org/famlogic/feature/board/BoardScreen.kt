@@ -53,7 +53,26 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit, polls: org.famlogic.core.
                 for (p in BoardNotice.Priority.values()) FamButton(BoardWords.priority(p), { model.edit { it.copy(priority = p) } }, kind = if (s.priority == p) ButtonKind.Primary else ButtonKind.Secondary)
             }
             FamChoice("Pin to the top", s.pinned, { model.edit { it.copy(pinned = !it.pinned) } })
-            FamDateTimeField("Take it down on (optional)", s.expires, { v -> model.edit { it.copy(expires = v) } }, dateOnly = true)
+            FamChoice("Ask people to acknowledge it", s.required, { model.edit { it.copy(required = !it.required) } })
+            if (s.required) {
+                FamDateTimeField("Acknowledge by (optional)", s.ackBy, { v -> model.edit { it.copy(ackBy = v) } })
+                FamText("People who have not acknowledged are reminded in the last day and once it has passed. You are told once, with a count.", style = FamTextStyle.Hint, color = c.muted)
+            }
+            if (s.events.isNotEmpty()) {
+                FamText("Take it down with an event (optional)", weight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamChoice("No event", s.eventId.isEmpty(), { model.edit { it.copy(eventId = "") } })
+                    for ((id, label) in s.events) FamChoice(label, s.eventId == id, { model.edit { it.copy(eventId = id) } })
+                }
+                if (s.eventId.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                        FamChoice("when the event ends", s.eventAt == org.famlogic.core.api.models.CreateBoardNoticeRequest.EventAt.end, { model.edit { it.copy(eventAt = org.famlogic.core.api.models.CreateBoardNoticeRequest.EventAt.end) } })
+                        FamChoice("when the event starts", s.eventAt == org.famlogic.core.api.models.CreateBoardNoticeRequest.EventAt.start, { model.edit { it.copy(eventAt = org.famlogic.core.api.models.CreateBoardNoticeRequest.EventAt.start) } })
+                    }
+                    FamText("If the event moves, so does this. If it is removed, the notice stops showing.", style = FamTextStyle.Hint, color = c.muted)
+                }
+            }
+            if (s.eventId.isEmpty()) FamDateTimeField("Take it down on (optional)", s.expires, { v -> model.edit { it.copy(expires = v) } }, dateOnly = true)
             FamButton("Post notice", { model.post() }, busy = s.busy, enabled = model.canPost(s) && !s.busy)
             }
             val boardId = s.board?.id
@@ -71,6 +90,13 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit, polls: org.famlogic.core.
                 FamText(n.text)
                 val until = BoardWords.until(n.expires)
                 FamText(s.nameOf(n.author) + if (until.isNotEmpty()) " \u00b7 $until" else "", style = FamTextStyle.Hint, color = c.muted)
+                if (n.required) {
+                    n.ackDeadline?.let { FamText("Acknowledge by " + BoardWords.ackBy(it), style = FamTextStyle.Hint, color = c.muted) }
+                    if (n.acknowledged) FamText("You have acknowledged this", style = FamTextStyle.Hint, color = c.muted)
+                    else if (s.canAcknowledge) FamButton("I have read this", { model.acknowledge(n) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "I have read this, ${n.title.ifEmpty { n.text.take(30) }}" })
+                    if (n.acknowledgedBy.isNotEmpty()) FamText("Acknowledged by " + n.acknowledgedBy.joinToString(", ") { s.nameOf(it) }, style = FamTextStyle.Hint, color = c.muted)
+                    else if (n.author == model.me) FamText("Nobody has acknowledged this yet", style = FamTextStyle.Hint, color = c.muted)
+                }
                 if (n.canRemove) FamButton("Remove", { model.remove(n) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Remove notice ${n.title.ifEmpty { n.text.take(30) }}" })
             }
         }
