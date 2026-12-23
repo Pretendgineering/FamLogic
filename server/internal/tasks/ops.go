@@ -253,6 +253,9 @@ func (s *Service) setStatus(ctx context.Context, a Actor, id string, base int, c
 	if err != nil {
 		return Task{}, err
 	}
+	if s.Events != nil && status == StatusDone && !res.Replayed {
+		s.Events.Emit(ctx, a.GroupID, "task.completed", id)
+	}
 	return fromRecord(res.Record), nil
 }
 

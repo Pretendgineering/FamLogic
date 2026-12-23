@@ -87,6 +87,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/vault"
 	"github.com/pretendgineering/famlogic/server/internal/version"
 	"github.com/pretendgineering/famlogic/server/internal/wakeclock"
+	"github.com/pretendgineering/famlogic/server/internal/webhooks"
 	"github.com/pretendgineering/famlogic/server/internal/webui"
 )
 
@@ -297,6 +298,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	searchHistory := &search.History{DB: db}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
 	agentSvc := &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)}
+	hookSvc := &webhooks.Service{DB: db, Seal: keyring, Gate: hookGate{agentSvc, taskSvc}}
+	taskSvc.Events = hookSvc
 	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc, DB: db}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
@@ -450,6 +453,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}, &vault.Meetings{Records: recordsSvc, Service: meetingSvc}, &vault.Recipes{Service: recipeSvc}, &vault.MealWeeks{Service: mealSvc}, &vault.Maintenance{Records: recordsSvc}, &vault.Profiles{Records: recordsSvc}}}
 	vaultRunner := &vault.Runner{Engine: vaultEngine, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }, Logf: func(f string, a ...any) { fmt.Fprintf(errOut, f+"\n", a...) }}
 	go vaultRunner.Run(ctx)
+	go hookSvc.Run(ctx)
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, blobSvc, errOut)
 	srv := &http.Server{
 		Handler: api.Handler(api.Deps{
@@ -628,6 +632,29 @@ func purgeLoop(ctx context.Context, g *groups.Service, r *retention.Service, b *
 		case <-t.C:
 		}
 	}
+}
+
+// hookGate answers, at the moment a webhook would be sent, whether its credential is still live
+// and its maker may still see the task, using the same checks as the routes.
+type hookGate struct {
+	a *agents.Service
+	t *tasks.Service
+}
+
+func (g hookGate) Active(ctx context.Context, credentialID, area, action string) (bool, error) {
+	d, err := g.a.AuthorizeByID(ctx, credentialID, area, action)
+	return d.Allowed, err
+}
+
+func (g hookGate) Visible(ctx context.Context, accountID, groupID, recordID string) (bool, error) {
+	_, err := g.t.Get(ctx, records.Actor{AccountID: accountID, GroupID: groupID}, recordID)
+	if err == nil {
+		return true, nil
+	}
+	if errors.Is(err, tasks.ErrNotFound) || errors.Is(err, tasks.ErrNotAllowed) {
+		return false, nil
+	}
+	return false, err
 }
 
 // binEvents lets maintenance put a repeating collection day on a calendar as the

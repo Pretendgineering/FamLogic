@@ -44,7 +44,12 @@ type Fetcher struct {
 	// NoLoopback never connects to the server's own loopback address (127.0.0.0/8
 	// or ::1), even for a listed host and even when AllowPrivate is set. Cameras
 	// use it so a camera address can never point back at this server.
-	NoLoopback   bool
+	NoLoopback bool
+	// LanOnly lets a connection through only to a listed host on the home network (never a
+	// public address), so plain http can be used there and nowhere else.
+	LanOnly bool
+	// NoRedirects treats any redirect as the final answer instead of following it.
+	NoRedirects  bool
 	Timeout      time.Duration
 	MaxRedirects int
 	// Resolver and Dialer exist for tests.
@@ -73,6 +78,9 @@ func Lan(a netip.Addr) bool {
 func (f *Fetcher) mayConnect(host string, ip netip.Addr) bool {
 	if f.NoLoopback && (ip.Unmap().IsLoopback() || ip.Unmap().IsUnspecified()) {
 		return false
+	}
+	if f.LanOnly {
+		return f.listed(host) && Lan(ip)
 	}
 	if f.AllowPrivate || Public(ip) {
 		return true
@@ -178,6 +186,9 @@ func (f *Fetcher) client() *http.Client {
 		Transport: tr,
 		Timeout:   to,
 		CheckRedirect: func(req *http.Request, via []*http.Request) error {
+			if f.NoRedirects {
+				return http.ErrUseLastResponse
+			}
 			if len(via) > max {
 				return ErrRefused
 			}

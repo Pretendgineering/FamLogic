@@ -5720,6 +5720,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S30 task 5 (23 December 2026).** The MCP door, `POST /v1/mcp`, accepts only an agent credential and offers the same operations as the opted-in HTTP routes as tools: list_tasks and get_task (Read), tick_item and complete_task (Tick off). A tool is listed and callable only while the credential holds its grant and its maker still holds the right, and a call runs the same checks and service as the maker and is marked as made through the credential. Event subscriptions and webhooks are not built.
 
+**Built in S30 task 6 (23 December 2026), server side only.** Outgoing webhooks for agent credentials: a server admin's host list (empty at first), up to five webhooks per credential for `task.completed` and `task.created`, signed messages holding ids and the kind of event only, a recheck of the credential and of who may see the task at every delivery, address checks at connect time (no loopback, no link-local, plain http only to a listed home address, no redirects), five retries over about a day and then a pause with a reason, and webhooks that end with their key. No route or screen yet. Proposed; see `docs/decisions/2026-12-23-S30-webhooks.md`.
+
 #### Acceptance · `QA-API` · not run
 
 - [ ] Keep Steward off and permit one read-only integration. Reading an eligible list works, editing fails, a disallowed group is invisible and revocation blocks the next read.
