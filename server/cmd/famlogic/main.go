@@ -38,6 +38,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
+	"github.com/pretendgineering/famlogic/server/internal/journeys"
 	"github.com/pretendgineering/famlogic/server/internal/launcher"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/maintenance"
@@ -266,6 +267,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
+	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
@@ -290,6 +292,10 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	maintSvc.Register(jobEngine, db, maintenance.TaskCreator{DB: db, Tasks: taskSvc}) // reminder tasks; before the loop starts
 	if err := maintenance.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "maintenance reminders: %s", err)
+	}
+	journeySvc.Register(jobEngine) // timed-out journeys end and recipients are told; before the loop starts
+	if err := journeySvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "journey expiry: %s", err)
 	}
 	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
 	if err := calendarSvc.EnsureSourceSweep(ctx, jobEngine); err != nil {
@@ -349,6 +355,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Places:             placeSvc,
 			Location:           locationSvc,
 			PlaceReminders:     fenceSvc,
+			Journeys:           journeySvc,
 			Pantry:             pantrySvc,
 			MealHandoff:        mealSvc,
 			Timelines:          timelineSvc,
