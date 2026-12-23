@@ -9,11 +9,10 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
-	"github.com/pretendgineering/famlogic/server/internal/migrate"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
-	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
 type told struct{ account, ref string }
@@ -40,15 +39,11 @@ func (f *fx) tick(d time.Duration) { *f.now = f.now.Add(d) }
 func newFx(t *testing.T) (*fx, context.Context) {
 	t.Helper()
 	dir := t.TempDir()
-	db, err := store.Open(filepath.Join(dir, "f.db"))
+	db, err := testdb.Open(filepath.Join(dir, "f.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { db.Close() })
-	ms, _ := migrate.Embedded()
-	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
-		t.Fatal(err)
-	}
 	now := time.Date(2026, 12, 20, 8, 0, 0, 0, time.UTC)
 	clock := func() time.Time { return now }
 	master, _ := crypto.NewKey()
