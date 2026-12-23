@@ -216,6 +216,7 @@
   let bRef = $state('');
   let bStop = $state('');
   let bNotes = $state('');
+  let bExpires = $state('');
   const bookingKinds: { id: TripBooking['kind']; label: string }[] = [
     { id: 'transport', label: 'Getting there' },
     { id: 'lodging', label: 'Place to stay' },
@@ -230,13 +231,14 @@
     bRef = b?.reference ?? '';
     bStop = b?.stop ?? '';
     bNotes = b?.notes ?? '';
+    bExpires = b?.expires ?? '';
   }
   async function saveBooking() {
     const f = bookingForm;
     const t = open;
     bookingForm = null;
     if (!f || !t) return;
-    const body = { kind: bKind, title: bTitle.trim(), stop: bStop, provider: bProvider, reference: bRef, notes: bNotes };
+    const body = { kind: bKind, title: bTitle.trim(), stop: bStop, provider: bProvider, reference: bRef, notes: bNotes, expires: bExpires };
     if (f.booking) {
       const b = f.booking;
       await act(() => api.editTripBooking(group.groupId, t.id, b.id, { baseRevision: b.revision, changeId: newChangeId(), ...body }), 'Could not save this booking.');
@@ -436,6 +438,7 @@
             <strong>{b.title}</strong>
             {#if b.provider}<span class="quiet">{b.provider}</span>{/if}
             {#if b.reference}<span class="quiet">Reference {b.reference}</span>{/if}
+            {#if b.expires}<span class="quiet">Runs out {b.expires}</span>{/if}
           </button>
         {:else}
           <p class="quiet">No bookings you can see.</p>
@@ -572,6 +575,8 @@
     <Field label="Title" bind:value={bTitle} required />
     <Field label="Company" bind:value={bProvider} />
     <Field label="Confirmation number" bind:value={bRef} />
+    <Field label="Document runs out" type="date" bind:value={bExpires} />
+    <p class="quiet">For a passport or other travel document. Close to the trip, the people who can read this booking are reminded to check it, without its details.</p>
     <label class="f">Goes with this stop
       <select bind:value={bStop}>
         <option value="">None</option>

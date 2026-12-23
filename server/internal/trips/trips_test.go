@@ -454,3 +454,69 @@ func TestPreTripReminders(t *testing.T) {
 		t.Fatalf("archived trip reminded: %v", nt.sent)
 	}
 }
+
+// Travel document reminders: only the people who may read a booking are told, once, close to the trip, and the
+// notice carries neither the booking, its number nor the date.
+func TestTravelDocumentReminders(t *testing.T) {
+	f, ctx := newFx(t)
+	f.t.DB = f.rs.DB
+	nt := &fakeNotify{}
+	f.t.Notify = nt
+	tr, err := f.t.Create(ctx, f.robin, TripInput{Name: "Coast", Start: "2027-03-08", End: "2027-03-10", Travelers: []string{f.moMem}, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	soon, err := f.t.AddBooking(ctx, f.robin, tr.ID, BookingInput{Kind: "other", Title: "Passport Cedar", Reference: "P-90210", Expires: "2027-05-01", ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.AddBooking(ctx, f.robin, tr.ID, BookingInput{Kind: "other", Title: "Passport Lake", Expires: "2029-01-01", ChangeID: cid()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.AddBooking(ctx, f.robin, tr.ID, BookingInput{Kind: "other", Title: "Old card", Expires: "2027-03-09", ChangeID: cid()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.AddBooking(ctx, f.robin, tr.ID, BookingInput{Kind: "other", Title: "Bad day", Expires: "soon", ChangeID: cid()}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a bad expiry day: %v", err)
+	}
+	at := func(day string) time.Time { d, _ := time.Parse("2006-01-02", day); return d.Add(8 * time.Hour) }
+	if n, _ := f.t.Sweep(ctx, at("2027-01-01")); n != 0 {
+		t.Fatalf("told too early: %v", nt.sent)
+	}
+	n, err := f.t.Sweep(ctx, at("2027-02-01"))
+	if err != nil || n != 2 || len(nt.sent) != 2 {
+		t.Fatalf("close to the trip: %d %v %v", n, err, nt.sent)
+	}
+	var soonSeen, expiredSeen bool
+	for _, s := range nt.sent {
+		for _, bad := range []string{"Passport", "P-90210", "2027-05-01", "2027-03-09", "Old card"} {
+			if strings.Contains(s, bad) {
+				t.Fatalf("the notice leaked %q: %q", bad, s)
+			}
+		}
+		soonSeen = soonSeen || strings.Contains(s, "expires soon, check if it needs renewing")
+		expiredSeen = expiredSeen || strings.Contains(s, "will have expired by the end of the trip")
+	}
+	if !soonSeen || !expiredSeen {
+		t.Fatalf("wording: %v", nt.sent)
+	}
+	if n, _ := f.t.Sweep(ctx, at("2027-02-02")); n != 0 {
+		t.Fatalf("told twice: %v", nt.sent)
+	}
+	// A traveler who may not read the booking is told nothing; once chosen as a reader they are.
+	if _, err := f.t.SetBookingReaders(ctx, f.robin, tr.ID, []string{f.moMem}); err != nil {
+		t.Fatal(err)
+	}
+	nt.sent = nil
+	if n, _ := f.t.Sweep(ctx, at("2027-02-03")); n != 2 {
+		t.Fatalf("a new reader was not told: %d %v", n, nt.sent)
+	}
+	// A changed date is told again.
+	if _, err := f.t.EditBooking(ctx, f.robin, soon.ID, soon.Revision, BookingEdit{Expires: ptr("2027-04-01")}, cid()); err != nil {
+		t.Fatal(err)
+	}
+	nt.sent = nil
+	if n, _ := f.t.Sweep(ctx, at("2027-02-04")); n != 2 {
+		t.Fatalf("a changed date was not told again: %d %v", n, nt.sent)
+	}
+}

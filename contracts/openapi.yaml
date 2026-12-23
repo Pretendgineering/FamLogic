@@ -31761,12 +31761,22 @@ components:
             type: integer
         canChange:
           type: boolean
+        kindDays:
+          type: object
+          description: A window of its own, in days, for a kind of Activity (event, notice or task). A kind not listed follows activityDays.
+          additionalProperties:
+            type: integer
     SetFeedSettingsRequest:
       type: object
       required: [activityDays]
       properties:
         activityDays:
           type: integer
+        kindDays:
+          type: object
+          description: Replaces the windows of individual kinds when sent (event, notice or task; 0 or left out follows activityDays). Left unsent, they stay as they are.
+          additionalProperties:
+            type: integer
     ReminderSnooze:
       type: object
       required: [id, recordRef, wakeAt]
@@ -34761,6 +34771,7 @@ components:
         provider: {type: string}
         reference: {type: string, description: "Confirmation number or booking reference"}
         notes: {type: string}
+        expires: {type: string, description: "The day a travel document runs out (2027-03-08), or empty. Readers of the booking are reminded close to the trip."}
     TripBookingList:
       type: object
       required: [bookings]
@@ -34777,6 +34788,7 @@ components:
         reference: {type: string}
         notes: {type: string}
         changeId: {type: string}
+        expires: {type: string, description: "Optional day a travel document runs out, such as 2027-03-08."}
     EditTripBookingRequest:
       type: object
       required: [baseRevision, changeId]
@@ -34789,6 +34801,7 @@ components:
         provider: {type: string}
         reference: {type: string}
         notes: {type: string}
+        expires: {type: string, description: "A day such as 2027-03-08; empty clears it."}
     TripBookingReadersRequest:
       type: object
       required: [readers]

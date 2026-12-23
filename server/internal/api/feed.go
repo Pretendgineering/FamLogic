@@ -271,8 +271,21 @@ type FeedSettingsService interface {
 	SetActivityDays(ctx context.Context, a records.Actor, days int) (feed.Settings, error)
 }
 
+// FeedKindSettingsService is the optional per-kind windows; a service without it leaves them out.
+type FeedKindSettingsService interface {
+	SetKindDays(ctx context.Context, a records.Actor, kinds map[string]int) (feed.Settings, error)
+}
+
 func apiFeedSettings(s feed.Settings) FeedSettings {
-	return FeedSettings{ActivityDays: s.ActivityDays, Options: append([]int{}, feed.ActivityWindows...), CanChange: s.CanChange}
+	out := FeedSettings{ActivityDays: s.ActivityDays, Options: append([]int{}, feed.ActivityWindows...), CanChange: s.CanChange}
+	if len(s.KindDays) > 0 {
+		k := map[string]int{}
+		for kind, d := range s.KindDays {
+			k[kind] = d
+		}
+		out.KindDays = &k
+	}
+	return out
 }
 
 func feedSettingsRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedSettingsService) {
@@ -313,6 +326,12 @@ func feedSettingsRoutes(mux *http.ServeMux, id Identity, gs Groups, fs FeedSetti
 		if err != nil {
 			fail(w, err)
 			return
+		}
+		if ks, ok := fs.(FeedKindSettingsService); ok && in.KindDays != nil {
+			if s, err = ks.SetKindDays(r.Context(), a, *in.KindDays); err != nil {
+				fail(w, err)
+				return
+			}
 		}
 		writeJSON(w, http.StatusOK, apiFeedSettings(s))
 	}))

@@ -74,11 +74,12 @@ func (s *Service) Activity(ctx context.Context, a Actor, before int64, limit int
 	var page ActivityPage
 	seen := map[string]bool{}
 	cursor := before
-	window, err := s.activityWindow(ctx, a.GroupID)
+	win, err := s.activityWindows(ctx, a.GroupID)
 	if err != nil {
 		return ActivityPage{}, err
 	}
-	cutoff := s.now().Add(-window)
+	now := s.now()
+	cutoff := now.Add(-win.max)
 	for round := 0; round < 10 && len(page.Items) < limit; round++ {
 		changes, next, err := s.Records.ChangesBefore(ctx, a, cursor, limit*2)
 		if err != nil {
@@ -98,7 +99,7 @@ func (s *Service) Activity(ctx context.Context, a Actor, before int64, limit int
 			if err != nil {
 				return ActivityPage{}, err
 			}
-			if !ok {
+			if !ok || c.At.Before(now.Add(-win.of(it.Kind))) {
 				continue
 			}
 			seen[c.RecordID] = true
