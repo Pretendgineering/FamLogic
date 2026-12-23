@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -107,5 +108,29 @@ func TestChangesAreRecordedOnlyWhenTheySucceedAndNeverWithTheirContents(t *testi
 	raw := do(h, "GET", "/v1/server/audit", admin, nil).Body.String()
 	if strings.Contains(raw, "Kitchen tablet") {
 		t.Fatalf("the contents never reach the log: %s", raw)
+	}
+}
+
+// Every audited route must be a real route in the contract, so a mistyped pattern cannot quietly record nothing.
+func TestAuditedRoutesAreRealRoutes(t *testing.T) {
+	raw, err := os.ReadFile("../../../contracts/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	spec := string(raw)
+	for pattern := range auditedRoutes {
+		method, path, _ := strings.Cut(pattern, " ")
+		i := strings.Index(spec, "\n  "+path+":\n")
+		if i < 0 {
+			t.Errorf("%s: path is not in the contract", pattern)
+			continue
+		}
+		rest := spec[i+1:]
+		if j := strings.Index(rest[1:], "\n  /"); j >= 0 {
+			rest = rest[:j+1]
+		}
+		if !strings.Contains(rest, "\n    "+strings.ToLower(method)+":\n") {
+			t.Errorf("%s: method is not in the contract", pattern)
+		}
 	}
 }
