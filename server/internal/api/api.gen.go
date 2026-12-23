@@ -4156,6 +4156,9 @@ type CalendarEvent struct {
 	Audience   CalendarAudience `json:"audience"`
 	CalendarId string           `json:"calendarId"`
 
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string `json:"category,omitempty"`
+
 	// End For all-day, the day after the last day. May be empty.
 	End      string   `json:"end"`
 	ExDates  []string `json:"exDates"`
@@ -5044,12 +5047,15 @@ type CreateBoardRequest struct {
 type CreateCalendarEventRequest struct {
 	Audience   *CalendarAudience `json:"audience,omitempty"`
 	CalendarId string            `json:"calendarId"`
-	ChangeId   string            `json:"changeId"`
-	End        *string           `json:"end,omitempty"`
-	ExDates    *[]string         `json:"exDates,omitempty"`
-	Location   *string           `json:"location,omitempty"`
-	Notes      *string           `json:"notes,omitempty"`
-	RDates     *[]string         `json:"rDates,omitempty"`
+
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string   `json:"category,omitempty"`
+	ChangeId string    `json:"changeId"`
+	End      *string   `json:"end,omitempty"`
+	ExDates  *[]string `json:"exDates,omitempty"`
+	Location *string   `json:"location,omitempty"`
+	Notes    *string   `json:"notes,omitempty"`
+	RDates   *[]string `json:"rDates,omitempty"`
 
 	// Reminders Minutes before an occurrence starts that a reminder goes out.
 	Reminders *[]int  `json:"reminders,omitempty"`
@@ -5708,7 +5714,10 @@ type EditCalendarEventRequest struct {
 	CalendarId   *string `json:"calendarId,omitempty"`
 
 	// Cancel With scope occurrence, cancel that date.
-	Cancel   *bool   `json:"cancel,omitempty"`
+	Cancel *bool `json:"cancel,omitempty"`
+
+	// Category An optional short label other modules can match on, for example to offer a packing checklist.
+	Category *string `json:"category,omitempty"`
 	ChangeId string  `json:"changeId"`
 	End      *string `json:"end,omitempty"`
 	Location *string `json:"location,omitempty"`

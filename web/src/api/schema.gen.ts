@@ -10199,6 +10199,8 @@ export interface components {
             end?: string;
         };
         CalendarEvent: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             id: string;
             revision: number;
             uid: string;
@@ -10228,6 +10230,8 @@ export interface components {
             audience: components["schemas"]["CalendarAudience"];
         };
         CreateCalendarEventRequest: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             calendarId: string;
             title: string;
             notes?: string;
@@ -10244,6 +10248,8 @@ export interface components {
             changeId: string;
         };
         EditCalendarEventRequest: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             /** @enum {string} */
             scope: "series" | "occurrence" | "following";
             /** @description Required for occurrence and following. */

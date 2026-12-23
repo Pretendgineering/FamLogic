@@ -25124,6 +25124,10 @@ components:
       type: object
       required: [id, revision, uid, calendarId, title, notes, location, start, end, zone, allDay, rule, exDates, rDates, overrides, splitFrom, owner, private, audience, reminders]
       properties:
+        category:
+          type: string
+          maxLength: 40
+          description: An optional short label other modules can match on, for example to offer a packing checklist.
         id:
           type: string
         revision:
@@ -25184,6 +25188,10 @@ components:
       type: object
       required: [calendarId, title, start, zone, changeId]
       properties:
+        category:
+          type: string
+          maxLength: 40
+          description: An optional short label other modules can match on, for example to offer a packing checklist.
         calendarId:
           type: string
         title:
@@ -25224,6 +25232,10 @@ components:
       type: object
       required: [scope, baseRevision, changeId]
       properties:
+        category:
+          type: string
+          maxLength: 40
+          description: An optional short label other modules can match on, for example to offer a packing checklist.
         scope:
           type: string
           enum: [series, occurrence, following]
