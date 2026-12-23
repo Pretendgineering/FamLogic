@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Api, ApiError, type ExportPreview, type ExportRequest, type GroupMembership } from '../api/client';
+  import { bytes } from '../server/format';
   import Card from '../ui/Card.svelte';
   import Field from '../ui/Field.svelte';
   import Button from '../ui/Button.svelte';
@@ -12,8 +13,9 @@
     { id: 'tasks', label: 'Tasks, checklists, chores and routines', hint: 'CSV and JSON' },
     { id: 'calendars', label: 'Calendars and events', hint: 'iCalendar (.ics), opens in any calendar app' },
     { id: 'contacts', label: 'Contacts', hint: 'vCard (.vcf), opens in any address book' },
+    { id: 'albums', label: 'Photo albums', hint: 'The original pictures, in a folder for each album' },
   ];
-  let picked = $state<Record<string, boolean>>({ tasks: true, calendars: true, contacts: true });
+  let picked = $state<Record<string, boolean>>({ tasks: true, calendars: true, contacts: true, albums: true });
   let from = $state('');
   let to = $state('');
   let preview = $state<ExportPreview | null>(null);
@@ -28,7 +30,7 @@
   });
   // Any change to what is chosen makes an earlier look or save out of date.
   $effect(() => {
-    void [from, to, picked.tasks, picked.calendars, picked.contacts];
+    void [from, to, picked.tasks, picked.calendars, picked.contacts, picked.albums];
     preview = null;
     saved = false;
   });
@@ -84,7 +86,7 @@
     <h3>What the export holds</h3>
     <ul>
       {#each preview.included as l (l.id)}
-        <li>{l.label}: {l.count}{l.note ? `. ${l.note}` : ''}</li>
+        <li>{l.label}: {l.count}{l.bytes ? `, ${bytes(l.bytes)}` : ''}{l.note ? `. ${l.note}` : ''}</li>
       {/each}
     </ul>
     <h3>What it leaves out</h3>
