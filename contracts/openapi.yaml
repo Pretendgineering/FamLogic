@@ -16983,6 +16983,37 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display/timeline:
+    get:
+      operationId: getDisplayTimeline
+      summary: The day bar on a screen
+      description: >-
+        Called with the screen's own token. Answers with the Timeline shared with the group that this
+        screen's profile names for its day bar, as it stands now. Owner, any waiting change, linked
+        routines and edit rights are left out. A screen with no day bar, or one naming a Timeline that
+        is not shared with the whole group, gets not found.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Timeline'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen has no day bar.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/displays/{displayId}/pairing:
     parameters:
       - name: groupId

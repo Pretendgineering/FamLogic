@@ -21,6 +21,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"github.com/pretendgineering/famlogic/server/internal/timelines"
 	"github.com/pretendgineering/famlogic/server/internal/wakeclock"
 )
 
@@ -357,7 +358,7 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 // ScreenReaders are the services a screen may read from. Each is held as `any`,
 // and a route exists only for a service that has its Screen methods.
 type ScreenReaders struct {
-	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums any
+	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums, Timelines any
 }
 
 // displayScreenRoutes serves the screens themselves. They sign in with no
@@ -582,6 +583,32 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 			}
 			writeJSON(w, http.StatusOK, MaintenanceDueList{Items: out})
 		}))
+	}
+	if tl, ok := rd.Timelines.(interface {
+		ScreenTimeline(ctx context.Context, groupID, id string) (timelines.Timeline, error)
+	}); ok {
+		// The day bar is set in the screen's own profile, so this answers with the Timeline
+		// that profile names and nothing else; there is no way to ask for another one.
+		mux.HandleFunc("GET /v1/display/timeline", func(w http.ResponseWriter, r *http.Request) {
+			sc, ok := screenOf(w, r)
+			if !ok {
+				return
+			}
+			if sc.Profile == nil || !sc.Profile.Timeline.Enabled || sc.Profile.Timeline.TimelineID == "" {
+				writeError(w, http.StatusNotFound, "this screen has no day bar")
+				return
+			}
+			t, err := tl.ScreenTimeline(r.Context(), sc.GroupID, sc.Profile.Timeline.TimelineID)
+			if errors.Is(err, timelines.ErrNotFound) {
+				writeError(w, http.StatusNotFound, "this screen has no day bar")
+				return
+			}
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, apiTimeline(t))
+		})
 	}
 	if al, ok := rd.Albums.(screenAlbums); ok {
 		// A screen sees only the albums authorised for it in its own settings, and only

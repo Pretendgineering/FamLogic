@@ -6531,6 +6531,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/display/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The day bar on a screen
+         * @description Called with the screen's own token. Answers with the Timeline shared with the group that this screen's profile names for its day bar, as it stands now. Owner, any waiting change, linked routines and edit rights are left out. A screen with no day bar, or one naming a Timeline that is not shared with the whole group, gets not found.
+         */
+        get: operations["getDisplayTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/displays/{displayId}/pairing": {
         parameters: {
             query?: never;
@@ -31855,6 +31875,44 @@ export interface operations {
                 };
             };
             /** @description This screen does not show that. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getDisplayTimeline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Timeline"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen has no day bar. */
             404: {
                 headers: {
                     [name: string]: unknown;

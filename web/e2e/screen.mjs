@@ -35,7 +35,7 @@ const profile = {
   pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }, { id: 'p3', name: 'Wall', columns: 4, pageRows: 4, items: [{ id: 'wa', tile: 'board', w: 2, h: 2, col: 0, row: 0 }, { id: 'wb', tile: 'family_members', w: 2, h: 1, col: 2, row: 0 }, { id: 'wc', tile: 'wake_up_clock', w: 2, h: 1, col: 2, row: 1 }, { id: 'wd', tile: 'shopping', w: 2, h: 1, col: 0, row: 2 }, { id: 'we', tile: 'maintenance', w: 2, h: 1, col: 2, row: 2 }, { id: 'wf', tile: 'picture_frame', w: 4, h: 1, col: 0, row: 3, settings: { seconds: '8' } }] }],
   rotation: { enabled: false, seconds: 30 }, schedule: [],
   dimming: { dimAfterMinutes: 0, nightStart: -1, nightEnd: -1, nightMode: 'dim' },
-  timeline: { enabled: true, edge: 'bottom', size: 'medium', ticks: true },
+  timeline: { enabled: true, timelineId: 'tl1', edge: 'bottom', size: 'medium', ticks: true },
 };
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -58,6 +58,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/display/maintenance/due') return json({ items: [{ assetId: 'a1', assetName: 'Wagon', ruleId: 'r1', title: 'Annual test', overdue: false, soon: true, unit: '', dueOn: new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10) }] });
   if (u.pathname === '/v1/display/photos') return json({ photos: [{ id: 'ph1', revision: 1, albumId: 'al1', fileId: 'blob_a', caption: 'Beach day', taken: '', added: new Date().toISOString(), canRemove: false }] });
   if (u.pathname === '/v1/display/photos/blob_a/file') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
+  if (u.pathname === '/v1/display/timeline') return json({ id: 'tl1', ownerId: '', name: 'School day', zone: 'UTC', audience: 'group', rev: 1, canEdit: false, blocks: [{ start: 0, end: 360, label: 'Sleep', emoji: 'Z', color: '#1d3557' }, { start: 360, end: 1320, label: 'Day', emoji: 'D', color: '#ffd166' }, { start: 1320, end: 0, label: 'Night', emoji: 'N', color: '#1d3557' }] });
   if (u.pathname === '/v1/display/screen') {
     if (locked) return json({ error: 'this screen is not paired' }, 401);
     return json({ display: { id: 'ds1', name: 'Kitchen TV', room: 'Kitchen' }, profile, viewer: { modules: ['meals'], addGroceries: false, timers: false }, at: new Date().toISOString() });
@@ -77,6 +78,9 @@ await page.waitForSelector('text=Pizza night');
 check(sent.some((x) => x.includes('/v1/display/calendar/occurrences Bearer dsp_abc')), 'the calendar tile reads through the screen route');
 check(!sent.some((x) => /\/v1\/groups\//.test(x)), 'a screen never calls an account route');
 check(await page.locator('.bar').count() === 1, 'the day bar shows');
+await page.waitForSelector('.bar .block');
+check(await page.locator('.bar .block').count() === 3, 'the Timeline blocks are drawn on the bar');
+check(await page.locator('.travel').count() === 1 && (await page.locator('.travel').textContent()).length > 0, 'a label travels with the marker');
 check((await page.evaluate(() => localStorage.getItem('famlogic.session'))) === null, 'no account is ever stored');
 if (shots) await page.screenshot({ path: path.join(shots, 'screen-running.png') });
 await page.keyboard.press('ArrowRight');
