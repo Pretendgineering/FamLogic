@@ -21630,6 +21630,342 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/contacts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSafetyContacts
+      summary: The people I chose to tell
+      description: "Exactly who a check-in or alert will reach, and who hears only if nobody answers."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyContactList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setSafetyContacts
+      summary: Choose who to tell
+      description: "Replaces my contacts. Each must be another member of this group. FamLogic messaging does not contact emergency services."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyContactsRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyContactList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/checkins:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: createSafetyCheckIn
+      summary: Check in
+      description: "I am safe, or I have arrived. Tells my primary contacts; the answer says when nobody was told. Practice records what would happen and sends nothing."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyCheckInRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyCheckIn'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/alerts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSafetyAlerts
+      summary: Safety alerts about me or sent to me
+      description: "Each recipient shows sent and acknowledged apart. Sent means handed to the notification outbox, never delivered or seen."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyAlertList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/alerts/{alertId}/acknowledge:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: alertId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: acknowledgeSafetyAlert
+      summary: I have seen this alert
+      description: "Opening a notice is not acknowledging it; this is the explicit answer."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/plans:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSafetyPlans
+      summary: Arrival windows that cover me or that I set
+      description: "With today's state."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyPlanList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createSafetyPlan
+      summary: Set an arrival window
+      description: "On these days, between start and end, the person should check in. Setting one for someone else needs the assign action."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetyPlanRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetyPlan'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/plans/{planId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: planId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeSafetyPlan
+      summary: Remove an arrival window
+      description: "Only the person who set it."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -28307,3 +28643,106 @@ components:
               date: {type: string}
               before: {$ref: '#/components/schemas/DayResolution'}
               after: {$ref: '#/components/schemas/DayResolution'}
+    SafetyContact:
+      type: object
+      required: [membershipId, name, role]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+        role: {type: string, enum: [primary, escalation]}
+    SafetyContactList:
+      type: object
+      required: [contacts]
+      properties:
+        contacts: {type: array, items: {$ref: '#/components/schemas/SafetyContact'}}
+    SafetyContactInput:
+      type: object
+      required: [membershipId, role]
+      properties:
+        membershipId: {type: string}
+        role: {type: string, enum: [primary, escalation]}
+    SafetyContactsRequest:
+      type: object
+      required: [contacts]
+      properties:
+        contacts: {type: array, items: {$ref: '#/components/schemas/SafetyContactInput'}}
+    SafetyCheckInRequest:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [safe, arrived]}
+        note: {type: string}
+        practice: {type: boolean, description: "A rehearsal: nothing is sent."}
+    SafetyCheckIn:
+      type: object
+      required: [id, kind, note, practice, at, alertId]
+      properties:
+        id: {type: string}
+        kind: {type: string, enum: [safe, arrived]}
+        note: {type: string}
+        practice: {type: boolean}
+        at: {type: string}
+        alertId: {type: string, description: "Empty when I have no primary contacts, so nobody was told."}
+    SafetyRecipient:
+      type: object
+      required: [membershipId, name, role, state, sentAt, acknowledgedAt]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+        role: {type: string, enum: [primary, escalation]}
+        state: {type: string, enum: [sent, simulated, failed], description: "Handed to the outbox, only rehearsed, or could not be handed over. Never delivered."}
+        sentAt: {type: string}
+        acknowledgedAt: {type: string, description: "Empty until that person explicitly acknowledged."}
+    SafetyAlert:
+      type: object
+      required: [id, subject, subjectId, kind, ref, practice, at, recipients]
+      properties:
+        id: {type: string}
+        subject: {type: string}
+        subjectId: {type: string}
+        kind: {type: string, enum: [checkin, missed_arrival]}
+        ref: {type: string}
+        practice: {type: boolean}
+        at: {type: string}
+        recipients: {type: array, items: {$ref: '#/components/schemas/SafetyRecipient'}}
+    SafetyAlertList:
+      type: object
+      required: [alerts]
+      properties:
+        alerts: {type: array, items: {$ref: '#/components/schemas/SafetyAlert'}}
+    SafetyPlanRequest:
+      type: object
+      required: [label, days, startMin, endMin, zone]
+      properties:
+        subject: {type: string, description: "Membership id; left out for myself."}
+        label: {type: string}
+        days: {type: array, items: {type: integer, minimum: 0, maximum: 6}, description: "0 is Sunday."}
+        startMin: {type: integer, description: "Minutes after midnight in the zone."}
+        endMin: {type: integer}
+        zone: {type: string, description: "An IANA time zone name."}
+        graceMin: {type: integer}
+        escalateMin: {type: integer, description: "Minutes after the grace period before escalation contacts hear; 0 for none."}
+        practice: {type: boolean}
+    SafetyPlan:
+      type: object
+      required: [id, subject, subjectId, setBy, setById, label, days, startMin, endMin, zone, graceMin, escalateMin, practice, today]
+      properties:
+        id: {type: string}
+        subject: {type: string}
+        subjectId: {type: string}
+        setBy: {type: string}
+        setById: {type: string}
+        label: {type: string}
+        days: {type: array, items: {type: integer}}
+        startMin: {type: integer}
+        endMin: {type: integer}
+        zone: {type: string}
+        graceMin: {type: integer}
+        escalateMin: {type: integer}
+        practice: {type: boolean}
+        today: {type: string, description: "waiting, nudged, arrived, missed or escalated; empty when the window is not today."}
+    SafetyPlanList:
+      type: object
+      required: [plans]
+      properties:
+        plans: {type: array, items: {$ref: '#/components/schemas/SafetyPlan'}}
