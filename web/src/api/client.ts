@@ -153,6 +153,9 @@ export type DisplayProfile = components['schemas']['DisplayProfile'];
 export type Album = components['schemas']['Album'];
 export type AlbumPhoto = components['schemas']['AlbumPhoto'];
 export type ImmichSource = components['schemas']['ImmichSource'];
+export type Camera = components['schemas']['Camera'];
+export type CameraViewer = components['schemas']['CameraViewer'];
+export type AddCameraRequest = components['schemas']['AddCameraRequest'];
 export type DisplayPage = components['schemas']['DisplayPage'];
 export type DisplayRule = components['schemas']['DisplayRule'];
 export type DisplayPreview = components['schemas']['DisplayPreview'];
@@ -570,6 +573,27 @@ export class Api {
     const t = this.token();
     const res = await this.fetcher(`/v1/groups/${encodeURIComponent(groupId)}/blobs/${encodeURIComponent(blobId)}`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });
     if (!res.ok) throw new ApiError('Could not open the file.', res.status);
+    return res.blob();
+  }
+  cameras = (groupId: string) => this.call<{ cameras: Camera[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/cameras`);
+  addCamera = (groupId: string, r: AddCameraRequest) => this.call<Camera>('POST', `/v1/groups/${encodeURIComponent(groupId)}/cameras`, r);
+  deleteCamera = (groupId: string, cameraId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}`);
+  cameraViewers = (groupId: string, cameraId: string) => this.call<{ viewers: CameraViewer[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/viewers`);
+  grantCameraView = (groupId: string, cameraId: string, membershipId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/viewers/${encodeURIComponent(membershipId)}`);
+  revokeCameraView = (groupId: string, cameraId: string, membershipId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/viewers/${encodeURIComponent(membershipId)}`);
+  /** One picture from a camera, read just now. It is shown and dropped, never kept. */
+  async cameraSnapshot(groupId: string, cameraId: string): Promise<Blob> {
+    const t = this.token();
+    let res: Response;
+    try {
+      res = await this.fetcher(`/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/snapshot`, { headers: t ? { Authorization: `Bearer ${t}` } : {}, cache: 'no-store' });
+    } catch {
+      throw new ApiError('Cannot reach the server. Check the connection and try again.', 0);
+    }
+    if (!res.ok) {
+      const data = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new ApiError(data?.error ?? 'Could not get a picture from this camera.', res.status, data);
+    }
     return res.blob();
   }
   albums = (groupId: string) => this.call<{ albums: Album[]; canMakeShared: boolean; canMakePrivate: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/albums`);

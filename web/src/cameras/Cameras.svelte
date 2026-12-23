@@ -1,0 +1,245 @@
+<script lang="ts">
+  // Cameras: pictures from home cameras, on request. A picture is read from the camera when
+  // you ask, shown with the time it was taken and dropped when you hide it or leave; nothing
+  // is kept. Seeing a camera takes a viewing grant for you and that camera, which a Group
+  // Admin gives and takes back. This is a snapshot, never live video, and says so.
+  import { onDestroy, onMount, untrack } from 'svelte';
+  import { Api, ApiError, type Camera, type GroupMembership, type Member } from '../api/client';
+  import Banner from '../ui/Banner.svelte';
+  import Button from '../ui/Button.svelte';
+  import Card from '../ui/Card.svelte';
+  import Dialog from '../ui/Dialog.svelte';
+  import EmptyState from '../ui/EmptyState.svelte';
+  import Field from '../ui/Field.svelte';
+  import Skeleton from '../ui/Skeleton.svelte';
+  import { takenAt } from './plan';
+
+  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+
+  let list = $state<Camera[]>([]);
+  let loading = $state(true);
+  let error = $state('');
+  let off = $state(false);
+  const admin = $derived(group.isGroupAdmin);
+
+  // The pictures on screen, by camera id: an object address and when it was taken.
+  let pics = $state<Record<string, { url: string; at: Date }>>({});
+  let busy = $state('');
+  let notes = $state<Record<string, string>>({});
+
+  function drop(id: string) {
+    const p = pics[id];
+    if (p) URL.revokeObjectURL(p.url);
+    const { [id]: _gone, ...rest } = pics;
+    pics = rest;
+  }
+  function dropAll() {
+    for (const id of Object.keys(pics)) drop(id);
+  }
+  onDestroy(dropAll);
+
+  async function load() {
+    try {
+      list = (await api.cameras(group.groupId)).cameras;
+      // A camera that is no longer yours leaves the screen at once, picture and all.
+      for (const id of Object.keys(pics)) if (!list.some((c) => c.id === id && c.canView)) drop(id);
+      error = '';
+      off = false;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) off = true;
+      else error = e instanceof ApiError ? e.message : 'Could not load cameras.';
+    } finally {
+      loading = false;
+    }
+  }
+  onMount(load);
+  let seen = untrack(() => refresh);
+  $effect(() => {
+    if (refresh !== seen) {
+      seen = refresh;
+      void load();
+    }
+  });
+
+  async function show(c: Camera) {
+    busy = `show:${c.id}`;
+    notes = { ...notes, [c.id]: '' };
+    try {
+      const blob = await api.cameraSnapshot(group.groupId, c.id);
+      drop(c.id);
+      pics = { ...pics, [c.id]: { url: URL.createObjectURL(blob), at: new Date() } };
+    } catch (e) {
+      drop(c.id);
+      if (e instanceof ApiError && e.status === 404) {
+        notes = { ...notes, [c.id]: 'You can no longer see this camera.' };
+        await load();
+      } else if (e instanceof ApiError && e.status === 429) {
+        notes = { ...notes, [c.id]: 'Wait a moment, then ask again.' };
+      } else {
+        notes = { ...notes, [c.id]: e instanceof ApiError ? e.message : 'Could not get a picture from this camera.' };
+        await load();
+      }
+    } finally {
+      busy = '';
+    }
+  }
+
+  // Adding a camera (Group Admin).
+  let name = $state('');
+  let address = $state('');
+  let user = $state('');
+  let pass = $state('');
+  let addError = $state('');
+  async function add() {
+    busy = 'add';
+    addError = '';
+    try {
+      await api.addCamera(group.groupId, { name: name.trim(), snapshotUrl: address.trim(), ...(user ? { username: user, password: pass } : {}) });
+      name = address = user = pass = '';
+      await load();
+    } catch (e) {
+      addError = e instanceof ApiError ? e.message : 'Could not add this camera.';
+    } finally {
+      busy = '';
+    }
+  }
+
+  // Who may view one camera (Group Admin): a switch for each member.
+  let viewing = $state<Camera | null>(null);
+  let members = $state<Member[]>([]);
+  let granted = $state<Set<string>>(new Set());
+  let grantError = $state('');
+  async function openViewers(c: Camera) {
+    grantError = '';
+    viewing = c;
+    try {
+      const [m, v] = await Promise.all([api.members(group.groupId), api.cameraViewers(group.groupId, c.id)]);
+      members = m.members;
+      granted = new Set(v.viewers.map((x) => x.membershipId));
+    } catch (e) {
+      grantError = e instanceof ApiError ? e.message : 'Could not load who can view.';
+    }
+  }
+  async function toggle(m: Member, on: boolean) {
+    if (!viewing) return;
+    grantError = '';
+    try {
+      if (on) await api.grantCameraView(group.groupId, viewing.id, m.membershipId);
+      else await api.revokeCameraView(group.groupId, viewing.id, m.membershipId);
+      const next = new Set(granted);
+      if (on) next.add(m.membershipId);
+      else next.delete(m.membershipId);
+      granted = next;
+      await load();
+    } catch (e) {
+      grantError = e instanceof ApiError ? e.message : 'Could not change who can view.';
+    }
+  }
+
+  let removing = $state<Camera | null>(null);
+  async function remove() {
+    if (!removing) return;
+    const c = removing;
+    try {
+      await api.deleteCamera(group.groupId, c.id);
+      drop(c.id);
+      removing = null;
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not remove this camera.';
+      removing = null;
+    }
+  }
+</script>
+
+<Card title="Cameras">
+  {#if error}<Banner kind="error">{error}</Banner>{/if}
+  {#if loading}
+    <Skeleton lines={3} />
+  {:else if off}
+    <EmptyState what="Cameras are not available on this server." />
+  {:else}
+    {#if list.length === 0}
+      <EmptyState what={admin ? 'No cameras yet. Add one below.' : 'No cameras are shared with you yet. A Group Admin can share one.'} />
+    {/if}
+    <ul class="cams">
+      {#each list as c (c.id)}
+        <li class="cam">
+          <div class="head">
+            <h3>{c.name}</h3>
+            {#if c.status === 'offline'}<span class="tag">Offline</span>{/if}
+            {#if admin && c.host}<span class="hint">{c.host}</span>{/if}
+          </div>
+          {#if pics[c.id]}
+            <img src={pics[c.id].url} alt="Picture from {c.name}" />
+            <p class="hint">Snapshot taken at {takenAt(pics[c.id].at)}. This is not live video.</p>
+          {/if}
+          {#if notes[c.id]}<p class="note" role="status">{notes[c.id]}</p>{/if}
+          <div class="row">
+            {#if c.canView}
+              <Button busy={busy === `show:${c.id}`} onclick={() => void show(c)}>{pics[c.id] ? 'Refresh picture' : 'Show picture'}</Button>
+              {#if pics[c.id]}<Button variant="secondary" onclick={() => drop(c.id)}>Hide</Button>{/if}
+            {:else if admin}
+              <p class="hint">You do not have a viewing grant for this camera.</p>
+            {/if}
+            {#if admin}
+              <Button variant="secondary" onclick={() => void openViewers(c)}>Who can view</Button>
+              <Button variant="secondary" onclick={() => (removing = c)}>Remove</Button>
+            {/if}
+          </div>
+        </li>
+      {/each}
+    </ul>
+    {#if admin}
+      <h3>Add a camera</h3>
+      <p class="hint">Give the address that answers with one picture. The server admin must have listed its address first. The password stays on the server.</p>
+      {#if addError}<Banner kind="error">{addError}</Banner>{/if}
+      <form onsubmit={(e) => { e.preventDefault(); void add(); }}>
+        <Field label="Name" bind:value={name} required />
+        <Field label="Picture address" bind:value={address} type="url" required />
+        <Field label="Username (if the camera asks)" bind:value={user} autocomplete="off" />
+        <Field label="Password" bind:value={pass} type="password" autocomplete="off" />
+        <div class="row"><Button type="submit" busy={busy === 'add'}>Add camera</Button></div>
+      </form>
+    {/if}
+  {/if}
+</Card>
+
+<Dialog open={viewing !== null} title={viewing ? `Who can view ${viewing.name}` : ''} onclose={() => (viewing = null)}>
+  {#if grantError}<Banner kind="error">{grantError}</Banner>{/if}
+  <p class="hint">Being in the group, or being an admin, does not let anyone see a camera. Tick each person who may.</p>
+  <ul class="people">
+    {#each members as m (m.membershipId)}
+      <li>
+        <label class="check">
+          <input type="checkbox" checked={granted.has(m.membershipId)} onchange={(e) => void toggle(m, (e.currentTarget as HTMLInputElement).checked)} />
+          <span>{m.displayName}</span>
+        </label>
+      </li>
+    {/each}
+  </ul>
+  {#snippet actions()}<Button onclick={() => (viewing = null)}>Done</Button>{/snippet}
+</Dialog>
+
+<Dialog open={removing !== null} title="Remove this camera?" onclose={() => (removing = null)}>
+  <p>{removing?.name} and everyone's viewing grants for it will be removed. The camera itself is not touched.</p>
+  {#snippet actions()}
+    <Button variant="secondary" onclick={() => (removing = null)}>Keep it</Button>
+    <Button onclick={() => void remove()}>Remove camera</Button>
+  {/snippet}
+</Dialog>
+
+<style>
+  h3 { margin: 0; font-size: var(--font-card); }
+  .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
+  .note { margin: var(--s1) 0 0; }
+  .cams, .people { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s3); }
+  .cam { border: 2px solid var(--c-line); border-radius: var(--r-tile); background: var(--c-surface); padding: var(--s3); display: grid; gap: var(--s2); }
+  .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+  .tag { font-size: var(--font-hint); color: var(--c-muted); border: 1px solid var(--c-line); border-radius: var(--r-badge); padding: 0 var(--s2); }
+  .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: var(--s1) 0; }
+  img { display: block; max-width: 100%; height: auto; border-radius: var(--r-field); background: var(--c-line); }
+  form { display: grid; gap: var(--s2); }
+  .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
+  .check input { width: 1.25rem; height: 1.25rem; }
+</style>

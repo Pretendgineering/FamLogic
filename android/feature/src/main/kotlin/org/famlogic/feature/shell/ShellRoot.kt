@@ -254,8 +254,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
                 searchOpen = false
                 when (val d = org.famlogic.core.search.SearchWords.destination(hit.module)) {
                     org.famlogic.core.search.Destination.Tasks -> { model.tasks.reveal(hit.id); model.go(Section.Tasks) }
-                    org.famlogic.core.search.Destination.Calendar -> model.go(Section.Calendar)
-                    is org.famlogic.core.search.Destination.GroupPart -> { model.openPart.value = d.feature; model.go(Section.Groups) }
+                    org.famlogic.core.search.Destination.Calendar -> { if (hit.kind == "event") model.calendar.reveal(hit.id, hit.`when`?.atZoneSameInstant(java.time.ZoneId.systemDefault())?.toLocalDate()); model.go(Section.Calendar) }
+                    is org.famlogic.core.search.Destination.GroupPart -> { when (hit.module) { "recipes" -> model.recipes.reveal(hit.id); "contacts" -> model.contacts.reveal(hit.id) };  model.openPart.value = d.feature; model.go(Section.Groups) }
                     org.famlogic.core.search.Destination.Board -> model.openHome.value = "board"
                     org.famlogic.core.search.Destination.Feed -> model.openHome.value = "feed"
                     org.famlogic.core.search.Destination.Home -> {}

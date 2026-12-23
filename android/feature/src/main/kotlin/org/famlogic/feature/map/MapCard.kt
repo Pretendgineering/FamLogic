@@ -62,6 +62,10 @@ fun MapCard(model: MapModel, phone: PhoneLocation = NoPhoneLocation) {
             FamButton("Allow location", phone::ask)
         }
 
+        val tiles = s.services?.takeIf { it.tiles }
+        val points = s.places.mapNotNull { pl -> pl.centre?.let { org.famlogic.core.map.MapPoint(it.lat, it.lng, pl.name) } } + s.people.mapNotNull { p -> p.position?.let { org.famlogic.core.map.MapPoint(it.lat, it.lng, model.name(p.membershipId)) } }
+        if (tiles != null && points.isNotEmpty()) MapPicture(points, tiles.tileUrl, tiles.attribution)
+
         FamText("Sharing with me", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         if (s.loaded && s.people.isEmpty()) FamText("No people sharing with you yet.", style = FamTextStyle.Hint, color = c.muted)
         for (p in s.people) {
