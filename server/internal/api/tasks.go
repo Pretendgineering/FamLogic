@@ -106,7 +106,7 @@ func nonNil(in []string) []string {
 	return in
 }
 
-func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
+func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService, ag AgentAuth) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
 		var res *policy.ResolutionError
@@ -141,7 +141,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 		}
 		return true
 	}
-	mux.HandleFunc("GET /v1/groups/{groupId}/tasks", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+	mux.HandleFunc("GET /v1/groups/{groupId}/tasks", agentOr(id, ag, "tasks", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
 		if !ok {
 			return
@@ -234,7 +234,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService) {
 			Due []string `json:"due"`
 		}{d})
 	}))
-	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+	mux.HandleFunc("GET /v1/groups/{groupId}/tasks/{taskId}", agentOr(id, ag, "tasks", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, false)
 		if !ok {
 			return
