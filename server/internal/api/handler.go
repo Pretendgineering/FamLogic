@@ -139,6 +139,8 @@ type Deps struct {
 	Agents AgentService
 	// AgentAuth accepts an agent credential on the few routes that opt in. Nil refuses every credential.
 	AgentAuth AgentAuth
+	// MCP serves the Model Context Protocol door for agent credentials. Nil leaves it off.
+	MCP MCPGroups
 	// PlaceReminders serves personal place reminders. Nil leaves them off.
 	PlaceReminders PlaceReminderService
 	// MapServices serves the outside map services, off until a server admin switches them on. Nil leaves them off.
@@ -266,6 +268,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks, d.AgentAuth)
+			if d.MCP != nil {
+				mcpRoutes(mux, d.Groups, d.MCP, d.Tasks)
+			}
 			if tt, ok := d.Tasks.(TemplateService); ok {
 				templateRoutes(mux, d.Identity, d.Groups, tt)
 			}
