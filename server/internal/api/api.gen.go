@@ -2095,6 +2095,42 @@ func (e PlaceShape) Valid() bool {
 	}
 }
 
+// Defines values for PlaceReminderDirection.
+const (
+	PlaceReminderDirectionArrive PlaceReminderDirection = "arrive"
+	PlaceReminderDirectionLeave  PlaceReminderDirection = "leave"
+)
+
+// Valid indicates whether the value is a known member of the PlaceReminderDirection enum.
+func (e PlaceReminderDirection) Valid() bool {
+	switch e {
+	case PlaceReminderDirectionArrive:
+		return true
+	case PlaceReminderDirectionLeave:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PlaceReminderRequestDirection.
+const (
+	PlaceReminderRequestDirectionArrive PlaceReminderRequestDirection = "arrive"
+	PlaceReminderRequestDirectionLeave  PlaceReminderRequestDirection = "leave"
+)
+
+// Valid indicates whether the value is a known member of the PlaceReminderRequestDirection enum.
+func (e PlaceReminderRequestDirection) Valid() bool {
+	switch e {
+	case PlaceReminderRequestDirectionArrive:
+		return true
+	case PlaceReminderRequestDirectionLeave:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PlaceRequestColor.
 const (
 	PlaceRequestColorBlue   PlaceRequestColor = "blue"
@@ -6481,6 +6517,40 @@ type PlacePoint struct {
 	Lng float64 `json:"lng"`
 }
 
+// PlaceReminder defines model for PlaceReminder.
+type PlaceReminder struct {
+	CooldownMin int                    `json:"cooldownMin"`
+	Direction   PlaceReminderDirection `json:"direction"`
+	Done        bool                   `json:"done"`
+	Id          string                 `json:"id"`
+	LastFired   string                 `json:"lastFired"`
+	Once        bool                   `json:"once"`
+	PlaceId     string                 `json:"placeId"`
+	PlaceName   string                 `json:"placeName"`
+	Text        string                 `json:"text"`
+}
+
+// PlaceReminderDirection defines model for PlaceReminder.Direction.
+type PlaceReminderDirection string
+
+// PlaceReminderList defines model for PlaceReminderList.
+type PlaceReminderList struct {
+	Reminders []PlaceReminder `json:"reminders"`
+}
+
+// PlaceReminderRequest defines model for PlaceReminderRequest.
+type PlaceReminderRequest struct {
+	// CooldownMin Minutes before the same reminder may fire again. Left out means 30, up to 1440.
+	CooldownMin *int                          `json:"cooldownMin,omitempty"`
+	Direction   PlaceReminderRequestDirection `json:"direction"`
+	Once        *bool                         `json:"once,omitempty"`
+	PlaceId     string                        `json:"placeId"`
+	Text        string                        `json:"text"`
+}
+
+// PlaceReminderRequestDirection defines model for PlaceReminderRequest.Direction.
+type PlaceReminderRequestDirection string
+
 // PlaceRequest defines model for PlaceRequest.
 type PlaceRequest struct {
 	Address *string            `json:"address,omitempty"`
@@ -8522,6 +8592,9 @@ type ConfirmPurchaseJSONRequestBody = ConfirmPurchaseRequest
 
 // AdjustPantryItemJSONRequestBody defines body for AdjustPantryItem for application/json ContentType.
 type AdjustPantryItemJSONRequestBody = AdjustPantryRequest
+
+// CreatePlaceReminderJSONRequestBody defines body for CreatePlaceReminder for application/json ContentType.
+type CreatePlaceReminderJSONRequestBody = PlaceReminderRequest
 
 // CreatePlaceJSONRequestBody defines body for CreatePlace for application/json ContentType.
 type CreatePlaceJSONRequestBody = PlaceRequest
