@@ -305,8 +305,10 @@ func (s *Service) Delete(ctx context.Context, a records.Actor, id string) error 
 	if !s.isAdmin(ctx, a) {
 		return ErrNotAllowed
 	}
-	if _, err := s.DB.ExecContext(ctx, `DELETE FROM camera_grants WHERE camera_id IN (SELECT id FROM cameras WHERE id = ? AND group_id = ?)`, id, a.GroupID); err != nil {
-		return err
+	for _, t := range []string{"camera_grants", "camera_display_grants"} {
+		if _, err := s.DB.ExecContext(ctx, `DELETE FROM `+t+` WHERE camera_id IN (SELECT id FROM cameras WHERE id = ? AND group_id = ?)`, id, a.GroupID); err != nil {
+			return err
+		}
 	}
 	res, err := s.DB.ExecContext(ctx, `DELETE FROM cameras WHERE id = ? AND group_id = ?`, id, a.GroupID)
 	if err != nil {
@@ -404,40 +406,45 @@ func (s *Service) Snapshot(ctx context.Context, a records.Actor, id string) (Sna
 	if err != nil {
 		return Snapshot{}, err
 	}
-	var url_, host string
+	var url_ string
 	var sealed []byte
-	err = s.DB.QueryRowContext(ctx, `SELECT c.snapshot_url, c.host, c.sealed_login FROM cameras c
+	err = s.DB.QueryRowContext(ctx, `SELECT c.snapshot_url, c.sealed_login FROM cameras c
 		JOIN camera_grants g ON g.camera_id = c.id AND g.membership_id = ?
-		WHERE c.id = ? AND c.group_id = ?`, me, id, a.GroupID).Scan(&url_, &host, &sealed)
+		WHERE c.id = ? AND c.group_id = ?`, me, id, a.GroupID).Scan(&url_, &sealed)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Snapshot{}, ErrNotFound
 	}
 	if err != nil {
 		return Snapshot{}, err
 	}
+	return s.fetch(ctx, a.GroupID, id, url_, sealed, func() (bool, error) {
+		var still int
+		err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM camera_grants WHERE camera_id = ? AND membership_id = ?`, id, me).Scan(&still)
+		return still > 0, err
+	})
+}
+
+// fetch reads a picture for a caller already shown to hold a grant, remembers how the read went, and
+// checks the grant once more afterwards: one taken back while the camera was answering still stops this picture.
+func (s *Service) fetch(ctx context.Context, groupID, id, address string, sealed []byte, stillGranted func() (bool, error)) (Snapshot, error) {
 	if !s.gap(id) {
 		return Snapshot{}, ErrTooSoon
 	}
 	var l login
 	if sealed != nil {
-		b, err := s.Seal.Open(ctx, a.GroupID, "camera", sealed, []byte(id))
-		if err != nil {
-			return Snapshot{}, ErrUnreachable
-		}
-		if json.Unmarshal(b, &l) != nil {
+		b, err := s.Seal.Open(ctx, groupID, "camera", sealed, []byte(id))
+		if err != nil || json.Unmarshal(b, &l) != nil {
 			return Snapshot{}, ErrUnreachable
 		}
 	}
-	snap, err := s.read(ctx, url_, l.User, l.Pass)
+	snap, err := s.read(ctx, address, l.User, l.Pass)
 	at := s.now().UTC().Format(time.RFC3339Nano)
 	if err != nil {
 		_, _ = s.DB.ExecContext(ctx, `UPDATE cameras SET last_fail_at = ? WHERE id = ?`, at, id)
 		return Snapshot{}, err
 	}
 	_, _ = s.DB.ExecContext(ctx, `UPDATE cameras SET last_ok_at = ? WHERE id = ?`, at, id)
-	// A grant taken back while the camera was answering still stops this picture.
-	var still int
-	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM camera_grants WHERE camera_id = ? AND membership_id = ?`, id, me).Scan(&still); err != nil || still == 0 {
+	if ok, err := stillGranted(); err != nil || !ok {
 		return Snapshot{}, ErrNotFound
 	}
 	return snap, nil
