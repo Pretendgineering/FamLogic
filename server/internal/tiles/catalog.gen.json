@@ -518,6 +518,62 @@
           "default": ""
         }
       ]
+    },
+    {
+      "id": "apps",
+      "label": "Apps",
+      "module": "launcher",
+      "clients": [
+        "android"
+      ],
+      "sizes": [
+        "1x1",
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "1x1",
+      "essential": {
+        "1x1": "The word Apps, opening the app list",
+        "2x1": "The word Apps and how many apps are open to you",
+        "2x2": "The word Apps and the favourite apps that are open to you"
+      },
+      "empty": "No apps to show",
+      "denied": "This device is not set up as a Launcher",
+      "easy": true
+    },
+    {
+      "id": "folder",
+      "label": "Folder",
+      "module": "launcher",
+      "clients": [
+        "android"
+      ],
+      "sizes": [
+        "1x1",
+        "2x2"
+      ],
+      "minimum": "1x1",
+      "essential": {
+        "1x1": "The folder's name and how many apps are in it",
+        "2x2": "The folder's name and its apps"
+      },
+      "empty": "This folder has no apps",
+      "denied": "This device is not set up as a Launcher",
+      "easy": true,
+      "settings": [
+        {
+          "key": "name",
+          "label": "Folder name",
+          "type": "string",
+          "default": "Folder"
+        },
+        {
+          "key": "apps",
+          "label": "Apps in this folder",
+          "type": "string",
+          "default": ""
+        }
+      ]
     }
   ]
 }

@@ -66,6 +66,7 @@ type Service struct {
 	DB     *sql.DB
 	Allow  records.Authorize
 	Notify Notifier
+	Seal   records.Sealer // the emergency card is sealed
 	Clock  func() time.Time
 }
 

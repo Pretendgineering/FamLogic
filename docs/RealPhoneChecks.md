@@ -81,3 +81,10 @@ Use two real phones signed in to two accounts of one test group (one will share,
 2. Turn the phone's data off, cross midnight, then turn it on. The new day's rules arrive without opening the app again.
 3. Change the phone's time zone to one whose date differs. The rules refresh and the bedtime follows the new local day.
 4. Restart the phone after midnight. The launcher shows the new day's rules on first open.
+
+## Launcher: Apps and Folder tiles (S25)
+
+1. As the Launcher, edit Home and add an Apps tile. Pressing it opens the app list. At the larger sizes it shows how many apps are open and the favourites.
+2. Add a Folder tile, name it, and tick three apps, one of them an app a grown-up has closed. Pressing the folder lists the three. The closed app shows why it is closed and offers to ask; pressing it never opens it.
+3. On a device that can only hide shortcuts, the closed app is left out of the folder.
+4. Uninstall one of the folder's apps. It disappears from the folder without an error.

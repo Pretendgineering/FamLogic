@@ -50,3 +50,10 @@ export function sosRecipientLine(r: Pick<SafetySosRecipient, 'name' | 'state' | 
   const answer = r.response === 'on_my_way' ? `on the way, about ${r.etaMin} ${r.etaMin === 1 ? 'minute' : 'minutes'}` : r.response === 'seen' ? 'has seen it' : 'no answer yet';
   return `${r.name}: ${sent}, ${answer}`;
 }
+
+/** One item per line, as typed in the card's text boxes. */
+export const linesToItems = (text: string): string[] => text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+export const itemsToLines = (items: readonly string[]): string => items.join('\n');
+
+/** Who read the card and when, for its owner. */
+export const viewLine = (v: { viewer: string; at: string }): string => `${v.viewer} read it on ${v.at.slice(0, 10)}`;
