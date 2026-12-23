@@ -2170,6 +2170,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
 
+**Built in S21 task 17 (Proposed engineering choices):** kudos are rows of their own in a `kudos` table rather than Feed records, because their stars, approval and correction need a state of their own. Giving one needs the Feed's post right (so by default adults only, matching the Feed defaults), a note up to 500 characters, another person in the group and a change id (the same change gives once). A public kudos also becomes a Feed post reading "Thank you, <name>: <note>"; a private one makes no post and is read only by its giver and receiver. Stars (0 to 20) are credited through the rewards ledger's own manual adjustment when the giver may adjust stars; otherwise the kudos is `proposed` and an adult who may adjust stars gives (`credited`) or declines (`declined`) it from a waiting list, and later correction is a linked reversal (`reversed`). Nothing counts or ranks kudos. Web only; Steward-proposed stars wait for the Steward slice.
+
 #### Acceptance · `QA-FEED` · not run
 
 - [ ] After a source is made private, reopen an older feed page and query its badge. Neither text, name nor count survives for former viewers.
@@ -7200,7 +7202,7 @@ Acceptance example: a synthetic private transaction is readable by its owner and
 
 **History, recycle bin, conflicts** ([02M](#d-02m), [02N](#d-02n)). Every write stores the prior revision (encrypted if the record is). Deletes set `deleted_at`; a retention job purges after the configured window. A write carrying a stale `revision` is merged field by field when the changed fields don't overlap; otherwise both versions are kept as a conflict for review. Money and audience fields never auto-merge.
 
-**Audit.** Append-only table, each row hashing the previous; retained 365 days by default ([02N](#d-02n)). Covers grants, presets, admin appointments, elevation and every elevated private read, deletes, restores, exports, key operations, backups and restores.
+**Audit.** Append-only table, each row hashing the previous; retained 365 days by default ([02N](#d-02n)). Covers grants, presets, admin appointments, elevation and every elevated private read, deletes, restores, exports, key operations, backups and restores. *Built so far (23 December 2026, XC-AUDIT-T1):* the table and its chain check, elevation and every elevated Server Admin request, private opens, the one-time copy of the older partial logs, the 365-day purge, and the console view. Still to write to it: grants, presets and admin appointments, sign-in and key changes, chat supervision and reports, emergency card opens, exports, restores, deletes and purges.
 
 <a id="sync"></a>
 ### 12.6 API, sync and offline

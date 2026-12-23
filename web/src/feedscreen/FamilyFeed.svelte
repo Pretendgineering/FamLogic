@@ -7,6 +7,7 @@
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
+  import Kudos from './Kudos.svelte';
   import PostTalk from './PostTalk.svelte';
   import Memories from './Memories.svelte';
   import { activityHref, activityText, combined, oldestDay, filterActivity, filterPosts, filtering, grouped, pageBefore, type ActivityKind } from './feedscreen';
@@ -29,6 +30,7 @@
   let text = $state('');
   let pinned = $state(false);
   let busy = $state(false);
+  let thanking = $state(false);
   let changeId = newChangeId();
 
   const nameOf = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
@@ -165,6 +167,10 @@
     {#if reaching}<span class="quiet" role="status">Loading older entries</span>{/if}
     {#if filtering(filter)}<button type="button" onclick={() => { kinds = []; from = ''; by = ''; }}>Show everything</button>{/if}
   </div>
+  <div class="thanks">
+    <button type="button" aria-expanded={thanking} onclick={() => (thanking = !thanking)}>{thanking ? 'Hide thank-yous' : 'Thank someone'}</button>
+  </div>
+  {#if thanking}<Kudos {api} {group} {members} {canPost} onposted={load} />{/if}
   {#if canPost && view !== 'activity'}<form onsubmit={post}>
     <label for="feed-text">Write a post</label>
     <textarea id="feed-text" rows="3" maxlength="4000" bind:value={text}></textarea>
@@ -240,6 +246,7 @@
   .filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
   .filter button { min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-badge); background: var(--c-surface); color: var(--c-text); font: inherit; }
   .filter button[aria-pressed='true'] { border-color: var(--c-accent); }
+  .thanks button { font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-badge); background: var(--c-surface); color: var(--c-text); cursor: pointer; }
   .since { display: flex; align-items: center; gap: var(--s2); }
   .since input { font: inherit; min-height: var(--control-min); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
   .window { display: grid; gap: var(--s1); margin-bottom: var(--s2); }

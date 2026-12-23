@@ -45,6 +45,9 @@ object BoardWords {
     }
 
     /** "Until 24 December", or nothing for a notice that stays. */
+    fun expired(expires: OffsetDateTime?): String =
+        if (expires == null) "" else "Expired " + expires.format(DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()))
+
     fun until(expires: OffsetDateTime?): String =
         if (expires == null) "" else "Until " + expires.format(DateTimeFormatter.ofPattern("d MMMM", Locale.getDefault()))
 
@@ -81,6 +84,8 @@ interface BoardBackend {
     suspend fun acknowledge(groupId: String, noticeId: String) { error("no server") }
     /** Events coming up that a notice can be taken down with, as (id, label). */
     suspend fun events(groupId: String): List<Pair<String, String>> = emptyList()
+    /** Expired notices on a board, newest first. Expiring never deletes a notice; this is where it can still be read. */
+    suspend fun archive(groupId: String, boardId: String): List<BoardNotice> = emptyList()
 }
 
 object NoBoardBackend : BoardBackend {
@@ -106,6 +111,7 @@ class ApiBoardBackend(private val baseUrl: String, private val client: Call.Fact
     override suspend fun remove(groupId: String, noticeId: String) = guarded { api.deleteBoardNotice(groupId, noticeId) }
     override suspend fun canAcknowledge(groupId: String, boardId: String) = guarded { api.listBoardNotices(groupId, boardId).canInteract }
     override suspend fun acknowledge(groupId: String, noticeId: String) = guarded { api.acknowledgeBoardNotice(groupId, noticeId) }
+    override suspend fun archive(groupId: String, boardId: String) = guarded { api.listArchivedBoardNotices(groupId, boardId).notices }
     override suspend fun events(groupId: String): List<Pair<String, String>> = guarded {
         val from = OffsetDateTime.now(); val to = from.plusDays(60)
         val day = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
@@ -153,6 +159,8 @@ data class BoardState(
     val top: List<BoardNotice> = emptyList(),
     val topLoaded: Boolean = false,
     val topFailed: Boolean = false,
+    /** The open board's expired notices, once asked for; null while hidden. */
+    val archive: List<BoardNotice>? = null,
 ) {
     val board: Board? get() = boards.firstOrNull { it.id == current }
     fun nameOf(id: String) = names[id] ?: "Someone"
@@ -208,8 +216,23 @@ class BoardModel(
 
     fun reload() { scope.launch { load() } }
 
+    /** Shows or hides the open board's expired notices. */
+    fun toggleArchive() {
+        val s = _state.value
+        if (s.archive != null) { _state.update { it.copy(archive = null) }; return }
+        val g = groupId ?: return
+        if (s.current.isEmpty()) return
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val list = b.archive(g, s.current)
+                _state.update { it.copy(archive = list, error = "") }
+            } catch (e: ShellProblem) { problem(e, "Could not load the expired notices.") }
+        }
+    }
+
     fun pick(boardId: String) {
-        _state.update { it.copy(current = boardId) }
+        _state.update { it.copy(current = boardId, archive = null) }
         val g = groupId ?: return
         scope.launch {
             val b = backend() ?: return@launch

@@ -1187,6 +1187,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/server/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audit log, newest first
+         * @description Needs Server Admin Mode, and reading it is itself recorded. Each entry says what was done, by whom and about whom, with a few plain facts and never the contents of anything. The chain result says whether every row still links to the one before it; that shows tampering but cannot stop someone who controls the server's files.
+         */
+        get: operations["serverAuditLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/totp": {
         parameters: {
             query?: never;
@@ -5596,6 +5616,123 @@ export interface paths {
          * @description One JSON-RPC 2.0 message per request (initialize, ping, tools/list, tools/call). Only an agent credential works here, never a person's sign-in, and the group is the credential's own. A tool is listed and callable only while the credential holds its grant and its maker still holds the right; each call runs the same checks and the same service as the matching HTTP route, as the maker, and what it writes is marked as made through the credential.
          */
         post: operations["mcpCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/kudos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the kudos I gave or received
+         * @description Newest first. A private kudos is for its giver and its receiver only. There are no counts and no rankings.
+         */
+        get: operations["listKudos"];
+        put?: never;
+        /**
+         * Thank someone
+         * @description Anyone who may post in the Family Feed can give one. A public kudos also appears in the Feed as a post. Stars from someone who may adjust stars are credited at once; from anyone else they wait for approval. The same change id never gives twice.
+         */
+        post: operations["giveKudos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/kudos/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List kudos whose stars wait for approval
+         * @description Only someone who may adjust stars sees any; everyone else gets an empty list. A private kudos shows no note.
+         */
+        get: operations["listKudosWaiting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/kudos/{kudosId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                kudosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Credit the stars on a kudos
+         * @description Needs the right to adjust stars.
+         */
+        post: operations["approveKudosStars"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/kudos/{kudosId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                kudosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave the stars on a kudos uncredited
+         * @description Needs the right to adjust stars. The thank-you itself stays.
+         */
+        post: operations["declineKudosStars"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/kudos/{kudosId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                kudosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Correct credited stars
+         * @description Needs the right to adjust stars. Adds a linked reversal to the star ledger; history is never edited.
+         */
+        post: operations["reverseKudosStars"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11298,6 +11435,31 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        AuditEntry: {
+            id: string;
+            /** Format: date-time */
+            at: string;
+            action: string;
+            /** @description True when the entry was written after the fact because the log was unavailable at the time. */
+            late: boolean;
+            groupId?: string;
+            /** @description Who did it. A deleted account reads Deleted user. */
+            actor?: string;
+            subject?: string;
+            /** @description An id, never a name. */
+            target?: string;
+            detail?: string;
+        };
+        AuditChain: {
+            rows: number;
+            intact: boolean;
+            /** @description The first entry where the chain stops linking. */
+            brokenAt?: string;
+        };
+        AuditLog: {
+            entries: components["schemas"]["AuditEntry"][];
+            chain: components["schemas"]["AuditChain"];
+        };
         PrivateAccessList: {
             accesses: components["schemas"]["PrivateAccess"][];
         };
@@ -13770,6 +13932,33 @@ export interface components {
             memberId: string;
             balance: number;
             entries: components["schemas"]["RewardEntry"][];
+        };
+        Kudos: {
+            id: string;
+            fromMemberId: string;
+            toMemberId: string;
+            note: string;
+            private: boolean;
+            stars: number;
+            /** @enum {string} */
+            status: "none" | "proposed" | "credited" | "declined" | "reversed";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Whether the reader may approve, decline or reverse the stars. */
+            canDecide: boolean;
+        };
+        KudosList: {
+            kudos: components["schemas"]["Kudos"][];
+        };
+        GiveKudosRequest: {
+            toMemberId: string;
+            note: string;
+            private?: boolean;
+            stars?: number;
+            changeId: string;
+        };
+        ReverseKudosRequest: {
+            reason: string;
         };
         AdjustStarsRequest: {
             memberId: string;
@@ -19375,6 +19564,49 @@ export interface operations {
             };
             /** @description Not signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    serverAuditLog: {
+        parameters: {
+            query?: {
+                actor?: string;
+                subject?: string;
+                action?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The entries and whether the chain is whole. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLog"];
+                };
+            };
+            /** @description Server Admin Mode is not on. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Could not be read, or could not be recorded. */
+            500: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -33862,6 +34094,331 @@ export interface operations {
             };
             /** @description Not signed in with an active agent credential. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listKudos: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KudosList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    giveKudos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GiveKudosRequest"];
+            };
+        };
+        responses: {
+            /** @description Given. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Kudos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listKudosWaiting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KudosList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    approveKudosStars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                kudosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Kudos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    declineKudosStars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                kudosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Kudos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reverseKudosStars: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                kudosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReverseKudosRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Kudos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

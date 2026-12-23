@@ -95,6 +95,7 @@ export type CareCardPick = components['schemas']['CareCardPick'];
 export type ProfileDetail = components['schemas']['ProfileDetail'];
 export type ProfileFieldInput = components['schemas']['ProfileFieldInput'];
 export type ChoreOccurrence = components['schemas']['ChoreOccurrence'];
+export type AuditLog = components['schemas']['AuditLog'];
 export type ReminderSnooze = components['schemas']['ReminderSnooze'];
 export type ChoreSettings = components['schemas']['ChoreSettings'];
 export type ChoreTrade = components['schemas']['ChoreTrade'];
@@ -219,6 +220,7 @@ export type CalendarEvent = components['schemas']['CalendarEvent'];
 export type CalendarOccurrence = components['schemas']['CalendarOccurrence'];
 export type FeedPost = components['schemas']['FeedPost'];
 export type FeedActivity = components['schemas']['FeedActivity'];
+export type Kudos = components['schemas']['Kudos'];
 export type FeedComment = components['schemas']['FeedComment'];
 export type FeedReactionKind = components['schemas']['FeedReaction']['kind'];
 export type Board = components['schemas']['Board'];
@@ -403,6 +405,11 @@ export class Api {
   feedMemories = (groupId: string, date: string, zone: string) => this.call<FeedMemories>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories?date=${encodeURIComponent(date)}&zone=${encodeURIComponent(zone)}`);
   feedMemorySettings = (groupId: string) => this.call<FeedMemorySettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`);
   setFeedMemorySettings = (groupId: string, s: FeedMemorySettings) => this.call<FeedMemorySettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`, s);
+  kudos = (groupId: string) => this.call<{ kudos: Kudos[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/kudos`);
+  kudosWaiting = (groupId: string) => this.call<{ kudos: Kudos[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/kudos/waiting`);
+  giveKudos = (groupId: string, body: { toMemberId: string; note: string; stars: number; private: boolean; changeId: string }) => this.call<Kudos>('POST', `/v1/groups/${encodeURIComponent(groupId)}/kudos`, body);
+  decideKudos = (groupId: string, id: string, verb: 'approve' | 'decline') => this.call<Kudos>('POST', `/v1/groups/${encodeURIComponent(groupId)}/kudos/${encodeURIComponent(id)}/${verb}`);
+  reverseKudos = (groupId: string, id: string, reason: string) => this.call<Kudos>('POST', `/v1/groups/${encodeURIComponent(groupId)}/kudos/${encodeURIComponent(id)}/reverse`, { reason });
   feedActivity = (groupId: string, before?: number, limit?: number) => {
     const q = new URLSearchParams();
     if (before) q.set('before', String(before));
@@ -504,6 +511,7 @@ export class Api {
   reminderSnoozes = (groupId: string) => this.call<{ snoozes: ReminderSnooze[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`);
   snoozeReminder = (groupId: string, recordRef: string, until: string, placeId?: string) => this.call<ReminderSnooze>('POST', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`, placeId ? { recordRef, until, placeId } : { recordRef, until });
   cancelSnooze = (groupId: string, snoozeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/snoozes/${encodeURIComponent(snoozeId)}`);
+  serverAudit = () => this.call<AuditLog>('GET', '/v1/server/audit');
   webhooks = (groupId: string, credentialId: string) => this.call<{ webhooks: Webhook[]; kinds: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(credentialId)}/webhooks`);
   createWebhook = (groupId: string, credentialId: string, url: string, kinds: string[]) => this.call<{ webhook: Webhook; secret: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(credentialId)}/webhooks`, { url, kinds });
   deleteWebhook = (groupId: string, credentialId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(credentialId)}/webhooks/${encodeURIComponent(id)}`);

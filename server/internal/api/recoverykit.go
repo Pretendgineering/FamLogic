@@ -79,13 +79,22 @@ func recoveryKitRoutes(mux *http.ServeMux, id Identity, k RecoveryKit) {
 // it, so the permission is checked on the server, not by a hidden screen.
 func elevatedOnly(id Identity, h func(http.ResponseWriter, *http.Request, identity.Principal)) http.HandlerFunc {
 	return authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
-		_, ok, err := id.Elevated(r.Context(), p)
+		e, ok, err := id.Elevated(r.Context(), p)
 		if err != nil {
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 			return
 		}
 		if !ok {
 			writeError(w, http.StatusForbidden, "turn on Server Admin Mode first (it asks for your password again)")
+			return
+		}
+		// Anything done with Server Admin Mode is on the record before it answers; if it cannot be recorded it does not happen.
+		action := "server.change"
+		if r.Method == http.MethodGet {
+			action = "server.read"
+		}
+		if err := id.RecordElevatedUse(r.Context(), p, e.GroupID, action, r.Pattern); err != nil {
+			writeError(w, http.StatusInternalServerError, "that could not be recorded in the audit log, so it was not done")
 			return
 		}
 		h(w, r, p)
