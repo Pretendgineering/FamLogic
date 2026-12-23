@@ -50,6 +50,9 @@ type Layout struct {
 	// PageNames are the names of the pages by page number. On save, nil keeps
 	// the names already stored; an empty list clears them.
 	PageNames []string `json:"pageNames,omitempty"`
+	// PageRules say which page opens first by weekday, time or kind of day (IDEA-022). On save, nil keeps
+	// the rules already stored; mode "off" with no rules clears them.
+	PageRules *PageRules `json:"pageRules,omitempty"`
 	// Managed is true while a Group Admin has locked this Home.
 	Managed bool `json:"managed"`
 }
@@ -129,6 +132,9 @@ func (s *Service) Validate(l Layout) error {
 	if _, err := cleanNames(l.PageNames); err != nil {
 		return err
 	}
+	if _, err := cleanRules(l.PageRules); err != nil {
+		return err
+	}
 	if len(l.Items) > 200 {
 		return invalid("a layout holds at most 200 tiles")
 	}
@@ -201,10 +207,10 @@ func cleanNames(in []string) ([]string, error) {
 // Get returns the saved layout, or ErrNone.
 func (s *Service) Get(ctx context.Context, k Key) (Layout, error) {
 	var l Layout
-	var items, names string
+	var items, names, rules string
 	err := s.DB.QueryRowContext(ctx,
-		`SELECT version, columns, page_rows, items, page_names FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
-		k.MembershipID, k.Surface, k.Mode).Scan(&l.Version, &l.Columns, &l.PageRows, &items, &names)
+		`SELECT version, columns, page_rows, items, page_names, page_rules FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
+		k.MembershipID, k.Surface, k.Mode).Scan(&l.Version, &l.Columns, &l.PageRows, &items, &names, &rules)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Layout{}, ErrNone
 	}
@@ -222,6 +228,9 @@ func (s *Service) Get(ctx context.Context, k Key) (Layout, error) {
 	}
 	if len(l.PageNames) == 0 {
 		l.PageNames = nil
+	}
+	if l.PageRules, err = parseStoredRules(rules); err != nil {
+		return Layout{}, err
 	}
 	l.Managed, err = s.Locked(ctx, k)
 	return l, err
@@ -273,10 +282,10 @@ func (s *Service) save(ctx context.Context, k Key, savedBy string, baseVersion i
 	}
 	defer tx.Rollback()
 	var cur int64
-	var oldNames string
+	var oldNames, oldRules string
 	err = tx.QueryRowContext(ctx,
-		`SELECT version, page_names FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
-		k.MembershipID, k.Surface, k.Mode).Scan(&cur, &oldNames)
+		`SELECT version, page_names, page_rules FROM home_layouts WHERE membership_id = ? AND surface = ? AND mode = ?`,
+		k.MembershipID, k.Surface, k.Mode).Scan(&cur, &oldNames, &oldRules)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return Layout{}, err
 	}
@@ -295,23 +304,41 @@ func (s *Service) save(ctx context.Context, k Key, savedBy string, baseVersion i
 	if err != nil {
 		return Layout{}, err
 	}
+	// A save that leaves the rules out keeps them, so an older app cannot wipe them.
+	rules := in.PageRules
+	if rules == nil && oldRules != "" {
+		if rules, err = parseStoredRules(oldRules); err != nil {
+			return Layout{}, err
+		}
+	}
+	if rules, err = cleanRules(rules); err != nil {
+		return Layout{}, err
+	}
+	rulesRaw := "{}"
+	if rules != nil && (rules.Mode != PageRulesOff || len(rules.Rules) > 0) {
+		b, err := json.Marshal(rules)
+		if err != nil {
+			return Layout{}, err
+		}
+		rulesRaw = string(b)
+	}
 	if cur != baseVersion {
 		return Layout{}, ErrConflict
 	}
 	next := cur + 1
 	at := s.now().Format(time.RFC3339Nano)
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO home_layouts (membership_id, surface, mode, version, columns, page_rows, items, page_names, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+		`INSERT INTO home_layouts (membership_id, surface, mode, version, columns, page_rows, items, page_names, page_rules, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT (membership_id, surface, mode) DO UPDATE SET version = excluded.version, columns = excluded.columns,
-		   page_rows = excluded.page_rows, items = excluded.items, page_names = excluded.page_names, updated_at = excluded.updated_at`,
-		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), string(namesRaw), at); err != nil {
+		   page_rows = excluded.page_rows, items = excluded.items, page_names = excluded.page_names, page_rules = excluded.page_rules, updated_at = excluded.updated_at`,
+		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), string(namesRaw), rulesRaw, at); err != nil {
 		return Layout{}, err
 	}
 	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO home_layout_history (membership_id, surface, mode, version, columns, page_rows, items, page_names, saved_at, saved_by)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), string(namesRaw), at, savedBy); err != nil {
+		`INSERT INTO home_layout_history (membership_id, surface, mode, version, columns, page_rows, items, page_names, page_rules, saved_at, saved_by)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		k.MembershipID, k.Surface, k.Mode, next, in.Columns, in.PageRows, string(raw), string(namesRaw), rulesRaw, at, savedBy); err != nil {
 		return Layout{}, err
 	}
 	if lock != nil {
@@ -335,8 +362,27 @@ func (s *Service) save(ctx context.Context, k Key, savedBy string, baseVersion i
 	if len(names) == 0 {
 		in.PageNames = nil
 	}
+	in.PageRules = nil
+	if rulesRaw != "{}" {
+		in.PageRules = rules
+	}
 	if lock != nil {
 		in.Managed = *lock
 	}
 	return in, nil
+}
+
+// parseStoredRules reads what was stored: "{}" or empty means no rules.
+func parseStoredRules(raw string) (*PageRules, error) {
+	if raw == "" || raw == "{}" {
+		return nil, nil
+	}
+	var r PageRules
+	if err := json.Unmarshal([]byte(raw), &r); err != nil {
+		return nil, err
+	}
+	if r.Rules == nil {
+		r.Rules = []PageRule{}
+	}
+	return &r, nil
 }

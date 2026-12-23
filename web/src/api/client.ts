@@ -19,6 +19,8 @@ export type BackupDestinationInput = components['schemas']['BackupDestinationInp
 export type Me = components['schemas']['Me'];
 export type HomeBadges = components['schemas']['HomeBadges'];
 export type DayProfileList = components['schemas']['DayProfileList'];
+export type HomePageRules = components['schemas']['HomePageRules'];
+export type HomePageRule = components['schemas']['HomePageRule'];
 export type DayAssignments = components['schemas']['DayAssignments'];
 export type DayResolution = components['schemas']['DayResolution'];
 export type DayPreview = components['schemas']['DayPreview'];
@@ -324,7 +326,7 @@ export class Api {
   }
   homeBadges = (groupId: string) => this.call<HomeBadges>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/badges`);
   homeStarters = (groupId: string) => this.call<HomeStarters>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/starters`);
-  putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; pageNames?: string[] }) =>
+  putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; pageNames?: string[]; pageRules?: HomePageRules }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);
   calendars = (groupId: string) => this.call<{ calendars: Calendar[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendars`);
   createCalendar = (groupId: string, body: components['schemas']['CreateCalendarRequest']) => this.call<Calendar>('POST', `/v1/groups/${encodeURIComponent(groupId)}/calendars`, body);

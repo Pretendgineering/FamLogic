@@ -1960,6 +1960,60 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HomePageRuleDays.
+const (
+	HomePageRuleDaysFri HomePageRuleDays = "fri"
+	HomePageRuleDaysMon HomePageRuleDays = "mon"
+	HomePageRuleDaysSat HomePageRuleDays = "sat"
+	HomePageRuleDaysSun HomePageRuleDays = "sun"
+	HomePageRuleDaysThu HomePageRuleDays = "thu"
+	HomePageRuleDaysTue HomePageRuleDays = "tue"
+	HomePageRuleDaysWed HomePageRuleDays = "wed"
+)
+
+// Valid indicates whether the value is a known member of the HomePageRuleDays enum.
+func (e HomePageRuleDays) Valid() bool {
+	switch e {
+	case HomePageRuleDaysFri:
+		return true
+	case HomePageRuleDaysMon:
+		return true
+	case HomePageRuleDaysSat:
+		return true
+	case HomePageRuleDaysSun:
+		return true
+	case HomePageRuleDaysThu:
+		return true
+	case HomePageRuleDaysTue:
+		return true
+	case HomePageRuleDaysWed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HomePageRulesMode.
+const (
+	Automatic HomePageRulesMode = "automatic"
+	Off       HomePageRulesMode = "off"
+	Suggest   HomePageRulesMode = "suggest"
+)
+
+// Valid indicates whether the value is a known member of the HomePageRulesMode enum.
+func (e HomePageRulesMode) Valid() bool {
+	switch e {
+	case Automatic:
+		return true
+	case Off:
+		return true
+	case Suggest:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InvitationStatusStatus.
 const (
 	InvitationAccepted InvitationStatusStatus = "accepted"
@@ -4089,19 +4143,19 @@ func (e WakeStateState) Valid() bool {
 
 // Defines values for WakeStateSymbol.
 const (
-	Moon    WakeStateSymbol = "moon"
-	Sun     WakeStateSymbol = "sun"
-	Sunrise WakeStateSymbol = "sunrise"
+	WakeStateSymbolMoon    WakeStateSymbol = "moon"
+	WakeStateSymbolSun     WakeStateSymbol = "sun"
+	WakeStateSymbolSunrise WakeStateSymbol = "sunrise"
 )
 
 // Valid indicates whether the value is a known member of the WakeStateSymbol enum.
 func (e WakeStateSymbol) Valid() bool {
 	switch e {
-	case Moon:
+	case WakeStateSymbolMoon:
 		return true
-	case Sun:
+	case WakeStateSymbolSun:
 		return true
-	case Sunrise:
+	case WakeStateSymbolSunrise:
 		return true
 	default:
 		return false
@@ -7511,8 +7565,43 @@ type HomeLayout struct {
 	// PageNames Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them.
 	PageNames *[]string `json:"pageNames,omitempty"`
 	PageRows  int       `json:"pageRows"`
-	Version   int64     `json:"version"`
+
+	// PageRules Which of the person's own pages opens first by weekday, time or kind of day. They only choose a page; they never move a tile. On save, leaving this out keeps the rules already stored; mode off with no rules clears them.
+	PageRules *HomePageRules `json:"pageRules,omitempty"`
+	Version   int64          `json:"version"`
 }
+
+// HomePageRule Opens a page when every condition given holds. Leave out days to mean every day.
+type HomePageRule struct {
+	Days *[]HomePageRuleDays `json:"days,omitempty"`
+
+	// From HH:MM on the person's own clock; give with to.
+	From *string `json:"from,omitempty"`
+
+	// Kind A Day Profile kind id; the rule holds only on a day of that kind for the person.
+	Kind *string `json:"kind,omitempty"`
+
+	// Page Page number from 0 (page 1).
+	Page int `json:"page"`
+
+	// To HH:MM; earlier than from means past midnight.
+	To *string `json:"to,omitempty"`
+}
+
+// HomePageRuleDays defines model for HomePageRule.Days.
+type HomePageRuleDays string
+
+// HomePageRules Which of the person's own pages opens first by weekday, time or kind of day. They only choose a page; they never move a tile. On save, leaving this out keeps the rules already stored; mode off with no rules clears them.
+type HomePageRules struct {
+	// Mode off runs nothing; suggest offers the page; automatic opens it on launch or on return to Home.
+	Mode HomePageRulesMode `json:"mode"`
+
+	// Rules Tried in order; the first that holds wins.
+	Rules []HomePageRule `json:"rules"`
+}
+
+// HomePageRulesMode off runs nothing; suggest offers the page; automatic opens it on launch or on return to Home.
+type HomePageRulesMode string
 
 // HomeStarter defines model for HomeStarter.
 type HomeStarter struct {
@@ -10160,6 +10249,9 @@ type SaveHomeRequest struct {
 	// PageNames Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them.
 	PageNames *[]string `json:"pageNames,omitempty"`
 	PageRows  int       `json:"pageRows"`
+
+	// PageRules Which of the person's own pages opens first by weekday, time or kind of day. They only choose a page; they never move a tile. On save, leaving this out keeps the rules already stored; mode off with no rules clears them.
+	PageRules *HomePageRules `json:"pageRules,omitempty"`
 }
 
 // SaveJourneyRequest defines model for SaveJourneyRequest.
@@ -10213,6 +10305,9 @@ type SaveMemberHomeRequest struct {
 	// PageNames Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them.
 	PageNames *[]string `json:"pageNames,omitempty"`
 	PageRows  int       `json:"pageRows"`
+
+	// PageRules Which of the person's own pages opens first by weekday, time or kind of day. They only choose a page; they never move a tile. On save, leaving this out keeps the rules already stored; mode off with no rules clears them.
+	PageRules *HomePageRules `json:"pageRules,omitempty"`
 }
 
 // SaveRecipeRequest defines model for SaveRecipeRequest.

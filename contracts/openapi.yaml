@@ -27186,6 +27186,38 @@ components:
           type: object
           additionalProperties: true
           description: "This tile instance's own settings, limited to what the tile catalog declares for it, such as hour24 for the clock. A tile that offers the Data source setting also takes `source`: an object with `mode` (active, groups or all) and, for groups, `groups` (group ids). Each group's data is still read through that group's own permissions."
+    HomePageRule:
+      type: object
+      required: [page]
+      description: "Opens a page when every condition given holds. Leave out days to mean every day."
+      properties:
+        page:
+          type: integer
+          minimum: 0
+          maximum: 19
+          description: "Page number from 0 (page 1)."
+        days:
+          type: array
+          maxItems: 7
+          items: {type: string, enum: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']}
+        from: {type: string, description: "HH:MM on the person's own clock; give with to."}
+        to: {type: string, description: "HH:MM; earlier than from means past midnight."}
+        kind: {type: string, maxLength: 64, description: "A Day Profile kind id; the rule holds only on a day of that kind for the person."}
+    HomePageRules:
+      type: object
+      required: [mode, rules]
+      description: "Which of the person's own pages opens first by weekday, time or kind of day. They only choose a page; they never move a tile. On save, leaving this out keeps the rules already stored; mode off with no rules clears them."
+      properties:
+        mode:
+          type: string
+          enum: ['off', 'suggest', 'automatic']
+          description: "off runs nothing; suggest offers the page; automatic opens it on launch or on return to Home."
+        rules:
+          type: array
+          maxItems: 20
+          description: "Tried in order; the first that holds wins."
+          items:
+            $ref: '#/components/schemas/HomePageRule'
     HomeLayout:
       type: object
       required: [version, columns, pageRows, items, managed]
@@ -27211,6 +27243,8 @@ components:
           items:
             type: string
             maxLength: 40
+        pageRules:
+          $ref: '#/components/schemas/HomePageRules'
         items:
           type: array
           items:
@@ -27236,6 +27270,8 @@ components:
           items:
             type: string
             maxLength: 40
+        pageRules:
+          $ref: '#/components/schemas/HomePageRules'
         items:
           type: array
           items:
@@ -27294,6 +27330,8 @@ components:
           items:
             type: string
             maxLength: 40
+        pageRules:
+          $ref: '#/components/schemas/HomePageRules'
         items:
           type: array
           items:

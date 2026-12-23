@@ -10456,6 +10456,28 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        /** @description Opens a page when every condition given holds. Leave out days to mean every day. */
+        HomePageRule: {
+            /** @description Page number from 0 (page 1). */
+            page: number;
+            days?: ("mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun")[];
+            /** @description HH:MM on the person's own clock; give with to. */
+            from?: string;
+            /** @description HH:MM; earlier than from means past midnight. */
+            to?: string;
+            /** @description A Day Profile kind id; the rule holds only on a day of that kind for the person. */
+            kind?: string;
+        };
+        /** @description Which of the person's own pages opens first by weekday, time or kind of day. They only choose a page; they never move a tile. On save, leaving this out keeps the rules already stored; mode off with no rules clears them. */
+        HomePageRules: {
+            /**
+             * @description off runs nothing; suggest offers the page; automatic opens it on launch or on return to Home.
+             * @enum {string}
+             */
+            mode: "off" | "suggest" | "automatic";
+            /** @description Tried in order; the first that holds wins. */
+            rules: components["schemas"]["HomePageRule"][];
+        };
         HomeLayout: {
             /** Format: int64 */
             version: number;
@@ -10465,6 +10487,7 @@ export interface components {
             pageRows: number;
             /** @description Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them. */
             pageNames?: string[];
+            pageRules?: components["schemas"]["HomePageRules"];
             items: components["schemas"]["HomeItem"][];
         };
         SaveMemberHomeRequest: {
@@ -10475,6 +10498,7 @@ export interface components {
             locked: boolean;
             /** @description Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them. */
             pageNames?: string[];
+            pageRules?: components["schemas"]["HomePageRules"];
             items: components["schemas"]["HomeItem"][];
         };
         HomeStarterTile: {
@@ -10501,6 +10525,7 @@ export interface components {
             pageRows: number;
             /** @description Names by page number (page 1 is index 0). An empty string or a missing entry means the page is unnamed. On save, leaving this out keeps the names already stored; an empty list clears them. */
             pageNames?: string[];
+            pageRules?: components["schemas"]["HomePageRules"];
             items: components["schemas"]["HomeItem"][];
         };
         ChangeList: {
