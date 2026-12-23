@@ -683,6 +683,7 @@ class ServerRoundTripTest {
         cameraAlertsRoundTrip(b, gid)
         snoozeRoundTrip(b, gid)
         chatRoundTrip(b, gid)
+        homeRulesRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1062,6 +1063,20 @@ class ServerRoundTripTest {
         assertEquals(listOf(15, 60), edited.reminders!!.sorted())
         assertTrue(t.heldReminders(gid, made.id).isEmpty())
         t.delete(gid, made.id)
+    }
+
+    private suspend fun homeRulesRoundTrip(b: ApiBackend, gid: String) {
+        val surface = org.famlogic.core.home.Surface.Tablet
+        val mode = org.famlogic.core.ui.UiMode.Standard
+        val base = b.home(gid, surface, mode)?.version ?: 0L
+        val tiles = listOf(org.famlogic.core.home.TileItem("clock-1", "clock", 2, 1, 0, 0), org.famlogic.core.home.TileItem("clock-2", "clock", 2, 1, 0, 6))
+        val rules = org.famlogic.core.home.PageRules("suggest", listOf(org.famlogic.core.home.PageRule(1, listOf("mon", "tue"), "06:30", "08:30")))
+        b.saveHome(gid, surface, mode, base, org.famlogic.core.home.HomeGrid(surface.columns, surface.pageRows, tiles, pageRules = rules))
+        val back = b.home(gid, surface, mode)!!.grid.pageRules!!
+        assertEquals("suggest", back.mode)
+        assertEquals(listOf("mon", "tue"), back.rules.single().days)
+        assertEquals("06:30", back.rules.single().from)
+        assertEquals("08:30", back.rules.single().to)
     }
 
     private suspend fun chatRoundTrip(b: ApiBackend, gid: String) {
