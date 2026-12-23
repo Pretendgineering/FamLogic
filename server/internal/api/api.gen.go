@@ -3264,16 +3264,16 @@ func (e SafetyRideAnswerEtaState) Valid() bool {
 
 // Defines values for SafetyRideAnswerRequestAnswer.
 const (
-	Cannot  SafetyRideAnswerRequestAnswer = "cannot"
-	OnMyWay SafetyRideAnswerRequestAnswer = "on_my_way"
+	SafetyRideAnswerRequestAnswerCannot  SafetyRideAnswerRequestAnswer = "cannot"
+	SafetyRideAnswerRequestAnswerOnMyWay SafetyRideAnswerRequestAnswer = "on_my_way"
 )
 
 // Valid indicates whether the value is a known member of the SafetyRideAnswerRequestAnswer enum.
 func (e SafetyRideAnswerRequestAnswer) Valid() bool {
 	switch e {
-	case Cannot:
+	case SafetyRideAnswerRequestAnswerCannot:
 		return true
-	case OnMyWay:
+	case SafetyRideAnswerRequestAnswerOnMyWay:
 		return true
 	default:
 		return false
