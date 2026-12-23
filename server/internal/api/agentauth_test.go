@@ -145,4 +145,48 @@ func TestAgentKeysOnTasks(t *testing.T) {
 	if rec := do(h, "GET", base+"?tab=tasks", readKey, nil); rec.Code != 401 {
 		t.Fatalf("a revoked key: %d", rec.Code)
 	}
+
+	// Ticking off: a key with the Tick off grant ticks an item and completes a task; the record says so.
+	tickKey := mk(map[string]string{"area": "tasks", "action": "complete"})
+	var gl Task
+	rec = do(h, "POST", base, rt.Token, map[string]any{"title": "Groceries", "items": []string{"Milk", "Eggs"}, "audience": map[string]any{"kind": "everyone"}, "changeId": "g1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &gl)
+	if rec.Code != 201 || len(gl.Items) != 2 {
+		t.Fatalf("list: %d %s", rec.Code, rec.Body.String())
+	}
+	item := base + "/" + gl.Id + "/items/" + gl.Items[0].Id
+	if rec := do(h, "PUT", item, readKey, map[string]any{"baseRevision": gl.Revision, "done": true, "changeId": "i0"}); rec.Code != 401 && rec.Code != 403 {
+		t.Fatalf("a Read key ticking: %d", rec.Code)
+	}
+	rec = do(h, "PUT", item, tickKey, map[string]any{"baseRevision": gl.Revision, "done": true, "changeId": "i1"})
+	var ticked Task
+	_ = json.Unmarshal(rec.Body.Bytes(), &ticked)
+	if rec.Code != 200 || !ticked.Items[0].Done || ticked.Items[0].Via == nil || *ticked.Items[0].Via != "AI and API access: Helper" {
+		t.Fatalf("a key ticking: %d %s", rec.Code, rec.Body.String())
+	}
+	// A person ticking leaves no label.
+	rec = do(h, "PUT", base+"/"+gl.Id+"/items/"+gl.Items[1].Id, rt.Token, map[string]any{"baseRevision": ticked.Revision, "done": true, "changeId": "i2"})
+	var both Task
+	_ = json.Unmarshal(rec.Body.Bytes(), &both)
+	if rec.Code != 200 || both.Items[1].Via != nil {
+		t.Fatalf("a person ticking: %d %s", rec.Code, rec.Body.String())
+	}
+	// Finishing over a task's prerequisites is never an agent's call; plain completion is fine and shows.
+	if rec := do(h, "POST", base+"/"+gl.Id+"/complete", tickKey, map[string]any{"baseRevision": both.Revision, "changeId": "c0", "overrideReason": "I say so"}); rec.Code != 403 {
+		t.Fatalf("a key overriding: %d", rec.Code)
+	}
+	rec = do(h, "POST", base+"/"+gl.Id+"/complete", tickKey, map[string]any{"baseRevision": both.Revision, "changeId": "c1"})
+	var done Task
+	_ = json.Unmarshal(rec.Body.Bytes(), &done)
+	last := done.History[len(done.History)-1]
+	if rec.Code != 200 || last.Via == nil || *last.Via != "AI and API access: Helper" {
+		t.Fatalf("a key completing: %d %s", rec.Code, rec.Body.String())
+	}
+	// Changing a task is still a person's: no other write accepts a key.
+	if rec := do(h, "PATCH", base+"/"+gl.Id, tickKey, map[string]any{"baseRevision": done.Revision, "changeId": "e1", "title": "x"}); rec.Code != 401 {
+		t.Fatalf("a key editing: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", base+"/"+gl.Id, tickKey, nil); rec.Code != 401 {
+		t.Fatalf("a key deleting: %d", rec.Code)
+	}
 }

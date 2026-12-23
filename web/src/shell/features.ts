@@ -11,31 +11,43 @@ export interface Feature {
   /** The permission area whose view action decides; none means everyone in the group. */
   area?: string;
   admin?: 'group' | 'server';
+  /** The heading it is listed under (Proposed: the flat list had grown past twenty). */
+  section: Section;
 }
 
+export type Section = 'household' | 'people' | 'safety' | 'account';
+
+/** The headings in the order they are shown. */
+export const sections: { id: Section; label: string }[] = [
+  { id: 'household', label: 'Household' },
+  { id: 'people', label: 'People' },
+  { id: 'safety', label: 'Safety and screens' },
+  { id: 'account', label: 'You and this server' },
+];
+
 export const features: Feature[] = [
-  { id: 'people', label: 'People', hint: 'Who is in this group, invitations and roles' },
-  { id: 'chat', label: 'Chat', hint: 'Talk with the group or with one person', area: 'chat' },
-  { id: 'meals', label: 'Meal plan', hint: 'Plan the week and send shopping to a checklist', area: 'meals' },
-  { id: 'recipes', label: 'Recipes', hint: 'Keep and scale recipes', area: 'recipes' },
-  { id: 'pantry', label: 'Pantry', hint: 'What is on hand', area: 'pantry' },
-  { id: 'tools', label: 'Tools', hint: 'Timers, timelines and more', area: 'tools' },
-  { id: 'map', label: 'Map', hint: 'Who shares where, and your saved places', area: 'map' },
-  { id: 'safety', label: 'Safety', hint: 'Check in, arrival windows and who to tell', area: 'safety' },
-  { id: 'dayprofiles', label: 'Day profiles', hint: 'School days, sick days, custody days and what each means', area: 'dayprofiles' },
-  { id: 'profiles', label: 'Profiles', hint: 'People and pets in the family', area: 'profiles' },
-  { id: 'contacts', label: 'Contacts', hint: 'Shared address book' },
-  { id: 'maintenance', label: 'Maintenance', hint: 'Home, vehicles and renewals', area: 'maintenance' },
-  { id: 'trips', label: 'Trips', hint: 'Plan a trip and its itinerary', area: 'trips' },
-  { id: 'displays', label: 'Family Display', hint: 'Shared screens, pages and what they show', area: 'display' },
-  { id: 'cameras', label: 'Cameras', hint: 'Pictures from home cameras, when you are allowed to see them' },
-  { id: 'screentime', label: 'Screen time', hint: 'Devices, app rules and requests for a child\'s phone', area: 'launcher' },
-  { id: 'vault', label: 'Vault', hint: 'Sealed family documents', admin: 'group' },
-  { id: 'server', label: 'This server', hint: 'Backups and health', admin: 'server' },
-  { id: 'notifications', label: 'Notifications', hint: 'Mute, quiet hours and what shows' },
-  { id: 'agents', label: 'AI and API access', hint: 'Credentials for scripts and agents', area: 'api' },
-  { id: 'export', label: 'Export my data', hint: 'Download your own records' },
-  { id: 'appearance', label: 'Appearance', hint: 'View, theme and colors' },
+  { id: 'people', label: 'People', hint: 'Who is in this group, invitations and roles', section: 'people' },
+  { id: 'chat', label: 'Chat', hint: 'Talk with the group or with one person', area: 'chat', section: 'people' },
+  { id: 'meals', label: 'Meal plan', hint: 'Plan the week and send shopping to a checklist', area: 'meals', section: 'household' },
+  { id: 'recipes', label: 'Recipes', hint: 'Keep and scale recipes', area: 'recipes', section: 'household' },
+  { id: 'pantry', label: 'Pantry', hint: 'What is on hand', area: 'pantry', section: 'household' },
+  { id: 'tools', label: 'Tools', hint: 'Timers, timelines and more', area: 'tools', section: 'safety' },
+  { id: 'map', label: 'Map', hint: 'Who shares where, and your saved places', area: 'map', section: 'safety' },
+  { id: 'safety', label: 'Safety', hint: 'Check in, arrival windows and who to tell', area: 'safety', section: 'safety' },
+  { id: 'dayprofiles', label: 'Day profiles', hint: 'School days, sick days, custody days and what each means', area: 'dayprofiles', section: 'people' },
+  { id: 'profiles', label: 'Profiles', hint: 'People and pets in the family', area: 'profiles', section: 'people' },
+  { id: 'contacts', label: 'Contacts', hint: 'Shared address book', section: 'people' },
+  { id: 'maintenance', label: 'Maintenance', hint: 'Home, vehicles and renewals', area: 'maintenance', section: 'household' },
+  { id: 'trips', label: 'Trips', hint: 'Plan a trip and its itinerary', area: 'trips', section: 'household' },
+  { id: 'displays', label: 'Family Display', hint: 'Shared screens, pages and what they show', area: 'display', section: 'safety' },
+  { id: 'cameras', label: 'Cameras', hint: 'Pictures from home cameras, when you are allowed to see them', section: 'safety' },
+  { id: 'screentime', label: 'Screen time', hint: 'Devices, app rules and requests for a child\'s phone', area: 'launcher', section: 'safety' },
+  { id: 'vault', label: 'Vault', hint: 'Sealed family documents', admin: 'group', section: 'account' },
+  { id: 'server', label: 'This server', hint: 'Backups and health', admin: 'server', section: 'account' },
+  { id: 'notifications', label: 'Notifications', hint: 'Mute, quiet hours and what shows', section: 'account' },
+  { id: 'agents', label: 'AI and API access', hint: 'Credentials for scripts and agents', area: 'api', section: 'account' },
+  { id: 'export', label: 'Export my data', hint: 'Download your own records', section: 'account' },
+  { id: 'appearance', label: 'Appearance', hint: 'View, theme and colors', section: 'account' },
 ];
 
 export interface Viewer {
@@ -52,6 +64,11 @@ export function visibleFeatures(v: Viewer): Feature[] {
     if (f.area) return v.isGroupAdmin || v.viewable.has(f.area);
     return true;
   });
+}
+
+/** The features a person may see, grouped under their headings, empty headings left out. */
+export function groupedFeatures(list: Feature[]): { id: Section; label: string; items: Feature[] }[] {
+  return sections.map((h) => ({ ...h, items: list.filter((f) => f.section === h.id) })).filter((h) => h.items.length > 0);
 }
 
 /** The feature a location hash names (#/groups/pantry), or null for the list itself. */

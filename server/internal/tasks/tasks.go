@@ -54,6 +54,8 @@ type Item struct {
 	// By and At say who checked it and when; empty while unchecked.
 	By string `json:"by,omitempty"`
 	At string `json:"at,omitempty"`
+	// Via names the agent credential that ticked it, when a credential did.
+	Via string `json:"via,omitempty"`
 }
 
 // Entry is one line of a task's history.
@@ -62,6 +64,8 @@ type Entry struct {
 	By     string `json:"by"` // membership id
 	Action string `json:"action"`
 	Note   string `json:"note,omitempty"`
+	// Via names the agent credential the change came through, when it was not a person acting directly.
+	Via string `json:"via,omitempty"`
 }
 
 // Recurrence is stored as the person set it; S13 interprets the rule.

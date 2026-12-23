@@ -10883,6 +10883,8 @@ export interface components {
             done: boolean;
             /** @description Membership id of who checked it. Empty while unchecked. */
             by?: string;
+            /** @description Names the agent credential that checked it, when a credential and not the person directly did. */
+            via?: string;
             /** @description When it was checked. */
             at?: string;
         };
@@ -10905,6 +10907,8 @@ export interface components {
             action: "created" | "completed" | "reopened" | "assigned" | "overridden" | "converted" | "restored";
             /** @description The reason, for an override. */
             note?: string;
+            /** @description Names the agent credential the change came through, when it was not the person directly. */
+            via?: string;
         };
         /** @enum {string} */
         ProfileKind: "contact" | "family" | "health" | "school" | "likes" | "routines" | "sizes" | "gifts" | "custom" | "identity" | "feeding" | "vet";

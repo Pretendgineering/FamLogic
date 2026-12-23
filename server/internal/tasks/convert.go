@@ -32,7 +32,7 @@ func fromRecord(r records.Record) Task {
 		for _, x := range l {
 			if m, ok := x.(map[string]any); ok {
 				d, _ := m["done"].(bool)
-				t.Items = append(t.Items, Item{ID: str(m, "id"), Text: str(m, "text"), Done: d, By: str(m, "by"), At: str(m, "at")})
+				t.Items = append(t.Items, Item{ID: str(m, "id"), Text: str(m, "text"), Done: d, By: str(m, "by"), At: str(m, "at"), Via: str(m, "via")})
 			}
 		}
 	}
@@ -42,7 +42,7 @@ func fromRecord(r records.Record) Task {
 	if l, ok := p["history"].([]any); ok {
 		for _, x := range l {
 			if m, ok := x.(map[string]any); ok {
-				t.History = append(t.History, Entry{At: str(m, "at"), By: str(m, "by"), Action: str(m, "action"), Note: str(m, "note")})
+				t.History = append(t.History, Entry{At: str(m, "at"), By: str(m, "by"), Action: str(m, "action"), Note: str(m, "note"), Via: str(m, "via")})
 			}
 		}
 	}
@@ -54,6 +54,9 @@ func historyAny(e Entry) map[string]any {
 	m := map[string]any{"at": e.At, "by": e.By, "action": e.Action}
 	if e.Note != "" {
 		m["note"] = e.Note
+	}
+	if e.Via != "" {
+		m["via"] = e.Via
 	}
 	return m
 }

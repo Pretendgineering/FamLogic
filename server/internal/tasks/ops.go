@@ -234,6 +234,9 @@ func (s *Service) setStatus(ctx context.Context, a Actor, id string, base int, c
 		hist = append(hist, historyAny(e))
 	}
 	e := entry(s.now(), me, action)
+	if v := records.Via(ctx); v != "" {
+		e["via"] = v
+	}
 	if note != "" {
 		e["note"] = note
 	}
