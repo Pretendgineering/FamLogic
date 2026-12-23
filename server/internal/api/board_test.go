@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -37,6 +38,16 @@ func TestBoardAPI(t *testing.T) {
 	}
 	if rec := do(h, "GET", g+"/boards/"+mine.Id+"/notices", fx.ct.Token, nil); rec.Code != 404 {
 		t.Fatalf("%d", rec.Code)
+	}
+	// The archive follows the same reading rules: signed in, and only boards the person may read.
+	if rec := do(h, "GET", g+"/boards/"+b.Id+"/notices/archive", "", nil); rec.Code != 401 {
+		t.Fatalf("archive signed out: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/boards/"+mine.Id+"/notices/archive", fx.ct.Token, nil); rec.Code != 404 {
+		t.Fatalf("archive of a private board: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/boards/"+b.Id+"/notices/archive", fx.ct.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"notices":[]`) {
+		t.Fatalf("an empty archive: %d %s", rec.Code, rec.Body)
 	}
 	if rec := do(h, "POST", g+"/boards/"+b.Id+"/notices", fx.ct.Token, map[string]any{"text": "hi", "changeId": "n0"}); rec.Code != 403 {
 		t.Fatalf("a child posted: %d", rec.Code)

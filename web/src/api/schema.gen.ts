@@ -4086,6 +4086,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/boards/{boardId}/notices/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                boardId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Expired notices on a board
+         * @description Newest first, at most 100, for people who may read the board. Expiring never deletes a notice; this is where it can still be read. A notice whose linked event was removed is not listed.
+         */
+        get: operations["listArchivedBoardNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/boards/{boardId}/notices": {
         parameters: {
             query?: never;
@@ -28609,6 +28632,56 @@ export interface operations {
                 };
             };
             /** @description No such group, board or notice, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listArchivedBoardNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                boardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The expired notices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardNoticeList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or board, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

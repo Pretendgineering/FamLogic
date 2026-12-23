@@ -418,6 +418,7 @@ export class Api {
   createBoard = (groupId: string, body: components['schemas']['CreateBoardRequest']) => this.call<Board>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards`, body);
   deleteBoard = (groupId: string, boardId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}`);
   boardNotices = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`);
+  boardArchive = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices/archive`);
   acknowledgeBoardNotice = (groupId: string, noticeId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}/acknowledge`);
   createBoardNotice = (groupId: string, boardId: string, body: components['schemas']['CreateBoardNoticeRequest']) =>
     this.call<BoardNotice>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`, body);
