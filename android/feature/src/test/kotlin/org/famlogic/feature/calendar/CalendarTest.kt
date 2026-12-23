@@ -454,6 +454,24 @@ class CalendarTest {
         }
     }
 
+    @Test fun `a saved event shows its polls and a new one does not`() {
+        val polls = org.famlogic.core.polls.PollsModel({ org.famlogic.feature.polls.FakePolls() }, CoroutineScope(Dispatchers.Unconfined))
+        val saved = editor(FakeCalendar(event = calEvent(id = "e3", title = "Soccer practice", start = "2026-12-08T17:30:00", end = "2026-12-08T18:30:00")), EventTarget(cedarOccurrences[2], LocalDate.of(2026, 12, 22)))
+        rule.setContent { FamTheme(UiPrefs(), systemDark = false) { EventEditor(saved, polls = polls) {} } }
+        rule.waitForIdle()
+        assertEquals("e3", saved.eventId)
+        rule.onNodeWithText("What for dinner?").assertExists()
+    }
+
+    @Test fun `a new event has no polls yet`() {
+        val polls = org.famlogic.core.polls.PollsModel({ org.famlogic.feature.polls.FakePolls() }, CoroutineScope(Dispatchers.Unconfined))
+        val fresh = editor(FakeCalendar(), EventTarget(null, LocalDate.of(2026, 12, 24)))
+        rule.setContent { FamTheme(UiPrefs(), systemDark = false) { EventEditor(fresh, polls = polls) {} } }
+        rule.waitForIdle()
+        assertEquals(null, fresh.eventId)
+        rule.onNodeWithText("What for dinner?").assertDoesNotExist()
+    }
+
     @Test fun `targets are big enough in Easy Viewing`() {
         show(model(FakeCalendar(), CalView.Agenda), UiPrefs(mode = UiMode.Easy))
         rule.waitForIdle()
