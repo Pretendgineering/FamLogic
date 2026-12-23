@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../api/client';
-import { batteryLine, parseCoord, placeLine, stateLine, whereLine } from './words';
+import { batteryLine, historyKeepChoices, historyLine, parseCoord, placeLine, stateLine, whereLine } from './words';
 
 const now = new Date('2026-12-22T12:00:00Z');
 const HOME = { lat: 51.5, lng: -0.12 };
@@ -37,5 +37,15 @@ describe('battery and status lines', () => {
   });
   it('shows a status as the whole of the where line', () => {
     expect(whereLine({ membershipId: 'm', state: 'live', at: '', status: 'At school' }, [])).toBe('At school');
+  });
+});
+
+describe('history words', () => {
+  it('offers a few keep periods and an open-ended one', () => {
+    expect(historyKeepChoices.map((c) => c.days)).toEqual([7, 30, 90, 365, 0]);
+  });
+  it('words a point at the precision it was shared at', () => {
+    expect(historyLine({ at: '2026-12-22T08:15:00Z', lat: 10.123456, lng: 20.654321, precision: 'exact' })).toBe('08:15 UTC, 10.12346, 20.65432 (exact)');
+    expect(historyLine({ at: '2026-12-22T08:15:00Z', lat: 10.123456, lng: 20.654321, precision: 'city' })).toBe('08:15 UTC, 10.1, 20.7 (town only)');
   });
 });
