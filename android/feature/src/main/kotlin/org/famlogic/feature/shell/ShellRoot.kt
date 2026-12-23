@@ -238,6 +238,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val wantsPicks = homeItems.any { it.tile == "note" }
         LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, noteRefs, wantsRecent, wantsPicks, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, noteRefs, wantsRecent, wantsPicks) }
         val tiles by model.tileData.state.collectAsState()
+        val wantsPictures = homeItems.any { it.tile == "picture_frame" }
+        LaunchedEffect(active.groupId, wantsPictures, LocalChangesSeen.current) { if (wantsPictures) model.pictures.load(active.groupId) }
         var quickOpen by rememberSaveable { mutableStateOf(false) }
         var searchOpen by rememberSaveable { mutableStateOf(false) }
         var searchWords by rememberSaveable { mutableStateOf("") }
@@ -268,7 +270,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
             FamButton("Search", { searchOpen = true }, kind = ButtonKind.Secondary)
             FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Secondary)
         }
-        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles, onSearch = { searchWords = it; searchOpen = true })
+        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles, onSearch = { searchWords = it; searchOpen = true }, pictures = model.pictures)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {
             var managing by rememberSaveable { mutableStateOf(false) }

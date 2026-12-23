@@ -12447,6 +12447,12 @@ export interface components {
             advance?: "schedule" | "completion";
             /** @description Pass over a member who is away on the occurrence's date. Default true. */
             skipUnavailable?: boolean;
+            /** @description Day profile ids. An occurrence is made only for a person whose own day is one of these kinds. Empty or left out is every day. An essential chore ignores it. */
+            onlyKinds?: string[];
+            /** @description Day profile ids. No occurrence is made for a person whose own day is one of these kinds. When nobody's day fits, the occurrence is made as skipped, with a note. */
+            exceptKinds?: string[];
+            /** @description Animal care, medication and the like. No kind of day stops it. Default false. */
+            essential?: boolean;
             bonus?: components["schemas"]["ChoreBonus"];
             /** @description Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never. */
             fallbackAfterMinutes?: number;
@@ -12495,6 +12501,8 @@ export interface components {
             note?: string;
         };
         ChoreOccurrence: {
+            /** @description Why the system skipped it, in plain words. Never names a kind of day. */
+            note?: string;
             id: string;
             choreId: string;
             title: string;
@@ -14259,6 +14267,8 @@ export interface components {
             name: string;
             color: string;
             icon: string;
+            /** @description A change into or out of this kind of day is a change of home, reminded the day before. */
+            handover?: boolean;
         };
         DayProfileList: {
             profiles: components["schemas"]["DayProfile"][];
@@ -14275,6 +14285,8 @@ export interface components {
             /** @description Like #3366aa. */
             color: string;
             icon?: string;
+            /** @description Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was. */
+            handover?: boolean;
         };
         DayRule: {
             id: string;

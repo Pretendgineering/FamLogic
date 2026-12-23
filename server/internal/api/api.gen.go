@@ -5356,7 +5356,10 @@ type ChoreOccurrence struct {
 	Id         string               `json:"id"`
 	Key        string               `json:"key"`
 	Mode       *ChoreOccurrenceMode `json:"mode,omitempty"`
-	OpensAt    string               `json:"opensAt"`
+
+	// Note Why the system skipped it, in plain words. Never names a kind of day.
+	Note    *string `json:"note,omitempty"`
+	OpensAt string  `json:"opensAt"`
 
 	// Stars What each performer earns for it.
 	Stars    *int                  `json:"stars,omitempty"`
@@ -5414,6 +5417,12 @@ type ChoreSettings struct {
 	// EffortWeight Weight for the fairness view. Default 1.
 	EffortWeight *int `json:"effortWeight,omitempty"`
 
+	// Essential Animal care, medication and the like. No kind of day stops it. Default false.
+	Essential *bool `json:"essential,omitempty"`
+
+	// ExceptKinds Day profile ids. No occurrence is made for a person whose own day is one of these kinds. When nobody's day fits, the occurrence is made as skipped, with a note.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+
 	// FallbackAfterMinutes Open chores with named people only. After this long unclaimed, the chore goes to the next person in the order, once. 0 never.
 	FallbackAfterMinutes *int `json:"fallbackAfterMinutes,omitempty"`
 
@@ -5421,9 +5430,12 @@ type ChoreSettings struct {
 	InSeason *bool `json:"inSeason,omitempty"`
 
 	// Members Who may do it. Fixed takes exactly one; individual makes one copy for each.
-	Members            []string          `json:"members"`
-	Mode               ChoreSettingsMode `json:"mode"`
-	OpensBeforeMinutes *int              `json:"opensBeforeMinutes,omitempty"`
+	Members []string          `json:"members"`
+	Mode    ChoreSettingsMode `json:"mode"`
+
+	// OnlyKinds Day profile ids. An occurrence is made only for a person whose own day is one of these kinds. Empty or left out is every day. An essential chore ignores it.
+	OnlyKinds          *[]string `json:"onlyKinds,omitempty"`
+	OpensBeforeMinutes *int      `json:"opensBeforeMinutes,omitempty"`
 
 	// RequiresApproval Hold the stars until an adult with the approve grant verifies the chore. Default false.
 	RequiresApproval *bool `json:"requiresApproval,omitempty"`
@@ -6112,9 +6124,12 @@ type DayPreviewRequest struct {
 // DayProfile defines model for DayProfile.
 type DayProfile struct {
 	Color string `json:"color"`
-	Icon  string `json:"icon"`
-	Id    string `json:"id"`
-	Name  string `json:"name"`
+
+	// Handover A change into or out of this kind of day is a change of home, reminded the day before.
+	Handover *bool  `json:"handover,omitempty"`
+	Icon     string `json:"icon"`
+	Id       string `json:"id"`
+	Name     string `json:"name"`
 }
 
 // DayProfileDays defines model for DayProfileDays.
@@ -6139,9 +6154,12 @@ type DayProfileList struct {
 // DayProfileRequest defines model for DayProfileRequest.
 type DayProfileRequest struct {
 	// Color Like #3366aa.
-	Color string  `json:"color"`
-	Icon  *string `json:"icon,omitempty"`
-	Name  string  `json:"name"`
+	Color string `json:"color"`
+
+	// Handover Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was.
+	Handover *bool   `json:"handover,omitempty"`
+	Icon     *string `json:"icon,omitempty"`
+	Name     string  `json:"name"`
 }
 
 // DayResolution defines model for DayResolution.

@@ -326,7 +326,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc
 	calendarSvc.Days = calendarDays{dayProfileSvc}
-	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc}
+	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc, Kind: dayProfileSvc.KindOn}
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
@@ -337,9 +337,14 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "board reminders: %s", err)
 	}
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
+	dayProfileSvc.Notify = outbox
+	dayProfileSvc.Register(jobEngine) // handover reminders; before the loop starts
 	profileSvc.Register(jobEngine) // size reminders; before the loop starts
 	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
 		return fail(1, "profile size reminders: %s", err)
+	}
+	if err := dayProfileSvc.EnsureHandoverSource(ctx, jobEngine); err != nil {
+		return fail(1, "handover reminders: %s", err)
 	}
 	if err := profileSvc.EnsureVaccineSource(ctx, jobEngine); err != nil {
 		return fail(1, "vaccine reminders: %s", err)

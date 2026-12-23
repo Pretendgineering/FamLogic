@@ -82,7 +82,7 @@ func (s *Service) absences(ctx context.Context, q interface {
 // pick chooses who an occurrence goes to under the rotating or random modes.
 // pos is the rotation's turn before this occurrence; after is the turn after it.
 // Nobody comes back when every candidate is away.
-func pick(set Settings, key string, pos int, absent map[string][][2]string) (member string, after int) {
+func pick(set Settings, key string, pos int, absent map[string][][2]string, fits ...func(member string) bool) (member string, after int) {
 	seq := sequence(set.Members, set.Weights)
 	if len(seq) == 0 {
 		return "", pos
@@ -91,7 +91,12 @@ func pick(set Settings, key string, pos int, absent map[string][][2]string) (mem
 	if len(date) > 10 {
 		date = date[:10]
 	}
-	ok := func(m string) bool { return !set.SkipUnavailable || !away(absent, m, date) }
+	ok := func(m string) bool {
+		if len(fits) > 0 && fits[0] != nil && !fits[0](m) {
+			return false
+		}
+		return !set.SkipUnavailable || !away(absent, m, date)
+	}
 	if set.Mode == ModeRandom {
 		// Deterministic from the chore and the occurrence, so a retried handler
 		// makes the same choice.
@@ -136,7 +141,17 @@ func (s *Service) handleRotating(ctx context.Context, set Settings, r jobs.Run, 
 	if err != nil {
 		return err
 	}
-	chosen, after := pick(set, r.OccurrenceKey, pos, absent)
+	date := dateOf(r.OccurrenceKey)
+	chosen, after := pick(set, r.OccurrenceKey, pos, absent, func(m string) bool { return s.dayFits(ctx, r.GroupID, set, m, date) })
+	if chosen == "" && (len(set.OnlyKinds) > 0 || len(set.ExceptKinds) > 0) {
+		if open, _ := pick(set, r.OccurrenceKey, pos, absent); open != "" {
+			// Somebody could have had it, but nobody's own day fits: skipped, and the turn does not move.
+			if err := s.makeSkipped(ctx, tx, set, r.GroupID, r.OccurrenceKey, "", r.Start, due, pos, pos); err != nil {
+				return err
+			}
+			return tx.Commit()
+		}
+	}
 	assignee := chosen
 	var sub string
 	if err := tx.QueryRowContext(ctx, `SELECT member_id FROM chore_substitutes WHERE chore_id = ? AND occurrence_key = ?`, set.ChoreID, r.OccurrenceKey).Scan(&sub); err == nil {
@@ -224,7 +239,8 @@ func (s *Service) Preview(ctx context.Context, a Actor, taskID string, count int
 		e := PreviewEntry{Key: o.Key, StartsAt: ts(o.Start)}
 		switch set.Mode {
 		case ModeRotating, ModeRandom:
-			m, after := pick(set, o.Key, pos, absent)
+			key := o.Key
+			m, after := pick(set, key, pos, absent, func(m string) bool { return s.dayFits(ctx, a.GroupID, set, m, dateOf(key)) })
 			pos = after
 			e.Assignee, e.Source = m, SourceRotation
 			if set.Mode == ModeRandom {

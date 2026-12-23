@@ -88,3 +88,10 @@ Use two real phones signed in to two accounts of one test group (one will share,
 2. Add a Folder tile, name it, and tick three apps, one of them an app a grown-up has closed. Pressing the folder lists the three. The closed app shows why it is closed and offers to ask; pressing it never opens it.
 3. On a device that can only hide shortcuts, the closed app is left out of the folder.
 4. Uninstall one of the folder's apps. It disappears from the folder without an error.
+
+## Picture frame tile on Android Home (S24)
+
+1. Add a Picture frame tile on a phone signed in as a member who can see at least two albums. It shows one picture and changes to the next after the chosen seconds, with no fade or slide.
+2. Set it to show the whole picture, then to shuffled. The picture is no longer cropped, and the order changes.
+3. Sign in as a member who can see no albums. The tile says "No pictures to show".
+4. Turn off the connection. The tile says "Loading" for a picture it cannot fetch and carries on when the connection is back.
