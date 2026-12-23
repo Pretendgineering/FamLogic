@@ -60,7 +60,7 @@ func apiChoreSettings(s chores.Settings) ChoreSettings {
 	open, due, retired, skip := s.OpensBeforeMin, s.DueAfterMin, s.Retired, s.SkipUnavailable
 	adv := ChoreSettingsAdvance(s.Advance)
 	out := ChoreSettings{ChoreId: &s.ChoreID, Mode: ChoreSettingsMode(s.Mode), Members: nonNil(s.Members), Zone: s.Zone, Start: s.Start, Rule: s.Rule,
-		OpensBeforeMinutes: &open, DueAfterMinutes: &due, Retired: &retired, UpdatedAt: &s.UpdatedAt, Advance: &adv, SkipUnavailable: &skip}
+		OpensBeforeMinutes: &open, DueAfterMinutes: &due, Retired: &retired, UpdatedAt: &s.UpdatedAt, Advance: &adv, SkipUnavailable: &skip, OnlyKinds: &s.OnlyKinds, ExceptKinds: &s.ExceptKinds, Essential: &s.Essential}
 	if s.BonusBase > 0 || s.BonusStep > 0 || s.BonusMax > 0 {
 		b := ChoreBonus{Base: &s.BonusBase, Step: &s.BonusStep, EveryMinutes: &s.BonusEveryMin, Max: &s.BonusMax}
 		out.Bonus = &b
@@ -104,7 +104,7 @@ func assignedVia(v string) *ChoreOccurrenceAssignedVia {
 
 func apiOccurrence(o chores.Occurrence) ChoreOccurrence {
 	out := ChoreOccurrence{Id: o.ID, ChoreId: o.ChoreID, Title: o.Title, Key: o.Key, Assignee: optional(o.Assignee), Mode: modePtr(o.Mode), Stars: bonusPtr(o.Stars), Bonus: bonusPtr(o.Bonus), AssignedVia: assignedVia(o.AssignedVia), SubstituteFor: optional(o.SubstituteFor), Status: ChoreOccurrenceStatus(o.Status),
-		StartsAt: o.StartsAt, DueAt: o.DueAt, OpensAt: o.OpensAt}
+		StartsAt: o.StartsAt, DueAt: o.DueAt, OpensAt: o.OpensAt, Note: optional(o.Note)}
 	if o.Completion != nil {
 		c := o.Completion
 		out.Completion = &ChoreCompletion{Id: c.ID, Performers: nonNil(c.Performers), RecordedBy: c.RecordedBy, OnBehalf: c.OnBehalf, Note: optional(c.Note), At: c.At, BonusStars: bonusPtr(c.BonusStars), Stars: bonusPtr(c.Stars), StarsState: stateOf[ChoreCompletionStarsState](c.StarsState), BonusState: stateOf[ChoreCompletionBonusState](c.BonusState)}
@@ -193,6 +193,13 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			set.Advance = string(*in.Advance)
 		}
 		set.SkipUnavailable = in.SkipUnavailable == nil || *in.SkipUnavailable
+		if in.OnlyKinds != nil {
+			set.OnlyKinds = *in.OnlyKinds
+		}
+		if in.ExceptKinds != nil {
+			set.ExceptKinds = *in.ExceptKinds
+		}
+		set.Essential = in.Essential != nil && *in.Essential
 		if b := in.Bonus; b != nil {
 			if b.Base != nil {
 				set.BonusBase = *b.Base

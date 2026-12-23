@@ -28,6 +28,17 @@
   let dueHours = $state('24');
   let stars = $state('0');
   let approval = $state(false);
+  let essential = $state(false);
+  let onlyKinds = $state<string[]>([]);
+  let exceptKinds = $state<string[]>([]);
+  let dayKinds = $state<{ id: string; name: string }[]>([]);
+  $effect(() => {
+    void api
+      .dayKinds(group.groupId)
+      .then((l) => (dayKinds = l.profiles.map((p) => ({ id: p.id, name: p.name }))))
+      .catch(() => (dayKinds = []));
+  });
+  const flip = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
   let error = $state('');
   let busy = $state(false);
 
@@ -53,6 +64,9 @@
         dueAfterMinutes: Math.max(1, Math.round((Number(dueHours) || 24) * 60)),
         stars: Math.max(0, Math.min(1000, Number(stars) || 0)),
         requiresApproval: approval,
+        onlyKinds,
+        exceptKinds,
+        essential,
       };
       await api.saveChoreSettings(group.groupId, task.id, body);
       ondone();
@@ -93,6 +107,22 @@
     <input type="number" min="0" max="1000" bind:value={stars} />
   </label>
   <label class="check"><input type="checkbox" bind:checked={approval} /> A grown-up checks it before the stars are paid</label>
+  {#if dayKinds.length > 0 && needsPeople(mode)}
+    <fieldset>
+      <legend>Only on these kinds of day (none ticked means every day)</legend>
+      {#each dayKinds as k (k.id)}
+        <label class="check"><input type="checkbox" checked={onlyKinds.includes(k.id)} onchange={() => (onlyKinds = flip(onlyKinds, k.id))} /> {k.name}</label>
+      {/each}
+    </fieldset>
+    <fieldset>
+      <legend>Not on these kinds of day</legend>
+      {#each dayKinds as k (k.id)}
+        <label class="check"><input type="checkbox" checked={exceptKinds.includes(k.id)} onchange={() => (exceptKinds = flip(exceptKinds, k.id))} /> {k.name}</label>
+      {/each}
+    </fieldset>
+    <p class="hint">It is judged by the day of the person it falls to. When nobody's day fits, that day is skipped and noted, not marked missed.</p>
+  {/if}
+  <label class="check"><input type="checkbox" bind:checked={essential} /> Essential: no kind of day stops it (animal care, medication)</label>
   <p class="quiet">Times are in {zone}.</p>
   {#snippet actions()}
     <Button {busy} disabled={!valid} onclick={() => void save()}>Save chore</Button>
@@ -107,4 +137,6 @@
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   input[type='checkbox'], input[type='radio'] { width: var(--control-min); height: var(--control-min); flex: none; }
   .quiet { color: var(--c-muted); font-size: var(--font-hint); }
+  fieldset { border: 0; padding: 0; margin: 0 0 var(--s3); }
+  .hint { color: var(--c-muted); margin: 0 0 var(--s3); }
 </style>

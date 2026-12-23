@@ -82,6 +82,13 @@ type Settings struct {
 	Advance string `json:"advance"`
 	// SkipUnavailable passes over a member who is away on the occurrence's date.
 	SkipUnavailable bool `json:"skipUnavailable"`
+	// OnlyKinds and ExceptKinds are day profile ids: an occurrence is made only for a person whose own day is
+	// one of these kinds, or never for one whose day is. Both empty means every day. Essential chores (animal
+	// care, medication) ignore them. An occurrence nobody's day fits is made as skipped, with a note, so it
+	// shows to people who manage chores and is not counted as missed.
+	OnlyKinds   []string `json:"onlyKinds"`
+	ExceptKinds []string `json:"exceptKinds"`
+	Essential   bool     `json:"essential"`
 	// Bonus is an optional extra for an open chore: it starts at Base stars, grows
 	// by Step every EveryMin minutes after the start up to Max, and is locked in
 	// when someone claims it. Paying it out needs an adult's approval (rewards).
@@ -151,6 +158,9 @@ type Occurrence struct {
 	OpensAt       string      `json:"opensAt"`
 	Completion    *Completion `json:"completion,omitempty"`
 	History       []Entry     `json:"history,omitempty"`
+	// Note says why an occurrence the system skipped was skipped, so it reads in the list without opening the
+	// history. It never names a kind of day.
+	Note string `json:"note,omitempty"`
 }
 
 // Service runs chores.
@@ -162,6 +172,9 @@ type Service struct {
 	// Rewards pays stars for completions. Nil turns paying off.
 	Rewards *rewards.Service
 	Now     func() time.Time
+	// Kind says which kind of day (a day profile id) a date is for a person, or "" when none applies. Nil
+	// means none ever does, so a chore limited to some kinds of day is never made.
+	Kind func(ctx context.Context, group, subject, date string) (string, string, error)
 }
 
 // Actor is who is acting, in one group.
@@ -313,6 +326,14 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 			return Settings{}, err
 		}
 	}
+	for _, k := range append(append([]string{}, in.OnlyKinds...), in.ExceptKinds...) {
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM day_profiles WHERE id = ? AND group_id = ? AND retired_at IS NULL`, k, a.GroupID).Scan(&n); err != nil || n != 1 {
+			return Settings{}, fmt.Errorf("%w: that kind of day is not in this group", ErrBad)
+		}
+	}
+	onlyJSON, _ := json.Marshal(nonNil(in.OnlyKinds))
+	exceptJSON, _ := json.Marshal(nonNil(in.ExceptKinds))
 	members, _ := json.Marshal(nonNil(in.Members))
 	weights, _ := json.Marshal(nonNilW(in.Weights))
 	skip := 0
@@ -320,13 +341,13 @@ func (s *Service) Configure(ctx context.Context, a Actor, taskID string, in Sett
 		skip = 1
 	}
 	now := ts(s.now())
-	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval, season_from, season_to, effort_min, effort_weight, created_by, created_at, updated_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, opens_before_min, due_after_min, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval, season_from, season_to, effort_min, effort_weight, only_kinds, except_kinds, essential, created_by, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (chore_id) DO UPDATE SET mode = excluded.mode, members = excluded.members, zone = excluded.zone, start = excluded.start,
 		  rule = excluded.rule, opens_before_min = excluded.opens_before_min, due_after_min = excluded.due_after_min, weights = excluded.weights,
 		  advance = excluded.advance, skip_unavailable = excluded.skip_unavailable, bonus_base = excluded.bonus_base, bonus_step = excluded.bonus_step,
-		  bonus_every_min = excluded.bonus_every_min, bonus_max = excluded.bonus_max, fallback_after_min = excluded.fallback_after_min, stars = excluded.stars, requires_approval = excluded.requires_approval, season_from = excluded.season_from, season_to = excluded.season_to, effort_min = excluded.effort_min, effort_weight = excluded.effort_weight, retired_at = NULL, updated_at = excluded.updated_at`,
-		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax, in.FallbackAfterMin, in.Stars, boolInt(in.RequiresApproval), in.SeasonFrom, in.SeasonTo, in.EffortMin, in.EffortWeight, me, now, now)
+		  bonus_every_min = excluded.bonus_every_min, bonus_max = excluded.bonus_max, fallback_after_min = excluded.fallback_after_min, stars = excluded.stars, requires_approval = excluded.requires_approval, season_from = excluded.season_from, season_to = excluded.season_to, effort_min = excluded.effort_min, effort_weight = excluded.effort_weight, only_kinds = excluded.only_kinds, except_kinds = excluded.except_kinds, essential = excluded.essential, retired_at = NULL, updated_at = excluded.updated_at`,
+		taskID, a.GroupID, in.Mode, string(members), in.Zone, strings.TrimSpace(in.Start), strings.TrimSpace(in.Rule), in.OpensBeforeMin, in.DueAfterMin, string(weights), in.Advance, skip, in.BonusBase, in.BonusStep, in.BonusEveryMin, in.BonusMax, in.FallbackAfterMin, in.Stars, boolInt(in.RequiresApproval), in.SeasonFrom, in.SeasonTo, in.EffortMin, in.EffortWeight, string(onlyJSON), string(exceptJSON), boolInt(in.Essential), me, now, now)
 	if err != nil {
 		return Settings{}, err
 	}
@@ -373,11 +394,12 @@ type queryer interface {
 
 func (s *Service) load(ctx context.Context, q queryer, taskID string) (Settings, error) {
 	var in Settings
-	var members, weights string
+	var members, weights, onlyK, exceptK string
+	var essential int
 	var retired sql.NullString
 	var skip, reqApproval int
-	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval, season_from, season_to, effort_min, effort_weight FROM chore_settings WHERE chore_id = ?`, taskID).
-		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip, &in.BonusBase, &in.BonusStep, &in.BonusEveryMin, &in.BonusMax, &in.FallbackAfterMin, &in.Stars, &reqApproval, &in.SeasonFrom, &in.SeasonTo, &in.EffortMin, &in.EffortWeight)
+	err := q.QueryRowContext(ctx, `SELECT chore_id, mode, members, zone, start, rule, opens_before_min, due_after_min, retired_at, updated_at, weights, advance, skip_unavailable, bonus_base, bonus_step, bonus_every_min, bonus_max, fallback_after_min, stars, requires_approval, season_from, season_to, effort_min, effort_weight, only_kinds, except_kinds, essential FROM chore_settings WHERE chore_id = ?`, taskID).
+		Scan(&in.ChoreID, &in.Mode, &members, &in.Zone, &in.Start, &in.Rule, &in.OpensBeforeMin, &in.DueAfterMin, &retired, &in.UpdatedAt, &weights, &in.Advance, &skip, &in.BonusBase, &in.BonusStep, &in.BonusEveryMin, &in.BonusMax, &in.FallbackAfterMin, &in.Stars, &reqApproval, &in.SeasonFrom, &in.SeasonTo, &in.EffortMin, &in.EffortWeight, &onlyK, &exceptK, &essential)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Settings{}, ErrNotFound
 	}
@@ -388,6 +410,9 @@ func (s *Service) load(ctx context.Context, q queryer, taskID string) (Settings,
 	in.Members = nonNil(in.Members)
 	_ = json.Unmarshal([]byte(weights), &in.Weights)
 	in.SkipUnavailable = skip == 1
+	_ = json.Unmarshal([]byte(onlyK), &in.OnlyKinds)
+	_ = json.Unmarshal([]byte(exceptK), &in.ExceptKinds)
+	in.OnlyKinds, in.ExceptKinds, in.Essential = nonNil(in.OnlyKinds), nonNil(in.ExceptKinds), essential == 1
 	in.RequiresApproval = reqApproval == 1
 	in.Retired = retired.Valid
 	return in, nil
@@ -464,6 +489,12 @@ func (s *Service) handle(ctx context.Context, r jobs.Run) error {
 			if err := s.DB.QueryRowContext(ctx, `SELECT member_id FROM chore_substitutes WHERE chore_id = ? AND occurrence_key = ?`, set.ChoreID, r.OccurrenceKey).Scan(&sub); err == nil {
 				rot, w = w, sub
 			}
+		}
+		if !s.dayFits(ctx, r.GroupID, set, w, dateOf(r.OccurrenceKey)) {
+			if err := s.makeSkipped(ctx, s.DB, set, r.GroupID, r.OccurrenceKey, w, r.Start, due, 0, 0); err != nil {
+				return err
+			}
+			continue
 		}
 		res, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO chore_occurrences (id, chore_id, group_id, occurrence_key, assignee, starts_at, due_at, status, status_at, rot_member)
 			VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)`, id, set.ChoreID, r.GroupID, r.OccurrenceKey, w, ts(r.Start), ts(due), ts(s.now()), rot)

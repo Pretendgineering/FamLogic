@@ -29998,6 +29998,17 @@ components:
         skipUnavailable:
           type: boolean
           description: Pass over a member who is away on the occurrence's date. Default true.
+        onlyKinds:
+          type: array
+          items: {type: string}
+          description: Day profile ids. An occurrence is made only for a person whose own day is one of these kinds. Empty or left out is every day. An essential chore ignores it.
+        exceptKinds:
+          type: array
+          items: {type: string}
+          description: Day profile ids. No occurrence is made for a person whose own day is one of these kinds. When nobody's day fits, the occurrence is made as skipped, with a note.
+        essential:
+          type: boolean
+          description: Animal care, medication and the like. No kind of day stops it. Default false.
         bonus:
           $ref: '#/components/schemas/ChoreBonus'
         fallbackAfterMinutes:
@@ -30094,6 +30105,9 @@ components:
       type: object
       required: [id, choreId, title, key, status, startsAt, dueAt, opensAt]
       properties:
+        note:
+          type: string
+          description: Why the system skipped it, in plain words. Never names a kind of day.
         id:
           type: string
         choreId:
