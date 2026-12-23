@@ -2,6 +2,7 @@
   // Recipes: a kitchen reference and an ingredient source. Scaling is a preview
   // from the server; it never changes the saved recipe.
   import { onMount } from 'svelte';
+  import { wantedRecord } from '../search/plan';
   import { Api, ApiError, type GroupMembership, type Recipe, type RecipeIngredient } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -38,7 +39,15 @@
       error = e instanceof ApiError ? e.message : 'Could not load recipes.';
     }
   }
-  onMount(() => void load());
+  onMount(() => {
+    void load().then(() => {
+      // A search result opens its recipe straight away (#/groups/recipes?recipe=...), once.
+      const want = wantedRecord(location.hash, 'recipe');
+      if (!want) return;
+      history.replaceState(null, '', '#/groups/recipes');
+      if (list.some((r) => r.id === want)) openId = want;
+    });
+  });
   $effect(() => {
     void refresh;
     void load();
