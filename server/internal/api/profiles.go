@@ -27,6 +27,10 @@ type ProfileService interface {
 	EditSection(ctx context.Context, a records.Actor, id string, base int, in profiles.SectionEdit, changeID string) (profiles.Section, error)
 	SetAudience(ctx context.Context, a records.Actor, id string, aud policy.Audience) (profiles.Section, error)
 	DeleteSection(ctx context.Context, a records.Actor, id string) error
+	AddVaccine(ctx context.Context, a records.Actor, personID string, in profiles.VaccineInput) (profiles.Vaccine, error)
+	Vaccines(ctx context.Context, a records.Actor, personID string) ([]profiles.Vaccine, error)
+	EditVaccine(ctx context.Context, a records.Actor, id string, base int, in profiles.VaccineEdit, changeID string) (profiles.Vaccine, error)
+	DeleteVaccine(ctx context.Context, a records.Actor, id string) error
 	CreateCareCard(ctx context.Context, a records.Actor, profileID string, in profiles.CareInput) (profiles.CareCard, string, error)
 	CareCards(ctx context.Context, a records.Actor, profileID string) ([]profiles.CareCard, error)
 	RevokeCareCard(ctx context.Context, a records.Actor, id string) (profiles.CareCard, error)
@@ -91,6 +95,15 @@ func apiCareView(v profiles.CareView) CareCardView {
 func apiProfile(p profiles.Person) Profile {
 	return Profile{Id: p.ID, Revision: p.Revision, Name: p.Name, PreferredName: p.PreferredName, Pronouns: p.Pronouns, Birthday: p.Birthday,
 		Emoji: p.Emoji, Color: p.Color, Member: p.Member, Species: p.Species, Memorial: p.Memorial, Photo: p.Photo, PhotoRevision: p.PhotoRev, Mine: p.Mine, CreatedAt: p.CreatedAt, UpdatedAt: p.UpdatedAt}
+}
+
+func apiVaccine(v profiles.Vaccine) ProfileVaccine {
+	aud := TaskAudience{Kind: TaskAudienceKind(v.Audience.Kind)}
+	if len(v.Audience.IDs) > 0 {
+		ids := v.Audience.IDs
+		aud.Ids = &ids
+	}
+	return ProfileVaccine{Id: v.ID, ProfileId: v.Person, Revision: v.Revision, Name: v.Name, GivenOn: v.GivenOn, DueOn: v.DueOn, Notes: v.Notes, Audience: aud, Owner: v.Owner}
 }
 
 func apiProfileSection(s profiles.Section) ProfileSection {
@@ -308,6 +321,79 @@ func profileRoutes(mux *http.ServeMux, id Identity, gs Groups, ps ProfileService
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiProfileSection(sec))
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/profiles/{profileId}/vaccines", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		vs, err := ps.Vaccines(r.Context(), a, r.PathValue("profileId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ProfileVaccineList{Vaccines: make([]ProfileVaccine, 0, len(vs))}
+		for _, v := range vs {
+			out.Vaccines = append(out.Vaccines, apiVaccine(v))
+		}
+		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/profiles/{profileId}/vaccines", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in CreateProfileVaccineRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c := profiles.VaccineInput{Name: in.Name, ChangeID: in.ChangeId}
+		if in.GivenOn != nil {
+			c.GivenOn = *in.GivenOn
+		}
+		if in.DueOn != nil {
+			c.DueOn = *in.DueOn
+		}
+		if in.Notes != nil {
+			c.Notes = *in.Notes
+		}
+		if in.Audience != nil {
+			aud := audienceOf(*in.Audience)
+			c.Audience = &aud
+		}
+		v, err := ps.AddVaccine(r.Context(), a, r.PathValue("profileId"), c)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiVaccine(v))
+	}))
+	mux.HandleFunc("PATCH /v1/groups/{groupId}/profile-vaccines/{vaccineId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in EditProfileVaccineRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		v, err := ps.EditVaccine(r.Context(), a, r.PathValue("vaccineId"), in.BaseRevision, profiles.VaccineEdit{Name: in.Name, GivenOn: in.GivenOn, DueOn: in.DueOn, Notes: in.Notes}, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiVaccine(v))
+	}))
+	mux.HandleFunc("DELETE /v1/groups/{groupId}/profile-vaccines/{vaccineId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		if err := ps.DeleteVaccine(r.Context(), a, r.PathValue("vaccineId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.HandleFunc("PATCH /v1/groups/{groupId}/profile-sections/{sectionId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)

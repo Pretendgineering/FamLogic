@@ -5183,6 +5183,177 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profiles/{profileId}/vaccines:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: profileId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listProfileVaccines
+      summary: A card's vaccinations that I may read, soonest due first
+      description: "Vaccinations are their own sealed records, not sections, so a client that does not know about them never sees or changes them."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The vaccinations.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileVaccineList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, card or vaccine, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createProfileVaccine
+      summary: Record a vaccination on a card
+      description: "Read by the person, those who may change anyone's card, and the writer, unless an audience is chosen."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProfileVaccineRequest'
+      responses:
+        '201':
+          description: The vaccination.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileVaccine'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, card or vaccine, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/profile-vaccines/{vaccineId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: vaccineId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editProfileVaccine
+      summary: Change a vaccination
+      description: "Name only what changes. An empty date clears it. A new due date starts the reminders again."
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditProfileVaccineRequest'
+      responses:
+        '200':
+          description: The vaccination after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProfileVaccine'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, card or vaccine, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteProfileVaccine
+      summary: Move a vaccination to the recycle bin
+      tags: [profiles]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, card or vaccine, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/profile-sections/{sectionId}:
     parameters:
       - name: groupId
@@ -19999,6 +20170,71 @@ components:
         updatedAt:
           type: string
           description: When this detail's value last changed.
+    ProfileVaccine:
+      type: object
+      required: [id, profileId, revision, name, givenOn, dueOn, notes, audience, owner]
+      properties:
+        id:
+          type: string
+        profileId:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        givenOn:
+          type: string
+          description: YYYY-MM-DD, or empty.
+        dueOn:
+          type: string
+          description: YYYY-MM-DD, or empty.
+        notes:
+          type: string
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        owner:
+          type: string
+    ProfileVaccineList:
+      type: object
+      required: [vaccines]
+      properties:
+        vaccines:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProfileVaccine'
+    CreateProfileVaccineRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name:
+          type: string
+        givenOn:
+          type: string
+        dueOn:
+          type: string
+        notes:
+          type: string
+        audience:
+          $ref: '#/components/schemas/TaskAudience'
+        changeId:
+          type: string
+    EditProfileVaccineRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        givenOn:
+          type: string
+        dueOn:
+          type: string
+        notes:
+          type: string
+        changeId:
+          type: string
     ProfileSection:
       type: object
       required: [id, profileId, revision, kind, title, fields, audience, sensitive, owner, updatedAt]

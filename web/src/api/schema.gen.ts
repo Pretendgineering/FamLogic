@@ -2153,6 +2153,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/profiles/{profileId}/vaccines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A card's vaccinations that I may read, soonest due first
+         * @description Vaccinations are their own sealed records, not sections, so a client that does not know about them never sees or changes them.
+         */
+        get: operations["listProfileVaccines"];
+        put?: never;
+        /**
+         * Record a vaccination on a card
+         * @description Read by the person, those who may change anyone's card, and the writer, unless an audience is chosen.
+         */
+        post: operations["createProfileVaccine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/profile-vaccines/{vaccineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                vaccineId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Move a vaccination to the recycle bin */
+        delete: operations["deleteProfileVaccine"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a vaccination
+         * @description Name only what changes. An empty date clears it. A new due date starts the reminders again.
+         */
+        patch: operations["editProfileVaccine"];
+        trace?: never;
+    };
     "/v1/groups/{groupId}/profile-sections/{sectionId}": {
         parameters: {
             query?: never;
@@ -7859,6 +7910,38 @@ export interface components {
             value: string;
             /** @description When this detail's value last changed. */
             updatedAt: string;
+        };
+        ProfileVaccine: {
+            id: string;
+            profileId: string;
+            revision: number;
+            name: string;
+            /** @description YYYY-MM-DD, or empty. */
+            givenOn: string;
+            /** @description YYYY-MM-DD, or empty. */
+            dueOn: string;
+            notes: string;
+            audience: components["schemas"]["TaskAudience"];
+            owner: string;
+        };
+        ProfileVaccineList: {
+            vaccines: components["schemas"]["ProfileVaccine"][];
+        };
+        CreateProfileVaccineRequest: {
+            name: string;
+            givenOn?: string;
+            dueOn?: string;
+            notes?: string;
+            audience?: components["schemas"]["TaskAudience"];
+            changeId: string;
+        };
+        EditProfileVaccineRequest: {
+            baseRevision: number;
+            name?: string;
+            givenOn?: string;
+            dueOn?: string;
+            notes?: string;
+            changeId: string;
         };
         ProfileSection: {
             id: string;
@@ -17343,6 +17426,230 @@ export interface operations {
                 };
             };
             /** @description No such group or profile, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listProfileVaccines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The vaccinations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileVaccineList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, card or vaccine, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createProfileVaccine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                profileId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProfileVaccineRequest"];
+            };
+        };
+        responses: {
+            /** @description The vaccination. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileVaccine"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, card or vaccine, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteProfileVaccine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                vaccineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, card or vaccine, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editProfileVaccine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                vaccineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditProfileVaccineRequest"];
+            };
+        };
+        responses: {
+            /** @description The vaccination after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileVaccine"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, card or vaccine, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

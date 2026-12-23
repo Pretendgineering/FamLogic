@@ -289,6 +289,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
 		return fail(1, "profile size reminders: %s", err)
 	}
+	if err := profileSvc.EnsureVaccineSource(ctx, jobEngine); err != nil {
+		return fail(1, "vaccine reminders: %s", err)
+	}
 	maintSvc.Register(jobEngine, db, maintenance.TaskCreator{DB: db, Tasks: taskSvc}) // reminder tasks; before the loop starts
 	if err := maintenance.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "maintenance reminders: %s", err)
