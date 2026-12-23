@@ -56,7 +56,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
     if (u.pathname === '/v1/unread') return json({ counts: {} });
     if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
-    if (u.pathname === '/v1/groups/g1/home' && m === 'GET') return json({ version: 1, columns: 4, pageRows: 6, items: [{ id: 'cam-1', tile: 'camera', w: 2, h: 2, col: 0, row: 0, settings: state.settings }], managed: false });
+    if (u.pathname === '/v1/groups/g1/home' && m === 'GET') return json({ version: 1, columns: 4, pageRows: 6, items: [{ id: 'cam-1', tile: 'camera.mine', w: 2, h: 2, col: 0, row: 0, settings: state.settings }], managed: false });
     if (u.pathname === '/v1/groups/g1/home' && m === 'PUT') { state.saved = route.request().postDataJSON(); return json({ version: 2, columns: 4, pageRows: 6, items: state.saved.items, managed: false }); }
     if (u.pathname === '/v1/groups/g1/cameras') return json({ cameras: [{ id: 'cam_1', name: 'Front door', created: '2026-12-20T10:00:00Z', canView: state.canView, status: 'ok' }, { id: 'cam_2', name: 'Garage', created: '2026-12-20T10:00:00Z', canView: false, status: 'ok' }] });
     if (u.pathname === '/v1/groups/g1/cameras/cam_1/snapshot') {
@@ -114,7 +114,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
     if (u.pathname === '/v1/unread') return json({ counts: {} });
     if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
-    if (u.pathname === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, items: [{ id: 'cam-1', tile: 'camera', w: 2, h: 2, col: 0, row: 0, settings: { camera: 'cam_1', refresh: '30' } }], managed: false });
+    if (u.pathname === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, items: [{ id: 'cam-1', tile: 'camera.mine', w: 2, h: 2, col: 0, row: 0, settings: { camera: 'cam_1', refresh: '30' } }], managed: false });
     if (u.pathname === '/v1/groups/g1/cameras') return json({ cameras: [{ id: 'cam_1', name: 'Front door', created: '2026-12-20T10:00:00Z', canView: true, status: 'ok' }] });
     if (u.pathname === '/v1/groups/g1/cameras/cam_1/snapshot') { state.snapshots++; return route.fulfill({ status: 200, contentType: 'image/png', headers: { 'cache-control': 'no-store' }, body: picture }); }
     return json({ tasks: [], events: [], occurrences: [], items: [], members: [], calendars: [] });

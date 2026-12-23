@@ -51,6 +51,16 @@ export function sosRecipientLine(r: Pick<SafetySosRecipient, 'name' | 'state' | 
   return `${r.name}: ${sent}, ${answer}`;
 }
 
+/**
+ * Where someone is, in words. A reading older than three minutes is called the last known position, and the
+ * line never says why: whether the person is somewhere hidden is nobody else's to know.
+ */
+export function positionLine(p: { lat: number; lng: number; accuracyM: number; at: string; live: boolean }, at: (iso: string) => string = (iso) => iso.slice(11, 16)): string {
+  const spot = `${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`;
+  const near = p.accuracyM > 0 ? `, within about ${p.accuracyM} metres` : '';
+  return p.live ? `Where they are now: ${spot}${near}, as of ${at(p.at)}.` : `Last known position: ${spot}${near}, from ${at(p.at)}. They may be somewhere else now.`;
+}
+
 /** One item per line, as typed in the card's text boxes. */
 export const linesToItems = (text: string): string[] => text.split('\n').map((l) => l.trim()).filter((l) => l !== '');
 export const itemsToLines = (items: readonly string[]): string => items.join('\n');

@@ -12,6 +12,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import ChoreSetup from './ChoreSetup.svelte';
+  import ChoreDays from './ChoreDays.svelte';
   import Rewards from './Rewards.svelte';
   import Fairness from './Fairness.svelte';
   import { allowed } from './stars';
@@ -25,6 +26,7 @@
   let list = $state<ChoreOccurrence[]>([]);
   let trades = $state<ChoreTrade[]>([]);
   let pending = $state<PendingChoreCredit[]>([]);
+  let editingDays = $state<{ id: string; title: string } | null>(null);
   let loading = $state(true);
   let error = $state('');
   let busy = $state('');
@@ -241,6 +243,7 @@
                 {#if canClaim(o)}<Button variant="secondary" busy={busy === o.id} onclick={() => void claim(o)}>Claim</Button>{/if}
                 {#if canRelease(o, me)}<Button variant="secondary" onclick={() => void release(o)}>Give up</Button>{/if}
                 {#if canOffer(o, me)}<Button variant="secondary" onclick={() => startOffer(o)}>Trade</Button>{/if}
+                <Button variant="secondary" onclick={() => (editingDays = { id: o.choreId, title: o.title })}>Days</Button>
               </div>
             {/if}
           </div>
@@ -250,6 +253,10 @@
   {/if}
   {/if}
 </section>
+
+{#if editingDays}
+  <ChoreDays {api} {group} choreId={editingDays.id} title={editingDays.title} ondone={() => { editingDays = null; void load(); }} onclose={() => (editingDays = null)} />
+{/if}
 
 {#if setup}
   <ChoreSetup {api} {group} {members} ondone={() => { setup = false; void load(); onchanged?.(); }} onclose={() => (setup = false)} />

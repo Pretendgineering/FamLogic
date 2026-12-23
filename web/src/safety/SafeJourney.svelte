@@ -1,13 +1,15 @@
 <script lang="ts">
   // Safe Journey: a watched walk or trip with a duration, chosen watchers, optional check-ins, extensions
-  // and a manual safe arrival. Nobody is shown as watching until they say so. No position is shared here,
-  // and emergency services are never contacted.
+  // and a manual safe arrival. Nobody is shown as watching until they say so. A position is shared only when
+  // the person chooses it for that journey, only with people who are watching, and only until it ends.
+  // Emergency services are never contacted.
   import { onMount } from 'svelte';
   import { Api, ApiError, type GroupMembership, type Member, type SafeJourney } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { journeyStateLine, watchingLine } from './words';
+  import { journeyStateLine, positionLine, watchingLine } from './words';
+  import { positionBody } from './position';
 
   let { api, group, members }: { api: Api; group: GroupMembership; members: Member[] } = $props();
 
@@ -17,6 +19,7 @@
   let every = $state('0');
   let watchers = $state<string[]>([]);
   let practice = $state(false);
+  let share = $state(false);
   let more = $state<Record<string, string>>({});
   let busy = $state('');
   let note = $state('');
@@ -35,6 +38,20 @@
   }
   onMount(() => void load());
 
+  // A journey that shares sends the device's newest reading every minute while it is active.
+  const sharing = $derived(journeys.find((j) => j.mine && j.state === 'active' && j.shareLocation));
+  $effect(() => {
+    const id = sharing?.id;
+    if (!id) return;
+    const send = async () => {
+      const where = await positionBody();
+      if (where) await api.shareSafeJourneyPosition(group.groupId, id, where).then((j) => (journeys = journeys.map((x) => (x.id === j.id ? j : x)))).catch(() => undefined);
+    };
+    void send();
+    const every = setInterval(() => void send(), 60000);
+    return () => clearInterval(every);
+  });
+
   async function act(key: string, fn: () => Promise<unknown>, done: string) {
     busy = key;
     error = '';
@@ -51,12 +68,12 @@
   }
 
   const start = () =>
-    act('start', () => api.startSafeJourney(group.groupId, { destination: destination.trim(), durationMin: Number(minutes), checkInEveryMin: Number(every), watchers, practice }), practice ? 'Practice started. Nobody was asked.' : 'Started. Nobody is watching until they say so.');
+    act('start', () => api.startSafeJourney(group.groupId, { destination: destination.trim(), durationMin: Number(minutes), checkInEveryMin: Number(every), watchers, practice, shareLocation: share && !practice }), practice ? 'Practice started. Nobody was asked.' : 'Started. Nobody is watching until they say so.');
 </script>
 
 <Card title="Safe Journey">
   <div class="stack">
-    <p class="quiet">Ask people to watch while you get somewhere. It ends by itself, and if you have not arrived in time the people watching are warned. It does not share where you are and does not contact emergency services.</p>
+    <p class="quiet">Ask people to watch while you get somewhere. It ends by itself, and if you have not arrived in time the people watching are warned. Where you are is shared only if you choose it below, and only with people who are watching. It never contacts emergency services.</p>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#if note}<Banner kind="info">{note}</Banner>{/if}
     <ul class="plain">
@@ -64,6 +81,7 @@
         <li>
           <strong>{j.mine ? 'Your journey' : `${j.subject}'s journey`}</strong>{j.destination ? ` to ${j.destination}` : ''}{j.practice ? ' (practice)' : ''}: {journeyStateLine[j.state] ?? j.state}.
           {#if j.state === 'active'}Due by {hhmm(j.expiresAt)}.{/if}
+          {#if j.position && j.state === 'active'} {positionLine(j.position)}{/if}
           {#if j.mine}
             {watchingLine(j)}
             {#if j.watchers.some((w) => w.state === 'requested')}<span class="quiet"> Not answered yet: {j.watchers.filter((w) => w.state === 'requested').map((w) => w.name).join(', ')}.</span>{/if}
@@ -98,6 +116,7 @@
           <p class="quiet">Nobody else is in this group yet.</p>
         {/each}
       </fieldset>
+      <label class="check"><input type="checkbox" bind:checked={share} disabled={practice} /> Share where I am with the people watching until this ends</label>
       <label class="check"><input type="checkbox" bind:checked={practice} /> Practice journey: ask nobody</label>
       <div class="acts"><Button busy={busy === 'start'} onclick={() => void start()}>Start a Safe Journey</Button></div>
     {/if}

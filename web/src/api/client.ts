@@ -125,6 +125,9 @@ export type SafetyRide = components['schemas']['SafetyRide'];
 export type SafetySosRecipient = components['schemas']['SafetySosRecipient'];
 export type SafetySos = components['schemas']['SafetySos'];
 export type SafeJourney = components['schemas']['SafeJourney'];
+export type SafetyFix = components['schemas']['SafetyFix'];
+export type SafetyPosition = components['schemas']['SafetyPosition'];
+export type SafetyPositionReport = components['schemas']['SafetyPositionReport'];
 export type EmergencyCard = components['schemas']['EmergencyCard'];
 export type EmergencyCardInput = components['schemas']['EmergencyCardInput'];
 export type SafetyPerson = components['schemas']['SafetyPerson'];
@@ -160,6 +163,8 @@ export type Album = components['schemas']['Album'];
 export type AlbumPhoto = components['schemas']['AlbumPhoto'];
 export type ImmichSource = components['schemas']['ImmichSource'];
 export type Camera = components['schemas']['Camera'];
+export type FeedMemories = components['schemas']['FeedMemories'];
+export type FeedMemorySettings = components['schemas']['FeedMemorySettings'];
 export type CameraViewer = components['schemas']['CameraViewer'];
 export type AddCameraRequest = components['schemas']['AddCameraRequest'];
 export type DisplayPage = components['schemas']['DisplayPage'];
@@ -171,6 +176,8 @@ export type DisplayPairing = components['schemas']['DisplayPairing'];
 export type DisplayClaim = components['schemas']['DisplayClaim'];
 export type DisplayScreen = components['schemas']['DisplayScreen'];
 export type LauncherDevice = components['schemas']['LauncherDevice'];
+export type LauncherCarProfile = components['schemas']['LauncherCarProfile'];
+export type SaveLauncherCarProfileRequest = components['schemas']['SaveLauncherCarProfileRequest'];
 export type SaveLauncherDeviceRequest = components['schemas']['SaveLauncherDeviceRequest'];
 export type LauncherPolicy = components['schemas']['LauncherPolicy'];
 export type LauncherPolicyView = components['schemas']['LauncherPolicyView'];
@@ -381,6 +388,9 @@ export class Api {
   };
   feedSettings = (groupId: string) => this.call<components['schemas']['FeedSettings']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`);
   setFeedSettings = (groupId: string, activityDays: number) => this.call<components['schemas']['FeedSettings']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`, { activityDays });
+  feedMemories = (groupId: string, date: string, zone: string) => this.call<FeedMemories>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories?date=${encodeURIComponent(date)}&zone=${encodeURIComponent(zone)}`);
+  feedMemorySettings = (groupId: string) => this.call<FeedMemorySettings>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`);
+  setFeedMemorySettings = (groupId: string, s: FeedMemorySettings) => this.call<FeedMemorySettings>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/memories/settings`, s);
   feedActivity = (groupId: string, before?: number, limit?: number) => {
     const q = new URLSearchParams();
     if (before) q.set('before', String(before));
@@ -821,11 +831,13 @@ export class Api {
   sharedEmergencyCards = (groupId: string) => this.call<{ people: SafetyPerson[] }>('GET', `${this.safetyPath(groupId)}/emergency/shared`);
   emergencyCardOf = (groupId: string, membershipId: string) => this.call<EmergencyCard>('GET', `${this.safetyPath(groupId)}/emergency/${encodeURIComponent(membershipId)}`);
   safeJourneys = (groupId: string) => this.call<{ journeys: SafeJourney[] }>('GET', `${this.safetyPath(groupId)}/journeys`);
-  startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);
+  startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean; shareLocation?: boolean }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);
   safeJourneyAction = (groupId: string, id: string, action: 'watch' | 'checkin' | 'arrived' | 'end') => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/${action}`);
   extendSafeJourney = (groupId: string, id: string, minutes: number) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/extend`, { minutes });
   safetySos = (groupId: string) => this.call<{ sos: SafetySos[] }>('GET', `${this.safetyPath(groupId)}/sos`);
-  startSafetySos = (groupId: string, note: string, practice: boolean) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos`, { note, practice });
+  startSafetySos = (groupId: string, note: string, practice: boolean, where?: SafetyPositionReport) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos`, { note, practice, ...where });
+  shareSafetySosPosition = (groupId: string, id: string, where: SafetyPositionReport) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/position`, where);
+  shareSafeJourneyPosition = (groupId: string, id: string, where: SafetyPositionReport) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/position`, where);
   respondSafetySos = (groupId: string, id: string, response: 'seen' | 'on_my_way', etaMin: number) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/respond`, { response, etaMin });
   resolveSafetySos = (groupId: string, id: string) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/resolve`);
   private zonePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/privacy-zones`;
@@ -881,6 +893,8 @@ export class Api {
   launcherPolicy = (groupId: string, id: string) => this.call<LauncherPolicyView>('GET', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/policy`);
   saveLauncherPolicy = (groupId: string, id: string, version: number, policy: LauncherPolicy) =>
     this.call<LauncherPolicyView>('PUT', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/policy`, { version, policy });
+  launcherCar = (groupId: string, id: string) => this.call<LauncherCarProfile>('GET', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/car`);
+  saveLauncherCar = (groupId: string, id: string, body: SaveLauncherCarProfileRequest) => this.call<LauncherCarProfile>('PUT', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/car`, body);
   grantLauncherAccess = (groupId: string, id: string, body: LauncherGrantRequest) => this.call<unknown>('POST', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/grants`, body);
   revokeLauncherAccess = (groupId: string, id: string, app?: string) =>
     this.call<void>('DELETE', `${this.launcherPath(groupId)}/devices/${encodeURIComponent(id)}/grants${app ? `?app=${encodeURIComponent(app)}` : ''}`);

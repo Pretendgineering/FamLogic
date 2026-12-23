@@ -75,3 +75,16 @@ export const listOf = (text: string): string[] => text.split(/[\n,]/).map((x) =>
 export function requestWords(r: { kind: string; label?: string; app?: string; minutes?: number }): string {
   return r.kind === 'time' ? `more time${r.minutes ? `: ${r.minutes} minutes` : ''}` : `to open ${r.label || r.app || 'an app'}`;
 }
+
+// What a car screen may keep open while the car is moving. Calls and Safety are
+// always open; Maintenance, Fuel and the driver card open only when parked.
+export const carFunctions = [
+  { id: 'navigation', label: 'Navigation' },
+  { id: 'calls', label: 'Calls' },
+  { id: 'media', label: 'Media controls' },
+  { id: 'safety', label: 'Safety' },
+  { id: 'rides', label: 'Rides' },
+  { id: 'settings', label: 'Settings' },
+];
+export const carAlwaysOpen = ['calls', 'safety'];
+export const carWords = 'Calls and Safety stay open while driving. Maintenance, fuel and the driver card open only when parked. Nobody can change that on the car screen itself.';

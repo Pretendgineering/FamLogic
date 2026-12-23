@@ -49,6 +49,8 @@ type SOS struct {
 	LastSentAt string         `json:"lastSentAt"`
 	ResolvedAt string         `json:"resolvedAt"`
 	Recipients []SOSRecipient `json:"recipients"`
+	// Position is where the person last was outside their private zones, only for them and the contacts who were sent it.
+	Position *Position `json:"position,omitempty"`
 }
 
 // StartSOS raises an SOS and tells my contacts at once, urgently, whatever their quiet hours say. It is
@@ -143,7 +145,7 @@ func (s *Service) ResolveSOS(ctx context.Context, a records.Actor, id string) (S
 		}
 		return SOS{}, err
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE safety_sos SET state = 'resolved', resolved_at = ? WHERE id = ?`, stamp(s.now()), id); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `UPDATE safety_sos SET state = 'resolved', resolved_at = ?, pos_sealed = NULL, pos_at = '' WHERE id = ?`, stamp(s.now()), id); err != nil {
 		return SOS{}, err
 	}
 	if practice == 0 && s.Notify != nil {
@@ -228,7 +230,15 @@ func (s *Service) sos(ctx context.Context, group, id, viewer string) (SOS, error
 	if !involved {
 		return SOS{}, ErrNotFound
 	}
-	return x, rows.Err()
+	if err := rows.Err(); err != nil {
+		return SOS{}, err
+	}
+	if x.State == "active" && !x.Practice {
+		if x.Position, err = s.read(ctx, "safety_sos", id, group, "sospos"); err != nil {
+			return SOS{}, err
+		}
+	}
+	return x, nil
 }
 
 // SOSList lists my SOS alerts and the ones sent to me, newest first, active ones included.
