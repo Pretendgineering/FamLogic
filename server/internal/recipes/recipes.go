@@ -282,6 +282,36 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Recipe, error) {
 	return out, nil
 }
 
+// SharedLatest lists the recipes shown to the whole group at their latest
+// revision, with no viewer: it is for the vault mirror, which only ever writes
+// what everyone in the group may already read.
+func (s *Service) SharedLatest(ctx context.Context, group string) ([]Recipe, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT r.id, r.owner_id, r.audience FROM recipes r WHERE r.group_id = ? AND r.audience = 'group' AND r.retired_at IS NULL ORDER BY r.created_at, r.id`, group)
+	if err != nil {
+		return nil, err
+	}
+	var out []Recipe
+	for rows.Next() {
+		var r Recipe
+		if err := rows.Scan(&r.ID, &r.OwnerID, &r.Audience); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		out = append(out, r)
+	}
+	rows.Close()
+	for i := range out {
+		_ = s.DB.QueryRowContext(ctx, `SELECT MAX(rev) FROM recipe_revisions WHERE recipe_id = ?`, out[i].ID).Scan(&out[i].LatestRev)
+		out[i].Rev = out[i].LatestRev
+		var raw string
+		if err := s.DB.QueryRowContext(ctx, `SELECT title, servings, body FROM recipe_revisions WHERE recipe_id = ? AND rev = ?`, out[i].ID, out[i].Rev).Scan(&out[i].Title, &out[i].Servings, &raw); err != nil {
+			return nil, err
+		}
+		_ = json.Unmarshal([]byte(raw), &out[i].Body)
+	}
+	return out, nil
+}
+
 // Retire removes a recipe from use, keeping its revisions for planned meals.
 func (s *Service) Retire(ctx context.Context, a records.Actor, id string) error {
 	r, err := s.Get(ctx, a, id, 0)

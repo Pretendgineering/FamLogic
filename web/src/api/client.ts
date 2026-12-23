@@ -29,6 +29,7 @@ export type InvitationStatus = components['schemas']['InvitationStatus'];
 export type Invitation = components['schemas']['Invitation'];
 export type JoinResponse = components['schemas']['JoinWithInvitationResponse'];
 export type GroupPreset = components['schemas']['GroupPreset'];
+export type RoutineScheduleEntry = components['schemas']['RoutineScheduleEntry'];
 export type Member = components['schemas']['Member'];
 export type DietaryTag = components['schemas']['DietaryTag'];
 export type Meeting = components['schemas']['Meeting'];
@@ -123,6 +124,7 @@ export type TimerPreset = components['schemas']['TimerPreset'];
 export type DisplayProfile = components['schemas']['DisplayProfile'];
 export type Album = components['schemas']['Album'];
 export type AlbumPhoto = components['schemas']['AlbumPhoto'];
+export type ImmichSource = components['schemas']['ImmichSource'];
 export type DisplayPage = components['schemas']['DisplayPage'];
 export type DisplayRule = components['schemas']['DisplayRule'];
 export type DisplayPreview = components['schemas']['DisplayPreview'];
@@ -484,6 +486,12 @@ export class Api {
   deleteAlbum = (groupId: string, albumId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}`);
   albumPhotos = (groupId: string, albumId: string) => this.call<{ photos: AlbumPhoto[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`);
   addAlbumPhoto = (groupId: string, albumId: string, fileId: string, caption: string, changeId: string) => this.call<AlbumPhoto>('POST', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`, { fileId, caption, changeId });
+  immichSources = (groupId: string) => this.call<{ sources: ImmichSource[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources`);
+  addImmichSource = (groupId: string, name: string, link: string) => this.call<ImmichSource>('POST', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources`, { name, link });
+  deleteImmichSource = (groupId: string, sourceId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources/${encodeURIComponent(sourceId)}`);
+  outboundHosts = () => this.call<{ hosts: string[] }>('GET', '/v1/server/outbound-hosts');
+  allowOutboundHost = (host: string) => this.call<{ hosts: string[] }>('POST', '/v1/server/outbound-hosts', { host });
+  removeOutboundHost = (host: string) => this.call<{ hosts: string[] }>('DELETE', `/v1/server/outbound-hosts/${encodeURIComponent(host)}`);
   deleteAlbumPhoto = (groupId: string, photoId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/album-photos/${encodeURIComponent(photoId)}`);
   maintenanceRenewals = (groupId: string, assetId: string) => this.call<{ renewals: MaintenanceRenewal[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/renewals`);
   addMaintenanceRenewal = (groupId: string, assetId: string, body: { kind: MaintenanceRenewal['kind']; title: string; expires: string; changeId: string }) => this.call<MaintenanceRenewal>('POST', `/v1/groups/${encodeURIComponent(groupId)}/maintenance/assets/${encodeURIComponent(assetId)}/renewals`, body);
@@ -564,6 +572,7 @@ export class Api {
   setFairnessMeasure = (groupId: string, measure: FairnessMeasure) => this.call<{ measure: FairnessMeasure }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/chores/fairness/measure`, { measure });
   // Routines (S15).
   private routinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/routines`;
+  routineSchedule = (groupId: string, from: string, to: string) => this.call<{ entries: RoutineScheduleEntry[] }>('GET', `${this.routinePath(groupId)}/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
   routines = (groupId: string) => this.call<{ routines: Routine[] }>('GET', this.routinePath(groupId));
   saveRoutine = (groupId: string, body: RoutineInput) => (body.id ? this.call<Routine>('PUT', `${this.routinePath(groupId)}/${encodeURIComponent(body.id)}`, body) : this.call<Routine>('POST', this.routinePath(groupId), body));
   retireRoutine = (groupId: string, id: string) => this.call<void>('DELETE', `${this.routinePath(groupId)}/${encodeURIComponent(id)}`);

@@ -114,3 +114,72 @@ func TestConnectRefusesLocalAddressEvenOnStandardPort(t *testing.T) {
 	}
 	c.Close()
 }
+
+func TestLan(t *testing.T) {
+	for _, a := range []string{"127.0.0.1", "10.1.2.3", "192.168.1.9", "172.16.0.1", "100.64.0.1", "fd00::1", "::1"} {
+		if !Lan(netip.MustParseAddr(a)) {
+			t.Fatalf("%s is on a home network", a)
+		}
+	}
+	for _, a := range []string{"169.254.169.254", "fe80::1", "0.0.0.0", "224.0.0.1", "8.8.8.8"} {
+		if Lan(netip.MustParseAddr(a)) {
+			t.Fatalf("%s is never a home-network address", a)
+		}
+	}
+}
+
+func TestListedHostReachesHomeNetworkButNothingElseDoes(t *testing.T) {
+	inner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("album")) }))
+	defer inner.Close()
+	host := strings.TrimPrefix(inner.URL, "http://")
+	name := host[:strings.LastIndex(host, ":")] // 127.0.0.1
+	ctx := context.Background()
+	if res, err := (&Fetcher{}).Open(ctx, inner.URL, nil); err == nil {
+		res.Body.Close()
+		t.Fatal("an unlisted home address was reached")
+	}
+	listed := &Fetcher{AllowHost: func(h string) bool { return h == name }}
+	res, err := listed.Open(ctx, inner.URL, nil)
+	if err != nil {
+		t.Fatalf("a listed host, on any port, is reachable: %v", err)
+	}
+	res.Body.Close()
+	// The name is what is listed: the same machine by another name is not.
+	other := strings.Replace(inner.URL, name, "localhost", 1)
+	if res, err := listed.Open(ctx, other, nil); err == nil {
+		res.Body.Close()
+		t.Fatal("a different name for the same machine got through")
+	}
+	// Link-local (cloud metadata) stays out of reach even when listed.
+	meta := &Fetcher{AllowHost: func(string) bool { return true }}
+	if res, err := meta.Open(ctx, "http://169.254.169.254/latest/meta-data", nil); err == nil {
+		res.Body.Close()
+		t.Fatal("link-local was reached")
+	}
+}
+
+func TestRedirectFromAListedHostToAnUnlistedOneIsRefused(t *testing.T) {
+	secret := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("secret")) }))
+	defer secret.Close()
+	front := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, strings.Replace(secret.URL, "127.0.0.1", "localhost", 1), http.StatusFound)
+	}))
+	defer front.Close()
+	f := &Fetcher{AllowHost: func(h string) bool { return h == "127.0.0.1" }}
+	if res, err := f.Open(context.Background(), front.URL, nil); err == nil {
+		res.Body.Close()
+		t.Fatal("a redirect to an unlisted host was followed")
+	} else if !errors.Is(err, ErrRefused) {
+		t.Fatalf("refused, not a network error: %v", err)
+	}
+	// A redirect to a link-local address is refused even if every host is listed.
+	meta := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "http://169.254.169.254/latest/meta-data", http.StatusFound)
+	}))
+	defer meta.Close()
+	all := &Fetcher{AllowHost: func(string) bool { return true }}
+	if res, err := all.Open(context.Background(), meta.URL, nil); err == nil {
+		res.Body.Close()
+		t.Fatal("a redirect to link-local was followed")
+	}
+}

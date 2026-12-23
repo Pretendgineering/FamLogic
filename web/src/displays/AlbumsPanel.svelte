@@ -1,13 +1,13 @@
 <script lang="ts">
   // Albums for the picture frame: make an album, add pictures to it, take pictures out. A screen plays only
   // the albums it is given in its own settings, and only albums shared with the whole group.
-  import { ApiError, type Album, type AlbumPhoto, type Api, type GroupMembership } from '../api/client';
+  import { ApiError, type Album, type AlbumPhoto, type Api, type GroupMembership, type ImmichSource } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
 
-  let { api, group, albums, canMake, onchange }: { api: Api; group: GroupMembership; albums: Album[]; canMake: boolean; onchange: () => void } = $props();
+  let { api, group, albums, sources = [], canMake, onchange }: { api: Api; group: GroupMembership; albums: Album[]; sources?: ImmichSource[]; canMake: boolean; onchange: () => void } = $props();
 
   const cid = () => crypto.randomUUID();
   let error = $state('');
@@ -32,6 +32,38 @@
       onchange();
     } catch (e) {
       error = message(e, 'Could not make the album.');
+    } finally {
+      busy = '';
+    }
+  }
+
+  let immichName = $state('');
+  let immichLink = $state('');
+  let immichError = $state('');
+
+  async function addSource() {
+    busy = 'immich';
+    try {
+      await api.addImmichSource(group.groupId, immichName.trim(), immichLink.trim());
+      immichName = '';
+      immichLink = '';
+      immichError = '';
+      onchange();
+    } catch (e) {
+      immichError = message(e, 'Could not add the Immich link.');
+    } finally {
+      busy = '';
+    }
+  }
+
+  async function removeSource(x: ImmichSource) {
+    busy = 'rs' + x.id;
+    try {
+      await api.deleteImmichSource(group.groupId, x.id);
+      immichError = '';
+      onchange();
+    } catch (e) {
+      immichError = message(e, 'Could not remove the Immich link.');
     } finally {
       busy = '';
     }
@@ -155,6 +187,34 @@
     </form>
   {/if}
 </section>
+
+{#if canMake || sources.length > 0}
+  <section class="albums" aria-label="Immich pictures">
+    <h2>Immich pictures</h2>
+    <p class="quiet">Show pictures from an Immich shared link. They stay in Immich: the server fetches them and a screen never sees the link or its key. The server admin has to allow the address first, under Server.</p>
+    {#if immichError}<Banner kind="error">{immichError}</Banner>{/if}
+    <ul class="list">
+      {#each sources as x (x.id)}
+        <li class="card">
+          <div class="title">{x.name}</div>
+          <div class="meta">On {x.host}. Choose it in a screen's settings.</div>
+          {#if canMake}<div class="acts"><Button variant="secondary" busy={busy === 'rs' + x.id} onclick={() => void removeSource(x)}>Remove {x.name}</Button></div>{/if}
+        </li>
+      {/each}
+    </ul>
+    {#if canMake}
+      <form class="make" onsubmit={(e) => { e.preventDefault(); void addSource(); }}>
+        <label class="f">Name
+          <input bind:value={immichName} maxlength="80" />
+        </label>
+        <label class="f">Shared link from Immich
+          <input bind:value={immichLink} autocomplete="off" spellcheck="false" />
+        </label>
+        <Button type="submit" disabled={immichName.trim() === '' || immichLink.trim() === ''} busy={busy === 'immich'}>Add the link</Button>
+      </form>
+    {/if}
+  </section>
+{/if}
 
 {#if open}
   <Dialog open={true} title={open.name} onclose={close}>

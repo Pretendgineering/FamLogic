@@ -3,7 +3,7 @@
   // a switch for each calendar layer. Hiding a layer is remembered for this member on
   // every device and never changes who may see an event.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type Calendar, type CalendarInvitation, type CalendarColor, type CalendarOccurrence, type GroupMembership } from '../api/client';
+  import { Api, ApiError, type Calendar, type CalendarInvitation, type CalendarColor, type CalendarOccurrence, type GroupMembership, type Member, type RoutineScheduleEntry } from '../api/client';
   import { fileNameOf, saveText } from '../lib/download';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
@@ -48,6 +48,11 @@
   let following = $state(false);
   let sourceOf = $state<Calendar | null>(null);
   let invitations = $state<CalendarInvitation[]>([]);
+  // The Routines overlay shows when routines are due on the one day in front of you. It only reads.
+  let showRoutines = $state(localStorage.getItem('famlogic.calendar.routines') === 'on');
+  let routineSlots = $state<RoutineScheduleEntry[]>([]);
+  let people = $state<Member[]>([]);
+  const nameOf = (id: string) => people.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
   let calShared = $state(false);
   let calName = $state('');
   let calColor = $state<CalendarColor>('blue');
@@ -80,6 +85,16 @@
         api.calendarInvitations(group.groupId),
       ]);
       invitations = inv.invitations.filter((i) => i.response === 'awaiting');
+      routineSlots = [];
+      if (view === 'day' && showRoutines) {
+        // A group that does not let this person see routines simply has none to show.
+        try {
+          routineSlots = (await api.routineSchedule(group.groupId, localMidnight(r.first), localMidnight(r.after))).entries;
+          if (routineSlots.length > 0 && people.length === 0) people = (await api.members(group.groupId)).members;
+        } catch {
+          routineSlots = [];
+        }
+      }
       calendars = cals.calendars;
       hidden = lay.hidden;
       occurrences = occ.occurrences;
@@ -105,6 +120,11 @@
     }
   });
 
+  function toggleRoutines() {
+    showRoutines = !showRoutines;
+    localStorage.setItem('famlogic.calendar.routines', showRoutines ? 'on' : 'off');
+    void load();
+  }
   function chooseView(id: string) {
     view = id as View;
     localStorage.setItem('famlogic.calendar.view', id);
@@ -228,6 +248,7 @@
     {#if addable}<Button onclick={() => (editing = { occurrence: null, day: view === 'month' || view === 'agenda' ? todayKey() : anchor })}>Add event</Button>{/if}
     <Button variant="secondary" onclick={() => (addingCalendar = !addingCalendar)}>{addingCalendar ? 'Cancel' : 'New calendar'}</Button>
     <Button variant="secondary" onclick={() => (following = true)}>Follow a calendar</Button>
+    {#if view === 'day'}<Button variant="secondary" onclick={toggleRoutines}>{showRoutines ? 'Hide routines' : 'Show routines'}</Button>{/if}
     <Button variant="secondary" onclick={() => (feedsOpen = true)}>Feeds</Button>
     <Button variant="secondary" onclick={() => (appsOpen = true)}>Calendar apps</Button>
   </div>
@@ -300,6 +321,20 @@
               {/each}
             </ul>
           {/if}
+          {#if view === 'day' && showRoutines}
+            <section class="routines" aria-label="Routines on this day">
+              <h5>Routines</h5>
+              {#if routineSlots.length === 0}
+                <p class="quiet">No routines are due on this day.</p>
+              {:else}
+                <ul class="events">
+                  {#each routineSlots as r (r.routineId + r.key)}
+                    <li class="routine"><span class="time">{timeLabel(r.start)}</span><span class="what"><strong>{r.emoji ? r.emoji + ' ' : ''}{r.title}</strong>{#if r.members.length > 0}<span class="quiet">{r.members.map(nameOf).join(', ')}</span>{/if}</span></li>
+                  {/each}
+                </ul>
+              {/if}
+            </section>
+          {/if}
         </li>
       {/each}
     </ol>
@@ -331,6 +366,11 @@
 {/if}
 
 <style>
+  .routines { margin-top: var(--s3); border-top: 1px solid var(--c-line); padding-top: var(--s2); }
+  .routines h5 { margin: 0 0 var(--s1); font-size: var(--font-hint); color: var(--c-muted); }
+  .routine { display: flex; gap: var(--s3); align-items: baseline; padding: var(--s1) 0; }
+  .routine .time { min-width: 5.5rem; color: var(--c-muted); font-size: var(--font-hint); }
+  .routine .what { display: grid; gap: 2px; overflow-wrap: anywhere; }
   .bar {
     display: flex;
     flex-wrap: wrap;

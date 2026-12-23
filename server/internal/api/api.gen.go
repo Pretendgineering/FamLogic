@@ -3339,6 +3339,13 @@ type AddHabitRequest struct {
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
 
+// AddImmichSourceRequest defines model for AddImmichSourceRequest.
+type AddImmichSourceRequest struct {
+	// Link The shared link from Immich, with its key.
+	Link string `json:"link"`
+	Name string `json:"name"`
+}
+
 // AddMaintenanceDocumentRequest defines model for AddMaintenanceDocumentRequest.
 type AddMaintenanceDocumentRequest struct {
 	// AlsoFor Other assets this document serves.
@@ -3467,6 +3474,11 @@ type AlbumPhoto struct {
 // AlbumPhotoList defines model for AlbumPhotoList.
 type AlbumPhotoList struct {
 	Photos []AlbumPhoto `json:"photos"`
+}
+
+// AllowOutboundHostRequest defines model for AllowOutboundHostRequest.
+type AllowOutboundHostRequest struct {
+	Host string `json:"host"`
 }
 
 // AnswerLauncherRequest defines model for AnswerLauncherRequest.
@@ -5379,6 +5391,9 @@ type FeedPost struct {
 	// Author The author's membership id.
 	Author string `json:"author"`
 
+	// AuthorName The author's first name. Set only for a shared screen, where author is empty.
+	AuthorName *string `json:"authorName,omitempty"`
+
 	// CanRemove Whether I may remove this post. The server still checks every request.
 	CanRemove bool `json:"canRemove"`
 
@@ -5710,6 +5725,23 @@ type HomeStarterTile struct {
 type HomeStarters struct {
 	Suggested string        `json:"suggested"`
 	Templates []HomeStarter `json:"templates"`
+}
+
+// ImmichSource defines model for ImmichSource.
+type ImmichSource struct {
+	Created time.Time `json:"created"`
+
+	// Host The address the link is on. The key is never returned.
+	Host string `json:"host"`
+
+	// Id Starts with im_. Used in a screen's albums list.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ImmichSourceList defines model for ImmichSourceList.
+type ImmichSourceList struct {
+	Sources []ImmichSource `json:"sources"`
 }
 
 // ImportContactsRequest defines model for ImportContactsRequest.
@@ -6762,6 +6794,11 @@ type OpenCareCardRequest struct {
 	Secret string `json:"secret"`
 }
 
+// OutboundHostList defines model for OutboundHostList.
+type OutboundHostList struct {
+	Hosts []string `json:"hosts"`
+}
+
 // PairDisplayRequest defines model for PairDisplayRequest.
 type PairDisplayRequest struct {
 	Code string `json:"code"`
@@ -7564,6 +7601,29 @@ type RoutineRunStep struct {
 
 // RoutineRunStepDurationKind defines model for RoutineRunStep.DurationKind.
 type RoutineRunStepDurationKind string
+
+// RoutineScheduleEntry defines model for RoutineScheduleEntry.
+type RoutineScheduleEntry struct {
+	Emoji string `json:"emoji"`
+
+	// End Start plus the routine's time limit; equals start when it has none.
+	End time.Time `json:"end"`
+
+	// Key The wall-clock start in the routine's zone.
+	Key string `json:"key"`
+
+	// Members Membership ids the routine is for.
+	Members   []string  `json:"members"`
+	RoutineId string    `json:"routineId"`
+	Start     time.Time `json:"start"`
+	Title     string    `json:"title"`
+	Zone      string    `json:"zone"`
+}
+
+// RoutineScheduleList defines model for RoutineScheduleList.
+type RoutineScheduleList struct {
+	Entries []RoutineScheduleEntry `json:"entries"`
+}
 
 // RoutineStep defines model for RoutineStep.
 type RoutineStep struct {
@@ -8742,6 +8802,15 @@ type ListRoutineRunsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
 }
 
+// ListRoutineScheduleParams defines parameters for ListRoutineSchedule.
+type ListRoutineScheduleParams struct {
+	// From Start of the window, inclusive.
+	From time.Time `form:"from" json:"from"`
+
+	// To End of the window, exclusive. At most 62 days after from.
+	To time.Time `form:"to" json:"to"`
+}
+
 // ListTasksParams defines parameters for ListTasks.
 type ListTasksParams struct {
 	Tab ListTasksParamsTab `form:"tab" json:"tab"`
@@ -8922,6 +8991,9 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest
+
+// AddImmichSourceJSONRequestBody defines body for AddImmichSource for application/json ContentType.
+type AddImmichSourceJSONRequestBody = AddImmichSourceRequest
 
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = CreateInvitationRequest
@@ -9327,6 +9399,9 @@ type UpdateBackupDestinationJSONRequestBody = BackupDestinationInput
 
 // SetMapServicesJSONRequestBody defines body for SetMapServices for application/json ContentType.
 type SetMapServicesJSONRequestBody = MapServicesRequest
+
+// AllowOutboundHostJSONRequestBody defines body for AllowOutboundHost for application/json ContentType.
+type AllowOutboundHostJSONRequestBody = AllowOutboundHostRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest

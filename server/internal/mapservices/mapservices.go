@@ -20,6 +20,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/safefetch"
 )
 
 // Area gates the search to people who can use the map.
@@ -147,13 +148,13 @@ func (s *Service) fetch(ctx context.Context, u string) ([]byte, error) {
 	if s.Fetch != nil {
 		return s.Fetch(ctx, u)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", UserAgent)
-	req.Header.Set("Accept", "application/json")
-	res, err := (&http.Client{Timeout: 8 * time.Second}).Do(req)
+	// The server's own fetcher refuses private and link-local addresses unless the server admin has
+	// listed the host (outbound allow-list), so a mistyped or hostile address cannot reach the home network.
+	f := &safefetch.Fetcher{AllowHost: s.hostListed, Timeout: 8 * time.Second}
+	h := http.Header{}
+	h.Set("User-Agent", UserAgent)
+	h.Set("Accept", "application/json")
+	res, err := f.Open(ctx, u, h)
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +163,16 @@ func (s *Service) fetch(ctx context.Context, u string) ([]byte, error) {
 		return nil, ErrFailed
 	}
 	return io.ReadAll(io.LimitReader(res.Body, 1<<20))
+}
+
+func (s *Service) hostListed(host string) bool {
+	var n int
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbound_allow WHERE host = ?`, host).Scan(&n); err != nil {
+		return false
+	}
+	return n > 0
 }
 
 // Search finds places by name. Only the typed words are sent, never the person; answers are kept a day

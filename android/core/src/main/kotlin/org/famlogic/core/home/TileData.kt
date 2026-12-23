@@ -33,6 +33,9 @@ import org.famlogic.core.session.ShellProblem
 /** One tile's data: nothing yet, loaded, or failed (the tile then says so and Home carries on). */
 data class TileLoad<T>(val loaded: Boolean = false, val failed: Boolean = false, val value: T)
 
+/** The next family meeting and who chairs it (their name, blank when no one does). [meeting] is null when none is planned. */
+data class NextMeetingNow(val meeting: org.famlogic.core.api.models.Meeting?, val chair: String)
+
 data class StarsNow(val balance: Int, val latest: String)
 
 /** What the My chores, My stars, Meals today, My routines and Upcoming events tiles show, for the active group. */
@@ -46,6 +49,9 @@ data class TileData(
     val people: TileLoad<List<Profile>> = TileLoad(value = emptyList()),
     val maintenance: TileLoad<List<MaintenanceDueItem>> = TileLoad(value = emptyList()),
     val wake: TileLoad<List<WakeState>> = TileLoad(value = emptyList()),
+    /** Events up to a year ahead, for the Countdown tile. */
+    val countdown: TileLoad<List<CalendarOccurrence>> = TileLoad(value = emptyList()),
+    val nextMeeting: TileLoad<NextMeetingNow> = TileLoad(value = NextMeetingNow(null, "")),
 )
 
 /** One checklist as a tile shows it: its open lines only. */
@@ -80,6 +86,40 @@ object TileRules {
     /** Occurrences that have not finished yet, soonest first, at most [limit]. */
     fun nextUp(all: List<CalendarOccurrence>, now: OffsetDateTime, limit: Int) =
         all.filter { it.end.isAfter(now) }.sortedBy { it.start }.take(limit)
+
+    /** Whole calendar days from today to the day an event starts (0 is today). */
+    fun daysUntil(o: CalendarOccurrence, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Long =
+        java.time.temporal.ChronoUnit.DAYS.between(today, o.start.atZoneSameInstant(zone).toLocalDate())
+
+    /** "Today", "Tomorrow", "5 days" or, in sleeps, "1 sleep" or "5 sleeps". */
+    fun countdownText(days: Long, sleeps: Boolean): String = when {
+        days <= 0 -> "Today"
+        sleeps -> if (days == 1L) "1 sleep" else "$days sleeps"
+        days == 1L -> "Tomorrow"
+        else -> "$days days"
+    }
+
+    /** The next occurrence of each event that has not finished, soonest first, at most [limit]. */
+    fun countdownRows(all: List<CalendarOccurrence>, now: OffsetDateTime, limit: Int): List<CalendarOccurrence> {
+        val seen = mutableSetOf<String>()
+        return all.filter { it.end.isAfter(now) }.sortedBy { it.start }.filter { seen.add(it.eventId) }.take(limit)
+    }
+
+    /** How many countdowns a tile of this size shows. */
+    fun countdownRoom(w: Int, h: Int) = if (h < 2) 1 else if (w >= 4) 5 else 3
+
+    /** A meeting's start (an ISO time such as 2026-12-27T10:00:00) as "Today, 10:00 AM", "Tomorrow" or the weekday and date. */
+    fun whenOf(scheduled: String, today: LocalDate, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()): String {
+        val at = runCatching { OffsetDateTime.parse(scheduled).atZoneSameInstant(zone).toLocalDateTime() }.getOrNull()
+            ?: runCatching { java.time.LocalDateTime.parse(scheduled) }.getOrNull() ?: return scheduled
+        val diff = java.time.temporal.ChronoUnit.DAYS.between(today, at.toLocalDate())
+        val day = when {
+            diff <= 0 -> "Today"
+            diff == 1L -> "Tomorrow"
+            else -> at.format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
+        }
+        return "$day, " + at.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+    }
 
     /** How many events a tile of this size shows. */
     fun eventRows(w: Int, h: Int) = if (h < 2) 1 else if (w >= 4) 5 else 3
@@ -147,6 +187,7 @@ class TileDataModel(
     private val profiles: () -> ProfilesBackend? = { null },
     private val maintenance: () -> MaintenanceBackend? = { null },
     private val wake: () -> WakeBackend? = { null },
+    private val meetings: () -> org.famlogic.core.meetings.MeetingsBackend? = { null },
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit,
     private val today: () -> LocalDate = { LocalDate.now() },
@@ -168,7 +209,7 @@ class TileDataModel(
     }
 
     /** Read every tile's data for this group again. [days] is the Upcoming events look-ahead. */
-    fun refresh(groupId: String, membershipId: String, days: Long = 14) {
+    fun refresh(groupId: String, membershipId: String, days: Long = 14, countdown: Boolean = false, nextMeeting: Boolean = false) {
         scope.launch {
             _state.value = _state.value.copy(
                 chores = load { chores()?.occurrences(groupId, done = false)?.let { TileRules.choresMine(it, membershipId) } }.orFailed(_state.value.chores),
@@ -180,6 +221,8 @@ class TileDataModel(
                 people = load { profiles()?.list(groupId)?.let { TileRules.peopleShown(it) } }.orFailed(_state.value.people),
                 maintenance = load { maintenance()?.due(groupId)?.let { TileRules.sortDue(it) } }.orFailed(_state.value.maintenance),
                 wake = load { wake()?.states(groupId) }.orFailed(_state.value.wake),
+                countdown = if (countdown) load { calendar()?.occurrences(groupId, now(), now().plusDays(366)) }.orFailed(_state.value.countdown) else _state.value.countdown,
+                nextMeeting = if (nextMeeting) load { meetings()?.let { m -> m.next(groupId).let { mt -> NextMeetingNow(mt, mt?.chair?.takeIf { it.isNotEmpty() }?.let { id -> runCatching { m.members(groupId)[id] }.getOrNull().orEmpty() }.orEmpty()) } } }.orFailed(_state.value.nextMeeting) else _state.value.nextMeeting,
             )
         }
     }

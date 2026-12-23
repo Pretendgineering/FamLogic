@@ -3,7 +3,7 @@
   // show to someone who has not signed in. The server decides every save and
   // every preview; this screen only lays them out.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type Album, type DisplayPage, type DisplayPreview, type DisplayProfile, type GroupMembership, type SharedScreen, type Timeline } from '../api/client';
+  import { Api, ApiError, type Album, type ImmichSource, type DisplayPage, type DisplayPreview, type DisplayProfile, type GroupMembership, type SharedScreen, type Timeline } from '../api/client';
   import catalogFile from '../home/catalog.gen.json';
   import { add, remove, type Layout } from '../home/grid';
   import Banner from '../ui/Banner.svelte';
@@ -23,6 +23,7 @@
   let screens = $state<SharedScreen[]>([]);
   let timelines = $state<Timeline[]>([]);
   let albums = $state<Album[]>([]);
+  let sources = $state<ImmichSource[]>([]);
   let canMakeAlbum = $state(false);
   let error = $state('');
   let busy = $state('');
@@ -32,8 +33,9 @@
 
   async function load() {
     try {
-      const [p, s, t, al] = await Promise.all([api.displayProfiles(group.groupId), api.sharedScreens(group.groupId), api.timelines(group.groupId).catch(() => ({ timelines: [] as Timeline[] })), api.albums(group.groupId).catch(() => ({ albums: [] as Album[], canMakeShared: false, canMakePrivate: false }))]);
+      const [p, s, t, al, im] = await Promise.all([api.displayProfiles(group.groupId), api.sharedScreens(group.groupId), api.timelines(group.groupId).catch(() => ({ timelines: [] as Timeline[] })), api.albums(group.groupId).catch(() => ({ albums: [] as Album[], canMakeShared: false, canMakePrivate: false })), api.immichSources(group.groupId).catch(() => ({ sources: [] as ImmichSource[] }))]);
       albums = al.albums;
+      sources = im.sources;
       canMakeAlbum = al.canMakeShared;
       profiles = p.profiles;
       screens = s.displays;
@@ -279,7 +281,7 @@
   {/if}
   {#if canManage}<div class="top"><Button onclick={newScreen}>Add a screen</Button></div>{/if}
 
-  <AlbumsPanel {api} {group} {albums} canMake={canMakeAlbum} onchange={() => void load()} />
+  <AlbumsPanel {api} {group} {albums} {sources} canMake={canMakeAlbum} onchange={() => void load()} />
 
   <h2>Display profiles</h2>
   {#if loaded && profiles.length === 0}
@@ -455,9 +457,13 @@
         <p class="quiet">Albums this screen may play, in the order you choose them. Only albums shared with the whole group can be shown.</p>
         {#each albums.filter((a) => !a.private) as a (a.id)}
           <label class="check"><input type="checkbox" checked={screen.albums.includes(a.id)} onchange={() => toggleAlbum(a.id)} /> {a.name}</label>
-        {:else}
-          <p class="quiet">No shared albums yet. Make one under Picture frame albums.</p>
         {/each}
+        {#each sources as x (x.id)}
+          <label class="check"><input type="checkbox" checked={screen.albums.includes(x.id)} onchange={() => toggleAlbum(x.id)} /> {x.name} (Immich)</label>
+        {/each}
+        {#if albums.filter((a) => !a.private).length === 0 && sources.length === 0}
+          <p class="quiet">No shared albums yet. Make one under Picture frame albums.</p>
+        {/if}
       {/if}
       <label class="check"><input type="checkbox" bind:checked={screen.addGroceries} /> They can add groceries to the household list</label>
       <label class="check"><input type="checkbox" bind:checked={screen.timers} /> They can start and stop timers</label>

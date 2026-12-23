@@ -38,6 +38,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/immich"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
 	"github.com/pretendgineering/famlogic/server/internal/journeys"
 	"github.com/pretendgineering/famlogic/server/internal/launcher"
@@ -323,6 +324,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if cfg.BackupKeep > 0 {
 		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}
+	// Immich sources for picture frames. The demo never reads outside, so it has none.
+	var immichAPI api.ImmichService
+	if !cfg.Demo {
+		immichAPI = &immich.Service{DB: db, Seal: keyring, Albums: albumSvc}
+	}
 	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now(), Demo: cfg.Demo}
 	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
 	if !cfg.Demo {
@@ -330,7 +336,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	// The vault bridge keeps readable Markdown notes of shared tasks in the vault
 	// folder and takes validated edits back (S12). It waits out a restore hold.
-	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}, &vault.Meetings{Records: recordsSvc, Service: meetingSvc}}}
+	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}, &vault.Meetings{Records: recordsSvc, Service: meetingSvc}, &vault.Recipes{Service: recipeSvc}}}
 	vaultRunner := &vault.Runner{Engine: vaultEngine, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }, Logf: func(f string, a ...any) { fmt.Fprintf(errOut, f+"\n", a...) }}
 	go vaultRunner.Run(ctx)
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, blobSvc, errOut)
@@ -377,6 +383,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Feed:               feedSvc,
 			Board:              boardSvc,
 			Albums:             albumSvc,
+			Immich:             immichAPI,
 			Polls:              pollSvc,
 			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
 			CalDAV:             &caldav.Handler{Cal: calendarSvc, Auth: ids},

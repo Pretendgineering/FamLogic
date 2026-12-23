@@ -14,6 +14,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
+	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/maintenance"
@@ -358,7 +359,7 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 // ScreenReaders are the services a screen may read from. Each is held as `any`,
 // and a route exists only for a service that has its Screen methods.
 type ScreenReaders struct {
-	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums, Timelines any
+	Calendar, Meals, Board, Wake, People, Tasks, Maintenance, Albums, Timelines, Feed any
 }
 
 // displayScreenRoutes serves the screens themselves. They sign in with no
@@ -625,6 +626,23 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 			}
 			writeJSON(w, http.StatusOK, apiTimeline(t))
 		})
+	}
+	if fd, ok := rd.Feed.(interface {
+		ScreenPosts(ctx context.Context, groupID string) ([]feed.Post, error)
+	}); ok {
+		// The feed shows who posted by first name only, never by id, with no comments or reactions.
+		mux.HandleFunc("GET /v1/display/feed/posts", guard("feed", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
+			list, err := fd.ScreenPosts(r.Context(), sc.GroupID)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := FeedPostList{Posts: make([]FeedPost, 0, len(list))}
+			for _, x := range list {
+				out.Posts = append(out.Posts, apiFeedPost(x))
+			}
+			writeJSON(w, http.StatusOK, out)
+		}))
 	}
 	if al, ok := rd.Albums.(screenAlbums); ok {
 		// A screen sees only the albums authorised for it in its own settings, and only

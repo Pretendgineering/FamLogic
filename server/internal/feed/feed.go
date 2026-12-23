@@ -49,10 +49,12 @@ type Post struct {
 	ID       string
 	Revision int
 	Author   string // the author's membership id
-	Text     string
-	Pinned   bool
-	Expires  string // RFC 3339, empty when it does not expire
-	Posted   time.Time
+	// AuthorName is the author's first name; set only for a shared screen, which is never told who the author is by id.
+	AuthorName string
+	Text       string
+	Pinned     bool
+	Expires    string // RFC 3339, empty when it does not expire
+	Posted     time.Time
 	// CanRemove says whether this member may remove the post: their own, or anyone's with delete_shared.
 	CanRemove bool
 	// Comments is how many comments the post has; Reactions says how many people left each reaction.
@@ -167,4 +169,69 @@ func (s *Service) CanPost(ctx context.Context, a Actor) (bool, error) {
 // needs the delete_shared permission on the feed, which Records checks.
 func (s *Service) DeletePost(ctx context.Context, a Actor, id string) error {
 	return s.Records.Delete(ctx, a, id)
+}
+
+// MaxScreenPosts is the most posts a shared screen is told about.
+const MaxScreenPosts = 20
+
+// ScreenPosts lists the group's current posts for a shared screen, pinned first and then
+// newest first. It runs with no account, so the caller must already have checked that the
+// screen may show the feed. A screen is told the author's first name only, never who the
+// author is by id, and sees no comments, reactions or removal rights. Private posts,
+// posts for fewer than the whole group and expired posts never reach it.
+func (s *Service) ScreenPosts(ctx context.Context, groupID string) ([]Post, error) {
+	recs, err := s.Records.ListUnfiltered(ctx, groupID, Family)
+	if err != nil {
+		return nil, err
+	}
+	names, err := s.firstNames(ctx, groupID)
+	if err != nil {
+		return nil, err
+	}
+	now := s.now()
+	var out []Post
+	for _, r := range recs {
+		if k, _ := r.Payload["kind"].(string); k != "post" || r.Class == records.ClassPrivate || r.Audience.Kind != policy.AudienceEveryone {
+			continue
+		}
+		p := postOf(r)
+		if p.Expires != "" {
+			if t, err := time.Parse(time.RFC3339, p.Expires); err == nil && !t.After(now) {
+				continue
+			}
+		}
+		p.AuthorName = names[p.Author]
+		p.Author = ""
+		out = append(out, p)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Pinned != out[j].Pinned {
+			return out[i].Pinned
+		}
+		return out[i].Posted.After(out[j].Posted)
+	})
+	if len(out) > MaxScreenPosts {
+		out = out[:MaxScreenPosts]
+	}
+	return out, nil
+}
+
+// firstNames maps each current member's id to the first word of their display name.
+func (s *Service) firstNames(ctx context.Context, groupID string) (map[string]string, error) {
+	rows, err := s.Records.DB.QueryContext(ctx, `SELECT id, display_name FROM memberships WHERE group_id = ?`, groupID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]string{}
+	for rows.Next() {
+		var id, name string
+		if err := rows.Scan(&id, &name); err != nil {
+			return nil, err
+		}
+		if f := strings.Fields(name); len(f) > 0 {
+			out[id] = f[0]
+		}
+	}
+	return out, rows.Err()
 }

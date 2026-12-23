@@ -34,7 +34,7 @@ func apiFeedComment(c feed.Comment) FeedComment {
 }
 
 func apiFeedPost(p feed.Post) FeedPost {
-	out := FeedPost{Id: p.ID, Revision: p.Revision, Author: p.Author, Text: p.Text, Pinned: p.Pinned, Posted: p.Posted, CanRemove: p.CanRemove, Comments: p.Comments, Reactions: make([]FeedReaction, 0, len(p.Reactions))}
+	out := FeedPost{AuthorName: optString(p.AuthorName), Id: p.ID, Revision: p.Revision, Author: p.Author, Text: p.Text, Pinned: p.Pinned, Posted: p.Posted, CanRemove: p.CanRemove, Comments: p.Comments, Reactions: make([]FeedReaction, 0, len(p.Reactions))}
 	for _, r := range p.Reactions {
 		out.Reactions = append(out.Reactions, FeedReaction{Kind: FeedReactionKind(r.Kind), Count: r.Count, Mine: r.Mine})
 	}
@@ -256,4 +256,11 @@ func atoi(s string) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+func optString(s string) *string {
+	if s == "" {
+		return nil
+	}
+	return &s
 }

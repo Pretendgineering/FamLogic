@@ -31,6 +31,7 @@ let screens = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 const canned = (id) => ({ id, canEdit: true });
 const albums = [];
+const immichSources = [];
 const albumPhotos = [];
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -73,6 +74,13 @@ await page.route('**/v1/**', (route) => {
     albums.push({ id: 'al1', revision: 1, name: req.postDataJSON().name, owner: 'm1', private: false, audience: { kind: 'everyone' }, photos: 0, canAdd: true, canRemove: true });
     return json(albums[0], 201);
   }
+  if (u.pathname === '/v1/groups/g1/immich-sources' && req.method() === 'GET') return json({ sources: immichSources });
+  if (u.pathname === '/v1/groups/g1/immich-sources' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    if (!b.link.includes('allowed.example')) return json({ error: 'the server admin has not allowed this address yet' }, 409);
+    immichSources.push({ id: 'im_1', name: b.name, host: 'allowed.example', created: '2026-12-23T10:00:00Z' });
+    return json(immichSources[0], 201);
+  }
   if (u.pathname === '/v1/groups/g1/albums/al1/photos' && req.method() === 'GET') return json({ photos: albumPhotos });
   if (u.pathname === '/v1/groups/g1/albums/al1/photos' && req.method() === 'POST') {
     albumPhotos.push({ id: 'ph1', revision: 1, albumId: 'al1', fileId: req.postDataJSON().fileId, caption: '', taken: '', added: new Date().toISOString(), canRemove: true });
@@ -100,7 +108,7 @@ if (shots) await page.screenshot({ path: path.join(shots, 'profile-editor-phone.
 await page.click('dialog button:has-text("Save profile")');
 await page.waitForSelector('.displays .card >> text=Kitchen');
 await page.waitForSelector('text=No albums yet');
-await page.fill('input[maxlength="80"]', 'Holiday');
+await page.fill('input[maxlength="80"] >> nth=0', 'Holiday');
 await page.click('button:has-text("Make an album")');
 await page.waitForSelector('.albums .card >> text=Holiday');
 await page.click('button:has-text("Pictures in Holiday")');
@@ -111,6 +119,14 @@ check(await page.locator('dialog button:has-text("Remove this picture")').count(
 if (shots) await page.screenshot({ path: path.join(shots, 'albums-phone.png') });
 await page.click('dialog button:has-text("Done")');
 await page.waitForSelector('.albums .card >> text=1 picture');
+await page.fill('.albums:has-text("Immich pictures") input[maxlength="80"]', 'Grandparents');
+await page.fill('.albums:has-text("Immich pictures") input >> nth=1', 'https://elsewhere.example/share/abcdefgh12345');
+await page.click('button:has-text("Add the link")');
+await page.waitForSelector('text=has not allowed this address');
+await page.fill('.albums:has-text("Immich pictures") input >> nth=1', 'https://allowed.example/share/abcdefgh12345');
+await page.click('button:has-text("Add the link")');
+await page.waitForSelector('.albums .card >> text=On allowed.example');
+check(!(await page.content()).includes('abcdefgh12345'), 'the key is not shown after it is added');
 await page.click('button:has-text("Add a screen")');
 await page.fill('dialog input[maxlength="60"] >> nth=0', 'Kitchen TV');
 await page.fill('dialog input[maxlength="60"] >> nth=1', 'Kitchen');
@@ -118,10 +134,11 @@ await page.locator('dialog label:has-text("Calendar") input').uncheck();
 await page.locator('dialog label:has-text("Bulletin Board") input').check();
 await page.locator('dialog label:has-text("Photos") input').check();
 await page.locator('dialog label:has-text("Holiday") input').check();
+await page.locator('dialog label:has-text("Grandparents (Immich)") input').check();
 if (shots) await page.screenshot({ path: path.join(shots, 'screen-editor-phone.png') });
 await page.click('dialog button:has-text("Save screen")');
 await page.waitForSelector('.displays .card >> text=Kitchen TV');
-check(JSON.stringify(screens[0].viewer.albums) === '["al1"]', 'the screen is given the album it was ticked for: ' + JSON.stringify(screens[0].viewer));
+check(JSON.stringify(screens[0].viewer.albums) === '["al1","im_1"]', 'the screen is given the album it was ticked for: ' + JSON.stringify(screens[0].viewer));
 await page.click('button:has-text("Pair a screen to Kitchen TV")');
 await page.fill('dialog input', '0000 0000');
 await page.click('dialog button:has-text("Pair screen")');

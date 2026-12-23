@@ -43,7 +43,7 @@
       <input type="checkbox" checked={cfg.search} disabled={busy} onchange={(e) => void set({ search: (e.currentTarget as HTMLInputElement).checked })} />
       Search for addresses
     </label>
-    <p class="quiet">This server asks the search service on a person's behalf, at most once a second. Only the words typed are sent, never a name, account or position. Set FAMLOGIC_SEARCH_URL to use your own.</p>
+    <p class="quiet">This server asks the search service on a person's behalf, at most once a second. Only the words typed are sent, never a name, account or position. Set FAMLOGIC_SEARCH_URL to use your own; a server on your home network also has to be on the list of allowed addresses above.</p>
   {/if}
 </section>
 

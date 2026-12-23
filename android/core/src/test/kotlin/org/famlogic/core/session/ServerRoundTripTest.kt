@@ -441,6 +441,32 @@ class ServerRoundTripTest {
         tm.act(gid, watch.id, "cancel")
     }
 
+    // Vaccinations are kept on the card apart from its sections: added, changed, listed, removed.
+    private suspend fun vaccinesRoundTrip(b: ApiBackend, gid: String) {
+        val pet = b.profiles.create(gid, org.famlogic.core.profiles.CardForm(name = "Mochi", species = "Cat"))
+        val vx = b.vaccines
+        vx.add(gid, pet.id, org.famlogic.core.vaccines.VaccineForm("Rabies", "2026-06-01", "2027-06-01", "Left leg"))
+        val rabies = vx.list(gid, pet.id).single()
+        assertEquals("2027-06-01", rabies.dueOn)
+        vx.edit(gid, rabies, org.famlogic.core.vaccines.VaccineForm("Rabies booster", "2026-06-01", "2027-07-01", ""))
+        assertEquals("Rabies booster", vx.list(gid, pet.id).single().name)
+        vx.remove(gid, rabies.id)
+        assertTrue(vx.list(gid, pet.id).isEmpty())
+        b.profiles.delete(gid, pet.id)
+    }
+
+    // A vet visit: one care entry, and one calendar entry when the next appointment is put on the calendar.
+    private suspend fun vetVisitRoundTrip(b: ApiBackend, gid: String) {
+        val pet = b.profiles.create(gid, org.famlogic.core.profiles.CardForm(name = "Pepper", species = "Dog"))
+        val calendars = b.vetVisits.calendars(gid)
+        assertTrue(calendars.isNotEmpty())
+        b.vetVisits.record(gid, pet.id, org.famlogic.core.vet.VetVisitForm(note = "Check-up"))
+        b.vetVisits.record(gid, pet.id, org.famlogic.core.vet.VetVisitForm(note = "Booster", putOnCalendar = true, date = "2027-03-01", time = "10:30", calendar = calendars.first().id))
+        val notes = b.profiles.care(gid, pet.id).map { it.note }
+        assertTrue(notes.any { it.endsWith("Check-up") } && notes.any { it.contains("Booster") && it.contains("2027-03-01") })
+        b.profiles.delete(gid, pet.id)
+    }
+
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
     // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
     // on again brings back exactly the same data.
@@ -480,6 +506,8 @@ class ServerRoundTripTest {
         managedHomeRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
         toolOffRoundTrip(b, gid)
+        vaccinesRoundTrip(b, gid)
+        vetVisitRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)

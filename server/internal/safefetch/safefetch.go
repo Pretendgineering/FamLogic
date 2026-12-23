@@ -32,6 +32,14 @@ type Fetcher struct {
 	// AllowPrivate lets tests, and an owner who runs everything at home, reach
 	// private addresses. It is never set from a person's request.
 	AllowPrivate bool
+	// AllowHost, when set, says whether a host name or address the server's admin
+	// has listed may be reached even though it is on the home network. A listed host
+	// may be on a private, loopback or carrier-grade address and use any port, but
+	// never a link-local address (where cloud metadata lives), a multicast or an
+	// unspecified one. Everything else still has to be public. The list is checked
+	// at connect time, on every redirect, and against the address actually
+	// resolved, never against a name resolved earlier.
+	AllowHost    func(host string) bool
 	Timeout      time.Duration
 	MaxRedirects int
 	// Resolver and Dialer exist for tests.
@@ -41,6 +49,40 @@ type Fetcher struct {
 
 // Normalize turns a webcal link into https and checks the scheme and shape.
 func Normalize(raw string) (*url.URL, error) { return normalize(raw, false) }
+
+// listed says whether the admin's allow-list names this host.
+func (f *Fetcher) listed(host string) bool {
+	return f.AllowHost != nil && f.AllowHost(strings.ToLower(strings.TrimSuffix(host, ".")))
+}
+
+// Lan reports whether an address is a place on a home network or a private overlay
+// (Tailscale and the like): private, loopback or carrier-grade. Link-local,
+// multicast and unspecified addresses are never Lan.
+func Lan(a netip.Addr) bool {
+	a = a.Unmap()
+	return a.IsValid() && !a.IsLinkLocalUnicast() && !a.IsLinkLocalMulticast() && !a.IsMulticast() && !a.IsUnspecified() &&
+		(a.IsPrivate() || a.IsLoopback() || carrierGrade.Contains(a))
+}
+
+// mayConnect is the one decision about whether to connect to a resolved address.
+func (f *Fetcher) mayConnect(host string, ip netip.Addr) bool {
+	if f.AllowPrivate || Public(ip) {
+		return true
+	}
+	return f.listed(host) && Lan(ip)
+}
+
+// normalizeFor checks a link the way Get does, letting any port through for a listed host.
+func (f *Fetcher) normalizeFor(raw string) (*url.URL, error) {
+	u, err := normalize(raw, true)
+	if err != nil {
+		return nil, err
+	}
+	if !f.AllowPrivate && !f.listed(u.Hostname()) {
+		return normalize(raw, false)
+	}
+	return u, nil
+}
 
 func normalize(raw string, anyPort bool) (*url.URL, error) {
 	raw = strings.TrimSpace(raw)
@@ -97,7 +139,7 @@ func (f *Fetcher) client() *http.Client {
 				return nil, fmt.Errorf("%w: the server could not find that address", ErrRefused)
 			}
 			for _, ip := range ips {
-				if !f.AllowPrivate && !Public(ip) {
+				if !f.mayConnect(host, ip) {
 					return nil, ErrRefused
 				}
 			}
@@ -131,7 +173,7 @@ func (f *Fetcher) client() *http.Client {
 			if len(via) > max {
 				return ErrRefused
 			}
-			if _, err := normalize(req.URL.String(), f.AllowPrivate); err != nil {
+			if _, err := f.normalizeFor(req.URL.String()); err != nil {
 				return err
 			}
 			return nil
@@ -143,7 +185,7 @@ func (f *Fetcher) client() *http.Client {
 // that is not 200, or is longer than max, is an error. etag and modified are
 // passed when known so an unchanged file costs nothing; notModified is true on 304.
 func (f *Fetcher) Get(ctx context.Context, raw string, max int64, etag, modified string) (body []byte, newETag, newModified string, notModified bool, err error) {
-	u, err := normalize(raw, f.AllowPrivate)
+	u, err := f.normalizeFor(raw)
 	if err != nil {
 		return nil, "", "", false, err
 	}
@@ -189,4 +231,37 @@ func (f *Fetcher) Get(ctx context.Context, raw string, max int64, etag, modified
 }
 
 // Check validates an address the way Get will, so it can be refused early.
-func (f *Fetcher) Check(raw string) (*url.URL, error) { return normalize(raw, f.AllowPrivate) }
+func (f *Fetcher) Check(raw string) (*url.URL, error) { return f.normalizeFor(raw) }
+
+// Open sends a GET with the given headers and returns the response for the caller
+// to read and close, with the same address rules as Get on every step, redirects
+// included. A reply that is not 200 is an error. The caller limits what it reads.
+func (f *Fetcher) Open(ctx context.Context, raw string, header http.Header) (*http.Response, error) {
+	u, err := f.normalizeFor(raw)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
+	if err != nil {
+		return nil, ErrRefused
+	}
+	for k, v := range header {
+		req.Header[k] = v
+	}
+	if req.Header.Get("User-Agent") == "" {
+		req.Header.Set("User-Agent", "FamLogic picture frame")
+	}
+	res, err := f.client().Do(req)
+	if err != nil {
+		var ue *url.Error
+		if errors.Is(err, ErrRefused) || (errors.As(err, &ue) && errors.Is(ue.Err, ErrRefused)) {
+			return nil, ErrRefused
+		}
+		return nil, fmt.Errorf("could not reach that address")
+	}
+	if res.StatusCode != http.StatusOK {
+		res.Body.Close()
+		return nil, fmt.Errorf("the address answered with error %d", res.StatusCode)
+	}
+	return res, nil
+}

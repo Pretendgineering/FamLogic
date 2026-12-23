@@ -143,3 +143,60 @@ class MoreDataTilesTest {
         rule.onNodeWithText("No wake-up schedule").assertExists()
     }
 }
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w390dp-h2400dp-xxhdpi")
+class CountdownAndMeetingTilesTest {
+    @get:Rule val rule = createComposeRule()
+    private val out = File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots")
+
+    private fun event(title: String, start: String) = org.famlogic.core.api.models.CalendarOccurrence(
+        "e$title", "cal", "k$title", title, "", "", "UTC", OffsetDateTime.parse(start), OffsetDateTime.parse(start).plusHours(1), false, false, false,
+    )
+
+    private fun home(data: TileData, unit: String = "days") {
+        val items = listOf(TileItem("a", "countdown", 2, 2, 0, 0, mapOf("unit" to unit)), TileItem("b", "next_meeting", 2, 2, 2, 0))
+        val state = HomeState.Ready(HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, items), managed = false, saved = true)
+        val editor = HomeEditor({ null }, CoroutineScope(Dispatchers.Unconfined))
+        rule.setContent { FamTheme(UiPrefs()) { HomeView(state, editor, group("g1", "Cedar family"), 0, tiles = data) } }
+        rule.waitForIdle()
+    }
+
+    private val meeting = org.famlogic.core.api.models.Meeting(
+        id = "mt1", revision = 1, title = "Weekly family meeting", scheduled = "2099-01-03T10:00:00", state = org.famlogic.core.api.models.Meeting.State.planned,
+        organizer = "m1", chair = "m2", minutes = "", endedAt = "", can = emptyList(),
+        items = listOf("Chores", "Holiday plans", "Bins", "Pocket money").mapIndexed { i, t -> org.famlogic.core.api.models.MeetingItem(standing = "", carried = false, id = "i$i", title = t, text = "", notes = "", jobs = emptyList()) },
+    )
+
+    @Test fun theCountdownCountsDaysOrSleepsAndTheMeetingTileShowsWhenWhoAndWhat() {
+        val soon = OffsetDateTime.now().plusDays(3).withHour(12)
+        val data = TileData(
+            countdown = TileLoad(true, false, listOf(event("Lake trip", soon.toString()), event("Party", soon.plusDays(9).toString()))),
+            nextMeeting = TileLoad(true, false, org.famlogic.core.home.NextMeetingNow(meeting, "Ada Cedar")),
+        )
+        home(data)
+        rule.onNodeWithText("Countdown").assertExists()
+        rule.onNodeWithText("Lake trip").assertExists()
+        rule.onAllNodesWithText("3 days").assertCountEquals(1)
+        rule.onNodeWithText("Next family meeting").assertExists()
+        rule.onNodeWithText("Weekly family meeting").assertExists()
+        rule.onNodeWithText("Chair: Ada Cedar").assertExists()
+        rule.onNodeWithText("Holiday plans").assertExists()
+        rule.onNodeWithText("Pocket money").assertDoesNotExist()
+        rule.onNodeWithText("1 more").assertExists()
+        out.mkdirs(); rule.onRoot().captureRoboImage(File(out, "data-tiles-countdown-meeting-phone.png").path)
+    }
+
+    @Test fun sleepsAreCountedWhenTheTileSaysSo() {
+        val soon = OffsetDateTime.now().plusDays(3).withHour(12)
+        home(TileData(countdown = TileLoad(true, false, listOf(event("Lake trip", soon.toString())))), unit = "sleeps")
+        rule.onNodeWithText("3 sleeps").assertExists()
+    }
+
+    @Test fun emptyAndFailedSayWhatHappened() {
+        home(TileData(countdown = TileLoad(true, false, emptyList()), nextMeeting = TileLoad(true, true, org.famlogic.core.home.NextMeetingNow(null, ""))))
+        rule.onNodeWithText("No events to count down to").assertExists()
+        rule.onNodeWithText("Could not load family meetings.").assertExists()
+    }
+}

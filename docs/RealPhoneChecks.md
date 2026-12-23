@@ -24,3 +24,16 @@ Use a TV with a browser or an Android TV, and a Group Admin account.
 4. Set a time rule and a night mode for ten minutes ahead. Check the page switch and the dimming happen on time in the TV's own time zone.
 5. Choose Lock and unpair. Check the TV goes back to a code within a minute and shows nothing private.
 6. Turn the server off for ten minutes. Check the TV keeps running its pages and shows a quiet note, then recovers.
+
+## Immich on a picture frame (S24, QA-MEDIA)
+
+Use a real Immich with a shared album of at least 200 pictures, a server you can restart, and a paired screen.
+
+1. As a Server Admin, in Server Admin Mode, open the Server page and confirm "Addresses for Immich pictures" is empty. In Family Display, add the Immich shared link. Check it says the address is not allowed yet and the server's log shows no call to Immich.
+2. Allow the Immich host (its name or address, no port). Add the link again. Check it is added and no page, error or log line shows the share key.
+3. In the screen's settings tick Photos and the Immich source. Check the first picture shows within a few seconds and further pictures follow while it plays. Press the remote's keys and check the day bar stays visible.
+4. Check a screen that was not given the source shows nothing from it, and that an album you did not tick on the first screen is not shown.
+5. While the frame is playing, untick the source for the screen. Check the next picture is not from Immich within a minute and the last one disappears.
+6. Tick it again, then take the host off the Server page list. Check pictures stop and that the Immich address cannot be added again until it is listed.
+7. Repeat the allow and revoke steps by deleting the source. Check unrelated FamLogic albums keep playing throughout.
+8. Look at the server's responses and logs for the share key; there must be none.

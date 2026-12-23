@@ -38,7 +38,7 @@ import org.famlogic.core.ui.FamTextStyle
 /** Profiles: a card for each person in the family, with or without an account, and for each pet. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now() }, careCards: org.famlogic.core.profiles.CareCardsModel? = null, dietary: org.famlogic.core.dietary.DietaryModel? = null) {
+fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now() }, careCards: org.famlogic.core.profiles.CareCardsModel? = null, dietary: org.famlogic.core.dietary.DietaryModel? = null, vaccines: org.famlogic.core.vaccines.VaccinesModel? = null, vet: org.famlogic.core.vet.VetVisitModel? = null) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     LaunchedEffect(s.list, s.open?.profile) { s.list.forEach(model::loadPhoto); s.open?.profile?.let(model::loadPhoto) }
@@ -50,7 +50,7 @@ fun ProfilesCard(model: ProfilesModel, today: () -> LocalDate = { LocalDate.now(
         val open = s.open
         when {
             s.loading -> FamSkeleton(lines = 3)
-            open != null -> Detail(open.profile, open.sections, s, model, today(), careCards, dietary)
+            open != null -> Detail(open.profile, open.sections, s, model, today(), careCards, dietary, vaccines, vet)
             s.list.isEmpty() -> {
                 FamText("No profiles yet. Add one for each person, including anyone who does not use the app.", color = c.muted)
                 FamButton("New profile", model::newCard)
@@ -86,7 +86,7 @@ private fun Row(p: Profile, photos: Map<String, ByteArray>, model: ProfilesModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState, model: ProfilesModel, today: LocalDate, careCards: org.famlogic.core.profiles.CareCardsModel?, dietary: org.famlogic.core.dietary.DietaryModel?) {
+private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState, model: ProfilesModel, today: LocalDate, careCards: org.famlogic.core.profiles.CareCardsModel?, dietary: org.famlogic.core.dietary.DietaryModel?, vaccines: org.famlogic.core.vaccines.VaccinesModel? = null, vet: org.famlogic.core.vet.VetVisitModel? = null) {
     val c = Fam.colors
     ProfileAvatar(p, s.photos, size = 64)
     FamText(
@@ -106,7 +106,7 @@ private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState,
         if (p.species.isNotEmpty()) FamButton(if (p.memorial) "Bring back from memorial" else "Make a memorial", { model.memorial(p) }, kind = ButtonKind.Secondary)
         FamButton("All profiles", model::back, kind = ButtonKind.Secondary)
     }
-    if (p.species.isNotEmpty()) PetCare(p, s, model)
+    if (p.species.isNotEmpty()) PetCare(p, s, model, vet)
     for (sec in sections) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamText(ProfileKinds.title(sec), weight = FontWeight.SemiBold, modifier = Modifier.weight(1f).semantics { heading() })
@@ -130,16 +130,20 @@ private fun Detail(p: Profile, sections: List<ProfileSection>, s: ProfilesState,
         FamButton("Add a section", model::startAddSection)
     }
     if (dietary != null) org.famlogic.feature.dietary.FoodBlock(dietary, model.groupId, p)
+    if (vaccines != null) org.famlogic.feature.vaccines.VaccinesBlock(vaccines, model.groupId, p)
     if (careCards != null) CareCardsBlock(careCards, model.groupId, p, sections)
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PetCare(p: Profile, s: ProfilesState, model: ProfilesModel) {
+private fun PetCare(p: Profile, s: ProfilesState, model: ProfilesModel, vet: org.famlogic.core.vet.VetVisitModel? = null) {
     val c = Fam.colors
+    val visit = vet?.state?.collectAsState()?.value
     FamText("Care", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
     if (p.memorial) {
         FamText("This is a memorial profile. Care has stopped and the history is kept.", style = FamTextStyle.Hint, color = c.muted)
+    } else if (vet != null && visit?.open == true) {
+        org.famlogic.feature.vet.VetVisitForm(vet, onRecorded = model::reloadCare)
     } else {
         s.recent?.let { (kind, e) ->
             val label = ProfileKinds.careKinds.first { it.first == kind }.second.lowercase()
@@ -150,6 +154,7 @@ private fun PetCare(p: Profile, s: ProfilesState, model: ProfilesModel) {
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            if (vet != null && model.groupId != null) FamButton("Vet visit", { vet.start(model.groupId!!, p.id) }, kind = ButtonKind.Secondary)
             for ((kind, label, _) in ProfileKinds.careKinds) FamButton(label, { model.log(kind) }, kind = ButtonKind.Secondary, busy = s.busy, modifier = Modifier.semantics { contentDescription = "Log: $label" })
         }
     }

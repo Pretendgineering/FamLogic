@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
@@ -19,6 +20,7 @@ type RoutineService interface {
 	Retire(ctx context.Context, a records.Actor, id string) error
 	Get(ctx context.Context, a records.Actor, id string) (routines.Routine, error)
 	List(ctx context.Context, a records.Actor, withRetired bool) ([]routines.Routine, error)
+	Schedule(ctx context.Context, a records.Actor, from, to time.Time) ([]routines.Slot, error)
 	Start(ctx context.Context, a records.Actor, routineID, member string, once bool) (routines.Run, error)
 	Runs(ctx context.Context, a records.Actor, all, openOnly bool) ([]routines.Run, error)
 	GetRun(ctx context.Context, a records.Actor, id string) (routines.Run, error)
@@ -170,6 +172,28 @@ func routineRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RoutineService
 		return out, true
 	}
 	base := "/v1/groups/{groupId}/routines"
+	route("GET "+base+"/schedule", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		from, err1 := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
+		to, err2 := time.Parse(time.RFC3339, r.URL.Query().Get("to"))
+		if err1 != nil || err2 != nil {
+			writeError(w, http.StatusBadRequest, "from and to must look like 2026-12-25T00:00:00Z")
+			return
+		}
+		list, err := rs.Schedule(r.Context(), a, from, to)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := RoutineScheduleList{Entries: make([]RoutineScheduleEntry, 0, len(list))}
+		for _, x := range list {
+			members := x.Members
+			if members == nil {
+				members = []string{}
+			}
+			out.Entries = append(out.Entries, RoutineScheduleEntry{RoutineId: x.RoutineID, Title: x.Title, Emoji: x.Emoji, Members: members, Zone: x.Zone, Key: x.Key, Start: x.Start, End: x.End})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
 	route("GET "+base, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := rs.List(r.Context(), a, r.URL.Query().Get("retired") == "true")
 		if err != nil {
