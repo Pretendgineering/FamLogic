@@ -25,7 +25,11 @@ interface SettingsBackend {
     suspend fun list(groupId: String): List<MySetting>
     suspend fun set(groupId: String, key: String, value: Any): MySetting = error("no server")
     suspend fun reset(groupId: String, key: String): MySetting = error("no server")
+    /** The person's own homes that have a known time zone. */
+    suspend fun homes(groupId: String): List<HomeZone> = emptyList()
 }
+
+data class HomeZone(val name: String, val zone: String)
 
 object NoSettingsBackend : SettingsBackend {
     override suspend fun list(groupId: String): List<MySetting> = emptyList()
@@ -33,9 +37,13 @@ object NoSettingsBackend : SettingsBackend {
 
 class ApiSettingsBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : SettingsBackend {
     private val api = SettingsApi(baseUrl, client)
+    private val map = org.famlogic.core.api.apis.MapApi(baseUrl, client)
     override suspend fun list(groupId: String) = guarded { api.listMySettings(groupId).settings }
     override suspend fun set(groupId: String, key: String, value: Any) = guarded { api.setMySetting(groupId, key, SetMySettingRequest(value)) }
     override suspend fun reset(groupId: String, key: String) = guarded { api.resetMySetting(groupId, key) }
+    override suspend fun homes(groupId: String) = try {
+        guarded { map.listPlaces(groupId).places.filter { it.home == true && !it.timeZone.isNullOrEmpty() }.map { HomeZone(it.name, it.timeZone!!) } }
+    } catch (e: ShellProblem) { if (e.signedOut || e.offline) throw e else emptyList() }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -62,6 +70,7 @@ object NoticeWords {
     )
     /** Label to length in milliseconds. */
     val mutes = listOf("1 hour" to 3_600_000L, "8 hours" to 8 * 3_600_000L, "1 day" to 86_400_000L, "1 week" to 7 * 86_400_000L)
+    const val WHICH_ZONE = "You have homes in different time zones. Which should quiet hours use?"
     const val URGENT = "Urgent notices, such as an SOS, always come through, even when a group is muted, silent or in quiet hours."
     fun own(group: String) = "These choices are for $group only and are yours alone. Each group has its own; switch groups to change another."
     fun lock(group: String) = "A Group Admin set this for everyone in $group."
@@ -86,6 +95,8 @@ data class NoticesState(
     val quietStart: String = "",
     val quietEnd: String = "",
     val zone: String = "",
+    /** Set when the person has homes in different time zones and must say which quiet hours should use. */
+    val homeChoices: List<HomeZone>? = null,
 )
 
 class NoticesModel(
@@ -158,8 +169,22 @@ class NoticesModel(
     /** Quiet hours run on a clock, so the first time they are switched on the zone is set to this device's. */
     fun quiet(on: Boolean) = run {
         val zone = _state.value.settings["notice.timezone"]
-        if (on && zone?.source == MySetting.Source.default && device().isNotEmpty()) apply({ b, g -> b.set(g, "notice.timezone", device()) }, "Could not save this setting.")
+        if (on && zone?.source == MySetting.Source.default) {
+            val g = groupId ?: return@run
+            val homes = try { backend()?.homes(g) ?: emptyList() } catch (e: ShellProblem) { if (e.signedOut) onSignedOut(); emptyList() }
+            val zones = homes.map { it.zone }.distinct()
+            if (zones.size > 1) { _state.update { it.copy(homeChoices = homes) }; return@run }
+            val pick = zones.firstOrNull() ?: device()
+            if (pick.isNotEmpty()) apply({ b, gid -> b.set(gid, "notice.timezone", pick) }, "Could not save this setting.")
+        }
         apply({ b, g -> b.set(g, "notice.quiet.enabled", on) }, "Could not save this setting.")
+    }
+
+    /** The answer to "which time zone should quiet hours use?". */
+    fun chooseZone(zone: String) = run {
+        _state.update { it.copy(homeChoices = null) }
+        if (zone.isNotEmpty()) apply({ b, g -> b.set(g, "notice.timezone", zone) }, "Could not save this setting.")
+        apply({ b, g -> b.set(g, "notice.quiet.enabled", true) }, "Could not save this setting.")
     }
 
     fun editQuiet(start: String, end: String) = _state.update { it.copy(quietStart = start.take(5), quietEnd = end.take(5)) }

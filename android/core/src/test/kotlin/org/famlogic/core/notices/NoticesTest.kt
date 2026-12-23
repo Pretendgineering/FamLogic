@@ -25,6 +25,8 @@ private class FakeSettings : SettingsBackend {
         "notice.timezone" to setting("notice.timezone", "UTC"),
         "profiles.size_reminders" to setting("profiles.size_reminders", true, MySetting.Type.boolean),
     )
+    var homes = emptyList<HomeZone>()
+    override suspend fun homes(groupId: String) = homes
     override suspend fun list(groupId: String) = all.values.toList()
     override suspend fun set(groupId: String, key: String, value: Any): MySetting { log += "set $key $value"; val n = all.getValue(key).copy(value = value, source = MySetting.Source.choice); all[key] = n; return n }
     override suspend fun reset(groupId: String, key: String): MySetting { log += "reset $key"; val n = all.getValue(key).copy(value = "", source = MySetting.Source.default); all[key] = n; return n }
@@ -39,6 +41,23 @@ class NoticesTest {
         assertTrue(NoticeWords.clockOk("21:30"))
         assertFalse(NoticeWords.clockOk("25:00"))
         assertFalse(NoticeWords.clockOk("9:30"))
+    }
+
+    @Test fun quietHoursUseTheHomeZoneAndAskWhenHomesDisagree() {
+        val b = FakeSettings().apply { homes = listOf(HomeZone("Cedar house", "America/Chicago")) }
+        val m = NoticesModel({ b }, CoroutineScope(Dispatchers.Unconfined), deviceZone = { "Europe/London" })
+        m.open("g1")
+        m.quiet(true)
+        assertEquals(listOf("set notice.timezone America/Chicago", "set notice.quiet.enabled true"), b.log.takeLast(2))
+        val c = FakeSettings().apply { homes = listOf(HomeZone("Cedar house", "America/Chicago"), HomeZone("Lake cabin", "America/Denver")) }
+        val n = NoticesModel({ c }, CoroutineScope(Dispatchers.Unconfined), deviceZone = { "Europe/London" })
+        n.open("g1")
+        n.quiet(true)
+        assertEquals(2, n.state.value.homeChoices!!.size)
+        assertTrue(c.log.none { it.startsWith("set notice.quiet.enabled") })
+        n.chooseZone("America/Denver")
+        assertEquals(listOf("set notice.timezone America/Denver", "set notice.quiet.enabled true"), c.log.takeLast(2))
+        assertEquals(null, n.state.value.homeChoices)
     }
 
     @Test fun choicesAreSavedOneAtATimeAndTheZoneFollowsTheDeviceWhenQuietHoursStart() {

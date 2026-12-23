@@ -556,6 +556,7 @@ class ServerRoundTripTest {
         // My own notification settings: choose, lock-free reset, and the reminder switches.
         val st = b.mySettings
         assertEquals("all", st.list(gid).first { it.key == "notice.mode" }.value)
+        assertTrue(st.homes(gid).isEmpty())
         assertEquals("muted", st.set(gid, "notice.mode", "muted").value)
         assertEquals("all", st.reset(gid, "notice.mode").value)
         assertEquals(false, st.set(gid, "profiles.vaccine_reminders", false).value)
