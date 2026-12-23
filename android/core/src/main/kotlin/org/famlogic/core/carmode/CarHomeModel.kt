@@ -10,6 +10,7 @@ import org.famlogic.core.api.apis.LauncherApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.maintenance.MaintenanceBackend
+import org.famlogic.core.map.JourneysBackend
 
 /** What a guardian saved for one car screen: who may drive and what stays open while driving. */
 data class CarProfile(val vehicleId: String, val drivers: List<Driver>, val openWhileDriving: Set<CarFunction>)
@@ -66,11 +67,15 @@ class CarHomeModel(
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
     maintenance: () -> MaintenanceBackend? = { null },
+    journeys: () -> JourneysBackend? = { null },
+    names: suspend (String) -> Map<String, String> = { emptyMap() },
 ) {
     private val _state = MutableStateFlow(CarHomeState())
     val state: StateFlow<CarHomeState> = _state
     /** Maintenance, fuel and the driver card of the car's vehicle. Filled only while parked, emptied the moment it is not. */
     val parked = CarParkedModel(maintenance, scope)
+    /** Telling people I left and my ETA for a trip. Never a position; off unless chosen for each trip. */
+    val trips = CarTripModel(journeys, scope, names)
     private var currentGroup = ""
 
     /** Every change of state ends here, so the parked-only data can never outlive being parked. */
@@ -88,11 +93,11 @@ class CarHomeModel(
         val b = backend() ?: return
         scope.launch {
             when (val r = b.profile(groupId, deviceId)) {
-                is CarLookup.Car -> { currentGroup = groupId; mutate { s ->
+                is CarLookup.Car -> { currentGroup = groupId; trips.load(groupId); mutate { s ->
                     val keep = s.car.driver?.takeIf { d -> r.profile.drivers.any { it.membershipId == d.membershipId } }
                     s.copy(active = true, profile = r.profile, car = s.car.chooseDriver(keep).withRestrictions(CarRestrictions(r.profile.openWhileDriving)))
                 } }
-                CarLookup.NotCar -> mutate { CarHomeState() }
+                CarLookup.NotCar -> { trips.clear(); mutate { CarHomeState() } }
                 CarLookup.Unreachable -> Unit
             }
         }

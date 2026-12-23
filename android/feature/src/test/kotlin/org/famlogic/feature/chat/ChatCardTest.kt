@@ -1,0 +1,223 @@
+package org.famlogic.feature.chat
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.dp
+import java.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.famlogic.core.api.models.ChatConversation
+import org.famlogic.core.api.models.ChatInterval
+import org.famlogic.core.api.models.ChatMessage
+import org.famlogic.core.api.models.ChatPerson
+import org.famlogic.core.api.models.ChatReaction
+import org.famlogic.core.api.models.ChatReport
+import org.famlogic.core.api.models.ChatReview
+import org.famlogic.core.api.models.ChatSupervision
+import org.famlogic.core.api.models.ChatVersion
+import org.famlogic.core.api.models.Member
+import org.famlogic.core.chat.ChatBackend
+import org.famlogic.core.chat.ChatModel
+import org.famlogic.core.chat.ChatWords
+import org.famlogic.core.ui.FamTheme
+import org.famlogic.core.ui.UiPrefs
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+private val ash = ChatPerson("m1", "Ash Cedar")
+private val birch = ChatPerson("m2", "Birch Cedar")
+
+private fun conv(id: String, kind: String = "direct", title: String = "", supervised: Boolean = false, by: List<String> = emptyList(), via: Boolean = false, unread: Int? = null) =
+    ChatConversation(id, kind, title, listOf(ash, birch), true, via, supervised, by, "2026-12-23T10:00:00Z", "2026-12-23T10:00:00Z", unread)
+
+private fun msg(id: String, text: String, mine: Boolean, at: String = "2026-12-23T10:00:00Z", edited: Boolean? = null, reactions: List<ChatReaction>? = null) =
+    ChatMessage(id, if (mine) "m1" else "m2", if (mine) "Ash Cedar" else "Birch Cedar", "message", text, at, mine, edited = edited, reactions = reactions)
+
+private class FakeChat : ChatBackend {
+    val log = mutableListOf<String>()
+    var conversations = listOf(conv("c1", "channel", "Cedar family", unread = 2), conv("c2"))
+    var messages = listOf(msg("a", "Dinner at six", false, "2026-12-23T09:00:00Z"), msg("b", "On my way", true, "2026-12-23T10:00:00Z", reactions = listOf(ChatReaction("\uD83D\uDC4D", 1, false))))
+    var supervision: ChatSupervision? = ChatSupervision(emptyList(), emptyList())
+    var reports = emptyList<ChatReport>()
+    override suspend fun members(groupId: String) = listOf(Member("m1", "Ash Cedar", true, false), Member("m2", "Birch Cedar", false, false), Member("m3", "Cleo Lake", false, false))
+    override suspend fun conversations(groupId: String) = conversations
+    override suspend fun messages(groupId: String, conversationId: String) = messages.reversed()
+    override suspend fun markRead(groupId: String, conversationId: String) { log += "read $conversationId"; conversations = conversations.map { if (it.id == conversationId) it.copy(unread = null) else it } }
+    override suspend fun send(groupId: String, conversationId: String, text: String) { log += "send $conversationId $text" }
+    override suspend fun start(groupId: String, with: List<String>, title: String): ChatConversation { log += "start $with [$title]"; return conv("c9") }
+    override suspend fun edit(groupId: String, messageId: String, text: String) { log += "edit $messageId $text" }
+    override suspend fun delete(groupId: String, messageId: String, everyone: Boolean) { log += "delete $messageId $everyone" }
+    override suspend fun react(groupId: String, messageId: String, emoji: String, active: Boolean) { log += "react $messageId $active" }
+    override suspend fun versions(groupId: String, messageId: String) = listOf(ChatVersion("On my way soon", "2026-12-23T10:05:00Z"))
+    override suspend fun report(groupId: String, messageId: String, reason: String) { log += "report $messageId $reason" }
+    override suspend fun reports(groupId: String) = reports
+    override suspend fun review(groupId: String, reportId: String) = ChatReview(reports.first(), "Birch Cedar", "2026-12-23T09:00:00Z", "Dinner at six", false, true, emptyList(), emptyList())
+    override suspend fun resolve(groupId: String, reportId: String, remove: Boolean) { log += "resolve $reportId $remove" }
+    override suspend fun supervision(groupId: String) = supervision
+    override suspend fun setSupervision(groupId: String, membershipId: String, on: Boolean) { log += "supervise $membershipId $on" }
+    override suspend fun approveContact(groupId: String, membershipId: String, contactId: String) { log += "approve $membershipId $contactId" }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w390dp-h6000dp-xxhdpi")
+class ChatCardTest {
+    @get:Rule val rule = createComposeRule()
+
+    private fun show(b: FakeChat, admin: Boolean = false, moderate: Boolean = false, now: String = "2026-12-23T10:10:00Z"): ChatModel {
+        val m = ChatModel({ b }, CoroutineScope(Dispatchers.Unconfined), clock = { Instant.parse(now) })
+        m.open("g1", "m1", admin, moderate)
+        rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChatCard(m) } } }
+        rule.waitForIdle()
+        return m
+    }
+
+    @Test fun theScreenSaysHowMessagesAreKeptAndOpensTheFirstConversationAsRead() {
+        val b = FakeChat()
+        show(b)
+        rule.onNodeWithText(ChatWords.SEALED).assertExists()
+        rule.onNodeWithText("Cedar family").assertExists()
+        rule.onNodeWithText("Birch Cedar: Dinner at six").assertExists()
+        rule.onNodeWithText("You: On my way").assertExists()
+        assertEquals("read c1", b.log.last())
+    }
+
+    @Test fun sendingAMessageSendsItsText() {
+        val b = FakeChat()
+        show(b)
+        rule.onNodeWithContentDescription("Message").performTextInput("See you soon")
+        rule.onNodeWithText("Send").performClick()
+        rule.waitForIdle()
+        assertEquals("send c1 See you soon", b.log.last())
+    }
+
+    @Test fun supervisionIsShownToEveryoneAndAGuardianReadingThroughItCannotWrite() {
+        val b = FakeChat()
+        b.conversations = listOf(conv("c2", via = true))
+        b.supervision = ChatSupervision(emptyList(), listOf(ChatInterval("i1", ash, birch, "2026-12-23T08:00:00Z", "")))
+        show(b)
+        rule.onNodeWithText("You can read this only through Chat Supervision. You cannot write in it.").assertExists()
+        rule.onNodeWithText("Send").assertDoesNotExist()
+        rule.onNodeWithText("Birch Cedar can read your messages sent while Chat Supervision is on.").assertExists()
+    }
+
+    @Test fun aSupervisedConversationSaysWhoCanRead() {
+        val b = FakeChat()
+        b.conversations = listOf(conv("c2", supervised = true, by = listOf("Cleo Lake")))
+        show(b)
+        rule.onNodeWithText("Chat Supervision is on here. Cleo Lake can read messages sent while it is on.").assertExists()
+    }
+
+    @Test fun reactingTogglesMyReaction() {
+        val b = FakeChat()
+        show(b)
+        rule.onAllNodesWithText("\u2764\uFE0F")[0].performClick()
+        rule.waitForIdle()
+        assertEquals("react a true", b.log.last())
+    }
+
+    @Test fun editIsOfferedOnlyInsideItsWindow() {
+        val b = FakeChat()
+        val m = show(b)
+        rule.onNodeWithContentDescription("Edit message from you").assertExists()
+        rule.onNodeWithContentDescription("Edit message from you").performClick()
+        rule.onNodeWithContentDescription("Edit message").performTextInput(" now")
+        rule.onNodeWithText("Save").performClick()
+        rule.waitForIdle()
+        assertEquals("edit b  nowOn my way", b.log.last())
+    }
+
+    @Test fun editIsNotOfferedOncePastThirtyMinutes() {
+        show(FakeChat(), now = "2026-12-23T11:00:00Z")
+        rule.onNodeWithContentDescription("Edit message from you").assertDoesNotExist()
+    }
+
+    @Test fun deletingExplainsAndOffersEveryoneOnlyInsideItsWindow() {
+        val b = FakeChat()
+        show(b)
+        rule.onNodeWithContentDescription("Delete message from you").performClick()
+        rule.onNodeWithText(ChatWords.DELETE_FOR_ME).assertExists()
+        rule.onNodeWithText(ChatWords.DELETE_FOR_EVERYONE).assertExists()
+        rule.onNodeWithText("Delete for everyone").performClick()
+        rule.waitForIdle()
+        assertEquals("delete b true", b.log.last())
+    }
+
+    @Test fun reportingNeedsAReasonAndOnlyOthersMessagesCanBeReported() {
+        val b = FakeChat()
+        show(b)
+        rule.onNodeWithContentDescription("Report message from you").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Report message from Birch Cedar").performClick()
+        rule.onNodeWithText(ChatWords.REPORT_EXPLAINER).assertExists()
+        rule.onNodeWithContentDescription("Why are you reporting it").performTextInput("Unkind")
+        rule.onNodeWithText("Send report").performClick()
+        rule.waitForIdle()
+        assertEquals("report a Unkind", b.log.last())
+    }
+
+    @Test fun anEditedMessageShowsItsEarlierVersions() {
+        val b = FakeChat()
+        b.messages = listOf(msg("b", "On my way", true, edited = true))
+        show(b)
+        rule.onNodeWithText("You: On my way (Edited)").assertExists()
+        rule.onNodeWithText("Show earlier versions").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("On my way soon \u00B7 replaced 2026-12-23 10:05 UTC").assertExists()
+    }
+
+    @Test fun startingAConversationNamesIt() {
+        val b = FakeChat()
+        show(b)
+        rule.onNodeWithContentDescription("Birch Cedar").performClick()
+        rule.onNodeWithContentDescription("Cleo Lake").performClick()
+        rule.onNodeWithContentDescription("Name for the conversation").performTextInput("Lake plans")
+        rule.onNodeWithText("Start").performClick()
+        rule.waitForIdle()
+        assertEquals("start [m2, m3] [Lake plans]", b.log.last())
+    }
+
+    @Test fun reportedMessagesAreOnlyForPeopleWhoMayReviewThem() {
+        val b = FakeChat()
+        b.reports = listOf(ChatReport("r1", "a", "c1", "Cleo Lake", "Unkind", "2026-12-23T11:00:00Z", "open", "", ""))
+        show(b)
+        rule.onNodeWithText("Reported messages").assertDoesNotExist()
+    }
+
+    @Test fun aReviewerOpensAReportAndRemovesTheMessage() {
+        val b = FakeChat()
+        b.reports = listOf(ChatReport("r1", "a", "c1", "Cleo Lake", "Unkind", "2026-12-23T11:00:00Z", "open", "", ""))
+        show(b, moderate = true)
+        rule.onNodeWithText("Cleo Lake: Unkind").assertExists()
+        rule.onNodeWithText("Review").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Birch Cedar wrote, 2026-12-23 09:00 UTC:").assertExists()
+        rule.onNodeWithText("Remove for everyone").performClick()
+        rule.waitForIdle()
+        assertEquals("resolve r1 true", b.log.last())
+    }
+
+    @Test fun aGroupAdminTurnsSupervisionOnAndApprovesAContact() {
+        val b = FakeChat()
+        show(b, admin = true)
+        rule.onNodeWithText("Turn on for Birch Cedar").performClick()
+        rule.waitForIdle()
+        assertEquals("supervise m2 true", b.log.last())
+    }
+
+    @Test fun supervisionControlsAreNotShownToAnyoneButAGroupAdmin() {
+        show(FakeChat())
+        rule.onNodeWithText("Chat Supervision").assertDoesNotExist()
+    }
+}

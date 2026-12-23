@@ -5545,6 +5545,16 @@ type ChatMessageList struct {
 	Messages []ChatMessage `json:"messages"`
 }
 
+// ChatModeratorList defines model for ChatModeratorList.
+type ChatModeratorList struct {
+	Moderators []ChatPerson `json:"moderators"`
+}
+
+// ChatModeratorSet defines model for ChatModeratorSet.
+type ChatModeratorSet struct {
+	Reviewer bool `json:"reviewer"`
+}
+
 // ChatPerson defines model for ChatPerson.
 type ChatPerson struct {
 	MembershipId string `json:"membershipId"`
@@ -5563,6 +5573,65 @@ type ChatReaction struct {
 	Count int    `json:"count"`
 	Emoji string `json:"emoji"`
 	Mine  bool   `json:"mine"`
+}
+
+// ChatReport defines model for ChatReport.
+type ChatReport struct {
+	// Conversation The kind of conversation: channel, direct or multi. Never who is in it.
+	Conversation string `json:"conversation"`
+	CreatedAt    string `json:"createdAt"`
+	Id           string `json:"id"`
+	MessageId    string `json:"messageId"`
+	Reason       string `json:"reason"`
+	Reporter     string `json:"reporter"`
+	ResolvedAt   string `json:"resolvedAt"`
+	ResolvedBy   string `json:"resolvedBy"`
+
+	// Reviewers Only on a report just made: how many people can review it.
+	Reviewers *int `json:"reviewers,omitempty"`
+
+	// State open, dismissed or removed.
+	State string `json:"state"`
+
+	// TalkTo Only on a report just made with nobody to review it: Group Admins to talk to instead.
+	TalkTo *[]string `json:"talkTo,omitempty"`
+}
+
+// ChatReportList defines model for ChatReportList.
+type ChatReportList struct {
+	Reports []ChatReport `json:"reports"`
+}
+
+// ChatReportRequest defines model for ChatReportRequest.
+type ChatReportRequest struct {
+	// Reason Up to 500 characters.
+	Reason string `json:"reason"`
+}
+
+// ChatResolve defines model for ChatResolve.
+type ChatResolve struct {
+	// Remove true removes the message for everyone, false dismisses the report.
+	Remove bool `json:"remove"`
+}
+
+// ChatReview defines model for ChatReview.
+type ChatReview struct {
+	Deleted bool `json:"deleted"`
+
+	// Held false once the 30 day hold ended and the content was emptied.
+	Held     bool             `json:"held"`
+	Reads    []ChatReviewRead `json:"reads"`
+	Report   ChatReport       `json:"report"`
+	Sender   string           `json:"sender"`
+	SentAt   string           `json:"sentAt"`
+	Text     string           `json:"text"`
+	Versions []ChatVersion    `json:"versions"`
+}
+
+// ChatReviewRead defines model for ChatReviewRead.
+type ChatReviewRead struct {
+	At       string `json:"at"`
+	Reviewer string `json:"reviewer"`
 }
 
 // ChatSend defines model for ChatSend.
@@ -12105,6 +12174,15 @@ type EditChatMessageJSONRequestBody = ChatEdit
 
 // ReactToChatMessageJSONRequestBody defines body for ReactToChatMessage for application/json ContentType.
 type ReactToChatMessageJSONRequestBody = ChatReact
+
+// ReportChatMessageJSONRequestBody defines body for ReportChatMessage for application/json ContentType.
+type ReportChatMessageJSONRequestBody = ChatReportRequest
+
+// SetChatModeratorJSONRequestBody defines body for SetChatModerator for application/json ContentType.
+type SetChatModeratorJSONRequestBody = ChatModeratorSet
+
+// ResolveChatReportJSONRequestBody defines body for ResolveChatReport for application/json ContentType.
+type ResolveChatReportJSONRequestBody = ChatResolve
 
 // SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
 type SetChatSupervisionJSONRequestBody = ChatSupervisionSet

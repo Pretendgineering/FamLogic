@@ -680,6 +680,10 @@ class ServerRoundTripTest {
         tripsRoundTrip(b, gid, mine)
         taskRemindersRoundTrip(b, gid)
         emergencyAndSafeJourneyRoundTrip(b, gid)
+        cameraAlertsRoundTrip(b, gid)
+        snoozeRoundTrip(b, gid)
+        chatRoundTrip(b, gid)
+        homeRulesRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1059,6 +1063,59 @@ class ServerRoundTripTest {
         assertEquals(listOf(15, 60), edited.reminders!!.sorted())
         assertTrue(t.heldReminders(gid, made.id).isEmpty())
         t.delete(gid, made.id)
+    }
+
+    private suspend fun homeRulesRoundTrip(b: ApiBackend, gid: String) {
+        val surface = org.famlogic.core.home.Surface.Tablet
+        val mode = org.famlogic.core.ui.UiMode.Standard
+        val base = b.home(gid, surface, mode)?.version ?: 0L
+        val tiles = listOf(org.famlogic.core.home.TileItem("clock-1", "clock", 2, 1, 0, 0), org.famlogic.core.home.TileItem("clock-2", "clock", 2, 1, 0, 6))
+        val rules = org.famlogic.core.home.PageRules("suggest", listOf(org.famlogic.core.home.PageRule(1, listOf("mon", "tue"), "06:30", "08:30")))
+        b.saveHome(gid, surface, mode, base, org.famlogic.core.home.HomeGrid(surface.columns, surface.pageRows, tiles, pageRules = rules))
+        val back = b.home(gid, surface, mode)!!.grid.pageRules!!
+        assertEquals("suggest", back.mode)
+        assertEquals(listOf("mon", "tue"), back.rules.single().days)
+        assertEquals("06:30", back.rules.single().from)
+        assertEquals("08:30", back.rules.single().to)
+    }
+
+    private suspend fun chatRoundTrip(b: ApiBackend, gid: String) {
+        val channel = b.chat.conversations(gid).first { it.kind == "channel" }
+        b.chat.send(gid, channel.id, "Dinner at six")
+        val sent = b.chat.messages(gid, channel.id).first { it.text == "Dinner at six" }
+        assertEquals(true, sent.mine)
+        b.chat.react(gid, sent.id, "\uD83D\uDC4D", true)
+        assertEquals(1, b.chat.messages(gid, channel.id).first { it.id == sent.id }.reactions.orEmpty().sumOf { it.count })
+        b.chat.edit(gid, sent.id, "Dinner at seven")
+        assertEquals(true, b.chat.messages(gid, channel.id).first { it.id == sent.id }.edited)
+        assertEquals("Dinner at six", b.chat.versions(gid, sent.id).single().text)
+        b.chat.delete(gid, sent.id, true)
+        assertEquals(true, b.chat.messages(gid, channel.id).first { it.id == sent.id }.deleted)
+        assertEquals(true, b.chat.supervision(gid) != null)
+    }
+
+    private suspend fun snoozeRoundTrip(b: ApiBackend, gid: String) {
+        val t = b.tasks.create(gid, org.famlogic.core.tasks.TaskDraft(title = "Water the ferns"))
+        val until = java.time.OffsetDateTime.now().plusHours(2).withNano(0)
+        b.tasks.snooze(gid, t.id, until)
+        val mine = b.tasks.snoozes(gid).filter { it.recordRef == t.id }
+        assertEquals(1, mine.size)
+        b.tasks.cancelSnooze(gid, mine.single().id)
+        assertEquals(0, b.tasks.snoozes(gid).count { it.recordRef == t.id })
+        assertEquals("in1h,evening,tomorrow,weekend", b.tasks.snoozeShortcuts(gid))
+        b.tasks.setSnoozeShortcuts(gid, "in3h,weekend")
+        assertEquals("in3h,weekend", b.tasks.snoozeShortcuts(gid))
+    }
+
+    private suspend fun cameraAlertsRoundTrip(b: ApiBackend, gid: String) {
+        val before = b.cameras.alerts(gid)
+        assertEquals(true, before != null)
+        val saved = b.cameras.setAlerts(gid, org.famlogic.core.api.models.CameraAlertPrefs(enabled = true, labels = listOf("person", "car")))
+        assertEquals(true, saved.enabled)
+        assertEquals(setOf("person", "car"), b.cameras.alerts(gid)!!.labels.toSet())
+        // Frigate is not connected on a fresh server, and the admin can read that.
+        assertEquals(false, b.cameras.frigate(gid)!!.connected)
+        b.cameras.setAlerts(gid, org.famlogic.core.api.models.CameraAlertPrefs(enabled = false, labels = emptyList()))
     }
 
     private suspend fun emergencyAndSafeJourneyRoundTrip(b: ApiBackend, gid: String) {

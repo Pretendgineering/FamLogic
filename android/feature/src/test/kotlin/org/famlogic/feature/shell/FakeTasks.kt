@@ -54,6 +54,14 @@ class FakeTasks(var tasks: List<Task> = cedarTasks) : TasksBackend {
     override suspend fun dayKinds(groupId: String) = kinds
     override suspend fun heldReminders(groupId: String, taskId: String) = held
     val deleted = mutableListOf<String>()
+    val snoozed = mutableListOf<Pair<String, java.time.OffsetDateTime>>()
+    var waiting = listOf<org.famlogic.core.api.models.ReminderSnooze>()
+    var shortcuts: String? = null
+    override suspend fun snoozes(groupId: String) = waiting
+    override suspend fun snooze(groupId: String, taskId: String, until: java.time.OffsetDateTime) { check(); snoozed += taskId to until }
+    override suspend fun cancelSnooze(groupId: String, snoozeId: String) { waiting = waiting.filter { it.id != snoozeId } }
+    override suspend fun snoozeShortcuts(groupId: String) = shortcuts
+    override suspend fun setSnoozeShortcuts(groupId: String, value: String) { shortcuts = value }
 
     private fun check() { failWith?.let { throw it } }
 

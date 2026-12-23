@@ -50,6 +50,17 @@ private class FakeCameras(var all: List<Camera>) : CamerasBackend {
     override suspend fun grant(groupId: String, cameraId: String, membershipId: String) { log += "grant $membershipId" }
     override suspend fun revoke(groupId: String, cameraId: String, membershipId: String) { log += "revoke $membershipId" }
     override suspend fun snapshot(groupId: String, cameraId: String): ByteArray { log += "snapshot $cameraId"; refuse?.let { throw SnapshotRefused(it) }; return PNG }
+    var prefs: org.famlogic.core.api.models.CameraAlertPrefs? = null
+    var frigate: org.famlogic.core.api.models.CameraFrigate? = null
+    override suspend fun alerts(groupId: String) = prefs
+    override suspend fun setAlerts(groupId: String, prefs: org.famlogic.core.api.models.CameraAlertPrefs): org.famlogic.core.api.models.CameraAlertPrefs { log += "alerts ${prefs.enabled} ${prefs.labels}"; this.prefs = prefs; return prefs }
+    override suspend fun frigate(groupId: String) = frigate
+    override suspend fun connectFrigate(groupId: String, address: String, username: String, password: String): org.famlogic.core.api.models.CameraFrigate {
+        log += "connect $address [$username]"
+        return org.famlogic.core.api.models.CameraFrigate(connected = true, matches = emptyList(), host = "frigate.lan").also { frigate = it }
+    }
+    override suspend fun matchFrigate(groupId: String, cameraId: String, name: String) { log += "match $cameraId $name" }
+    override suspend fun disconnectFrigate(groupId: String) { log += "disconnect"; frigate = org.famlogic.core.api.models.CameraFrigate(connected = false, matches = emptyList()) }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -60,7 +71,7 @@ class CamerasCardTest {
 
     private fun show(b: FakeCameras, admin: Boolean): CamerasModel {
         val m = CamerasModel({ b }, CoroutineScope(Dispatchers.Unconfined), now = { LocalTime.of(9, 5) })
-        m.open("g1")
+        m.open("g1", admin)
         rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { CamerasCard(m, admin) } } }
         rule.waitForIdle()
         return m
@@ -150,5 +161,54 @@ class CamerasCardTest {
         rule.onNodeWithText("Remove camera").performClick()
         rule.waitForIdle()
         assertEquals("remove c1", b.log.last())
+    }
+
+    @Test fun aViewerChoosesWhenToBeToldAndAboutWhat() {
+        val b = FakeCameras(listOf(cam("c1", "Front door", true)))
+        b.prefs = org.famlogic.core.api.models.CameraAlertPrefs(enabled = false, labels = listOf("person"))
+        show(b, admin = false)
+        rule.onNodeWithText("Tell me about").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Alert me when a camera sees something").performClick()
+        rule.waitForIdle()
+        assertEquals("alerts true [person]", b.log.last())
+        rule.onNodeWithContentDescription("Car").performClick()
+        rule.waitForIdle()
+        assertEquals("alerts true [person, car]", b.log.last())
+        rule.onNodeWithContentDescription("Person").performClick()
+        rule.waitForIdle()
+        assertEquals("alerts true [car]", b.log.last())
+        rule.onNodeWithText("Camera alerts from Frigate").assertDoesNotExist()
+    }
+
+    @Test fun noAlertsSectionWhenTheServerHasNone() {
+        show(FakeCameras(listOf(cam("c1", "Front door", true))), admin = false)
+        rule.onNodeWithText("My alerts").assertDoesNotExist()
+    }
+
+    @Test fun anAdminConnectsFrigateMatchesACameraAndDisconnects() {
+        val b = FakeCameras(listOf(cam("c1", "Front door", true)))
+        b.frigate = org.famlogic.core.api.models.CameraFrigate(connected = false, matches = emptyList())
+        show(b, admin = true)
+        rule.onNodeWithContentDescription("Frigate address").performTextInput("http://frigate.lan:5000")
+        rule.onNodeWithText("Connect Frigate").performClick()
+        rule.waitForIdle()
+        assertEquals("connect http://frigate.lan:5000 []", b.log.last())
+        rule.onNodeWithText("Connected to frigate.lan. Match each camera to its name in Frigate; a camera with no match sends no alerts.").assertExists()
+        rule.onNodeWithContentDescription("Front door: name in Frigate").performTextInput("front_door")
+        rule.onNodeWithText("Save match for Front door").performClick()
+        rule.waitForIdle()
+        assertEquals("match c1 front_door", b.log.last())
+        rule.onNodeWithText("Disconnect Frigate").performClick()
+        rule.onNodeWithText("Camera alerts stop and the matches are forgotten. The cameras and everyone's viewing grants stay.").assertExists()
+        rule.onNodeWithText("Disconnect").performClick()
+        rule.waitForIdle()
+        assertEquals("disconnect", b.log.last())
+    }
+
+    @Test fun frigateControlsAreNotShownToAnyoneButAnAdmin() {
+        val b = FakeCameras(listOf(cam("c1", "Front door", true)))
+        b.frigate = org.famlogic.core.api.models.CameraFrigate(connected = true, matches = emptyList(), host = "frigate.lan")
+        show(b, admin = false)
+        rule.onNodeWithText("Camera alerts from Frigate").assertDoesNotExist()
     }
 }

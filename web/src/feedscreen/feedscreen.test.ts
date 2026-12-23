@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FeedActivity, FeedPost } from '../api/client';
-import { activityHref, activityText, combined, dayHeading, filterActivity, filterPosts, filtering, grouped, pageBefore, withReaction } from './feedscreen';
+import { activityHref, activityText, combined, dayHeading, oldestDay, filterActivity, filterPosts, filtering, grouped, pageBefore, withReaction } from './feedscreen';
 
 const post = (id: string, posted: string, pinned = false): FeedPost => ({ id, revision: 1, author: 'm1', text: id, pinned, posted, canRemove: false, comments: 0, reactions: [] });
 const now = new Date('2026-12-22T12:00:00');
@@ -51,17 +51,25 @@ describe('feed filter', () => {
   const act = (seq: number, at: string, kind: FeedActivity['kind']): FeedActivity => ({ seq, at, kind, recordId: 'r' + seq, title: 't', actor: 'm1' });
   const list = [act(3, '2026-12-22T12:00:00', 'task'), act(2, '2026-12-20T12:00:00', 'event'), act(1, '2026-12-10T12:00:00', 'notice')];
   it('keeps everything when nothing is chosen', () => {
-    expect(filterActivity(list, { kinds: [], from: '' })).toHaveLength(3);
-    expect(filtering({ kinds: [], from: '' })).toBe(false);
+    expect(filterActivity(list, { kinds: [], from: '', by: '' })).toHaveLength(3);
+    expect(filtering({ kinds: [], from: '', by: '' })).toBe(false);
   });
   it('limits to the chosen kinds and to the day onward', () => {
-    expect(filterActivity(list, { kinds: ['event', 'notice'], from: '' }).map((a) => a.seq)).toEqual([2, 1]);
-    expect(filterActivity(list, { kinds: [], from: '2026-12-20' }).map((a) => a.seq)).toEqual([3, 2]);
-    expect(filterActivity(list, { kinds: ['notice'], from: '2026-12-20' })).toHaveLength(0);
-    expect(filtering({ kinds: ['task'], from: '' })).toBe(true);
+    expect(filterActivity(list, { kinds: ['event', 'notice'], from: '', by: '' }).map((a) => a.seq)).toEqual([2, 1]);
+    expect(filterActivity(list, { kinds: [], from: '2026-12-20', by: '' }).map((a) => a.seq)).toEqual([3, 2]);
+    expect(filterActivity(list, { kinds: ['notice'], from: '2026-12-20', by: '' })).toHaveLength(0);
+    expect(filtering({ kinds: ['task'], from: '', by: '' })).toBe(true);
+  });
+  it('limits to one person and finds the oldest loaded day', () => {
+    const mine = [{ ...act(4, '2026-12-23T08:00:00', 'task'), actor: 'm2' }, ...list];
+    expect(filterActivity(mine, { kinds: [], from: '', by: 'm2' }).map((a) => a.seq)).toEqual([4]);
+    expect(filtering({ kinds: [], from: '', by: 'm2' })).toBe(true);
+    expect(oldestDay([post('a', '2026-12-22T09:00:00')], list, 'combined')).toBe('2026-12-10');
+    expect(oldestDay([post('a', '2026-12-22T09:00:00')], list, 'posts')).toBe('2026-12-22');
+    expect(oldestDay([], [], 'combined')).toBe('');
   });
   it('limits posts to the day onward', () => {
     const ps = [post('a', '2026-12-22T09:00:00'), post('b', '2026-12-01T09:00:00')];
-    expect(filterPosts(ps, { kinds: [], from: '2026-12-15' }).map((p) => p.id)).toEqual(['a']);
+    expect(filterPosts(ps, { kinds: [], from: '2026-12-15', by: '' }).map((p) => p.id)).toEqual(['a']);
   });
 });

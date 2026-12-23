@@ -67,12 +67,17 @@ fun ShellRoot(model: ShellModel, systemDark: Boolean = isSystemInDarkTheme()) {
     val state by model.state.collectAsState()
     val home by model.homeState.collectAsState()
     FamTheme(state.prefs, systemDark) {
-        ShellContent(state, home, model, systemDark)
+        androidx.compose.runtime.CompositionLocalProvider(LocalMay provides state::may) {
+            ShellContent(state, home, model, systemDark)
+        }
     }
 }
 
 /** How many changes the server has told this device about; screens reload their data when it moves. */
 val LocalChangesSeen = androidx.compose.runtime.compositionLocalOf { 0 }
+
+/** Whether the person's rules allow an action in the open group (area, action); true when the rules could not be read. */
+val LocalMay = androidx.compose.runtime.compositionLocalOf<(String, String) -> Boolean> { { _, _ -> true } }
 
 @Composable
 fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDark: Boolean) {
@@ -309,9 +314,12 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
     }
     if (active != null) {
         Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-            for (f in GroupFeature.visible(active.isGroupAdmin, state.viewable)) {
-                FamButton(f.label, { part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
-                FamText(f.hint, style = FamTextStyle.Hint, color = Fam.colors.muted)
+            for ((section, parts) in GroupFeature.grouped(active.isGroupAdmin, state.viewable)) {
+                FamText(section.label, style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+                for (f in parts) {
+                    FamButton(f.label, { part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
+                    FamText(f.hint, style = FamTextStyle.Hint, color = Fam.colors.muted)
+                }
             }
         }
     }
@@ -405,12 +413,17 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
+        GroupFeature.Chat -> {
+            val mayModerate = state.permitted?.contains("chat.moderate") == true
+            LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
+            org.famlogic.feature.chat.ChatCard(model.chat)
+        }
         GroupFeature.Trips -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.trips.open(active.groupId, active.membershipId) }
             org.famlogic.feature.trips.TripsCard(model.trips, model.tripPolls)
         }
         GroupFeature.Cameras -> {
-            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId) }
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.cameras.open(active.groupId, active.isGroupAdmin) }
             org.famlogic.feature.cameras.CamerasCard(model.cameras, active.isGroupAdmin)
         }
         GroupFeature.Map -> {
