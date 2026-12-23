@@ -63,3 +63,9 @@ actions:
   - id: manage_catalog
     meaning: "Add and retire rewards in the catalog"
     presets: "adults"
+  - id: message_anyone
+    meaning: "Start a direct or private conversation with anyone in the group; without it, only approved contacts (06J)"
+    presets: "adults, teenagers, grandparents"
+  - id: supervise
+    meaning: "Read supervised conversations for a designated member, only while on, and only as a Group Admin (02B to 02D)"
+    presets: "adults, and only a Group Admin can use it"

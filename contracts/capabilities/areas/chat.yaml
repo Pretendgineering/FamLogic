@@ -1,0 +1,15 @@
+# Chat (S18, spec 02B to 02D, 06J). Values are Proposed. Everyone but friends can read and send in the
+# group channel and in conversations they are in. "message_anyone" is who may start a direct or private
+# conversation with anyone; people without it (children) may only message approved contacts, which a
+# guardian approves. "supervise" lets an authorised guardian who is also a Group Admin read, and only for a
+# member they were designated for, only for messages sent while supervision was on.
+id: chat
+label: "Chat"
+order: 180
+actions: [view, interact, message_anyone, supervise, manage_area]
+grants:
+  adult: [view, interact, message_anyone, supervise]
+  teenager: [view, interact, message_anyone]
+  older_child: [view, interact]
+  younger_child: [view, interact]
+  grandparent: [view, interact, message_anyone]

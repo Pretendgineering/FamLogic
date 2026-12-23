@@ -2,7 +2,7 @@
 // screen at #/groups/<id>, so the page stays short and the back button works. The list is
 // permission-aware: a person sees a feature only when the server lets them view it.
 // A screen hiding something is never the control; the server still decides every action.
-export type FeatureId = 'people' | 'tools' | 'map' | 'safety' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'trips' | 'vault' | 'displays' | 'cameras' | 'screentime' | 'server' | 'notifications' | 'agents' | 'export' | 'dayprofiles' | 'appearance';
+export type FeatureId = 'people' | 'chat' | 'tools' | 'map' | 'safety' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'trips' | 'vault' | 'displays' | 'cameras' | 'screentime' | 'server' | 'notifications' | 'agents' | 'export' | 'dayprofiles' | 'appearance';
 
 export interface Feature {
   id: FeatureId;
@@ -27,6 +27,7 @@ export const sections: { id: Section; label: string }[] = [
 
 export const features: Feature[] = [
   { id: 'people', label: 'People', hint: 'Who is in this group, invitations and roles', section: 'people' },
+  { id: 'chat', label: 'Chat', hint: 'Talk with the group or with one person', area: 'chat', section: 'people' },
   { id: 'meals', label: 'Meal plan', hint: 'Plan the week and send shopping to a checklist', area: 'meals', section: 'household' },
   { id: 'recipes', label: 'Recipes', hint: 'Keep and scale recipes', area: 'recipes', section: 'household' },
   { id: 'pantry', label: 'Pantry', hint: 'What is on hand', area: 'pantry', section: 'household' },
