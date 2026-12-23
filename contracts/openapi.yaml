@@ -28052,6 +28052,7 @@ components:
         historyViewers: {type: array, items: {type: string}, description: "Membership ids who may replay my past movements. A separate grant from seeing me now."}
         pausedUntil: {type: string}
         sharing: {type: boolean, description: "True while a position is actually being kept and shown."}
+        historyDays: {type: integer, minimum: 0, maximum: 365, description: "How many days my detailed history is kept. 30 when left out; 0 keeps it until I delete it."}
         battery: {type: boolean, description: "Also share my battery level and charging state with the people who see my location. Off until I choose it."}
     LocationPause:
       type: object
@@ -28206,6 +28207,7 @@ components:
         recipients: {type: array, items: {$ref: '#/components/schemas/JourneyRecipientInput'}}
         minutes: {type: integer, description: "My estimate from now, 0 for none yet."}
         expiresMinutes: {type: integer, description: "When it ends by itself, up to 24 hours. Default 180."}
+        proximityM: {type: integer, description: "Tell the people with the ETA grant once when I am within this many metres (50 to 5000) of the saved place. 0 or left out is off. They learn only that I am close, never where."}
     SaveJourneyRequest:
       type: object
       required: [name]
@@ -28232,6 +28234,8 @@ components:
         expiresAt: {type: string}
         etaAt: {type: string}
         etaState: {type: string, enum: [ok, stale, unavailable]}
+        proximityM: {type: integer}
+        nearAt: {type: string}
         recipients: {type: array, items: {$ref: '#/components/schemas/JourneyRecipient'}}
     JourneyList:
       type: object
@@ -28250,6 +28254,7 @@ components:
         expiresAt: {type: string}
         etaAt: {type: string}
         etaState: {type: string, description: "ok, stale or unavailable; empty without the ETA grant."}
+        nearAt: {type: string, description: "When the traveller came close to the destination; empty without the ETA grant or before then. Never a position."}
     IncomingJourneyList:
       type: object
       required: [journeys]
