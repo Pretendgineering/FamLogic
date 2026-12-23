@@ -1,0 +1,12 @@
+package org.famlogic.app.widget
+
+import android.content.Context
+
+/** Each widget's own settings, kept on this device and dropped when the widget is removed. */
+class WidgetPrefs(context: Context) {
+    private val p = context.getSharedPreferences("famlogic.widgets", Context.MODE_PRIVATE)
+
+    fun showTitles(id: Int) = p.getBoolean("titles.$id", true)
+    fun setShowTitles(id: Int, on: Boolean) { p.edit().putBoolean("titles.$id", on).apply() }
+    fun forget(ids: IntArray) { p.edit().apply { ids.forEach { remove("titles.$it") } }.apply() }
+}

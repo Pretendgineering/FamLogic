@@ -95,3 +95,12 @@ Use two real phones signed in to two accounts of one test group (one will share,
 2. Set it to show the whole picture, then to shuffled. The picture is no longer cropped, and the order changes.
 3. Sign in as a member who can see no albums. The tile says "No pictures to show".
 4. Turn off the connection. The tile says "Loading" for a picture it cannot fetch and carries on when the connection is back.
+
+
+## Upcoming events widget on another launcher (XC-ANDROID)
+
+1. On a phone with another launcher, add the FamLogic Upcoming events widget. It asks whether to show event titles. Leave it ticked: the next events appear with Today, Tomorrow or the day, and the time in the phone's style.
+2. Add a second widget and untick the box. It shows only the times, and the first widget is unchanged.
+3. Sign out of FamLogic. At the next update both widgets say to sign in and show no events.
+4. Sign in as a member who may not see a calendar's events. Those events never appear.
+5. Turn the phone dark. The widget turns dark. Remove a widget and add another: it asks again.
