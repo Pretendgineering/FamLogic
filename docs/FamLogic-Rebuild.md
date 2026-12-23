@@ -4346,6 +4346,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Added in S33 task 6 (Proposed engineering choices):** the Camera tile has a `refresh` setting: Only when I tap (the default), Every 30 seconds, Every minute or Every 5 minutes. Refreshing on its own is explicit configuration, never faster than 30 seconds, and it stops while the tile is off screen or the page is hidden.
 
+**Added in S33 task 7 (Proposed engineering choices):** camera alerts from Frigate (Taylor approved them on 23 December 2026). Frigate publishes its events over MQTT but also answers an events question over HTTP, so the server asks it, every 10 seconds, for events newer than the last one it handled; this opens no new way into the server. A group admin connects Frigate (an address the server admin has listed, with an optional login kept sealed) and matches each Frigate camera to a FamLogic camera. Connecting starts from now, so old events never alert, and the newest event handled is remembered, so a restart repeats nothing. Repeated events for one kind of object at one camera are one alert for 5 minutes. Only people holding a viewing grant for the camera are told, only if they have not turned alerts off, and only for the kinds of object they picked (people until they choose); the notice names the camera and carries no picture and nothing Frigate said. If Frigate cannot be reached the admin is shown that and the server waits longer between tries, up to 5 minutes. Not built: the web screens, Android, an MQTT connection, live video.
+
 #### Build contract
 
 | | |

@@ -403,7 +403,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	// Cameras read from addresses the server admin allowed, so the demo, which calls nothing outside, has none.
 	var cameraAPI api.CameraService
 	if !cfg.Demo {
-		cameraAPI = &cameras.Service{DB: db, Seal: keyring, Allow: recordsSvc.Allow}
+		cameraSvc := &cameras.Service{DB: db, Seal: keyring, Allow: recordsSvc.Allow, Notify: outbox}
+		cameraAPI = cameraSvc
+		go cameraSvc.Loop(ctx, cameras.PollEvery, func(err error) { fmt.Fprintf(errOut, "camera alerts: %s\n", err) })
 	}
 	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now(), Demo: cfg.Demo}
 	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
