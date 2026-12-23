@@ -4593,6 +4593,51 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/maintenance/documents:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listAllMaintenanceDocuments
+      summary: Every manual, warranty, receipt and link across all assets
+      description: "The document library. Search by title, tag, category or notes with q. A receipt appears only to someone who may see maintenance costs."
+      tags: [maintenance]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The documents.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceDocumentList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/maintenance/assets/{assetId}/documents:
     parameters:
       - name: groupId

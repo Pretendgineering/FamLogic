@@ -8179,6 +8179,11 @@ type ListMaintenanceDocumentsParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// ListAllMaintenanceDocumentsParams defines parameters for ListAllMaintenanceDocuments.
+type ListAllMaintenanceDocumentsParams struct {
+	Q *string `form:"q,omitempty" json:"q,omitempty"`
+}
+
 // ListMealsParams defines parameters for ListMeals.
 type ListMealsParams struct {
 	// From First day, 2026-12-21
