@@ -111,6 +111,7 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   await page.waitForTimeout(150);
   check(calls.includes('PUT notice.quiet.start "21:30"'), `calls: ${calls}`);
   check((await b.getByLabel('Time zone').inputValue()) === 'Europe/London', 'the zone did not show');
+  check((await b.innerText()).includes('Quiet hours run on Europe/London time'), 'the zone in use was not stated');
 
   // A setting a Group Admin fixed shows as set, with who set it, and cannot be changed.
   check(await b.getByLabel('Nothing').isChecked(), 'the locked preview did not show its value');
