@@ -7982,6 +7982,89 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFeedSettings
+      summary: Feed settings for this group
+      description: Anyone who may view the Feed sees how far back its Activity list reaches and whether they may change it.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The Feed settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedSettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setFeedSettings
+      summary: Change how far back Activity reaches
+      description: "Needs the right to manage the Feed area. Only the Activity list changes: nothing is deleted, and the records it shows are never touched."
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetFeedSettingsRequest'
+      responses:
+        '200':
+          description: The Feed settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/checklist-templates:
     parameters:
       - name: groupId
@@ -19240,6 +19323,232 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/shared-screen-pin:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getScreenPin
+      summary: Whether I have a PIN for shared screens
+      description: >-
+        Never returns the PIN.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenPinStatus'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setScreenPin
+      summary: Set my PIN for shared screens
+      description: >-
+        4 to 8 digits, not an obvious one such as 1234. Replaces any earlier PIN and ends any identification made with it.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetScreenPinRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenPinStatus'
+        '400':
+          description: Not a usable PIN.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: clearScreenPin
+      summary: Remove my PIN for shared screens
+      description: >-
+        Ends any identification as me at once.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenPinStatus'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/people:
+    get:
+      operationId: listScreenPeople
+      summary: People who can identify at this screen
+      description: >-
+        For a paired screen that allows identifying. Only members who have set a PIN, by first name.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenPeopleList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not identify people.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/identify:
+    post:
+      operationId: identifyAtScreen
+      summary: Identify the person at this screen
+      description: >-
+        Checks a personal PIN. Every failure looks the same, and five wrong tries lock that PIN for five minutes. The screen then shows the person's own open tasks until nobody touches it for its idle time, then returns to its shared view.
+      tags: [display]
+      security:
+        - displayAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScreenIdentifyRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenIdentity'
+        '401':
+          description: That did not work.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not identify people.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Too many tries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: leaveScreen
+      summary: Go back to the shared view now
+      description: >-
+        The screen forgets who was at it.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not identify people.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/me:
+    parameters:
+      - name: active
+        in: query
+        required: false
+        description: True when the person just touched the screen; only then does it stay identified longer.
+        schema:
+          type: boolean
+    get:
+      operationId: getScreenIdentity
+      summary: Who is at this screen and their own open tasks
+      description: >-
+        Reading it counts as using the screen. Identified false means the shared view.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenIdentity'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not identify people.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/albums:
     parameters:
       - name: groupId
@@ -25633,6 +25942,26 @@ components:
           type: string
         changeId:
           type: string
+    FeedSettings:
+      type: object
+      required: [activityDays, options, canChange]
+      properties:
+        activityDays:
+          type: integer
+          description: How many days back the Activity list reaches.
+        options:
+          type: array
+          description: The windows a group may choose, in days.
+          items:
+            type: integer
+        canChange:
+          type: boolean
+    SetFeedSettingsRequest:
+      type: object
+      required: [activityDays]
+      properties:
+        activityDays:
+          type: integer
     CreateTaskRequest:
       type: object
       required: [title, changeId]
@@ -26893,6 +27222,49 @@ components:
       required: [host]
       properties:
         host: {type: string}
+    ScreenPinStatus:
+      type: object
+      required: [set]
+      properties:
+        set: {type: boolean}
+    SetScreenPinRequest:
+      type: object
+      required: [pin]
+      properties:
+        pin: {type: string, minLength: 4, maxLength: 8, description: Digits only.}
+    ScreenPerson:
+      type: object
+      required: [membershipId, firstName]
+      properties:
+        membershipId: {type: string}
+        firstName: {type: string}
+    ScreenPeopleList:
+      type: object
+      required: [people]
+      properties:
+        people: {type: array, items: {$ref: '#/components/schemas/ScreenPerson'}}
+    ScreenIdentifyRequest:
+      type: object
+      required: [membershipId, pin]
+      properties:
+        membershipId: {type: string}
+        pin: {type: string}
+    MyDayTask:
+      type: object
+      required: [id, title, priority]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        priority: {type: string}
+        due: {type: string}
+    ScreenIdentity:
+      type: object
+      required: [identified, tasks]
+      properties:
+        identified: {type: boolean}
+        firstName: {type: string}
+        expiresAt: {type: string, format: date-time, description: When the screen goes back to its shared view if nobody touches it.}
+        tasks: {type: array, items: {$ref: '#/components/schemas/MyDayTask'}, description: "The person's own open tasks, at most 20, soonest first."}
     Album:
       type: object
       required: [id, revision, name, owner, private, audience, photos, canAdd, canRemove]
@@ -26988,6 +27360,10 @@ components:
         canRemove:
           type: boolean
           description: Whether I may remove this notice.
+        ackDeadline:
+          type: string
+          format: date-time
+          description: When the author wants acknowledgements by. People who have not yet are reminded in the last day and once it has passed, and the author is told once with a count.
         required:
           type: boolean
           description: The author asked people to acknowledge it. Seeing it never counts as acknowledging.
@@ -27029,6 +27405,10 @@ components:
         expires:
           type: string
           format: date-time
+        ackDeadline:
+          type: string
+          format: date-time
+          description: Needs required reading and a time in the future.
         required:
           type: boolean
           description: Ask people to acknowledge the notice.
@@ -28364,6 +28744,8 @@ components:
         addGroceries: {type: boolean}
         timers: {type: boolean}
         albums: {type: array, items: {type: string}, description: 'Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed.'}
+        identify: {type: boolean, description: 'People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.'}
+        identifySeconds: {type: integer, minimum: 15, maximum: 300, description: 'How long the screen stays identified with nobody touching it. 60 when left out.'}
     Display:
       type: object
       required: [id, name, room, viewer, canEdit, paired]

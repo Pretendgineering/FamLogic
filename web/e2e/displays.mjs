@@ -31,6 +31,7 @@ let screens = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 const canned = (id) => ({ id, canEdit: true });
 const albums = [];
+let pinSet = false;
 const immichSources = [];
 const albumPhotos = [];
 await page.route('**/v1/**', (route) => {
@@ -74,6 +75,11 @@ await page.route('**/v1/**', (route) => {
     albums.push({ id: 'al1', revision: 1, name: req.postDataJSON().name, owner: 'm1', private: false, audience: { kind: 'everyone' }, photos: 0, canAdd: true, canRemove: true });
     return json(albums[0], 201);
   }
+  if (u.pathname === '/v1/groups/g1/shared-screen-pin') {
+    if (req.method() === 'PUT') pinSet = true;
+    if (req.method() === 'DELETE') pinSet = false;
+    return json({ set: pinSet });
+  }
   if (u.pathname === '/v1/groups/g1/immich-sources' && req.method() === 'GET') return json({ sources: immichSources });
   if (u.pathname === '/v1/groups/g1/immich-sources' && req.method() === 'POST') {
     const b = req.postDataJSON();
@@ -108,6 +114,11 @@ if (shots) await page.screenshot({ path: path.join(shots, 'profile-editor-phone.
 await page.click('dialog button:has-text("Save profile")');
 await page.waitForSelector('.displays .card >> text=Kitchen');
 await page.waitForSelector('text=No albums yet');
+await page.waitForSelector('text=You have not set one');
+await page.fill('input[type="password"]', '2580');
+await page.click('button:has-text("Set my PIN")');
+await page.waitForSelector('text=You have a PIN');
+check(await page.locator('input[type="password"]').inputValue() === '', 'the PIN is not kept in the box');
 await page.fill('input[maxlength="80"] >> nth=0', 'Holiday');
 await page.click('button:has-text("Make an album")');
 await page.waitForSelector('.albums .card >> text=Holiday');

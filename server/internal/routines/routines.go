@@ -126,6 +126,9 @@ type Service struct {
 	Jobs  *jobs.Engine
 	Allow records.Authorize
 	Now   func() time.Time
+	// Away says whether a member is away on the date of a time. Nil means nobody is. A routine that starts
+	// on a schedule does not start for someone who is away; starting one by hand always works.
+	Away func(ctx context.Context, group, member string, at time.Time) bool
 }
 
 // Actor is who is acting, in one group.
