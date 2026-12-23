@@ -91,6 +91,8 @@ data class RoutineEditing(
     val carryover: Boolean = false,
     val guided: Boolean = false,
     val essential: Boolean = false,
+    val onlyKinds: Set<String> = emptySet(),
+    val exceptKinds: Set<String> = emptySet(),
     val steps: List<StepRow> = listOf(StepRow()),
     val zone: String = java.time.ZoneId.systemDefault().id,
 ) {
@@ -105,6 +107,7 @@ data class RoutinesState(
     val busy: String = "",
     val error: String = "",
     val editing: RoutineEditing? = null,
+    val dayKinds: List<Pair<String, String>> = emptyList(),
 )
 
 class RoutinesModel(
@@ -173,17 +176,26 @@ class RoutinesModel(
     fun start(r: Routine) = act("s" + r.id) { b, g -> b.start(g, r.id, once = r.members.isNotEmpty() && me !in r.members) }
     fun asked(run: RoutineRun, position: Int) = run.help.orEmpty().filter { it.position == position }.map { it.kind }
 
-    fun startNew(defaultStart: String) = _state.update { it.copy(editing = RoutineEditing(start = defaultStart)) }
+    fun startNew(defaultStart: String) { _state.update { it.copy(editing = RoutineEditing(start = defaultStart)) }; loadKinds() }
+    fun toggleKind(id: String, only: Boolean) = _state.value.editing?.let { e ->
+        fun flip(s: Set<String>) = if (id in s) s - id else s + id
+        edit(if (only) e.copy(onlyKinds = flip(e.onlyKinds)) else e.copy(exceptKinds = flip(e.exceptKinds)))
+    }
+    private fun loadKinds() {
+        val g = groupId ?: return
+        scope.launch { _state.update { it.copy(dayKinds = runCatching { backend()?.dayKinds(g).orEmpty() }.getOrDefault(emptyList())) } }
+    }
 
     fun change(r: Routine) {
         val e = RoutineEditing(
             id = r.id, title = r.title, emoji = r.emoji.orEmpty(), reference = r.kind == Routine.Kind.reference, who = r.members.toSet(),
             scheduled = !r.start.isNullOrEmpty(), repeat = r.rule?.takeIf { it.isNotEmpty() } ?: "FREQ=DAILY",
             start = r.start?.let { org.famlogic.core.calendar.WallTime.toInput(it, false) }.orEmpty(), lengthMin = r.endsAfterMin.toString(),
-            endWhenDone = r.endWhenDone, carryover = r.carryover, guided = r.guided, essential = r.essential == true, zone = r.zone?.takeIf { it.isNotEmpty() } ?: java.time.ZoneId.systemDefault().id,
+            endWhenDone = r.endWhenDone, carryover = r.carryover, guided = r.guided, essential = r.essential == true, onlyKinds = r.onlyKinds.orEmpty().toSet(), exceptKinds = r.exceptKinds.orEmpty().toSet(), zone = r.zone?.takeIf { it.isNotEmpty() } ?: java.time.ZoneId.systemDefault().id,
             steps = r.steps.map { StepRow(it.id, it.text, it.picture.orEmpty(), it.durationSecs?.takeIf { s -> s > 0 }?.let { s -> (Math.round(s / 6.0) / 10.0).toString().removeSuffix(".0") }.orEmpty(), it.durationKind ?: org.famlogic.core.api.models.RoutineStep.DurationKind.none) }.ifEmpty { listOf(StepRow()) },
         )
         _state.update { it.copy(editing = e) }
+        loadKinds()
     }
 
     fun edit(e: RoutineEditing) = _state.update { it.copy(editing = e.copy(lengthMin = e.lengthMin.filter { c -> c.isDigit() }.take(5), emoji = e.emoji.take(8))) }
@@ -216,6 +228,7 @@ class RoutinesModel(
                 org.famlogic.core.api.models.RoutineStep(r.text.trim(), r.id, r.picture.trim(), if (timed) r.kind else org.famlogic.core.api.models.RoutineStep.DurationKind.none, if (timed) Math.round(secs).toInt() else 0)
             },
             id = e.id, emoji = e.emoji.trim(), members = e.who.toList(), endWhenDone = e.endWhenDone, carryover = e.carryover, guided = e.guided, essential = e.essential,
+            onlyKinds = e.onlyKinds.toList().takeIf { wall != null || it.isEmpty() }, exceptKinds = e.exceptKinds.toList().takeIf { wall != null || it.isEmpty() },
             start = wall, zone = wall?.let { e.zone }, rule = wall?.let { e.repeat }, endsAfterMin = wall?.let { (e.lengthMin.toIntOrNull() ?: 0).coerceAtLeast(0) },
         )
         _state.update { it.copy(editing = null) }
