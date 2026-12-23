@@ -4,7 +4,8 @@
   // whole group is a separate, deliberate step. A stop moves by pressing, holding and dragging it
   // (touch: a short hold first), or with Alt and the up and down arrows.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type Calendar, type ChecklistTemplate, type Trip, type TripBooking, type TripPacking, type TripStop } from '../api/client';
+  import { allowed } from '../chores/stars';
+  import { Api, ApiError, type GroupMembership, type Member, type Calendar, type ChecklistTemplate, type Trip, type TripBooking, type TripPacking, type TripStop, type PermissionEntry } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -27,6 +28,12 @@
   ];
   const kindLabel = (k: string) => kinds.find((x) => x.id === k)?.label ?? k;
 
+  // Planning needs the group's Trips rule. Until it is known the button shows; the server decides either way.
+  let perms = $state<PermissionEntry[] | null>(null);
+  onMount(() => {
+    void api.permissions(group.groupId, group.membershipId).then((p) => (perms = p.entries)).catch(() => (perms = null));
+  });
+  const canPlan = $derived(perms === null || allowed(perms, 'trips', 'create_shared'));
   let trips = $state<Trip[]>([]);
   let members = $state<Member[]>([]);
   let open = $state<Trip | null>(null);
@@ -475,17 +482,16 @@
     </section>
   </Card>
 {:else}
+  {#snippet planButton()}<Button onclick={() => startTrip('new')}>Plan a trip</Button>{/snippet}
   <Card title="Trips">
     <section class="trip" aria-label="Trips">
       {#if error}<Banner kind="error">{error}</Banner>{/if}
       {#if loading}
         <Skeleton />
       {:else if !trips.length}
-        <EmptyState what="No trips yet. Plan one and add the stops along the way.">
-          {#snippet add()}<Button onclick={() => startTrip('new')}>Plan a trip</Button>{/snippet}
-        </EmptyState>
+        <EmptyState what={canPlan ? 'No trips yet. Plan one and add the stops along the way.' : 'No trips yet.'} add={canPlan ? planButton : undefined} />
       {:else}
-        <div class="row"><Button onclick={() => startTrip('new')}>Plan a trip</Button></div>
+        {#if canPlan}<div class="row"><Button onclick={() => startTrip('new')}>Plan a trip</Button></div>{/if}
         <ul class="list">
           {#each trips as t (t.id)}
             <li>

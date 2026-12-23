@@ -43,7 +43,7 @@ await page.route('**/v1/**', (route) => {
   const body = req.method() === 'GET' || req.method() === 'DELETE' ? {} : req.postDataJSON?.() ?? {};
   const p = u.pathname;
   if (p === '/v1/me') return json({ accountId: 'a', username: 'robin', deviceId: 'd' });
-  if (p === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: [{ area: 'trips', action: 'view', allowed: true, source: 'preset' }] });
+  if (p === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: ['view', 'create_shared'].map((action) => ({ area: 'trips', action, allowed: true, source: 'preset' })) });
   if (p === '/v1/groups') return json({ groups: [{ groupId: 'g1', groupName: 'Cedar', membershipId: 'm1', displayName: 'Robin', isGroupAdmin: false, archived: false, suspended: false, deletionState: '' }] });
   if (p === '/v1/unread') return json({ counts: {} });
   if (p.endsWith('/open')) return route.fulfill({ status: 204 });
