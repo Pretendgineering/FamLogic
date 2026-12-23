@@ -35,6 +35,8 @@ type Resolution struct {
 	// Conflict is true when two assignments of the same strength disagreed; the newest won and Others names the rest.
 	Conflict bool
 	Others   []string
+	// Packing is the kind's packing note, filled in for people who may read the day.
+	Packing string
 }
 
 const day = "2006-01-02"

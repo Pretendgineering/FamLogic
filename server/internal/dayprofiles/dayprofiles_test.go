@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"github.com/pretendgineering/famlogic/server/internal/notify"
+	"strings"
 	"testing"
 	"time"
 )
@@ -379,5 +380,52 @@ func TestAHandoverIsRemindedTheDayBeforeToThePersonAndThoseWhoSetTheirDaysAndNoO
 	// No change tomorrow, no reminder.
 	if n, _ := f.c.SweepHandovers(ctx, now.AddDate(0, 0, 3)); n != 0 {
 		t.Fatalf("no change, but %d were told", n)
+	}
+}
+
+func TestAPackingNoteIsEditedByThoseWhoSetDaysAndShownOnTheDaysToThoseWhoReadThem(t *testing.T) {
+	f, ctx := newFx(t)
+	note := "Swim kit, school bag, charger"
+	yes := true
+	kind, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "At the other home", Color: "#aa6633", Handover: &yes, Packing: &note})
+	if err != nil || kind.Packing != note {
+		t.Fatalf("save: %+v %v", kind, err)
+	}
+	// A save that leaves the note out keeps it; an empty one clears it.
+	if again, _ := f.c.SaveProfile(ctx, f.jules, ProfileInput{ID: kind.ID, Name: "At the other home", Color: "#aa6633"}); again.Packing != note {
+		t.Fatalf("kept across a save that did not say: %+v", again)
+	}
+	long := strings.Repeat("x", 501)
+	if _, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{ID: kind.ID, Name: "At the other home", Color: "#aa6633", Packing: &long}); err == nil {
+		t.Fatal("a note over 500 characters was accepted")
+	}
+	if _, err := f.c.AddOverride(ctx, f.jules, OverrideInput{Subject: f.caseyMem, ProfileID: kind.ID, From: "2026-12-24", To: "2026-12-24"}); err != nil {
+		t.Fatal(err)
+	}
+	// The kind list gives the note only to people who set days.
+	list, _ := f.c.Profiles(ctx, f.jules)
+	if len(list) != 1 || list[0].Packing != note {
+		t.Fatalf("an adult who sets days edits it: %+v", list)
+	}
+	if list, err := f.c.Profiles(ctx, f.casey); err == nil && len(list) == 1 && list[0].Packing != "" {
+		t.Fatalf("the child's kind list carries the note: %+v", list)
+	}
+	// The child reads it on their own day, with the kind.
+	days, err := f.c.Days(ctx, f.casey, f.caseyMem, "2026-12-23", 3)
+	if err != nil || days[1].Packing != note || days[0].Packing != "" {
+		t.Fatalf("the note shows on that day only: %+v %v", days, err)
+	}
+	// Nobody else can read the child's days, so nobody else gets it.
+	if _, err := f.c.Days(ctx, f.teenA, f.caseyMem, "2026-12-23", 3); err == nil {
+		t.Fatal("a person who may not read the child's days got them")
+	}
+	// And the notice for the handover never carries it.
+	rec := &recorder{}
+	f.c.Notify = rec
+	f.c.SweepHandovers(ctx, time.Date(2026, 12, 23, 16, 0, 0, 0, time.UTC))
+	for _, n := range rec.got {
+		if n.Preview != "" || strings.Contains(n.RecordRef, "Swim") {
+			t.Fatalf("a notice carried words: %+v", n)
+		}
 	}
 }

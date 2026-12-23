@@ -6216,6 +6216,9 @@ type DayProfile struct {
 	Icon     string `json:"icon"`
 	Id       string `json:"id"`
 	Name     string `json:"name"`
+
+	// Packing A packing note for a change of home. Given only to people who may set days.
+	Packing *string `json:"packing,omitempty"`
 }
 
 // DayProfileDays defines model for DayProfileDays.
@@ -6246,6 +6249,9 @@ type DayProfileRequest struct {
 	Handover *bool   `json:"handover,omitempty"`
 	Icon     *string `json:"icon,omitempty"`
 	Name     string  `json:"name"`
+
+	// Packing A packing note to take along, such as "Swim kit, school bag, charger". Left out on a save it stays as it was; an empty one clears it.
+	Packing *string `json:"packing,omitempty"`
 }
 
 // DayResolution defines model for DayResolution.
@@ -6257,6 +6263,9 @@ type DayResolution struct {
 	Conflict bool      `json:"conflict"`
 	Date     string    `json:"date"`
 	Others   *[]string `json:"others,omitempty"`
+
+	// Packing The kind's packing note, for people who may read the day.
+	Packing *string `json:"packing,omitempty"`
 
 	// ProfileId Left out when no kind of day applies.
 	ProfileId *string             `json:"profileId,omitempty"`
