@@ -15160,6 +15160,38 @@ export interface components {
             /** @description Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss. */
             streak: number;
             entries: components["schemas"]["TrackerEntry"][];
+            /** @description The people a private goal is shared with, in member order. */
+            sharedWith?: components["schemas"]["TrackerShare"][];
+            /**
+             * @description Who may add to a group goal: only those who may edit it, or every member who can see it.
+             * @enum {string}
+             */
+            contribute?: "editors" | "members";
+            /** @description Whether each person's own total is shown. Off unless the maker turns it on. */
+            breakdown?: boolean;
+            milestones?: components["schemas"]["TrackerMilestoneRow"][];
+            /** @description Each person's own total on a count goal, only with the breakdown on, in member order and never ranked. */
+            contributions?: components["schemas"]["TrackerContribution"][];
+        };
+        TrackerShare: {
+            member: string;
+            canAdd: boolean;
+        };
+        TrackerMilestone: {
+            label: string;
+            /** Format: double */
+            at: number;
+        };
+        TrackerMilestoneRow: {
+            label: string;
+            /** Format: double */
+            at: number;
+            reached: boolean;
+        };
+        TrackerContribution: {
+            member: string;
+            /** Format: double */
+            total: number;
         };
         TrackerList: {
             trackers: components["schemas"]["Tracker"][];
@@ -15175,6 +15207,17 @@ export interface components {
             direction?: "up" | "down";
             deadline?: string;
             shared?: boolean;
+            /** @description Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it. */
+            sharedWith?: components["schemas"]["TrackerShare"][];
+            /**
+             * @description members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+             * @enum {string}
+             */
+            contribute?: "editors" | "members";
+            /** @description Show each person's own total on a count goal. Leaving it out keeps what is there. */
+            breakdown?: boolean;
+            /** @description Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them. */
+            milestones?: components["schemas"]["TrackerMilestone"][];
         };
         TrackerEntryRequest: {
             day?: string;

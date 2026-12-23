@@ -4030,6 +4030,24 @@ func (e TrackerAudience) Valid() bool {
 	}
 }
 
+// Defines values for TrackerContribute.
+const (
+	TrackerContributeEditors TrackerContribute = "editors"
+	TrackerContributeMembers TrackerContribute = "members"
+)
+
+// Valid indicates whether the value is a known member of the TrackerContribute enum.
+func (e TrackerContribute) Valid() bool {
+	switch e {
+	case TrackerContributeEditors:
+		return true
+	case TrackerContributeMembers:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrackerDirection.
 const (
 	TrackerDirectionDown TrackerDirection = "down"
@@ -4060,6 +4078,24 @@ func (e TrackerKind) Valid() bool {
 	case TrackerKindCount:
 		return true
 	case TrackerKindLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerRequestContribute.
+const (
+	TrackerRequestContributeEditors TrackerRequestContribute = "editors"
+	TrackerRequestContributeMembers TrackerRequestContribute = "members"
+)
+
+// Valid indicates whether the value is a known member of the TrackerRequestContribute enum.
+func (e TrackerRequestContribute) Valid() bool {
+	switch e {
+	case TrackerRequestContributeEditors:
+		return true
+	case TrackerRequestContributeMembers:
 		return true
 	default:
 		return false
@@ -11613,21 +11649,34 @@ type TotpStatus struct {
 
 // Tracker defines model for Tracker.
 type Tracker struct {
-	Audience  TrackerAudience  `json:"audience"`
-	CanAdd    bool             `json:"canAdd"`
-	CanEdit   bool             `json:"canEdit"`
-	Current   float64          `json:"current"`
-	Deadline  *string          `json:"deadline,omitempty"`
-	Direction TrackerDirection `json:"direction"`
-	Entries   []TrackerEntry   `json:"entries"`
+	Audience TrackerAudience `json:"audience"`
+
+	// Breakdown Whether each person's own total is shown. Off unless the maker turns it on.
+	Breakdown *bool `json:"breakdown,omitempty"`
+	CanAdd    bool  `json:"canAdd"`
+	CanEdit   bool  `json:"canEdit"`
+
+	// Contribute Who may add to a group goal: only those who may edit it, or every member who can see it.
+	Contribute *TrackerContribute `json:"contribute,omitempty"`
+
+	// Contributions Each person's own total on a count goal, only with the breakdown on, in member order and never ranked.
+	Contributions *[]TrackerContribution `json:"contributions,omitempty"`
+	Current       float64                `json:"current"`
+	Deadline      *string                `json:"deadline,omitempty"`
+	Direction     TrackerDirection       `json:"direction"`
+	Entries       []TrackerEntry         `json:"entries"`
 
 	// Fraction From 0 to 1 when there is a target.
-	Fraction *float64    `json:"fraction,omitempty"`
-	Id       string      `json:"id"`
-	Kind     TrackerKind `json:"kind"`
-	Name     string      `json:"name"`
-	OwnerId  string      `json:"ownerId"`
-	Reached  bool        `json:"reached"`
+	Fraction   *float64               `json:"fraction,omitempty"`
+	Id         string                 `json:"id"`
+	Kind       TrackerKind            `json:"kind"`
+	Milestones *[]TrackerMilestoneRow `json:"milestones,omitempty"`
+	Name       string                 `json:"name"`
+	OwnerId    string                 `json:"ownerId"`
+	Reached    bool                   `json:"reached"`
+
+	// SharedWith The people a private goal is shared with, in member order.
+	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
 
 	// Streak Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss.
 	Streak int      `json:"streak"`
@@ -11638,11 +11687,20 @@ type Tracker struct {
 // TrackerAudience defines model for Tracker.Audience.
 type TrackerAudience string
 
+// TrackerContribute Who may add to a group goal: only those who may edit it, or every member who can see it.
+type TrackerContribute string
+
 // TrackerDirection defines model for Tracker.Direction.
 type TrackerDirection string
 
 // TrackerKind defines model for Tracker.Kind.
 type TrackerKind string
+
+// TrackerContribution defines model for TrackerContribution.
+type TrackerContribution struct {
+	Member string  `json:"member"`
+	Total  float64 `json:"total"`
+}
 
 // TrackerEntry defines model for TrackerEntry.
 type TrackerEntry struct {
@@ -11665,22 +11723,55 @@ type TrackerList struct {
 	Trackers []Tracker `json:"trackers"`
 }
 
+// TrackerMilestone defines model for TrackerMilestone.
+type TrackerMilestone struct {
+	At    float64 `json:"at"`
+	Label string  `json:"label"`
+}
+
+// TrackerMilestoneRow defines model for TrackerMilestoneRow.
+type TrackerMilestoneRow struct {
+	At      float64 `json:"at"`
+	Label   string  `json:"label"`
+	Reached bool    `json:"reached"`
+}
+
 // TrackerRequest defines model for TrackerRequest.
 type TrackerRequest struct {
-	Deadline  *string                  `json:"deadline,omitempty"`
-	Direction *TrackerRequestDirection `json:"direction,omitempty"`
-	Kind      TrackerRequestKind       `json:"kind"`
-	Name      string                   `json:"name"`
-	Shared    *bool                    `json:"shared,omitempty"`
-	Target    *float64                 `json:"target,omitempty"`
-	Unit      *string                  `json:"unit,omitempty"`
+	// Breakdown Show each person's own total on a count goal. Leaving it out keeps what is there.
+	Breakdown *bool `json:"breakdown,omitempty"`
+
+	// Contribute members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+	Contribute *TrackerRequestContribute `json:"contribute,omitempty"`
+	Deadline   *string                   `json:"deadline,omitempty"`
+	Direction  *TrackerRequestDirection  `json:"direction,omitempty"`
+	Kind       TrackerRequestKind        `json:"kind"`
+
+	// Milestones Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them.
+	Milestones *[]TrackerMilestone `json:"milestones,omitempty"`
+	Name       string              `json:"name"`
+	Shared     *bool               `json:"shared,omitempty"`
+
+	// SharedWith Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it.
+	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
+	Target     *float64        `json:"target,omitempty"`
+	Unit       *string         `json:"unit,omitempty"`
 }
+
+// TrackerRequestContribute members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+type TrackerRequestContribute string
 
 // TrackerRequestDirection defines model for TrackerRequest.Direction.
 type TrackerRequestDirection string
 
 // TrackerRequestKind defines model for TrackerRequest.Kind.
 type TrackerRequestKind string
+
+// TrackerShare defines model for TrackerShare.
+type TrackerShare struct {
+	CanAdd bool   `json:"canAdd"`
+	Member string `json:"member"`
+}
 
 // Trip defines model for Trip.
 type Trip struct {

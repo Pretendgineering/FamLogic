@@ -7,6 +7,8 @@ import (
 
 func f64(v float64) *float64 { return &v }
 
+func tru() *bool { b := true; return &b }
+
 func TestAPrivateTrackerIsOnlyItsOwnersAndACountAddsUp(t *testing.T) {
 	f, ctx := newFx(t)
 	tr, err := f.c.Create(ctx, f.casey, Input{Name: "Reading", Unit: "min", Kind: KindCount, Target: f64(100)})
@@ -156,5 +158,141 @@ func TestDaysAwayNeitherCountNorBreakAStreak(t *testing.T) {
 	// An entry on an away day still counts.
 	if n := streak(e("2026-12-17", "2026-12-18"), "2026-12-19", away("2026-12-18", "2026-12-18")); n != 2 {
 		t.Fatalf("an entry made while away counts: %d", n)
+	}
+}
+
+// A goal shared with chosen people exists only for them: not for the rest of the group, and not for a Group
+// Admin who is not one of them.
+func TestAGoalSharedWithChosenPeopleIsNotTheGroupsAndNotAnAdminsAsSuch(t *testing.T) {
+	f, ctx := newFx(t)
+	g, err := f.c.Create(ctx, f.robin, Input{Name: "Camp savings", Unit: "$", Kind: KindCount, Target: f64(200),
+		With: []Share{{Member: f.caseyMem, CanAdd: true}}, Milestones: []Milestone{{Label: "Halfway", At: 100}, {Label: "Tents", At: 150}}})
+	if err != nil || g.Audience != "private" || len(g.SharedWith) != 1 || len(g.Milestones) != 2 {
+		t.Fatalf("made: %+v %v", g, err)
+	}
+	if _, err := f.c.Get(ctx, f.jules, g.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a Group Admin who is not named read the goal: %v", err)
+	}
+	if l, _ := f.c.List(ctx, f.jules); len(l) != 0 {
+		t.Fatalf("the admin's list shows it: %d", len(l))
+	}
+	seen, err := f.c.Get(ctx, f.casey, g.ID)
+	if err != nil || !seen.CanAdd || seen.CanEdit {
+		t.Fatalf("the person it is shared with adds but does not edit: %+v %v", seen, err)
+	}
+	if l, _ := f.c.List(ctx, f.casey); len(l) != 1 {
+		t.Fatalf("the shared person's list: %d", len(l))
+	}
+	if _, err := f.c.Update(ctx, f.casey, g.ID, Input{Name: "Mine now", Kind: KindCount}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a contributor changed the goal: %v", err)
+	}
+	if err := f.c.Archive(ctx, f.casey, g.ID); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a contributor archived the goal: %v", err)
+	}
+	g, _ = f.c.AddEntry(ctx, f.casey, g.ID, "", 120, "")
+	if g.Current != 120 || !g.Milestones[0].Reached || g.Milestones[1].Reached {
+		t.Fatalf("milestones: %+v", g.Milestones)
+	}
+	// Without the breakdown, other people's entries do not say who made them, and no one's total is shown.
+	owner, _ := f.c.Get(ctx, f.robin, g.ID)
+	if len(owner.Contributions) != 0 || owner.Entries[0].By == "" {
+		t.Fatalf("the maker sees who added and no breakdown: %+v", owner)
+	}
+	if _, err := f.c.AddEntry(ctx, f.robin, g.ID, "", 10, ""); err != nil {
+		t.Fatal(err)
+	}
+	seen, _ = f.c.Get(ctx, f.casey, g.ID)
+	for _, e := range seen.Entries {
+		if e.Value == 10 && e.By != "" {
+			t.Fatalf("someone else's entry names its maker: %+v", e)
+		}
+	}
+	// A contributor can remove their own entry, not the maker's.
+	var mine, theirs string
+	for _, e := range seen.Entries {
+		if e.Value == 120 {
+			mine = e.ID
+		} else {
+			theirs = e.ID
+		}
+	}
+	if _, err := f.c.RemoveEntry(ctx, f.casey, g.ID, theirs); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("removed someone else's entry: %v", err)
+	}
+	if _, err := f.c.RemoveEntry(ctx, f.casey, g.ID, mine); err != nil {
+		t.Fatalf("removing their own: %v", err)
+	}
+	// Sharing a goal needs the right to share; a teenager's own tracker stays theirs.
+	if _, err := f.c.Create(ctx, f.casey, Input{Name: "Mine", Kind: KindCount, With: []Share{{Member: f.robinMem}}}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a child shared a goal: %v", err)
+	}
+	// Sharing with someone outside the group, or with oneself, is refused.
+	if _, err := f.c.Create(ctx, f.robin, Input{Name: "Odd", Kind: KindCount, With: []Share{{Member: "m_nobody"}}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("shared with a stranger: %v", err)
+	}
+	if _, err := f.c.Create(ctx, f.robin, Input{Name: "Odd", Kind: KindCount, With: []Share{{Member: f.robinMem}}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("shared with oneself: %v", err)
+	}
+}
+
+// A group goal can take contributions from every member, with an optional breakdown that is never ranked.
+func TestAGroupGoalTakesContributionsFromMembersAndTheBreakdownIsOptionalAndUnranked(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, err := f.c.Create(ctx, f.robin, Input{Name: "Odd", Kind: KindCount, Contribute: "members"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("contributions from members on a private goal: %v", err)
+	}
+	g, err := f.c.Create(ctx, f.robin, Input{Name: "Family reading", Unit: "min", Kind: KindCount, Target: f64(600), Shared: true, Contribute: "members"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.AddEntry(ctx, f.casey, g.ID, "", 30, ""); err != nil {
+		t.Fatalf("a child adds to a goal that takes members' contributions: %v", err)
+	}
+	if _, err := f.c.AddEntry(ctx, f.jules, g.ID, "", 90, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.Update(ctx, f.casey, g.ID, Input{Name: "x", Kind: KindCount, Shared: true}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a child changed the goal: %v", err)
+	}
+	seen, _ := f.c.Get(ctx, f.casey, g.ID)
+	if len(seen.Contributions) != 0 {
+		t.Fatalf("totals shown with the breakdown off: %+v", seen.Contributions)
+	}
+	for _, e := range seen.Entries {
+		if e.Value == 90 && e.By != "" {
+			t.Fatalf("the admin's entry names them to a child: %+v", e)
+		}
+	}
+	g, err = f.c.Update(ctx, f.robin, g.ID, Input{Name: "Family reading", Unit: "min", Kind: KindCount, Target: f64(600), Contribute: "members", Breakdown: tru()})
+	if err != nil || !g.Breakdown || len(g.Contributions) != 2 {
+		t.Fatalf("breakdown on: %+v %v", g, err)
+	}
+	// In a fixed order by person, never by amount.
+	if g.Contributions[0].Member > g.Contributions[1].Member {
+		t.Fatalf("contributions are ordered by amount or at random: %+v", g.Contributions)
+	}
+	if _, err := f.c.Create(ctx, f.robin, Input{Name: "Score", Kind: KindLevel, Shared: true, Breakdown: tru()}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a breakdown on a level: %v", err)
+	}
+}
+
+// An update from a client that does not know about shared goals leaves the shares, milestones and contribution
+// setting as they are; an empty list clears them.
+func TestAnOlderClientsUpdateKeepsTheSharedGoalSettings(t *testing.T) {
+	f, ctx := newFx(t)
+	g, err := f.c.Create(ctx, f.robin, Input{Name: "Camp savings", Kind: KindCount, Target: f64(200), With: []Share{{Member: f.caseyMem, CanAdd: true}}, Milestones: []Milestone{{Label: "Halfway", At: 100}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	g, err = f.c.Update(ctx, f.robin, g.ID, Input{Name: "Camp savings 2", Kind: KindCount, Target: f64(250)})
+	if err != nil || len(g.SharedWith) != 1 || len(g.Milestones) != 1 || g.Name != "Camp savings 2" {
+		t.Fatalf("an update that did not mention them lost them: %+v %v", g, err)
+	}
+	g, err = f.c.Update(ctx, f.robin, g.ID, Input{Name: "Camp savings 2", Kind: KindCount, With: []Share{}, Milestones: []Milestone{}})
+	if err != nil || len(g.SharedWith) != 0 || len(g.Milestones) != 0 {
+		t.Fatalf("empty lists clear them: %+v %v", g, err)
+	}
+	if _, err := f.c.Get(ctx, f.casey, g.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a person it is no longer shared with still reads it: %v", err)
 	}
 }

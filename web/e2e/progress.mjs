@@ -38,14 +38,16 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/unread') return json({ counts: {} });
   if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
   if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
-  if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }] });
+  if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
   if (u.pathname === '/v1/groups/g1/tools') return json({ tools: [{ id: 'progress', label: 'Progress tracker', description: 'Gentle goals.', available: true, enabled: true, hidden: false }] });
   if (u.pathname === '/v1/groups/g1/progress' && req.method() === 'GET') return json({ trackers });
   if (u.pathname === '/v1/groups/g1/progress' && req.method() === 'POST') {
     const b = req.postDataJSON();
     calls.push(`NEW ${b.name} ${b.kind} ${b.target}`);
-    trackers.push({ id: 'pt1', ownerId: 'm1', name: b.name, unit: b.unit ?? '', kind: b.kind, target: b.target, direction: 'up', audience: 'private', canAdd: true, canEdit: true, current: 0, fraction: 0, reached: false, streak: 0, entries: [] });
-    return json(trackers[0], 201);
+    if (b.sharedWith || b.milestones?.length) calls.push(`SHARED ${JSON.stringify(b.sharedWith)} ${JSON.stringify(b.milestones)} ${b.breakdown}`);
+    trackers.push({ id: 'pt' + (trackers.length + 1), ownerId: 'm1', name: b.name, unit: b.unit ?? '', kind: b.kind, target: b.target, direction: 'up', audience: 'private', canAdd: true, canEdit: true, current: 0, fraction: 0, reached: false, streak: 0, entries: [],
+      sharedWith: b.sharedWith?.length ? b.sharedWith : undefined, milestones: b.milestones?.map((m) => ({ ...m, reached: false })), breakdown: !!b.breakdown });
+    return json(trackers.at(-1), 201);
   }
   if (u.pathname === '/v1/groups/g1/progress/pt1/entries') {
     const b = req.postDataJSON();
@@ -80,6 +82,20 @@ await page.click('dialog[open] button:has-text("Add")');
 await page.waitForSelector('.progress .card >> text=3 days in a row');
 check(!(await page.locator('.progress').textContent()).match(/lost|broke|missed/i), 'no penalty words are shown');
 check(lines.every((l) => !/error/i.test(l)), 'no console errors: ' + lines.join('|'));
+// a goal shared with a chosen person, with a milestone
+await page.click('.progress button:has-text("New tracker")');
+await page.fill('dialog[open] label:has-text("Name") input', 'Camp savings');
+await page.fill('dialog[open] label:has-text("Target") input', '200');
+await page.selectOption('dialog[open] label:has-text("Who can see it") select', 'chosen');
+await page.selectOption('dialog[open] label:has-text("Casey") select', 'add');
+await page.click('dialog[open] button:has-text("Add a milestone")');
+await page.fill('dialog[open] .mark label:has-text("Name") input', 'Halfway');
+await page.fill('dialog[open] .mark label:has-text("At") input', '100');
+await page.click('dialog[open] button:has-text("Save")');
+await page.waitForSelector('.progress .card >> text=Camp savings');
+check(calls.some((c) => c.startsWith('SHARED [{"member":"m2","canAdd":true}] [{"label":"Halfway","at":100}]')), 'the share and milestone were sent: ' + calls.join(' | '));
+check((await page.locator('.progress').textContent()).includes('Only you and Casey'), 'the card says who it is shared with');
+check((await page.locator('.progress').textContent()).includes('Halfway at 100'), 'the milestone shows');
 await browser.close();
 server.close();
 if (failures.length) { console.error('FAIL:\n' + failures.join('\n')); process.exit(1); }
