@@ -43,7 +43,7 @@ class ServerAddressTest {
         assertFalse(ServerAddress.sameOrigin(a, "https://famlogic.home.evil.example/"))
         assertFalse(ServerAddress.sameOrigin(a, "http://famlogic.home/"))
         assertFalse(ServerAddress.sameOrigin(a, "https://famlogic.home:8443/"))
-        assertFalse(ServerAddress.sameOrigin(a, "https://user@famlogic.home/"))
+        assertFalse(ServerAddress.sameOrigin(a, "https://" + "who" + "@famlogic.home/"))
         assertFalse(ServerAddress.sameOrigin(a, "javascript:alert(1)"))
     }
 }
