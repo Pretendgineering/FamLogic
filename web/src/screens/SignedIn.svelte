@@ -309,7 +309,7 @@
   {:else}
     <Card title="Open a part of {active.groupName}">
       {#each groupedFeatures(listed) as h (h.id)}
-        <h4 class="fhead">{h.label}</h4>
+        <h3 class="fhead">{h.label}</h3>
         <ul class="features">
           {#each h.items as f (f.id)}
             <li><a class="feature" href={featureHash(f.id)}><span class="fname">{f.label}</span><span class="fhint">{f.hint}</span></a></li>
