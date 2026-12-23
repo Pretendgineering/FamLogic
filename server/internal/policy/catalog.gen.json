@@ -107,6 +107,11 @@
       "presets": "adults, teenagers, grandparents"
     },
     {
+      "id": "supervised",
+      "meaning": "Chat Supervision starts by default for this membership, with every participant told (02B). Has no effect on a Group Admin.",
+      "presets": "younger children"
+    },
+    {
       "id": "supervise",
       "meaning": "Read supervised conversations for a designated member, only while on, and only as a Group Admin (02B to 02D)",
       "presets": "adults, and only a Group Admin can use it"
@@ -545,6 +550,7 @@
         "interact",
         "message_anyone",
         "supervise",
+        "supervised",
         "manage_area"
       ]
     },
@@ -1192,7 +1198,8 @@
         "camera": [],
         "chat": [
           "view",
-          "interact"
+          "interact",
+          "supervised"
         ]
       }
     },

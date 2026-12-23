@@ -7292,6 +7292,29 @@ export interface paths {
         patch: operations["editTrip"];
         trace?: never;
     };
+    "/v1/groups/{groupId}/trips/{tripId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan a new trip from an earlier one
+         * @description Needs create_shared and reading the earlier trip. Brings its destination, notes and itinerary, moved to the new first day; never its bookings, travelers, guests, votes, packing lists or calendar entry. The new trip is readable by its maker and the travelers named for it. Repeating a change id returns the same trip.
+         */
+        post: operations["copyTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/trips/{tripId}/audience": {
         parameters: {
             query?: never;
@@ -15059,6 +15082,15 @@ export interface components {
             start?: string;
             end?: string;
             notes?: string;
+            travelers?: string[];
+            guests?: string[];
+            changeId: string;
+        };
+        CopyTripRequest: {
+            name: string;
+            /** @description The new first day; stops move by the same distance. Without it the stops come across unscheduled. */
+            start?: string;
+            end?: string;
             travelers?: string[];
             guests?: string[];
             changeId: string;
@@ -40396,6 +40428,69 @@ export interface operations {
         responses: {
             /** @description The trip. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trip"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    copyTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyTripRequest"];
+            };
+        };
+        responses: {
+            /** @description The new trip. */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

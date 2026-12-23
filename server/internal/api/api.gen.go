@@ -6472,6 +6472,18 @@ type ConvertTaskResult struct {
 	Task    *Task       `json:"task,omitempty"`
 }
 
+// CopyTripRequest defines model for CopyTripRequest.
+type CopyTripRequest struct {
+	ChangeId string    `json:"changeId"`
+	End      *string   `json:"end,omitempty"`
+	Guests   *[]string `json:"guests,omitempty"`
+	Name     string    `json:"name"`
+
+	// Start The new first day; stops move by the same distance. Without it the stops come across unscheduled.
+	Start     *string   `json:"start,omitempty"`
+	Travelers *[]string `json:"travelers,omitempty"`
+}
+
 // CreateAgentCredentialRequest defines model for CreateAgentCredentialRequest.
 type CreateAgentCredentialRequest struct {
 	ExpiresAt time.Time    `json:"expiresAt"`
@@ -13440,6 +13452,9 @@ type EditTripBookingJSONRequestBody = EditTripBookingRequest
 
 // AddTripToCalendarJSONRequestBody defines body for AddTripToCalendar for application/json ContentType.
 type AddTripToCalendarJSONRequestBody = TripCalendarRequest
+
+// CopyTripJSONRequestBody defines body for CopyTrip for application/json ContentType.
+type CopyTripJSONRequestBody = CopyTripRequest
 
 // StartTripPackingJSONRequestBody defines body for StartTripPacking for application/json ContentType.
 type StartTripPackingJSONRequestBody = StartTripPackingRequest
