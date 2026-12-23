@@ -1,0 +1,14 @@
+# Safety: check-ins, arrival windows, nudges, emergency contacts and SOS (S20, spec 06I).
+# Values are Proposed. Reading and answering are separate from setting windows for someone else:
+# adults may set an arrival window for another person; everyone but friends can check in for themselves.
+# Who is told is each person's own contact list, never a role.
+id: safety
+label: "Safety, check-ins and SOS"
+order: 160
+actions: [view, interact, assign, manage_area]
+grants:
+  adult: [view, interact, assign]
+  teenager: [view, interact]
+  older_child: [view, interact]
+  younger_child: [view, interact]
+  grandparent: [view, interact]

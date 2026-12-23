@@ -66,6 +66,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/rewards"
 	"github.com/pretendgineering/famlogic/server/internal/routines"
 	"github.com/pretendgineering/famlogic/server/internal/safefetch"
+	"github.com/pretendgineering/famlogic/server/internal/safety"
 	"github.com/pretendgineering/famlogic/server/internal/search"
 	"github.com/pretendgineering/famlogic/server/internal/serverstatus"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
@@ -289,6 +290,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
+	safetySvc := &safety.Service{DB: db, Allow: taskSvc.Allow, Notify: outbox}
 	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
 	// Leave-by reminders may copy the minutes of one of the person's own saved trips.
 	calendarSvc.Trips = func(ctx context.Context, act records.Actor, id string) (int, error) {
@@ -332,6 +334,10 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	maintSvc.Register(jobEngine, db, maintenance.TaskCreator{DB: db, Tasks: taskSvc}) // reminder tasks; before the loop starts
 	if err := maintenance.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "maintenance reminders: %s", err)
+	}
+	safetySvc.Register(jobEngine) // arrival windows: nudges, missed-arrival alerts and escalation
+	if err := safetySvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "safety sweep: %s", err)
 	}
 	locationSvc.Register(jobEngine) // history older than each person's retention is deleted daily
 	if err := locationSvc.EnsureSource(ctx, jobEngine); err != nil {
@@ -410,6 +416,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Agents:             &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)},
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
+			Safety:             safetySvc,
 			MapServices:        mapSvc,
 			Pantry:             pantrySvc,
 			MealHandoff:        mealSvc,
