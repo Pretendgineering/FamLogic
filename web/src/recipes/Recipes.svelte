@@ -146,7 +146,10 @@
                 {#if (servingsFor[r.id] ?? r.servings) !== r.servings}<p class="quiet">This is a preview. The saved recipe still serves {r.servings}.</p>{/if}
                 <h3 class="sub">Steps</h3>
                 <ol class="plain">{#each r.steps as st, i (i)}<li>{st}</li>{/each}</ol>
-                <div class="acts"><Button onclick={() => (cooking = r)}>Cook {r.title}</Button></div>
+                <div class="acts">
+                  <Button onclick={() => (cooking = r)}>Cook {r.title}</Button>
+                  <Button variant="secondary" onclick={() => window.print()}>Print {r.title}</Button>
+                </div>
                 {#if r.canEdit}
                   <div class="acts">
                     <Button variant="secondary" onclick={() => startEdit(r)}>Edit {r.title}</Button>
@@ -161,6 +164,18 @@
     {/if}
   </section>
 </Card>
+
+{#each list.filter((x) => x.id === openId) as r (r.id)}
+  <!-- The paper page: the title, servings, ingredients as shown and the steps. No navigation, no buttons and no notes of anyone's own. -->
+  <section class="sheet" aria-label="Recipe page" data-testid="recipe-sheet">
+    <h1>{r.title}</h1>
+    <p>Serves {servingsFor[r.id] ?? r.servings}</p>
+    <h2>Ingredients</h2>
+    <ul>{#each scaled[r.id] ?? r.ingredients as g, i (i)}<li>{line(g)}</li>{/each}</ul>
+    <h2>Steps</h2>
+    <ol>{#each r.steps as st, i (i)}<li>{st}</li>{/each}</ol>
+  </section>
+{/each}
 
 {#if cooking}
   <Cooking {api} {group} recipeId={cooking.id} title={cooking.title} steps={cooking.steps} ingredients={scaled[cooking.id] ?? cooking.ingredients} onclose={() => (cooking = null)} />
@@ -203,6 +218,16 @@
 {/if}
 
 <style>
+  .sheet { display: none; }
+  @media print {
+    :global(body *) { visibility: hidden; }
+    .sheet, .sheet :global(*) { visibility: visible; }
+    .sheet { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; padding: 1cm; }
+    .sheet h1 { font-size: 22pt; margin: 0 0 0.3cm; }
+    .sheet h2 { font-size: 14pt; margin: 0.6cm 0 0.2cm; }
+    .sheet ul, .sheet ol { padding-left: 1.2em; margin: 0; }
+    .sheet li { margin: 0 0 0.15cm; break-inside: avoid; }
+  }
   .recipes { display: grid; gap: var(--s3); min-width: 0; }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); min-width: 0; }
   .list > li { min-width: 0; }
