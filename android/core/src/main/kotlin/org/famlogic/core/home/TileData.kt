@@ -52,6 +52,10 @@ data class TileData(
     /** Events up to a year ahead, for the Countdown tile. */
     val countdown: TileLoad<List<CalendarOccurrence>> = TileLoad(value = emptyList()),
     val nextMeeting: TileLoad<NextMeetingNow> = TileLoad(value = NextMeetingNow(null, "")),
+    /** Whether action badges are allowed for this group: false when the person has muted it. */
+    val badges: Boolean = false,
+    /** Required invitations still waiting on this person, for events that have not started. Zero unless [badges]. */
+    val waiting: Int = 0,
 )
 
 /** One checklist as a tile shows it: its open lines only. */
@@ -60,6 +64,20 @@ data class ListView(val id: String, val title: String, val open: Int, val lines:
 /** The same rules as the web tiles, kept apart so they can be tested. */
 object TileRules {
     private val mealOrder = listOf("Breakfast", "Lunch", "Dinner")
+
+    /** Action badges mark only what is overdue or waiting on this person, as on the web (06D, IDEA-024). */
+    fun late(allowed: Boolean, count: Int) = if (allowed) count else 0
+    fun choresLate(list: List<ChoreOccurrence>, now: OffsetDateTime) = list.count { runCatching { OffsetDateTime.parse(it.dueAt).isBefore(now) }.getOrDefault(false) }
+    fun maintenanceLate(list: List<MaintenanceDueItem>) = list.count { it.overdue }
+    /** Required invitations not yet answered, for events that have not started. Optional invitations never badge. */
+    fun awaitingReply(list: List<org.famlogic.core.api.models.CalendarInvitation>, now: OffsetDateTime) =
+        list.count { it.response.value == "awaiting" && it.required && startOf(it.start, it.zone)?.isAfter(now) == true }
+
+    /** An invitation's start is a wall time in its zone ("2026-12-23T09:00:00"), or already an instant. */
+    private fun startOf(start: String, zone: String): OffsetDateTime? =
+        runCatching { OffsetDateTime.parse(start) }.getOrNull()
+            ?: runCatching { java.time.LocalDateTime.parse(start).atZone(java.time.ZoneId.of(zone.ifEmpty { "UTC" })).toOffsetDateTime() }.getOrNull()
+    fun badgeWords(count: Int, what: String) = "$count $what"
 
     /** My open chores, soonest due first. */
     fun choresMine(all: List<ChoreOccurrence>, membershipId: String) =
@@ -188,6 +206,7 @@ class TileDataModel(
     private val maintenance: () -> MaintenanceBackend? = { null },
     private val wake: () -> WakeBackend? = { null },
     private val meetings: () -> org.famlogic.core.meetings.MeetingsBackend? = { null },
+    private val allowBadges: suspend (String) -> Boolean = { false },
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit,
     private val today: () -> LocalDate = { LocalDate.now() },
@@ -211,6 +230,8 @@ class TileDataModel(
     /** Read every tile's data for this group again. [days] is the Upcoming events look-ahead. */
     fun refresh(groupId: String, membershipId: String, days: Long = 14, countdown: Boolean = false, nextMeeting: Boolean = false) {
         scope.launch {
+            val allowed = runCatching { allowBadges(groupId) }.getOrDefault(false)
+            val waiting = if (allowed) runCatching { calendar()?.invitations(groupId)?.let { TileRules.awaitingReply(it, now()) } }.getOrNull() ?: 0 else 0
             _state.value = _state.value.copy(
                 chores = load { chores()?.occurrences(groupId, done = false)?.let { TileRules.choresMine(it, membershipId) } }.orFailed(_state.value.chores),
                 stars = load { rewards()?.book(groupId, membershipId)?.let { TileRules.starsNow(it.balance, it.entries) } }.orFailed(_state.value.stars),
@@ -223,6 +244,7 @@ class TileDataModel(
                 wake = load { wake()?.states(groupId) }.orFailed(_state.value.wake),
                 countdown = if (countdown) load { calendar()?.occurrences(groupId, now(), now().plusDays(366)) }.orFailed(_state.value.countdown) else _state.value.countdown,
                 nextMeeting = if (nextMeeting) load { meetings()?.let { m -> m.next(groupId).let { mt -> NextMeetingNow(mt, mt?.chair?.takeIf { it.isNotEmpty() }?.let { id -> runCatching { m.members(groupId)[id] }.getOrNull().orEmpty() }.orEmpty()) } } }.orFailed(_state.value.nextMeeting) else _state.value.nextMeeting,
+                badges = allowed, waiting = waiting,
             )
         }
     }

@@ -91,4 +91,16 @@ class TileRulesTest {
         assertEquals("Today, 7:30 PM", words("2026-12-22T19:30:00Z"))
         assertEquals("Sun 27 Dec, 10:00 AM", words("2026-12-27T10:00:00"))
     }
+
+    @Test fun badgesMarkOnlyWhatIsOverdueOrWaitingAndOnlyWhereAllowed() {
+        val now = java.time.OffsetDateTime.parse("2026-12-23T10:00:00Z")
+        val chore = { due: String -> org.famlogic.core.api.models.ChoreOccurrence("1", "c", "t", "k", org.famlogic.core.api.models.ChoreOccurrence.Status.open, "x", due, "x") }
+        assertEquals(1, TileRules.choresLate(listOf(chore("2026-12-22T10:00:00Z"), chore("2026-12-24T10:00:00Z")), now))
+        assertEquals(0, TileRules.late(false, 3))
+        assertEquals(3, TileRules.late(true, 3))
+        assertEquals("2 overdue", TileRules.badgeWords(2, "overdue"))
+        val inv = { response: String, required: Boolean, start: String -> org.famlogic.core.api.models.CalendarInvitation("e", "Picnic", start, "UTC", false, required, org.famlogic.core.api.models.CalendarInvitation.Response.valueOf(response)) }
+        // Only required, unanswered invitations to events that have not started count.
+        assertEquals(1, TileRules.awaitingReply(listOf(inv("awaiting", true, "2026-12-24T10:00:00Z"), inv("awaiting", false, "2026-12-24T10:00:00Z"), inv("attending", true, "2026-12-24T10:00:00Z"), inv("awaiting", true, "2026-12-22T10:00:00Z")), now))
+    }
 }

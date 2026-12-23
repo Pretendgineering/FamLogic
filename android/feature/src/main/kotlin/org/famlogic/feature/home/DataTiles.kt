@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -43,6 +44,18 @@ private fun TileFrame(item: TileItem, body: @Composable () -> Unit) {
     }
 }
 
+/** Marks what needs this person: a symbol and words, never colour alone. Nothing is drawn for zero (06D, IDEA-024). */
+@Composable
+private fun ActionBadge(count: Int, what: String) {
+    if (count <= 0) return
+    val c = Fam.colors
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(Fam.radius("badge"))
+    Row(Modifier.border(2.dp, c.danger, shape).padding(horizontal = Fam.space(2)).semantics { contentDescription = TileRules.badgeWords(count, what) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        Box(Modifier.size(16.dp).background(c.danger, CircleShape), contentAlignment = Alignment.Center) { FamText("!", style = FamTextStyle.Hint, color = c.onDanger, weight = FontWeight.Bold) }
+        FamText(TileRules.badgeWords(count, what), style = FamTextStyle.Hint)
+    }
+}
+
 @Composable
 private fun Quiet(text: String) = FamText(text, style = FamTextStyle.Hint, color = Fam.colors.muted)
 
@@ -62,6 +75,7 @@ fun ChoresTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) 
     Loaded(data.chores, "Could not load chores.", empty, { it.isEmpty() }) { list ->
         val rows = TileRules.rows(item.h)
         if (item.h < 2) FamText("${list.size} open", style = FamTextStyle.Card)
+        ActionBadge(TileRules.late(data.badges, TileRules.choresLate(list, java.time.OffsetDateTime.now())), "overdue")
         for (o in list.take(rows)) Row(Modifier.fillMaxWidth(), horizontalArrangement = SpaceBetween) {
             FamText(o.title, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
             o.stars?.takeIf { it > 0 }?.let { Quiet("$it stars") }
@@ -109,6 +123,7 @@ fun RoutinesTile(item: TileItem, data: TileData, empty: String) = TileFrame(item
 fun EventsTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
     val clock = LocalNow.current
     val now = clock()
+    ActionBadge(TileRules.late(data.badges, data.waiting), "to answer")
     Loaded(data.events, "Could not load the calendar.", empty, { TileRules.nextUp(it, now.toOffsetDateTime(), 1).isEmpty() }) { list ->
         for (o in TileRules.nextUp(list, now.toOffsetDateTime(), TileRules.eventRows(item.w, item.h))) Column {
             FamText(o.title, weight = FontWeight.Bold, maxLines = 1)
@@ -161,6 +176,7 @@ fun ShoppingTile(item: TileItem, data: TileData, empty: String) {
 fun MaintenanceTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
     Loaded(data.maintenance, "Could not load maintenance.", empty, { it.isEmpty() }) { rows ->
         val rowsShown = TileRules.rows(item.h)
+        ActionBadge(TileRules.late(data.badges, TileRules.maintenanceLate(rows)), "overdue")
         for (d in rows.take(rowsShown)) Column {
             FamText("${d.assetName}: ${d.title}", maxLines = 2)
             Row {
