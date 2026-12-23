@@ -5722,6 +5722,7 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S30 task 6 (23 December 2026), server side only.** Outgoing webhooks for agent credentials: a server admin's host list (empty at first), up to five webhooks per credential for `task.completed` and `task.created`, signed messages holding ids and the kind of event only, a recheck of the credential and of who may see the task at every delivery, address checks at connect time (no loopback, no link-local, plain http only to a listed home address, no redirects), five retries over about a day and then a pause with a reason, and webhooks that end with their key. No route or screen yet. Proposed; see `docs/decisions/2026-12-23-S30-webhooks.md`.
 
+**Built in S30 task 7 (23 December 2026).** The routes and web screens for webhooks. A credential's owner adds, tests, turns back on and removes webhooks from the credential's card, which says that the address learns when something happened and which kind of event but never the task itself; the signing secret is shown once. A Server Admin in Server Admin Mode keeps the host list on the This server screen. Web only for now.
 #### Acceptance · `QA-API` · not run
 
 - [ ] Keep Steward off and permit one read-only integration. Reading an eligible list works, editing fails, a disallowed group is invisible and revocation blocks the next read.
