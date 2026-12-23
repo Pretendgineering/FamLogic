@@ -1,0 +1,1 @@
+| 2026-12-23 | S18 the Chat screen says only what is true today about elevated Server Admin reads: they can read private conversations. The earlier sentence that every such read is recorded in the audit log is removed until the audit log exists and records them; the operations thread builds it, and the stronger sentence returns then. | Proposed |

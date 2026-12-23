@@ -15,7 +15,8 @@ describe('chat words', () => {
   });
   it('does not claim end-to-end encryption', () => {
     expect(sealedStatement).toContain('not end-to-end encrypted');
-    expect(sealedStatement).toContain('audit');
+    expect(sealedStatement).toContain('can read private conversations');
+    expect(sealedStatement).not.toContain('audit');
     expect(sentAt('2026-12-23T10:05:00.000Z')).toBe('2026-12-23 10:05 UTC');
   });
 });
