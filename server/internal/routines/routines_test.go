@@ -295,3 +295,50 @@ func TestAnEssentialRoutineStillStartsForSomeoneWhoIsAwayAndASaveWithoutTheFlagK
 		t.Fatalf("an essential routine started for someone away: %d %v", len(runs), err)
 	}
 }
+
+func TestARoutineLimitedToAKindOfDayStartsOnlyOnThatKind(t *testing.T) {
+	f, ctx := newFx(t)
+	for _, id := range []string{"dp_school", "dp_sick"} {
+		if _, err := f.db.Exec(`INSERT INTO day_profiles (id, group_id, name, name_key, color, created_by, created_at) VALUES (?, ?, ?, ?, 'blue', ?, '2026-12-20T00:00:00Z')`, id, f.group, id, id, f.julesMem); err != nil {
+			t.Fatal(err)
+		}
+	}
+	kind := "dp_school"
+	f.c.Kind = func(context.Context, string, string, string) (string, string, error) { return kind, f.julesMem, nil }
+	if _, err := f.c.Save(ctx, f.robin, Routine{Title: "x", Kind: KindRoutine, Members: []string{f.caseyMem}, OnlyKinds: []string{"dp_nope"}, Steps: []Step{{Text: "a"}}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a kind that is not in the group is refused: %v", err)
+	}
+	r := f.bedtime(t, func(r *Routine) { r.OnlyKinds = []string{"dp_school"} })
+	if len(r.OnlyKinds) != 1 || len(r.ExceptKinds) != 0 {
+		t.Fatalf("lists round-trip: %+v %+v", r.OnlyKinds, r.ExceptKinds)
+	}
+	count := func() int {
+		runs, err := f.c.Runs(ctx, f.casey, false, true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(runs)
+	}
+	kind = "dp_sick"
+	f.tick(t, time.Date(2026, 12, 20, 19, 5, 0, 0, time.UTC))
+	if count() != 0 {
+		t.Fatal("a routine for school days started on a sick day")
+	}
+	kind = "dp_school"
+	f.tick(t, time.Date(2026, 12, 21, 19, 5, 0, 0, time.UTC))
+	if count() != 1 {
+		t.Fatal("it did not start on a school day")
+	}
+	// A save that leaves the lists out keeps them, and an essential routine ignores them.
+	r.KeepKinds = true
+	r.OnlyKinds = nil
+	if r, _ = f.c.Save(ctx, f.robin, r); len(r.OnlyKinds) != 1 {
+		t.Fatalf("lists kept across a save that did not say: %+v", r.OnlyKinds)
+	}
+	if !(Routine{Essential: true, OnlyKinds: []string{"dp_school"}}).followsDay("dp_sick") {
+		t.Fatal("an essential routine never stops for a kind of day")
+	}
+	if (Routine{ExceptKinds: []string{"dp_sick"}}).followsDay("dp_sick") || !(Routine{ExceptKinds: []string{"dp_sick"}}).followsDay("") {
+		t.Fatal("except keeps it off that kind only")
+	}
+}
