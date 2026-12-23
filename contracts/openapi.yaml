@@ -23441,6 +23441,189 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/sos:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listSafetySos
+      summary: SOS alerts I raised or was sent
+      description: "A contact sees only their own row; the person sees every contact. Sent means handed to the notification outbox, never delivered or seen."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetySosList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: startSafetySos
+      summary: Raise an SOS
+      description: "Sent at once and urgently to all my contacts, whatever their quiet hours. The phone shows its own short cancel countdown before calling this. A retry returns the SOS already active; pressing again re-sends to those who have not answered. No position is attached. FamLogic never contacts emergency services."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetySosRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetySos'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/sos/{sosId}/respond:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sosId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: respondSafetySos
+      summary: Answer an SOS sent to me
+      description: "Seen, or on my way with my own estimate in minutes. Opening a notice is not answering."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SafetySosRespondRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetySos'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/safety/sos/{sosId}/resolve:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sosId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: resolveSafetySos
+      summary: I am OK
+      description: "Ends my own SOS and tells the contacts who were sent it."
+      tags: [safety]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SafetySos'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -30612,3 +30795,44 @@ components:
       required: [rides]
       properties:
         rides: {type: array, items: {$ref: '#/components/schemas/SafetyRide'}}
+    SafetySosRequest:
+      type: object
+      properties:
+        note: {type: string}
+        practice: {type: boolean, description: "A rehearsal: recorded, sent to nobody."}
+    SafetySosRespondRequest:
+      type: object
+      required: [response]
+      properties:
+        response: {type: string, enum: [seen, on_my_way]}
+        etaMin: {type: integer, description: "My own estimate in minutes, 1 to 120, for on my way."}
+    SafetySosRecipient:
+      type: object
+      required: [membershipId, name, state, sentAt, response, etaMin, answeredAt]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+        state: {type: string, enum: [sent, simulated, failed], description: "Handed to the outbox, only rehearsed, or could not be handed over. Never delivered."}
+        sentAt: {type: string}
+        response: {type: string, description: "Empty until answered, then seen or on_my_way."}
+        etaMin: {type: integer}
+        answeredAt: {type: string}
+    SafetySos:
+      type: object
+      required: [id, subject, subjectId, note, practice, state, at, lastSentAt, resolvedAt, recipients]
+      properties:
+        id: {type: string}
+        subject: {type: string}
+        subjectId: {type: string}
+        note: {type: string}
+        practice: {type: boolean}
+        state: {type: string, enum: [active, resolved]}
+        at: {type: string}
+        lastSentAt: {type: string}
+        resolvedAt: {type: string}
+        recipients: {type: array, items: {$ref: '#/components/schemas/SafetySosRecipient'}, description: "Empty when I have no contacts, so nobody was told."}
+    SafetySosList:
+      type: object
+      required: [sos]
+      properties:
+        sos: {type: array, items: {$ref: '#/components/schemas/SafetySos'}}

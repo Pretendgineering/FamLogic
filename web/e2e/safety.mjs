@@ -64,6 +64,9 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/safety/nudges' && req.method() === 'GET') return json({ nudges: [{ id: 'n1', kind: 'call_me', from: 'Casey', fromId: 'm2', to: 'Robin', toId: 'm1', at: '', seen: false }] });
   if (u.pathname === '/v1/groups/g1/safety/nudges') { const b = req.postDataJSON(); calls.push(`NUDGE ${b.kind} ${b.to}`); return json({ id: 'n2', kind: b.kind, from: 'Robin', fromId: 'm1', to: 'Casey', toId: b.to, at: '', seen: false }, 201); }
   if (u.pathname === '/v1/groups/g1/safety/nudges/n1/seen') { calls.push('SEEN n1'); return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/safety/sos' && req.method() === 'GET') return json({ sos: [{ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [{ membershipId: 'm2', name: 'Casey', state: 'sent', sentAt: '', response: '', etaMin: 0, answeredAt: '' }] }] });
+  if (u.pathname === '/v1/groups/g1/safety/sos') { const b = req.postDataJSON(); calls.push(`SOS ${b.practice}`); return json({ id: 's2', subject: 'Robin', subjectId: 'm1', note: '', practice: b.practice, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }, 201); }
+  if (u.pathname === '/v1/groups/g1/safety/sos/s1/resolve') { calls.push('SOS_OK'); return json({ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'resolved', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }); }
   if (u.pathname === '/v1/groups/g1/safety/rides' && req.method() === 'GET') return json({ rides: [{ id: 'r1', asker: 'Casey', askerId: 'm2', note: 'At the pool', status: 'open', at: '', expiresAt: '', answers: [{ membershipId: 'm1', name: 'Robin', answer: '', etaMin: 0, etaState: 'unavailable', answeredAt: '' }] }] });
   if (u.pathname === '/v1/groups/g1/safety/rides') { const b = req.postDataJSON(); calls.push(`RIDE ${b.note} ${b.to.join(',')}`); return json({ id: 'r2', asker: 'Robin', askerId: 'm1', note: b.note, status: 'open', at: '', expiresAt: '', answers: [] }, 201); }
   if (u.pathname === '/v1/groups/g1/safety/rides/r1/answer') { const b = req.postDataJSON(); calls.push(`ANSWER ${b.answer} ${b.etaMin}`); return json({ id: 'r1', asker: 'Casey', askerId: 'm2', note: 'At the pool', status: 'open', at: '', expiresAt: '', answers: [] }); }
@@ -117,6 +120,20 @@ await safety.getByLabel('Casey').last().check();
 await safety.getByRole('button', { name: 'Ask for a lift' }).click();
 await page.waitForSelector('text=Asked.');
 check(calls.includes('RIDE Outside the gym m2'), 'a ride request was sent with no position: ' + calls.join('|'));
+check((await text()).includes('Casey: Sent, no answer yet'), 'an SOS row keeps sent apart from answered');
+check((await text()).includes('does not send where you are'), 'the SOS card says it sends no position');
+await safety.getByRole('button', { name: 'SOS', exact: true }).click();
+await page.waitForSelector('text=Sending in');
+await safety.getByRole('button', { name: 'Cancel' }).click();
+await page.waitForTimeout(1500);
+check(!calls.some((c) => c.startsWith('SOS ')), 'cancelling the countdown sends nothing: ' + calls.join('|'));
+await safety.getByLabel('Practice SOS: send nothing').check();
+await safety.getByRole('button', { name: 'SOS', exact: true }).click();
+await page.waitForSelector('text=Practice SOS: nothing was sent.', { timeout: 15000 });
+check(calls.includes('SOS true'), 'a practice SOS is sent as practice after the countdown: ' + calls.join('|'));
+await safety.getByRole('button', { name: 'I am OK' }).click();
+await page.waitForSelector('text=Ended. Your contacts were told.');
+check(calls.includes('SOS_OK'), 'I am OK ends my SOS');
 await ctx.close();
 await browser.close();
 server.close();

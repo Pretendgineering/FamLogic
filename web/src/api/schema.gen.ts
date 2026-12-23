@@ -8985,6 +8985,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/safety/sos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * SOS alerts I raised or was sent
+         * @description A contact sees only their own row; the person sees every contact. Sent means handed to the notification outbox, never delivered or seen.
+         */
+        get: operations["listSafetySos"];
+        put?: never;
+        /**
+         * Raise an SOS
+         * @description Sent at once and urgently to all my contacts, whatever their quiet hours. The phone shows its own short cancel countdown before calling this. A retry returns the SOS already active; pressing again re-sends to those who have not answered. No position is attached. FamLogic never contacts emergency services.
+         */
+        post: operations["startSafetySos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/sos/{sosId}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer an SOS sent to me
+         * @description Seen, or on my way with my own estimate in minutes. Opening a notice is not answering.
+         */
+        post: operations["respondSafetySos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/sos/{sosId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I am OK
+         * @description Ends my own SOS and tells the contacts who were sent it.
+         */
+        post: operations["resolveSafetySos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -13672,6 +13744,48 @@ export interface components {
         };
         SafetyRideList: {
             rides: components["schemas"]["SafetyRide"][];
+        };
+        SafetySosRequest: {
+            note?: string;
+            /** @description A rehearsal: recorded, sent to nobody. */
+            practice?: boolean;
+        };
+        SafetySosRespondRequest: {
+            /** @enum {string} */
+            response: "seen" | "on_my_way";
+            /** @description My own estimate in minutes, 1 to 120, for on my way. */
+            etaMin?: number;
+        };
+        SafetySosRecipient: {
+            membershipId: string;
+            name: string;
+            /**
+             * @description Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+             * @enum {string}
+             */
+            state: "sent" | "simulated" | "failed";
+            sentAt: string;
+            /** @description Empty until answered, then seen or on_my_way. */
+            response: string;
+            etaMin: number;
+            answeredAt: string;
+        };
+        SafetySos: {
+            id: string;
+            subject: string;
+            subjectId: string;
+            note: string;
+            practice: boolean;
+            /** @enum {string} */
+            state: "active" | "resolved";
+            at: string;
+            lastSentAt: string;
+            resolvedAt: string;
+            /** @description Empty when I have no contacts, so nobody was told. */
+            recipients: components["schemas"]["SafetySosRecipient"][];
+        };
+        SafetySosList: {
+            sos: components["schemas"]["SafetySos"][];
         };
     };
     responses: never;
@@ -42843,6 +42957,230 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafetySos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySosList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startSafetySos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetySosRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    respondSafetySos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetySosRespondRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resolveSafetySos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySos"];
                 };
             };
             /** @description Not signed in. */

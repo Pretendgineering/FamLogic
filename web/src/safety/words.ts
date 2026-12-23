@@ -1,4 +1,4 @@
-import type { SafetyAlert, SafetyNudge, SafetyRideAnswer } from '../api/client';
+import type { SafetyAlert, SafetyNudge, SafetyRideAnswer, SafetySosRecipient } from '../api/client';
 
 export const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -42,4 +42,11 @@ export function rideAnswerLine(a: Pick<SafetyRideAnswer, 'name' | 'answer' | 'et
   if (a.answer !== 'on_my_way') return `${a.name} has not answered`;
   const base = `${a.name} is on the way, about ${a.etaMin} ${a.etaMin === 1 ? 'minute' : 'minutes'}`;
   return a.etaState === 'stale' ? `${base}, not updated for a while` : base;
+}
+
+/** What a contact's row says: how the notice went, and separately whether and how they answered. */
+export function sosRecipientLine(r: Pick<SafetySosRecipient, 'name' | 'state' | 'response' | 'etaMin'>): string {
+  const sent = r.state === 'simulated' ? 'Would have been sent' : r.state === 'failed' ? 'Could not be sent' : 'Sent';
+  const answer = r.response === 'on_my_way' ? `on the way, about ${r.etaMin} ${r.etaMin === 1 ? 'minute' : 'minutes'}` : r.response === 'seen' ? 'has seen it' : 'no answer yet';
+  return `${r.name}: ${sent}, ${answer}`;
 }
