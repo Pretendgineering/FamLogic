@@ -32,8 +32,8 @@ const hits = [
   { module: 'calendar', kind: 'event', id: 'e1', title: 'Toyota service', link: 'calendar/e1', groupId: 'g2', groupName: 'Lake', when: '2026-12-30T09:00:00Z' },
 ];
 
-async function start(easy = false) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+async function start(easy = false, width = 390) {
+  const ctx = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const state = { searches: [], saved: [], recent: [], opened: [] };
   await page.addInitScript((e) => {
@@ -126,6 +126,18 @@ const overflow = (page) => page.evaluate(() => document.documentElement.scrollWi
   const b = await page.getByRole('button', { name: /Toyota oil change/ }).boundingBox();
   check(b.height >= 44, `a result is ${b.height}px tall in Easy Viewing`);
   if (shots) await page.screenshot({ path: path.join(shots, 'results-easy-phone.png') });
+  await ctx.close();
+}
+
+// Desktop width: results sit in a readable column and nothing scrolls sideways.
+{
+  const { ctx, page } = await start(false, 1280);
+  await page.getByRole('button', { name: 'Search', exact: true }).first().click();
+  await page.getByLabel('Look for').fill('toyota');
+  await page.keyboard.press('Enter');
+  await page.waitForSelector('h3:has-text("Tasks")');
+  check(!(await overflow(page)), 'search overflows at desktop width');
+  if (shots) await page.screenshot({ path: path.join(shots, 'results-desktop.png') });
   await ctx.close();
 }
 

@@ -300,12 +300,14 @@
     {/if}
   {/snippet}
   {#snippet actions()}
+    {#if !offers}
     <Button {busy} onclick={() => save(warn !== '')}>{warn ? 'Save anyway' : init ? 'Save' : 'Add event'}</Button>
     {#if loaded && recurring && key}<Button variant="secondary" {busy} onclick={cancelDate}>Cancel this date</Button>{/if}
     {#if loaded}<Button variant="secondary" onclick={downloadEvent}>Download .ics</Button>{/if}
     {#if loaded && canShare}<Button variant="secondary" onclick={() => (guestsOpen = true)}>Guests without an account</Button>{/if}
     {#if loaded}<Button variant="danger" {busy} onclick={remove}>{confirmDelete ? 'Delete all dates. Sure?' : recurring ? 'Delete all' : 'Delete'}</Button>{/if}
-    <Button variant="secondary" onclick={onclose}>Close</Button>
+    {/if}
+    {#if !offers}<Button variant="secondary" onclick={onclose}>Close</Button>{/if}
   {/snippet}
 </Dialog>
 
