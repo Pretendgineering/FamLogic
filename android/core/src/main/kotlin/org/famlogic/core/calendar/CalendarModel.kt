@@ -65,6 +65,8 @@ class CalendarModel(
     initialRoutines: Boolean = false,
     private val onSwitches: (hints: Boolean, routines: Boolean) -> Unit = { _, _ -> },
     private val onSignedOut: () -> Unit = {},
+    /** The polls under an event, when the app gives them. */
+    val polls: org.famlogic.core.polls.PollsModel? = null,
 ) {
     private val _state = MutableStateFlow(CalendarState(view = initialView, anchor = today(), showHints = initialHints, showRoutines = initialRoutines))
     val state: StateFlow<CalendarState> = _state
@@ -80,7 +82,7 @@ class CalendarModel(
         reload()
     }
 
-    fun clear() { groupId = null; _state.value = CalendarState(view = _state.value.view, anchor = today(), showHints = _state.value.showHints, showRoutines = _state.value.showRoutines) }
+    fun clear() { polls?.clear(); groupId = null; _state.value = CalendarState(view = _state.value.view, anchor = today(), showHints = _state.value.showHints, showRoutines = _state.value.showRoutines) }
 
     fun reload() { scope.launch { load() } }
 

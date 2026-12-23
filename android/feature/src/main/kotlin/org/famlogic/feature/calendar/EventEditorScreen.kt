@@ -48,13 +48,13 @@ fun EventEditorScreen(calendar: CalendarModel, target: EventTarget) {
     LaunchedEffect(form.done) { if (form.done) calendar.editorDone() }
     val applied by (editor.proposals?.state ?: remember { kotlinx.coroutines.flow.MutableStateFlow(org.famlogic.core.calendar.ProposalsState()) }).collectAsState()
     LaunchedEffect(applied.applied) { if (applied.applied) calendar.editorDone() }
-    EventEditor(editor, onClose = { calendar.edit(null) })
+    EventEditor(editor, polls = calendar.polls, onClose = { calendar.edit(null) }, names = calendar.state.collectAsState().value.people.associate { it.membershipId to it.displayName })
 }
 
 /** Add an event, or change one. For a repeating event the person first says how much to change. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EventEditor(editor: EventEditorModel, onClose: () -> Unit) {
+fun EventEditor(editor: EventEditorModel, polls: org.famlogic.core.polls.PollsModel? = null, names: Map<String, String> = emptyMap(), onClose: () -> Unit) {
     val s by editor.state.collectAsState()
     val loaded = s.event
     val ad = s.allDay
@@ -121,6 +121,11 @@ fun EventEditor(editor: EventEditorModel, onClose: () -> Unit) {
         editor.rides?.let { RidesSection(it, editor.hasDate) }
         editor.leaveBy?.let { LeaveBySection(it) }
         editor.proposals?.let { ProposalsSection(it) }
+        val eventId = editor.eventId
+        if (polls != null && eventId != null) {
+            LaunchedEffect(eventId) { polls.open(editor.groupId, eventId, "") }
+            org.famlogic.feature.polls.PollsBlock(polls, names)
+        }
         if (s.warn.isNotEmpty()) FamBanner(BannerKind.Warn, s.warn)
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2)), modifier = Modifier.padding(top = Fam.space(2))) {

@@ -170,6 +170,7 @@ class ShellModel(
         initialHints = settings.calendarHints, initialRoutines = settings.calendarRoutines,
         onSwitches = { h, r -> settings.calendarHints = h; settings.calendarRoutines = r },
         onSignedOut = { signedOutElsewhere() },
+        polls = org.famlogic.core.polls.PollsModel({ backend?.polls }, scope, onSignedOut = { signedOutElsewhere() }),
     )
 
     /** Reads what this person may view in the open group, so Groups lists only those parts. Cannot be read means none beyond what everyone sees. */
