@@ -2,6 +2,9 @@
 <resources>
     <string name="widget_upcoming_description">The next events in your calendar</string>
     <string name="widget_tasks_description">Your open tasks and chores</string>
+    <string name="widget_timers_description">Timers that are running or paused</string>
+    <string name="widget_timeline_description">What is planned now and next today</string>
     <string name="widget_routines_description">Routines under way and ready to start</string>
+    <string name="widget_quickadd_description">Add an event, task or note in FamLogic</string>
     <string name="widget_shopping_description">What is left to buy on your shopping list</string>
 </resources>
