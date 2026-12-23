@@ -4565,6 +4565,16 @@ type CreateProfileSectionRequest struct {
 	Title    *string              `json:"title,omitempty"`
 }
 
+// CreateProfileVaccineRequest defines model for CreateProfileVaccineRequest.
+type CreateProfileVaccineRequest struct {
+	Audience *TaskAudience `json:"audience,omitempty"`
+	ChangeId string        `json:"changeId"`
+	DueOn    *string       `json:"dueOn,omitempty"`
+	GivenOn  *string       `json:"givenOn,omitempty"`
+	Name     string        `json:"name"`
+	Notes    *string       `json:"notes,omitempty"`
+}
+
 // CreateTaskRequest defines model for CreateTaskRequest.
 type CreateTaskRequest struct {
 	Assignees *[]string                  `json:"assignees,omitempty"`
@@ -4956,6 +4966,16 @@ type EditProfileSectionRequest struct {
 	ChangeId     string               `json:"changeId"`
 	Fields       *[]ProfileFieldInput `json:"fields,omitempty"`
 	Title        *string              `json:"title,omitempty"`
+}
+
+// EditProfileVaccineRequest defines model for EditProfileVaccineRequest.
+type EditProfileVaccineRequest struct {
+	BaseRevision int     `json:"baseRevision"`
+	ChangeId     string  `json:"changeId"`
+	DueOn        *string `json:"dueOn,omitempty"`
+	GivenOn      *string `json:"givenOn,omitempty"`
+	Name         *string `json:"name,omitempty"`
+	Notes        *string `json:"notes,omitempty"`
 }
 
 // EditTaskRequest defines model for EditTaskRequest.
@@ -6808,6 +6828,28 @@ type ProfileSection struct {
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
+// ProfileVaccine defines model for ProfileVaccine.
+type ProfileVaccine struct {
+	Audience TaskAudience `json:"audience"`
+
+	// DueOn YYYY-MM-DD, or empty.
+	DueOn string `json:"dueOn"`
+
+	// GivenOn YYYY-MM-DD, or empty.
+	GivenOn   string `json:"givenOn"`
+	Id        string `json:"id"`
+	Name      string `json:"name"`
+	Notes     string `json:"notes"`
+	Owner     string `json:"owner"`
+	ProfileId string `json:"profileId"`
+	Revision  int    `json:"revision"`
+}
+
+// ProfileVaccineList defines model for ProfileVaccineList.
+type ProfileVaccineList struct {
+	Vaccines []ProfileVaccine `json:"vaccines"`
+}
+
 // PurchaseLine defines model for PurchaseLine.
 type PurchaseLine struct {
 	Location *string `json:"location,omitempty"`
@@ -8643,6 +8685,9 @@ type EditProfileSectionJSONRequestBody = EditProfileSectionRequest
 // SetProfileSectionAudienceJSONRequestBody defines body for SetProfileSectionAudience for application/json ContentType.
 type SetProfileSectionAudienceJSONRequestBody = ProfileAudienceRequest
 
+// EditProfileVaccineJSONRequestBody defines body for EditProfileVaccine for application/json ContentType.
+type EditProfileVaccineJSONRequestBody = EditProfileVaccineRequest
+
 // CreateProfileJSONRequestBody defines body for CreateProfile for application/json ContentType.
 type CreateProfileJSONRequestBody = CreateProfileRequest
 
@@ -8666,6 +8711,9 @@ type SetProfilePhotoJSONRequestBody = SetProfilePhotoRequest
 
 // AddProfileSectionJSONRequestBody defines body for AddProfileSection for application/json ContentType.
 type AddProfileSectionJSONRequestBody = CreateProfileSectionRequest
+
+// CreateProfileVaccineJSONRequestBody defines body for CreateProfileVaccine for application/json ContentType.
+type CreateProfileVaccineJSONRequestBody = CreateProfileVaccineRequest
 
 // RecordVetVisitJSONRequestBody defines body for RecordVetVisit for application/json ContentType.
 type RecordVetVisitJSONRequestBody = RecordVetVisitRequest

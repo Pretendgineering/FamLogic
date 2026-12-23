@@ -43,6 +43,10 @@ func (s *Service) Register(e *jobs.Engine) {
 		_, err := s.SweepSizes(ctx, s.nowTime())
 		return err
 	})
+	e.Register(VaccineJobKind, func(ctx context.Context, r jobs.Run) error {
+		_, err := s.SweepVaccines(ctx, s.nowTime())
+		return err
+	})
 }
 
 // EnsureSizeSource creates or refreshes the weekly sweep (Monday, 09:00 UTC). A
@@ -50,6 +54,12 @@ func (s *Service) Register(e *jobs.Engine) {
 func (s *Service) EnsureSizeSource(ctx context.Context, e *jobs.Engine) error {
 	return e.Put(ctx, jobs.Source{Key: SizeSourceKey, Kind: SizeJobKind, Start: "2026-01-05T09:00:00", Zone: "UTC",
 		Rule: "FREQ=WEEKLY;BYDAY=MO;BYHOUR=9;BYMINUTE=0", CatchUp: jobs.RunOnce, Grace: 24 * time.Hour})
+}
+
+// EnsureVaccineSource creates or refreshes the daily vaccine check (07:00 UTC).
+func (s *Service) EnsureVaccineSource(ctx context.Context, e *jobs.Engine) error {
+	return e.Put(ctx, jobs.Source{Key: VaccineSourceKey, Kind: VaccineJobKind, Start: "2026-01-05T07:00:00", Zone: "UTC",
+		Rule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0", CatchUp: jobs.RunOnce, Grace: 24 * time.Hour})
 }
 
 func (s *Service) nowTime() time.Time {
