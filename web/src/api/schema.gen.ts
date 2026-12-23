@@ -12764,9 +12764,17 @@ export interface components {
             /** @description The windows a group may choose, in days. */
             options: number[];
             canChange: boolean;
+            /** @description A window of its own, in days, for a kind of Activity (event, notice or task). A kind not listed follows activityDays. */
+            kindDays?: {
+                [key: string]: number;
+            };
         };
         SetFeedSettingsRequest: {
             activityDays: number;
+            /** @description Replaces the windows of individual kinds when sent (event, notice or task; 0 or left out follows activityDays). Left unsent, they stay as they are. */
+            kindDays?: {
+                [key: string]: number;
+            };
         };
         ReminderSnooze: {
             id: string;

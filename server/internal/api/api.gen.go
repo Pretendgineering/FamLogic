@@ -7479,6 +7479,9 @@ type FeedSettings struct {
 	ActivityDays int  `json:"activityDays"`
 	CanChange    bool `json:"canChange"`
 
+	// KindDays A window of its own, in days, for a kind of Activity (event, notice or task). A kind not listed follows activityDays.
+	KindDays *map[string]int `json:"kindDays,omitempty"`
+
 	// Options The windows a group may choose, in days.
 	Options []int `json:"options"`
 }
@@ -10895,6 +10898,9 @@ type SetCalendarLeaveByRequest struct {
 // SetFeedSettingsRequest defines model for SetFeedSettingsRequest.
 type SetFeedSettingsRequest struct {
 	ActivityDays int `json:"activityDays"`
+
+	// KindDays Replaces the windows of individual kinds when sent (event, notice or task; 0 or left out follows activityDays). Left unsent, they stay as they are.
+	KindDays *map[string]int `json:"kindDays,omitempty"`
 }
 
 // SetFrigateRequest defines model for SetFrigateRequest.

@@ -179,3 +179,34 @@ func TestFeedMemoriesAPI(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, rec.Body)
 	}
 }
+
+func TestFeedSettingsKindDaysAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h := Handler(Deps{Version: "v", Identity: fx.ids, Groups: groups.NewService(fx.cal.DB, time.Now), Feed: &feed.Service{Records: fx.cal.Records, DB: fx.cal.DB}})
+	g := fx.g
+	var s FeedSettings
+	rec := do(h, "GET", g+"/feed/settings", fx.ct.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &s)
+	if rec.Code != 200 || s.ActivityDays != 90 || s.KindDays != nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	// An older client that sends only the window leaves the kinds alone; an unknown kind is refused.
+	if rec := do(h, "PUT", g+"/feed/settings", fx.jt.Token, map[string]any{"activityDays": 30, "kindDays": map[string]any{"chore": 7}}); rec.Code != 400 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "PUT", g+"/feed/settings", fx.jt.Token, map[string]any{"activityDays": 30, "kindDays": map[string]any{"notice": 7}})
+	s = FeedSettings{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &s)
+	if rec.Code != 200 || s.ActivityDays != 30 || s.KindDays == nil || (*s.KindDays)["notice"] != 7 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "PUT", g+"/feed/settings", fx.jt.Token, map[string]any{"activityDays": 90})
+	s = FeedSettings{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &s)
+	if rec.Code != 200 || s.ActivityDays != 90 || s.KindDays == nil || (*s.KindDays)["notice"] != 7 {
+		t.Fatalf("the kinds changed when not sent: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "PUT", g+"/feed/settings", fx.rt.Token, map[string]any{"activityDays": 7, "kindDays": map[string]any{}}); rec.Code != 403 {
+		t.Fatalf("a non-admin changed it: %d", rec.Code)
+	}
+}

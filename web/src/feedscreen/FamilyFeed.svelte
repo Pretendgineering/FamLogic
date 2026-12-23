@@ -23,7 +23,7 @@
   let activity = $state<FeedActivity[]>([]);
   let activityNext = $state<number | undefined>(undefined);
   let members = $state<Member[]>([]);
-  let feedWindow = $state<{ activityDays: number; options: number[]; canChange: boolean } | null>(null);
+  let feedWindow = $state<{ activityDays: number; options: number[]; canChange: boolean; kindDays?: Record<string, number> } | null>(null);
   let loaded = $state(false);
   let more = $state(false);
   let error = $state('');
@@ -46,6 +46,15 @@
   const days = $derived(grouped(shownPosts));
   const mixed = $derived(combined(shownPosts, shownActivity));
   const moreShown = $derived(view === 'posts' ? more : view === 'activity' ? !!activityNext : more || !!activityNext);
+  async function chooseKindWindow(kind: ActivityKind, days: number) {
+    if (!feedWindow) return;
+    try {
+      feedWindow = await api.setFeedSettings(group.groupId, feedWindow.activityDays, { ...(feedWindow.kindDays ?? {}), [kind]: days });
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not change how far back Activity reaches.';
+    }
+  }
   async function chooseWindow(days: number) {
     try {
       feedWindow = await api.setFeedSettings(group.groupId, days);
@@ -189,6 +198,14 @@
           {#each feedWindow.options as d (d)}<option value={d}>{d} days</option>{/each}
         </select>
       </label>
+      {#each kindNames as k (k.id)}
+        <label class="window">{k.label} from the last
+          <select value={feedWindow.kindDays?.[k.id] ?? 0} onchange={(e) => void chooseKindWindow(k.id, Number((e.currentTarget as HTMLSelectElement).value))}>
+            <option value={0}>Same as above</option>
+            {#each feedWindow.options as d (d)}<option value={d}>{d} days</option>{/each}
+          </select>
+        </label>
+      {/each}
       <p class="quiet">This only changes this list. The tasks, events and notices themselves are never deleted.</p>
     {/if}
     {#if shownActivity.length === 0}
