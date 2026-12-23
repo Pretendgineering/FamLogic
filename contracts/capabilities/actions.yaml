@@ -69,3 +69,6 @@ actions:
   - id: supervise
     meaning: "Read supervised conversations for a designated member, only while on, and only as a Group Admin (02B to 02D)"
     presets: "adults, and only a Group Admin can use it"
+  - id: moderate
+    meaning: "Review reported chat messages and remove them for everyone (06L); being a Group Admin alone gives none of this"
+    presets: "adults (Proposed)"
