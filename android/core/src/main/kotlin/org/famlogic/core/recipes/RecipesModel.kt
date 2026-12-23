@@ -129,12 +129,23 @@ class RecipesModel(
         _state.update { it.copy(error = e.message ?: fallback) }
     }
 
+    /** A recipe asked for by id (a search result): opens it once the list is known; nothing happens when it is not there. */
+    fun reveal(recipeId: String) { wanted = recipeId; showWanted() }
+    private var wanted: String? = null
+    private fun showWanted() {
+        val id = wanted ?: return
+        val r = _state.value.list.firstOrNull { it.id == id } ?: return
+        wanted = null
+        if (_state.value.openId != r.id) toggle(r)
+    }
+
     private suspend fun load(keepError: Boolean = false) {
         val b = backend() ?: return
         val g = groupId ?: return
         try {
             val list = b.list(g)
             _state.update { it.copy(loading = false, list = list, error = if (keepError) it.error else "") }
+            showWanted()
         } catch (e: ShellProblem) {
             _state.update { it.copy(loading = false) }
             problem(e, "Could not load recipes.")

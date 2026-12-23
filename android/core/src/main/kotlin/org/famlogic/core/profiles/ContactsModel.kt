@@ -57,6 +57,16 @@ class ContactsModel(
 
     fun clear() { groupId = null; _state.value = ContactsState() }
 
+    /** A contact asked for by id (a search result): opens it once the list is known; nothing happens when it is not there. */
+    fun reveal(contactId: String) { wanted = contactId; showWanted() }
+    private var wanted: String? = null
+    private fun showWanted() {
+        val id = wanted ?: return
+        val c = _state.value.list.firstOrNull { it.id == id } ?: return
+        wanted = null
+        show(c)
+    }
+
     private suspend fun load(keepError: Boolean = false) {
         val b = backend() ?: return
         val g = groupId ?: return
@@ -66,6 +76,7 @@ class ContactsModel(
             // The list leaves out the reader's notes, so an open contact is read again on its own.
             val full = still?.let { runCatching { b.get(g, it.id) }.getOrDefault(it) }
             _state.update { s -> s.copy(list = list, open = full, loading = false, error = if (keepError) s.error else "") }
+            showWanted()
         } catch (e: ShellProblem) {
             fail(e, "Could not load contacts.")
         }

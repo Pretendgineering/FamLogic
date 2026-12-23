@@ -86,6 +86,17 @@ class CalendarTest {
 
     // Behaviour
 
+    @Test fun `an event asked for by id shows its day and opens once loaded`() {
+        val b = FakeCalendar()
+        val first = b.occurrences.first()
+        val m = model(b)
+        m.reveal(first.eventId, java.time.LocalDate.parse(first.start.toString().take(10)))
+        assertEquals(first.eventId, m.state.value.editing?.occurrence?.eventId)
+        val other = model(FakeCalendar())
+        other.reveal("missing", null)
+        assertEquals(null, other.state.value.editing)
+    }
+
     @Test fun `a day in the month shows how many events it has and opens that day`() {
         val b = FakeCalendar()
         val m = model(b)
