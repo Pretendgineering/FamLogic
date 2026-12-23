@@ -99,6 +99,17 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit, polls: org.famlogic.core.
                 }
                 if (n.canRemove) FamButton("Remove", { model.remove(n) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Remove notice ${n.title.ifEmpty { n.text.take(30) }}" })
             }
+            // Expired notices are archived, never deleted; they are read here, one board at a time.
+            FamButton(if (s.archive != null) "Hide expired notices" else "Expired notices", model::toggleArchive, kind = ButtonKind.Secondary)
+            s.archive?.let { old ->
+                if (old.isEmpty()) FamText("No expired notices", color = c.muted)
+                for (n in old) {
+                    FamText(n.title.ifEmpty { s.nameOf(n.author) }, weight = FontWeight.Bold)
+                    FamText(n.text)
+                    val gone = BoardWords.expired(n.expires)
+                    FamText(s.nameOf(n.author) + if (gone.isNotEmpty()) " \u00b7 $gone" else "", style = FamTextStyle.Hint, color = c.muted)
+                }
+            }
         }
         if (s.canMakeShared || s.canMakePrivate) {
             FamText("New board name", weight = FontWeight.SemiBold)

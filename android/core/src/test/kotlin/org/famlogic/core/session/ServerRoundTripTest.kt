@@ -983,6 +983,8 @@ class ServerRoundTripTest {
         assertTrue(polls.close(gid, poll.id).closed)
         bd.remove(gid, n.id)
         assertTrue(bd.notices(gid, board.id).isEmpty())
+        // Nothing has expired, so the archive is empty but readable.
+        assertTrue(bd.archive(gid, board.id).isEmpty())
         bd.deleteBoard(gid, board.id)
         assertTrue(bd.boards(gid).boards.isEmpty())
     }

@@ -125,6 +125,24 @@ Use two real phones signed in to two accounts of one test group (one will share,
 2. Add a second widget and untick the box. It shows only how far each is.
 3. Finish a routine in FamLogic. At the next update it leaves the under-way lines. Sign out: the widget says to sign in and shows nothing. Tap it: FamLogic opens.
 
+## Quick Add widget on another launcher (XC-ANDROID)
+
+1. Add the FamLogic Quick Add widget. It says only Quick add. Tap it: FamLogic opens with Quick add ready. With FamLogic already open, tapping it brings the same screen forward and does not open a second copy.
+2. Sign out and tap it: FamLogic asks you to sign in first, and Quick add opens once Home is showing.
+
+## Timers widget on another launcher (XC-ANDROID)
+
+1. Start a timer in FamLogic, then add the FamLogic Timers widget. It asks whether to show timer names. Leave it ticked: the timer appears with its name and counts down by itself.
+2. Add a second widget and untick the box. It shows only the time left.
+3. Pause the timer in FamLogic. At the next update the widget says Paused with the time left. Cancel it: it leaves the widget at the next update.
+4. Let a timer run out with the widget on screen. Known limit: the widget keeps counting past zero until it next updates or FamLogic is opened.
+
+## Daily Timeline widget on another launcher (XC-ANDROID)
+
+1. With a timeline assigned to you, add the FamLogic Daily Timeline widget. It asks whether to show what is planned. Leave it ticked: it shows Now and Next with the block's label and the next one's start time.
+2. Add a second widget and untick the box. It says only that something is planned now and when the next one starts.
+3. Known limit: the widget updates about every 30 minutes and when FamLogic opens, so it can be a little behind when a block ends. Remove your timeline assignment: at the next update the widget says there is no timeline for today.
+
 ## Cameras on a shared screen (S24 and S33)
 
 1. Register a camera that gives a still picture. Give the kitchen screen a Cameras tile, tick Cameras for that screen, and allow the camera for that screen under Cameras, Who can view. The kitchen screen shows the camera's name and a picture that updates at the chosen interval.

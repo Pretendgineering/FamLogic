@@ -2169,6 +2169,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
 
+**Built in S21 task 17 (Proposed engineering choices):** kudos are rows of their own in a `kudos` table rather than Feed records, because their stars, approval and correction need a state of their own. Giving one needs the Feed's post right (so by default adults only, matching the Feed defaults), a note up to 500 characters, another person in the group and a change id (the same change gives once). A public kudos also becomes a Feed post reading "Thank you, <name>: <note>"; a private one makes no post and is read only by its giver and receiver. Stars (0 to 20) are credited through the rewards ledger's own manual adjustment when the giver may adjust stars; otherwise the kudos is `proposed` and an adult who may adjust stars gives (`credited`) or declines (`declined`) it from a waiting list, and later correction is a linked reversal (`reversed`). Nothing counts or ranks kudos. Web only; Steward-proposed stars wait for the Steward slice.
+
 #### Acceptance · `QA-FEED` · not run
 
 - [ ] After a source is made private, reopen an older feed page and query its badge. Neither text, name nor count survives for former viewers.
