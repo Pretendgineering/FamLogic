@@ -94,7 +94,7 @@ object OfferWords {
 class EventEditorModel(
     private val backend: () -> CalendarBackend?,
     private val scope: CoroutineScope,
-    private val groupId: String,
+    val groupId: String,
     private val calendars: List<Calendar>,
     private val occurrence: CalendarOccurrence?,
     day: LocalDate,
@@ -106,6 +106,9 @@ class EventEditorModel(
     private val _state = MutableStateFlow(EventForm())
 
     /** Invitations for the event being changed; null for a new event, which is invited after it is saved. */
+    /** The id of the event being changed; null while adding one. Polls hang under a saved event. */
+    var eventId: String? = null
+        private set
     var invites: InvitesModel? = null
         private set
 
@@ -155,6 +158,7 @@ class EventEditorModel(
             val recurring = e.rule.isNotEmpty() || e.rDates.isNotEmpty()
             val sc = if (recurring) ChangeScope.Occurrence else ChangeScope.Series
             val canEdit = e.owner == me || (calendars.firstOrNull { c -> c.id == e.calendarId }?.can?.contains("edit_items") ?: false)
+            eventId = e.id
             invites = InvitesModel(backend, scope, groupId, e.id, me, e.owner, canEdit, key.ifEmpty { null }, onSignedOut)
             leaveBy = LeaveByModel(backend, scope, groupId, e.id, canEdit, onSignedOut)
             proposals = ProposalsModel(backend, scope, groupId, e.id, me, canEdit, key.ifEmpty { null }, e.allDay, e.start, e.end, e.revision, onSignedOut)
