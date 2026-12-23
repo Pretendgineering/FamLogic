@@ -356,6 +356,7 @@
       {#if undoStack.length > 0}<Button variant="secondary" onclick={undo}>Undo</Button>{/if}
       <Button onclick={() => { arranging = false; if (dirty) void save(); }}>Done</Button>
     {:else}
+      <Button variant="secondary" onclick={() => { location.hash = '#/search'; }}>Search</Button>
       <Button variant="secondary" onclick={() => (quickOpen = true)}>Quick add</Button>
       <Button variant="secondary" onclick={() => (arranging = true)}>Arrange</Button>
     {/if}
