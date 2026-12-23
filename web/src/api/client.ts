@@ -122,6 +122,7 @@ export type SafetyNudge = components['schemas']['SafetyNudge'];
 export type SafetyRide = components['schemas']['SafetyRide'];
 export type SafetySosRecipient = components['schemas']['SafetySosRecipient'];
 export type SafetySos = components['schemas']['SafetySos'];
+export type SafeJourney = components['schemas']['SafeJourney'];
 export type EmergencyCard = components['schemas']['EmergencyCard'];
 export type EmergencyCardInput = components['schemas']['EmergencyCardInput'];
 export type SafetyPerson = components['schemas']['SafetyPerson'];
@@ -801,6 +802,10 @@ export class Api {
   removeMyEmergencyCard = (groupId: string) => this.call<void>('DELETE', `${this.safetyPath(groupId)}/emergency`);
   sharedEmergencyCards = (groupId: string) => this.call<{ people: SafetyPerson[] }>('GET', `${this.safetyPath(groupId)}/emergency/shared`);
   emergencyCardOf = (groupId: string, membershipId: string) => this.call<EmergencyCard>('GET', `${this.safetyPath(groupId)}/emergency/${encodeURIComponent(membershipId)}`);
+  safeJourneys = (groupId: string) => this.call<{ journeys: SafeJourney[] }>('GET', `${this.safetyPath(groupId)}/journeys`);
+  startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);
+  safeJourneyAction = (groupId: string, id: string, action: 'watch' | 'checkin' | 'arrived' | 'end') => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/${action}`);
+  extendSafeJourney = (groupId: string, id: string, minutes: number) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/extend`, { minutes });
   safetySos = (groupId: string) => this.call<{ sos: SafetySos[] }>('GET', `${this.safetyPath(groupId)}/sos`);
   startSafetySos = (groupId: string, note: string, practice: boolean) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos`, { note, practice });
   respondSafetySos = (groupId: string, id: string, response: 'seen' | 'on_my_way', etaMin: number) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/respond`, { response, etaMin });
