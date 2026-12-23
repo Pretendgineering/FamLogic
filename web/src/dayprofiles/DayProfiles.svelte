@@ -273,5 +273,5 @@
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
   h3 { margin: var(--s3) 0 var(--s1); }
   .quiet { color: var(--c-muted); }
-  .tag { margin: 0 var(--s2); padding: 0 var(--s2); border: 1px solid var(--c-border); border-radius: var(--r-sm); font-size: var(--t-sm); }
+  .tag { margin: 0 var(--s2); padding: 0 var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-badge); font-size: var(--font-hint); color: var(--c-muted); }
 </style>
