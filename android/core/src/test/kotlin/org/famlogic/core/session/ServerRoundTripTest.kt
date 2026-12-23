@@ -686,6 +686,7 @@ class ServerRoundTripTest {
         homeRulesRoundTrip(b, gid)
         choreDaysRoundTrip(b, gid)
         kudosRoundTrip(b, gid)
+        historyRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1090,6 +1091,14 @@ class ServerRoundTripTest {
         val given = b.kudos.mine(gid).single()
         assertEquals("Helped with the bins", given.note)
         assertEquals(true, given.`private`)
+    }
+
+    private suspend fun historyRoundTrip(b: ApiBackend, gid: String) {
+        // How long my own history is kept is part of my sharing choices; deleting all of it is always allowed.
+        val before = b.map.settings(gid)
+        val saved = b.map.saveSettings(gid, before.copy(historyDays = 90))
+        assertEquals(90, saved.historyDays)
+        b.map.deleteHistory(gid, "")
     }
 
     private suspend fun homeRulesRoundTrip(b: ApiBackend, gid: String) {
