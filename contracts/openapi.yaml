@@ -30670,6 +30670,9 @@ components:
         name: {type: string}
         color: {type: string}
         icon: {type: string}
+        handover:
+          type: boolean
+          description: A change into or out of this kind of day is a change of home, reminded the day before.
     DayProfileList:
       type: object
       required: [profiles, me, canMake, canAssign]
@@ -30688,6 +30691,9 @@ components:
         name: {type: string, maxLength: 40}
         color: {type: string, description: "Like #3366aa."}
         icon: {type: string, maxLength: 16}
+        handover:
+          type: boolean
+          description: Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was.
     DayRule:
       type: object
       required: [id, profileId, weekdays]

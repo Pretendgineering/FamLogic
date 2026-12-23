@@ -1,7 +1,9 @@
 package dayprofiles
 
 import (
+	"context"
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"testing"
 	"time"
 )
@@ -325,5 +327,57 @@ func TestARuleEveryOtherWeekAlternatesFromTheWeekOfItsFirstDay(t *testing.T) {
 	}
 	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: away.ID, From: "2026-12-21", EveryWeeks: 20}); err == nil {
 		t.Fatal("too many weeks apart is refused")
+	}
+}
+
+type recorder struct{ got []notify.Notice }
+
+func (r *recorder) Notify(_ context.Context, n notify.Notice) (notify.Outcome, int, error) {
+	r.got = append(r.got, n)
+	return notify.Alert, 1, nil
+}
+
+func TestAHandoverIsRemindedTheDayBeforeToThePersonAndThoseWhoSetTheirDaysAndNoOneElse(t *testing.T) {
+	f, ctx := newFx(t)
+	rec := &recorder{}
+	f.c.Notify = rec
+	yes := true
+	home, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "At the other home", Color: "#aa6633", Handover: &yes})
+	if err != nil || !home.Handover {
+		t.Fatalf("handover flag: %+v %v", home, err)
+	}
+	// A save that leaves the flag out keeps it.
+	if again, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{ID: home.ID, Name: "At the other home", Color: "#aa6633"}); err != nil || !again.Handover {
+		t.Fatalf("flag kept across a save that did not say: %+v %v", again, err)
+	}
+	// Casey is at the other home from Monday 21 December on (a dated rule).
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: home.ID, From: "2026-12-21"}); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 20, 16, 0, 0, 0, time.UTC) // the day before the change
+	n, err := f.c.SweepHandovers(ctx, now)
+	if err != nil || n == 0 {
+		t.Fatalf("sweep: %d %v", n, err)
+	}
+	told := map[string]bool{}
+	for _, x := range rec.got {
+		told[x.AccountID] = true
+		if x.RecordRef != f.caseyMem || x.Preview != "" {
+			t.Fatalf("the notice names only the person, never the day: %+v", x)
+		}
+	}
+	if !told["acc_casey"] || !told["acc_jules"] {
+		t.Fatalf("the child and an adult who sets days are told: %v", told)
+	}
+	if told["acc_sam"] {
+		t.Fatalf("someone who cannot read the day was told: %v", told)
+	}
+	before := len(rec.got)
+	if n, _ := f.c.SweepHandovers(ctx, now); n != 0 || len(rec.got) != before {
+		t.Fatal("running the check twice told people twice")
+	}
+	// No change tomorrow, no reminder.
+	if n, _ := f.c.SweepHandovers(ctx, now.AddDate(0, 0, 3)); n != 0 {
+		t.Fatalf("no change, but %d were told", n)
 	}
 }

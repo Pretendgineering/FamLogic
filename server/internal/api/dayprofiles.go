@@ -110,7 +110,7 @@ func dayProfilesRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DayProfile
 		canMake, canAssign, canSetMine := ds.Abilities(r.Context(), a)
 		out := DayProfileList{Profiles: make([]DayProfile, 0, len(list)), Me: me, CanMake: canMake, CanAssign: canAssign, CanSetMine: &canSetMine}
 		for _, p := range list {
-			out.Profiles = append(out.Profiles, DayProfile{Id: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon})
+			out.Profiles = append(out.Profiles, DayProfile{Id: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, Handover: &p.Handover})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -120,12 +120,12 @@ func dayProfilesRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DayProfile
 			if !decode(w, r, &in) {
 				return
 			}
-			p, err := ds.SaveProfile(r.Context(), a, dayprofiles.ProfileInput{ID: idFrom(r), Name: in.Name, Color: in.Color, Icon: str(in.Icon)})
+			p, err := ds.SaveProfile(r.Context(), a, dayprofiles.ProfileInput{ID: idFrom(r), Name: in.Name, Color: in.Color, Icon: str(in.Icon), Handover: in.Handover})
 			if err != nil {
 				fail(w, err)
 				return
 			}
-			writeJSON(w, status, DayProfile{Id: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon})
+			writeJSON(w, status, DayProfile{Id: p.ID, Name: p.Name, Color: p.Color, Icon: p.Icon, Handover: &p.Handover})
 		}
 	}
 	route("POST "+base+"/kinds", true, save(http.StatusCreated, func(*http.Request) string { return "" }))

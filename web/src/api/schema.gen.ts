@@ -13573,6 +13573,8 @@ export interface components {
             name: string;
             color: string;
             icon: string;
+            /** @description A change into or out of this kind of day is a change of home, reminded the day before. */
+            handover?: boolean;
         };
         DayProfileList: {
             profiles: components["schemas"]["DayProfile"][];
@@ -13589,6 +13591,8 @@ export interface components {
             /** @description Like #3366aa. */
             color: string;
             icon?: string;
+            /** @description Mark a change into or out of this kind as a change of home. Left out on a save it stays as it was. */
+            handover?: boolean;
         };
         DayRule: {
             id: string;

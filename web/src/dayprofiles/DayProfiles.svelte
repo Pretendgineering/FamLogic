@@ -34,6 +34,7 @@
 
   let newName = $state('');
   let newColor = $state('#3366aa');
+  let newHandover = $state(false);
 
   const nameOf = (id: string) => kinds?.profiles.find((p) => p.id === id)?.name ?? 'A removed kind of day';
   const personName = (id?: string) => (!id ? 'Everyone in the group' : id === kinds?.me ? 'You' : (members.find((m) => m.membershipId === id)?.displayName ?? 'Someone'));
@@ -112,7 +113,8 @@
     await reloadPerson();
   });
   const addKind = () => guard(async () => {
-    await api.makeDayKind(group.groupId, { name: newName.trim(), color: newColor });
+    await api.makeDayKind(group.groupId, { name: newName.trim(), color: newColor, ...(newHandover ? { handover: true } : {}) });
+    newHandover = false;
     newName = '';
     kinds = await api.dayKinds(group.groupId);
     kindId ||= kinds.profiles[0]?.id ?? '';
@@ -122,6 +124,10 @@
     kinds = await api.dayKinds(group.groupId);
     if (kindId === id) kindId = kinds.profiles[0]?.id ?? '';
     await reloadPerson();
+  });
+  const toggleHandover = (p: { id: string; name: string; color: string; icon?: string; handover?: boolean }) => guard(async () => {
+    await api.saveDayKind(group.groupId, p.id, { name: p.name, color: p.color, icon: p.icon, handover: !p.handover });
+    kinds = await api.dayKinds(group.groupId);
   });
   const when = (a: { weekdays?: number[]; from?: string; to?: string; everyWeeks?: number }) => {
     const wd = a.weekdays && a.weekdays.length ? a.weekdays.map((d) => dayNames[d]).join(', ') : 'Every day';
@@ -145,6 +151,8 @@
       <ul class="kinds">
         {#each kinds.profiles as p (p.id)}
           <li><span class="dot" style:background={p.color}></span>{p.name}
+            {#if p.handover}<span class="tag">Change of home</span>{/if}
+            {#if kinds.canMake}<Button variant="secondary" disabled={busy} onclick={() => void toggleHandover(p)}>{p.handover ? 'Not a change of home' : 'Make a change of home'}</Button>{/if}
             {#if kinds.canMake}<Button variant="secondary" disabled={busy} onclick={() => void retire(p.id)}>Remove</Button>{/if}
           </li>
         {/each}
@@ -156,6 +164,7 @@
         <Field label="Color" type="color" bind:value={newColor} />
         <Button disabled={busy || !newName.trim()} onclick={() => void addKind()}>Add</Button>
       </div>
+      <label class="pick"><input type="checkbox" bind:checked={newHandover} /> A change into or out of it is a change of home (the people who set this person's days are reminded the day before)</label>
     {/if}
   {/if}
 </Card>
@@ -264,4 +273,5 @@
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
   h3 { margin: var(--s3) 0 var(--s1); }
   .quiet { color: var(--c-muted); }
+  .tag { margin: 0 var(--s2); padding: 0 var(--s2); border: 1px solid var(--c-border); border-radius: var(--r-sm); font-size: var(--t-sm); }
 </style>
