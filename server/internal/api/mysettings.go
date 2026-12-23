@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
@@ -17,6 +18,28 @@ type PersonalSettings interface {
 	Get(ctx context.Context, key, groupID, membershipID string) (settings.Resolved, error)
 	Set(ctx context.Context, key, groupID, membershipID, byAccount string, value any) error
 	Reset(ctx context.Context, key, membershipID string) error
+}
+
+// fits checks the values the settings service cannot: a clock time, a time zone
+// name and a mute end must be readable by the delivery code, or that person's
+// notifications would fail. It returns a plain-words problem, or "" when fine.
+func fits(key string, v any) string {
+	str, _ := v.(string)
+	switch key {
+	case "notice.quiet.start", "notice.quiet.end":
+		if _, err := time.Parse("15:04", str); err != nil {
+			return "use a time like 22:00"
+		}
+	case "notice.timezone":
+		if _, err := time.LoadLocation(str); err != nil || str == "" {
+			return "that time zone is not known"
+		}
+	case "notice.mute_until":
+		if _, err := time.Parse(time.RFC3339, str); err != nil {
+			return "use a date and time like 2026-12-24T08:00:00Z"
+		}
+	}
+	return ""
 }
 
 // mySettingsRoutes serves the settings that belong to the signed-in person in a
@@ -113,6 +136,10 @@ func mySettingsRoutes(mux *http.ServeMux, id Identity, gs Groups, ss PersonalSet
 		var in SetMySettingRequest
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<12)).Decode(&in); err != nil || in.Value == nil {
 			writeError(w, http.StatusBadRequest, "send {\"value\": ...}")
+			return
+		}
+		if why := fits(d.Key, in.Value); why != "" {
+			writeError(w, http.StatusBadRequest, why)
 			return
 		}
 		if err := ss.Set(r.Context(), d.Key, sum.GroupID, sum.MembershipID, p.AccountID, in.Value); err != nil {

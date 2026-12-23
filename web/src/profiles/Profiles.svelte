@@ -14,7 +14,6 @@
   import PetCare from './PetCare.svelte';
   import Vaccines from './Vaccines.svelte';
   import DietaryTags from './DietaryTags.svelte';
-  import Reminders from './Reminders.svelte';
   import { newChangeId } from '../lib/ids';
   import { ageOn, birthdayText, missingKinds, sectionTitle, shownName, updatedAgo, type SectionKind } from './kinds';
 
@@ -206,7 +205,6 @@
       </ul>
     {/if}
     <Button onclick={() => (editingCard = 'new')}>New profile</Button>
-    <Reminders {api} groupId={group.groupId} />
   {/if}
 </Card>
 
