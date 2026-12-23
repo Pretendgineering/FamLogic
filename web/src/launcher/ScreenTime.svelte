@@ -9,7 +9,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import { hhmm, minutes, weekdayNames } from '../timelines/words';
-  import { accessWords, draftOf, emptyPolicy, levels, levelSays, listOf, modes, requestWords, ruleWords, tidy } from './words';
+  import { carAlwaysOpen, carFunctions, carWords, accessWords, draftOf, emptyPolicy, levels, levelSays, listOf, modes, requestWords, ruleWords, tidy } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -19,6 +19,19 @@
   let error = $state('');
   let busy = $state('');
   let loaded = $state(false);
+  let car = $state<{ device: LauncherDevice; vehicleId: string; drivers: string[]; open: string[] } | null>(null);
+  async function openCar(d: LauncherDevice) {
+    await act('car' + d.id, async () => {
+      const p = await api.launcherCar(group.groupId, d.id);
+      car = { device: d, vehicleId: p.vehicleId, drivers: p.drivers.map((x) => x.membershipId), open: [...p.openWhileDriving] };
+    });
+  }
+  const toggleCar = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
+  async function saveCar() {
+    const c = car;
+    if (!c) return;
+    if (await act('carsave', () => api.saveLauncherCar(group.groupId, c.device.id, { vehicleId: c.vehicleId.trim(), drivers: c.drivers, openWhileDriving: c.open }))) car = null;
+  }
   const canAdd = $derived(group.isGroupAdmin || devices.some((d) => d.canEdit) || devices.length === 0);
 
   const who = (id?: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
@@ -177,6 +190,7 @@
               <Button variant="secondary" onclick={() => void openRules(d)}>Rules for {d.name}</Button>
               <Button variant="secondary" onclick={() => ((granting = d), (grant = { kind: 'temporary', app: '', minutes: 15, forMinutes: 60 }))}>Give {d.name} extra access</Button>
               <Button variant="secondary" busy={busy === 'rv' + d.id} onclick={() => act('rv' + d.id, () => api.revokeLauncherAccess(group.groupId, d.id))}>Take back approvals on {d.name}</Button>
+              {#if d.mode === 'car'}<Button variant="secondary" busy={busy === 'car' + d.id} onclick={() => void openCar(d)}>Car settings for {d.name}</Button>{/if}
               <Button variant="secondary" onclick={() => editDevice(d)}>Edit {d.name}</Button>
               <Button variant="secondary" busy={busy === 'rd' + d.id} onclick={() => act('rd' + d.id, () => api.retireLauncherDevice(group.groupId, d.id))}>Remove {d.name}</Button>
             </div>
@@ -187,6 +201,25 @@
   {/if}
   {#if canAdd}<div class="top"><Button onclick={newDevice}>Add a device</Button></div>{/if}
 </section>
+
+{#if car}
+  <Dialog open={true} title={`Car settings for ${car.device.name}`} onclose={() => (car = null)}>
+    <p class="quiet">{carWords}</p>
+    <label class="f">Vehicle (Maintenance asset id, optional) <input bind:value={car.vehicleId} maxlength="64" /></label>
+    <h3>People who can be chosen as the driver</h3>
+    {#each members as m (m.membershipId)}
+      <label class="check"><input type="checkbox" checked={car.drivers.includes(m.membershipId)} onchange={() => car && (car.drivers = toggleCar(car.drivers, m.membershipId))} /> {m.displayName}</label>
+    {/each}
+    <h3>Open while driving</h3>
+    {#each carFunctions as f (f.id)}
+      <label class="check"><input type="checkbox" disabled={carAlwaysOpen.includes(f.id)} checked={car.open.includes(f.id)} onchange={() => car && (car.open = toggleCar(car.open, f.id))} /> {f.label}</label>
+    {/each}
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (car = null)}>Cancel</Button>
+      <Button busy={busy === 'carsave'} onclick={() => void saveCar()}>Save car settings</Button>
+    {/snippet}
+  </Dialog>
+{/if}
 
 {#if device}
   <Dialog open={true} title={device.id ? `Edit ${device.name}` : 'Add a device'} onclose={() => (device = null)}>

@@ -7514,6 +7514,20 @@ type LauncherBedtime struct {
 	WindDownMinutes int  `json:"windDownMinutes"`
 }
 
+// LauncherCarProfile defines model for LauncherCarProfile.
+type LauncherCarProfile struct {
+	Drivers []struct {
+		MembershipId string `json:"membershipId"`
+		Name         string `json:"name"`
+	} `json:"drivers"`
+
+	// OpenWhileDriving Functions that stay open while driving, from navigation, calls, media, safety, rides and settings. Calls and safety are always in it.
+	OpenWhileDriving []string `json:"openWhileDriving"`
+
+	// VehicleId The Maintenance asset of the vehicle, or empty.
+	VehicleId string `json:"vehicleId"`
+}
+
 // LauncherCondition defines model for LauncherCondition.
 type LauncherCondition struct {
 	// Kind timeline_block, wake or responsibility.
@@ -9890,6 +9904,13 @@ type SaveJourneyRequest struct {
 	Recipients  *[]JourneyRecipientInput `json:"recipients,omitempty"`
 }
 
+// SaveLauncherCarProfileRequest defines model for SaveLauncherCarProfileRequest.
+type SaveLauncherCarProfileRequest struct {
+	Drivers          []string `json:"drivers"`
+	OpenWhileDriving []string `json:"openWhileDriving"`
+	VehicleId        *string  `json:"vehicleId,omitempty"`
+}
+
 // SaveLauncherDeviceRequest defines model for SaveLauncherDeviceRequest.
 type SaveLauncherDeviceRequest struct {
 	Level     string  `json:"level"`
@@ -11716,6 +11737,9 @@ type CreateLauncherDeviceJSONRequestBody = SaveLauncherDeviceRequest
 
 // UpdateLauncherDeviceJSONRequestBody defines body for UpdateLauncherDevice for application/json ContentType.
 type UpdateLauncherDeviceJSONRequestBody = SaveLauncherDeviceRequest
+
+// SaveLauncherCarProfileJSONRequestBody defines body for SaveLauncherCarProfile for application/json ContentType.
+type SaveLauncherCarProfileJSONRequestBody = SaveLauncherCarProfileRequest
 
 // EvaluateLauncherDeviceJSONRequestBody defines body for EvaluateLauncherDevice for application/json ContentType.
 type EvaluateLauncherDeviceJSONRequestBody = LauncherEvaluateRequest

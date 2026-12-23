@@ -8632,6 +8632,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/launcher/devices/{deviceId}/car": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A car screen's profile
+         * @description The vehicle, the people who may be chosen as the driver and the functions that stay open while driving. Only a device in car mode has one; none saved reads as the strictest defaults.
+         */
+        get: operations["getLauncherCarProfile"];
+        /**
+         * Set a car screen's profile
+         * @description Needs edit_shared on launcher. Calls and Safety stay open whatever is sent; a screen that can only be opened when parked (maintenance, fuel, driver card) is refused in the open list.
+         */
+        put: operations["saveLauncherCarProfile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/launcher/devices/{deviceId}/policy": {
         parameters: {
             query?: never;
@@ -14113,6 +14140,21 @@ export interface components {
                 school: components["schemas"]["LauncherSchool"];
                 dailyMinutes?: number;
             };
+        };
+        LauncherCarProfile: {
+            /** @description The Maintenance asset of the vehicle, or empty. */
+            vehicleId: string;
+            drivers: {
+                membershipId: string;
+                name: string;
+            }[];
+            /** @description Functions that stay open while driving, from navigation, calls, media, safety, rides and settings. Calls and safety are always in it. */
+            openWhileDriving: string[];
+        };
+        SaveLauncherCarProfileRequest: {
+            vehicleId?: string;
+            drivers: string[];
+            openWhileDriving: string[];
         };
         LauncherPolicyView: {
             deviceId: string;
@@ -42959,6 +43001,128 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLauncherCarProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherCarProfile"];
+                };
+            };
+            /** @description Not a device in car mode. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveLauncherCarProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveLauncherCarProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LauncherCarProfile"];
+                };
+            };
+            /** @description Invalid input. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Not signed in. */
             401: {

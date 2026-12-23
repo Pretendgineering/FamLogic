@@ -20,6 +20,8 @@ type LauncherService interface {
 	RetireDevice(ctx context.Context, a records.Actor, id string) error
 	GetPolicy(ctx context.Context, a records.Actor, deviceID string) (launcher.PolicyView, error)
 	SavePolicy(ctx context.Context, a records.Actor, deviceID string, version int64, p launcher.Policy) (launcher.PolicyView, error)
+	GetCar(ctx context.Context, a records.Actor, deviceID string) (launcher.CarProfile, error)
+	SaveCar(ctx context.Context, a records.Actor, deviceID string, in launcher.CarInput) (launcher.CarProfile, error)
 	Evaluate(ctx context.Context, a records.Actor, deviceID string, apps []string, usage launcher.Usage) (launcher.Evaluation, error)
 	Grant(ctx context.Context, a records.Actor, deviceID string, in launcher.GrantInput) (launcher.Grant, error)
 	Revoke(ctx context.Context, a records.Actor, deviceID, app string) error
@@ -159,6 +161,26 @@ func launcherRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LauncherServi
 			return
 		}
 		writeJSON(w, http.StatusOK, viaJSON[LauncherPolicyView](v))
+	})
+	route("GET "+b+"/devices/{deviceId}/car", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		v, err := ls.GetCar(r.Context(), a, r.PathValue("deviceId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, viaJSON[LauncherCarProfile](v))
+	})
+	route("PUT "+b+"/devices/{deviceId}/car", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SaveLauncherCarProfileRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		v, err := ls.SaveCar(r.Context(), a, r.PathValue("deviceId"), launcher.CarInput{VehicleID: derefString(in.VehicleId), Drivers: in.Drivers, OpenWhileDriving: in.OpenWhileDriving})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, viaJSON[LauncherCarProfile](v))
 	})
 	route("POST "+b+"/devices/{deviceId}/evaluate", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var in LauncherEvaluateRequest
