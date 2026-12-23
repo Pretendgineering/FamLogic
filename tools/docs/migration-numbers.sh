@@ -7,7 +7,18 @@ root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 dir=server/internal/migrate/sql
 git fetch -q origin main 2>/dev/null || true
-files="$({ ls "$dir"; git ls-tree --name-only origin/main "$dir/" 2>/dev/null | sed 's#.*/##'; } | sort -u)"
+# A file this branch removed or renamed (it was in the common ancestor and is gone here) no longer
+# counts from main, so a pull request that renumbers a migration can pass.
+base="$(git merge-base HEAD origin/main 2>/dev/null || true)"
+removed=""
+if [ -n "$base" ]; then
+  removed="$(comm -23 <(git ls-tree --name-only "$base" "$dir/" | sed 's#.*/##' | sort -u) <(ls "$dir" | sort -u))"
+fi
+main_files="$(git ls-tree --name-only origin/main "$dir/" 2>/dev/null | sed 's#.*/##' | sort -u)"
+if [ -n "$removed" ]; then
+  main_files="$(comm -23 <(printf '%s\n' "$main_files") <(printf '%s\n' "$removed"))"
+fi
+files="$({ ls "$dir"; printf '%s\n' "$main_files"; } | sort -u)"
 dups="$(printf '%s\n' "$files" | awk -F_ '{print $1}' | sort | uniq -d)"
 if [ -n "$dups" ]; then
   for n in $dups; do
