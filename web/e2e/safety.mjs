@@ -96,6 +96,7 @@ await safety.getByRole('button', { name: 'Remove Home from school' }).click();
 await page.waitForSelector('text=Arrival window removed.');
 await ctx.close();
 await browser.close();
+server.close();
 if (failures.length) {
   console.error('Safety checks failed:\n' + failures.join('\n'));
   process.exit(1);
