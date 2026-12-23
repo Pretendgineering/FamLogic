@@ -8848,10 +8848,12 @@ type Routine struct {
 	EndWhenDone  bool          `json:"endWhenDone"`
 	EndsAfterMin int           `json:"endsAfterMin"`
 	Essential    *bool         `json:"essential,omitempty"`
+	ExceptKinds  *[]string     `json:"exceptKinds,omitempty"`
 	Guided       bool          `json:"guided"`
 	Id           string        `json:"id"`
 	Kind         RoutineKind   `json:"kind"`
 	Members      []string      `json:"members"`
+	OnlyKinds    *[]string     `json:"onlyKinds,omitempty"`
 	Retired      bool          `json:"retired"`
 	Rule         *string       `json:"rule,omitempty"`
 	Start        *string       `json:"start,omitempty"`
@@ -8903,12 +8905,18 @@ type RoutineInput struct {
 
 	// Essential Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
 	Essential *bool `json:"essential,omitempty"`
-	Guided    *bool `json:"guided,omitempty"`
+
+	// ExceptKinds Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+	Guided      *bool     `json:"guided,omitempty"`
 
 	// Id Leave out to create.
 	Id      *string          `json:"id,omitempty"`
 	Kind    RoutineInputKind `json:"kind"`
 	Members *[]string        `json:"members,omitempty"`
+
+	// OnlyKinds Day profile ids. The routine starts only on these kinds of day. Left out on a save it stays as it was. An essential routine ignores it.
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
 
 	// Rule Repeat rule. Empty for a single start.
 	Rule *string `json:"rule,omitempty"`
