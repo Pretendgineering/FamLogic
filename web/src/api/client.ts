@@ -92,6 +92,7 @@ export type CareCardPick = components['schemas']['CareCardPick'];
 export type ProfileDetail = components['schemas']['ProfileDetail'];
 export type ProfileFieldInput = components['schemas']['ProfileFieldInput'];
 export type ChoreOccurrence = components['schemas']['ChoreOccurrence'];
+export type ReminderSnooze = components['schemas']['ReminderSnooze'];
 export type ChoreSettings = components['schemas']['ChoreSettings'];
 export type ChoreTrade = components['schemas']['ChoreTrade'];
 export type PendingChoreCredit = components['schemas']['PendingChoreCredit'];
@@ -494,6 +495,9 @@ export class Api {
   createAgentCredential = (groupId: string, body: components['schemas']['CreateAgentCredentialRequest']) => this.call<{ credential: AgentCredential; secret: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials`, body);
   agentCredentialAction = (groupId: string, id: string, action: 'suspend' | 'resume' | 'revoke') => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(id)}/${action}`);
   rotateAgentCredential = (groupId: string, id: string) => this.call<{ secret: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(id)}/rotate`);
+  reminderSnoozes = (groupId: string) => this.call<{ snoozes: ReminderSnooze[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`);
+  snoozeReminder = (groupId: string, recordRef: string, until: string) => this.call<ReminderSnooze>('POST', `/v1/groups/${encodeURIComponent(groupId)}/snoozes`, { recordRef, until });
+  cancelSnooze = (groupId: string, snoozeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/snoozes/${encodeURIComponent(snoozeId)}`);
   mySettings = (groupId: string) => this.call<{ settings: MySetting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/me/settings`);
   setMySetting = (groupId: string, key: string, value: boolean | string | number) => this.call<MySetting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`, { value });
   resetMySetting = (groupId: string, key: string) => this.call<MySetting>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`);

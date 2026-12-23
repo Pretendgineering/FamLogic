@@ -146,6 +146,18 @@
       "storage": "server",
       "sync": "eligible clients",
       "reset": "back to on (06AQ)"
+    },
+    {
+      "key": "snooze.shortcuts",
+      "label": "My snooze shortcuts (a comma-separated list of in1h, in3h, evening, tomorrow, weekend, nextweek)",
+      "type": "string",
+      "default": "in1h,evening,tomorrow,weekend",
+      "scope": "membership",
+      "readableBy": "self",
+      "changeableBy": "self",
+      "storage": "server",
+      "sync": "eligible clients",
+      "reset": "the usual four shortcuts (XC-SNOOZE)"
     }
   ]
 }
