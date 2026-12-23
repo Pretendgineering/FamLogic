@@ -3,6 +3,12 @@ package org.famlogic.core.dayprofiles
 import java.time.LocalDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import org.famlogic.core.api.models.AddChoreAbsenceRequest
+import org.famlogic.core.api.models.ChoreAbsence
+import org.famlogic.core.api.models.SaveWakeScheduleRequest
+import org.famlogic.core.api.models.Timeline
+import org.famlogic.core.api.models.WakeDay
+import org.famlogic.core.api.models.WakeSchedule
 import org.famlogic.core.api.models.DayAssignments
 import org.famlogic.core.api.models.DayOverrideRequest
 import org.famlogic.core.api.models.DayPreview
@@ -29,6 +35,14 @@ class FakeDays(var canAssign: Boolean = true) : DayProfilesBackend {
     override suspend fun preview(groupId: String, request: DayPreviewRequest) = DayPreview(listOf(DayPreviewChangesInner("2026-12-24", res("2026-12-24", null), res("2026-12-24", "k2"))))
     override suspend fun addRule(groupId: String, request: DayRuleRequest) { log += "rule ${request.profileId} ${request.subject} group=${request.group} days=${request.weekdays}" }
     override suspend fun addOverride(groupId: String, request: DayOverrideRequest) { log += "override ${request.profileId} ${request.from}..${request.to} ${request.subject}" }
+    var away = listOf(ChoreAbsence("a1", "m2", "2026-12-24", "2026-12-26", "Camp"), ChoreAbsence("a0", "m2", "2026-12-01", "2026-12-02"))
+    override suspend fun absences(groupId: String) = away
+    override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { log += "away ${request.memberId} ${request.from}..${request.until} ${request.reason}" }
+    override suspend fun removeAbsence(groupId: String, id: String) { log += "unaway $id" }
+    var wake = WakeSchedule("w1", "m2", "Jonas", "sun", "#3366aa", "Europe/London", mapOf("0" to WakeDay(390, 420, 1200)), true)
+    override suspend fun wakeSchedules(groupId: String) = listOf(wake)
+    override suspend fun saveWake(groupId: String, scheduleId: String, request: SaveWakeScheduleRequest): WakeSchedule { log += "wake ${request.kindDays}"; wake = wake.copy(kindDays = request.kindDays); return wake }
+    override suspend fun timelines(groupId: String) = emptyList<Timeline>()
     override suspend fun remove(groupId: String, assignmentId: String) { log += "remove $assignmentId" }
     override suspend fun makeKind(groupId: String, name: String, color: String) { log += "make $name $color" }
     override suspend fun retireKind(groupId: String, kindId: String) { log += "retire $kindId" }
@@ -62,6 +76,31 @@ class DayProfilesTest {
         m.above(false)
         m.save()
         assertEquals("rule k2 null group=true days=[0]", b.log.last().replace("days=[0]", "days=[0]"))
+    }
+
+    @Test fun awayAndWhatAKindOfDayChangesAreSetAndKept() {
+        val b = FakeDays()
+        val m = model(b)
+        m.open("g1")
+        assertEquals(listOf("a1"), m.state.value.absences.map { it.id })
+        m.awayWho("m2"); m.awayFrom("2026-12-28"); m.awayReason("Gran's")
+        m.addAway()
+        assertEquals("away m2 2026-12-28..2026-12-28 Gran's", b.log.last())
+        m.removeAway("a1")
+        assertEquals("unaway a1", b.log.last())
+        val s = m.state.value.schedules.single()
+        assertEquals(listOf("06:30", "07:00", "20:00"), m.shown(s, "k2"))
+        m.editTimes(s, "k2", 1, "7:3")
+        m.saveTimes(s, "k2")
+        assertEquals("Enter the times as hours and minutes, such as 07:30.", m.state.value.error)
+        m.editTimes(s, "k2", 1, "08:15")
+        m.saveTimes(s, "k2")
+        assertEquals("wake {k2=WakeDay(nearly=390, wake=495, bedtime=1200)}", b.log.last())
+        assertEquals(listOf("06:30", "08:15", "20:00"), m.shown(m.state.value.schedules.single(), "k2"))
+        m.clearTimes(m.state.value.schedules.single(), "k2")
+        assertEquals("wake {}", b.log.last())
+        assertEquals(390, DayWords.minutes("06:30")!! )
+        assertEquals(null, DayWords.minutes("25:00"))
     }
 
     @Test fun peopleWhoCannotAssignOnlyEditTheirOwnDays() {
