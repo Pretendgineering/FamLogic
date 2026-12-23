@@ -216,3 +216,33 @@ fun WakeTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
         }
     }
 }
+
+@Composable
+fun CountdownTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    val now = LocalNow.current()
+    val sleeps = item.settings["unit"] == "sleeps"
+    Loaded(data.countdown, "Could not load the calendar.", empty, { TileRules.countdownRows(it, now.toOffsetDateTime(), 1).isEmpty() }) { list ->
+        for (o in TileRules.countdownRows(list, now.toOffsetDateTime(), TileRules.countdownRoom(item.w, item.h))) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalAlignment = Alignment.Bottom) {
+                FamText(o.title, maxLines = 2, modifier = Modifier.weight(1f))
+                FamText(TileRules.countdownText(TileRules.daysUntil(o, now.toLocalDate(), now.zone), sleeps), weight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+fun NextMeetingTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    val now = LocalNow.current()
+    Loaded(data.nextMeeting, "Could not load family meetings.", empty, { it.meeting == null }) { n ->
+        val m = n.meeting ?: return@Loaded
+        val whenText = TileRules.whenOf(m.scheduled, now.toLocalDate(), now.zone)
+        FamText(m.title, weight = FontWeight.Bold, maxLines = 2)
+        Quiet(whenText)
+        if (item.h >= 2) {
+            if (n.chair.isNotEmpty()) Quiet("Chair: ${n.chair}")
+            for (i in m.items.take(3)) FamText(i.title, maxLines = 1)
+            if (m.items.size > 3) Quiet("${m.items.size - 3} more")
+        }
+    }
+}

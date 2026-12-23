@@ -69,4 +69,26 @@ class TileRulesTest {
     @Test fun lookAheadFollowsTheSettingAndDefaultsToTwoWeeks() {
         assertEquals(14L, TileRules.lookAhead(emptyMap())); assertEquals(30L, TileRules.lookAhead(mapOf("days" to "30"))); assertEquals(14L, TileRules.lookAhead(mapOf("days" to "x")))
     }
+
+    @Test fun countdownCountsWholeDaysAndSleepsAndShowsEachEventOnce() {
+        val today = LocalDate.of(2026, 12, 22)
+        val trip = event("Trip", "2026-12-27T09:00:00Z", "2026-12-27T10:00:00Z")
+        assertEquals(5L, TileRules.daysUntil(trip, today, ZoneOffset.UTC))
+        assertEquals("5 days", TileRules.countdownText(5, false)); assertEquals("5 sleeps", TileRules.countdownText(5, true))
+        assertEquals("Tomorrow", TileRules.countdownText(1, false)); assertEquals("1 sleep", TileRules.countdownText(1, true))
+        assertEquals("Today", TileRules.countdownText(0, false)); assertEquals("Today", TileRules.countdownText(-1, true))
+        val now = OffsetDateTime.parse("2026-12-22T12:00:00Z")
+        val rows = TileRules.countdownRows(listOf(trip, trip.copy(occurrenceKey = "again", start = trip.start.plusDays(7), end = trip.end.plusDays(7)), event("Old", "2026-12-20T09:00:00Z", "2026-12-20T10:00:00Z"), event("Party", "2026-12-24T18:00:00Z", "2026-12-24T20:00:00Z")), now, 5)
+        assertEquals(listOf("Party", "Trip"), rows.map { it.title })
+        assertEquals(1, TileRules.countdownRoom(2, 1)); assertEquals(3, TileRules.countdownRoom(2, 2)); assertEquals(5, TileRules.countdownRoom(4, 2))
+    }
+
+    @Test fun aMeetingTimeReadsAsADayAndATime() {
+        val today = LocalDate.of(2026, 12, 22)
+        // Newer Java puts a narrow no-break space before AM and PM; the words are the same.
+        fun words(s: String) = TileRules.whenOf(s, today, ZoneOffset.UTC, Locale.US).replace('\u202f', ' ')
+        assertEquals("Tomorrow, 10:00 AM", words("2026-12-23T10:00:00"))
+        assertEquals("Today, 7:30 PM", words("2026-12-22T19:30:00Z"))
+        assertEquals("Sun 27 Dec, 10:00 AM", words("2026-12-27T10:00:00"))
+    }
 }
