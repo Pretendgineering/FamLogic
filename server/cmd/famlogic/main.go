@@ -293,6 +293,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}}
 	searchHistory := &search.History{DB: db}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
+	agentSvc := &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)}
 	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
@@ -455,7 +456,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 					return err == nil && on
 				})
 			},
-			Agents:             &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)},
+			Agents:             agentSvc,
+			AgentAuth:          agentSvc,
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
 			Safety:             safetySvc,

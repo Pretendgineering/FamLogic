@@ -3222,7 +3222,7 @@ export interface paths {
         };
         /**
          * Tasks I may see, for one tab
-         * @description Tabs are tasks, checklists, chores and routines. Open tasks come first. A private task is only ever its owner's.
+         * @description Tabs are tasks, checklists, chores and routines. Open tasks come first. A private task is only ever its owner's. An agent credential with the tasks Read grant may also call this, for its own group, as its maker with at most the maker's rights.
          */
         get: operations["listTasks"];
         put?: never;
@@ -3442,7 +3442,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** One task */
+        /**
+         * One task
+         * @description An agent credential with the tasks Read grant may also call this, for its own group, as its maker with at most the maker's rights.
+         */
         get: operations["getTask"];
         put?: never;
         post?: never;
