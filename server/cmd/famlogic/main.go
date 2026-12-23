@@ -21,6 +21,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/agents"
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/api"
+	"github.com/pretendgineering/famlogic/server/internal/away"
 	"github.com/pretendgineering/famlogic/server/internal/backup"
 	"github.com/pretendgineering/famlogic/server/internal/backupdest"
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
@@ -237,7 +238,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
-	outbox := &notify.Service{DB: db, Settings: &settings.Service{DB: db, Cat: settingsCat}, Allow: func(ctx context.Context, account, group, area, action string) (bool, error) {
+	awaySvc := &away.Service{DB: db}
+	outbox := &notify.Service{DB: db, Away: awaySvc.At, Settings: &settings.Service{DB: db, Cat: settingsCat}, Allow: func(ctx context.Context, account, group, area, action string) (bool, error) {
 		d, err := policySvc.Check(ctx, account, group, area, action)
 		return d.Allowed, err
 	}}
@@ -308,7 +310,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
-	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
+	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
 		if toolID == timers.Tool {
@@ -316,7 +318,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		}
 		return nil
 	}
-	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow}
+	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow, Away: awaySvc.At}
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc

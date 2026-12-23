@@ -31,7 +31,14 @@ func (s *Service) handle(ctx context.Context, r jobs.Run) error {
 	if rt.Steps, err = s.steps(ctx, rt.ID); err != nil {
 		return err
 	}
+	loc := time.UTC
+	if l, err := time.LoadLocation(rt.Zone); err == nil && rt.Zone != "" {
+		loc = l
+	}
 	for _, m := range rt.Members {
+		if s.Away != nil && s.Away(ctx, r.GroupID, m, r.Start.In(loc)) {
+			continue
+		}
 		if err := s.begin(ctx, r.GroupID, rt, m, r.OccurrenceKey, SourceScheduled, r.Start); err != nil {
 			return err
 		}
