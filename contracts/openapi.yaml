@@ -35600,6 +35600,47 @@ components:
         entries:
           type: array
           items: {$ref: '#/components/schemas/TrackerEntry'}
+        sharedWith:
+          type: array
+          description: "The people a private goal is shared with, in member order."
+          items: {$ref: '#/components/schemas/TrackerShare'}
+        contribute:
+          type: string
+          enum: [editors, members]
+          description: "Who may add to a group goal: only those who may edit it, or every member who can see it."
+        breakdown: {type: boolean, description: "Whether each person's own total is shown. Off unless the maker turns it on."}
+        milestones:
+          type: array
+          items: {$ref: '#/components/schemas/TrackerMilestoneRow'}
+        contributions:
+          type: array
+          description: "Each person's own total on a count goal, only with the breakdown on, in member order and never ranked."
+          items: {$ref: '#/components/schemas/TrackerContribution'}
+    TrackerShare:
+      type: object
+      required: [member, canAdd]
+      properties:
+        member: {type: string}
+        canAdd: {type: boolean}
+    TrackerMilestone:
+      type: object
+      required: [label, at]
+      properties:
+        label: {type: string}
+        at: {type: number, format: double}
+    TrackerMilestoneRow:
+      type: object
+      required: [label, at, reached]
+      properties:
+        label: {type: string}
+        at: {type: number, format: double}
+        reached: {type: boolean}
+    TrackerContribution:
+      type: object
+      required: [member, total]
+      properties:
+        member: {type: string}
+        total: {type: number, format: double}
     TrackerList:
       type: object
       required: [trackers]
@@ -35616,6 +35657,19 @@ components:
         direction: {type: string, enum: [up, down]}
         deadline: {type: string}
         shared: {type: boolean}
+        sharedWith:
+          type: array
+          description: "Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it."
+          items: {$ref: '#/components/schemas/TrackerShare'}
+        contribute:
+          type: string
+          enum: [editors, members]
+          description: "members lets every member who can see a group goal add to it. Leaving it out keeps what is there."
+        breakdown: {type: boolean, description: "Show each person's own total on a count goal. Leaving it out keeps what is there."}
+        milestones:
+          type: array
+          description: "Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them."
+          items: {$ref: '#/components/schemas/TrackerMilestone'}
     TrackerEntryRequest:
       type: object
       required: [value]
