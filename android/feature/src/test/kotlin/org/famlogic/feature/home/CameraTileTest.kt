@@ -57,7 +57,7 @@ class CameraTileTest {
     private fun show(b: FakeCams, camera: String): CameraTileModel {
         val m = CameraTileModel({ b }, CoroutineScope(Dispatchers.Unconfined), now = { LocalTime.of(9, 5) })
         m.open("g1")
-        val item = TileItem("camera-1", "camera", 2, 2, 0, 0, if (camera.isEmpty()) emptyMap() else mapOf("camera" to camera))
+        val item = TileItem("camera-1", "camera.mine", 2, 2, 0, 0, if (camera.isEmpty()) emptyMap() else mapOf("camera" to camera))
         rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp).height(300.dp)) { CameraTileView(item, m) } } }
         rule.waitForIdle()
         return m

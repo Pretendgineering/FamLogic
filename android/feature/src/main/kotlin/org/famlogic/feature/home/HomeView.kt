@@ -189,7 +189,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" || it.id == "camera" }
+private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" || it.id == "camera.mine" }
 
 /** The tiles that may be added here. Apps and Folder only where the Launcher is providing them. */
 @Composable
@@ -217,7 +217,7 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
                 for ((v, l) in picks) FamChoice(l, picked == v, { editor.setSetting(item.id, "notice", v) })
                 FamText("A Board note shows live and follows its permissions. Edit it on the Bulletin Board.", style = FamTextStyle.Hint, color = Fam.colors.muted)
             }
-            if (item.tile == "camera") {
+            if (item.tile == "camera.mine") {
                 val picks = LocalCameraPicks.current
                 val chosen = (item.settings["camera"] as? String).orEmpty()
                 FamText("Camera", style = FamTextStyle.Hint, color = Fam.colors.muted)
@@ -232,7 +232,7 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
                 continue
             }
             for (st in settings) {
-                if (st.key == "notice" || (st.key == "text" && picked.isNotEmpty()) || (item.tile == "camera" && st.key == "camera")) continue
+                if (st.key == "notice" || (st.key == "text" && picked.isNotEmpty()) || (item.tile == "camera.mine" && st.key == "camera")) continue
                 val current = item.settings[st.key]
                 when (st.type) {
                     "boolean" -> {
@@ -475,7 +475,7 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "picture_frame" -> PictureFrameTile(item, TileCatalog.find(item.tile)?.empty ?: "")
             "apps" -> LocalLauncherTiles.current?.let { AppsTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
             "folder" -> LocalLauncherTiles.current?.let { FolderTileView(item, it, TileCatalog.find(item.tile)?.empty ?: "") } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
-            "camera" -> CameraTileView(item, LocalCameraTile.current)
+            "camera.mine" -> CameraTileView(item, LocalCameraTile.current)
             "search" -> SearchTile(item, LocalTileData.current.recentSearches, LocalOpenSearch.current)
             "note" -> {
                 val ref = (item.settings["notice"] as? String)?.takeIf { TileRules.splitNotice(it) != null }

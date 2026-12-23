@@ -240,7 +240,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val tiles by model.tileData.state.collectAsState()
         val wantsPictures = homeItems.any { it.tile == "picture_frame" }
         LaunchedEffect(active.groupId, wantsPictures, LocalChangesSeen.current) { if (wantsPictures) model.pictures.load(active.groupId) }
-        val wantsCameras = homeItems.any { it.tile == "camera" }
+        val wantsCameras = homeItems.any { it.tile == "camera.mine" }
         LaunchedEffect(active.groupId, wantsCameras, LocalChangesSeen.current) { if (wantsCameras) model.cameraTile.open(active.groupId) }
         var quickOpen by rememberSaveable { mutableStateOf(false) }
         var searchOpen by rememberSaveable { mutableStateOf(false) }
