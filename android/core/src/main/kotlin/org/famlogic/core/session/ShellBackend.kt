@@ -53,6 +53,7 @@ interface ShellBackend {
     val search: org.famlogic.core.search.SearchBackend get() = org.famlogic.core.search.NoSearchBackend
     val templates: org.famlogic.core.tasks.TemplatesBackend get() = org.famlogic.core.tasks.NoTemplatesBackend
     val safety: org.famlogic.core.safety.SafetyBackend get() = org.famlogic.core.safety.NoSafetyBackend
+    val safeJourney: org.famlogic.core.safety.SafeJourneyBackend get() = org.famlogic.core.safety.NoSafeJourneyBackend
     val emergency: org.famlogic.core.safety.EmergencyBackend get() = org.famlogic.core.safety.NoEmergencyBackend
     val vault: org.famlogic.core.vault.VaultBackend get() = org.famlogic.core.vault.NoVaultBackend
     val mySettings: org.famlogic.core.notices.SettingsBackend get() = org.famlogic.core.notices.NoSettingsBackend
@@ -144,6 +145,7 @@ class ApiBackend(
     override val search = org.famlogic.core.search.ApiSearchBackend(baseUrl, client)
     override val templates = org.famlogic.core.tasks.ApiTemplatesBackend(baseUrl, client)
     override val safety = org.famlogic.core.safety.ApiSafetyBackend(baseUrl, client)
+    override val safeJourney = org.famlogic.core.safety.ApiSafeJourneyBackend(baseUrl, client)
     override val emergency = org.famlogic.core.safety.ApiEmergencyBackend(baseUrl, client)
     override val vault = org.famlogic.core.vault.ApiVaultBackend(baseUrl, client)
     override val mySettings = org.famlogic.core.notices.ApiSettingsBackend(baseUrl, client)
