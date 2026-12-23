@@ -29,7 +29,9 @@ object TileCatalog {
         TileInfo("search", "Search", "Search everything you can open", listOf("2x1", "2x2", "4x2"), essential = mapOf("2x1" to "A search box", "2x2" to "A search box and your latest searches", "4x2" to "A search box and your latest searches")),
         TileInfo("board", "Bulletin Board", "No notices right now", listOf("2x2", "4x2"), listOf(TileSetting("board", "Board", "string", "")), source = true, essential = mapOf("2x2" to "The most important notice", "4x2" to "The most important two notices")),
         TileInfo("feed", "Family Feed", "No posts yet", listOf("2x2", "4x2"), source = true, essential = mapOf("2x2" to "The newest post and who wrote it", "4x2" to "The newest two posts")),
-        TileInfo("note", "Note", "Tap to write a note", listOf("2x1", "2x2", "4x2"), listOf(TileSetting("text", "Note text", "string", ""), TileSetting("notice", "Board note", "string", "")), essential = mapOf("2x1" to "The first line of the note", "2x2" to "The note, up to the tile's height", "4x2" to "The whole note, wrapped"))
+        TileInfo("note", "Note", "Tap to write a note", listOf("2x1", "2x2", "4x2"), listOf(TileSetting("text", "Note text", "string", ""), TileSetting("notice", "Board note", "string", "")), essential = mapOf("2x1" to "The first line of the note", "2x2" to "The note, up to the tile's height", "4x2" to "The whole note, wrapped")),
+        TileInfo("apps", "Apps", "No apps to show", listOf("1x1", "2x1", "2x2"), essential = mapOf("1x1" to "The word Apps, opening the app list", "2x1" to "The word Apps and how many apps are open to you", "2x2" to "The word Apps and the favourite apps that are open to you")),
+        TileInfo("folder", "Folder", "This folder has no apps", listOf("1x1", "2x2"), listOf(TileSetting("name", "Folder name", "string", "Folder"), TileSetting("apps", "Apps in this folder", "string", "")), essential = mapOf("1x1" to "The folder's name and how many apps are in it", "2x2" to "The folder's name and its apps"))
     )
 
     fun find(id: String): TileInfo? = tiles.firstOrNull { it.id == id }

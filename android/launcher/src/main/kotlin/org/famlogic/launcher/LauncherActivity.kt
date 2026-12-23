@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +40,8 @@ import org.famlogic.core.session.Screen
 import org.famlogic.core.session.ShellModel
 import org.famlogic.core.store.KeystoreSessionStore
 import org.famlogic.core.ui.ButtonKind
+import org.famlogic.feature.launcher.LauncherTiles
+import org.famlogic.feature.launcher.LocalLauncherTiles
 import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamTheme
 import org.famlogic.feature.launcher.AppDrawer
@@ -152,6 +155,7 @@ class LauncherActivity : ComponentActivity() {
                 if (++n % 5 == 0) vm.launcher.refresh(installed.list())
             }
         }
+        val tiles = LauncherTiles(vm.launcher, { prefs }, ::open, { apps = true })
         FamTheme(vm.settings.load()) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 when {
@@ -162,7 +166,7 @@ class LauncherActivity : ComponentActivity() {
                     l.global.bedtime || l.global.windDown -> CalmPage(if (l.global.bedtime) "It is bedtime." else "Bedtime is soon.") { apps = false }
                     main != null && !l.chosen && !skipped && shell.activeGroupId != null ->
                         ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(), onSkip = { skipped = true })
-                    else -> ShellRoot(vm.shell)
+                    else -> CompositionLocalProvider(LocalLauncherTiles provides tiles) { ShellRoot(vm.shell) }
                 }
                 if (main != null && !apps) {
                     FamButton("Apps", { apps = true }, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 88.dp), kind = ButtonKind.Primary)
