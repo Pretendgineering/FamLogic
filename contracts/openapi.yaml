@@ -33188,10 +33188,10 @@ components:
     SafetySosRequest:
       type: object
       properties:
-        position: {$ref: '#/components/schemas/SafetyFix'}
-        lastKnown: {$ref: '#/components/schemas/SafetyFix'}
         note: {type: string}
         practice: {type: boolean, description: "A rehearsal: recorded, sent to nobody."}
+        position: {$ref: '#/components/schemas/SafetyFix'}
+        lastKnown: {$ref: '#/components/schemas/SafetyFix'}
     SafetySosRespondRequest:
       type: object
       required: [response]
@@ -33276,13 +33276,13 @@ components:
       type: object
       required: [durationMin]
       properties:
-        shareLocation: {type: boolean, description: "Let the people who acknowledge watching see where I am while the journey is active."}
         destination: {type: string, description: "A label of up to 80 characters; never coordinates."}
         durationMin: {type: integer}
         checkInEveryMin: {type: integer, description: "0 for none, otherwise 5 minutes or more and no longer than the journey."}
         graceMin: {type: integer, description: "0 for the default of 10, up to 60."}
         watchers: {type: array, items: {type: string}, description: "Membership ids asked to watch."}
         practice: {type: boolean}
+        shareLocation: {type: boolean, description: "Let the people who acknowledge watching see where I am while the journey is active."}
     SafeJourneyExtend:
       type: object
       required: [minutes]

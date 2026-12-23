@@ -14792,11 +14792,11 @@ export interface components {
             rides: components["schemas"]["SafetyRide"][];
         };
         SafetySosRequest: {
-            position?: components["schemas"]["SafetyFix"];
-            lastKnown?: components["schemas"]["SafetyFix"];
             note?: string;
             /** @description A rehearsal: recorded, sent to nobody. */
             practice?: boolean;
+            position?: components["schemas"]["SafetyFix"];
+            lastKnown?: components["schemas"]["SafetyFix"];
         };
         SafetySosRespondRequest: {
             /** @enum {string} */
@@ -14877,8 +14877,6 @@ export interface components {
             views?: components["schemas"]["EmergencyCardView"][];
         };
         SafeJourneyInput: {
-            /** @description Let the people who acknowledge watching see where I am while the journey is active. */
-            shareLocation?: boolean;
             /** @description A label of up to 80 characters; never coordinates. */
             destination?: string;
             durationMin: number;
@@ -14889,6 +14887,8 @@ export interface components {
             /** @description Membership ids asked to watch. */
             watchers?: string[];
             practice?: boolean;
+            /** @description Let the people who acknowledge watching see where I am while the journey is active. */
+            shareLocation?: boolean;
         };
         SafeJourneyExtend: {
             minutes: number;
