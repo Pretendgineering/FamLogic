@@ -2,13 +2,13 @@
   // Safety: check in, who I tell, and arrival windows. Sent and acknowledged are shown apart: sent
   // means handed to the notification outbox, never delivered or seen. Practice sends nothing. This does
   // not contact emergency services, and the screen says so.
-  import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type SafetyAlert, type SafetyContact, type SafetyNudge, type SafetyPlan, type SafetyRide } from '../api/client';
+  import { onDestroy, onMount } from 'svelte';
+  import { Api, ApiError, type GroupMembership, type Member, type SafetyAlert, type SafetyContact, type SafetyNudge, type SafetyPlan, type SafetyRide, type SafetySos } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
-  import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, rideAnswerLine, timeToMinutes } from './words';
+  import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -18,6 +18,11 @@
   let plans = $state<SafetyPlan[]>([]);
   let nudges = $state<SafetyNudge[]>([]);
   let rides = $state<SafetyRide[]>([]);
+  let sosList = $state<SafetySos[]>([]);
+  let counting = $state(0);
+  let timer: ReturnType<typeof setInterval> | undefined;
+  let sosPractice = $state(false);
+  let sosEta = $state<Record<string, string>>({});
   let nudgeTo = $state('');
   let rideNote = $state('');
   let rideTo = $state<string[]>([]);
@@ -46,13 +51,14 @@
 
   async function load() {
     try {
-      const [m, c, a, p, n, r] = await Promise.all([api.members(group.groupId), api.safetyContacts(group.groupId), api.safetyAlerts(group.groupId), api.safetyPlans(group.groupId), api.safetyNudges(group.groupId), api.safetyRides(group.groupId)]);
+      const [m, c, a, p, n, r, so] = await Promise.all([api.members(group.groupId), api.safetyContacts(group.groupId), api.safetyAlerts(group.groupId), api.safetyPlans(group.groupId), api.safetyNudges(group.groupId), api.safetyRides(group.groupId), api.safetySos(group.groupId)]);
       members = m.members;
       contacts = c.contacts;
       alerts = a.alerts;
       plans = p.plans;
       nudges = n.nudges;
       rides = r.rides;
+      sosList = so.sos;
       roles = Object.fromEntries(contacts.map((x) => [x.membershipId, x.role]));
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load Safety.';
@@ -60,6 +66,27 @@
     loaded = true;
   }
   onMount(() => void load());
+  onDestroy(() => clearInterval(timer));
+
+  // The cancel countdown is the phone's or browser's own: nothing is sent until it reaches zero, and Cancel
+  // sends nothing at all. There is no hold gesture to manage.
+  function beginSos() {
+    counting = 5;
+    clearInterval(timer);
+    timer = setInterval(() => {
+      counting -= 1;
+      if (counting <= 0) {
+        clearInterval(timer);
+        counting = 0;
+        void act('sos', () => api.startSafetySos(group.groupId, checkNote.trim(), sosPractice), sosPractice ? 'Practice SOS: nothing was sent.' : 'SOS sent.');
+      }
+    }, 1000);
+  }
+  function cancelSos() {
+    clearInterval(timer);
+    counting = 0;
+    note = 'Cancelled. Nothing was sent.';
+  }
   $effect(() => {
     refresh;
     if (loaded) void load();
@@ -111,6 +138,43 @@
 <section class="safety" aria-label="Safety">
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if note}<Banner kind="info">{note}</Banner>{/if}
+
+  <Card title="SOS">
+    <div class="stack">
+      <p class="quiet">Tells everyone you chose, at once, even if they have quiet hours on. It does not contact emergency services and does not send where you are. If you need help right now, call emergency services yourself.</p>
+      {#if counting > 0}
+        <p role="status" class="count">Sending in {counting}. Press Cancel to stop it.</p>
+        <div class="acts"><Button variant="secondary" onclick={cancelSos}>Cancel</Button></div>
+      {:else}
+        <label class="check"><input type="checkbox" bind:checked={sosPractice} /> Practice SOS: send nothing</label>
+        <div class="acts"><button class="sos" type="button" onclick={beginSos}>SOS</button></div>
+      {/if}
+      {#if contacts.length === 0}<p class="quiet">Nobody is chosen under Who I tell, so an SOS would reach nobody.</p>{/if}
+      <ul class="plain">
+        {#each sosList as x (x.id)}
+          <li>
+            <strong>{x.subjectId === group.membershipId ? 'Your SOS' : `SOS from ${x.subject}`}</strong>{x.practice ? ' (practice)' : ''}{x.state === 'resolved' ? ' (ended)' : ''}{x.note ? `: ${x.note}` : ''}
+            <ul class="plain sub">
+              {#each x.recipients as r (r.membershipId)}<li>{sosRecipientLine(r)}</li>{/each}
+              {#if x.state === 'active' && x.subjectId === group.membershipId && x.recipients.length === 0}<li>Nobody was told.</li>{/if}
+            </ul>
+            {#if x.state === 'active' && x.subjectId === group.membershipId}
+              <div class="acts">
+                <Button busy={busy === `ok${x.id}`} onclick={() => void act(`ok${x.id}`, () => api.resolveSafetySos(group.groupId, x.id), 'Ended. Your contacts were told.')}>I am OK</Button>
+                <Button variant="secondary" busy={busy === 'sos'} onclick={() => void act('sos', () => api.startSafetySos(group.groupId, checkNote.trim(), x.practice), 'Sent again to anyone who has not answered.')}>Send again</Button>
+              </div>
+            {:else if x.state === 'active'}
+              <div class="acts">
+                <Button variant="secondary" busy={busy === `se${x.id}`} onclick={() => void act(`se${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'seen', 0), 'Marked as seen.')}>I have seen it</Button>
+                <label class="f">Minutes until you get there <input inputmode="numeric" bind:value={sosEta[x.id]} /></label>
+                <Button busy={busy === `om${x.id}`} onclick={() => void act(`om${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'on_my_way', Number(sosEta[x.id] ?? 0)), 'Answered.')}>On my way</Button>
+              </div>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    </div>
+  </Card>
 
   <Card title="Check in">
     <div class="stack">
@@ -295,5 +359,8 @@
   .f { display: grid; gap: var(--s1); min-width: 0; }
   .f input, .f select { min-height: var(--control-min); min-width: 0; }
   fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; }
-  .acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
+  .acts { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: end; }
+  .count { font-weight: bold; }
+  .sos { min-height: 64px; min-width: 64px; padding: var(--s3) var(--s5); font: inherit; font-weight: bold; font-size: var(--font-card); border: 0; border-radius: var(--r-field); background: var(--c-sos); color: var(--c-on-sos); cursor: pointer; }
+  .sos:focus-visible { outline: 3px solid var(--c-text); outline-offset: 2px; }
 </style>

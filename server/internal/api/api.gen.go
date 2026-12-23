@@ -3270,19 +3270,19 @@ func (e SafetyRecipientRole) Valid() bool {
 
 // Defines values for SafetyRecipientState.
 const (
-	Failed    SafetyRecipientState = "failed"
-	Sent      SafetyRecipientState = "sent"
-	Simulated SafetyRecipientState = "simulated"
+	SafetyRecipientStateFailed    SafetyRecipientState = "failed"
+	SafetyRecipientStateSent      SafetyRecipientState = "sent"
+	SafetyRecipientStateSimulated SafetyRecipientState = "simulated"
 )
 
 // Valid indicates whether the value is a known member of the SafetyRecipientState enum.
 func (e SafetyRecipientState) Valid() bool {
 	switch e {
-	case Failed:
+	case SafetyRecipientStateFailed:
 		return true
-	case Sent:
+	case SafetyRecipientStateSent:
 		return true
-	case Simulated:
+	case SafetyRecipientStateSimulated:
 		return true
 	default:
 		return false
@@ -3336,16 +3336,73 @@ func (e SafetyRideAnswerEtaState) Valid() bool {
 
 // Defines values for SafetyRideAnswerRequestAnswer.
 const (
-	Cannot  SafetyRideAnswerRequestAnswer = "cannot"
-	OnMyWay SafetyRideAnswerRequestAnswer = "on_my_way"
+	SafetyRideAnswerRequestAnswerCannot  SafetyRideAnswerRequestAnswer = "cannot"
+	SafetyRideAnswerRequestAnswerOnMyWay SafetyRideAnswerRequestAnswer = "on_my_way"
 )
 
 // Valid indicates whether the value is a known member of the SafetyRideAnswerRequestAnswer enum.
 func (e SafetyRideAnswerRequestAnswer) Valid() bool {
 	switch e {
-	case Cannot:
+	case SafetyRideAnswerRequestAnswerCannot:
 		return true
-	case OnMyWay:
+	case SafetyRideAnswerRequestAnswerOnMyWay:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetySosState.
+const (
+	SafetySosStateActive   SafetySosState = "active"
+	SafetySosStateResolved SafetySosState = "resolved"
+)
+
+// Valid indicates whether the value is a known member of the SafetySosState enum.
+func (e SafetySosState) Valid() bool {
+	switch e {
+	case SafetySosStateActive:
+		return true
+	case SafetySosStateResolved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetySosRecipientState.
+const (
+	SafetySosRecipientStateFailed    SafetySosRecipientState = "failed"
+	SafetySosRecipientStateSent      SafetySosRecipientState = "sent"
+	SafetySosRecipientStateSimulated SafetySosRecipientState = "simulated"
+)
+
+// Valid indicates whether the value is a known member of the SafetySosRecipientState enum.
+func (e SafetySosRecipientState) Valid() bool {
+	switch e {
+	case SafetySosRecipientStateFailed:
+		return true
+	case SafetySosRecipientStateSent:
+		return true
+	case SafetySosRecipientStateSimulated:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetySosRespondRequestResponse.
+const (
+	SafetySosRespondRequestResponseOnMyWay SafetySosRespondRequestResponse = "on_my_way"
+	SafetySosRespondRequestResponseSeen    SafetySosRespondRequestResponse = "seen"
+)
+
+// Valid indicates whether the value is a known member of the SafetySosRespondRequestResponse enum.
+func (e SafetySosRespondRequestResponse) Valid() bool {
+	switch e {
+	case SafetySosRespondRequestResponseOnMyWay:
+		return true
+	case SafetySosRespondRequestResponseSeen:
 		return true
 	default:
 		return false
@@ -6806,6 +6863,27 @@ type HomeStarters struct {
 	Templates []HomeStarter `json:"templates"`
 }
 
+// HouseholdAwayRequest defines model for HouseholdAwayRequest.
+type HouseholdAwayRequest struct {
+	// Except Membership ids who are not away.
+	Except *[]string `json:"except,omitempty"`
+
+	// From The first day away, like 2026-12-24.
+	From string `json:"from"`
+
+	// Reason Seen only by each person and people who may set absences.
+	Reason *string `json:"reason,omitempty"`
+
+	// Until The last day away.
+	Until string `json:"until"`
+}
+
+// HouseholdAwayResult defines model for HouseholdAwayResult.
+type HouseholdAwayResult struct {
+	// People How many people were set away.
+	People int `json:"people"`
+}
+
 // ImmichSource defines model for ImmichSource.
 type ImmichSource struct {
 	Created time.Time `json:"created"`
@@ -7748,6 +7826,22 @@ type MealShoppingPreview struct {
 // MealSlots defines model for MealSlots.
 type MealSlots struct {
 	Slots []string `json:"slots"`
+}
+
+// MealSuggestion defines model for MealSuggestion.
+type MealSuggestion struct {
+	// LastPlanned The most recent day it was planned, such as 2026-12-21
+	LastPlanned string  `json:"lastPlanned"`
+	RecipeId    *string `json:"recipeId,omitempty"`
+
+	// Times How often it was planned in the last six months
+	Times int    `json:"times"`
+	Title string `json:"title"`
+}
+
+// MealSuggestions defines model for MealSuggestions.
+type MealSuggestions struct {
+	Suggestions []MealSuggestion `json:"suggestions"`
 }
 
 // Meeting defines model for Meeting.
@@ -8750,6 +8844,7 @@ type Routine struct {
 	Emoji        *string       `json:"emoji,omitempty"`
 	EndWhenDone  bool          `json:"endWhenDone"`
 	EndsAfterMin int           `json:"endsAfterMin"`
+	Essential    *bool         `json:"essential,omitempty"`
 	Guided       bool          `json:"guided"`
 	Id           string        `json:"id"`
 	Kind         RoutineKind   `json:"kind"`
@@ -8801,8 +8896,11 @@ type RoutineInput struct {
 	EndWhenDone *bool   `json:"endWhenDone,omitempty"`
 
 	// EndsAfterMin 0 means until the next start or closed by hand.
-	EndsAfterMin *int  `json:"endsAfterMin,omitempty"`
-	Guided       *bool `json:"guided,omitempty"`
+	EndsAfterMin *int `json:"endsAfterMin,omitempty"`
+
+	// Essential Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
+	Essential *bool `json:"essential,omitempty"`
+	Guided    *bool `json:"guided,omitempty"`
 
 	// Id Leave out to create.
 	Id      *string          `json:"id,omitempty"`
@@ -9141,6 +9239,66 @@ type SafetyRideRequest struct {
 	// To Membership ids asked.
 	To []string `json:"to"`
 }
+
+// SafetySos defines model for SafetySos.
+type SafetySos struct {
+	At         string `json:"at"`
+	Id         string `json:"id"`
+	LastSentAt string `json:"lastSentAt"`
+	Note       string `json:"note"`
+	Practice   bool   `json:"practice"`
+
+	// Recipients Empty when I have no contacts, so nobody was told.
+	Recipients []SafetySosRecipient `json:"recipients"`
+	ResolvedAt string               `json:"resolvedAt"`
+	State      SafetySosState       `json:"state"`
+	Subject    string               `json:"subject"`
+	SubjectId  string               `json:"subjectId"`
+}
+
+// SafetySosState defines model for SafetySos.State.
+type SafetySosState string
+
+// SafetySosList defines model for SafetySosList.
+type SafetySosList struct {
+	Sos []SafetySos `json:"sos"`
+}
+
+// SafetySosRecipient defines model for SafetySosRecipient.
+type SafetySosRecipient struct {
+	AnsweredAt   string `json:"answeredAt"`
+	EtaMin       int    `json:"etaMin"`
+	MembershipId string `json:"membershipId"`
+	Name         string `json:"name"`
+
+	// Response Empty until answered, then seen or on_my_way.
+	Response string `json:"response"`
+	SentAt   string `json:"sentAt"`
+
+	// State Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+	State SafetySosRecipientState `json:"state"`
+}
+
+// SafetySosRecipientState Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+type SafetySosRecipientState string
+
+// SafetySosRequest defines model for SafetySosRequest.
+type SafetySosRequest struct {
+	Note *string `json:"note,omitempty"`
+
+	// Practice A rehearsal: recorded, sent to nobody.
+	Practice *bool `json:"practice,omitempty"`
+}
+
+// SafetySosRespondRequest defines model for SafetySosRespondRequest.
+type SafetySosRespondRequest struct {
+	// EtaMin My own estimate in minutes, 1 to 120, for on my way.
+	EtaMin   *int                            `json:"etaMin,omitempty"`
+	Response SafetySosRespondRequestResponse `json:"response"`
+}
+
+// SafetySosRespondRequestResponse defines model for SafetySosRespondRequest.Response.
+type SafetySosRespondRequestResponse string
 
 // SaveDisplayProfileRequest defines model for SaveDisplayProfileRequest.
 type SaveDisplayProfileRequest struct {
@@ -10427,6 +10585,18 @@ type PreviewMealShoppingParams struct {
 	Days *int `form:"days,omitempty" json:"days,omitempty"`
 }
 
+// SuggestMealsParams defines parameters for SuggestMeals.
+type SuggestMealsParams struct {
+	// Day The day to suggest for, 2026-12-21
+	Day string `form:"day" json:"day"`
+
+	// AvoidDays Days to leave out a meal after it was planned, 10 if left out, at most 60
+	AvoidDays *int `form:"avoidDays,omitempty" json:"avoidDays,omitempty"`
+
+	// Limit How many to return, 8 if left out, at most 20
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // WhatCanIMakeParams defines parameters for WhatCanIMake.
 type WhatCanIMakeParams struct {
 	// Servings Work out every recipe for this many servings. Left out means each recipe as saved.
@@ -10632,6 +10802,9 @@ type AcceptChecklistTemplateJSONRequestBody = AcceptChecklistTemplateRequest
 
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
+
+// SetHouseholdAwayJSONRequestBody defines body for SetHouseholdAway for application/json ContentType.
+type SetHouseholdAwayJSONRequestBody = HouseholdAwayRequest
 
 // ReturnFromChoreAbsenceJSONRequestBody defines body for ReturnFromChoreAbsence for application/json ContentType.
 type ReturnFromChoreAbsenceJSONRequestBody = ReturnFromChoreAbsenceRequest
@@ -11097,6 +11270,12 @@ type AnswerSafetyRideJSONRequestBody = SafetyRideAnswerRequest
 
 // EndSafetyRideJSONRequestBody defines body for EndSafetyRide for application/json ContentType.
 type EndSafetyRideJSONRequestBody = SafetyRideEndRequest
+
+// StartSafetySosJSONRequestBody defines body for StartSafetySos for application/json ContentType.
+type StartSafetySosJSONRequestBody = SafetySosRequest
+
+// RespondSafetySosJSONRequestBody defines body for RespondSafetySos for application/json ContentType.
+type RespondSafetySosJSONRequestBody = SafetySosRespondRequest
 
 // SetScreenPinJSONRequestBody defines body for SetScreenPin for application/json ContentType.
 type SetScreenPinJSONRequestBody = SetScreenPinRequest

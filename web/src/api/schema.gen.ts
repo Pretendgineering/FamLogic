@@ -5045,6 +5045,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chores/absences/household": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set everyone in the group away for the same days
+         * @description Household Away mode. Records one absence for each person, except those listed, so each can still come back early alone. Needs the assign grant.
+         */
+        post: operations["setHouseholdAway"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chores/absences/{absenceId}": {
         parameters: {
             query?: never;
@@ -6590,6 +6612,28 @@ export interface paths {
          * @description Worked out from the plan each time. Leftovers add nothing. Nothing is changed and no stock is touched.
          */
         get: operations["previewMealShopping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/meals/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Meals the family has had before, for a day
+         * @description Worked out from the plan's own history, with no outside service. Most often planned first, then the longest since last planned. Leaves out anything planned within the last avoidDays before the day or already coming up, and leftovers. Needs view. Nothing is changed.
+         */
+        get: operations["suggestMeals"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8957,6 +9001,78 @@ export interface paths {
          * @description Picked up, or no longer needed. Only the asker.
          */
         post: operations["endSafetyRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/sos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * SOS alerts I raised or was sent
+         * @description A contact sees only their own row; the person sees every contact. Sent means handed to the notification outbox, never delivered or seen.
+         */
+        get: operations["listSafetySos"];
+        put?: never;
+        /**
+         * Raise an SOS
+         * @description Sent at once and urgently to all my contacts, whatever their quiet hours. The phone shows its own short cancel countdown before calling this. A retry returns the SOS already active; pressing again re-sends to those who have not answered. No position is attached. FamLogic never contacts emergency services.
+         */
+        post: operations["startSafetySos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/sos/{sosId}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer an SOS sent to me
+         * @description Seen, or on my way with my own estimate in minutes. Opening a notice is not answering.
+         */
+        post: operations["respondSafetySos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/sos/{sosId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I am OK
+         * @description Ends my own SOS and tells the contacts who were sent it.
+         */
+        post: operations["resolveSafetySos"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11809,6 +11925,20 @@ export interface components {
             occurrenceKey: string;
             member: string;
         };
+        HouseholdAwayRequest: {
+            /** @description The first day away, like 2026-12-24. */
+            from: string;
+            /** @description The last day away. */
+            until: string;
+            /** @description Seen only by each person and people who may set absences. */
+            reason?: string;
+            /** @description Membership ids who are not away. */
+            except?: string[];
+        };
+        HouseholdAwayResult: {
+            /** @description How many people were set away. */
+            people: number;
+        };
         ReturnFromChoreAbsenceRequest: {
             /** @description The first day back, like 2026-12-24. Today when left out. */
             day?: string;
@@ -12037,6 +12167,8 @@ export interface components {
             endWhenDone?: boolean;
             carryover?: boolean;
             guided?: boolean;
+            /** @description Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was. */
+            essential?: boolean;
             steps: components["schemas"]["RoutineStep"][];
         };
         Routine: {
@@ -12053,6 +12185,7 @@ export interface components {
             endWhenDone: boolean;
             carryover: boolean;
             guided: boolean;
+            essential?: boolean;
             retired: boolean;
             steps: components["schemas"]["RoutineStep"][];
         };
@@ -12375,6 +12508,17 @@ export interface components {
         };
         MealShoppingPreview: {
             lines: components["schemas"]["MealPreviewLine"][];
+        };
+        MealSuggestion: {
+            title: string;
+            recipeId?: string;
+            /** @description How often it was planned in the last six months */
+            times: number;
+            /** @description The most recent day it was planned, such as 2026-12-21 */
+            lastPlanned: string;
+        };
+        MealSuggestions: {
+            suggestions: components["schemas"]["MealSuggestion"][];
         };
         MealCookChore: {
             choreId: string;
@@ -13639,6 +13783,48 @@ export interface components {
         };
         SafetyRideList: {
             rides: components["schemas"]["SafetyRide"][];
+        };
+        SafetySosRequest: {
+            note?: string;
+            /** @description A rehearsal: recorded, sent to nobody. */
+            practice?: boolean;
+        };
+        SafetySosRespondRequest: {
+            /** @enum {string} */
+            response: "seen" | "on_my_way";
+            /** @description My own estimate in minutes, 1 to 120, for on my way. */
+            etaMin?: number;
+        };
+        SafetySosRecipient: {
+            membershipId: string;
+            name: string;
+            /**
+             * @description Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+             * @enum {string}
+             */
+            state: "sent" | "simulated" | "failed";
+            sentAt: string;
+            /** @description Empty until answered, then seen or on_my_way. */
+            response: string;
+            etaMin: number;
+            answeredAt: string;
+        };
+        SafetySos: {
+            id: string;
+            subject: string;
+            subjectId: string;
+            note: string;
+            practice: boolean;
+            /** @enum {string} */
+            state: "active" | "resolved";
+            at: string;
+            lastSentAt: string;
+            resolvedAt: string;
+            /** @description Empty when I have no contacts, so nobody was told. */
+            recipients: components["schemas"]["SafetySosRecipient"][];
+        };
+        SafetySosList: {
+            sos: components["schemas"]["SafetySos"][];
         };
     };
     responses: never;
@@ -29866,6 +30052,68 @@ export interface operations {
             };
         };
     };
+    setHouseholdAway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HouseholdAwayRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HouseholdAwayResult"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     removeChoreAbsence: {
         parameters: {
             query?: never;
@@ -34860,6 +35108,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MealShoppingPreview"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    suggestMeals: {
+        parameters: {
+            query: {
+                /** @description The day to suggest for, 2026-12-21 */
+                day: string;
+                /** @description Days to leave out a meal after it was planned, 10 if left out, at most 60 */
+                avoidDays?: number;
+                /** @description How many to return, 8 if left out, at most 20 */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealSuggestions"];
                 };
             };
             /** @description Not valid. */
@@ -42745,6 +43058,230 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafetySos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySosList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    startSafetySos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetySosRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    respondSafetySos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetySosRespondRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySos"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    resolveSafetySos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                sosId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetySos"];
                 };
             };
             /** @description Not signed in. */

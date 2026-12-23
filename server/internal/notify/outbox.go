@@ -33,6 +33,9 @@ var ErrBadInput = errors.New("notify: incomplete or unknown notice")
 type Notice struct {
 	GroupID, AccountID, Category, RecordRef string
 	Priority, Preview                       string
+	// Essential says the notice is about something that must not wait for someone to be back (a medication
+	// or animal-care routine, a safety check). It alerts even while the person is away.
+	Essential bool
 }
 
 // Allow answers whether an account holds an action in a group's area.

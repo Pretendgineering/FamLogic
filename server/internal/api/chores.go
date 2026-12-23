@@ -31,6 +31,7 @@ type ChoreService interface {
 	Substitute(ctx context.Context, a records.Actor, taskID, key, member string) error
 	AddAbsence(ctx context.Context, a records.Actor, member, from, until, reason string) (chores.Absence, error)
 	RemoveAbsence(ctx context.Context, a records.Actor, id string) error
+	AwayHousehold(ctx context.Context, a records.Actor, from, until, reason string, except []string) (int, error)
 	ReturnEarly(ctx context.Context, a records.Actor, id, day string) error
 	Absences(ctx context.Context, a records.Actor) ([]chores.Absence, error)
 	Pending(ctx context.Context, a records.Actor) ([]chores.PendingCredit, error)
@@ -412,6 +413,30 @@ func choreRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChoreService) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/chores/absences/household", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in HouseholdAwayRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		reason := ""
+		if in.Reason != nil {
+			reason = *in.Reason
+		}
+		var except []string
+		if in.Except != nil {
+			except = *in.Except
+		}
+		n, err := cs.AwayHousehold(r.Context(), a, in.From, in.Until, reason, except)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, HouseholdAwayResult{People: n})
 	}))
 	mux.HandleFunc("POST /v1/groups/{groupId}/chores/absences/{absenceId}/return", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		a, ok := resolve(w, r, p, true)

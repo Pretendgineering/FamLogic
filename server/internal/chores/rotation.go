@@ -386,6 +386,63 @@ func (s *Service) AddAbsence(ctx context.Context, a Actor, member, from, until, 
 	return ab, err
 }
 
+// AwayHousehold records that everyone in the group is away for the same days, except the people listed.
+// It is the household Away mode: the same absences as one by one, so nothing else reads a second place and
+// each person can still come back early alone. It needs the assign grant, like any absence. It returns how
+// many people were set away.
+func (s *Service) AwayHousehold(ctx context.Context, a Actor, from, until, reason string, except []string) (int, error) {
+	me, err := s.membership(ctx, a)
+	if err != nil {
+		return 0, err
+	}
+	if ok, err := s.may(ctx, a, "assign"); err != nil {
+		return 0, err
+	} else if !ok {
+		return 0, ErrNotAllowed
+	}
+	if !validDate(from) || !validDate(until) || until < from {
+		return 0, fmt.Errorf("%w: give dates like 2026-12-24, ending on or after the start", ErrBad)
+	}
+	if utf8.RuneCountInString(reason) > 200 {
+		return 0, fmt.Errorf("%w: the reason is too long", ErrBad)
+	}
+	skip := map[string]bool{}
+	for _, m := range except {
+		skip[m] = true
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM memberships WHERE group_id = ? AND removed_at IS NULL ORDER BY id`, a.GroupID)
+	if err != nil {
+		return 0, err
+	}
+	var who []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		if !skip[id] {
+			who = append(who, id)
+		}
+	}
+	rows.Close()
+	if len(who) == 0 {
+		return 0, fmt.Errorf("%w: nobody is left to be away", ErrBad)
+	}
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
+	for _, m := range who {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO chore_absences (id, group_id, member_id, from_date, until_date, reason, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+			ids.New("ca", s.now()), a.GroupID, m, from, until, reason, me, ts(s.now())); err != nil {
+			return 0, err
+		}
+	}
+	return len(who), tx.Commit()
+}
+
 // RemoveAbsence takes one back.
 func (s *Service) RemoveAbsence(ctx context.Context, a Actor, id string) error {
 	if _, err := s.membership(ctx, a); err != nil {

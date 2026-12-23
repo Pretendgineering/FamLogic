@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, timeToMinutes } from './words';
+import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
 
 describe('safety words', () => {
   it('reads and writes times', () => {
@@ -19,5 +19,11 @@ describe('safety words', () => {
     expect(rideAnswerLine({ name: 'Pat', answer: 'on_my_way', etaMin: 1, etaState: 'ok' })).toBe('Pat is on the way, about 1 minute');
     expect(rideAnswerLine({ name: 'Pat', answer: 'on_my_way', etaMin: 12, etaState: 'stale' })).toBe('Pat is on the way, about 12 minutes, not updated for a while');
     expect(rideAnswerLine({ name: 'Pat', answer: 'cannot', etaMin: 0, etaState: 'unavailable' })).toBe('Pat cannot');
+  });
+  it('words an SOS row with sent and answered apart and never claims help', () => {
+    expect(sosRecipientLine({ name: 'Jules', state: 'sent', response: '', etaMin: 0 })).toBe('Jules: Sent, no answer yet');
+    expect(sosRecipientLine({ name: 'Jules', state: 'sent', response: 'on_my_way', etaMin: 15 })).toBe('Jules: Sent, on the way, about 15 minutes');
+    expect(sosRecipientLine({ name: 'Pat', state: 'failed', response: '', etaMin: 0 })).toBe('Pat: Could not be sent, no answer yet');
+    expect(sosRecipientLine({ name: 'Pat', state: 'simulated', response: 'seen', etaMin: 0 })).toBe('Pat: Would have been sent, has seen it');
   });
 });
