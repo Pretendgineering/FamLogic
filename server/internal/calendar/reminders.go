@@ -160,13 +160,17 @@ func (s *Service) remind(ctx context.Context, group string, ev Event, in Instanc
 	}
 	sent := 0
 	for _, m := range who {
-		res, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO calendar_reminders_sent (event_id, occurrence, lead_minutes, member_id, sent_at) VALUES (?, ?, ?, ?, ?)`,
-			ev.ID, in.OccurrenceKey, lead, m.member, s.now().Format(time.RFC3339Nano))
+		held := !ev.followsDay(s.kindFor(ctx, group, m.member, in.Start.Format("2006-01-02")))
+		res, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO calendar_reminders_sent (event_id, occurrence, lead_minutes, member_id, sent_at, held) VALUES (?, ?, ?, ?, ?, ?)`,
+			ev.ID, in.OccurrenceKey, lead, m.member, s.now().Format(time.RFC3339Nano), b2i(held))
 		if err != nil {
 			return sent, err
 		}
 		if n, _ := res.RowsAffected(); n == 0 {
 			continue // already sent
+		}
+		if held {
+			continue // kept for the person to see, never sent
 		}
 		if _, _, err := s.Notify.Notify(ctx, notify.Notice{GroupID: group, AccountID: m.account, Category: Family, RecordRef: ev.ID}); err != nil {
 			// Forget the mark so the next sweep tries again.
@@ -221,4 +225,61 @@ func (s *Service) reminderRecipients(ctx context.Context, ev Event, occurrence s
 		out = append(out, person{m, acc})
 	}
 	return out, nil
+}
+
+// followsDay says whether a reminder may go to someone whose kind of day is kind ("" when unknown: it is sent).
+func (e Event) followsDay(kind string) bool {
+	if kind == "" {
+		return true
+	}
+	for _, k := range e.ExceptKinds {
+		if k == kind {
+			return false
+		}
+	}
+	if len(e.OnlyKinds) == 0 {
+		return true
+	}
+	for _, k := range e.OnlyKinds {
+		if k == kind {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) kindFor(ctx context.Context, group, member, day string) string {
+	if s.Kind == nil {
+		return ""
+	}
+	k, _, err := s.Kind(ctx, group, member, day)
+	if err != nil {
+		return ""
+	}
+	return k
+}
+
+// HeldReminders lists the days (newest first, up to 30) on which the person's own reminders for an event were held back for their kind of day.
+func (s *Service) HeldReminders(ctx context.Context, a Actor, eventID string) ([]string, error) {
+	var member string
+	if err := s.DB.QueryRowContext(ctx, `SELECT id FROM memberships WHERE group_id = ? AND account_id = ? AND removed_at IS NULL`, a.GroupID, a.AccountID).Scan(&member); err != nil {
+		return []string{}, nil
+	}
+	if _, err := s.GetEvent(ctx, a, eventID); err != nil {
+		return nil, err
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT DISTINCT substr(occurrence, 1, 10) AS d FROM calendar_reminders_sent WHERE event_id = ? AND member_id = ? AND held = 1 ORDER BY d DESC LIMIT 30`, eventID, member)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []string{}
+	for rows.Next() {
+		var d string
+		if err := rows.Scan(&d); err != nil {
+			return nil, err
+		}
+		out = append(out, d)
+	}
+	return out, rows.Err()
 }

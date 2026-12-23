@@ -4791,6 +4791,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/events/{eventId}/held-reminders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Days on which my reminders for an event were held back
+         * @description Only the signed-in person's own days, newest first. A reminder is held when its event names kinds of day that do not fit that person's day. It says nothing about which kind of day it was.
+         */
+        get: operations["listHeldEventReminders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/events/{eventId}": {
         parameters: {
             query?: never;
@@ -11719,6 +11742,10 @@ export interface components {
             private: boolean;
             /** @description Minutes before an occurrence starts that a reminder goes out, each different, up to a week. Reminders reach the organiser and the invitees who have not declined, within five minutes of their time. */
             reminders: number[];
+            /** @description Optional. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             audience: components["schemas"]["CalendarAudience"];
         };
         CreateCalendarEventRequest: {
@@ -11736,6 +11763,10 @@ export interface components {
             rDates?: string[];
             /** @description Minutes before an occurrence starts that a reminder goes out. */
             reminders?: number[];
+            /** @description Optional. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Optional. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
             audience?: components["schemas"]["CalendarAudience"];
             changeId: string;
         };
@@ -11763,6 +11794,10 @@ export interface components {
             rule?: string;
             /** @description Replaces the reminders (series and following scopes). An empty list turns them off. */
             reminders?: number[];
+            /** @description Replaces the list (series and following scopes). An empty list clears it. Reminders reach only people whose kind of day for that date is one of these. A person whose kind of day is not known is still reminded. */
+            onlyKinds?: string[];
+            /** @description Replaces the list (series and following scopes). An empty list clears it. Reminders are held back from people whose kind of day for that date is one of these. The person can see which days were held. Urgent and Safety reminders never use it. */
+            exceptKinds?: string[];
         };
         CalendarEventEdit: {
             event: components["schemas"]["CalendarEvent"];
@@ -30106,6 +30141,49 @@ export interface operations {
             };
             /** @description The group is archived, or the item changed in a way that could not be merged. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHeldEventReminders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The days. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        days: string[];
+                    };
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -59,6 +59,7 @@ type CalendarService interface {
 	Subscribe(ctx context.Context, a records.Actor, in calendar.SubscribeInput) (calendar.Calendar, calendar.SourceInfo, error)
 	CreateGuestLink(ctx context.Context, a records.Actor, eventID string, in calendar.GuestInput) (calendar.GuestLink, string, error)
 	GuestLinks(ctx context.Context, a records.Actor, eventID string) ([]calendar.GuestLink, error)
+	HeldReminders(ctx context.Context, a records.Actor, eventID string) ([]string, error)
 	RevokeGuestLink(ctx context.Context, a records.Actor, eventID, linkID string) error
 	GuestView(ctx context.Context, token string) (calendar.GuestView, error)
 	GuestRSVP(ctx context.Context, token, response string, extra int, answer string) error
@@ -172,7 +173,14 @@ func apiEvent(e calendar.Event) CalendarEvent {
 	}
 	return CalendarEvent{Id: e.ID, Revision: e.Revision, Uid: e.UID, CalendarId: e.CalendarID, Title: e.Title, Notes: e.Notes, Location: e.Location, Start: e.Start, End: e.End,
 		Zone: e.Zone, AllDay: e.AllDay, Rule: e.Rule, ExDates: nonNil(e.ExDates), RDates: nonNil(e.RDates), Overrides: ov, SplitFrom: e.SplitFrom, Owner: e.Owner,
-		Private: e.Private, Audience: apiAudience(e.Audience), Reminders: nonNilInts(e.Reminders), Category: catPtr(e.Category)}
+		Private: e.Private, Audience: apiAudience(e.Audience), Reminders: nonNilInts(e.Reminders), Category: catPtr(e.Category), OnlyKinds: kindsPtr(e.OnlyKinds), ExceptKinds: kindsPtr(e.ExceptKinds)}
+}
+
+func kindsPtr(k []string) *[]string {
+	if len(k) == 0 {
+		return nil
+	}
+	return &k
 }
 
 func catPtr(c string) *string {
@@ -644,6 +652,12 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		if in.Reminders != nil {
 			e.Reminders = *in.Reminders
 		}
+		if in.OnlyKinds != nil {
+			e.OnlyKinds = *in.OnlyKinds
+		}
+		if in.ExceptKinds != nil {
+			e.ExceptKinds = *in.ExceptKinds
+		}
 		out, err := cs.CreateEvent(r.Context(), a, e)
 		if err != nil {
 			fail(w, err)
@@ -659,8 +673,18 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		}
 		writeJSON(w, http.StatusOK, apiEvent(e))
 	})
+	route("GET "+g+"/events/{eventId}/held-reminders", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		d, err := cs.HeldReminders(r.Context(), a, r.PathValue("eventId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, struct {
+			Days []string `json:"days"`
+		}{d})
+	})
 	patchOf := func(in EditCalendarEventRequest) calendar.Patch {
-		return calendar.Patch{CalendarID: in.CalendarId, Title: in.Title, Notes: in.Notes, Location: in.Location, Category: in.Category, Start: in.Start, End: in.End, Zone: in.Zone, Rule: in.Rule, Reminders: in.Reminders}
+		return calendar.Patch{CalendarID: in.CalendarId, Title: in.Title, Notes: in.Notes, Location: in.Location, Category: in.Category, Start: in.Start, End: in.End, Zone: in.Zone, Rule: in.Rule, Reminders: in.Reminders, OnlyKinds: in.OnlyKinds, ExceptKinds: in.ExceptKinds}
 	}
 	route("PATCH "+g+"/events/{eventId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var in EditCalendarEventRequest
