@@ -1,0 +1,210 @@
+package dayprofiles
+
+import (
+	"errors"
+	"testing"
+)
+
+func TestResolveOrderAndConflicts(t *testing.T) {
+	// 2026-12-21 is a Monday.
+	school := Rule{ID: "r1", Subject: "sam", ProfileID: "school", Weekdays: 0b0011111, CreatedAt: "1"}
+	weekend := Rule{ID: "r2", Subject: "sam", ProfileID: "free", Weekdays: 0b1100000, CreatedAt: "2"}
+	groupHoliday := Rule{ID: "r3", Subject: "", ProfileID: "holiday", From: "2026-12-21", To: "2027-01-03", CreatedAt: "3"}
+	rules := []Rule{school, weekend}
+	if got := Resolve("sam", "2026-12-21", rules, nil); got.ProfileID != "school" || got.Source != "rule" || got.Scope != "person" {
+		t.Fatalf("Monday: %+v", got)
+	}
+	if got := Resolve("sam", "2026-12-20", rules, nil); got.ProfileID != "free" {
+		t.Fatalf("Sunday: %+v", got)
+	}
+	if got := Resolve("robin", "2026-12-21", rules, nil); got.Source != "none" || got.ProfileID != "" {
+		t.Fatalf("someone else's rule leaked: %+v", got)
+	}
+	// A person's own rule beats a group rule, even a dated one; a group rule fills days the person has no rule for.
+	rules = append(rules, groupHoliday)
+	if got := Resolve("sam", "2026-12-22", rules, nil); got.ProfileID != "school" {
+		t.Fatalf("person before group: %+v", got)
+	}
+	if got := Resolve("robin", "2026-12-22", rules, nil); got.ProfileID != "holiday" || got.Scope != "group" {
+		t.Fatalf("group rule for someone with none: %+v", got)
+	}
+	// An override beats every rule and leaves the rules alone.
+	over := Override{ID: "o1", Subject: "sam", ProfileID: "sick", From: "2026-12-22", To: "2026-12-23", CreatedAt: "4"}
+	if got := Resolve("sam", "2026-12-22", rules, []Override{over}); got.ProfileID != "sick" || got.Source != "override" {
+		t.Fatalf("override: %+v", got)
+	}
+	if got := Resolve("sam", "2026-12-24", rules, []Override{over}); got.ProfileID != "school" {
+		t.Fatalf("after the override ends the rule is back: %+v", got)
+	}
+	// A dated rule beats an undated one; a shorter span beats a longer one; the newest wins a true tie and says so.
+	dated := Rule{ID: "r4", Subject: "sam", ProfileID: "camp", From: "2026-12-21", To: "2026-12-25", CreatedAt: "5"}
+	if got := Resolve("sam", "2026-12-21", append(rules, dated), nil); got.ProfileID != "camp" {
+		t.Fatalf("dated before undated: %+v", got)
+	}
+	short := Rule{ID: "r5", Subject: "sam", ProfileID: "trip", From: "2026-12-21", To: "2026-12-22", CreatedAt: "6"}
+	if got := Resolve("sam", "2026-12-21", append(rules, dated, short), nil); got.ProfileID != "trip" || got.Conflict {
+		t.Fatalf("shorter span: %+v", got)
+	}
+	twin := Rule{ID: "r6", Subject: "sam", ProfileID: "night", From: "2026-12-21", To: "2026-12-22", CreatedAt: "7"}
+	got := Resolve("sam", "2026-12-21", append(rules, dated, short, twin), nil)
+	if got.ProfileID != "night" || !got.Conflict || len(got.Others) != 1 || got.Others[0] != "r5" {
+		t.Fatalf("a tie: %+v", got)
+	}
+	if got := Resolve("sam", "not a date", rules, nil); got.Source != "none" {
+		t.Fatalf("bad date: %+v", got)
+	}
+}
+
+func TestWhoCanMakeSetAndSeeWhat(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, err := f.c.SaveProfile(ctx, f.teenA, ProfileInput{Name: "School day", Color: "#3366aa"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a teenager made a kind of day: %v", err)
+	}
+	school, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "School day", Color: "#3366aa", Icon: "book"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sick, _ := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "Sick day", Color: "#aa3333"})
+	if _, err := f.c.SaveProfile(ctx, f.robin, ProfileInput{Name: "  school   DAY ", Color: "#112233"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a duplicate name: %v", err)
+	}
+	if _, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "Bad", Color: "blue"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a bad colour: %v", err)
+	}
+	// Everyone can see the list of kinds of day, which names nobody.
+	if l, err := f.c.Profiles(ctx, f.casey); err != nil || len(l) != 2 {
+		t.Fatalf("a child sees the list: %v %v", l, err)
+	}
+	// Only an adult sets days for someone else; a teenager or child cannot set their own either.
+	for _, who := range []struct {
+		a    string
+		act  func() error
+		name string
+	}{
+		{"teen for self", func() error {
+			_, err := f.c.AddRule(ctx, f.teenA, RuleInput{Subject: f.teenMem, ProfileID: school.ID})
+			return err
+		}, "a teenager setting their own"},
+		{"child override for self", func() error {
+			_, err := f.c.AddOverride(ctx, f.casey, OverrideInput{Subject: f.caseyMem, ProfileID: sick.ID, From: "2026-12-21", To: "2026-12-21"})
+			return err
+		}, "a child setting their own"},
+		{"teen for group", func() error {
+			_, err := f.c.AddRule(ctx, f.teenA, RuleInput{ProfileID: school.ID})
+			return err
+		}, "a teenager setting the group"},
+	} {
+		if err := who.act(); !errors.Is(err, ErrNotAllowed) {
+			t.Errorf("%s was allowed: %v", who.name, err)
+		}
+	}
+	rule, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: school.ID, Weekdays: []int{0, 1, 2, 3, 4}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.AddOverride(ctx, f.robin, OverrideInput{Subject: f.caseyMem, ProfileID: sick.ID, From: "2026-12-22", To: "2026-12-22"}); err != nil {
+		t.Fatal(err)
+	}
+	// Casey sees their own days, but not a sibling's; the teenager sees neither Casey's nor anyone's but their own.
+	if days, err := f.c.Days(ctx, f.casey, f.caseyMem, "2026-12-21", 3); err != nil || days[0].ProfileID != school.ID || days[1].ProfileID != sick.ID || days[1].Source != "override" {
+		t.Fatalf("Casey's own days: %+v %v", days, err)
+	}
+	if _, err := f.c.Days(ctx, f.casey, f.teenMem, "2026-12-21", 3); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("Casey read Sam's days: %v", err)
+	}
+	if _, err := f.c.Days(ctx, f.teenA, f.caseyMem, "2026-12-21", 3); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a teenager read Casey's days: %v", err)
+	}
+	if _, err := f.c.Assignments(ctx, f.casey, f.julesMem); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("Casey read an adult's assignments: %v", err)
+	}
+	if _, err := f.c.Days(ctx, f.jules, "mem_nobody", "2026-12-21", 3); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("someone who is not in the group: %v", err)
+	}
+	// Removing needs the same permission as making.
+	if err := f.c.Remove(ctx, f.casey, rule.ID); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("Casey removed their own rule: %v", err)
+	}
+	if err := f.c.Remove(ctx, f.jules, rule.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.c.Remove(ctx, f.jules, rule.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("twice: %v", err)
+	}
+}
+
+func TestRetiredKindOfDayStopsApplyingAndAnotherGroupCannotUseIt(t *testing.T) {
+	f, ctx := newFx(t)
+	school, _ := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "School day", Color: "#3366aa"})
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: school.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.c.RetireProfile(ctx, f.casey, school.ID); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a child retired a kind of day: %v", err)
+	}
+	if err := f.c.RetireProfile(ctx, f.jules, school.ID); err != nil {
+		t.Fatal(err)
+	}
+	days, _ := f.c.Days(ctx, f.jules, f.caseyMem, "2026-12-21", 1)
+	if days[0].ProfileID != "" {
+		t.Fatalf("a retired kind of day still applies: %+v", days)
+	}
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: school.ID}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a rule for a retired kind of day: %v", err)
+	}
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: "dp_other_group"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a rule for a kind of day from nowhere: %v", err)
+	}
+	if again, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "School day", Color: "#3366aa"}); err != nil || again.ID == school.ID {
+		t.Fatalf("the name is free again once retired: %v %v", again, err)
+	}
+}
+
+func TestPreviewShowsTheDaysAChangeWouldAlterAndSavesNothing(t *testing.T) {
+	f, ctx := newFx(t)
+	school, _ := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "School day", Color: "#3366aa"})
+	holiday, _ := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "Holiday", Color: "#33aa66"})
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: school.ID, Weekdays: []int{0, 1, 2, 3, 4}}); err != nil {
+		t.Fatal(err)
+	}
+	diff, err := f.c.Preview(ctx, f.jules, f.caseyMem, "2026-12-21", 14, Change{Override: &OverrideInput{ProfileID: holiday.ID, From: "2026-12-22", To: "2026-12-24"}})
+	if err != nil || len(diff) != 3 || diff[0].Before.ProfileID != school.ID || diff[0].After.ProfileID != holiday.ID {
+		t.Fatalf("preview: %+v %v", diff, err)
+	}
+	as, _ := f.c.Assignments(ctx, f.jules, f.caseyMem)
+	if len(as.Overrides) != 0 || len(as.Rules) != 1 {
+		t.Fatalf("a preview saved something: %+v", as)
+	}
+	// A weekend rule for the group changes the weekend days for someone with no rule of their own.
+	diff, err = f.c.Preview(ctx, f.jules, f.julesMem, "2026-12-21", 14, Change{Group: true, Rule: &RuleInput{ProfileID: holiday.ID, Weekdays: []int{5, 6}}})
+	if err != nil || len(diff) != 4 {
+		t.Fatalf("group preview: %d %v", len(diff), err)
+	}
+	if _, err := f.c.Preview(ctx, f.casey, f.caseyMem, "2026-12-21", 14, Change{Override: &OverrideInput{ProfileID: holiday.ID, From: "2026-12-22", To: "2026-12-24"}}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a child previewing a change they could not make: %v", err)
+	}
+	if _, err := f.c.Preview(ctx, f.jules, f.caseyMem, "2026-12-21", 100, Change{Override: &OverrideInput{ProfileID: holiday.ID, From: "2026-12-22", To: "2026-12-24"}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("too many days: %v", err)
+	}
+	if _, err := f.c.Preview(ctx, f.jules, f.caseyMem, "2026-12-21", 7, Change{}); !errors.Is(err, ErrBad) {
+		t.Fatalf("nothing to preview: %v", err)
+	}
+}
+
+func TestBadRulesAreRefused(t *testing.T) {
+	f, ctx := newFx(t)
+	school, _ := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "School day", Color: "#3366aa"})
+	for name, in := range map[string]RuleInput{
+		"weekday 7":     {Subject: f.caseyMem, ProfileID: school.ID, Weekdays: []int{7}},
+		"end first":     {Subject: f.caseyMem, ProfileID: school.ID, From: "2026-12-25", To: "2026-12-24"},
+		"not a date":    {Subject: f.caseyMem, ProfileID: school.ID, From: "Christmas"},
+		"outside group": {Subject: "mem_elsewhere", ProfileID: school.ID},
+	} {
+		if _, err := f.c.AddRule(ctx, f.jules, in); err == nil {
+			t.Errorf("%s was accepted", name)
+		}
+	}
+	if _, err := f.c.AddOverride(ctx, f.jules, OverrideInput{Subject: f.caseyMem, ProfileID: school.ID, From: "2026-12-25"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("an override with no end: %v", err)
+	}
+}

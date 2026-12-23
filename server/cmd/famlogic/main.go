@@ -31,6 +31,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/config"
 	"github.com/pretendgineering/famlogic/server/internal/crypto"
 	"github.com/pretendgineering/famlogic/server/internal/datadir"
+	"github.com/pretendgineering/famlogic/server/internal/dayprofiles"
 	"github.com/pretendgineering/famlogic/server/internal/dietary"
 	"github.com/pretendgineering/famlogic/server/internal/displays"
 	"github.com/pretendgineering/famlogic/server/internal/export"
@@ -264,6 +265,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
+	dayProfileSvc := &dayprofiles.Service{DB: db, Allow: recordsSvc.Allow}
 	exportSvc := &export.Service{Tasks: taskSvc, Calendars: calendarSvc, Contacts: profileSvc, Albums: albumSvc, Files: blobSvc, Meetings: meetingSvc, Member: recordsSvc.MembershipOf}
 	timelineSvc := &timelines.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
@@ -370,6 +372,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Meals:              mealSvc,
 			Progress:           progressSvc,
 			Export:             exportSvc,
+			DayProfiles:        dayProfileSvc,
 			Places:             placeSvc,
 			Location:           locationSvc,
 			PrivacyZones:       zoneSvc,
