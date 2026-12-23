@@ -3279,6 +3279,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
 
+**Built in S22 task 15 (Proposed engineering choices):** a meal's dialog offers its leftovers as a separate later meal (default the next day, Lunch when the group has that meal) using the existing leftover link, so they add nothing to the shopping preview and claim nothing about who ate the first dinner. When the recipe has a newer version the same dialog can list what changed (servings, ingredients added, removed or re-measured, reworded steps) before the person chooses the existing update. Web only; substitutions for a dietary conflict wait for a reviewed substitution list the spec does not yet define.
+
 #### Acceptance · `QA-MEALS` · not run
 
 - [ ] Move a dinner from Tuesday to Thursday and reopen its shopping preview. No duplicate ingredients are added; the old display date refreshes.

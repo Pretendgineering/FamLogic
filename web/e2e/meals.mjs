@@ -28,7 +28,7 @@ page.on('console', (m) => lines.push(m.text()));
 const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
 const dayOf = (n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let linked = '';
-let meals = [{ id: 'ml1', day: dayOf(1), slot: 'Dinner', title: 'Soup', servings: 4 }, { id: 'ml2', day: dayOf(5), slot: 'Lunch', title: 'Satay', servings: 4, recipeId: 'rc1', recipeRev: 1 }];
+let meals = [{ id: 'ml1', day: dayOf(1), slot: 'Dinner', title: 'Soup', servings: 4 }, { id: 'ml2', day: dayOf(5), slot: 'Lunch', title: 'Satay', servings: 4, recipeId: 'rc1', recipeRev: 1, newerRev: 2 }];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -41,6 +41,10 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
   if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }] });
   if (u.pathname === '/v1/groups/g1/recipes') return json({ recipes: [{ id: 'rc1', ownerId: 'm1', audience: 'group', rev: 1, latestRev: 1, title: 'Satay', servings: 4, canEdit: true, ingredients: [{ name: 'Peanut butter', quantity: 100, unit: 'g' }, { name: 'Rice', quantity: 200, unit: 'g' }], steps: ['Cook.'] }] });
+  if (u.pathname === '/v1/groups/g1/recipes/rc1') {
+    const old = u.searchParams.get('rev') === '1';
+    return json({ id: 'rc1', ownerId: 'm1', audience: 'group', rev: old ? 1 : 2, latestRev: 2, title: 'Satay', servings: old ? 4 : 6, canEdit: true, steps: ['Grill'], ingredients: [{ name: 'Peanut butter', quantity: old ? 100 : 150, unit: 'g' }, { name: 'Rice', quantity: 200, unit: 'g' }, ...(old ? [] : [{ name: 'Lime', quantity: 1 }])] });
+  }
   if (u.pathname === '/v1/groups/g1/profiles') return json({ profiles: [{ id: 'pr1', name: 'Sam', preferredName: 'Sam', species: '', memorial: false }, { id: 'pr2', name: 'Biscuit', preferredName: 'Biscuit', species: 'Dog', memorial: false }] });
   if (u.pathname === '/v1/groups/g1/dietary-check') { const b = req.postDataJSON(); calls.push(`DIET ${b.diners.join('+')}`); return json({ conflicts: [{ ingredient: 'Peanut butter', person: 'pr1', tag: 't1', label: 'peanuts', kind: 'allergy', level: 'required' }], unchecked: ['Rice'], diners: b.diners.length, note: 'Matching is by ingredient name only.' }); }
   if (u.pathname === '/v1/groups/g1/meals/slots') return json({ slots: ['Breakfast', 'Lunch', 'Dinner'] });
@@ -51,6 +55,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/meals/cooks' && req.method() === 'GET') return json({ choreId: linked });
   if (u.pathname === '/v1/groups/g1/meals/cooks' && req.method() === 'PUT') { linked = req.postDataJSON().choreId; calls.push(`LINK ${linked}`); return json({ choreId: linked }); }
   if (u.pathname === '/v1/groups/g1/meals/cooks/fill') { calls.push('FILL'); return json({ set: 1 }); }
+  if (u.pathname === '/v1/groups/g1/meals' && req.method() === 'POST') { const b = req.postDataJSON(); calls.push(`PLAN ${b.day}|${b.slot}|${b.title}|${b.leftoverOf ?? ''}`); return json({ id: 'ml9', ...b, servings: b.servings ?? 4 }, 201); }
   const m = u.pathname.match(/^\/v1\/groups\/g1\/meals\/(ml\d)$/);
   if (m && req.method() === 'PATCH') {
     const b = req.postDataJSON();
@@ -88,7 +93,14 @@ await page.click('dialog[open] button:has-text("Check this meal against food tag
 await page.waitForSelector('dialog[open] >> text=Must avoid peanuts');
 check(calls.includes('DIET pr1'), 'only the person card is checked, not the pet: ' + calls.join(','));
 check(await page.isVisible('dialog[open] >> text=Not checked, so not clear: Rice'), 'an unplaced ingredient is not called clear');
-await page.keyboard.press('Escape');
+await page.click('dialog[open] button:has-text("See what changed")');
+await page.waitForSelector('dialog[open] .changes li:has-text("Serves 6 instead of 4")');
+check(await page.isVisible('dialog[open] .changes li:has-text("Peanut butter: 150 g instead of 100 g")') && await page.isVisible('dialog[open] .changes li:has-text("New ingredient: Lime, 1")'), 'the changes between recipe versions are listed');
+check(await page.isVisible('dialog[open] legend:has-text("Plan the leftovers")'), 'a meal offers its leftovers');
+await page.selectOption('dialog[open] fieldset.left select', 'Dinner');
+await page.click('dialog[open] button:has-text("Plan leftovers")');
+await page.waitForTimeout(300);
+check(calls.some((c) => /^PLAN \d{4}-\d\d-\d\d\|Dinner\|Leftover Satay\|ml\d$/.test(c)), 'leftovers are planned as their own meal that points at the first: ' + calls.join(','));
 await page.selectOption('.meals select >> nth=0', 'ch1');
 await page.waitForSelector('.meals button:has-text("Choose cooks for this week")');
 check(calls.includes('LINK ch1'), 'choosing a chore links its rotation');
