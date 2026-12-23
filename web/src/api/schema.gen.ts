@@ -13762,6 +13762,8 @@ export interface components {
             weekdays: number[];
             from?: string;
             to?: string;
+            /** @description Repeats every that many weeks, counted from the week of the first day. 1 is every week. */
+            everyWeeks?: number;
         };
         DayOverride: {
             id: string;
@@ -13778,6 +13780,8 @@ export interface components {
             weekdays?: number[];
             from?: string;
             to?: string;
+            /** @description Every that many weeks from the week of the first day, which it then needs. Left out is every week. */
+            everyWeeks?: number;
         };
         SchoolImportRequest: {
             /** @description The membership id of the child the calendar is for. */

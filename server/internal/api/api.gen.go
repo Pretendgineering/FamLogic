@@ -6055,9 +6055,11 @@ type DayResolutionSource string
 
 // DayRule defines model for DayRule.
 type DayRule struct {
-	From      *string `json:"from,omitempty"`
-	Id        string  `json:"id"`
-	ProfileId string  `json:"profileId"`
+	// EveryWeeks Repeats every that many weeks, counted from the week of the first day. 1 is every week.
+	EveryWeeks *int    `json:"everyWeeks,omitempty"`
+	From       *string `json:"from,omitempty"`
+	Id         string  `json:"id"`
+	ProfileId  string  `json:"profileId"`
 
 	// Subject A membership id; left out for the whole group.
 	Subject *string `json:"subject,omitempty"`
@@ -6069,9 +6071,11 @@ type DayRule struct {
 
 // DayRuleRequest defines model for DayRuleRequest.
 type DayRuleRequest struct {
-	From      *string `json:"from,omitempty"`
-	Group     *bool   `json:"group,omitempty"`
-	ProfileId string  `json:"profileId"`
+	// EveryWeeks Every that many weeks from the week of the first day, which it then needs. Left out is every week.
+	EveryWeeks *int    `json:"everyWeeks,omitempty"`
+	From       *string `json:"from,omitempty"`
+	Group      *bool   `json:"group,omitempty"`
+	ProfileId  string  `json:"profileId"`
 
 	// Subject A membership id. Left out with group true means the whole group; left out otherwise means me.
 	Subject  *string `json:"subject,omitempty"`
