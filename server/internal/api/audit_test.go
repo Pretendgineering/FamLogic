@@ -3,6 +3,8 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -107,5 +109,41 @@ func TestChangesAreRecordedOnlyWhenTheySucceedAndNeverWithTheirContents(t *testi
 	raw := do(h, "GET", "/v1/server/audit", admin, nil).Body.String()
 	if strings.Contains(raw, "Kitchen tablet") {
 		t.Fatalf("the contents never reach the log: %s", raw)
+	}
+}
+
+type authOnly struct{ Identity }
+
+func (authOnly) Authenticate(context.Context, string) (identity.Principal, error) {
+	return identity.Principal{AccountID: "acc_jules", DeviceID: "dev_1"}, nil
+}
+
+type sink struct{ got []audit.Entry }
+
+func (s *sink) RecordLater(_ context.Context, e audit.Entry) { s.got = append(s.got, e) }
+
+func TestARouteCanNameTheExactActionAndOnlyASuccessIsRecorded(t *testing.T) {
+	mux := http.NewServeMux()
+	fail := false
+	mux.HandleFunc("PUT /v1/groups/{groupId}/chat/supervision/{membershipId}", func(w http.ResponseWriter, r *http.Request) {
+		if fail {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		setAuditAction(w, "chat.supervision.on")
+		w.WriteHeader(http.StatusOK)
+	})
+	s := &sink{}
+	h := auditing(mux, authOnly{}, s)
+	call := func() {
+		req := httptest.NewRequest("PUT", "/v1/groups/grp_1/chat/supervision/mem_robin", nil)
+		req.Header.Set("Authorization", "Bearer x")
+		h.ServeHTTP(httptest.NewRecorder(), req)
+	}
+	call()
+	fail = true
+	call()
+	if len(s.got) != 1 || s.got[0].Action != "chat.supervision.on" || s.got[0].Group != "grp_1" || s.got[0].Target != "mem_robin" || s.got[0].Actor != "acc_jules" {
+		t.Fatalf("only the one that worked, with its exact action: %+v", s.got)
 	}
 }

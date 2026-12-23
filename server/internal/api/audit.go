@@ -107,7 +107,15 @@ type AuditWriter interface {
 
 type statusWriter struct {
 	http.ResponseWriter
-	code int
+	code   int
+	action string // a route may name a more exact action once it knows what it did, for example supervision turned on or off
+}
+
+// setAuditAction lets a listed route say which action it really was. Nothing happens when the route is not audited.
+func setAuditAction(w http.ResponseWriter, action string) {
+	if sw, ok := w.(*statusWriter); ok {
+		sw.action = action
+	}
 }
 
 func (w *statusWriter) WriteHeader(c int) {
@@ -151,6 +159,9 @@ func auditing(mux *http.ServeMux, id Identity, w AuditWriter) http.Handler {
 		p, err := id.Authenticate(context.WithoutCancel(r.Context()), strings.TrimSpace(token))
 		if err != nil {
 			return
+		}
+		if sw.action != "" {
+			action = sw.action
 		}
 		var target []string
 		for _, k := range []string{"membershipId", "presetId", "credentialId", "webhookId", "appPasswordId", "id", "invitationId", "cameraId", "displayId", "deviceId", "reviewId"} {

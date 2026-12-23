@@ -327,6 +327,11 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			fail(w, err)
 			return
 		}
+		if in.Supervised {
+			setAuditAction(w, "chat.supervision.on")
+		} else {
+			setAuditAction(w, "chat.supervision.off")
+		}
 		writeJSON(w, http.StatusOK, apiChatInterval(i))
 	})
 	route("PUT "+base+"/contacts", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
