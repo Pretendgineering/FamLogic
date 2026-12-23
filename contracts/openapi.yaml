@@ -27726,6 +27726,33 @@ components:
         bedtime: {$ref: '#/components/schemas/LauncherBedtime'}
         school: {$ref: '#/components/schemas/LauncherSchool'}
         dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
+        kinds:
+          type: array
+          description: Rules for a kind of day, kept for guardians. The device never receives them; it gets today's rules in the fields above.
+          items: {$ref: '#/components/schemas/LauncherKindRule'}
+        day:
+          $ref: '#/components/schemas/LauncherDayRules'
+    LauncherKindRule:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, description: The id of a kind of day.}
+        bedtime: {$ref: '#/components/schemas/LauncherBedtime'}
+        school: {$ref: '#/components/schemas/LauncherSchool'}
+        dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
+    LauncherDayRules:
+      type: object
+      description: Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead.
+      required: [date, base]
+      properties:
+        date: {type: string, description: 'The local date the rules are for, like 2026-12-21.'}
+        base:
+          type: object
+          required: [bedtime, school]
+          properties:
+            bedtime: {$ref: '#/components/schemas/LauncherBedtime'}
+            school: {$ref: '#/components/schemas/LauncherSchool'}
+            dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
     LauncherPolicyView:
       type: object
       required: [deviceId, version, policy]

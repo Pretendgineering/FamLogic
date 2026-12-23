@@ -106,6 +106,70 @@ type Policy struct {
 	School     School    `json:"school"`
 	// DailyMinutes is the allowance across every app that is not essential; 0 means none.
 	DailyMinutes int `json:"dailyMinutes,omitempty"`
+	// Kinds are the guardian's rules for a kind of day (Day Profiles): a replacement bedtime, school
+	// hours or daily allowance. They are kept for guardians and never sent to the device.
+	Kinds []KindRule `json:"kinds,omitempty"`
+	// Day is set by the server when today's rules above are a kind of day's, not the usual ones. It names
+	// no kind. It says which date the rules are for and carries the usual rules, so a device that cannot
+	// refresh after midnight goes back to them (ForDate).
+	Day *DayRules `json:"day,omitempty"`
+}
+
+// KindRule replaces some of a policy for one kind of day. A nil part is left as the policy has it.
+type KindRule struct {
+	Kind         string   `json:"kind"`
+	Bedtime      *Bedtime `json:"bedtime,omitempty"`
+	School       *School  `json:"school,omitempty"`
+	DailyMinutes *int     `json:"dailyMinutes,omitempty"`
+}
+
+// BaseRules are the parts of a policy a kind of day can replace.
+type BaseRules struct {
+	Bedtime      Bedtime `json:"bedtime"`
+	School       School  `json:"school"`
+	DailyMinutes int     `json:"dailyMinutes,omitempty"`
+}
+
+// DayRules say a policy's rules are for one local date and what they were before a kind of day changed them.
+type DayRules struct {
+	Date string    `json:"date"`
+	Base BaseRules `json:"base"`
+}
+
+// ForDate is the policy to use on a local date (YYYY-MM-DD). Rules made for another date are replaced by
+// the usual ones they carry, so a looser day never outlasts its date on a device that is offline.
+func (p Policy) ForDate(date string) Policy {
+	if p.Day == nil || p.Day.Date == date {
+		return p
+	}
+	q := p
+	q.Bedtime, q.School, q.DailyMinutes, q.Day = p.Day.Base.Bedtime, p.Day.Base.School, p.Day.Base.DailyMinutes, nil
+	return q
+}
+
+// ForKind is the policy for a day of the given kind, for the given local date: the kind's rule replaces
+// the usual ones, and the usual ones ride along in Day. An empty kind, or one the policy has no rule for,
+// gives the usual policy. Kinds are never in the result.
+func (p Policy) ForKind(kind, date string) Policy {
+	q := p
+	q.Kinds, q.Day = nil, nil
+	for _, k := range p.Kinds {
+		if k.Kind != kind || kind == "" {
+			continue
+		}
+		q.Day = &DayRules{Date: date, Base: BaseRules{Bedtime: p.Bedtime, School: p.School, DailyMinutes: p.DailyMinutes}}
+		if k.Bedtime != nil {
+			q.Bedtime = *k.Bedtime
+		}
+		if k.School != nil {
+			q.School = *k.School
+		}
+		if k.DailyMinutes != nil {
+			q.DailyMinutes = *k.DailyMinutes
+		}
+		break
+	}
+	return q
 }
 
 // Resp is one responsibility on the person's day.
@@ -218,6 +282,15 @@ func InWindow(w Window, day, min int) bool {
 	return false
 }
 
+// localDate is the device's local date, YYYY-MM-DD.
+func localDate(in Inputs) string {
+	loc := in.Loc
+	if loc == nil {
+		loc = time.UTC
+	}
+	return in.Now.In(loc).Format("2006-01-02")
+}
+
 func clock(in Inputs) (day, min int) {
 	loc := in.Loc
 	if loc == nil {
@@ -229,6 +302,7 @@ func clock(in Inputs) (day, min int) {
 
 // GlobalState works out bedtime, wind-down and school hours at the instant.
 func GlobalState(p Policy, in Inputs) Global {
+	p = p.ForDate(localDate(in))
 	day, min := clock(in)
 	var g Global
 	if p.Bedtime.Enabled {
@@ -357,6 +431,7 @@ func grantActive(g Grant, in Inputs) bool {
 // freedom, because a guardian chose it. Otherwise every closed reason is listed,
 // so the child sees all of what stands in the way, not just the first.
 func Decide(p Policy, app string, in Inputs) Decision {
+	p = p.ForDate(localDate(in))
 	d := Decision{App: app}
 	if IsEssential(p, app) {
 		d.Allowed, d.Essential = true, true

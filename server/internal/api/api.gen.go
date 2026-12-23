@@ -6483,6 +6483,18 @@ type LauncherConditions struct {
 	Mode string `json:"mode"`
 }
 
+// LauncherDayRules Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead.
+type LauncherDayRules struct {
+	Base struct {
+		Bedtime      LauncherBedtime `json:"bedtime"`
+		DailyMinutes *int            `json:"dailyMinutes,omitempty"`
+		School       LauncherSchool  `json:"school"`
+	} `json:"base"`
+
+	// Date The local date the rules are for, like 2026-12-21.
+	Date string `json:"date"`
+}
+
 // LauncherDecision defines model for LauncherDecision.
 type LauncherDecision struct {
 	Allowed          bool              `json:"allowed"`
@@ -6577,6 +6589,16 @@ type LauncherGrantRequest struct {
 	Reason     *string `json:"reason,omitempty"`
 }
 
+// LauncherKindRule defines model for LauncherKindRule.
+type LauncherKindRule struct {
+	Bedtime      *LauncherBedtime `json:"bedtime,omitempty"`
+	DailyMinutes *int             `json:"dailyMinutes,omitempty"`
+
+	// Kind The id of a kind of day.
+	Kind   string          `json:"kind"`
+	School *LauncherSchool `json:"school,omitempty"`
+}
+
 // LauncherLink defines model for LauncherLink.
 type LauncherLink struct {
 	Id    string `json:"id"`
@@ -6590,12 +6612,18 @@ type LauncherPolicy struct {
 	Bedtime      LauncherBedtime   `json:"bedtime"`
 	DailyMinutes *int              `json:"dailyMinutes,omitempty"`
 
+	// Day Set by the server when today's rules are a kind of day's. It names no kind. A device whose local date is not `date` uses `base` instead.
+	Day *LauncherDayRules `json:"day,omitempty"`
+
 	// Default What an app with no rule gets: allowed or blocked.
 	Default string `json:"default"`
 
 	// Essentials Always available. FamLogic, the dialer and emergency calls are always essential.
-	Essentials *[]string      `json:"essentials,omitempty"`
-	School     LauncherSchool `json:"school"`
+	Essentials *[]string `json:"essentials,omitempty"`
+
+	// Kinds Rules for a kind of day, kept for guardians. The device never receives them; it gets today's rules in the fields above.
+	Kinds  *[]LauncherKindRule `json:"kinds,omitempty"`
+	School LauncherSchool      `json:"school"`
 }
 
 // LauncherPolicyView defines model for LauncherPolicyView.
