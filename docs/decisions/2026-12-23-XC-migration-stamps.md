@@ -1,0 +1,9 @@
+# New migrations are named for a timestamp (Coordinator's choice, Proposed)
+
+Date: 23 December 2026. Status: **Proposed**. Chosen by the project coordinator on 23 December 2026 after two clashes on main (two files numbered 0074, then two numbered 0082), not by Taylor. Taylor can change it. It is an engineering choice; the spec says only that migrations run forward and refuse a database newer than the server.
+
+- **Names.** New migrations are `YYYYMMDDHHMMSS_name.sql` (UTC), made with `tools/ops/new-migration.sh <name>`. The 83 numbered ones (`0001` to `0083`) are unchanged and run first, in order, on every server, so a database already installed upgrades exactly as before. CI refuses a new four-digit file.
+- **Order.** Numbered ones run in order and are still refused if one was never applied below the database's highest. A stamped one that was never applied runs whatever the database already holds, because two merged close together can reach a release in either order and each stands alone. This relies on every new migration being additive and independent of an earlier-stamped sibling (a new table, column or index); a migration that must follow another names it in its comment and uses the later stamp.
+- **A database newer than the server is still refused**: if any applied migration is unknown to the binary, the server stops with the same message as before.
+- **Proved** by a test that builds the database the published 1.0.0-alpha.3 made (its 66 migration files, pinned by name), adds a family record, then upgrades it with today's code: every later migration runs, the record stays, a recovery point is taken first, and running again changes nothing. Other tests cover a late-arriving earlier stamp, an older server on a newer database, and the file name rules.
+- **Shown** as the "database schema" number on the server page: a stamped migration makes it a long number.

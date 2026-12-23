@@ -1,4 +1,8 @@
-// Package migrate runs numbered SQL migrations forward only. Before applying
+// Package migrate runs SQL migrations forward only. The first 0001 to 0083 are numbered in a
+// sequence and must be applied in order; every newer one is named for the UTC second it was made
+// (YYYYMMDDHHMMSS_name.sql), so two people adding one at once never choose the same number, and one
+// that merges later than a newer-stamped sibling is still applied (they are independent and additive).
+// Before applying
 // any migration to a database that already holds data it takes a recovery
 // point, and a database newer than this binary knows makes the server refuse
 // to start (spec 12.3 and 12.7).
@@ -34,7 +38,10 @@ var ErrNewerSchema = errors.New("the database is newer than this version of FamL
 // Embedded returns the migrations built into this binary, in order.
 func Embedded() ([]Migration, error) { return Load(embedded, "sql") }
 
-// Load reads migrations named NNNN_name.sql from dir in fsys.
+// stamped is true for a timestamp-named migration (14 digits), false for the older numbered ones.
+func stamped(v int) bool { return v >= 10_000_000_000_000 }
+
+// Load reads migrations named NNNN_name.sql (the older numbered ones) or YYYYMMDDHHMMSS_name.sql from dir in fsys.
 func Load(fsys fs.FS, dir string) ([]Migration, error) {
 	entries, err := fs.ReadDir(fsys, dir)
 	if err != nil {
@@ -48,8 +55,8 @@ func Load(fsys fs.FS, dir string) ([]Migration, error) {
 		}
 		num, _, ok := strings.Cut(strings.TrimSuffix(name, ".sql"), "_")
 		v, err := strconv.Atoi(num)
-		if !ok || err != nil || v < 1 {
-			return nil, fmt.Errorf("migration file %q must be named NNNN_name.sql", name)
+		if !ok || err != nil || v < 1 || (len(num) != 4 && len(num) != 14) || (len(num) == 14 && !stamped(v)) {
+			return nil, fmt.Errorf("migration file %q must be named NNNN_name.sql (older ones) or YYYYMMDDHHMMSS_name.sql", name)
 		}
 		b, err := fs.ReadFile(fsys, dir+"/"+name)
 		if err != nil {
@@ -89,14 +96,12 @@ func Up(db *sql.DB, migrations []Migration, recoveryDir string, now func() time.
 	if err != nil {
 		return 0, err
 	}
-	latest := 0
-	if n := len(migrations); n > 0 {
-		latest = migrations[n-1].Version
-	}
-	if cur > latest {
-		return cur, fmt.Errorf("%w: it is at schema %d and this version knows up to %d. Start the newer version, or restore a recovery point made before the upgrade", ErrNewerSchema, cur, latest)
+	byVersion := map[int]bool{}
+	for _, m := range migrations {
+		byVersion[m.Version] = true
 	}
 	applied := map[int]bool{}
+	curNumbered := 0
 	rows, err := db.Query(`SELECT version FROM schema_migrations`)
 	if err != nil {
 		return cur, err
@@ -108,17 +113,30 @@ func Up(db *sql.DB, migrations []Migration, recoveryDir string, now func() time.
 			return cur, err
 		}
 		applied[v] = true
+		if !stamped(v) && v > curNumbered {
+			curNumbered = v
+		}
 	}
 	rows.Close()
+	for v := range applied {
+		if !byVersion[v] {
+			return cur, fmt.Errorf("%w: it has schema %d applied, which this version does not know. Start the newer version, or restore a recovery point made before the upgrade", ErrNewerSchema, v)
+		}
+	}
 	var pending []Migration
 	for _, m := range migrations {
 		switch {
-		case m.Version > cur:
+		case applied[m.Version]:
+		case stamped(m.Version):
+			// A stamped migration that was never applied runs whatever the database already holds: two
+			// merged close together can reach a release in either order, and each stands alone.
 			pending = append(pending, m)
-		case !applied[m.Version]:
-			// A migration numbered below the database's highest that it never ran
-			// would be skipped for good, so refuse to start rather than lose it.
-			return cur, fmt.Errorf("migration %s was never applied to this database, which is already at schema %d: it was numbered out of order", m.Name, cur)
+		case m.Version > curNumbered:
+			pending = append(pending, m)
+		default:
+			// A numbered migration below the database's highest that it never ran would be skipped
+			// for good, so refuse to start rather than lose it.
+			return cur, fmt.Errorf("migration %s was never applied to this database, which is already at schema %d: it was numbered out of order", m.Name, curNumbered)
 		}
 	}
 	if len(pending) == 0 {
