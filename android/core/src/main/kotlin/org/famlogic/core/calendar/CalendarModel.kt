@@ -84,6 +84,21 @@ class CalendarModel(
 
     fun reload() { scope.launch { load() } }
 
+    private var wantedEvent: String? = null
+
+    /** An event asked for by id (a search result): shows its day, then opens it once that day is loaded. Nothing opens when it is not there. */
+    fun reveal(eventId: String, day: LocalDate?) {
+        wantedEvent = eventId
+        if (day != null) { _state.update { it.copy(anchor = day, view = CalView.Day) }; onViewChosen(CalView.Day); reload() } else showWantedEvent()
+    }
+
+    private fun showWantedEvent() {
+        val id = wantedEvent ?: return
+        val o = _state.value.occurrences.firstOrNull { it.eventId == id } ?: return
+        wantedEvent = null
+        _state.update { it.copy(editing = EventTarget(o, _state.value.anchor)) }
+    }
+
     private suspend fun load() {
         val b = backend() ?: return
         val g = groupId ?: return
@@ -102,6 +117,7 @@ class CalendarModel(
             // A move made while this was loading wins: show only what matches the window now asked for.
             if (_state.value.view == s.view && _state.value.anchor == s.anchor) {
                 _state.update { it.copy(calendars = cals, hidden = hidden, occurrences = occ, invitations = inv, hints = hints, routines = routines, people = people, loading = false, error = "") }
+                showWantedEvent()
             }
         } catch (p: ShellProblem) {
             fail(p, "Could not load the calendar.")

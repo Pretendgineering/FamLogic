@@ -52,7 +52,8 @@ private class Fake : MapBackend {
         LocationPerson("m2", LocationPerson.State.live, OffsetDateTime.now().toString(), LocationShown(HOME.lat + 0.0004, HOME.lng, 5.0, LocationShown.Precision.exact), null, LocationBattery(64, false)),
     )
     override suspend fun viewers(groupId: String) = if (set.sharing) listOf(LocationViewer("m2", LocationViewer.Precision.approximate)) else emptyList()
-    override suspend fun services(groupId: String): MapServices? = null
+    var pictures = false
+    override suspend fun services(groupId: String): MapServices? = if (pictures) MapServices(true, "https://t.example/{z}/{x}/{y}.png", "Test attribution", false) else null
     override suspend fun search(groupId: String, text: String) = emptyList<org.famlogic.core.api.models.MapSearchResult>()
     var keep = true
     override suspend fun report(groupId: String, reading: org.famlogic.core.api.models.LocationReading): Boolean { log += "report ${reading.lat > 0} acc=${reading.accuracyM} battery=${reading.batteryPercent}"; return keep }
@@ -67,6 +68,35 @@ private class Fake : MapBackend {
 class MapCardTest {
     @get:Rule val rule = createComposeRule()
     private val out = File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots")
+
+    @Test fun aMapPictureAppearsOnlyWhenTheAdminSwitchedItOn() {
+        val asked = mutableListOf<String>()
+        val loader = org.famlogic.feature.map.TileLoader { url -> asked += url; null }
+        fun show(pictures: Boolean) {
+            val b = Fake().apply { this.pictures = pictures }
+            val m = MapModel({ b }, CoroutineScope(Dispatchers.Unconfined))
+            m.open("g1", "m1")
+            rule.setContent { androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.map.LocalTileLoader provides loader) { FamTheme(UiPrefs()) { MapCard(m) } } }
+            rule.waitForIdle()
+        }
+        show(false)
+        rule.onNodeWithContentDescription("Map picture").assertDoesNotExist()
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test fun withMapPicturesOnEachPictureIsReadFromTheTileAddress() {
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val loader = org.famlogic.feature.map.TileLoader { url -> asked += url; null }
+        val b = Fake().apply { pictures = true }
+        val m = MapModel({ b }, CoroutineScope(Dispatchers.Unconfined))
+        m.open("g1", "m1")
+        rule.setContent { androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.map.LocalTileLoader provides loader) { FamTheme(UiPrefs()) { MapCard(m) } } }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Map picture").assertExists()
+        rule.onNodeWithText("Test attribution").assertExists()
+        assertEquals(9, asked.size)
+        assert(asked.all { it.startsWith("https://t.example/16/") && it.endsWith(".png") })
+    }
 
     @Test fun whoIsSharingMySharingAndPlaces() {
         val b = Fake()
