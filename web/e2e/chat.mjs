@@ -60,7 +60,7 @@ await page.goto(base + '#/groups/chat');
 await page.waitForSelector('text=Pizza tonight?');
 check(calls.includes('READ'), 'opening a conversation marks it read');
 const text = async () => page.locator('body').innerText();
-check((await text()).includes('not end-to-end encrypted') && (await text()).includes('audit'), 'the screen says plainly that messages are sealed but not end-to-end encrypted');
+check((await text()).includes('not end-to-end encrypted') && (await text()).includes('can read private conversations'), 'the screen says plainly that messages are sealed but not end-to-end encrypted');
 await page.getByRole('textbox', { name: 'Message' }).fill('Yes please');
 await page.getByRole('button', { name: 'Send' }).click();
 await page.waitForSelector('text=Yes please');

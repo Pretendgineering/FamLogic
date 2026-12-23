@@ -2,7 +2,7 @@ import type { ChatConversation } from '../api/client';
 
 /** The honest statement about how messages are kept. Shown on the Chat screen. */
 export const sealedStatement =
-  'Messages are sealed on the server, so the stored copy is unreadable without its key, but they are not end-to-end encrypted. A Server Admin who has been given elevated access can read private conversations, and every such read is recorded in the audit log.';
+  'Messages are sealed on the server, so the stored copy is unreadable without its key, but they are not end-to-end encrypted. A Server Admin who has been given elevated access can read private conversations.';
 
 /** What a conversation is called in the list. A direct one is the other person's name. */
 export function conversationName(c: Pick<ChatConversation, 'kind' | 'title' | 'participants'>, myId: string): string {
