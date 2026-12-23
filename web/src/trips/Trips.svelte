@@ -154,6 +154,15 @@
     if (!t) return;
     await act(() => api.setTripAudience(group.groupId, t.id, kind === 'everyone' ? { kind } : { kind, ids: [t.owner, ...t.travelers] }), 'Could not change who can see this trip.');
   }
+  // An archived trip is kept with everything on it but leaves the list, the countdown and the reminders.
+  let showArchived = $state(false);
+  const live = $derived(trips.filter((t) => !t.archived));
+  const kept = $derived(trips.filter((t) => t.archived));
+  async function setArchived(value: boolean) {
+    const t = open;
+    if (!t) return;
+    await act(() => api.editTrip(group.groupId, t.id, { baseRevision: t.revision, changeId: newChangeId(), archived: value }), value ? 'Could not archive this trip.' : 'Could not bring this trip back.');
+  }
   async function removeTrip() {
     const t = open;
     confirmRemove = false;
@@ -371,6 +380,7 @@
   <Card title={open.name}>
     <section class="trip" aria-label="Trip itinerary">
       {#if error}<Banner kind="error">{error}</Banner>{/if}
+      {#if open.archived}<p class="quiet" data-testid="archived-note">This trip is archived. It stays here with everything on it, and no reminders are sent.</p>{/if}
       <p class="quiet">{open.destination ? `${open.destination}. ` : ''}{span(open)}</p>
       <p class="quiet" data-testid="who-sees">{who(open)}{open.guests.length ? `. Also going: ${open.guests.join(', ')}` : ''}</p>
       {#if open.notes}<p>{open.notes}</p>{/if}
@@ -378,6 +388,11 @@
         <Button variant="secondary" onclick={() => { open = null; }}>All trips</Button>
         <Button onclick={() => startStop(null)}>Add a stop</Button>
         <Button variant="secondary" onclick={() => startTrip(open!)}>Change trip details</Button>
+        {#if open.archived}
+          <Button variant="secondary" onclick={() => void setArchived(false)}>Bring this trip back</Button>
+        {:else}
+          <Button variant="secondary" onclick={() => void setArchived(true)}>Archive this trip</Button>
+        {/if}
         {#if open.audience.kind === 'everyone'}
           <Button variant="secondary" onclick={() => void share('selected')}>Limit to the travelers</Button>
         {:else}
@@ -495,8 +510,9 @@
         <EmptyState what={canPlan ? 'No trips yet. Plan one and add the stops along the way.' : 'No trips yet.'} add={canPlan ? planButton : undefined} />
       {:else}
         {#if canPlan}<div class="row"><Button onclick={() => startTrip('new')}>Plan a trip</Button></div>{/if}
+        {#if !live.length}<p class="quiet">No current trips.</p>{/if}
         <ul class="list">
-          {#each trips as t (t.id)}
+          {#each live as t (t.id)}
             <li>
               <button type="button" class="tripbtn" onclick={() => void show(t)}>
                 <strong>{t.name}</strong>
@@ -506,6 +522,21 @@
             </li>
           {/each}
         </ul>
+        {#if kept.length}
+          <div class="row"><Button variant="secondary" onclick={() => (showArchived = !showArchived)}>{showArchived ? 'Hide archived trips' : `Archived trips (${kept.length})`}</Button></div>
+          {#if showArchived}
+            <ul class="list" data-testid="archived-trips">
+              {#each kept as t (t.id)}
+                <li>
+                  <button type="button" class="tripbtn" onclick={() => void show(t)}>
+                    <strong>{t.name}</strong>
+                    <span class="quiet">{t.destination ? `${t.destination}. ` : ''}{span(t)}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        {/if}
       {/if}
     </section>
   </Card>
