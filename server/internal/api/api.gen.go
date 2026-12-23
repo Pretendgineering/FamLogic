@@ -10586,6 +10586,9 @@ type TaskEntry struct {
 
 	// Note The reason, for an override.
 	Note *string `json:"note,omitempty"`
+
+	// Via Names the agent credential the change came through, when it was not the person directly.
+	Via *string `json:"via,omitempty"`
 }
 
 // TaskEntryAction defines model for TaskEntry.Action.
@@ -10601,6 +10604,9 @@ type TaskItem struct {
 	Done bool    `json:"done"`
 	Id   string  `json:"id"`
 	Text string  `json:"text"`
+
+	// Via Names the agent credential that checked it, when a credential and not the person directly did.
+	Via *string `json:"via,omitempty"`
 }
 
 // TaskItemInput defines model for TaskItemInput.

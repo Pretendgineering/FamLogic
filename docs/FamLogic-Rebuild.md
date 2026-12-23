@@ -5708,6 +5708,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S30 task 3 (23 December 2026).** A credential is accepted for the first time, on two routes only: list tasks and open one task, each with the tasks Read grant. Every use checks the credential (not revoked, paused or expired, its maker's account on, its one group, the exact grant, the maker still holding the right as an ordinary member), then the route's own checks as the maker, so the result is the intersection. Every other route and every write refuses a credential until it is opted in one route at a time. MCP tools, event subscriptions and webhooks are not built.
 
+**Built in S30 task 4 (23 December 2026).** A credential with the Tick off grant (the tasks area's own `complete` action) may tick a checklist item or complete a task; nothing else. The record says what it did ("through AI and API access: <name>" on a task's history line or checklist item; a person's own ticks stay unmarked). Completing over unmet prerequisites is a person's decision and is refused for a credential. Creating, editing, assigning, deleting and all other routes still refuse credentials until each is opted in.
+
 #### Acceptance · `QA-API` · not run
 
 - [ ] Keep Steward off and permit one read-only integration. Reading an eligible list works, editing fails, a disallowed group is invisible and revocation blocks the next read.

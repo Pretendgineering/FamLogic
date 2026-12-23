@@ -27207,6 +27207,9 @@ components:
         by:
           type: string
           description: Membership id of who checked it. Empty while unchecked.
+        via:
+          type: string
+          description: Names the agent credential that checked it, when a credential and not the person directly did.
         at:
           type: string
           description: When it was checked.
@@ -27244,6 +27247,9 @@ components:
         note:
           type: string
           description: The reason, for an override.
+        via:
+          type: string
+          description: Names the agent credential the change came through, when it was not the person directly.
     ProfileKind:
       type: string
       enum: [contact, family, health, school, likes, routines, sizes, gifts, custom, identity, feeding, vet]
