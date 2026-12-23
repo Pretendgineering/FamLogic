@@ -142,6 +142,57 @@ func (e AdjustPantryRequestReason) Valid() bool {
 	}
 }
 
+// Defines values for AgentCredentialStatus.
+const (
+	AgentCredentialStatusActive    AgentCredentialStatus = "active"
+	AgentCredentialStatusExpired   AgentCredentialStatus = "expired"
+	AgentCredentialStatusRevoked   AgentCredentialStatus = "revoked"
+	AgentCredentialStatusSuspended AgentCredentialStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AgentCredentialStatus enum.
+func (e AgentCredentialStatus) Valid() bool {
+	switch e {
+	case AgentCredentialStatusActive:
+		return true
+	case AgentCredentialStatusExpired:
+		return true
+	case AgentCredentialStatusRevoked:
+		return true
+	case AgentCredentialStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentEventKind.
+const (
+	AgentEventKindCreated   AgentEventKind = "created"
+	AgentEventKindResumed   AgentEventKind = "resumed"
+	AgentEventKindRevoked   AgentEventKind = "revoked"
+	AgentEventKindRotated   AgentEventKind = "rotated"
+	AgentEventKindSuspended AgentEventKind = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AgentEventKind enum.
+func (e AgentEventKind) Valid() bool {
+	switch e {
+	case AgentEventKindCreated:
+		return true
+	case AgentEventKindResumed:
+		return true
+	case AgentEventKindRevoked:
+		return true
+	case AgentEventKindRotated:
+		return true
+	case AgentEventKindSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupDestinationLastState.
 const (
 	BackupStateNever          BackupDestinationLastState = "never"
@@ -2182,6 +2233,54 @@ func (e MeetingState) Valid() bool {
 	}
 }
 
+// Defines values for MySettingSource.
+const (
+	Choice  MySettingSource = "choice"
+	Default MySettingSource = "default"
+	Lock    MySettingSource = "lock"
+)
+
+// Valid indicates whether the value is a known member of the MySettingSource enum.
+func (e MySettingSource) Valid() bool {
+	switch e {
+	case Choice:
+		return true
+	case Default:
+		return true
+	case Lock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MySettingType.
+const (
+	Boolean MySettingType = "boolean"
+	Enum    MySettingType = "enum"
+	Integer MySettingType = "integer"
+	List    MySettingType = "list"
+	String  MySettingType = "string"
+)
+
+// Valid indicates whether the value is a known member of the MySettingType enum.
+func (e MySettingType) Valid() bool {
+	switch e {
+	case Boolean:
+		return true
+	case Enum:
+		return true
+	case Integer:
+		return true
+	case List:
+		return true
+	case String:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotReadyStatus.
 const (
 	NotReadyStatusNotReady NotReadyStatus = "not_ready"
@@ -3585,6 +3684,79 @@ type AdjustStarsRequest struct {
 	Reason   string `json:"reason"`
 }
 
+// AgentCredential defines model for AgentCredential.
+type AgentCredential struct {
+	CreatedAt  time.Time             `json:"createdAt"`
+	Events     []AgentEvent          `json:"events"`
+	ExpiresAt  time.Time             `json:"expiresAt"`
+	Grants     []AgentGrantState     `json:"grants"`
+	Id         string                `json:"id"`
+	LastUsedAt *time.Time            `json:"lastUsedAt"`
+	Name       string                `json:"name"`
+	Note       string                `json:"note"`
+	Status     AgentCredentialStatus `json:"status"`
+}
+
+// AgentCredentialStatus defines model for AgentCredential.Status.
+type AgentCredentialStatus string
+
+// AgentCredentialCreated defines model for AgentCredentialCreated.
+type AgentCredentialCreated struct {
+	Credential AgentCredential `json:"credential"`
+
+	// Secret Shown once.
+	Secret string `json:"secret"`
+}
+
+// AgentCredentialList defines model for AgentCredentialList.
+type AgentCredentialList struct {
+	Credentials []AgentCredential `json:"credentials"`
+	Scopes      []AgentScope      `json:"scopes"`
+}
+
+// AgentEvent defines model for AgentEvent.
+type AgentEvent struct {
+	At   time.Time      `json:"at"`
+	Kind AgentEventKind `json:"kind"`
+}
+
+// AgentEventKind defines model for AgentEvent.Kind.
+type AgentEventKind string
+
+// AgentGrant defines model for AgentGrant.
+type AgentGrant struct {
+	Action string `json:"action"`
+	Area   string `json:"area"`
+}
+
+// AgentGrantState defines model for AgentGrantState.
+type AgentGrantState struct {
+	Action string `json:"action"`
+	Area   string `json:"area"`
+
+	// Holds False when the person no longer holds this right, so the credential has lost it too.
+	Holds bool `json:"holds"`
+
+	// Label Plain words, such as Shopping lists: Add.
+	Label string `json:"label"`
+}
+
+// AgentScope defines model for AgentScope.
+type AgentScope struct {
+	Actions []struct {
+		Action string `json:"action"`
+		Label  string `json:"label"`
+	} `json:"actions"`
+	Area  string `json:"area"`
+	Label string `json:"label"`
+}
+
+// AgentSecret defines model for AgentSecret.
+type AgentSecret struct {
+	// Secret Shown once.
+	Secret string `json:"secret"`
+}
+
 // Album defines model for Album.
 type Album struct {
 	Audience CalendarAudience `json:"audience"`
@@ -4783,6 +4955,14 @@ type ConvertTaskResult struct {
 	Applied bool        `json:"applied"`
 	Plan    ConvertPlan `json:"plan"`
 	Task    *Task       `json:"task,omitempty"`
+}
+
+// CreateAgentCredentialRequest defines model for CreateAgentCredentialRequest.
+type CreateAgentCredentialRequest struct {
+	ExpiresAt time.Time    `json:"expiresAt"`
+	Grants    []AgentGrant `json:"grants"`
+	Name      string       `json:"name"`
+	Note      *string      `json:"note,omitempty"`
 }
 
 // CreateAlbumRequest defines model for CreateAlbumRequest.
@@ -6980,6 +7160,35 @@ type MemberList struct {
 	Members []Member `json:"members"`
 }
 
+// MySetting defines model for MySetting.
+type MySetting struct {
+	// Allowed The choices, for an enum setting.
+	Allowed *[]any `json:"allowed,omitempty"`
+
+	// Key For example notice.mode or profiles.size_reminders.
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Locked bool   `json:"locked"`
+
+	// Source lock means a Group Admin fixed it.
+	Source MySettingSource `json:"source"`
+	Type   MySettingType   `json:"type"`
+
+	// Value The value now in force: a boolean, a string or a number.
+	Value any `json:"value"`
+}
+
+// MySettingSource lock means a Group Admin fixed it.
+type MySettingSource string
+
+// MySettingType defines model for MySetting.Type.
+type MySettingType string
+
+// MySettingList defines model for MySettingList.
+type MySettingList struct {
+	Settings []MySetting `json:"settings"`
+}
+
 // NextMeeting defines model for NextMeeting.
 type NextMeeting struct {
 	Meeting *Meeting `json:"meeting,omitempty"`
@@ -8224,6 +8433,12 @@ type SetMaintenanceRuleEnabledRequest struct {
 	Enabled      bool   `json:"enabled"`
 }
 
+// SetMySettingRequest defines model for SetMySettingRequest.
+type SetMySettingRequest struct {
+	// Value A boolean, a string or a number, as the setting's type says.
+	Value any `json:"value"`
+}
+
 // SetOverrideRequest defines model for SetOverrideRequest.
 type SetOverrideRequest struct {
 	Action string                  `json:"action"`
@@ -9172,6 +9387,9 @@ type ClaimDisplayPairingJSONRequestBody = ClaimDisplayPairingRequest
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
 
+// CreateAgentCredentialJSONRequestBody defines body for CreateAgentCredential for application/json ContentType.
+type CreateAgentCredentialJSONRequestBody = CreateAgentCredentialRequest
+
 // CreateAlbumJSONRequestBody defines body for CreateAlbum for application/json ContentType.
 type CreateAlbumJSONRequestBody = CreateAlbumRequest
 
@@ -9414,6 +9632,9 @@ type SetMaintenanceRuleEnabledJSONRequestBody = SetMaintenanceRuleEnabledRequest
 
 // LogMaintenanceServiceJSONRequestBody defines body for LogMaintenanceService for application/json ContentType.
 type LogMaintenanceServiceJSONRequestBody = LogMaintenanceServiceRequest
+
+// SetMySettingJSONRequestBody defines body for SetMySetting for application/json ContentType.
+type SetMySettingJSONRequestBody = SetMySettingRequest
 
 // PlanMealJSONRequestBody defines body for PlanMeal for application/json ContentType.
 type PlanMealJSONRequestBody = PlanMealRequest

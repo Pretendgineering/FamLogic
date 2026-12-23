@@ -474,6 +474,15 @@
         "edit_shared",
         "manage_area"
       ]
+    },
+    {
+      "id": "api",
+      "label": "AI and API access",
+      "actions": [
+        "view",
+        "interact",
+        "manage_area"
+      ]
     }
   ],
   "presets": [
@@ -693,6 +702,10 @@
           "create_personal",
           "create_shared",
           "edit_shared"
+        ],
+        "api": [
+          "view",
+          "interact"
         ]
       }
     },

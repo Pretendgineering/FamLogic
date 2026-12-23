@@ -27,6 +27,8 @@ type Def struct {
 	Scope         string   `json:"scope"`
 	AdminLockable bool     `json:"adminLockable"`
 	DependsOn     []string `json:"dependsOn"`
+	ReadableBy    string   `json:"readableBy"`
+	ChangeableBy  string   `json:"changeableBy"`
 }
 
 // Catalog is the loaded contracts/settings.yaml.
@@ -82,6 +84,9 @@ type Service struct {
 	Cat *Catalog
 	Now func() time.Time
 }
+
+// Defs lists the catalog in its own order.
+func (s *Service) Defs() []Def { return s.Cat.Settings }
 
 func (s *Service) now() time.Time {
 	if s.Now != nil {

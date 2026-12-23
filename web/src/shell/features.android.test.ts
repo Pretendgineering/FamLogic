@@ -29,6 +29,6 @@ describe('Groups parts on web and Android', () => {
     const android = new Set(androidParts().map((a) => a.label));
     // These are web-only on purpose today; when Android adds one, this list shrinks.
     const webOnly = features.filter((f) => !android.has(f.label)).map((f) => f.label);
-    expect(webOnly).toEqual(['Family Display', 'This server']);
+    expect(webOnly).toEqual(['Family Display', 'This server', 'Notifications', 'AI and API access']);
   });
 });

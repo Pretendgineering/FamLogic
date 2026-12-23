@@ -10,6 +10,7 @@
   import { defaultLayout } from './defaults';
   import { placeStarter } from './starters';
   import TileGallery from './TileGallery.svelte';
+  import QuickAdd from '../quickadd/QuickAdd.svelte';
   import { pageLabel, withPageName, MAX_PAGE_NAME } from './pages';
   import { cellAt, describeMove, gridFor, keyStep, pageCount, placement, surfaceFor, type Surface } from './geometry';
   import Clock from './tiles/Clock.svelte';
@@ -53,6 +54,8 @@
   let managed = $state(false);
   let hasSaved = $state(true);
   let starters = $state<HomeStarters | null>(null);
+  let quickOpen = $state(false);
+  let bump = $state(0);
   let choice = $state('');
   let choosing = $state(false);
   let arranging = $state(false);
@@ -353,9 +356,11 @@
       {#if undoStack.length > 0}<Button variant="secondary" onclick={undo}>Undo</Button>{/if}
       <Button onclick={() => { arranging = false; if (dirty) void save(); }}>Done</Button>
     {:else}
+      <Button variant="secondary" onclick={() => (quickOpen = true)}>Quick add</Button>
       <Button variant="secondary" onclick={() => (arranging = true)}>Arrange</Button>
     {/if}
   </div>
+  <QuickAdd {api} groupId={group.groupId} open={quickOpen} onclose={() => (quickOpen = false)} onsaved={(text) => { quickOpen = false; notice = { kind: 'info', text }; bump++; }} />
 
   {#if notice}<Banner kind={notice.kind}>{notice.text}</Banner>{/if}
 
@@ -441,37 +446,37 @@
             {:else if item.tile === 'group.summary'}
               <GroupSummary w={item.w} h={item.h} groupName={group.groupName} displayName={group.displayName} {unread} />
             {:else if item.tile === 'tasks.mine'}
-              <TasksMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} />
+              <TasksMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} />
             {:else if item.tile === 'server.health'}
               <ServerHealth {api} w={item.w} h={item.h} empty={catalog.find((t) => t.id === 'server.health')?.empty ?? ''} denied={catalog.find((t) => t.id === 'server.health')?.denied ?? ''} />
             {:else if item.tile === 'board'}
-              <BoardTile {api} sources={sourcesOf(item)} boardId={typeof item.settings?.board === 'string' ? item.settings.board : ''} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'board')?.empty ?? ''} title={label('board')} />
+              <BoardTile {api} sources={sourcesOf(item)} boardId={typeof item.settings?.board === 'string' ? item.settings.board : ''} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'board')?.empty ?? ''} title={label('board')} />
             {:else if item.tile === 'feed'}
-              <FeedTile {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'feed')?.empty ?? ''} title={label('feed')} />
+              <FeedTile {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'feed')?.empty ?? ''} title={label('feed')} />
             {:else if item.tile === 'calendar'}
-              <UpcomingEvents {api} sources={sourcesOf(item)} w={item.w} h={item.h} days={Number(item.settings?.days) || 14} {refresh} empty={catalog.find((t) => t.id === 'calendar')?.empty ?? ''} title={label('calendar')} />
+              <UpcomingEvents {api} sources={sourcesOf(item)} w={item.w} h={item.h} days={Number(item.settings?.days) || 14} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'calendar')?.empty ?? ''} title={label('calendar')} />
             {:else if item.tile === 'chores'}
-              <ChoresMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'chores')?.empty ?? ''} title={label('chores')} />
+              <ChoresMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'chores')?.empty ?? ''} title={label('chores')} />
             {:else if item.tile === 'rewards'}
-              <StarsMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'rewards')?.empty ?? ''} title={label('rewards')} />
+              <StarsMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'rewards')?.empty ?? ''} title={label('rewards')} />
             {:else if item.tile === 'countdown'}
-              <Countdown {api} sources={sourcesOf(item)} w={item.w} h={item.h} unit={item.settings?.unit === 'sleeps' ? 'sleeps' : 'days'} {refresh} empty={catalog.find((t) => t.id === 'countdown')?.empty ?? ''} title={label('countdown')} />
+              <Countdown {api} sources={sourcesOf(item)} w={item.w} h={item.h} unit={item.settings?.unit === 'sleeps' ? 'sleeps' : 'days'} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'countdown')?.empty ?? ''} title={label('countdown')} />
             {:else if item.tile === 'next_meeting'}
-              <NextMeeting {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'next_meeting')?.empty ?? ''} title={label('next_meeting')} />
+              <NextMeeting {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'next_meeting')?.empty ?? ''} title={label('next_meeting')} />
             {:else if item.tile === 'meals'}
-              <MealsToday {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'meals')?.empty ?? ''} title={label('meals')} />
+              <MealsToday {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'meals')?.empty ?? ''} title={label('meals')} />
             {:else if item.tile === 'routines'}
-              <RoutinesMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'routines')?.empty ?? ''} title={label('routines')} />
+              <RoutinesMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'routines')?.empty ?? ''} title={label('routines')} />
             {:else if item.tile === 'checklists'}
-              <ChecklistsOpen {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'checklists')?.empty ?? ''} title={label('checklists')} />
+              <ChecklistsOpen {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'checklists')?.empty ?? ''} title={label('checklists')} />
             {:else if item.tile === 'shopping'}
-              <ShoppingList {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'shopping')?.empty ?? ''} title={label('shopping')} list={typeof item.settings?.list === 'string' ? item.settings.list : ''} />
+              <ShoppingList {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'shopping')?.empty ?? ''} title={label('shopping')} list={typeof item.settings?.list === 'string' ? item.settings.list : ''} />
             {:else if item.tile === 'maintenance'}
-              <MaintenanceDue {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'maintenance')?.empty ?? ''} title={label('maintenance')} />
+              <MaintenanceDue {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'maintenance')?.empty ?? ''} title={label('maintenance')} />
             {:else if item.tile === 'family_members'}
-              <FamilyMembers {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'family_members')?.empty ?? ''} title={label('family_members')} />
+              <FamilyMembers {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'family_members')?.empty ?? ''} title={label('family_members')} />
             {:else if item.tile === 'wake_up_clock'}
-              <WakeClock {api} sources={sourcesOf(item)} w={item.w} h={item.h} {refresh} empty={catalog.find((t) => t.id === 'wake_up_clock')?.empty ?? ''} title={label('wake_up_clock')} />
+              <WakeClock {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'wake_up_clock')?.empty ?? ''} title={label('wake_up_clock')} />
             {:else if item.tile === 'note'}
               <NoteTile text={typeof item.settings?.text === 'string' ? item.settings.text : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} />
             {:else}

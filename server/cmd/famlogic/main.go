@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/agents"
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/api"
 	"github.com/pretendgineering/famlogic/server/internal/backup"
@@ -372,6 +373,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Places:             placeSvc,
 			Location:           locationSvc,
 			PrivacyZones:       zoneSvc,
+			Settings:           &settings.Service{DB: db, Cat: settingsCat},
+			Agents:             &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)},
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
 			MapServices:        mapSvc,

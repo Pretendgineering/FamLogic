@@ -45,6 +45,9 @@ export type Profile = components['schemas']['Profile'];
 export type WakeSchedule = components['schemas']['WakeSchedule'];
 export type WakeState = components['schemas']['WakeState'];
 export type ProfileVaccine = components['schemas']['ProfileVaccine'];
+export type AgentCredential = components['schemas']['AgentCredential'];
+export type AgentScope = components['schemas']['AgentScope'];
+export type MySetting = components['schemas']['MySetting'];
 export type ProfileSection = components['schemas']['ProfileSection'];
 export type ProfileField = components['schemas']['ProfileField'];
 export type MaintenanceAsset = components['schemas']['MaintenanceAsset'];
@@ -363,6 +366,7 @@ export class Api {
   sendPollResult = (groupId: string, pollId: string, body: components['schemas']['SendPollRequest']) =>
     this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/send`, body);
   deletePoll = (groupId: string, pollId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}`);
+  previewQuickAdd = (groupId: string, text: string, zone: string) => this.call<components['schemas']['QuickAddPreview']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/quickadd/preview`, { text, zone });
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
@@ -396,6 +400,13 @@ export class Api {
   editProfile = (groupId: string, id: string, body: components['schemas']['EditProfileRequest']) => this.call<Profile>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}`, body);
   deleteProfile = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}`);
   linkProfile = (groupId: string, id: string, baseRevision: number, member: string, changeId: string) => this.call<Profile>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/link`, { baseRevision, member, changeId });
+  agentCredentials = (groupId: string) => this.call<{ credentials: AgentCredential[]; scopes: AgentScope[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials`);
+  createAgentCredential = (groupId: string, body: components['schemas']['CreateAgentCredentialRequest']) => this.call<{ credential: AgentCredential; secret: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials`, body);
+  agentCredentialAction = (groupId: string, id: string, action: 'suspend' | 'resume' | 'revoke') => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(id)}/${action}`);
+  rotateAgentCredential = (groupId: string, id: string) => this.call<{ secret: string }>('POST', `/v1/groups/${encodeURIComponent(groupId)}/agent-credentials/${encodeURIComponent(id)}/rotate`);
+  mySettings = (groupId: string) => this.call<{ settings: MySetting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/me/settings`);
+  setMySetting = (groupId: string, key: string, value: boolean | string | number) => this.call<MySetting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`, { value });
+  resetMySetting = (groupId: string, key: string) => this.call<MySetting>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`);
   profileVaccines = (groupId: string, id: string) => this.call<{ vaccines: ProfileVaccine[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/vaccines`);
   addProfileVaccine = (groupId: string, id: string, body: components['schemas']['CreateProfileVaccineRequest']) => this.call<ProfileVaccine>('POST', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/vaccines`, body);
   editProfileVaccine = (groupId: string, vaccineId: string, body: components['schemas']['EditProfileVaccineRequest']) => this.call<ProfileVaccine>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/profile-vaccines/${encodeURIComponent(vaccineId)}`, body);
