@@ -7,4 +7,4 @@ Date: 23 December 2026. Status: **Proposed**. Set by the project coordinator on 
 - **Nothing changes for a group with no day profiles.** The new tables are empty, the clock does one small read of an empty table, and the timeline checks for kind assignments only when a person has some.
 - **An older client's save keeps what is set**: a wake clock saved without `kindDays` keeps them; an empty object clears them.
 - **Retiring a kind of day** stops its times and timelines applying.
-- **Not built:** web editors for these times, the Android screen, a window longer than 14 days offline.
+- **Not built:** the Android screen, a window longer than 14 days offline.
