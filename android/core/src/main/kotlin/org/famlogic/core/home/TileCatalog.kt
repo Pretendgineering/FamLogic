@@ -28,7 +28,7 @@ object TileCatalog {
         TileInfo("server.health", "This server", "The server's state is not available right now", listOf("2x1", "2x2"), essential = mapOf("2x1" to "Whether the server is fine or something needs attention", "2x2" to "Whether the server is fine or how many things need attention, and when the newest backup was made")),
         TileInfo("board", "Bulletin Board", "No notices right now", listOf("2x2", "4x2"), listOf(TileSetting("board", "Board", "string", "")), source = true, essential = mapOf("2x2" to "The most important notice", "4x2" to "The most important two notices")),
         TileInfo("feed", "Family Feed", "No posts yet", listOf("2x2", "4x2"), source = true, essential = mapOf("2x2" to "The newest post and who wrote it", "4x2" to "The newest two posts")),
-        TileInfo("note", "Note", "Tap to write a note", listOf("2x1", "2x2", "4x2"), listOf(TileSetting("text", "Note text", "string", "")), essential = mapOf("2x1" to "The first line of the note", "2x2" to "The note, up to the tile's height", "4x2" to "The whole note, wrapped"))
+        TileInfo("note", "Note", "Tap to write a note", listOf("2x1", "2x2", "4x2"), listOf(TileSetting("text", "Note text", "string", ""), TileSetting("notice", "Board note", "string", "")), essential = mapOf("2x1" to "The first line of the note", "2x2" to "The note, up to the tile's height", "4x2" to "The whole note, wrapped"))
     )
 
     fun find(id: String): TileInfo? = tiles.firstOrNull { it.id == id }
