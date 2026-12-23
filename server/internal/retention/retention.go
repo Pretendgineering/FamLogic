@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"time"
 )
@@ -141,6 +142,10 @@ func (s *Service) Purge(ctx context.Context) (Result, error) {
 	if s.Audit != nil {
 		n, err := s.Audit.Purge(ctx, now, set[Audit])
 		res.Audit += n
+		if err == nil && res.Records+res.Versions+res.Audit > 0 {
+			// The purge itself is on the record: how many of each, never what they were.
+			s.Audit.RecordLater(ctx, audit.Entry{At: now, Action: "retention.purged", Detail: fmt.Sprintf("records %d, versions %d, audit %d", res.Records, res.Versions, res.Audit)})
+		}
 		return res, err
 	}
 	return res, nil
