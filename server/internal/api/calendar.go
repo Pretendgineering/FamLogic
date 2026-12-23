@@ -39,6 +39,7 @@ type CalendarService interface {
 	Invites(ctx context.Context, a records.Actor, eventID string) ([]calendar.Invite, error)
 	Respond(ctx context.Context, a records.Actor, eventID, occurrence, response string, guests int) error
 	Invitations(ctx context.Context, a records.Actor) ([]calendar.Invitation, error)
+	Hints(ctx context.Context, a records.Actor, from, to time.Time) ([]calendar.Hint, error)
 	Rides(ctx context.Context, a records.Actor, eventID string) ([]calendar.Ride, []calendar.RideLogEntry, error)
 	RidesWaiting(ctx context.Context, a records.Actor) ([]calendar.Ride, error)
 	RideAct(ctx context.Context, a records.Actor, eventID, occurrence, leg, action, member string) (calendar.Ride, error)
@@ -803,6 +804,37 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		out := CalendarRideList{Rides: make([]CalendarRide, 0, len(list))}
 		for _, x := range list {
 			out.Rides = append(out.Rides, apiRide(x))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("GET "+g+"/calendar/hints", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		from, err1 := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
+		to, err2 := time.Parse(time.RFC3339, r.URL.Query().Get("to"))
+		if err1 != nil || err2 != nil {
+			writeError(w, http.StatusBadRequest, "from and to must look like 2026-12-25T00:00:00Z")
+			return
+		}
+		list, err := cs.Hints(r.Context(), a, from, to)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CalendarHints{Hints: make([]CalendarHint, 0, len(list))}
+		for _, x := range list {
+			h := CalendarHint{Kind: CalendarHintKind(x.Kind), EventId: x.EventID, Occurrence: x.Occurrence, Title: x.Title, Start: x.Start}
+			if x.Leg != "" {
+				l := CalendarHintLeg(x.Leg)
+				h.Leg = &l
+			}
+			if x.Member != "" {
+				m := x.Member
+				h.Member = &m
+			}
+			if x.OtherEvent != "" {
+				o, st, rt := x.OtherEvent, x.OtherStart, x.OtherRoutine
+				h.Other, h.OtherStart, h.OtherIsRoutine = &o, &st, &rt
+			}
+			out.Hints = append(out.Hints, h)
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

@@ -219,3 +219,28 @@ func TestCalendarRidesAPI(t *testing.T) {
 		t.Fatalf("signed out: %d", rec.Code)
 	}
 }
+
+func TestCalendarHintsAPI(t *testing.T) {
+	fx := newCalFx(t)
+	h, g := fx.h, fx.g
+	var cal Calendar
+	_ = json.Unmarshal(do(h, "POST", g+"/calendars", fx.rt.Token, map[string]any{"name": "Robin", "changeId": "c1"}).Body.Bytes(), &cal)
+	var e CalendarEvent
+	_ = json.Unmarshal(do(h, "POST", g+"/events", fx.rt.Token, map[string]any{"calendarId": cal.Id, "title": "Soccer", "start": "2026-12-28T16:00:00", "zone": "UTC", "changeId": "e1"}).Body.Bytes(), &e)
+	do(h, "PUT", g+"/events/"+e.Id+"/rides", fx.rt.Token, map[string]any{"leg": "pickup", "action": "offer"})
+	var out CalendarHints
+	rec := do(h, "GET", g+"/calendar/hints?from=2026-12-28T00:00:00Z&to=2026-12-29T00:00:00Z", fx.rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &out)
+	if rec.Code != 200 || len(out.Hints) != 1 || out.Hints[0].Kind != "ride_open" || out.Hints[0].Leg == nil || *out.Hints[0].Leg != "dropoff" {
+		t.Fatalf("hints: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g+"/calendar/hints?from=2026-12-28T00:00:00Z", fx.rt.Token, nil); rec.Code != 400 {
+		t.Fatalf("no end: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/calendar/hints?from=2026-01-01T00:00:00Z&to=2026-12-29T00:00:00Z", fx.rt.Token, nil); rec.Code != 400 {
+		t.Fatalf("too long: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/calendar/hints?from=2026-12-28T00:00:00Z&to=2026-12-29T00:00:00Z", "", nil); rec.Code != 401 {
+		t.Fatalf("signed out: %d", rec.Code)
+	}
+}

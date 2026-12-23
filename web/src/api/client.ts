@@ -30,6 +30,7 @@ export type Invitation = components['schemas']['Invitation'];
 export type JoinResponse = components['schemas']['JoinWithInvitationResponse'];
 export type GroupPreset = components['schemas']['GroupPreset'];
 export type RoutineScheduleEntry = components['schemas']['RoutineScheduleEntry'];
+export type CalendarHint = components['schemas']['CalendarHint'];
 export type Member = components['schemas']['Member'];
 export type DietaryTag = components['schemas']['DietaryTag'];
 export type Meeting = components['schemas']['Meeting'];
@@ -571,6 +572,7 @@ export class Api {
   // Routines (S15).
   private routinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/routines`;
   routineSchedule = (groupId: string, from: string, to: string) => this.call<{ entries: RoutineScheduleEntry[] }>('GET', `${this.routinePath(groupId)}/schedule?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
+  calendarHints = (groupId: string, from: string, to: string) => this.call<{ hints: CalendarHint[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/calendar/hints?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`);
   routines = (groupId: string) => this.call<{ routines: Routine[] }>('GET', this.routinePath(groupId));
   saveRoutine = (groupId: string, body: RoutineInput) => (body.id ? this.call<Routine>('PUT', `${this.routinePath(groupId)}/${encodeURIComponent(body.id)}`, body) : this.call<Routine>('POST', this.routinePath(groupId), body));
   retireRoutine = (groupId: string, id: string) => this.call<void>('DELETE', `${this.routinePath(groupId)}/${encodeURIComponent(id)}`);

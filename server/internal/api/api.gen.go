@@ -325,6 +325,51 @@ func (e CalendarDateAnswerResponse) Valid() bool {
 	}
 }
 
+// Defines values for CalendarHintKind.
+const (
+	DriverBusy   CalendarHintKind = "driver_busy"
+	DriverClash  CalendarHintKind = "driver_clash"
+	RideAsked    CalendarHintKind = "ride_asked"
+	RideOpen     CalendarHintKind = "ride_open"
+	RoutineClash CalendarHintKind = "routine_clash"
+)
+
+// Valid indicates whether the value is a known member of the CalendarHintKind enum.
+func (e CalendarHintKind) Valid() bool {
+	switch e {
+	case DriverBusy:
+		return true
+	case DriverClash:
+		return true
+	case RideAsked:
+		return true
+	case RideOpen:
+		return true
+	case RoutineClash:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CalendarHintLeg.
+const (
+	CalendarHintLegDropoff CalendarHintLeg = "dropoff"
+	CalendarHintLegPickup  CalendarHintLeg = "pickup"
+)
+
+// Valid indicates whether the value is a known member of the CalendarHintLeg enum.
+func (e CalendarHintLeg) Valid() bool {
+	switch e {
+	case CalendarHintLegDropoff:
+		return true
+	case CalendarHintLegPickup:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CalendarInvitationResponse.
 const (
 	CalendarInvitationResponseAttending    CalendarInvitationResponse = "attending"
@@ -3844,6 +3889,37 @@ type CalendarFeedCreated struct {
 // CalendarFeedList defines model for CalendarFeedList.
 type CalendarFeedList struct {
 	Feeds []CalendarFeed `json:"feeds"`
+}
+
+// CalendarHint defines model for CalendarHint.
+type CalendarHint struct {
+	EventId string           `json:"eventId"`
+	Kind    CalendarHintKind `json:"kind"`
+
+	// Leg For ride hints.
+	Leg *CalendarHintLeg `json:"leg,omitempty"`
+
+	// Member The membership id the hint is about.
+	Member     *string `json:"member,omitempty"`
+	Occurrence string  `json:"occurrence"`
+
+	// Other The title of the event or routine it clashes with.
+	Other          *string    `json:"other,omitempty"`
+	OtherIsRoutine *bool      `json:"otherIsRoutine,omitempty"`
+	OtherStart     *time.Time `json:"otherStart,omitempty"`
+	Start          time.Time  `json:"start"`
+	Title          string     `json:"title"`
+}
+
+// CalendarHintKind defines model for CalendarHint.Kind.
+type CalendarHintKind string
+
+// CalendarHintLeg For ride hints.
+type CalendarHintLeg string
+
+// CalendarHints defines model for CalendarHints.
+type CalendarHints struct {
+	Hints []CalendarHint `json:"hints"`
 }
 
 // CalendarImpact defines model for CalendarImpact.
@@ -8563,6 +8639,14 @@ type UploadBlobParams struct {
 
 	// Name A display name for the file. Never used as a path.
 	Name *string `form:"name,omitempty" json:"name,omitempty"`
+}
+
+// ListCalendarHintsParams defines parameters for ListCalendarHints.
+type ListCalendarHintsParams struct {
+	From time.Time `form:"from" json:"from"`
+
+	// To At most 62 days after from.
+	To time.Time `form:"to" json:"to"`
 }
 
 // ListCalendarOccurrencesParams defines parameters for ListCalendarOccurrences.
