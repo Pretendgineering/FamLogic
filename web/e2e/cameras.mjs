@@ -52,7 +52,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
     const who = admin ? 'admin' : 'member';
     const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2 });
     const page = await ctx.newPage();
-    const state = { cameras: [{ id: 'cam_1', name: 'Front door', created: '2026-12-20T10:00:00Z', canView: !admin, status: 'ok', host: '192.168.1.20' }], viewers: [], granted: [], revoked: false, added: null, snapshots: 0, removed: false };
+    const state = { cameras: [{ id: 'cam_1', name: 'Front door', created: '2026-12-20T10:00:00Z', canView: !admin, status: 'ok', host: '192.168.1.20' }], viewers: [], granted: [], screens: [], revoked: false, added: null, snapshots: 0, removed: false };
     await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
     await page.route('**/v1/**', (route) => {
       const u = new URL(route.request().url());
@@ -71,6 +71,13 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
         const id = u.pathname.split('/').pop();
         if (m === 'PUT') { state.granted.push(id); if (id === 'm1') state.cameras[0].canView = true; }
         else { state.granted = state.granted.filter((x) => x !== id); if (id === 'm1') state.cameras[0].canView = false; }
+        return route.fulfill({ status: 204 });
+      }
+      if (u.pathname === '/v1/groups/g1/displays' && m === 'GET') return json({ displays: [{ id: 'd1', name: 'Kitchen', room: 'Kitchen' }, { id: 'd2', name: 'Living room', room: '' }] });
+      if (u.pathname === '/v1/groups/g1/cameras/cam_1/displays' && m === 'GET') return json({ displayIds: state.screens });
+      if (/\/cameras\/cam_1\/displays\/d\d$/.test(u.pathname)) {
+        const id = u.pathname.split('/').pop();
+        state.screens = m === 'PUT' ? [...state.screens, id] : state.screens.filter((x) => x !== id);
         return route.fulfill({ status: 204 });
       }
       if (u.pathname === '/v1/groups/g1/cameras/cam_1' && m === 'DELETE') { state.removed = true; return route.fulfill({ status: 204 }); }
@@ -95,6 +102,11 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
       await page.getByLabel('Casey').check();
       await page.getByLabel('Robin').check();
       check(state.granted.includes('m1') && state.granted.includes('m2'), `${label}: grants were not sent`);
+      // Shared screens are granted one by one, apart from any person.
+      await page.getByText('A shared screen shows this camera only if you tick it here').waitFor();
+      await page.getByLabel('Kitchen, Kitchen').check();
+      check(state.screens.length === 1 && state.screens[0] === 'd1', `${label}: the kitchen screen grant was not sent`);
+      check(await page.getByLabel('Living room').isChecked() === false, `${label}: the living room screen was ticked`);
       if (shots) await page.screenshot({ path: path.join(shots, `${label}-admin-who.png`) });
       await page.getByRole('button', { name: 'Done' }).click();
       // Now the admin holds a grant, and a picture says it is a snapshot.
