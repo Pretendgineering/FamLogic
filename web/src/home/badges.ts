@@ -19,3 +19,8 @@ export const isPast = (when: string | undefined, now: Date): boolean => !!when &
 export function badgeWords(count: number, what: string): string {
   return `${count} ${what}`;
 }
+
+/** Invitations still waiting on this person's answer, for events that have not started. Optional invitations never badge. */
+export function awaitingReply(list: { response: string; required: boolean; start: string }[], now: Date): number {
+  return list.filter((i) => i.response === 'awaiting' && i.required && new Date(i.start).getTime() > now.getTime()).length;
+}

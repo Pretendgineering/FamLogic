@@ -19,6 +19,8 @@
   const kindLabel: Record<Kind, string> = { home: 'Home', vehicle: 'Vehicle', appliance: 'Appliance', other: 'Other' };
 
   let assets = $state<MaintenanceAsset[]>([]);
+  let archived = $state<MaintenanceAsset[]>([]);
+  let showArchived = $state(false);
   // Where an asset lives: one of the group's homes (a family can keep several places).
   let parent = $state('');
   const homes = $derived(assets.filter((a) => a.kind === 'home'));
@@ -90,7 +92,9 @@
 
   async function load() {
     try {
-      assets = (await api.maintenanceAssets(group.groupId)).assets.filter((a) => !a.archived);
+      const all = (await api.maintenanceAssets(group.groupId)).assets;
+      assets = all.filter((a) => !a.archived);
+      archived = all.filter((a) => a.archived);
       if (detail) {
         detail = await api.maintenanceAsset(group.groupId, detail.asset.id);
         renewals = (await api.maintenanceRenewals(group.groupId, detail.asset.id)).renewals;
@@ -273,6 +277,13 @@
     }
   }
   const assetName = (id: string) => assets.find((x) => x.id === id)?.name ?? '';
+  // Archiving takes an asset off the list and stops nothing from being kept: its
+  // history, documents and schedules stay, and it can be brought back.
+  const setArchived = (a: MaintenanceAsset, value: boolean) =>
+    run(async () => {
+      await api.editMaintenanceAsset(group.groupId, a.id, { baseRevision: a.revision, archived: value, changeId: newChangeId() });
+      if (value) detail = null;
+    }, 'Could not change this asset.');
   const saveAsset = () =>
     run(
       () => api.editMaintenanceAsset(group.groupId, detail!.asset.id, { baseRevision: detail!.asset.revision, name: name.trim(), location: location.trim(), parent, changeId: newChangeId() }),
@@ -461,6 +472,16 @@
     </ul>
     <Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>
     <Button variant="secondary" onclick={() => void showLibrary()}>All documents</Button>
+    {#if archived.length > 0}
+      <Button variant="secondary" onclick={() => (showArchived = !showArchived)}>{showArchived ? 'Hide archived' : `Archived (${archived.length})`}</Button>
+      {#if showArchived}
+        <ul class="assets">
+          {#each archived as a (a.id)}
+            <li>{a.name} <span class="hint">{kindLabel[a.kind]}</span> <Button variant="secondary" disabled={busy} onclick={() => void setArchived(a, false)}>Bring back</Button></li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
     {#if library}
       <h4>All documents</h4>
       <Field label="Search all documents" bind:value={libQuery} />
@@ -523,6 +544,7 @@
     <Field label="Where it is" bind:value={location} />
     <p class="hint">Its history, schedules and documents stay with it.</p>
     {#snippet actions()}
+      <Button variant="secondary" disabled={busy} onclick={() => void setArchived(detail!.asset, true)}>Archive</Button>
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !name.trim()} onclick={saveAsset}>Save</Button>
     {/snippet}
