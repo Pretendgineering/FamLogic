@@ -21,6 +21,7 @@
   import FeedTile from './tiles/FeedTile.svelte';
   import BoardTile from './tiles/BoardTile.svelte';
   import NoteTile from './tiles/NoteTile.svelte';
+  import SearchTile from './tiles/SearchTile.svelte';
   import UpcomingEvents from './tiles/UpcomingEvents.svelte';
   import ChoresMine from './tiles/ChoresMine.svelte';
   import StarsMine from './tiles/StarsMine.svelte';
@@ -41,7 +42,7 @@
   type CatalogTile = { id: string; label: string; sizes: string[]; empty: string; denied: string; source?: boolean; settings?: { key: string; label: string; type: string; default?: unknown; options?: { value: string; label: string }[] }[] };
   const catalog = catalogFile.tiles as CatalogTile[];
   // The server health tile is offered to Server Admins only; the server refuses everyone else's request for it.
-  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'countdown' || t.id === 'next_meeting' || t.id === 'chores' || t.id === 'rewards' || t.id === 'meals' || t.id === 'routines' || t.id === 'checklists' || t.id === 'shopping' || t.id === 'maintenance' || t.id === 'family_members' || t.id === 'wake_up_clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || (t.id === 'server.health' && serverAdmin)));
+  const addable = $derived(catalog.filter((t) => t.id === 'clock' || t.id === 'note' || t.id === 'calendar' || t.id === 'countdown' || t.id === 'next_meeting' || t.id === 'chores' || t.id === 'rewards' || t.id === 'meals' || t.id === 'routines' || t.id === 'checklists' || t.id === 'shopping' || t.id === 'maintenance' || t.id === 'family_members' || t.id === 'wake_up_clock' || t.id === 'group.summary' || t.id === 'tasks.mine' || t.id === 'feed' || t.id === 'board' || t.id === 'search' || (t.id === 'server.health' && serverAdmin)));
   const label = (tile: string) => catalog.find((t) => t.id === tile)?.label ?? tile;
 
   const mode = () => (document.documentElement.dataset.mode === 'easy' ? 'easy' : 'standard');
@@ -478,6 +479,8 @@
               <FamilyMembers {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'family_members')?.empty ?? ''} title={label('family_members')} />
             {:else if item.tile === 'wake_up_clock'}
               <WakeClock {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'wake_up_clock')?.empty ?? ''} title={label('wake_up_clock')} />
+            {:else if item.tile === 'search'}
+              <SearchTile {api} h={item.h} empty={catalog.find((t) => t.id === 'search')?.empty ?? ''} />
             {:else if item.tile === 'note'}
               <NoteTile {api} groupId={group.groupId} text={typeof item.settings?.text === 'string' ? item.settings.text : ''} notice={typeof item.settings?.notice === 'string' ? item.settings.notice : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} denied={catalog.find((t) => t.id === 'note')?.denied ?? ''} refresh={refresh + bump} />
             {:else}
