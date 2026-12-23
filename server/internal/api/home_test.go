@@ -448,3 +448,44 @@ func TestHomeStartersLeaveOutTilesThePersonCannotView(t *testing.T) {
 		}
 	}
 }
+
+func TestHomeBadgesFollowMute(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	ctx := context.Background()
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := tiles.Load()
+	muted := false
+	home := &homelayout.Service{DB: db, Tiles: cat, Silenced: func(_ context.Context, group, _ string) (bool, error) {
+		return muted && group == cedar.GroupID, nil
+	}}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Home: home})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	get := func() (int, bool) {
+		var b HomeBadges
+		rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/badges", jt.Token, nil)
+		_ = json.Unmarshal(rec.Body.Bytes(), &b)
+		return rec.Code, b.Action
+	}
+	if code, on := get(); code != 200 || !on {
+		t.Fatalf("not muted: %d %v", code, on)
+	}
+	muted = true
+	if code, on := get(); code != 200 || on {
+		t.Fatalf("muted group still allows action badges: %d %v", code, on)
+	}
+	if rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/home/badges", "", nil); rec.Code != 401 {
+		t.Fatalf("signed out: %d", rec.Code)
+	}
+}
