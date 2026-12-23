@@ -89,7 +89,7 @@ A task is done when:
 - its exit checks from §12.9 and the workspace's acceptance checks pass, with dated results in the pull request;
 - every new permission is enforced on the server and has a test that tries to break it;
 - the spec is updated in the same pull request, with a review record (one file in `docs/reviews/`);
-- tests use only the Cedar and Lake synthetic groups;
+- tests use only the Cedar and Lake synthetic groups, and server tests open their database with `testdb.Open(path)` from `internal/testdb`, never `store.Open` plus `migrate.Up` (that migrates a fresh database for every test, about 2.7 seconds each under the race detector); `tools/docs/testdb.sh` checks it in CI;
 - nothing publishes outside pre-releases, and app IDs end in `.dev`;
 - a second builder has reviewed it, once there is one, and its checks pass. The builder then merges it; the pull request stays as the review trail, and Taylor can revert it.
 
