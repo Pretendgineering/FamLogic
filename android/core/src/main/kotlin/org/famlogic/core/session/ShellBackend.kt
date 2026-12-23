@@ -44,6 +44,7 @@ interface ShellBackend {
     val journeys: org.famlogic.core.map.JourneysBackend get() = org.famlogic.core.map.NoJourneysBackend
     val export: org.famlogic.core.export.ExportBackend get() = org.famlogic.core.export.NoExportBackend
     val vaccines: org.famlogic.core.vaccines.VaccinesBackend get() = org.famlogic.core.vaccines.NoVaccinesBackend
+    val cameras: org.famlogic.core.cameras.CamerasBackend get() = org.famlogic.core.cameras.NoCamerasBackend
     val vetVisits: org.famlogic.core.vet.VetVisitBackend get() = org.famlogic.core.vet.NoVetVisitBackend
     val meetings: org.famlogic.core.meetings.MeetingsBackend get() = org.famlogic.core.meetings.NoMeetingsBackend
     val wake: org.famlogic.core.wake.WakeBackend get() = org.famlogic.core.wake.NoWakeBackend
@@ -132,6 +133,7 @@ class ApiBackend(
     override val journeys = org.famlogic.core.map.ApiJourneysBackend(baseUrl, client)
     override val export = org.famlogic.core.export.ApiExportBackend(baseUrl, client)
     override val vaccines = org.famlogic.core.vaccines.ApiVaccinesBackend(baseUrl, client)
+    override val cameras = org.famlogic.core.cameras.ApiCamerasBackend(baseUrl, client)
     override val vetVisits = org.famlogic.core.vet.ApiVetVisitBackend(baseUrl, client)
     override val sync = org.famlogic.core.sync.ApiSyncBackend(baseUrl, client)
     override val wake = org.famlogic.core.wake.ApiWakeBackend(baseUrl, client)

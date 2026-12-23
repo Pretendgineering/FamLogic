@@ -1,0 +1,118 @@
+package org.famlogic.feature.cameras
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import org.famlogic.core.api.models.Camera
+import org.famlogic.core.cameras.CameraPicture
+import org.famlogic.core.cameras.CameraWords
+import org.famlogic.core.cameras.CamerasModel
+import org.famlogic.core.ui.BannerKind
+import org.famlogic.core.ui.ButtonKind
+import org.famlogic.core.ui.Fam
+import org.famlogic.core.ui.FamBanner
+import org.famlogic.core.ui.FamButton
+import org.famlogic.core.ui.FamCheckbox
+import org.famlogic.core.ui.FamField
+import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamText
+import org.famlogic.core.ui.FamTextStyle
+
+/**
+ * Cameras: a picture from a home camera, on request. It is read when asked, shown with the time it was taken and dropped when hidden
+ * or when this screen closes; nothing is kept. This is a snapshot, never live video, and says so.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun CamerasCard(model: CamerasModel, isGroupAdmin: Boolean) {
+    val s by model.state.collectAsState()
+    val c = Fam.colors
+    DisposableEffect(model) { onDispose { model.close() } }
+    Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamText("Cameras", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+        if (!s.loaded) { FamSkeleton(lines = 3); return@Column }
+        val v = s.viewing
+        if (v != null) {
+            FamText("Who can view ${v.camera.name}", weight = FontWeight.SemiBold)
+            FamText("Being in the group, or being an admin, does not let anyone see a camera. Tick each person who may.", style = FamTextStyle.Hint, color = c.muted)
+            if (!v.loaded) FamSkeleton(lines = 2)
+            for (m in v.members) {
+                FamCheckbox(m.membershipId in v.granted, { model.setViewer(m.membershipId, it) }, m.displayName)
+                FamText(m.displayName)
+            }
+            FamButton("Done", model::closeViewers)
+            return@Column
+        }
+        val r = s.removing
+        if (r != null) {
+            FamText("Remove this camera?", weight = FontWeight.SemiBold)
+            FamText("${r.name} and everyone's viewing grants for it will be removed. The camera itself is not touched.")
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("Keep it", model::keep, kind = ButtonKind.Secondary)
+                FamButton("Remove camera", model::confirmRemove)
+            }
+            return@Column
+        }
+        if (s.cameras.isEmpty()) FamText(if (isGroupAdmin) CameraWords.NONE_ADMIN else CameraWords.NONE, style = FamTextStyle.Hint, color = c.muted)
+        for (cam in s.cameras) CameraRow(model, cam, s.pictures[cam.id], s.notes[cam.id].orEmpty(), s.busy == "show:${cam.id}", isGroupAdmin)
+        if (isGroupAdmin) {
+            FamText("Add a camera", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            FamText("Give the address that answers with one picture. The server admin must have listed its address first. The password stays on the server.", style = FamTextStyle.Hint, color = c.muted)
+            val f = s.form
+            FamField("Name", f.name, { model.editForm(f.copy(name = it.take(60))) })
+            FamField("Picture address", f.address, { model.editForm(f.copy(address = it)) })
+            FamField("Username (if the camera asks)", f.username, { model.editForm(f.copy(username = it)) })
+            FamField("Password", f.password, { model.editForm(f.copy(password = it)) }, password = true)
+            FamButton("Add camera", model::add, busy = s.busy == "add", enabled = f.valid && s.busy != "add")
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun CameraRow(model: CamerasModel, cam: Camera, pic: CameraPicture?, note: String, busy: Boolean, admin: Boolean) {
+    val c = Fam.colors
+    Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+            FamText(cam.name, style = FamTextStyle.Card)
+            if (cam.status == Camera.Status.offline) FamText("Offline", style = FamTextStyle.Hint, color = c.muted)
+            val host = cam.host
+            if (admin && !host.isNullOrEmpty()) FamText(host, style = FamTextStyle.Hint, color = c.muted)
+        }
+        if (pic != null) {
+            val image = remember(pic) { BitmapFactory.decodeByteArray(pic.bytes, 0, pic.bytes.size)?.asImageBitmap() }
+            if (image != null) Image(image, "Picture from ${cam.name}", modifier = Modifier.fillMaxWidth(), contentScale = ContentScale.FillWidth)
+            FamText(CameraWords.taken(pic.takenAt), style = FamTextStyle.Hint, color = c.muted)
+        }
+        if (note.isNotEmpty()) FamText(note)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            if (cam.canView) {
+                FamButton(if (pic != null) "Refresh picture" else "Show picture", { model.show(cam) }, busy = busy, enabled = !busy)
+                if (pic != null) FamButton("Hide", { model.hide(cam.id) }, kind = ButtonKind.Secondary)
+            } else if (admin) {
+                FamText("You do not have a viewing grant for this camera.", style = FamTextStyle.Hint, color = c.muted)
+            }
+            if (admin) {
+                FamButton("Who can view", { model.openViewers(cam) }, kind = ButtonKind.Secondary)
+                FamButton("Remove", { model.askRemove(cam) }, kind = ButtonKind.Secondary)
+            }
+        }
+    }
+}
