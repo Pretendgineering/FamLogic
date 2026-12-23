@@ -244,7 +244,7 @@
             {/if}
           </div>
           {#if t.status !== 'done' && tab === 'tasks'}
-            <button class="more snooze" aria-label="Snooze {t.title}" onclick={() => (snoozing = t)}>
+            <button class="snoozebtn" aria-label="Snooze {t.title}" onclick={() => (snoozing = t)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5" /><path d="M12 9v4l2.5 2M9 3.5h6" /></svg>
             </button>
           {/if}
@@ -317,7 +317,7 @@
   .item { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .struck { text-decoration: line-through; color: var(--c-muted); }
   .by { color: var(--c-muted); font-size: var(--font-hint); margin-left: calc(var(--control-min) + var(--s2)); }
-  .box, .more {
+  .box, .more, .snoozebtn {
     flex: none;
     width: var(--control-min);
     height: var(--control-min);
@@ -332,5 +332,5 @@
   .box:disabled { color: var(--c-muted); cursor: not-allowed; }
   svg { width: 1.6em; height: 1.6em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .more svg { fill: currentColor; stroke: none; }
-  .snooze svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .snoozebtn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 </style>
