@@ -1,0 +1,143 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+
+	"github.com/pretendgineering/famlogic/server/internal/cameras"
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// CameraService is the camera registry the routes need.
+type CameraService interface {
+	Add(ctx context.Context, a records.Actor, in cameras.Input) (cameras.Camera, error)
+	List(ctx context.Context, a records.Actor) ([]cameras.Camera, error)
+	Delete(ctx context.Context, a records.Actor, id string) error
+	Viewers(ctx context.Context, a records.Actor, id string) ([]cameras.Viewer, error)
+	Grant(ctx context.Context, a records.Actor, id, membershipID string) error
+	Revoke(ctx context.Context, a records.Actor, id, membershipID string) error
+	Snapshot(ctx context.Context, a records.Actor, id string) (cameras.Snapshot, error)
+}
+
+func apiCamera(c cameras.Camera) Camera {
+	out := Camera{Id: c.ID, Name: c.Name, Created: c.Created, CanView: c.CanView, Status: CameraStatus(c.Status), CheckedAt: c.CheckedAt}
+	if c.Host != "" {
+		h := c.Host
+		out.Host = &h
+	}
+	return out
+}
+
+func cameraRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CameraService) {
+	resolve := groupActor(gs)
+	// Every answer here is generic on purpose: nothing a camera or the network said, and no
+	// address or login, is ever passed on.
+	fail := func(w http.ResponseWriter, err error) {
+		switch {
+		case errors.Is(err, cameras.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.Is(err, cameras.ErrNotFound):
+			writeError(w, http.StatusNotFound, "no such camera")
+		case errors.Is(err, cameras.ErrHostNotListed):
+			writeError(w, http.StatusConflict, err.Error())
+		case errors.Is(err, cameras.ErrBad):
+			writeError(w, http.StatusBadRequest, err.Error())
+		case errors.Is(err, cameras.ErrTooSoon):
+			writeError(w, http.StatusTooManyRequests, err.Error())
+		case errors.Is(err, cameras.ErrUnreachable):
+			writeError(w, http.StatusBadGateway, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, write)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
+	const g = "/v1/groups/{groupId}/cameras"
+	route("GET "+g, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.List(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CameraList{Cameras: make([]Camera, 0, len(list))}
+		for _, c := range list {
+			out.Cameras = append(out.Cameras, apiCamera(c))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+g, true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddCameraRequest
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<14)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return
+		}
+		input := cameras.Input{Name: in.Name, SnapshotURL: in.SnapshotUrl}
+		if in.Username != nil {
+			input.Username = *in.Username
+		}
+		if in.Password != nil {
+			input.Password = *in.Password
+		}
+		c, err := cs.Add(r.Context(), a, input)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiCamera(c))
+	})
+	route("DELETE "+g+"/{cameraId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.Delete(r.Context(), a, r.PathValue("cameraId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+g+"/{cameraId}/viewers", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.Viewers(r.Context(), a, r.PathValue("cameraId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := CameraViewerList{Viewers: make([]CameraViewer, 0, len(list))}
+		for _, v := range list {
+			out.Viewers = append(out.Viewers, CameraViewer{MembershipId: v.MembershipID, GrantedAt: v.GrantedAt})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+g+"/{cameraId}/viewers/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.Grant(r.Context(), a, r.PathValue("cameraId"), r.PathValue("membershipId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("DELETE "+g+"/{cameraId}/viewers/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.Revoke(r.Context(), a, r.PathValue("cameraId"), r.PathValue("membershipId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+g+"/{cameraId}/snapshot", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		snap, err := cs.Snapshot(r.Context(), a, r.PathValue("cameraId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", snap.ContentType)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(snap.Data)
+	})
+}

@@ -66,6 +66,8 @@ type Service struct {
 	Polls PollRealigner
 	// Dates supplies birthdays and other yearly dates; nil leaves that layer empty.
 	Dates DateSource
+	// Days supplies the layer of days with a kind set for a person; nil leaves that layer empty.
+	Days DaySource
 }
 
 // PollRealigner is what the calendar needs from the polls service: after an

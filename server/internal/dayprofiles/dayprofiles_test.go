@@ -3,6 +3,7 @@ package dayprofiles
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 func TestResolveOrderAndConflicts(t *testing.T) {
@@ -264,5 +265,34 @@ func TestASchoolCalendarMarksOffItsDaysForOneChildAndReplacesTheLastImport(t *te
 	}
 	if _, err := f.c.ImportSchool(ctx, f.jules, f.caseyMem, kind.ID, "UTC", []byte("not a calendar"), false); err == nil {
 		t.Fatal("a file that is not a calendar is refused")
+	}
+}
+
+func TestTheCalendarLayerShowsOnlyDatedOverridesForPeopleTheViewerMayRead(t *testing.T) {
+	f, ctx := newFx(t)
+	kind, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "Holiday", Color: "#33aa66"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	weekly, _ := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "School day", Color: "#3366aa"})
+	if _, err := f.c.AddRule(ctx, f.jules, RuleInput{Subject: f.caseyMem, ProfileID: weekly.ID, Weekdays: []int{0, 1, 2, 3, 4}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.AddOverride(ctx, f.jules, OverrideInput{Subject: f.caseyMem, ProfileID: kind.ID, From: "2026-12-22", To: "2026-12-23"}); err != nil {
+		t.Fatal(err)
+	}
+	from, _ := time.Parse("2006-01-02", "2026-12-20")
+	got, err := f.c.ShownKinds(ctx, f.jules, from, from.AddDate(0, 0, 14))
+	if err != nil || len(got) != 2 || got[0].Kind != "Holiday" || got[0].Subject != f.caseyMem || got[0].Date != "2026-12-22" {
+		t.Fatalf("an adult sees the child's two days and no plain school days: %+v %v", got, err)
+	}
+	if got, _ := f.c.ShownKinds(ctx, f.robin, from, from.AddDate(0, 0, 14)); len(got) != 2 {
+		t.Fatalf("an adult who may assign sees them too: %+v", got)
+	}
+	if got, _ := f.c.ShownKinds(ctx, f.casey, from, from.AddDate(0, 0, 14)); len(got) != 2 {
+		t.Fatalf("the child sees their own days: %+v", got)
+	}
+	if got, _ := f.c.ShownKinds(ctx, f.teenA, from, from.AddDate(0, 0, 14)); len(got) != 0 {
+		t.Fatalf("someone who may not read another person's days sees none: %+v", got)
 	}
 }
