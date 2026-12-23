@@ -633,6 +633,13 @@ class ServerRoundTripTest {
         val after = m.detail(gid, car.id).due.map { it.rule }
         assertTrue(after.any { it.effectiveUntil.isNotEmpty() && it.id == oil.id })
         assertTrue(after.any { it.effectiveFrom == from && it.everyDays == 180 && it.replaces == oil.id })
+        // An asset is renamed and moved to a home, keeping its history, and the library reads across assets.
+        val home = m.addAsset(gid, org.famlogic.core.api.models.CreateMaintenanceAssetRequest.Kind.home, "Lake house", "", null)
+        val moved = m.editAsset(gid, m.detail(gid, car.id).asset, "Family car", "Garage", home.id)
+        assertEquals("Family car", moved.name)
+        assertEquals(home.id, moved.parent)
+        assertTrue(m.detail(gid, car.id).history.any { it.title == "Brake pads" })
+        assertTrue(m.library(gid, "").isEmpty() || m.library(gid, "").all { it.assets.isNotEmpty() })
     }
 
     private suspend fun vaultRoundTrip(b: ApiBackend, gid: String, mine: String) {

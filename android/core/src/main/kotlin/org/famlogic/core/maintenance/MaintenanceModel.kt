@@ -116,6 +116,10 @@ interface MaintenanceBackend {
     suspend fun addRule(groupId: String, assetId: String, request: CreateMaintenanceRuleRequest)
     /** Change a rule's schedule from a date: the old rule counts until the day before, a new one takes over on it. */
     suspend fun changeRule(groupId: String, assetId: String, ruleId: String, request: org.famlogic.core.api.models.ChangeMaintenanceRuleRequest): Unit = error("no server")
+    /** Change an asset's name, where it is, or which home it belongs to ("" for none). Its history, schedules and documents stay with it. */
+    suspend fun editAsset(groupId: String, asset: MaintenanceAsset, name: String, location: String, parent: String): MaintenanceAsset = error("no server")
+    /** Every manual, warranty, receipt and link across all assets, searched by title, tag, category or notes. */
+    suspend fun library(groupId: String, query: String): List<MaintenanceDocument> = emptyList()
     suspend fun renewals(groupId: String, assetId: String): List<MaintenanceRenewal> = emptyList()
     suspend fun addRenewal(groupId: String, assetId: String, request: AddMaintenanceRenewalRequest): Unit = error("no server")
     suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest): Unit = error("no server")
@@ -151,6 +155,10 @@ class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun renewals(groupId: String, assetId: String) = guarded { api.listMaintenanceRenewals(groupId, assetId).renewals }
     override suspend fun addRenewal(groupId: String, assetId: String, request: AddMaintenanceRenewalRequest) { guarded { api.addMaintenanceRenewal(groupId, assetId, request) } }
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest) { guarded { api.renewMaintenanceRenewal(groupId, assetId, renewalId, request) } }
+    override suspend fun editAsset(groupId: String, asset: MaintenanceAsset, name: String, location: String, parent: String) = guarded {
+        api.editMaintenanceAsset(groupId, asset.id, org.famlogic.core.api.models.EditMaintenanceAssetRequest(baseRevision = asset.revision, changeId = newChangeId(), name = name, location = location, parent = parent))
+    }
+    override suspend fun library(groupId: String, query: String) = guarded { api.listAllMaintenanceDocuments(groupId, query.ifBlank { null }).documents }
     override suspend fun documents(groupId: String, assetId: String, query: String) = guarded { api.listMaintenanceDocuments(groupId, assetId, query.ifBlank { null }).documents }
     override suspend fun addDocument(groupId: String, assetId: String, request: AddMaintenanceDocumentRequest) { guarded { api.addMaintenanceDocument(groupId, assetId, request) } }
     private val calendars = CalendarApi(baseUrl, client)
@@ -198,6 +206,7 @@ class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.de
 sealed interface MaintenanceForm {
     data class Asset(val kind: CreateMaintenanceAssetRequest.Kind = CreateMaintenanceAssetRequest.Kind.home, val name: String = "", val location: String = "", val meterName: String = "", val unit: MaintenanceMeterInput.Unit = MaintenanceMeterInput.Unit.km) : MaintenanceForm
     data class Service(val title: String = "", val date: String = "", val meterId: String = "", val reading: String = "", val cost: String = "", val estimate: Boolean = false, val notes: String = "") : MaintenanceForm
+    data class Edit(val name: String, val location: String, val parent: String) : MaintenanceForm
     data class Reading(val meterId: String = "", val value: String = "", val baseline: Boolean = false) : MaintenanceForm
     data class Rule(val title: String = "", val everyDays: String = "", val meterId: String = "", val everyMeter: String = "") : MaintenanceForm
     data class Renewal(val kind: AddMaintenanceRenewalRequest.Kind = AddMaintenanceRenewalRequest.Kind.registration, val title: String = "", val expires: String = "") : MaintenanceForm
@@ -220,6 +229,9 @@ data class MaintenanceState(
     val renewals: List<MaintenanceRenewal> = emptyList(),
     val documents: List<MaintenanceDocument> = emptyList(),
     val docQuery: String = "",
+    /** The document library across all assets while it is open. */
+    val library: List<MaintenanceDocument>? = null,
+    val libQuery: String = "",
     /** A vehicle's driver card and glovebox sheet; null when there is none to show. [cardHeld] means it is the copy kept on this device because the server could not be reached. */
     val card: VehicleCard? = null,
     val binDays: List<BinDay> = emptyList(),
@@ -331,6 +343,20 @@ class MaintenanceModel(
     }
 
     fun startAsset() = _state.update { it.copy(form = MaintenanceForm.Asset()) }
+    fun startEdit() = _state.update { s -> s.detail?.asset?.let { a -> s.copy(form = MaintenanceForm.Edit(a.name, a.location, a.parent)) } ?: s }
+
+    fun typeLibQuery(q: String) = _state.update { it.copy(libQuery = q) }
+    fun closeLibrary() = _state.update { it.copy(library = null, libQuery = "") }
+
+    /** Opens the library of all documents, or searches it again. */
+    fun showLibrary() {
+        val g = groupId ?: return
+        val q = _state.value.libQuery.trim()
+        scope.launch {
+            val b = backend() ?: return@launch
+            try { _state.update { it.copy(library = b.library(g, q), error = "") } } catch (e: ShellProblem) { problem(e, "Could not load the documents.") }
+        }
+    }
     fun startService() = _state.update { it.copy(form = MaintenanceForm.Service(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
     fun startReading() = _state.update { it.copy(form = MaintenanceForm.Reading(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
     fun startRule() = _state.update { it.copy(form = MaintenanceForm.Rule(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
@@ -383,6 +409,7 @@ class MaintenanceModel(
     /** Whether the open form has what the server needs (the same rules as the web's Save and Add buttons). */
     fun canSave(f: MaintenanceForm?): Boolean = when (f) {
         is MaintenanceForm.Asset -> f.name.isNotBlank()
+        is MaintenanceForm.Edit -> f.name.isNotBlank()
         is MaintenanceForm.Service -> f.title.isNotBlank()
         is MaintenanceForm.Reading -> f.value.trim().toDoubleOrNull() != null
         is MaintenanceForm.Renewal -> f.title.isNotBlank() && f.expires.isNotBlank()
@@ -412,6 +439,7 @@ class MaintenanceModel(
                         val a = b.addAsset(g, f.kind, f.name.trim(), f.location.trim(), meter)
                         _state.update { it.copy(detail = b.detail(g, a.id)) }
                     }
+                    is MaintenanceForm.Edit -> b.editAsset(g, _state.value.detail?.asset ?: return@launch, f.name.trim(), f.location.trim(), f.parent)
                     is MaintenanceForm.Service -> {
                         val cents = f.cost.trim().toDoubleOrNull()?.let { Math.round(it * 100) }
                         val reading = f.reading.trim().toDoubleOrNull()
