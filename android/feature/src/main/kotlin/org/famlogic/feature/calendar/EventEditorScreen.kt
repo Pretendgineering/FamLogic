@@ -1,5 +1,6 @@
 package org.famlogic.feature.calendar
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -242,6 +243,7 @@ fun ProposalsSection(model: org.famlogic.core.calendar.ProposalsModel) {
     FamText("Other times", style = FamTextStyle.Card)
     for (p in s.proposals) {
         FamText(org.famlogic.core.calendar.ProposalWords.timeText(p.start, p.end), weight = FontWeight.SemiBold)
+        if (p.allDates == true) FamText("Every date, at this time of day", style = FamTextStyle.Hint, color = Fam.colors.muted)
         FamText(org.famlogic.core.calendar.ProposalWords.standing(p), style = FamTextStyle.Hint, color = Fam.colors.muted)
         p.votes?.forEach { v -> FamText("${model.nameOf(v.memberId)}: ${v.vote.value}" + if (v.clash) ", overlaps something of theirs" else "", style = FamTextStyle.Hint, color = Fam.colors.muted) }
         val label = org.famlogic.core.calendar.ProposalWords.timeText(p.start, p.end)
@@ -255,7 +257,14 @@ fun ProposalsSection(model: org.famlogic.core.calendar.ProposalsModel) {
         }
     }
     if (model.canEdit) {
-        org.famlogic.core.ui.FamDateTimeField("Propose another " + if (model.allDay) "date" else "date and time", s.when_, model::`when`, dateOnly = model.allDay)
+        if (model.canChangeEvery) {
+            Row(Modifier.clickable { model.everyDate(!s.everyDate) }, verticalAlignment = Alignment.CenterVertically) {
+                org.famlogic.core.ui.FamCheckbox(s.everyDate, model::everyDate, label = "Change the time of every date")
+                FamText("Change the time of every date")
+            }
+        }
+        if (s.everyDate && model.canChangeEvery) FamField("New time for every date (such as 18:30)", s.newTime, model::newTime)
+        else org.famlogic.core.ui.FamDateTimeField("Propose another " + if (model.allDay) "date" else "date and time", s.when_, model::`when`, dateOnly = model.allDay)
         FamButton("Propose this time", { model.propose() }, kind = ButtonKind.Secondary, busy = s.busy)
     }
     if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
