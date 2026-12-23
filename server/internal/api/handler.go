@@ -279,7 +279,7 @@ func Handler(d Deps) http.Handler {
 			launcherRoutes(mux, d.Identity, d.Groups, d.Launcher)
 		}
 		if d.Displays != nil {
-			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: d.Albums})
+			displayScreenRoutes(mux, d.Displays, ScreenReaders{Calendar: d.Calendar, Meals: d.Meals, Board: d.Board, Wake: d.WakeClock, People: d.Profiles, Tasks: d.Tasks, Maintenance: d.Maintenance, Albums: d.Albums, Timelines: d.Timelines})
 		}
 		if d.Displays != nil && d.Groups != nil {
 			displayRoutes(mux, d.Identity, d.Groups, d.Displays)

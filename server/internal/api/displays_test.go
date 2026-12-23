@@ -25,6 +25,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/store"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/tiles"
+	"github.com/pretendgineering/famlogic/server/internal/timelines"
 	"github.com/pretendgineering/famlogic/server/internal/wakeclock"
 )
 
@@ -171,7 +172,7 @@ func TestDisplaysAPI(t *testing.T) {
 	}
 	// A screen's reads answer only for modules it may show, with the plain fields.
 	mux := http.NewServeMux()
-	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}, Tasks: fakeScreenTasks{}, Maintenance: fakeScreenMaintenance{}, Albums: fakeScreenAlbums{}})
+	displayScreenRoutes(mux, &displays.Service{DB: db, Allow: allow, Tiles: tc}, ScreenReaders{Calendar: fakeScreenCalendar{}, Meals: fakeScreenMeals{}, Board: fakeScreenBoard{}, Wake: fakeScreenWake{}, People: fakeScreenPeople{}, Tasks: fakeScreenTasks{}, Maintenance: fakeScreenMaintenance{}, Albums: fakeScreenAlbums{}, Timelines: fakeScreenTimelines{}})
 	if rec := do(mux, "GET", "/v1/display/calendar/occurrences?from=2026-12-24T00:00:00Z&to=2026-12-25T00:00:00Z", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Pizza night") || strings.Contains(rec.Body.String(), "good plates") {
 		t.Fatalf("the screen's calendar: %d %s", rec.Code, rec.Body.String())
 	}
@@ -209,6 +210,24 @@ func TestDisplaysAPI(t *testing.T) {
 	}
 	if rec := do(mux, "GET", "/v1/display/photos/blob_other/file", *cl.Token, nil); rec.Code != 404 {
 		t.Fatalf("a picture outside the albums is not found: %d", rec.Code)
+	}
+	// The day bar answers only with the Timeline the screen's own profile names.
+	if rec := do(mux, "GET", "/v1/display/timeline", *cl.Token, nil); rec.Code != 404 {
+		t.Fatalf("a profile with no day bar has none to show: %d", rec.Code)
+	}
+	if _, err := db.Exec(`INSERT INTO timelines (id, group_id, owner_id, name, zone, audience, created_at) VALUES ('tl1', ?, ?, 'School day', 'UTC', 'group', '2026-12-20T00:00:00Z')`, cedar.GroupID, cedar.MembershipID); err != nil {
+		t.Fatal(err)
+	}
+	req["version"] = 2
+	req["timeline"] = map[string]any{"enabled": true, "timelineId": "tl1", "edge": "bottom", "size": "medium", "ticks": true}
+	if rec := do(h, "PUT", g+"/display-profiles/"+made.Id, rt.Token, req); rec.Code != 200 {
+		t.Fatalf("turn the day bar on: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(mux, "GET", "/v1/display/timeline", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Morning") {
+		t.Fatalf("the screen's day bar: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(mux, "GET", "/v1/display/timeline", jt.Token, nil); rec.Code != 401 {
+		t.Fatalf("an account token is no screen: %d", rec.Code)
 	}
 	if rec := do(mux, "GET", "/v1/display/boards/b1/notices", jt.Token, nil); rec.Code != 401 {
 		t.Fatalf("an account token is no screen: %d", rec.Code)
@@ -294,4 +313,13 @@ func (fakeScreenAlbums) ScreenPhotoFile(_ context.Context, _ string, _ []string,
 		return blobs.Blob{}, nil, albums.ErrNotFound
 	}
 	return blobs.Blob{ID: blobID, ContentType: "image/png", Size: 7}, io.NopCloser(strings.NewReader("PICTURE")), nil
+}
+
+type fakeScreenTimelines struct{}
+
+func (fakeScreenTimelines) ScreenTimeline(_ context.Context, _, id string) (timelines.Timeline, error) {
+	if id != "tl1" {
+		return timelines.Timeline{}, timelines.ErrNotFound
+	}
+	return timelines.Timeline{ID: id, Name: "School day", Zone: "UTC", Audience: "group", Blocks: []timelines.Block{{Start: 420, End: 540, Label: "Morning"}}}, nil
 }

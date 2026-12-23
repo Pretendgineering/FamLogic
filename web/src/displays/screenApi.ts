@@ -3,7 +3,7 @@
 // the screen routes, which send only what a wall may show (title and time for
 // the calendar, no cooks or recipe links for meals). The group id is ignored:
 // a screen belongs to one group, and the server knows which.
-import { Api, ApiError, type Album, type AlbumPhoto, type Board, type BoardNotice, type CalendarOccurrence, type MaintenanceDueItem, type Meal, type Task, type TaskTab, type Profile, type WakeSchedule, type WakeState } from '../api/client';
+import { Api, ApiError, type Album, type AlbumPhoto, type Board, type BoardNotice, type CalendarOccurrence, type MaintenanceDueItem, type Meal, type Task, type TaskTab, type Timeline, type Profile, type WakeSchedule, type WakeState } from '../api/client';
 
 export class ScreenApi extends Api {
   override calendarOccurrences = (_groupId: string, from: string, to: string) =>
@@ -29,4 +29,6 @@ export class ScreenApi extends Api {
     if (!res.ok) throw new ApiError('Could not open the picture.', res.status);
     return res.blob();
   }
+  // The Timeline the screen's own profile names for its day bar; not found when there is none.
+  displayTimeline = () => this.call<Timeline>('GET', '/v1/display/timeline');
 }

@@ -107,3 +107,35 @@ func TestPermissionsAndPrivacy(t *testing.T) {
 		t.Fatalf("switched off: %v", err)
 	}
 }
+
+func TestAScreenSeesOnlyAGroupTimelineWithoutOwnerRoutinesOrEditRights(t *testing.T) {
+	f, ctx := newFx(t)
+	blocks := []Block{{Start: 7 * 60, End: 9 * 60, Label: "Morning", Emoji: "S", RoutineID: "rt1"}}
+	shared, err := f.c.Save(ctx, f.robin, Input{Name: "School day", Zone: "UTC", Shared: true, Blocks: blocks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mine, err := f.c.Save(ctx, f.robin, Input{Name: "Mine", Zone: "UTC", Blocks: blocks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := f.c.ScreenTimeline(ctx, f.group, shared.ID)
+	if err != nil || len(got.Blocks) != 1 || got.Blocks[0].Label != "Morning" || got.Zone != "UTC" {
+		t.Fatalf("a screen reads the shared day: %+v %v", got, err)
+	}
+	if got.OwnerID != "" || got.CanEdit || got.Blocks[0].RoutineID != "" || len(got.NextBlocks) != 0 {
+		t.Fatalf("owner, edit rights, linked routines and waiting changes stay off the wall: %+v", got)
+	}
+	if _, err := f.c.ScreenTimeline(ctx, f.group, mine.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a personal timeline never reaches a screen: %v", err)
+	}
+	if _, err := f.c.ScreenTimeline(ctx, "grp_other", shared.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("another group's timeline is never shown: %v", err)
+	}
+	if err := f.c.Retire(ctx, f.robin, shared.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.ScreenTimeline(ctx, f.group, shared.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a retired timeline stops showing: %v", err)
+	}
+}
