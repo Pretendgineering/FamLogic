@@ -540,9 +540,40 @@ class ServerRoundTripTest {
         val due = java.time.OffsetDateTime.parse("2027-01-30T09:00:00Z")
         assertEquals(due.toInstant(), b.calendar.setRsvpBy(gid, dueEvent.id, due)!!.toInstant())
         assertEquals(null, b.calendar.setRsvpBy(gid, dueEvent.id, null))
+        // Search finds what was just made, saves a search and forgets it.
+        val sr = b.search
+        assertTrue(sr.modules().isNotEmpty())
+        val found = sr.search("milk", org.famlogic.core.api.models.SearchFilters())
+        assertTrue(found.hits.any { it.title.contains("milk", ignoreCase = true) })
+        sr.save("Milk", "milk", org.famlogic.core.api.models.SearchFilters())
+        val keep = sr.saved().single { it.name == "Milk" }
+        sr.forget(keep.id)
+        assertTrue(sr.saved().none { it.name == "Milk" })
+        assertTrue(sr.recent().any { it.text == "milk" })
+        sr.clearRecent()
+        // Day profiles: make a kind of day, set a weekly rule for me, preview, and remove.
+        val dp = b.dayProfiles
+        dp.makeKind(gid, "School day", "#3366aa")
+        val kinds = dp.kinds(gid)
+        val kind = kinds.profiles.first { it.name == "School day" }
+        val rule = org.famlogic.core.api.models.DayRuleRequest(kind.id, subject = kinds.me, weekdays = listOf(0, 1, 2, 3, 4))
+        assertTrue(dp.preview(gid, org.famlogic.core.api.models.DayPreviewRequest(subject = kinds.me, from = "2027-01-04", days = 7, rule = rule)).changes.isNotEmpty())
+        dp.addRule(gid, rule)
+        val set = dp.assignments(gid, kinds.me).rules.single()
+        assertEquals(listOf(0, 1, 2, 3, 4), set.weekdays)
+        assertEquals(kind.id, dp.days(gid, kinds.me, "2027-01-04", 7).first().profileId)
+        dp.remove(gid, set.id)
+        dp.addAbsence(gid, org.famlogic.core.api.models.AddChoreAbsenceRequest(kinds.me, "2027-01-10", "2027-01-12", "Camp"))
+        val away = dp.absences(gid).single()
+        assertEquals("Camp", away.reason)
+        dp.removeAbsence(gid, away.id)
+        assertTrue(dp.absences(gid).isEmpty())
+        assertTrue(dp.wakeSchedules(gid).isEmpty() && dp.timelines(gid).isEmpty())
+        dp.retireKind(gid, kind.id)
         // My own notification settings: choose, lock-free reset, and the reminder switches.
         val st = b.mySettings
         assertEquals("all", st.list(gid).first { it.key == "notice.mode" }.value)
+        assertTrue(st.homes(gid).isEmpty())
         assertEquals("muted", st.set(gid, "notice.mode", "muted").value)
         assertEquals("all", st.reset(gid, "notice.mode").value)
         assertEquals(false, st.set(gid, "profiles.vaccine_reminders", false).value)

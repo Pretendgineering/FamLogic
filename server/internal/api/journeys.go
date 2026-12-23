@@ -27,14 +27,14 @@ type JourneyService interface {
 }
 
 func apiJourney(j journeys.Journey) Journey {
-	out := Journey{Id: j.ID, Destination: j.Destination, PlaceId: j.PlaceID, Status: JourneyStatus(j.Status), StartedAt: j.StartedAt, ExpiresAt: j.ExpiresAt, EtaAt: j.EtaAt, EtaState: JourneyEtaState(j.EtaState), Recipients: []JourneyRecipient{}}
+	out := Journey{Id: j.ID, Destination: j.Destination, PlaceId: j.PlaceID, Status: JourneyStatus(j.Status), StartedAt: j.StartedAt, ExpiresAt: j.ExpiresAt, EtaAt: j.EtaAt, EtaState: JourneyEtaState(j.EtaState), ProximityM: &j.ProximityM, NearAt: &j.NearAt, Recipients: []JourneyRecipient{}}
 	for _, r := range j.Recipients {
 		out.Recipients = append(out.Recipients, JourneyRecipient{Member: r.Member, Name: r.Name, Departure: r.Departure, Eta: r.ETA})
 	}
 	return out
 }
 
-func journeyInput(dest, place *string, rec *[]JourneyRecipientInput, minutes, expires *int) journeys.Input {
+func journeyInput(dest, place *string, rec *[]JourneyRecipientInput, minutes, expires *int, proximity ...*int) journeys.Input {
 	in := journeys.Input{}
 	if dest != nil {
 		in.Destination = *dest
@@ -52,6 +52,9 @@ func journeyInput(dest, place *string, rec *[]JourneyRecipientInput, minutes, ex
 	}
 	if expires != nil {
 		in.ExpiresMinute = *expires
+	}
+	if len(proximity) > 0 && proximity[0] != nil {
+		in.ProximityM = *proximity[0]
 	}
 	return in
 }
@@ -113,7 +116,7 @@ func journeyRoutes(mux *http.ServeMux, id Identity, gs Groups, js JourneyService
 		if !decode(w, r, &in) {
 			return
 		}
-		j, err := js.Start(r.Context(), a, journeyInput(in.Destination, in.PlaceId, in.Recipients, in.Minutes, in.ExpiresMinutes))
+		j, err := js.Start(r.Context(), a, journeyInput(in.Destination, in.PlaceId, in.Recipients, in.Minutes, in.ExpiresMinutes, in.ProximityM))
 		if err != nil {
 			fail(w, err)
 			return
@@ -128,7 +131,7 @@ func journeyRoutes(mux *http.ServeMux, id Identity, gs Groups, js JourneyService
 		}
 		out := IncomingJourneyList{Journeys: make([]IncomingJourney, 0, len(list))}
 		for _, x := range list {
-			out.Journeys = append(out.Journeys, IncomingJourney{Id: x.ID, Traveller: x.Traveller, TravellerId: x.TravellerID, Destination: x.Destination, StartedAt: x.StartedAt, ExpiresAt: x.ExpiresAt, EtaAt: x.EtaAt, EtaState: x.EtaState})
+			out.Journeys = append(out.Journeys, IncomingJourney{Id: x.ID, Traveller: x.Traveller, TravellerId: x.TravellerID, Destination: x.Destination, StartedAt: x.StartedAt, ExpiresAt: x.ExpiresAt, EtaAt: x.EtaAt, EtaState: x.EtaState, NearAt: &x.NearAt})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

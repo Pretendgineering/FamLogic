@@ -141,6 +141,7 @@ class MapCardTest {
         rule.onNodeWithText("Sharing is on. This phone sends where you are while this screen is open.", substring = true).assertExists()
         assertEquals("report true acc=12.0 battery=80", b.log.last { it.startsWith("report") })
         rule.onNodeWithText("Allow location").assertDoesNotExist()
+        rule.onNodeWithText("Send my position now").assertExists()
         // The server keeps nothing while sharing is paused, and the screen says so.
         b.keep = false
         m.report(org.famlogic.core.map.PhoneFix(HOME.lat, HOME.lng))

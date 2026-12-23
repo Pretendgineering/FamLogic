@@ -181,6 +181,7 @@ func (s *Service) DavPut(ctx context.Context, a Actor, calendarID, resourceUID, 
 	p["follows"] = old.Follows
 	delete(p, "uid")
 	delete(p, "calendar")
+	delete(p, "category") // a calendar app does not know it; keep what FamLogic set
 	if _, err := s.Records.Update(ctx, a, old.ID, old.Revision, p, "dav:"+ids.New("chg", s.now())); err != nil {
 		return DavEvent{}, false, err
 	}

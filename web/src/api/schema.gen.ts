@@ -3215,6 +3215,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/checklist-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Checklist templates
+         * @description Reusable item lists the group keeps, such as a swim kit, with the links that say when each is offered. Anyone who may see tasks sees them.
+         */
+        get: operations["listChecklistTemplates"];
+        put?: never;
+        /**
+         * Keep a checklist template
+         * @description Needs the right to create shared tasks. A template holds item text only and is never attached to anything by itself.
+         */
+        post: operations["createChecklistTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/checklist-templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace a checklist template
+         * @description Needs the right to edit shared tasks. Checklists already made from it keep their own copy.
+         */
+        put: operations["editChecklistTemplate"];
+        post?: never;
+        /**
+         * Stop offering a checklist template
+         * @description Needs the right to edit shared tasks. Checklists already made from it are not touched.
+         */
+        delete: operations["retireChecklistTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/checklist-template-offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Templates to offer for an event
+         * @description Give what the event is (its series, calendar and category) and get the templates linked to any of them, once each. Nothing is attached; the person decides.
+         */
+        post: operations["offerChecklistTemplates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/checklist-templates/{templateId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a checklist from a template
+         * @description Creates a fresh, unticked checklist for me, or for the member named in `for` (which needs the assign right). The template is unchanged.
+         */
+        post: operations["acceptChecklistTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/tasks/{taskId}": {
         parameters: {
             query?: never;
@@ -4112,6 +4210,34 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/events/{eventId}/leave-by": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * An event's leave-by setting
+         * @description Anyone who can read the event may ask. Empty when none is set.
+         */
+        get: operations["getCalendarEventLeaveBy"];
+        /**
+         * Set when to leave for an event
+         * @description Needs the right to edit the event. Give the travel minutes by hand, or name one of my saved trips to copy its minutes (no automatic travel time). The reminder goes to the driver of each leg, or the organiser for the way there when nobody is driving, once it is time to start getting ready.
+         */
+        put: operations["setCalendarEventLeaveBy"];
+        post?: never;
+        /** Remove an event's leave-by setting */
+        delete: operations["clearCalendarEventLeaveBy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8335,6 +8461,148 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/safety/contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The people I chose to tell
+         * @description Exactly who a check-in or alert will reach, and who hears only if nobody answers.
+         */
+        get: operations["listSafetyContacts"];
+        /**
+         * Choose who to tell
+         * @description Replaces my contacts. Each must be another member of this group. FamLogic messaging does not contact emergency services.
+         */
+        put: operations["setSafetyContacts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/checkins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check in
+         * @description I am safe, or I have arrived. Tells my primary contacts; the answer says when nobody was told. Practice records what would happen and sends nothing.
+         */
+        post: operations["createSafetyCheckIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Safety alerts about me or sent to me
+         * @description Each recipient shows sent and acknowledged apart. Sent means handed to the notification outbox, never delivered or seen.
+         */
+        get: operations["listSafetyAlerts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/alerts/{alertId}/acknowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * I have seen this alert
+         * @description Opening a notice is not acknowledging it; this is the explicit answer.
+         */
+        post: operations["acknowledgeSafetyAlert"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Arrival windows that cover me or that I set
+         * @description With today's state.
+         */
+        get: operations["listSafetyPlans"];
+        put?: never;
+        /**
+         * Set an arrival window
+         * @description On these days, between start and end, the person should check in. Setting one for someone else needs the assign action.
+         */
+        post: operations["createSafetyPlan"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an arrival window
+         * @description Only the person who set it.
+         */
+        delete: operations["removeSafetyPlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10062,6 +10330,40 @@ export interface components {
         TaskList: {
             tasks: components["schemas"]["Task"][];
         };
+        ChecklistTemplateLink: {
+            /** @enum {string} */
+            kind: "event_series" | "event_calendar" | "event_category";
+            value: string;
+        };
+        ChecklistTemplate: {
+            id: string;
+            name: string;
+            items: string[];
+            links: components["schemas"]["ChecklistTemplateLink"][];
+            createdBy: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ChecklistTemplateList: {
+            templates: components["schemas"]["ChecklistTemplate"][];
+        };
+        ChecklistTemplateRequest: {
+            name: string;
+            items: string[];
+            links?: components["schemas"]["ChecklistTemplateLink"][];
+        };
+        ChecklistTemplateOffersRequest: {
+            matches: components["schemas"]["ChecklistTemplateLink"][];
+        };
+        AcceptChecklistTemplateRequest: {
+            title?: string;
+            /** @description The membership the checklist is for. Leave out to keep it for me. */
+            for?: string;
+            due?: string;
+            changeId: string;
+        };
         CreateTaskRequest: {
             title: string;
             notes?: string;
@@ -10199,6 +10501,8 @@ export interface components {
             end?: string;
         };
         CalendarEvent: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             id: string;
             revision: number;
             uid: string;
@@ -10228,6 +10532,8 @@ export interface components {
             audience: components["schemas"]["CalendarAudience"];
         };
         CreateCalendarEventRequest: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             calendarId: string;
             title: string;
             notes?: string;
@@ -10244,6 +10550,8 @@ export interface components {
             changeId: string;
         };
         EditCalendarEventRequest: {
+            /** @description An optional short label other modules can match on, for example to offer a packing checklist. */
+            category?: string;
             /** @enum {string} */
             scope: "series" | "occurrence" | "following";
             /** @description Required for occurrence and following. */
@@ -10396,6 +10704,22 @@ export interface components {
         };
         CalendarHints: {
             hints: components["schemas"]["CalendarHint"][];
+        };
+        CalendarLeaveBy: {
+            travelMinutes?: number;
+            /** @description Time to get ready before leaving. */
+            prepMinutes?: number;
+            /** @description Time to arrive early. */
+            bufferMinutes?: number;
+        };
+        SetCalendarLeaveByRequest: {
+            travelMinutes?: number;
+            /** @description One of my saved trips; its minutes are copied. */
+            savedTripId?: string;
+            /** @description Default 10. */
+            prepMinutes?: number;
+            /** @description Default 5. */
+            bufferMinutes?: number;
         };
         CalendarRsvpBy: {
             /** Format: date-time */
@@ -12337,6 +12661,8 @@ export interface components {
             pausedUntil: string;
             /** @description True while a position is actually being kept and shown. */
             sharing: boolean;
+            /** @description How many days my detailed history is kept. 30 when left out; 0 keeps it until I delete it. */
+            historyDays?: number;
             /** @description Also share my battery level and charging state with the people who see my location. Off until I choose it. */
             battery?: boolean;
         };
@@ -12472,6 +12798,8 @@ export interface components {
             minutes?: number;
             /** @description When it ends by itself, up to 24 hours. Default 180. */
             expiresMinutes?: number;
+            /** @description Tell the people with the ETA grant once when I am within this many metres (50 to 5000) of the saved place. 0 or left out is off. They learn only that I am close, never where. */
+            proximityM?: number;
         };
         SaveJourneyRequest: {
             name: string;
@@ -12494,6 +12822,8 @@ export interface components {
             etaAt: string;
             /** @enum {string} */
             etaState: "ok" | "stale" | "unavailable";
+            proximityM?: number;
+            nearAt?: string;
             recipients: components["schemas"]["JourneyRecipient"][];
         };
         JourneyList: {
@@ -12509,6 +12839,8 @@ export interface components {
             etaAt: string;
             /** @description ok, stale or unavailable; empty without the ETA grant. */
             etaState: string;
+            /** @description When the traveller came close to the destination; empty without the ETA grant or before then. Never a position. */
+            nearAt?: string;
         };
         IncomingJourneyList: {
             journeys: components["schemas"]["IncomingJourney"][];
@@ -12669,6 +13001,104 @@ export interface components {
                 before: components["schemas"]["DayResolution"];
                 after: components["schemas"]["DayResolution"];
             }[];
+        };
+        SafetyContact: {
+            membershipId: string;
+            name: string;
+            /** @enum {string} */
+            role: "primary" | "escalation";
+        };
+        SafetyContactList: {
+            contacts: components["schemas"]["SafetyContact"][];
+        };
+        SafetyContactInput: {
+            membershipId: string;
+            /** @enum {string} */
+            role: "primary" | "escalation";
+        };
+        SafetyContactsRequest: {
+            contacts: components["schemas"]["SafetyContactInput"][];
+        };
+        SafetyCheckInRequest: {
+            /** @enum {string} */
+            kind: "safe" | "arrived";
+            note?: string;
+            /** @description A rehearsal: nothing is sent. */
+            practice?: boolean;
+        };
+        SafetyCheckIn: {
+            id: string;
+            /** @enum {string} */
+            kind: "safe" | "arrived";
+            note: string;
+            practice: boolean;
+            at: string;
+            /** @description Empty when I have no primary contacts, so nobody was told. */
+            alertId: string;
+        };
+        SafetyRecipient: {
+            membershipId: string;
+            name: string;
+            /** @enum {string} */
+            role: "primary" | "escalation";
+            /**
+             * @description Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
+             * @enum {string}
+             */
+            state: "sent" | "simulated" | "failed";
+            sentAt: string;
+            /** @description Empty until that person explicitly acknowledged. */
+            acknowledgedAt: string;
+        };
+        SafetyAlert: {
+            id: string;
+            subject: string;
+            subjectId: string;
+            /** @enum {string} */
+            kind: "checkin" | "missed_arrival";
+            ref: string;
+            practice: boolean;
+            at: string;
+            recipients: components["schemas"]["SafetyRecipient"][];
+        };
+        SafetyAlertList: {
+            alerts: components["schemas"]["SafetyAlert"][];
+        };
+        SafetyPlanRequest: {
+            /** @description Membership id; left out for myself. */
+            subject?: string;
+            label: string;
+            /** @description 0 is Sunday. */
+            days: number[];
+            /** @description Minutes after midnight in the zone. */
+            startMin: number;
+            endMin: number;
+            /** @description An IANA time zone name. */
+            zone: string;
+            graceMin?: number;
+            /** @description Minutes after the grace period before escalation contacts hear; 0 for none. */
+            escalateMin?: number;
+            practice?: boolean;
+        };
+        SafetyPlan: {
+            id: string;
+            subject: string;
+            subjectId: string;
+            setBy: string;
+            setById: string;
+            label: string;
+            days: number[];
+            startMin: number;
+            endMin: number;
+            zone: string;
+            graceMin: number;
+            escalateMin: number;
+            practice: boolean;
+            /** @description waiting, nudged, arrived, missed or escalated; empty when the window is not today. */
+            today: string;
+        };
+        SafetyPlanList: {
+            plans: components["schemas"]["SafetyPlan"][];
         };
     };
     responses: never;
@@ -22587,6 +23017,362 @@ export interface operations {
             };
         };
     };
+    listChecklistTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplateList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The new template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplate"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplate"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    retireChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retired. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    offerChecklistTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChecklistTemplateOffersRequest"];
+            };
+        };
+        responses: {
+            /** @description The templates to offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChecklistTemplateList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    acceptChecklistTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptChecklistTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The new checklist. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Task"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or template, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The group is archived, or the task changed in a way that could not be merged. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getTask: {
         parameters: {
             query?: never;
@@ -25784,6 +26570,158 @@ export interface operations {
                 };
             };
             /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getCalendarEventLeaveBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarLeaveBy"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setCalendarEventLeaveBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCalendarLeaveByRequest"];
+            };
+        };
+        responses: {
+            /** @description The setting as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CalendarLeaveBy"];
+                };
+            };
+            /** @description The minutes are out of range, or the saved trip is not one of mine. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description I may not edit this event. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clearCalendarEventLeaveBy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description I may not edit this event. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such event. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -39682,6 +40620,435 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafetyContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyContactList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setSafetyContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyContactsRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyContactList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSafetyCheckIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyCheckInRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyCheckIn"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafetyAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyAlertList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    acknowledgeSafetyAlert: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                alertId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafetyPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyPlanList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createSafetyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyPlan"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeSafetyPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
             204: {
                 headers: {
                     [name: string]: unknown;

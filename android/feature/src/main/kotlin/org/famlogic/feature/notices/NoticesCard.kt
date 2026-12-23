@@ -62,6 +62,13 @@ fun NoticesCard(model: NoticesModel, groupName: String) {
 
         FamText("Quiet hours", weight = FontWeight.SemiBold)
         FamCheckbox(model.on("notice.quiet.enabled"), { model.quiet(it) }, "Hold alerts during quiet hours. They still add to the count.", enabled = !busy && !model.locked("notice.quiet.enabled"))
+        s.homeChoices?.let { homes ->
+            FamText(NoticeWords.WHICH_ZONE, weight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for (h in homes) FamButton("${h.name} (${h.zone})", { model.chooseZone(h.zone) }, kind = ButtonKind.Secondary, enabled = !busy)
+                if (model.device().isNotEmpty()) FamButton("This device (${model.device()})", { model.chooseZone(model.device()) }, kind = ButtonKind.Secondary, enabled = !busy)
+            }
+        }
         if (model.on("notice.quiet.enabled")) {
             FamField("Quiet hours from (hours and minutes)", s.quietStart, { model.editQuiet(it, s.quietEnd) })
             FamField("Quiet hours until (hours and minutes)", s.quietEnd, { model.editQuiet(s.quietStart, it) })

@@ -47,6 +47,8 @@ export type NextMeeting = components['schemas']['NextMeeting'];
 export type MeetingSettings = components['schemas']['MeetingSettings'];
 export type MeetingStanding = components['schemas']['MeetingStanding'];
 export type Task = components['schemas']['Task'];
+export type ChecklistTemplate = components['schemas']['ChecklistTemplate'];
+export type ChecklistTemplateLink = components['schemas']['ChecklistTemplateLink'];
 export type Profile = components['schemas']['Profile'];
 export type WakeSchedule = components['schemas']['WakeSchedule'];
 export type WakeState = components['schemas']['WakeState'];
@@ -113,6 +115,12 @@ export type Place = components['schemas']['Place'];
 export type MapServices = components['schemas']['MapServices'];
 export type MapSearchResult = components['schemas']['MapSearchResult'];
 export type Journey = components['schemas']['Journey'];
+export type SafetyContact = components['schemas']['SafetyContact'];
+export type SafetyAlert = components['schemas']['SafetyAlert'];
+export type SafetyPlan = components['schemas']['SafetyPlan'];
+export type SafetyPlanRequest = components['schemas']['SafetyPlanRequest'];
+export type SafetyCheckInRequest = components['schemas']['SafetyCheckInRequest'];
+export type SafetyContactsRequest = components['schemas']['SafetyContactsRequest'];
 export type PrivacyZone = components['schemas']['PrivacyZone'];
 export type PrivacyZoneInput = components['schemas']['PrivacyZoneInput'];
 export type IncomingJourney = components['schemas']['IncomingJourney'];
@@ -296,6 +304,10 @@ export class Api {
   eventRides = (groupId: string, eventId: string) => this.call<CalendarRides>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`);
   changeRide = (groupId: string, eventId: string, body: { leg: 'dropoff' | 'pickup'; action: 'offer' | 'ask' | 'swap' | 'accept' | 'decline' | 'step_down'; occurrence?: string; member?: string }) =>
     this.call<CalendarRide>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rides`, body);
+  eventLeaveBy = (groupId: string, eventId: string) => this.call<components['schemas']['CalendarLeaveBy']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`);
+  setEventLeaveBy = (groupId: string, eventId: string, body: components['schemas']['SetCalendarLeaveByRequest']) =>
+    this.call<components['schemas']['CalendarLeaveBy']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`, body);
+  clearEventLeaveBy = (groupId: string, eventId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/leave-by`);
   eventRsvpBy = (groupId: string, eventId: string) => this.call<{ dueAt?: string }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`);
   setEventRsvpBy = (groupId: string, eventId: string, dueAt: string | null) =>
     this.call<{ dueAt?: string }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/events/${encodeURIComponent(eventId)}/rsvp-by`, dueAt ? { dueAt } : {});
@@ -373,6 +385,22 @@ export class Api {
     this.call<Poll>('POST', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}/send`, body);
   deletePoll = (groupId: string, pollId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/polls/${encodeURIComponent(pollId)}`);
   previewQuickAdd = (groupId: string, text: string, zone: string) => this.call<components['schemas']['QuickAddPreview']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/quickadd/preview`, { text, zone });
+  search = (q: string, f: { modules?: string[]; kinds?: string[]; groups?: string[]; from?: string; to?: string } = {}) => {
+    const p = new URLSearchParams({ q });
+    for (const m of f.modules ?? []) p.append('module', m);
+    for (const k of f.kinds ?? []) p.append('kind', k);
+    for (const g of f.groups ?? []) p.append('group', g);
+    if (f.from) p.set('from', f.from);
+    if (f.to) p.set('to', f.to);
+    return this.call<components['schemas']['SearchResult']>('GET', `/v1/search?${p}`);
+  };
+  searchModules = () => this.call<components['schemas']['SearchModuleList']>('GET', '/v1/search/modules');
+  suggestSearch = (q: string) => this.call<components['schemas']['SearchSuggestions']>('GET', `/v1/search/suggest?q=${encodeURIComponent(q)}`);
+  recentSearches = () => this.call<components['schemas']['SavedSearchList']>('GET', '/v1/search/recent');
+  clearRecentSearches = () => this.call<void>('DELETE', '/v1/search/recent');
+  savedSearches = () => this.call<components['schemas']['SavedSearchList']>('GET', '/v1/search/saved');
+  saveSearch = (name: string, text: string, filters: components['schemas']['SearchFilters']) => this.call<components['schemas']['SavedSearch']>('POST', '/v1/search/saved', { name, text, filters });
+  forgetSearch = (id: string) => this.call<void>('DELETE', `/v1/search/saved/${encodeURIComponent(id)}`);
   members = (groupId: string) => this.call<{ members: Member[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/members`);
   async getMemberHome(groupId: string, membershipId: string, surface: string, mode: string): Promise<HomeLayout | null> {
     try {
@@ -385,6 +413,14 @@ export class Api {
   putMemberHome = (groupId: string, membershipId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; locked: boolean }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(membershipId)}/home?surface=${surface}&mode=${mode}`, body);
   tasks = (groupId: string, tab: TaskTab) => this.call<{ tasks: Task[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks?tab=${tab}`);
+  checklistTemplates = (groupId: string) => this.call<{ templates: ChecklistTemplate[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates`);
+  saveChecklistTemplate = (groupId: string, id: string | null, body: components['schemas']['ChecklistTemplateRequest']) =>
+    id
+      ? this.call<ChecklistTemplate>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}`, body)
+      : this.call<ChecklistTemplate>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates`, body);
+  retireChecklistTemplate = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}`);
+  acceptChecklistTemplate = (groupId: string, id: string, body: components['schemas']['AcceptChecklistTemplateRequest']) =>
+    this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}/accept`, body);
   createTask = (groupId: string, body: components['schemas']['CreateTaskRequest']) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks`, body);
   editTask = (groupId: string, taskId: string, body: components['schemas']['EditTaskRequest']) => this.call<Task>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`, body);
   completeTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/complete`, { baseRevision, changeId });
@@ -672,6 +708,15 @@ export class Api {
   saveLocationSettings = (groupId: string, body: LocationSettings) => this.call<LocationSettings>('PUT', `${this.locationPath(groupId)}/settings`, body);
   pauseLocation = (groupId: string, minutes: number) => this.call<LocationSettings>(minutes > 0 ? 'POST' : 'DELETE', `${this.locationPath(groupId)}/pause`, minutes > 0 ? { minutes } : undefined);
   reportLocation = (groupId: string, lat: number, lng: number, accuracyM: number) => this.call<{ kept: boolean }>('POST', `${this.locationPath(groupId)}/report`, { lat, lng, accuracyM });
+  private safetyPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/safety`;
+  safetyContacts = (groupId: string) => this.call<{ contacts: SafetyContact[] }>('GET', `${this.safetyPath(groupId)}/contacts`);
+  setSafetyContacts = (groupId: string, body: SafetyContactsRequest) => this.call<{ contacts: SafetyContact[] }>('PUT', `${this.safetyPath(groupId)}/contacts`, body);
+  safetyCheckIn = (groupId: string, body: SafetyCheckInRequest) => this.call<{ alertId: string }>('POST', `${this.safetyPath(groupId)}/checkins`, body);
+  safetyAlerts = (groupId: string) => this.call<{ alerts: SafetyAlert[] }>('GET', `${this.safetyPath(groupId)}/alerts`);
+  acknowledgeSafetyAlert = (groupId: string, id: string) => this.call<void>('POST', `${this.safetyPath(groupId)}/alerts/${encodeURIComponent(id)}/acknowledge`);
+  safetyPlans = (groupId: string) => this.call<{ plans: SafetyPlan[] }>('GET', `${this.safetyPath(groupId)}/plans`);
+  addSafetyPlan = (groupId: string, body: SafetyPlanRequest) => this.call<SafetyPlan>('POST', `${this.safetyPath(groupId)}/plans`, body);
+  removeSafetyPlan = (groupId: string, id: string) => this.call<void>('DELETE', `${this.safetyPath(groupId)}/plans/${encodeURIComponent(id)}`);
   private zonePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/privacy-zones`;
   privacyZones = (groupId: string) => this.call<{ zones: PrivacyZone[] }>('GET', this.zonePath(groupId));
   addPrivacyZone = (groupId: string, body: PrivacyZoneInput) => this.call<PrivacyZone>('POST', this.zonePath(groupId), body);
