@@ -1,0 +1,1 @@
+| 2026-12-23 | Proposed: the meal plan is written one read-only note a week; an outside edit is reported and the app's plan is written back, because meals pin recipe revisions and link to leftovers and the shopping handoff | `docs/FamLogic-Rebuild.md` Vault bridge, S12 task 6 |
