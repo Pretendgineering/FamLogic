@@ -2251,6 +2251,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 **Added in S21 task 9 (Proposed engineering choices):** Polls on Feed posts. Each post has a Polls link that opens the shared poll component for that post. Making a poll needs the same permission as posting in the Feed, voting needs the same permission as reacting, and the poll's audience is its post's. Polls on calendar events wait for a way to keep a poll's audience in step when an event's calendar is shared differently.
 
+**Added in S21 task 12 (Proposed engineering choices):** the Note tile can show one Board note (tile setting `notice`, a board id and notice id). It reads the note with the viewer's own access when Home loads or refreshes and never keeps a copy, so an edit on the Bulletin Board shows on the tile and losing access shows "This note is private". The tile's settings list the board notes the person can read; writing a new note is done on the Bulletin Board. A tile for one board is the Bulletin Board tile's Board setting.
+
 **Rules.** Child presets start with eligible reading, not posting or editing. Apply explicit overrides. Each board retains its own group, notification choice and access policy even when neighboring tiles show another group. Only authorized viewers see individual acknowledgment status. Opening, display, rotation or speech never counts as acknowledgment; on shared devices the responder must be identified ([04B](#d-04b)). A material edit asks for fresh acknowledgment and keeps the earlier history.
 
 #### Build contract

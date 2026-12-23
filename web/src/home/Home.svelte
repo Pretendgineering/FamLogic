@@ -479,7 +479,7 @@
             {:else if item.tile === 'wake_up_clock'}
               <WakeClock {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'wake_up_clock')?.empty ?? ''} title={label('wake_up_clock')} />
             {:else if item.tile === 'note'}
-              <NoteTile text={typeof item.settings?.text === 'string' ? item.settings.text : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} />
+              <NoteTile {api} groupId={group.groupId} text={typeof item.settings?.text === 'string' ? item.settings.text : ''} notice={typeof item.settings?.notice === 'string' ? item.settings.notice : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} denied={catalog.find((t) => t.id === 'note')?.denied ?? ''} refresh={refresh + bump} />
             {:else}
               <Empty text={catalog.find((t) => t.id === item.tile)?.empty ?? ''} />
             {/if}

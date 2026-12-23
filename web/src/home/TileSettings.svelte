@@ -7,6 +7,7 @@
   import { usable } from '../lib/groups';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
+  import { joinNotice } from './note';
   import { sourceOf, withSource, type SourceMode } from './source';
 
   type Def = { key: string; label: string; type: string; default?: unknown; options?: { value: string; label: string }[] };
@@ -24,8 +25,9 @@
 
   // The dialog is opened fresh for one tile, so its starting values are read once.
   const init = untrack(() => ({ tile, groups, settings, group }));
-  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board' && d.key !== 'list');
+  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board' && d.key !== 'list' && d.key !== 'notice');
   const hasBoard = (init.tile.settings ?? []).some((d) => d.key === 'board');
+  const hasNotice = (init.tile.settings ?? []).some((d) => d.key === 'notice');
   const hasList = (init.tile.settings ?? []).some((d) => d.key === 'list');
   const live = init.groups.filter(usable);
 
@@ -35,9 +37,24 @@
   let values = $state<Record<string, unknown>>({ ...(init.settings ?? {}) });
   let boards = $state<Board[]>([]);
   let checklists = $state<{ id: string; title: string }[]>([]);
+  let notes = $state<{ value: string; label: string }[]>([]);
 
   $effect(() => {
     if (hasBoard && mode === 'active') void api.boards(group.groupId).then((r) => (boards = r.boards)).catch(() => (boards = []));
+  });
+
+  // Board notes this person can read, to pick one for a Note tile.
+  $effect(() => {
+    if (!hasNotice) return;
+    void (async () => {
+      try {
+        const bs = (await api.boards(group.groupId)).boards;
+        const per = await Promise.all(bs.slice(0, 8).map((b) => api.boardNotices(group.groupId, b.id).then((r) => r.notices.map((n) => ({ value: joinNotice(b.id, n.id), label: `${bs.length > 1 ? b.name + ': ' : ''}${n.title || n.text.slice(0, 40)}` })))));
+        notes = per.flat();
+      } catch {
+        notes = [];
+      }
+    })();
   });
 
   $effect(() => {
@@ -61,6 +78,8 @@
     }
     const b = values.board;
     if (hasBoard && mode === 'active' && typeof b === 'string' && b) out.board = b;
+    const nt = values.notice;
+    if (hasNotice && typeof nt === 'string' && nt) out.notice = nt;
     const l = values.list;
     if (hasList && typeof l === 'string' && l) out.list = l;
     out = Object.keys(out).length ? out : undefined;
@@ -71,7 +90,7 @@
 
 <Dialog open={true} title={`${tile.label} settings`} {onclose}>
   <form onsubmit={(e) => { e.preventDefault(); if (canSave) save(); }} id="tile-settings">
-    {#each own as d (d.key)}
+    {#each own.filter((d) => !(hasNotice && d.key === 'text' && values.notice)) as d (d.key)}
       {#if d.type === 'boolean'}
         <label class="check"><input type="checkbox" checked={valueOf(d) === true} onchange={(e) => set(d.key, e.currentTarget.checked)} /> {d.label}</label>
       {:else if d.type === 'choice'}
@@ -90,6 +109,16 @@
         </label>
       {/if}
     {/each}
+
+    {#if hasNotice && notes.length > 0}
+      <label>Show a Board note
+        <select value={String(values.notice ?? '')} onchange={(e) => set('notice', e.currentTarget.value)}>
+          <option value="">Write my own (only on my Home)</option>
+          {#each notes as n (n.value)}<option value={n.value}>{n.label}</option>{/each}
+        </select>
+      </label>
+      <p class="hint">A Board note shows live and follows its permissions. Edit it on the Bulletin Board.</p>
+    {/if}
 
     {#if tile.source && live.length > 1}
       <fieldset>

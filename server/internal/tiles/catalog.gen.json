@@ -492,6 +492,12 @@
           "label": "Note text",
           "type": "string",
           "default": ""
+        },
+        {
+          "key": "notice",
+          "label": "Board note",
+          "type": "string",
+          "default": ""
         }
       ]
     }
