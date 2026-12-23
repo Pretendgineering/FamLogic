@@ -44,6 +44,9 @@ interface CalendarBackend {
     suspend fun setInvites(groupId: String, eventId: String, invites: List<Pair<String, Boolean>>): List<CalendarInvite>
     /** One person's own answer, for the whole event or for one date. */
     suspend fun rsvp(groupId: String, eventId: String, response: CalendarRsvpRequest.Response, guests: Int, occurrence: String?)
+    /** Who is driving an event; a person who may not see them gets an error the screen treats as "no section". */
+    suspend fun rides(groupId: String, eventId: String): org.famlogic.core.api.models.CalendarRides = org.famlogic.core.api.models.CalendarRides(emptyList(), emptyList())
+    suspend fun changeRide(groupId: String, eventId: String, request: org.famlogic.core.api.models.CalendarRideRequest): Unit = error("no server")
     suspend fun create(groupId: String, request: CreateCalendarEventRequest): CalendarEvent
     suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest): CalendarEvent
     /** The dates a whole-series change would send back to the series. */
@@ -117,6 +120,8 @@ class ApiCalendarBackend(private val baseUrl: String, private val client: Call.F
     }
     override suspend fun rsvp(groupId: String, eventId: String, response: CalendarRsvpRequest.Response, guests: Int, occurrence: String?) =
         guarded { api.answerCalendarEventInvite(groupId, eventId, CalendarRsvpRequest(response, guests, occurrence)) }
+    override suspend fun rides(groupId: String, eventId: String) = guarded { api.listCalendarEventRides(groupId, eventId) }
+    override suspend fun changeRide(groupId: String, eventId: String, request: org.famlogic.core.api.models.CalendarRideRequest) { guarded { api.changeCalendarEventRide(groupId, eventId, request) } }
     override suspend fun create(groupId: String, request: CreateCalendarEventRequest) = guarded { api.createCalendarEvent(groupId, request) }
     override suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest) = guarded { api.editCalendarEvent(groupId, eventId, request).event }
     override suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest) = guarded { api.previewCalendarEventEdit(groupId, eventId, request).dropped }

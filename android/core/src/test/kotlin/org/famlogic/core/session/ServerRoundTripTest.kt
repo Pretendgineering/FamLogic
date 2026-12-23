@@ -1,5 +1,6 @@
 package org.famlogic.core.session
 
+import org.famlogic.core.api.models.CalendarRideRequest as RideReq
 import kotlinx.coroutines.runBlocking
 import org.famlogic.core.home.HomeEditor
 import org.famlogic.core.home.HomeGrid
@@ -479,6 +480,21 @@ class ServerRoundTripTest {
         zip.delete()
     }
 
+    // Who is driving: the organiser offers the drop-off, steps down, and the record keeps both.
+    private suspend fun ridesRoundTrip(b: ApiBackend, gid: String) {
+        val cal = b.calendar
+        val own = cal.calendars(gid).first { !it.readOnly }
+        val ev = cal.create(gid, org.famlogic.core.api.models.CreateCalendarEventRequest(calendarId = own.id, title = "Lake swim lesson", start = "2027-01-09T09:00:00", zone = "UTC", changeId = org.famlogic.core.tasks.newChangeId(), end = "2027-01-09T10:00:00"))
+        assertTrue(cal.rides(gid, ev.id).rides.isEmpty())
+        cal.changeRide(gid, ev.id, RideReq(RideReq.Leg.dropoff, RideReq.Action.offer))
+        val driving = cal.rides(gid, ev.id).rides.single { it.leg.value == "dropoff" }
+        assertTrue(driving.driver.isNotEmpty() && driving.asked.isEmpty())
+        cal.changeRide(gid, ev.id, RideReq(RideReq.Leg.dropoff, RideReq.Action.step_down))
+        assertTrue(cal.rides(gid, ev.id).rides.none { it.leg.value == "dropoff" && it.driver.isNotEmpty() })
+        assertTrue(cal.rides(gid, ev.id).log.size >= 2)
+        cal.delete(gid, ev.id)
+    }
+
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
     // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
     // on again brings back exactly the same data.
@@ -510,6 +526,7 @@ class ServerRoundTripTest {
         toolsRoundTrip(b, gid)
         routineSetupRoundTrip(b, gid, mine)
         calendarConnectionsRoundTrip(b, gid)
+        ridesRoundTrip(b, gid)
         feedRoundTrip(b, gid, mine)
         mealsRoundTrip(b, gid, mine)
         renewalsAndDocumentsRoundTrip(b, gid)
