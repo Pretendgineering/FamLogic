@@ -1,0 +1,1 @@
+| 2026-12-23 | Proposed: a recipe note is written from outside only under its Notes heading; ingredients, steps and servings stay read-only in the note because quantities and units feed scaling and shopping lists | `docs/FamLogic-Rebuild.md` Vault bridge, S12 task 5 |

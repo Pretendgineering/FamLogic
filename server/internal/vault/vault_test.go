@@ -1,6 +1,7 @@
 package vault
 
 import (
+	"database/sql"
 	"context"
 	"os"
 	"path/filepath"
@@ -21,6 +22,8 @@ type fx struct {
 	e            *Engine
 	ts           *tasks.Service
 	rs           *records.Service
+	db           *sql.DB
+	allow        records.Authorize
 	root         string
 	group        string
 	jules, robin records.Actor
@@ -75,7 +78,7 @@ func newFx(t *testing.T) (*fx, context.Context) {
 	ts := &tasks.Service{DB: db, Records: rs, Allow: allow, Now: clock}
 	root := filepath.Join(dir, "vault")
 	e := &Engine{DB: db, Root: root, Now: clock, Families: []Family{&Tasks{Records: rs, Service: ts, Now: clock}}}
-	return &fx{e: e, ts: ts, rs: rs, root: root, group: cedar.GroupID, robinMem: m.MembershipID, now: &now,
+	return &fx{e: e, ts: ts, rs: rs, db: db, allow: allow, root: root, group: cedar.GroupID, robinMem: m.MembershipID, now: &now,
 		jules: records.Actor{AccountID: "acc_jules", GroupID: cedar.GroupID}, robin: records.Actor{AccountID: "acc_robin", GroupID: cedar.GroupID}}, ctx
 }
 
