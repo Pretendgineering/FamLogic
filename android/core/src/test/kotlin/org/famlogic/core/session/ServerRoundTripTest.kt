@@ -864,6 +864,13 @@ class ServerRoundTripTest {
         assertEquals(listOf("Pinned: bins out Tuesday", "Soup tonight"), posts.map { it.text }.sortedBy { if (it.startsWith("Pinned")) 0 else 1 })
         assertTrue(posts.first { it.text.startsWith("Pinned") }.pinned)
         assertTrue(f.names(gid).containsKey(mine))
+        // Activity reaches back a chosen number of days and deletes nothing.
+        val win = f.window(gid)!!
+        assertTrue(win.canChange && win.options.size > 1)
+        val other = win.options.first { it != win.activityDays }
+        assertEquals(other, f.setWindow(gid, other).activityDays)
+        f.setWindow(gid, win.activityDays)
+        assertTrue(f.activity(gid, null, 30).items.all { it.title.isNotEmpty() || it.kind != org.famlogic.core.api.models.FeedActivity.Kind.event })
         val older = f.posts(gid, org.famlogic.core.feed.FeedWords.pageBefore(posts), 30)
         assertTrue(older.posts.none { it.text == "Soup tonight" })
         // Reactions, comments and a poll under a post.

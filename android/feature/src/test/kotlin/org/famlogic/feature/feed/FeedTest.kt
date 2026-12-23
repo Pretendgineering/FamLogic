@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -40,6 +41,15 @@ class FakeFeed(var offline: Boolean = false, var canPost: Boolean = true, var ca
         post("p3", "m-g1", "Bins out Tuesday", "2026-12-10T09:00:00Z", pinned = true),
     )
     val log = mutableListOf<String>()
+    val acts = mutableListOf(
+        org.famlogic.core.api.models.FeedActivity(3, OffsetDateTime.parse("2026-12-22T12:00:00Z"), org.famlogic.core.api.models.FeedActivity.Kind.event, "e1", "Swim lesson", "m-g2"),
+        org.famlogic.core.api.models.FeedActivity(2, OffsetDateTime.parse("2026-12-21T12:00:00Z"), org.famlogic.core.api.models.FeedActivity.Kind.task, "t1", "Bins", "m-g1"),
+        org.famlogic.core.api.models.FeedActivity(1, OffsetDateTime.parse("2026-12-05T12:00:00Z"), org.famlogic.core.api.models.FeedActivity.Kind.notice, "n1", "", "m-g1"),
+    )
+    var windowDays = 30
+    override suspend fun activity(groupId: String, before: Long?, limit: Int) = org.famlogic.core.feed.ActivityPage(acts.filter { before == null || it.seq < before }.sortedByDescending { it.seq }.take(limit), null)
+    override suspend fun window(groupId: String) = org.famlogic.core.api.models.FeedSettings(windowDays, listOf(7, 30, 90), true)
+    override suspend fun setWindow(groupId: String, days: Int): org.famlogic.core.api.models.FeedSettings { log += "window $days"; windowDays = days; return window(groupId) }
     override suspend fun posts(groupId: String, before: OffsetDateTime?, limit: Int): org.famlogic.core.feed.FeedPage {
         if (offline) throw ShellProblem("Cannot reach the server.", offline = true)
         val pinned = if (before == null) all.filter { it.pinned } else emptyList()
@@ -83,7 +93,7 @@ class FeedTest {
         rule.onNodeWithText("Family Feed").assertExists()
         rule.onNodeWithText("Pinned").assertExists()
         rule.onNodeWithText("Soup tonight").assertExists()
-        rule.onNodeWithText("Joss Cedar", substring = true).assertExists()
+        rule.onAllNodesWithText("Joss Cedar", substring = true).onFirst().assertExists()
     }
 
     @Test fun withoutPermissionThereIsNoPostForm() {
@@ -95,8 +105,10 @@ class FeedTest {
     }
 
     @Test fun anEmptyFeedSaysSo() {
-        val m = model(FakeFeed().also { it.all.clear() })
+        val m = model(FakeFeed().also { it.all.clear(); it.acts.clear() })
         rule.setContent { FamTheme(UiPrefs()) { FeedScreen(m, {}, zone, { today }) } }
+        rule.onNodeWithText("Nothing yet").assertExists()
+        rule.onNodeWithText("Posts").performClick()
         rule.onNodeWithText("No posts yet").assertExists()
     }
 
@@ -186,5 +198,75 @@ class FeedTest {
         assertEquals("Comment", FeedWords.commentsLabel(0))
         assertEquals("1 comment", FeedWords.commentsLabel(1))
         assertEquals("3 comments", FeedWords.commentsLabel(3))
+    }
+}
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w390dp-h3600dp-xxhdpi")
+class FeedActivityTest {
+    @get:Rule val rule = createComposeRule()
+    private val zone = ZoneOffset.UTC
+    private val today = LocalDate.of(2026, 12, 22)
+    private fun model(b: FeedBackend) = FeedModel({ b }, CoroutineScope(Dispatchers.Unconfined)).also { it.open("g1") }
+    private fun show(m: FeedModel, opened: MutableList<String> = mutableListOf()) = rule.setContent {
+        FamTheme(UiPrefs()) { FeedScreen(m, {}, zone, { today }, onOpen = { opened += it.value }) }
+    }
+
+    @Test fun activityIsWordedLikeTheWebAndNeverClaimsMore() {
+        val a = FakeFeed().acts
+        assertEquals("Joss Cedar added the event Swim lesson", FeedWords.activityText(a[0], "Joss Cedar"))
+        assertEquals("Mira Cedar finished the task Bins", FeedWords.activityText(a[1], "Mira Cedar"))
+        assertEquals("Mira Cedar put up a notice", FeedWords.activityText(a[2], "Mira Cedar"))
+    }
+
+    @Test fun theCombinedViewMixesPostsAndActivityUnderDayHeadings() {
+        val b = FakeFeed()
+        val blocks = FeedWords.combined(b.all, b.acts, zone, today)
+        assertEquals(listOf("Pinned", "Today", "Yesterday", "Saturday, 5 December"), blocks.map { it.heading }.take(3) + blocks.last().heading)
+        assertEquals(listOf("Swim lesson", "Soup tonight"), blocks[1].rows.map { it.post?.text ?: it.activity?.title })
+    }
+
+    @Test fun theThreeViewsAndTheFilterHideWithoutRemoving() {
+        val m = model(FakeFeed())
+        show(m)
+        rule.onNodeWithText("Joss Cedar added the event Swim lesson").assertExists()
+        rule.onNodeWithText("Soup tonight").assertExists()
+        rule.onNodeWithText("Activity").performClick()
+        rule.onNodeWithText("Soup tonight").assertDoesNotExist()
+        rule.onNodeWithText("Tasks").performClick()
+        rule.onNodeWithText("Joss Cedar added the event Swim lesson").assertDoesNotExist()
+        rule.onNodeWithText("Mira Cedar finished the task Bins").assertExists()
+        rule.onNodeWithText("Show everything").performClick()
+        rule.onNodeWithText("Joss Cedar added the event Swim lesson").assertExists()
+        m.from("2026-12-21")
+        rule.waitForIdle()
+        rule.onNodeWithText("Mira Cedar put up a notice").assertDoesNotExist()
+        rule.onNodeWithText("Nothing matches. Change the filter above.").assertDoesNotExist()
+        m.toggleKind(org.famlogic.core.api.models.FeedActivity.Kind.notice)
+        rule.waitForIdle()
+        rule.onNodeWithText("Nothing matches. Change the filter above.").assertExists()
+        assertEquals(3, m.state.value.activity.size)
+    }
+
+    @Test fun anEntryOpensTheScreenItsSourceLivesIn() {
+        val opened = mutableListOf<String>()
+        val m = model(FakeFeed())
+        show(m, opened)
+        rule.onNodeWithText("Activity").performClick()
+        rule.onNodeWithContentDescription("Open, Joss Cedar added the event Swim lesson").performClick()
+        assertEquals(listOf("event"), opened)
+    }
+
+    @Test fun anAdminChoosesHowFarBackActivityReaches() {
+        val b = FakeFeed()
+        val m = model(b)
+        show(m)
+        rule.onNodeWithText("Activity").performClick()
+        rule.onNodeWithText("Show activity from the last").assertExists()
+        rule.onNodeWithText("90 days").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("window 90"), b.log)
+        assertEquals(90, m.state.value.window?.activityDays)
     }
 }
