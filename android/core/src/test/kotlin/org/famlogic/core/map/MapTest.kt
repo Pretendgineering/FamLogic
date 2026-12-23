@@ -44,6 +44,11 @@ private class Fake : MapBackend {
     override suspend fun viewers(groupId: String) = emptyList<LocationViewer>()
     override suspend fun services(groupId: String): MapServices? = null
     override suspend fun search(groupId: String, text: String) = emptyList<org.famlogic.core.api.models.MapSearchResult>()
+    var zones = listOf(org.famlogic.core.api.models.PrivacyZone("z1", "Home", 51.5, -0.12, 150, org.famlogic.core.api.models.PrivacyZone.Mode.hidden, "", ""))
+    override suspend fun zones(groupId: String) = zones
+    override suspend fun addZone(groupId: String, zone: org.famlogic.core.api.models.PrivacyZoneInput) { log += "zone ${zone.name} ${zone.mode.value} r=${zone.radiusM} status=${zone.status} until=${zone.until != null}" }
+    override suspend fun removeZone(groupId: String, zoneId: String) { log += "removezone $zoneId" }
+    override suspend fun previewZones(groupId: String, lat: Double, lng: Double) = "Nobody would see where you are."
 }
 
 class MapTest {
@@ -100,6 +105,29 @@ class MapTest {
         assertNull(m.state.value.adding)
         m.removePlace(b.places.first())
         assertEquals("remove p1", b.log.last())
+    }
+
+    @Test fun aPrivateZoneIsAddedPreviewedAndRemoved() {
+        val b = Fake()
+        val m = MapModel({ b }, CoroutineScope(Dispatchers.Unconfined))
+        m.open("g1", "m1")
+        assertEquals("Hidden, 150 m", ZoneWords.line(b.zones.first()))
+        assertEquals("Words only: At school, 100 m", ZoneWords.line(b.zones.first().copy(mode = org.famlogic.core.api.models.PrivacyZone.Mode.status, status = "At school", radiusM = 100)))
+        m.startZone()
+        m.editZone(ZoneDraft("Gran's", "51.5", "-0.12", "200", "status", ""))
+        assertFalse(m.state.value.zone!!.ready())
+        m.editZone(m.state.value.zone!!.copy(status = "Away"))
+        m.previewZone()
+        assertEquals("Nobody would see where you are.", m.state.value.zonePreview)
+        m.saveZone()
+        assertEquals("zone Gran's status r=200 status=Away until=false", b.log.last())
+        m.removeZone(b.zones.first())
+        assertEquals("removezone z1", b.log.last())
+        // An end time in the past is refused.
+        m.startZone()
+        m.editZone(ZoneDraft("Past", "51.5", "-0.12", "200", "hidden", "", "2020-01-01 10:00"))
+        m.saveZone()
+        assertEquals("Choose an end time in the future, or leave it empty for always.", m.state.value.error)
     }
 
     @Test fun aTimedShareNeedsATimeInTheFuture() {

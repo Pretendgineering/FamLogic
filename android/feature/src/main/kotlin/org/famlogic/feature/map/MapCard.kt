@@ -79,7 +79,41 @@ fun MapCard(model: MapModel) {
                 FamButton("Cancel", model::cancelPlace, kind = ButtonKind.Secondary)
             }
         }
+        PrivateZones(model)
     }
+}
+
+/** Private zones: places where I show less than I normally share. Only I ever see this list. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PrivateZones(model: MapModel) {
+    val s by model.state.collectAsState()
+    val c = Fam.colors
+    FamText("Private zones", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    FamText("Inside a private zone, people see less of you than you normally share. Only you can see this list. Where zones overlap, the most private one applies.", style = FamTextStyle.Hint, color = c.muted)
+    if (s.loaded && s.zones.isEmpty()) FamText("No private zones yet.", style = FamTextStyle.Hint, color = c.muted)
+    for (z in s.zones) {
+        FamText(z.name, weight = FontWeight.SemiBold)
+        FamText(org.famlogic.core.map.ZoneWords.line(z), style = FamTextStyle.Hint, color = c.muted)
+        FamButton("Remove ${z.name}", { model.removeZone(z) }, kind = ButtonKind.Secondary, enabled = s.busy.isEmpty())
+    }
+    val d = s.zone
+    if (d == null) { FamButton("Add a private zone", model::startZone, kind = ButtonKind.Secondary); return }
+    FamText("Add a private zone", weight = FontWeight.SemiBold)
+    FamField("Zone name", d.name, { model.editZone(d.copy(name = it.take(60))) })
+    FamField("Zone latitude", d.lat, { model.editZone(d.copy(lat = it)) }, keyboardType = KeyboardType.Decimal)
+    FamField("Zone longitude", d.lng, { model.editZone(d.copy(lng = it)) }, keyboardType = KeyboardType.Decimal)
+    FamField("Zone radius in metres, 25 to 5000", d.radius, { model.editZone(d.copy(radius = it.filter(Char::isDigit).take(4))) }, keyboardType = KeyboardType.Number)
+    FamText("Inside it, people see", weight = FontWeight.SemiBold)
+    for ((id, label) in org.famlogic.core.map.ZoneWords.modes) FamChoice(label, d.mode == id, { model.editZone(d.copy(mode = id)) })
+    if (d.mode == "status") FamField("The words", d.status, { model.editZone(d.copy(status = it.take(60))) })
+    FamDateTimeField("Ends at (leave empty for always)", d.until, { model.editZone(d.copy(until = it)) })
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamButton("Add private zone", model::saveZone, busy = s.busy == "zone", enabled = d.ready() && s.busy.isEmpty())
+        FamButton("What would people see here", model::previewZone, kind = ButtonKind.Secondary)
+        FamButton("Cancel", model::cancelZone, kind = ButtonKind.Secondary)
+    }
+    if (s.zonePreview.isNotEmpty()) FamText(s.zonePreview, style = FamTextStyle.Hint, color = c.muted)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

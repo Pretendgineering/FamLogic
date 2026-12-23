@@ -54,6 +54,9 @@ private class Fake : MapBackend {
     override suspend fun viewers(groupId: String) = if (set.sharing) listOf(LocationViewer("m2", LocationViewer.Precision.approximate)) else emptyList()
     override suspend fun services(groupId: String): MapServices? = null
     override suspend fun search(groupId: String, text: String) = emptyList<org.famlogic.core.api.models.MapSearchResult>()
+    override suspend fun zones(groupId: String) = emptyList<org.famlogic.core.api.models.PrivacyZone>()
+    override suspend fun addZone(groupId: String, zone: org.famlogic.core.api.models.PrivacyZoneInput) { log += "zone ${zone.name} ${zone.mode.value}" }
+    override suspend fun previewZones(groupId: String, lat: Double, lng: Double) = "People would see nothing."
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -88,6 +91,17 @@ class MapCardTest {
         rule.waitForIdle()
         assertEquals("add Gran's r=150", b.log.last())
         out.mkdirs(); rule.onRoot().captureRoboImage(File(out, "map-phone.png").path)
+        // A private zone hides me inside it; the preview says what people would see.
+        rule.onNodeWithText("Add a private zone").performClick()
+        rule.onNodeWithContentDescription("Zone name").performTextInput("Home")
+        rule.onNodeWithContentDescription("Zone latitude").performTextInput("51.5")
+        rule.onNodeWithContentDescription("Zone longitude").performTextInput("-0.12")
+        rule.onNodeWithText("What would people see here").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("People would see nothing.").assertExists()
+        rule.onNodeWithText("Add private zone").performClick()
+        rule.waitForIdle()
+        assertEquals("zone Home hidden", b.log.last())
         rule.onNodeWithText("Remove School").performClick()
         rule.waitForIdle()
         assertEquals("remove p1", b.log.last())

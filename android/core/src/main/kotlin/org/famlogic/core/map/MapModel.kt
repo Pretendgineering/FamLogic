@@ -41,6 +41,12 @@ interface MapBackend {
     suspend fun viewers(groupId: String): List<LocationViewer>
     suspend fun services(groupId: String): MapServices?
     suspend fun search(groupId: String, text: String): List<org.famlogic.core.api.models.MapSearchResult>
+    /** Only my own private zones; nobody else ever sees this list. */
+    suspend fun zones(groupId: String): List<org.famlogic.core.api.models.PrivacyZone> = emptyList()
+    suspend fun addZone(groupId: String, zone: org.famlogic.core.api.models.PrivacyZoneInput): Unit = error("no server")
+    suspend fun removeZone(groupId: String, zoneId: String): Unit = error("no server")
+    /** In plain words, what people would see of me from this point. */
+    suspend fun previewZones(groupId: String, lat: Double, lng: Double): String = ""
 }
 
 object NoMapBackend : MapBackend {
@@ -73,6 +79,10 @@ class ApiMapBackend(private val baseUrl: String, client: Call.Factory = ApiClien
     override suspend fun viewers(groupId: String) = try { guarded { api.listLocationViewers(groupId).viewers } } catch (e: ShellProblem) { if (e.offline || e.signedOut) throw e else emptyList() }
     override suspend fun services(groupId: String) = try { guarded { api.getMapServices(groupId) } } catch (e: ShellProblem) { if (e.offline || e.signedOut) throw e else null }
     override suspend fun search(groupId: String, text: String) = guarded { api.searchMapPlaces(groupId, text).results }
+    override suspend fun zones(groupId: String) = guarded { api.listPrivacyZones(groupId).zones }
+    override suspend fun addZone(groupId: String, zone: org.famlogic.core.api.models.PrivacyZoneInput) { guarded { api.createPrivacyZone(groupId, zone) } }
+    override suspend fun removeZone(groupId: String, zoneId: String) { guarded { api.removePrivacyZone(groupId, zoneId) } }
+    override suspend fun previewZones(groupId: String, lat: Double, lng: Double) = guarded { api.previewPrivacyZones(groupId, lat, lng, org.famlogic.core.api.apis.MapApi.PrecisionPreviewPrivacyZones.exact).text }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -159,6 +169,20 @@ object MapWords {
     fun paused(s: LocationSettings, now: OffsetDateTime = OffsetDateTime.now()) = runCatching { OffsetDateTime.parse(s.pausedUntil).isAfter(now) }.getOrDefault(false)
 }
 
+object ZoneWords {
+    val modes = listOf("hidden" to "Nothing at all", "status" to "Only words I choose", "city" to "My city only", "approximate" to "A rough area, about 1 km")
+    private val short = mapOf("hidden" to "Hidden", "status" to "Words only", "city" to "City only", "approximate" to "About 1 km")
+
+    fun line(z: org.famlogic.core.api.models.PrivacyZone, zone: ZoneId = ZoneId.systemDefault()): String =
+        (short[z.mode.value] ?: z.mode.value) + (if (z.status.isNotEmpty()) ": ${z.status}" else "") + ", ${z.radiusM} m" +
+            (if (z.until.isNotEmpty()) ", until ${MapWords.untilText(z.until, zone)}" else "")
+}
+
+/** A private zone being added; the centre is typed and [until] is empty for always. */
+data class ZoneDraft(val name: String = "", val lat: String = "", val lng: String = "", val radius: String = "150", val mode: String = "hidden", val status: String = "", val until: String = "") {
+    fun ready() = name.isNotBlank() && MapWords.parseCoord(lat, 90.0) != null && MapWords.parseCoord(lng, 180.0) != null && (radius.trim().toIntOrNull() ?: 0) in 25..5000 && (mode != "status" || status.isNotBlank())
+}
+
 /** A place being added: typed coordinates, a radius from 25 to 5000 metres, and whether the group sees it. */
 data class PlaceDraft(val name: String = "", val query: String = "", val lat: String = "", val lng: String = "", val radius: String = "150", val shared: Boolean = false) {
     fun ready() = name.isNotBlank() && MapWords.parseCoord(lat, 90.0) != null && MapWords.parseCoord(lng, 180.0) != null && (radius.trim().toIntOrNull() ?: 0) in 25..5000
@@ -177,6 +201,9 @@ data class MapState(
     val untilText: String = "",
     val services: MapServices? = null,
     val adding: PlaceDraft? = null,
+    val zones: List<org.famlogic.core.api.models.PrivacyZone> = emptyList(),
+    val zone: ZoneDraft? = null,
+    val zonePreview: String = "",
     val found: List<org.famlogic.core.api.models.MapSearchResult> = emptyList(),
     val findNote: String = "",
     val busy: String = "",
@@ -222,10 +249,11 @@ class MapModel(
                 val people = b.people(g)
                 val viewers = b.viewers(g)
                 val services = b.services(g)
+                val zones = b.zones(g)
                 _state.update {
                     val keepDraft = it.draft != null
                     it.copy(
-                        loading = false, loaded = true, members = members, places = places, people = people, viewers = viewers, settings = settings, services = services,
+                        loading = false, loaded = true, members = members, places = places, people = people, viewers = viewers, settings = settings, services = services, zones = zones,
                         draft = if (keepDraft) it.draft else settings.copy(viewers = settings.viewers.toList()),
                         untilText = if (keepDraft) it.untilText else MapWords.untilText(settings.until), error = "",
                     )
@@ -306,4 +334,45 @@ class MapModel(
     }
 
     fun pick(r: org.famlogic.core.api.models.MapSearchResult) = _state.update { s -> s.adding?.let { d -> s.copy(adding = d.copy(name = d.name.ifBlank { r.name.substringBefore(',') }, lat = r.lat.toString(), lng = r.lng.toString()), found = emptyList()) } ?: s }
+
+    // Private zones.
+    fun startZone() = _state.update { it.copy(zone = ZoneDraft(), zonePreview = "") }
+    fun cancelZone() = _state.update { it.copy(zone = null, zonePreview = "") }
+    fun editZone(d: ZoneDraft) = _state.update { it.copy(zone = d, error = "") }
+
+    fun saveZone() {
+        val d = _state.value.zone ?: return
+        if (!d.ready()) return
+        var end: String? = null
+        if (d.until.isNotBlank()) {
+            val t = MapWords.instantOf(d.until)
+            if (t == null || !t.isAfter(OffsetDateTime.now())) {
+                _state.update { it.copy(error = "Choose an end time in the future, or leave it empty for always.") }
+                return
+            }
+            end = t.toInstant().toString()
+        }
+        val mode = org.famlogic.core.api.models.PrivacyZoneInput.Mode.entries.first { it.value == d.mode }
+        act("zone", "Private zone added.", "Could not add the private zone.") { b, g ->
+            b.addZone(g, org.famlogic.core.api.models.PrivacyZoneInput(d.name.trim(), MapWords.parseCoord(d.lat, 90.0)!!, MapWords.parseCoord(d.lng, 180.0)!!, d.radius.trim().toInt(), mode, d.status.trim().takeIf { d.mode == "status" }, end))
+            _state.update { it.copy(zone = null, zonePreview = "") }
+        }
+    }
+
+    fun removeZone(z: org.famlogic.core.api.models.PrivacyZone) = act("rmz${z.id}", "Private zone removed.", "Could not remove the private zone.") { b, g -> b.removeZone(g, z.id) }
+
+    fun previewZone() {
+        val g = groupId ?: return
+        val d = _state.value.zone ?: return
+        val la = MapWords.parseCoord(d.lat, 90.0)
+        val lo = MapWords.parseCoord(d.lng, 180.0)
+        if (la == null || lo == null) { _state.update { it.copy(error = "Enter the point as a latitude and a longitude.") }; return }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val text = b.previewZones(g, la, lo)
+                _state.update { it.copy(zonePreview = text, error = "") }
+            } catch (e: ShellProblem) { fail(e, "That did not work.") }
+        }
+    }
 }

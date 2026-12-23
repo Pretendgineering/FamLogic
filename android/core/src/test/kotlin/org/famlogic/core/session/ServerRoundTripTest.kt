@@ -513,6 +513,13 @@ class ServerRoundTripTest {
         m.removePlace(gid, place.id)
         assertTrue(m.places(gid).none { it.id == place.id })
         assertTrue(m.members(gid).isNotEmpty())
+        // A private zone hides me inside it, and only I see the list.
+        m.addZone(gid, org.famlogic.core.api.models.PrivacyZoneInput("Home", 51.5, -0.12, 150, org.famlogic.core.api.models.PrivacyZoneInput.Mode.hidden))
+        val zone = m.zones(gid).single()
+        assertEquals("Hidden, 150 m", org.famlogic.core.map.ZoneWords.line(zone))
+        assertTrue(m.previewZones(gid, 51.5, -0.12).isNotEmpty())
+        m.removeZone(gid, zone.id)
+        assertTrue(m.zones(gid).isEmpty())
     }
 
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
