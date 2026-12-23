@@ -58,3 +58,25 @@ func Covers(rs []Range, date string) bool {
 	}
 	return false
 }
+
+// Shared says who among the members is away now and chose to let the group see it, as the last day of
+// the time away they are on. A person who has not turned sharing on never appears here, whatever absences
+// are stored for them. share reads the person's own choice.
+func (s *Service) Shared(ctx context.Context, group string, members []string, at time.Time, share func(ctx context.Context, group, member string) bool) map[string]string {
+	out := map[string]string{}
+	if s == nil || s.DB == nil || share == nil {
+		return out
+	}
+	date := at.Format("2006-01-02")
+	for _, m := range members {
+		if !share(ctx, group, m) {
+			continue
+		}
+		var until sql.NullString
+		err := s.DB.QueryRowContext(ctx, `SELECT MAX(until_date) FROM chore_absences WHERE group_id = ? AND member_id = ? AND from_date <= ? AND until_date >= ?`, group, m, date, date).Scan(&until)
+		if err == nil && until.Valid {
+			out[m] = until.String
+		}
+	}
+	return out
+}

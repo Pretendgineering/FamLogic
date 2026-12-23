@@ -8,6 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -20,6 +22,14 @@ import org.famlogic.core.api.models.SafetyCheckIn
 import org.famlogic.core.api.models.SafetyCheckInRequest
 import org.famlogic.core.api.models.SafetyContact
 import org.famlogic.core.api.models.SafetyContactInput
+import org.famlogic.core.api.models.SafetyNudge
+import org.famlogic.core.api.models.SafetyNudgeRequest
+import org.famlogic.core.api.models.SafetyRide
+import org.famlogic.core.api.models.SafetyRideAnswer
+import org.famlogic.core.api.models.SafetyRideAnswerRequest
+import org.famlogic.core.api.models.SafetySos
+import org.famlogic.core.api.models.SafetySosRecipient
+import org.famlogic.core.api.models.SafetySosRespondRequest
 import org.famlogic.core.api.models.SafetyPlan
 import org.famlogic.core.api.models.SafetyPlanRequest
 import org.famlogic.core.api.models.SafetyRecipient
@@ -63,7 +73,27 @@ private class FakeSafety : SafetyBackend {
     }
     override suspend fun removePlan(groupId: String, planId: String) { log += "remove $planId"; planList = planList.filter { it.id != planId } }
     override suspend fun acknowledge(groupId: String, alertId: String) { log += "ack $alertId" }
+    var sosList = emptyList<SafetySos>()
+    override suspend fun sos(groupId: String) = sosList
+    override suspend fun startSos(groupId: String, note: String, practice: Boolean): SafetySos {
+        log += "sos '$note' $practice"
+        return sosOf("s1", "Mira", "m-1", note, practice).also { sosList = sosList.filter { x -> x.id != "s1" } + it }
+    }
+    override suspend fun resolveSos(groupId: String, sosId: String): SafetySos { log += "resolve $sosId"; return sosList.first() }
+    override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int): SafetySos { log += "respond $sosId ${response.value} $etaMin"; return sosList.first() }
+    var nudgeList = emptyList<SafetyNudge>()
+    override suspend fun nudges(groupId: String) = nudgeList
+    override suspend fun sendNudge(groupId: String, to: String, kind: SafetyNudgeRequest.Kind): SafetyNudge { log += "nudge $to ${kind.value}"; return nudgeList.first() }
+    override suspend fun seeNudge(groupId: String, nudgeId: String) { log += "see $nudgeId" }
+    var rideList = emptyList<SafetyRide>()
+    override suspend fun rides(groupId: String) = rideList
+    override suspend fun requestRide(groupId: String, note: String, to: List<String>): SafetyRide { log += "ride '$note' $to"; return rideList.first() }
+    override suspend fun answerRide(groupId: String, rideId: String, answer: SafetyRideAnswerRequest.Answer, etaMin: Int): SafetyRide { log += "answer $rideId ${answer.value} $etaMin"; return rideList.first() }
+    override suspend fun endRide(groupId: String, rideId: String, done: Boolean): SafetyRide { log += "end $rideId $done"; return rideList.first() }
 }
+
+private fun sosOf(id: String, who: String, whoId: String, note: String = "", practice: Boolean = false, recipients: List<SafetySosRecipient> = emptyList()) =
+    SafetySos(id, who, whoId, note, practice, SafetySos.State.active, "2026-12-23T10:00:00Z", "2026-12-23T10:00:00Z", "", recipients)
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -71,7 +101,7 @@ private class FakeSafety : SafetyBackend {
 class SafetyTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun model(b: FakeSafety) = SafetyModel({ b }, CoroutineScope(Dispatchers.Unconfined), { "Europe/London" }).also { it.open("g1", "m-1") }
+    private fun model(b: FakeSafety, tick: suspend () -> Unit = {}) = SafetyModel({ b }, CoroutineScope(Dispatchers.Unconfined), { "Europe/London" }, tick = tick).also { it.open("g1", "m-1") }
     private fun show(m: SafetyModel) = rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) { SafetyCard(m) } } }
 
     @Test fun `words never claim delivery or help`() {
@@ -150,6 +180,109 @@ class SafetyTest {
         rule.waitForIdle()
         assertEquals("ack a1", b.log.last())
         rule.onNodeWithText("Marked as seen.").assertExists()
+    }
+
+    @Test fun `an SOS waits for its countdown, and cancelling sends nothing`() {
+        val b = FakeSafety()
+        val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val m = model(b) { gate.await() }
+        m.beginSos()
+        assertEquals(5, m.state.value.counting)
+        m.cancelSos()
+        gate.complete(Unit)
+        assertEquals(0, m.state.value.counting)
+        assertEquals("Cancelled. Nothing was sent.", m.state.value.note)
+        assertTrue(b.log.isEmpty())
+        val m2 = model(b)
+        m2.checkNote("Stuck at the station")
+        m2.beginSos()
+        assertEquals("sos 'Stuck at the station' false", b.log.single())
+        assertEquals("SOS sent.", m2.state.value.note)
+        assertEquals(0, m2.state.value.counting)
+    }
+
+    @Test fun `a practice SOS says nothing was sent, and the screen says what an SOS does not do`() {
+        val b = FakeSafety()
+        val m = model(b)
+        m.sosPractice(true)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText(SafetyWords.SOS_ABOUT).performScrollTo().assertExists()
+        rule.onAllNodesWithText("SOS").onLast().performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("sos '' true", b.log.last())
+        rule.onNodeWithText("Practice SOS: nothing was sent.").assertExists()
+    }
+
+    @Test fun `my own SOS can end or be sent again and a contact answers one`() {
+        val b = FakeSafety().apply {
+            sosList = listOf(
+                sosOf("s1", "Mira", "m-1", recipients = listOf(SafetySosRecipient("m-2", "Jonas", SafetySosRecipient.State.sent, "2026-12-23T10:00:00Z", "on_my_way", 10, "x"))),
+                sosOf("s2", "Jonas", "m-2", "Lost my bag"),
+            )
+        }
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Jonas: Sent, on the way, about 10 minutes").performScrollTo().assertExists()
+        rule.onNodeWithText("I am OK").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("resolve s1", b.log.last())
+        rule.onNodeWithText("Send again").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("sos '' false", b.log.last())
+        rule.onNodeWithText("I have seen it").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("respond s2 seen 0", b.log.last())
+        rule.onNodeWithContentDescription("Minutes until you get there").performScrollTo().performTextInput("12")
+        rule.onNodeWithText("On my way").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("respond s2 on_my_way 12", b.log.last())
+    }
+
+    @Test fun `a nudge goes to the chosen person and is dismissed once seen`() {
+        val b = FakeSafety().apply {
+            nudgeList = listOf(SafetyNudge("n1", SafetyNudge.Kind.call_me, "Jonas", "m-2", "Mira", "m-1", "2026-12-23T10:00:00Z", false))
+        }
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Jonas asks you to call").performScrollTo().assertExists()
+        rule.onNodeWithText("Dismiss").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("see n1", b.log.last())
+        rule.onNodeWithContentDescription("Nudge Ada").performScrollTo().performClick()
+        rule.onNodeWithText("Heart").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("nudge m-3 heart", b.log.last())
+        rule.onNodeWithText("Sent.").assertExists()
+    }
+
+    @Test fun `a lift is asked for with no position and answered or ended`() {
+        val ride = SafetyRide("r1", "Jonas", "m-2", "At the pool", SafetyRide.Status.open, "2026-12-23T10:00:00Z", "2026-12-23T11:30:00Z",
+            listOf(SafetyRideAnswer("m-1", "Mira", "", 0, SafetyRideAnswer.EtaState.unavailable, ""), SafetyRideAnswer("m-3", "Ada", "on_my_way", 1, SafetyRideAnswer.EtaState.stale, "x")))
+        val b = FakeSafety().apply { rideList = listOf(ride) }
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Jonas asks for a lift: At the pool (open)").performScrollTo().assertExists()
+        rule.onNodeWithText("Mira has not answered").assertExists()
+        rule.onNodeWithText("Ada is on the way, about 1 minute, not updated for a while").assertExists()
+        rule.onNodeWithContentDescription("Minutes until you get there").performScrollTo().performTextInput("7")
+        rule.onNodeWithText("On my way").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("answer r1 on_my_way 7", b.log.last())
+        rule.onNodeWithText("I cannot").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("answer r1 cannot 0", b.log.last())
+        b.rideList = listOf(ride.copy(asker = "Mira", askerId = "m-1"))
+        m.rideNote("By the school gate"); m.rideTo("m-2", true)
+        rule.onNodeWithText("Ask for a lift").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("ride 'By the school gate' [m-2]", b.log.last())
+        rule.onNodeWithText("I was picked up").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("end r1 true", b.log.last())
     }
 
     @Test fun `empty lists say what belongs`() {

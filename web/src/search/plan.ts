@@ -3,13 +3,14 @@ import type { components } from '../api/schema.gen';
 export type Hit = components['schemas']['SearchHit'];
 export type Filters = components['schemas']['SearchFilters'];
 
-/** Where a hit opens: the module's own screen, inside the hit's group. The server decides what is there. */
-export function routeFor(h: Pick<Hit, 'module'>): string {
+/** Where a hit opens: the record itself for tasks and calendar events, otherwise the module's screen, inside the hit's group. The server decides what is there. */
+export function routeFor(h: Pick<Hit, 'module'> & { id?: string; kind?: string }): string {
+  const one = (path: string, key: string) => (h.id ? `${path}?${key}=${encodeURIComponent(h.id)}` : path);
   switch (h.module) {
-    case 'tasks': return '#/tasks';
-    case 'calendar': return '#/calendar';
-    case 'recipes': return '#/groups/recipes';
-    case 'contacts': return '#/groups/contacts';
+    case 'tasks': return one('#/tasks', 'task');
+    case 'calendar': return h.kind === 'event' ? one('#/calendar', 'event') : '#/calendar';
+    case 'recipes': return h.kind === 'recipe' ? one('#/groups/recipes', 'recipe') : '#/groups/recipes';
+    case 'contacts': return h.kind === 'contact' ? one('#/groups/contacts', 'contact') : '#/groups/contacts';
     case 'profiles': return '#/groups/profiles';
     case 'board': return '#/board';
     case 'feed': return '#/feed';
@@ -51,4 +52,9 @@ export function isShortcut(e: { key: string; ctrlKey: boolean; metaKey: boolean;
 export function kindLabel(kind: string): string {
   const words: Record<string, string> = { single: 'Task', checklist: 'Checklist', chore: 'Chore', routine: 'Routine', event: 'Event', recipe: 'Recipe', contact: 'Contact', person: 'Person', pet: 'Pet', notice: 'Notice', post: 'Post' };
   return words[kind] ?? kind;
+}
+
+/** The record a screen was asked to open by the address, such as #/calendar?event=e1, or empty. */
+export function wantedRecord(hash: string, key: string): string {
+  return new URLSearchParams(hash.split('?')[1] ?? '').get(key) ?? '';
 }

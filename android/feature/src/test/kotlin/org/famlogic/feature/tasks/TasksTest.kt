@@ -77,6 +77,17 @@ class TasksTest {
         assertShown("Towels", 1)
     }
 
+    @Test fun aTaskAskedForByIdOpensOnItsOwnTab() {
+        val m = TasksModel({ FakeTasks() }, CoroutineScope(Dispatchers.Unconfined))
+        m.reveal("t4")
+        m.open("g1")
+        assertEquals(TaskTab.Chores, m.state.value.tab)
+        assertEquals("t4", (m.state.value.editing as Editing.Existing).task.id)
+        val other = model()
+        other.reveal("missing")
+        assertEquals(null, other.state.value.editing)
+    }
+
     @Test fun tickingATaskTellsTheServer() {
         val backend = FakeTasks()
         val m = model(backend)

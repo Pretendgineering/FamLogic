@@ -1,0 +1,1 @@
+| 2026-12-23 | XC-SEARCH task 6 (Proposed engineering choices): recipe and contact results open that record (#/groups/recipes?recipe=id, #/groups/contacts?contact=id), read once like tasks and events. Profile cards, board notices and feed posts keep opening their screen until they have a single-record view. | Spec section 6; `web/src/search/plan.ts` |

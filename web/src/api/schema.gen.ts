@@ -3014,6 +3014,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/day-profiles/school-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a child's days off from a school calendar file
+         * @description Reads the all-day events of an iCalendar file and sets the chosen kind of day on those dates for one person, above their weekly rules. With apply left out or false it only says what would be made. Saving replaces that person's earlier school import and nothing else.
+         */
+        post: operations["importSchoolCalendar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/day-profiles/assignments/{assignmentId}": {
         parameters: {
             query?: never;
@@ -9482,6 +9504,8 @@ export interface components {
             preset?: string;
             /** @description True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member. */
             awaitingApproval?: boolean;
+            /** @description The last day of the time away they are on now. Present only when that person chose to let the group see when they are away. */
+            awayUntil?: string;
         };
         SetSuspensionRequest: {
             suspended: boolean;
@@ -11361,6 +11385,8 @@ export interface components {
             eventId: string;
             /** @description The date of a repeating event it is for; empty for a single event. */
             occurrenceKey?: string;
+            /** @description Every date of the repeating event moves to the proposed time of day. */
+            allDates?: boolean;
             /** @description Wall-clock start in the event's own zone. */
             start: string;
             end?: string;
@@ -11381,6 +11407,8 @@ export interface components {
         };
         CreateCalendarProposalRequest: {
             occurrenceKey?: string;
+            /** @description For a repeating event, change the time of day of every date, not just this one. The start must keep the same day as occurrenceKey. */
+            allDates?: boolean;
             start: string;
             end?: string;
         };
@@ -12327,6 +12355,10 @@ export interface components {
             guided?: boolean;
             /** @description Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was. */
             essential?: boolean;
+            /** @description Day profile ids. The routine starts only on these kinds of day. Left out on a save it stays as it was. An essential routine ignores it. */
+            onlyKinds?: string[];
+            /** @description Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was. */
+            exceptKinds?: string[];
             steps: components["schemas"]["RoutineStep"][];
         };
         Routine: {
@@ -12344,6 +12376,8 @@ export interface components {
             carryover: boolean;
             guided: boolean;
             essential?: boolean;
+            onlyKinds?: string[];
+            exceptKinds?: string[];
             retired: boolean;
             steps: components["schemas"]["RoutineStep"][];
         };
@@ -13834,6 +13868,30 @@ export interface components {
             weekdays?: number[];
             from?: string;
             to?: string;
+        };
+        SchoolImportRequest: {
+            /** @description The membership id of the child the calendar is for. */
+            subject: string;
+            /** @description The kind of day to set on the days the calendar marks off, such as Holiday. */
+            kindId: string;
+            /** @description The iCalendar file as text. */
+            ics: string;
+            /** @description A time zone for times with none, like Europe/London. */
+            zone?: string;
+            /** @description Save it. Left out or false only shows what would be made. */
+            apply?: boolean;
+        };
+        SchoolSpan: {
+            from: string;
+            to: string;
+        };
+        SchoolImportResult: {
+            spans: components["schemas"]["SchoolSpan"][];
+            /** @description Events that were not days off (timed or repeating) or could not be read. */
+            skipped: number;
+            /** @description Stretches from this person's earlier import that saving replaces. */
+            replaced: number;
+            saved: boolean;
         };
         DayOverrideRequest: {
             subject?: string;
@@ -23356,6 +23414,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DayOverride"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, person or kind of day. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    importSchoolCalendar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchoolImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Read, and saved when apply was true. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SchoolImportResult"];
                 };
             };
             /** @description Not valid. */

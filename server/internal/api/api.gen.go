@@ -4882,6 +4882,8 @@ type CalendarOverride struct {
 
 // CalendarProposal defines model for CalendarProposal.
 type CalendarProposal struct {
+	// AllDates Every date of the repeating event moves to the proposed time of day.
+	AllDates  *bool     `json:"allDates,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 	End       *string   `json:"end,omitempty"`
 	EventId   string    `json:"eventId"`
@@ -5703,6 +5705,8 @@ type CreateCalendarFeedRequest struct {
 
 // CreateCalendarProposalRequest defines model for CreateCalendarProposalRequest.
 type CreateCalendarProposalRequest struct {
+	// AllDates For a repeating event, change the time of day of every date, not just this one. The start must keep the same day as occurrenceKey.
+	AllDates      *bool   `json:"allDates,omitempty"`
 	End           *string `json:"end,omitempty"`
 	OccurrenceKey *string `json:"occurrenceKey,omitempty"`
 	Start         string  `json:"start"`
@@ -8103,10 +8107,13 @@ type MeetingStarAward struct {
 // Member defines model for Member.
 type Member struct {
 	// AwaitingApproval True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
-	AwaitingApproval *bool  `json:"awaitingApproval,omitempty"`
-	DisplayName      string `json:"displayName"`
-	IsGroupAdmin     bool   `json:"isGroupAdmin"`
-	MembershipId     string `json:"membershipId"`
+	AwaitingApproval *bool `json:"awaitingApproval,omitempty"`
+
+	// AwayUntil The last day of the time away they are on now. Present only when that person chose to let the group see when they are away.
+	AwayUntil    *string `json:"awayUntil,omitempty"`
+	DisplayName  string  `json:"displayName"`
+	IsGroupAdmin bool    `json:"isGroupAdmin"`
+	MembershipId string  `json:"membershipId"`
 
 	// Preset The id of the member's preset. Shown to Group Admins only.
 	Preset *string `json:"preset,omitempty"`
@@ -8991,10 +8998,12 @@ type Routine struct {
 	EndWhenDone  bool          `json:"endWhenDone"`
 	EndsAfterMin int           `json:"endsAfterMin"`
 	Essential    *bool         `json:"essential,omitempty"`
+	ExceptKinds  *[]string     `json:"exceptKinds,omitempty"`
 	Guided       bool          `json:"guided"`
 	Id           string        `json:"id"`
 	Kind         RoutineKind   `json:"kind"`
 	Members      []string      `json:"members"`
+	OnlyKinds    *[]string     `json:"onlyKinds,omitempty"`
 	Retired      bool          `json:"retired"`
 	Rule         *string       `json:"rule,omitempty"`
 	Start        *string       `json:"start,omitempty"`
@@ -9046,12 +9055,18 @@ type RoutineInput struct {
 
 	// Essential Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
 	Essential *bool `json:"essential,omitempty"`
-	Guided    *bool `json:"guided,omitempty"`
+
+	// ExceptKinds Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was.
+	ExceptKinds *[]string `json:"exceptKinds,omitempty"`
+	Guided      *bool     `json:"guided,omitempty"`
 
 	// Id Leave out to create.
 	Id      *string          `json:"id,omitempty"`
 	Kind    RoutineInputKind `json:"kind"`
 	Members *[]string        `json:"members,omitempty"`
+
+	// OnlyKinds Day profile ids. The routine starts only on these kinds of day. Left out on a save it stays as it was. An essential routine ignores it.
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
 
 	// Rule Repeat rule. Empty for a single start.
 	Rule *string `json:"rule,omitempty"`
@@ -9626,6 +9641,41 @@ type SavedSearchList struct {
 type ScaledIngredients struct {
 	Ingredients []RecipeIngredient `json:"ingredients"`
 	Servings    int                `json:"servings"`
+}
+
+// SchoolImportRequest defines model for SchoolImportRequest.
+type SchoolImportRequest struct {
+	// Apply Save it. Left out or false only shows what would be made.
+	Apply *bool `json:"apply,omitempty"`
+
+	// Ics The iCalendar file as text.
+	Ics string `json:"ics"`
+
+	// KindId The kind of day to set on the days the calendar marks off, such as Holiday.
+	KindId string `json:"kindId"`
+
+	// Subject The membership id of the child the calendar is for.
+	Subject string `json:"subject"`
+
+	// Zone A time zone for times with none, like Europe/London.
+	Zone *string `json:"zone,omitempty"`
+}
+
+// SchoolImportResult defines model for SchoolImportResult.
+type SchoolImportResult struct {
+	// Replaced Stretches from this person's earlier import that saving replaces.
+	Replaced int  `json:"replaced"`
+	Saved    bool `json:"saved"`
+
+	// Skipped Events that were not days off (timed or repeating) or could not be read.
+	Skipped int          `json:"skipped"`
+	Spans   []SchoolSpan `json:"spans"`
+}
+
+// SchoolSpan defines model for SchoolSpan.
+type SchoolSpan struct {
+	From string `json:"from"`
+	To   string `json:"to"`
 }
 
 // ScreenIdentifyRequest defines model for ScreenIdentifyRequest.
@@ -11070,6 +11120,9 @@ type PreviewDayChangeJSONRequestBody = DayPreviewRequest
 
 // AddDayRuleJSONRequestBody defines body for AddDayRule for application/json ContentType.
 type AddDayRuleJSONRequestBody = DayRuleRequest
+
+// ImportSchoolCalendarJSONRequestBody defines body for ImportSchoolCalendar for application/json ContentType.
+type ImportSchoolCalendarJSONRequestBody = SchoolImportRequest
 
 // RequestGroupDeletionJSONRequestBody defines body for RequestGroupDeletion for application/json ContentType.
 type RequestGroupDeletionJSONRequestBody = ConfirmRequest

@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -98,6 +99,7 @@ fun DayProfilesCard(model: DayProfilesModel) {
         }
         Away(model, kinds.canAssign, kinds.me)
         if (kinds.canAssign) Changes(model)
+        if (kinds.canAssign) School(model)
     }
 }
 
@@ -111,17 +113,33 @@ private fun Away(model: DayProfilesModel, canSet: Boolean, me: String) {
     if (s.loaded && s.absences.isEmpty()) FamText("Nobody is away now or coming up.", style = FamTextStyle.Hint, color = c.muted)
     for (a in s.absences) {
         FamText("${model.personName(a.memberId)}: ${a.from}${if (a.until != a.from) " to ${a.until}" else ""}${if (!a.reason.isNullOrEmpty()) ". ${a.reason}" else ""}")
+        if ((canSet || a.memberId == me) && a.from <= model.todayText()) FamButton(if (a.memberId == me) "I am back" else "Back now", { model.backAway(a.id) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = (if (a.memberId == me) "I am back, away from " else "Back now, ${model.personName(a.memberId)} away from ") + a.from })
         if (canSet) FamButton("Remove time away for ${model.personName(a.memberId)} from ${a.from}", { model.removeAway(a.id) }, kind = ButtonKind.Secondary, enabled = !s.busy)
     }
+    FamChoice("Show on my profile when I am away", s.awayShare, { model.toggleShare() })
     if (!canSet) return
     FamText("Add time away", weight = FontWeight.SemiBold)
-    FamText("Who", style = FamTextStyle.Hint, color = c.muted)
-    FamChoice("Me", s.awayWho == me, { model.awayWho(me) })
-    for (m in s.members.filter { it.membershipId != me }) FamChoice("${m.displayName} (away)", s.awayWho == m.membershipId, { model.awayWho(m.membershipId) })
+    FamChoice("The whole household", s.awayHousehold, { model.awayHousehold(!s.awayHousehold) })
+    if (s.awayHousehold) {
+        FamText("Not away", style = FamTextStyle.Hint, color = c.muted)
+        for (m in s.members.filter { !it.suspended }) FamChoice(if (m.membershipId == me) "Me" else m.displayName, m.membershipId in s.awayLeftOut, { model.toggleLeftOut(m.membershipId) })
+    } else {
+        FamText("Who", style = FamTextStyle.Hint, color = c.muted)
+        FamChoice("Me", s.awayWho == me, { model.awayWho(me) })
+        for (m in s.members.filter { it.membershipId != me }) FamChoice("${m.displayName} (away)", s.awayWho == m.membershipId, { model.awayWho(m.membershipId) })
+    }
     FamDateTimeField("First day", s.awayFrom, model::awayFrom, dateOnly = true)
     FamDateTimeField("Last day (optional)", s.awayUntil, model::awayUntil, dateOnly = true)
     FamField("Reason (optional, private)", s.awayReason, model::awayReason)
-    FamButton("Add time away", model::addAway, enabled = !s.busy && s.awayFrom.isNotEmpty())
+    val pausing = model.pausing(s)
+    if (pausing.isNotEmpty()) {
+        FamText("These routines will not start while ${if (s.awayHousehold) "they are" else "this person is"} away. Keep one running if it must not stop, such as medication or animal care.", style = FamTextStyle.Hint, color = c.muted)
+        for (r in pausing) {
+            FamText(r.title)
+            FamButton("Keep running", { model.keepRunning(r) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Keep running, ${r.title}" })
+        }
+    }
+    FamButton(if (s.awayHousehold) "Set everyone away" else "Add time away", model::addAway, enabled = !s.busy && s.awayFrom.isNotEmpty())
 }
 
 /** What a kind of day changes: the times on a wake clock, and which timeline a person follows. */
@@ -155,4 +173,45 @@ private fun Changes(model: DayProfilesModel) {
             for (t in s.timelines) FamChoice("${t.name} (${m.displayName}, ${k.name})", s.followed[m.membershipId]?.get(k.id) == t.id, { model.pickTimeline(m.membershipId, k.id, t.id) })
         }
     }
+}
+
+/** Reads a school's calendar file (.ics) and marks its days off for one child, as a kind of day. Same words as web/src/dayprofiles/SchoolCalendar.svelte. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun School(model: DayProfilesModel) {
+    val s by model.state.collectAsState()
+    val kinds = s.kinds ?: return
+    val c = Fam.colors
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val name = context.contentResolver.query(uri, null, null, null, null)?.use { q -> if (q.moveToFirst()) q.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME).takeIf { it >= 0 }?.let(q::getString) else null }.orEmpty()
+            name to (context.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: error("no stream"))
+        }.onSuccess { (name, text) -> model.schoolFile(name, text) }.onFailure { model.schoolFileProblem() }
+    }
+    val people = s.members.filter { !it.suspended }
+    val who = s.schoolWho.ifEmpty { people.firstOrNull()?.membershipId.orEmpty() }
+    val kind = s.schoolKind.ifEmpty { kinds.profiles.firstOrNull()?.id.orEmpty() }
+    FamText("School calendar", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    FamText("Choose a school calendar file (.ics). Every all-day event in it, such as a holiday or a training day, sets the kind of day you pick for that child. Their weekly rules stay as they are. Importing again replaces the last import for that child and nothing else.", style = FamTextStyle.Hint, color = c.muted)
+    FamText("Child", style = FamTextStyle.Hint, color = c.muted)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        for (m in people) FamChoice(m.displayName, who == m.membershipId, { model.schoolWho(m.membershipId) }, modifier = Modifier.semantics { contentDescription = "Child, ${m.displayName}" })
+    }
+    FamText("Kind of day for the days off", style = FamTextStyle.Hint, color = c.muted)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        for (p in kinds.profiles) FamChoice(p.name, kind == p.id, { model.schoolKind(p.id) }, modifier = Modifier.semantics { contentDescription = "Days off are ${p.name}" })
+    }
+    FamButton(if (s.schoolFile.isEmpty()) "Choose a calendar file" else "Calendar file: ${s.schoolFile}", { pick.launch(arrayOf("text/calendar", "text/*", "*/*")) }, kind = ButtonKind.Secondary)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamButton("See what it sets", { model.importSchool(false) }, kind = ButtonKind.Secondary, enabled = !s.busy && s.schoolIcs.isNotEmpty())
+        FamButton("Import", { model.importSchool(true) }, enabled = !s.busy && s.schoolIcs.isNotEmpty())
+    }
+    val r = s.schoolResult ?: return
+    if (r.saved) FamBanner(BannerKind.Success, "Imported ${r.spans.size} stretches of days" + (if (s.schoolFile.isNotEmpty()) " from ${s.schoolFile}" else "") + ".")
+    if (r.spans.isEmpty()) FamText("No days off from today on were found in this file.", style = FamTextStyle.Hint, color = c.muted)
+    for (sp in r.spans) FamText(if (sp.from == sp.to) sp.from else "${sp.from} to ${sp.to}")
+    if (r.skipped > 0) FamText("${r.skipped} events were not all-day events or could not be read, so they were left out.", style = FamTextStyle.Hint, color = c.muted)
+    if (!r.saved && r.replaced > 0) FamText("Importing replaces ${r.replaced} stretches from the last import.", style = FamTextStyle.Hint, color = c.muted)
 }

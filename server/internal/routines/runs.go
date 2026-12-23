@@ -39,6 +39,17 @@ func (s *Service) handle(ctx context.Context, r jobs.Run) error {
 		if !rt.Essential && s.Away != nil && s.Away(ctx, r.GroupID, m, r.Start.In(loc)) {
 			continue
 		}
+		if len(rt.OnlyKinds) > 0 || len(rt.ExceptKinds) > 0 {
+			kind := ""
+			if s.Kind != nil {
+				if k, _, err := s.Kind(ctx, r.GroupID, m, r.Start.In(loc).Format("2006-01-02")); err == nil {
+					kind = k
+				}
+			}
+			if !rt.followsDay(kind) {
+				continue
+			}
+		}
 		if err := s.begin(ctx, r.GroupID, rt, m, r.OccurrenceKey, SourceScheduled, r.Start); err != nil {
 			return err
 		}

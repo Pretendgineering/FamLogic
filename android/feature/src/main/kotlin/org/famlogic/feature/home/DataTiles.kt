@@ -33,6 +33,12 @@ import org.famlogic.core.ui.FamTextStyle
 /** What the data tiles (chores, stars, meals, routines, events) show, provided once by [HomeView]. */
 val LocalTileData = compositionLocalOf { TileData() }
 
+/** Opens Universal Search with these words, from the Search tile. */
+val LocalOpenSearch = compositionLocalOf<(String) -> Unit> { {} }
+
+/** Board notes a Note tile can show, as (boardId/noticeId, label). */
+val LocalNotePicks = compositionLocalOf<List<Pair<String, String>>> { emptyList() }
+
 private const val TITLE_ROWS = 1
 
 /** The tile's name in a still hint line at the top, then [body] under it, as on the web. */

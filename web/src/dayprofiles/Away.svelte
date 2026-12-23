@@ -17,6 +17,7 @@
   let busy = $state(false);
   let loaded = $state(false);
   let routines = $state<Routine[]>([]);
+  let share = $state(false);
   let household = $state(false);
   let leftOut = $state<string[]>([]);
 
@@ -37,6 +38,11 @@
   const load = () => guard(async () => {
     list = (await api.choreAbsences(group.groupId)).absences.filter((a) => a.until >= today());
     if (!who) who = me;
+    try {
+      share = (await api.mySettings(group.groupId)).settings.find((x) => x.key === 'away.share')?.value === true;
+    } catch {
+      share = false;
+    }
     try {
       routines = (await api.routines(group.groupId)).routines;
     } catch {
@@ -60,6 +66,11 @@
     };
     const saved = await api.saveRoutine(group.groupId, body);
     routines = routines.map((x) => (x.id === saved.id ? saved : x));
+  });
+  const setShare = () => guard(async () => {
+    const on = !share;
+    await api.setMySetting(group.groupId, 'away.share', on);
+    share = on;
   });
   const toggleLeft = (id: string) => (leftOut = leftOut.includes(id) ? leftOut.filter((x) => x !== id) : [...leftOut, id]);
   const addHousehold = () => guard(async () => {
@@ -87,6 +98,7 @@
 <Card title="Away">
   <p class="quiet">Someone who is away is passed over in a chore rotation for those days, and the days are not counted against them. Everyone sees the dates. The reason is seen only by the person and by people who may set absences.</p>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
+  <label class="check"><input type="checkbox" checked={share} disabled={busy} onchange={() => void setShare()} /> Show on my profile when I am away</label>
   {#if loaded && list.length === 0}<p class="quiet">Nobody is away now or coming up.</p>{/if}
   <ul>
     {#each list as a (a.id)}

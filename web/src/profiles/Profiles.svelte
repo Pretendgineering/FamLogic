@@ -29,6 +29,7 @@
   let adding = $state(false);
 
   const who = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
+  const awayUntil = $derived(new Map(members.filter((m) => m.awayUntil).map((m) => [m.membershipId, m.awayUntil as string])));
   const people = $derived(list.filter((p) => !p.species));
   const pets = $derived(list.filter((p) => p.species));
   const taken = $derived(list.map((p) => p.member).filter(Boolean));
@@ -114,7 +115,7 @@
     <div class="head">
       <Avatar {api} groupId={group.groupId} profile={p} />
       <div class="who">
-        <h3>{shownName(p)}{#if p.species} <span class="tag">{p.species}</span>{/if}{#if p.memorial} <span class="tag">In memory</span>{/if}{#if p.mine} <span class="tag">You</span>{/if}</h3>
+        <h3>{shownName(p)}{#if p.species} <span class="tag">{p.species}</span>{/if}{#if p.memorial} <span class="tag">In memory</span>{/if}{#if p.mine} <span class="tag">You</span>{/if}{#if p.member && awayUntil.get(p.member)} <span class="tag">Away until {awayUntil.get(p.member)}</span>{/if}</h3>
         <p class="hint">
           {#if p.preferredName}{p.name}{/if}
           {#if p.pronouns}{p.preferredName ? ' · ' : ''}{p.pronouns}{/if}

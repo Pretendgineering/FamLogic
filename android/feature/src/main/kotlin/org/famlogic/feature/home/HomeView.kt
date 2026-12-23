@@ -109,8 +109,8 @@ private const val HOLD_HINT = "Press and hold a tile, then drag it. With a keybo
  * screen reader actions, add, remove, compact and undo, and the starter picker. The rules live in [HomeEditor].
  */
 @Composable
-fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData()) {
-    androidx.compose.runtime.CompositionLocalProvider(LocalTileData provides tiles) {
+fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalTileData provides tiles, LocalOpenSearch provides onSearch, LocalNotePicks provides tiles.notePicks) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         when (state) {
             HomeState.Loading -> FamSkeleton(lines = 4)
@@ -180,7 +180,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" }
+private val addable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" }
 
 /** The settings of the tiles on this Home, as the catalog declares them. The Data source setting is kept as it is but not offered here yet. */
 @Composable
@@ -193,7 +193,16 @@ private fun TileSettings(state: HomeState.Ready, editor: HomeEditor) {
             val n = withSettings.count { it.first.tile == item.tile }
             val which = if (n > 1) withSettings.filter { it.first.tile == item.tile }.indexOfFirst { it.first.id == item.id } + 1 else 0
             FamText(if (which > 0) "$label $which" else label, weight = FontWeight.SemiBold)
+            val picks = LocalNotePicks.current
+            val picked = (item.settings["notice"] as? String).orEmpty()
+            if (settings.any { it.key == "notice" } && picks.isNotEmpty()) {
+                FamText("Show a Board note", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                FamChoice("Write my own (only on my Home)", picked.isEmpty(), { editor.setSetting(item.id, "notice", null) })
+                for ((v, l) in picks) FamChoice(l, picked == v, { editor.setSetting(item.id, "notice", v) })
+                FamText("A Board note shows live and follows its permissions. Edit it on the Bulletin Board.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
             for (st in settings) {
+                if (st.key == "notice" || (st.key == "text" && picked.isNotEmpty())) continue
                 val current = item.settings[st.key]
                 when (st.type) {
                     "boolean" -> {
@@ -433,7 +442,18 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
             "wake_up_clock" -> WakeTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "feed" -> FeedTile(item, feed, TileCatalog.find(item.tile)?.empty ?: "", onOpenFeed)
             "board" -> BoardTile(item, board, TileCatalog.find(item.tile)?.empty ?: "", onOpenBoard)
-            "note" -> (item.settings["text"] as? String)?.takeIf { it.isNotBlank() }?.let { NoteTile(item, it) } ?: EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
+            "search" -> SearchTile(item, LocalTileData.current.recentSearches, LocalOpenSearch.current)
+            "note" -> {
+                val ref = (item.settings["notice"] as? String)?.takeIf { TileRules.splitNotice(it) != null }
+                val own = (item.settings["text"] as? String)?.takeIf { it.isNotBlank() }
+                val data = LocalTileData.current
+                when {
+                    ref != null && !data.notes.containsKey(ref) -> EmptyTile("Loading")
+                    ref != null -> data.notes[ref]?.let { NoteTile(item, listOf(it.title, it.text).filter(String::isNotEmpty).joinToString("\n")) } ?: EmptyTile("This note is private")
+                    own != null -> NoteTile(item, own)
+                    else -> EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
+                }
+            }
             else -> EmptyTile(TileCatalog.find(item.tile)?.empty ?: "")
         }
     }
@@ -535,5 +555,16 @@ private fun MineTile(item: TileItem, mine: MineState, empty: String) {
                 if (more > 0) FamText("$more more", style = FamTextStyle.Hint, color = c.muted)
             }
         }
+    }
+}
+
+/** A search box: the typed words open Universal Search, and a wide tile lists the latest searches. */
+@Composable
+private fun SearchTile(item: TileItem, recent: List<String>, onSearch: (String) -> Unit) {
+    var words by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        FamField("Search", words, { words = it.take(200) })
+        FamButton("Search", { onSearch(words.trim()) }, kind = ButtonKind.Secondary)
+        if (item.h >= 2) for (r in recent.take(3)) FamButton(r, { onSearch(r) }, kind = ButtonKind.Secondary)
     }
 }

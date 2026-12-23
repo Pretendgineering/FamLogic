@@ -21,6 +21,8 @@ import org.famlogic.core.api.models.CreatePollRequest
 import org.famlogic.core.api.models.Poll
 import org.famlogic.core.api.models.PollList
 import org.famlogic.core.api.models.PollVoteRequest
+import org.famlogic.core.api.models.SendPollRequest
+import org.famlogic.core.api.apis.CalendarApi
 import org.famlogic.core.session.ApiProblem
 import org.famlogic.core.session.ShellProblem
 import org.famlogic.core.tasks.TaskTime
@@ -29,6 +31,17 @@ import org.famlogic.core.tasks.newChangeId
 /** The words the polls show, the same as the web's (web/src/polls/polls.ts). */
 object PollWords {
     /** The share of voters who chose an option, as a whole percent (0 when nobody has voted). */
+    /** The option with the most votes, when it is alone at the top and results are visible. */
+    fun winner(p: Poll): String? {
+        if (!p.resultsVisible) return null
+        val top = p.options.maxOfOrNull { it.votes ?: 0 } ?: return null
+        val tops = p.options.filter { (it.votes ?: 0) == top }
+        return if (top > 0 && tops.size == 1) tops.first().id else null
+    }
+
+    fun sentText(sentTo: List<String>): String =
+        if (sentTo.isEmpty()) "" else "Sent to " + sentTo.joinToString(" and ") { mapOf("meal" to "the meal plan", "calendar" to "the calendar")[it] ?: it } + "."
+
     fun percent(votes: Int?, voters: Int?): Int = if (votes == null || votes == 0 || voters == null || voters == 0) 0 else (votes * 100.0 / voters).roundToInt()
 
     /** The choices after tapping one option: a single-choice poll holds one, a multiple-choice poll toggles it. */
@@ -66,6 +79,8 @@ interface PollsBackend {
     suspend fun vote(groupId: String, pollId: String, choices: List<String>): Poll
     suspend fun addOption(groupId: String, pollId: String, text: String): Poll
     suspend fun close(groupId: String, pollId: String): Poll
+    suspend fun send(groupId: String, pollId: String, request: SendPollRequest): Poll = error("no server")
+    suspend fun calendars(groupId: String): List<Pair<String, String>> = emptyList()
 }
 
 object NoPollsBackend : PollsBackend {
@@ -78,6 +93,7 @@ object NoPollsBackend : PollsBackend {
 
 class ApiPollsBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : PollsBackend {
     private val api = PollsApi(baseUrl, client)
+    private val calendarApi = CalendarApi(baseUrl, client)
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -101,6 +117,8 @@ class ApiPollsBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
     }
     override suspend fun vote(groupId: String, pollId: String, choices: List<String>) = guarded { api.votePoll(groupId, pollId, PollVoteRequest(choices)) }
     override suspend fun addOption(groupId: String, pollId: String, text: String) = guarded { api.addPollOption(groupId, pollId, AddPollOptionRequest(text.trim(), newChangeId())) }
+    override suspend fun send(groupId: String, pollId: String, request: SendPollRequest) = guarded { api.sendPollResult(groupId, pollId, request) }
+    override suspend fun calendars(groupId: String) = guarded { calendarApi.listCalendars(groupId).calendars.map { it.id to it.name } }
     override suspend fun close(groupId: String, pollId: String) = guarded { api.closePoll(groupId, pollId, ClosePollRequest(newChangeId())) }
 }
 
@@ -121,11 +139,31 @@ data class PollForm(
     val canSave: Boolean get() = question.isNotBlank() && options.count { it.isNotBlank() } >= 2
 }
 
+/** Sending a closed poll's result on: to a meal's servings, the meal plan or a calendar. */
+data class PollSend(
+    val pollId: String,
+    val optionId: String = "",
+    val to: String = "meal",
+    val day: String = "",
+    val slot: String = "Dinner",
+    val calendars: List<Pair<String, String>> = emptyList(),
+    val calendarId: String = "",
+    val start: String = "",
+    val end: String = "",
+) {
+    val canSend: Boolean get() = optionId.isNotEmpty() && when (to) {
+        "meal_servings" -> true
+        "meal" -> day.isNotEmpty()
+        else -> calendarId.isNotEmpty() && start.isNotEmpty()
+    }
+}
+
 data class PollsState(
     val loaded: Boolean = false,
     val polls: List<Poll> = emptyList(),
     val canMake: Boolean = false,
     val making: PollForm? = null,
+    val sending: PollSend? = null,
     val adding: Map<String, String> = emptyMap(),
     /** The poll being saved, or "new". */
     val busy: String = "",
@@ -143,6 +181,7 @@ class PollsModel(
     private var groupId = ""
     private var hostId = ""
     private var hostKind = ""
+    val onMeal: Boolean get() = hostKind == "meal"
 
     fun open(groupId: String, hostId: String, hostKind: String = "") {
         if (this.groupId != groupId || this.hostId != hostId || this.hostKind != hostKind) _state.value = PollsState()
@@ -184,6 +223,31 @@ class PollsModel(
         run(p.id, "Could not add that option.") { b -> b.addOption(groupId, p.id, text).also { _state.update { s -> s.copy(adding = s.adding + (p.id to "")) } } }
     }
     fun close(p: Poll) = run(p.id, "Could not close the poll.") { it.close(groupId, p.id) }
+
+    fun startSend(p: Poll) {
+        _state.update { it.copy(sending = PollSend(p.id, optionId = PollWords.winner(p).orEmpty())) }
+        scope.launch {
+            val list = runCatching { backend()?.calendars(groupId).orEmpty() }.getOrDefault(emptyList())
+            _state.update { s -> s.copy(sending = s.sending?.takeIf { it.pollId == p.id }?.copy(calendars = list, calendarId = list.firstOrNull()?.first.orEmpty()) ?: s.sending) }
+        }
+    }
+    fun editSend(f: (PollSend) -> PollSend) = _state.update { s -> s.copy(sending = s.sending?.let(f)) }
+    fun cancelSend() = _state.update { it.copy(sending = null) }
+    fun send() {
+        val f = _state.value.sending?.takeIf { it.canSend } ?: return
+        val zone = ZoneId.systemDefault().id
+        fun local(v: String) = v.trim().replace(' ', 'T') + ":00"
+        val request = SendPollRequest(
+            destination = SendPollRequest.Destination.entries.first { it.value == f.to },
+            optionId = f.optionId,
+            day = f.day.takeIf { f.to == "meal" }, slot = f.slot.takeIf { f.to == "meal" },
+            calendarId = f.calendarId.takeIf { f.to == "calendar" },
+            start = local(f.start).takeIf { f.to == "calendar" },
+            end = local(f.end.ifEmpty { f.start }).takeIf { f.to == "calendar" },
+            zone = zone.takeIf { f.to == "calendar" },
+        )
+        run(f.pollId, "Could not send the result.") { b -> b.send(groupId, f.pollId, request).also { _state.update { s -> s.copy(sending = null) } } }
+    }
 
     fun startMaking() = _state.update { it.copy(making = PollForm()) }
     fun edit(f: PollForm) = _state.update { it.copy(making = f) }

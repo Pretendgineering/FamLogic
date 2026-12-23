@@ -7482,6 +7482,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/day-profiles/school-import:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: importSchoolCalendar
+      summary: Mark a child's days off from a school calendar file
+      description: Reads the all-day events of an iCalendar file and sets the chosen kind of day on those dates for one person, above their weekly rules. With apply left out or false it only says what would be made. Saving replaces that person's earlier school import and nothing else.
+      tags: [dayprofiles]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SchoolImportRequest'
+      responses:
+        '200':
+          description: Read, and saved when apply was true.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchoolImportResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, person or kind of day.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/day-profiles/assignments/{assignmentId}:
     parameters:
       - name: groupId
@@ -24627,6 +24678,9 @@ components:
         awaitingApproval:
           type: boolean
           description: True while the person joined by an invitation that needs approval and none has been given. Shown to Group Admins only; approve with the suspension endpoint (suspended false) or remove the member.
+        awayUntil:
+          type: string
+          description: The last day of the time away they are on now. Present only when that person chose to let the group see when they are away.
     SetSuspensionRequest:
       type: object
       required: [suspended, confirmed]
@@ -27999,6 +28053,7 @@ components:
         id: {type: string}
         eventId: {type: string}
         occurrenceKey: {type: string, description: The date of a repeating event it is for; empty for a single event.}
+        allDates: {type: boolean, description: Every date of the repeating event moves to the proposed time of day.}
         start: {type: string, description: Wall-clock start in the event's own zone.}
         end: {type: string}
         proposedBy: {type: string}
@@ -28025,6 +28080,7 @@ components:
       required: [start]
       properties:
         occurrenceKey: {type: string}
+        allDates: {type: boolean, description: 'For a repeating event, change the time of day of every date, not just this one. The start must keep the same day as occurrenceKey.'}
         start: {type: string}
         end: {type: string}
     VoteCalendarProposalRequest:
@@ -29480,6 +29536,14 @@ components:
         essential:
           type: boolean
           description: Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
+        onlyKinds:
+          type: array
+          items: {type: string}
+          description: Day profile ids. The routine starts only on these kinds of day. Left out on a save it stays as it was. An essential routine ignores it.
+        exceptKinds:
+          type: array
+          items: {type: string}
+          description: Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was.
         steps:
           type: array
           items:
@@ -29501,6 +29565,12 @@ components:
         carryover: {type: boolean}
         guided: {type: boolean}
         essential: {type: boolean}
+        onlyKinds:
+          type: array
+          items: {type: string}
+        exceptKinds:
+          type: array
+          items: {type: string}
         retired: {type: boolean}
         steps:
           type: array
@@ -31239,6 +31309,46 @@ components:
         weekdays: {type: array, items: {type: integer, minimum: 0, maximum: 6}}
         from: {type: string}
         to: {type: string}
+    SchoolImportRequest:
+      type: object
+      required: [subject, kindId, ics]
+      properties:
+        subject:
+          type: string
+          description: The membership id of the child the calendar is for.
+        kindId:
+          type: string
+          description: The kind of day to set on the days the calendar marks off, such as Holiday.
+        ics:
+          type: string
+          description: The iCalendar file as text.
+        zone:
+          type: string
+          description: A time zone for times with none, like Europe/London.
+        apply:
+          type: boolean
+          description: Save it. Left out or false only shows what would be made.
+    SchoolSpan:
+      type: object
+      required: [from, to]
+      properties:
+        from: {type: string}
+        to: {type: string}
+    SchoolImportResult:
+      type: object
+      required: [spans, skipped, replaced, saved]
+      properties:
+        spans:
+          type: array
+          items: {$ref: '#/components/schemas/SchoolSpan'}
+        skipped:
+          type: integer
+          description: Events that were not days off (timed or repeating) or could not be read.
+        replaced:
+          type: integer
+          description: Stretches from this person's earlier import that saving replaces.
+        saved:
+          type: boolean
     DayOverrideRequest:
       type: object
       required: [profileId, from, to]

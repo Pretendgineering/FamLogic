@@ -4,6 +4,17 @@
 # empty list are real values and never mean "not set".
 version: 1
 settings:
+  - key: away.share
+    label: Let the group see when I am away
+    type: boolean
+    default: false
+    scope: membership
+    readableBy: self
+    changeableBy: self
+    adminLockable: false
+    storage: server
+    sync: eligible clients
+    reset: off, nobody sees that I am away on the people list (XC-DAYPROFILES)
   - key: notice.mode
     label: Notifications from this group
     type: enum

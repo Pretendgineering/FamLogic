@@ -75,9 +75,15 @@ type Routine struct {
 	// Essential keeps a scheduled start for someone who is away (medication, animal care, a safety check).
 	Essential bool `json:"essential"`
 	// KeepEssential on a save means the caller did not say, so the stored choice stays as it is.
-	KeepEssential bool   `json:"-"`
-	Retired       bool   `json:"retired"`
-	Steps         []Step `json:"steps"`
+	KeepEssential bool `json:"-"`
+	// OnlyKinds and ExceptKinds are day profile ids: the routine starts only on those kinds of day, or not on
+	// these. Both empty means every day. An essential routine ignores them, so it never stops for a kind of day.
+	OnlyKinds   []string `json:"onlyKinds"`
+	ExceptKinds []string `json:"exceptKinds"`
+	// KeepKinds on a save means the caller did not say, so the stored lists stay as they are.
+	KeepKinds bool   `json:"-"`
+	Retired   bool   `json:"retired"`
+	Steps     []Step `json:"steps"`
 }
 
 // RunStep is a step as copied into a run.
@@ -133,6 +139,9 @@ type Service struct {
 	// Away says whether a member is away on the date of a time. Nil means nobody is. A routine that starts
 	// on a schedule does not start for someone who is away; starting one by hand always works.
 	Away func(ctx context.Context, group, member string, at time.Time) bool
+	// Kind says which kind of day (a day profile id) a date is for a person, or "" when none applies. Nil
+	// means none ever does, so routines limited to a kind of day never start.
+	Kind func(ctx context.Context, group, subject, date string) (string, string, error)
 }
 
 // Actor is who is acting, in one group.
@@ -253,17 +262,26 @@ func (s *Service) Save(ctx context.Context, a Actor, in Routine) (Routine, error
 		}
 		return 0
 	}
+	for _, k := range append(append([]string{}, in.OnlyKinds...), in.ExceptKinds...) {
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM day_profiles WHERE id = ? AND group_id = ? AND retired_at IS NULL`, k, a.GroupID).Scan(&n); err != nil || n != 1 {
+			return Routine{}, fmt.Errorf("%w: that kind of day is not in this group", ErrBad)
+		}
+	}
+	onlyJSON, _ := json.Marshal(nonNilStrings(in.OnlyKinds))
+	exceptJSON, _ := json.Marshal(nonNilStrings(in.ExceptKinds))
 	now := ts(s.now())
 	if in.ID == "" {
 		in.ID = ids.New("rt", s.now())
-		_, err = tx.ExecContext(ctx, `INSERT INTO routines (id, group_id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, created_by, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, a.GroupID, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
-			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), b2i(in.Essential), me, now, now)
+		_, err = tx.ExecContext(ctx, `INSERT INTO routines (id, group_id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, only_kinds, except_kinds, created_by, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, a.GroupID, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
+			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), b2i(in.Essential), string(onlyJSON), string(exceptJSON), me, now, now)
 	} else {
 		var res sql.Result
-		res, err = tx.ExecContext(ctx, `UPDATE routines SET title = ?, emoji = ?, kind = ?, members = ?, start_local = ?, zone = ?, rule = ?, ends_after_min = ?, end_when_done = ?, carryover = ?, guided = ?, essential = CASE WHEN ? THEN essential ELSE ? END, updated_at = ?
+		res, err = tx.ExecContext(ctx, `UPDATE routines SET title = ?, emoji = ?, kind = ?, members = ?, start_local = ?, zone = ?, rule = ?, ends_after_min = ?, end_when_done = ?, carryover = ?, guided = ?, essential = CASE WHEN ? THEN essential ELSE ? END,
+			only_kinds = CASE WHEN ? THEN only_kinds ELSE ? END, except_kinds = CASE WHEN ? THEN except_kinds ELSE ? END, updated_at = ?
 			WHERE id = ? AND group_id = ? AND retired_at IS NULL`, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
-			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), in.KeepEssential, b2i(in.Essential), now, in.ID, a.GroupID)
+			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), in.KeepEssential, b2i(in.Essential), in.KeepKinds, string(onlyJSON), in.KeepKinds, string(exceptJSON), now, in.ID, a.GroupID)
 		if err == nil {
 			if n, _ := res.RowsAffected(); n != 1 {
 				return Routine{}, ErrNotFound
@@ -342,19 +360,23 @@ func scanRoutine(row interface{ Scan(...any) error }) (Routine, error) {
 	var r Routine
 	var members string
 	var endDone, carry, guided, essential int
+	var onlyK, exceptK string
 	var retired sql.NullString
-	if err := row.Scan(&r.ID, &r.Title, &r.Emoji, &r.Kind, &members, &r.Start, &r.Zone, &r.Rule, &r.EndsAfterMin, &endDone, &carry, &guided, &essential, &retired); err != nil {
+	if err := row.Scan(&r.ID, &r.Title, &r.Emoji, &r.Kind, &members, &r.Start, &r.Zone, &r.Rule, &r.EndsAfterMin, &endDone, &carry, &guided, &essential, &onlyK, &exceptK, &retired); err != nil {
 		return r, err
 	}
 	_ = json.Unmarshal([]byte(members), &r.Members)
 	if r.Members == nil {
 		r.Members = []string{}
 	}
+	_ = json.Unmarshal([]byte(onlyK), &r.OnlyKinds)
+	_ = json.Unmarshal([]byte(exceptK), &r.ExceptKinds)
+	r.OnlyKinds, r.ExceptKinds = nonNilStrings(r.OnlyKinds), nonNilStrings(r.ExceptKinds)
 	r.EndWhenDone, r.Carryover, r.Guided, r.Essential, r.Retired = endDone == 1, carry == 1, guided == 1, essential == 1, retired.Valid
 	return r, nil
 }
 
-const routineCols = `id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, retired_at`
+const routineCols = `id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, only_kinds, except_kinds, retired_at`
 
 func (s *Service) steps(ctx context.Context, id string) ([]Step, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, text, picture, duration_kind, duration_secs FROM routine_steps WHERE routine_id = ? ORDER BY position`, id)
@@ -425,4 +447,32 @@ func (s *Service) List(ctx context.Context, a Actor, withRetired bool) ([]Routin
 		}
 	}
 	return out, nil
+}
+
+func nonNilStrings(l []string) []string {
+	if l == nil {
+		return []string{}
+	}
+	return l
+}
+
+// followsDay says whether a scheduled start is allowed on the kind of day a person has ("" when none applies).
+func (r Routine) followsDay(kind string) bool {
+	if r.Essential {
+		return true
+	}
+	for _, k := range r.ExceptKinds {
+		if k == kind {
+			return false
+		}
+	}
+	if len(r.OnlyKinds) == 0 {
+		return true
+	}
+	for _, k := range r.OnlyKinds {
+		if k == kind {
+			return true
+		}
+	}
+	return false
 }

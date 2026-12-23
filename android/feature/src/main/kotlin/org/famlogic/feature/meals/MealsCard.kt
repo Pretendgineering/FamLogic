@@ -167,6 +167,12 @@ private fun MealChip(
 private fun PlanForm(model: MealsModel, s: MealsState) {
     val p = s.planning ?: return
     FamText("Plan ${p.slot} on ${MealWords.dayLabel(p.day)}", style = FamTextStyle.Card)
+    if (p.ideas.isNotEmpty()) {
+        FamText("Had before", weight = FontWeight.SemiBold)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            for (i in p.ideas) FamButton(i.title + if (i.times > 1) " (${i.times})" else "", { model.useIdea(i) }, kind = ButtonKind.Secondary)
+        }
+    }
     FamText("Recipe", weight = FontWeight.SemiBold)
     FamChoice("No recipe, just a description", p.recipeId.isEmpty(), { model.editPlan { it.copy(recipeId = "") } })
     for (r in s.recipes) FamChoice(r.title, p.recipeId == r.id, { model.editPlan { it.copy(recipeId = r.id) } })

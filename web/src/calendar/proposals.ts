@@ -27,3 +27,9 @@ export function sameLength(oldStart: string, oldEnd: string, newStart: string): 
   const p = (n: number) => String(n).padStart(2, '0');
   return `${e.getFullYear()}-${p(e.getMonth() + 1)}-${p(e.getDate())}T${p(e.getHours())}:${p(e.getMinutes())}:00`;
 }
+
+/** The proposed start for "every date": the named date at a new time of day (HH:MM from a time input). */
+export function everyDateStart(occurrence: string, time: string): string {
+  if (!occurrence || occurrence.length < 10 || !/^\d\d:\d\d$/.test(time)) return '';
+  return `${occurrence.slice(0, 10)}T${time}:00`;
+}

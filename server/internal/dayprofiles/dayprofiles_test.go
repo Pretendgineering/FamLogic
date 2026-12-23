@@ -208,3 +208,61 @@ func TestBadRulesAreRefused(t *testing.T) {
 		t.Fatalf("an override with no end: %v", err)
 	}
 }
+
+const schoolICS = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\n" +
+	"BEGIN:VEVENT\r\nUID:a1\r\nSUMMARY:Winter break\r\nDTSTART;VALUE=DATE:20261221\r\nDTEND;VALUE=DATE:20261224\r\nEND:VEVENT\r\n" +
+	"BEGIN:VEVENT\r\nUID:a2\r\nSUMMARY:Break continues\r\nDTSTART;VALUE=DATE:20261224\r\nDTEND;VALUE=DATE:20261226\r\nEND:VEVENT\r\n" +
+	"BEGIN:VEVENT\r\nUID:a3\r\nSUMMARY:Training day\r\nDTSTART;VALUE=DATE:20270111\r\nEND:VEVENT\r\n" +
+	"BEGIN:VEVENT\r\nUID:a4\r\nSUMMARY:Parents evening\r\nDTSTART:20270105T180000Z\r\nDTEND:20270105T200000Z\r\nEND:VEVENT\r\n" +
+	"BEGIN:VEVENT\r\nUID:a5\r\nSUMMARY:Old day\r\nDTSTART;VALUE=DATE:20261201\r\nEND:VEVENT\r\n" +
+	"END:VCALENDAR\r\n"
+
+func TestASchoolCalendarMarksOffItsDaysForOneChildAndReplacesTheLastImport(t *testing.T) {
+	f, ctx := newFx(t)
+	kind, err := f.c.SaveProfile(ctx, f.jules, ProfileInput{Name: "Holiday", Color: "#33aa66"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A preview saves nothing and joins the touching events into one stretch; past days and timed events are left out.
+	pre, err := f.c.ImportSchool(ctx, f.jules, f.caseyMem, kind.ID, "UTC", []byte(schoolICS), false)
+	if err != nil || pre.Saved || len(pre.Spans) != 2 || pre.Spans[0] != (Span{"2026-12-21", "2026-12-25"}) || pre.Spans[1] != (Span{"2027-01-11", "2027-01-11"}) {
+		t.Fatalf("preview: %+v %v", pre, err)
+	}
+	if pre.Skipped < 1 {
+		t.Fatalf("the timed event is counted as skipped: %+v", pre)
+	}
+	if a, _ := f.c.Assignments(ctx, f.jules, f.caseyMem); len(a.Overrides) != 0 {
+		t.Fatal("a preview saved something")
+	}
+	if _, err := f.c.ImportSchool(ctx, f.jules, f.caseyMem, kind.ID, "UTC", []byte(schoolICS), true); err != nil {
+		t.Fatal(err)
+	}
+	// Saving twice does not double up, and a hand-made override is left alone.
+	if _, err := f.c.AddOverride(ctx, f.jules, OverrideInput{Subject: f.caseyMem, ProfileID: kind.ID, From: "2027-02-01", To: "2027-02-01"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := f.c.ImportSchool(ctx, f.jules, f.caseyMem, kind.ID, "UTC", []byte(schoolICS), true)
+	if err != nil || !res.Saved || res.Replaced != 2 {
+		t.Fatalf("second import: %+v %v", res, err)
+	}
+	a, _ := f.c.Assignments(ctx, f.jules, f.caseyMem)
+	if len(a.Overrides) != 3 {
+		t.Fatalf("two imported stretches and one by hand: %+v", a.Overrides)
+	}
+	if k, _, _ := f.c.KindOn(ctx, f.group, f.caseyMem, "2026-12-24"); k != kind.ID {
+		t.Fatalf("a day off from the calendar: %q", k)
+	}
+	if k, _, _ := f.c.KindOn(ctx, f.group, f.robinMem, "2026-12-24"); k != "" {
+		t.Fatalf("another person is untouched: %q", k)
+	}
+	// Permission and shape.
+	if _, err := f.c.ImportSchool(ctx, f.casey, f.robinMem, kind.ID, "UTC", []byte(schoolICS), true); err == nil {
+		t.Fatal("a child imported a calendar for someone else")
+	}
+	if _, err := f.c.ImportSchool(ctx, f.jules, "", kind.ID, "UTC", []byte(schoolICS), true); err == nil {
+		t.Fatal("a school calendar is for one person")
+	}
+	if _, err := f.c.ImportSchool(ctx, f.jules, f.caseyMem, kind.ID, "UTC", []byte("not a calendar"), false); err == nil {
+		t.Fatal("a file that is not a calendar is refused")
+	}
+}

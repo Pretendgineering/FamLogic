@@ -36,6 +36,9 @@ data class TileLoad<T>(val loaded: Boolean = false, val failed: Boolean = false,
 /** The next family meeting and who chairs it (their name, blank when no one does). [meeting] is null when none is planned. */
 data class NextMeetingNow(val meeting: org.famlogic.core.api.models.Meeting?, val chair: String)
 
+/** A Board note shown live on a Note tile: null when it is gone or the board refuses. */
+data class NoteNow(val title: String, val text: String)
+
 data class StarsNow(val balance: Int, val latest: String)
 
 /** What the My chores, My stars, Meals today, My routines and Upcoming events tiles show, for the active group. */
@@ -52,6 +55,12 @@ data class TileData(
     /** Events up to a year ahead, for the Countdown tile. */
     val countdown: TileLoad<List<CalendarOccurrence>> = TileLoad(value = emptyList()),
     val nextMeeting: TileLoad<NextMeetingNow> = TileLoad(value = NextMeetingNow(null, "")),
+    /** Board notes by "boardId/noticeId", read through the viewer's own access on each load; null when gone or refused. Never kept beyond this load. */
+    val notes: Map<String, NoteNow?> = emptyMap(),
+    /** Board notes this person can read, as (boardId/noticeId, label), for choosing one on a Note tile. */
+    val notePicks: List<Pair<String, String>> = emptyList(),
+    /** The person's latest searches (words only), for the Search tile. */
+    val recentSearches: List<String> = emptyList(),
     /** Whether action badges are allowed for this group: false when the person has muted it. */
     val badges: Boolean = false,
     /** Required invitations still waiting on this person, for events that have not started. Zero unless [badges]. */
@@ -63,6 +72,14 @@ data class ListView(val id: String, val title: String, val open: Int, val lines:
 
 /** The same rules as the web tiles, kept apart so they can be tested. */
 object TileRules {
+    /** A Note tile points at one Board note as "boardId/noticeId". */
+    fun splitNotice(v: String?): Pair<String, String>? {
+        if (v.isNullOrEmpty()) return null
+        val i = v.indexOf('/')
+        return if (i < 1 || i == v.length - 1) null else v.substring(0, i) to v.substring(i + 1)
+    }
+    fun joinNotice(boardId: String, noticeId: String) = "$boardId/$noticeId"
+
     private val mealOrder = listOf("Breakfast", "Lunch", "Dinner")
 
     /** Action badges mark only what is overdue or waiting on this person, as on the web (06D, IDEA-024). */
@@ -207,6 +224,8 @@ class TileDataModel(
     private val maintenance: () -> MaintenanceBackend? = { null },
     private val wake: () -> WakeBackend? = { null },
     private val meetings: () -> org.famlogic.core.meetings.MeetingsBackend? = { null },
+    private val board: () -> org.famlogic.core.board.BoardBackend? = { null },
+    private val search: () -> org.famlogic.core.search.SearchBackend? = { null },
     private val allowBadges: suspend (String) -> Boolean = { false },
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit,
@@ -229,8 +248,11 @@ class TileDataModel(
     }
 
     /** Read every tile's data for this group again. [days] is the Upcoming events look-ahead. */
-    fun refresh(groupId: String, membershipId: String, days: Long = 14, countdown: Boolean = false, nextMeeting: Boolean = false) {
+    fun refresh(groupId: String, membershipId: String, days: Long = 14, countdown: Boolean = false, nextMeeting: Boolean = false, notices: Set<String> = emptySet(), recent: Boolean = false, pickNotes: Boolean = false) {
         scope.launch {
+            val notes = if (notices.isEmpty()) emptyMap() else readNotes(groupId, notices)
+            val picks = if (pickNotes) readPicks(groupId) else emptyList()
+            val searches = if (recent) runCatching { search()?.recent()?.map { it.text } }.getOrNull() ?: _state.value.recentSearches else emptyList()
             val allowed = runCatching { allowBadges(groupId) }.getOrDefault(false)
             val waiting = if (allowed) runCatching { calendar()?.invitations(groupId)?.let { TileRules.awaitingReply(it, now()) } }.getOrNull() ?: 0 else 0
             _state.value = _state.value.copy(
@@ -245,9 +267,28 @@ class TileDataModel(
                 wake = load { wake()?.states(groupId) }.orFailed(_state.value.wake),
                 countdown = if (countdown) load { calendar()?.occurrences(groupId, now(), now().plusDays(366)) }.orFailed(_state.value.countdown) else _state.value.countdown,
                 nextMeeting = if (nextMeeting) load { meetings()?.let { m -> m.next(groupId).let { mt -> NextMeetingNow(mt, mt?.chair?.takeIf { it.isNotEmpty() }?.let { id -> runCatching { m.members(groupId)[id] }.getOrNull().orEmpty() }.orEmpty()) } } }.orFailed(_state.value.nextMeeting) else _state.value.nextMeeting,
+                notes = notes, notePicks = picks, recentSearches = searches,
                 badges = allowed, waiting = waiting,
             )
         }
+    }
+
+    /** Each note is read from its board now; a board that refuses or a note that is gone reads as null, never as a stale copy. */
+    private suspend fun readNotes(groupId: String, refs: Set<String>): Map<String, NoteNow?> {
+        val b = board() ?: return refs.associateWith { null }
+        val boards = refs.mapNotNull { TileRules.splitNotice(it)?.first }.toSet().associateWith { id -> runCatching { b.notices(groupId, id) }.getOrNull() }
+        return refs.associateWith { ref ->
+            val (boardId, noticeId) = TileRules.splitNotice(ref) ?: return@associateWith null
+            boards[boardId]?.firstOrNull { it.id == noticeId }?.let { NoteNow(it.title, it.text) }
+        }
+    }
+
+    private suspend fun readPicks(groupId: String): List<Pair<String, String>> {
+        val b = board() ?: return emptyList()
+        return runCatching {
+            val boards = b.boards(groupId).boards
+            boards.take(8).flatMap { bd -> b.notices(groupId, bd.id).map { n -> TileRules.joinNotice(bd.id, n.id) to ((if (boards.size > 1) bd.name + ": " else "") + n.title.ifEmpty { n.text.take(40) }) } }
+        }.getOrDefault(emptyList())
     }
 
     private fun <T> TileLoad<T>?.orFailed(old: TileLoad<T>): TileLoad<T> = this ?: old.copy(loaded = true, failed = true)

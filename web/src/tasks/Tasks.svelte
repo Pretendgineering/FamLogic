@@ -12,6 +12,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import ConvertDialog from './ConvertDialog.svelte';
   import TaskEditor from './TaskEditor.svelte';
+  import { wantedRecord } from '../search/plan';
   import Templates from './Templates.svelte';
   import Rejected from './Rejected.svelte';
   import Routines from '../routines/Routines.svelte';
@@ -69,6 +70,16 @@
         /* naming people is optional; the list still works */
       }
       await load();
+      // A search result opens its task straight away (#/tasks?task=...), once.
+      const want = wantedRecord(location.hash, 'task');
+      if (want) {
+        history.replaceState(null, '', '#/tasks');
+        const t = all.find((x) => x.id === want);
+        if (t) {
+          tab = kindTab[t.kind] ?? tab;
+          editing = t;
+        }
+      }
       await loadQueue();
     })();
     return offlineChanges.subscribe(() => {

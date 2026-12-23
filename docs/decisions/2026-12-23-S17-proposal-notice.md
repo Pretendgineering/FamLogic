@@ -1,0 +1,1 @@
+| 2026-12-23 | S17 task 23 (Proposed engineering choices): when someone proposes another time, everyone invited who has not said they are not coming gets one notice with the event title and the proposed time (not the proposer). Proposals stay one date at a time; a whole repeating series is changed by editing the series. | Spec 06Q; `server/internal/calendar/proposals.go` |
