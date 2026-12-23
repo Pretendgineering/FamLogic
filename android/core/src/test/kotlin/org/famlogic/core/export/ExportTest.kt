@@ -17,9 +17,9 @@ private class Fake : ExportBackend {
         asked += "preview ${modules.joinToString(",")} $from $to"
         return ExportPreview(listOf(ExportPreviewIncludedInner("contacts", "Contacts", "vCard", 12, 3482L, "Shared ones only")), listOf("Other people's private records"))
     }
-    override suspend fun make(groupId: String, modules: List<String>, from: String, to: String): File {
+    override suspend fun make(groupId: String, modules: List<String>, from: String, to: String): MadeExport {
         asked += "make ${modules.joinToString(",")}"
-        return File.createTempFile("export", ".zip")
+        return MadeExport(File.createTempFile("export", ".zip"), 2)
     }
 }
 
@@ -45,10 +45,16 @@ class ExportTest {
         assertEquals("make tasks,calendars,contacts", b.asked.last())
         val file = m.state.value.ready!!
         assertTrue(file.exists())
+        assertEquals(2, m.state.value.notIncluded)
         m.finished(true)
         assertTrue(m.state.value.saved)
         assertNull(m.state.value.ready)
         assertFalse(file.exists())
+    }
+
+    @Test fun theLeftOutCountUsesTheWebsWords() {
+        assertEquals("1 file could not be put in the export, and everything else was. The README in the export lists what is missing.", ExportWords.leftOut(1))
+        assertEquals("3 files could not be put in the export, and everything else was. The README in the export lists what is missing.", ExportWords.leftOut(3))
     }
 
     @Test fun nothingChosenAsksForNothing() {

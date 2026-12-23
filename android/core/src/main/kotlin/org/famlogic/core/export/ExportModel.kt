@@ -7,6 +7,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import okhttp3.Call
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.famlogic.core.api.apis.ExportApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
@@ -19,22 +21,43 @@ import org.famlogic.core.session.ShellProblem
 interface ExportBackend {
     suspend fun preview(groupId: String, modules: List<String>, from: String, to: String): ExportPreview
     /** Makes the zip in a temporary file, ready to be saved where the person chooses. */
-    suspend fun make(groupId: String, modules: List<String>, from: String, to: String): File
+    suspend fun make(groupId: String, modules: List<String>, from: String, to: String): MadeExport
 }
+
+/** The zip, and how many files the server had to leave out (a damaged or missing one is listed in the README instead of stopping the export). */
+data class MadeExport(val file: File, val notIncluded: Int = 0)
 
 object NoExportBackend : ExportBackend {
     override suspend fun preview(groupId: String, modules: List<String>, from: String, to: String): ExportPreview = error("no server")
-    override suspend fun make(groupId: String, modules: List<String>, from: String, to: String): File = error("no server")
+    override suspend fun make(groupId: String, modules: List<String>, from: String, to: String): MadeExport = error("no server")
 }
 
-class ApiExportBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : ExportBackend {
+class ApiExportBackend(private val baseUrl: String, private val client: Call.Factory = ApiClient.defaultClient) : ExportBackend {
     private val api = ExportApi(baseUrl, client)
     private fun request(modules: List<String>, from: String, to: String) = ExportRequest(
         modules.mapNotNull { id -> ExportRequest.Modules.entries.firstOrNull { it.value == id } },
         from.takeIf { it.isNotBlank() }, to.takeIf { it.isNotBlank() },
     )
     override suspend fun preview(groupId: String, modules: List<String>, from: String, to: String) = guarded { api.previewExport(groupId, request(modules, from, to)) }
-    override suspend fun make(groupId: String, modules: List<String>, from: String, to: String) = guarded { api.makeExport(groupId, request(modules, from, to)) }
+    /** The generated client drops the response headers, and the count of left-out files is one, so this call goes through the same HTTP client directly. */
+    override suspend fun make(groupId: String, modules: List<String>, from: String, to: String): MadeExport = try {
+        val body = org.famlogic.core.api.infrastructure.Serializer.moshi.adapter(ExportRequest::class.java).toJson(request(modules, from, to))
+            .toRequestBody("application/json".toMediaType())
+        val req = okhttp3.Request.Builder().url(baseUrl.trimEnd('/') + "/v1/groups/$groupId/exports").post(body).apply { ApiClient.accessToken?.let { header("Authorization", "Bearer $it") } }.build()
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            client.newCall(req).execute().use { r ->
+                if (!r.isSuccessful) {
+                    val said = runCatching { org.json.JSONObject(r.body?.string().orEmpty()).optString("error") }.getOrDefault("")
+                    throw if (r.code == 401) ShellProblem("You were signed out. Sign in again.", signedOut = true) else ShellProblem(said.ifEmpty { "Could not make the export." }, conflict = r.code == 409)
+                }
+                val file = File.createTempFile("famlogic-export", ".zip")
+                r.body!!.byteStream().use { input -> file.outputStream().use { input.copyTo(it) } }
+                MadeExport(file, r.header("X-Export-Not-Included")?.toIntOrNull() ?: 0)
+            }
+        }
+    } catch (e: java.io.IOException) {
+        throw ShellProblem("Cannot reach the server. Check the connection and try again.", offline = true)
+    }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -56,6 +79,8 @@ object ExportWords {
     )
     const val INTRO = "One download of your own records and the shared records you can read now, in open formats any program can read, with a page that opens offline. " +
         "Other people's private records, passwords, keys and secrets are never in it. It is not a backup of the server."
+    /** As the web says it: "1 file could not be put in the export, and everything else was. ..." */
+    fun leftOut(n: Int) = "${if (n == 1) "1 file" else "$n files"} could not be put in the export, and everything else was. The README in the export lists what is missing."
     const val FILE_NAME = "famlogic-export.zip"
 
     fun size(bytes: Long): String = when {
@@ -79,6 +104,8 @@ data class ExportState(
     val error: String = "",
     /** The zip waiting to be saved; the screen offers it to the file chooser. */
     val ready: File? = null,
+    /** Files the server left out of the zip that was just made. */
+    val notIncluded: Int = 0,
     val saved: Boolean = false,
 )
 
@@ -99,7 +126,7 @@ class ExportModel(
     fun clear() { groupId = null; _state.value = ExportState() }
 
     // Any change to what is chosen makes an earlier look or save out of date.
-    private fun changed(f: (ExportState) -> ExportState) = _state.update { f(it).copy(preview = null, saved = false, ready = null, error = "") }
+    private fun changed(f: (ExportState) -> ExportState) = _state.update { f(it).copy(preview = null, saved = false, ready = null, notIncluded = 0, error = "") }
 
     fun toggle(id: String) = changed { it.copy(picked = if (id in it.picked) it.picked - id else it.picked + id) }
     fun typeFrom(v: String) = changed { it.copy(from = v) }
@@ -134,8 +161,8 @@ class ExportModel(
         scope.launch {
             val b = backend() ?: return@launch
             try {
-                val f = b.make(g, modules(s), s.from, s.to)
-                _state.update { it.copy(ready = f, busy = "") }
+                val made = b.make(g, modules(s), s.from, s.to)
+                _state.update { it.copy(ready = made.file, notIncluded = made.notIncluded, busy = "") }
             } catch (e: ShellProblem) {
                 fail(e)
             }

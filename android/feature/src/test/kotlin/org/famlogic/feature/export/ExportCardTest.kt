@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import org.famlogic.core.api.models.ExportPreview
 import org.famlogic.core.api.models.ExportPreviewIncludedInner
 import org.famlogic.core.export.ExportBackend
+import org.famlogic.core.export.MadeExport
 import org.famlogic.core.export.ExportModel
 import org.famlogic.core.ui.FamTheme
 import org.famlogic.core.ui.UiPrefs
@@ -26,7 +27,7 @@ private class Fake : ExportBackend {
         asked += modules
         return ExportPreview(listOf(ExportPreviewIncludedInner("contacts", "Contacts", "vCard", 12, 3482L, null)), listOf("Other people's private records"))
     }
-    override suspend fun make(groupId: String, modules: List<String>, from: String, to: String): File = File.createTempFile("export", ".zip")
+    override suspend fun make(groupId: String, modules: List<String>, from: String, to: String) = MadeExport(File.createTempFile("export", ".zip"), 2)
 }
 
 @RunWith(RobolectricTestRunner::class)

@@ -471,7 +471,9 @@ class ServerRoundTripTest {
     private suspend fun exportRoundTrip(b: ApiBackend, gid: String) {
         val preview = b.export.preview(gid, listOf("tasks", "contacts"), "", "")
         assertTrue(preview.included.any { it.id == "contacts" })
-        val zip = b.export.make(gid, listOf("tasks", "contacts"), "", "")
+        val made = b.export.make(gid, listOf("tasks", "contacts"), "", "")
+        val zip = made.file
+        assertEquals(0, made.notIncluded)
         assertTrue(zip.length() > 0)
         assertEquals("PK", zip.readBytes().take(2).toByteArray().decodeToString())
         zip.delete()

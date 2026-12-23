@@ -59,6 +59,7 @@ fun ExportCard(model: ExportModel) {
             for (x in p.excluded) FamText(x)
         }
         if (s.saved) FamBanner(BannerKind.Info, "The export was saved to your downloads.")
+        if (s.saved && s.notIncluded > 0) FamBanner(BannerKind.Error, ExportWords.leftOut(s.notIncluded))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamButton("See what it holds", model::look, kind = ButtonKind.Secondary, busy = s.busy == "preview", enabled = model.canAsk(s))
             FamButton("Download", model::make, busy = s.busy == "make", enabled = model.canAsk(s))
