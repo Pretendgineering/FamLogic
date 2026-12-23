@@ -474,6 +474,18 @@
         "edit_shared",
         "manage_area"
       ]
+    },
+    {
+      "id": "dayprofiles",
+      "label": "Day Profiles",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "edit_own",
+        "assign",
+        "manage_area"
+      ]
     }
   ],
   "presets": [
@@ -693,6 +705,13 @@
           "create_personal",
           "create_shared",
           "edit_shared"
+        ],
+        "dayprofiles": [
+          "view",
+          "create_shared",
+          "edit_shared",
+          "edit_own",
+          "assign"
         ]
       }
     },
@@ -830,6 +849,9 @@
         "map": [
           "view",
           "create_personal"
+        ],
+        "dayprofiles": [
+          "view"
         ]
       }
     },
@@ -940,6 +962,9 @@
         "map": [
           "view",
           "create_personal"
+        ],
+        "dayprofiles": [
+          "view"
         ]
       }
     },
@@ -1024,6 +1049,9 @@
         "map": [
           "view",
           "create_personal"
+        ],
+        "dayprofiles": [
+          "view"
         ]
       }
     },
@@ -1136,6 +1164,9 @@
         "map": [
           "view",
           "create_personal"
+        ],
+        "dayprofiles": [
+          "view"
         ]
       }
     },

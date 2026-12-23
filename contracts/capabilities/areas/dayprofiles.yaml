@@ -1,0 +1,14 @@
+# Day Profiles (XC-DAYPROFILES). Values are Proposed and cautious: everyone who can see the area sees the list of
+# kinds of day and their own day; adults make the kinds of day and set them for other people (assign) or for
+# themselves (edit_own). Teenagers and children never set one, so a profile cannot be used to slip out of a rule.
+# Other people's profiles can be private (Sick Day, Custody Day), so reading them needs assign.
+id: dayprofiles
+label: "Day Profiles"
+order: 140
+actions: [view, create_shared, edit_shared, edit_own, assign, manage_area]
+grants:
+  adult: [view, create_shared, edit_shared, edit_own, assign]
+  teenager: [view]
+  older_child: [view]
+  younger_child: [view]
+  grandparent: [view]
