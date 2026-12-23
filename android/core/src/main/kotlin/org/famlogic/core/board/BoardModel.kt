@@ -57,6 +57,10 @@ object BoardWords {
     fun boardLine(b: Board) = "${b.name} (${audience(b)})"
 
     /** A blank date stays up; "2026-12-24" is taken down at the start of that day, as on the web. */
+    /** "23 Dec 2026, 9:00 AM" for an acknowledge-by time. */
+    fun ackBy(t: OffsetDateTime): String =
+        DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.MEDIUM, java.time.format.FormatStyle.SHORT).withLocale(Locale.getDefault()).format(t.atZoneSameInstant(java.time.ZoneId.systemDefault()))
+
     fun expiry(date: String): OffsetDateTime? =
         runCatching { LocalDate.parse(date.trim()).atStartOfDay().atOffset(ZoneOffset.UTC) }.getOrNull()
 }
@@ -72,6 +76,11 @@ interface BoardBackend {
     suspend fun deleteBoard(groupId: String, boardId: String)
     suspend fun post(groupId: String, boardId: String, request: CreateBoardNoticeRequest): BoardNotice
     suspend fun remove(groupId: String, noticeId: String)
+    /** Whether I may acknowledge notices on this board. Seeing a notice never counts as acknowledging it. */
+    suspend fun canAcknowledge(groupId: String, boardId: String): Boolean = false
+    suspend fun acknowledge(groupId: String, noticeId: String) { error("no server") }
+    /** Events coming up that a notice can be taken down with, as (id, label). */
+    suspend fun events(groupId: String): List<Pair<String, String>> = emptyList()
 }
 
 object NoBoardBackend : BoardBackend {
@@ -84,7 +93,7 @@ object NoBoardBackend : BoardBackend {
     override suspend fun remove(groupId: String, noticeId: String) = error("no server")
 }
 
-class ApiBoardBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : BoardBackend {
+class ApiBoardBackend(private val baseUrl: String, private val client: Call.Factory = ApiClient.defaultClient) : BoardBackend {
     private val api = BoardApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
     override suspend fun boards(groupId: String) = guarded { api.listBoards(groupId).let { BoardsView(it.boards, it.canMakeShared, it.canMakePrivate) } }
@@ -95,6 +104,14 @@ class ApiBoardBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
     override suspend fun deleteBoard(groupId: String, boardId: String) = guarded { api.deleteBoard(groupId, boardId) }
     override suspend fun post(groupId: String, boardId: String, request: CreateBoardNoticeRequest) = guarded { api.createBoardNotice(groupId, boardId, request) }
     override suspend fun remove(groupId: String, noticeId: String) = guarded { api.deleteBoardNotice(groupId, noticeId) }
+    override suspend fun canAcknowledge(groupId: String, boardId: String) = guarded { api.listBoardNotices(groupId, boardId).canInteract }
+    override suspend fun acknowledge(groupId: String, noticeId: String) = guarded { api.acknowledgeBoardNotice(groupId, noticeId) }
+    override suspend fun events(groupId: String): List<Pair<String, String>> = guarded {
+        val from = OffsetDateTime.now(); val to = from.plusDays(60)
+        val day = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
+        org.famlogic.core.api.apis.CalendarApi(baseUrl, client).listCalendarOccurrences(groupId, from, to).occurrences
+            .filter { it.derived != true }.distinctBy { it.eventId }.map { it.eventId to "${it.title}, ${day.format(it.start)}" }
+    }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -119,6 +136,14 @@ data class BoardState(
     val priority: BoardNotice.Priority = BoardNotice.Priority.normal,
     val pinned: Boolean = false,
     val expires: String = "",
+    /** Ask people to acknowledge the notice, optionally by a time. */
+    val required: Boolean = false,
+    val ackBy: String = "",
+    /** Take the notice down with an event: its id and whether at its start or end. */
+    val eventId: String = "",
+    val eventAt: CreateBoardNoticeRequest.EventAt = CreateBoardNoticeRequest.EventAt.end,
+    val events: List<Pair<String, String>> = emptyList(),
+    val canAcknowledge: Boolean = false,
     val busy: Boolean = false,
     val failed: Boolean = false,
     val canMakeShared: Boolean = false,
@@ -143,9 +168,13 @@ class BoardModel(
     val state: StateFlow<BoardState> = _state
     var groupId: String? = null
         private set
+    /** My membership id, for "Nobody has acknowledged this yet" on my own notices. */
+    var me: String = ""
+        private set
     private var changeKey = 0
 
-    fun open(groupId: String) {
+    fun open(groupId: String, membershipId: String = me) {
+        me = membershipId
         if (this.groupId != groupId) _state.value = BoardState()
         this.groupId = groupId
         scope.launch { load() }
@@ -167,8 +196,10 @@ class BoardModel(
             val names = runCatching { b.names(g) }.getOrDefault(_state.value.names)
             val current = if (boards.any { it.id == _state.value.current }) _state.value.current else boards.firstOrNull()?.id.orEmpty()
             val notices = if (current.isEmpty()) emptyList() else b.notices(g, current)
+            val interact = notices.any { it.required } && runCatching { b.canAcknowledge(g, current) }.getOrDefault(false)
+            val events = if (boards.any { it.canPost }) runCatching { b.events(g) }.getOrDefault(emptyList()) else emptyList()
             val top = boards.take(5).flatMap { b.notices(g, it.id) }.sortedWith(BoardWords.byImportance)
-            _state.update { it.copy(loaded = true, failed = false, canMakeShared = view.canMakeShared, canMakePrivate = view.canMakePrivate, boards = boards, names = names, current = current, notices = notices, top = top, topLoaded = true, topFailed = false, error = "") }
+            _state.update { it.copy(loaded = true, failed = false, canMakeShared = view.canMakeShared, canMakePrivate = view.canMakePrivate, boards = boards, names = names, current = current, notices = notices, canAcknowledge = interact, events = events, top = top, topLoaded = true, topFailed = false, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loaded = true, failed = true, topLoaded = true, topFailed = true) }
             problem(e, "Could not load the boards.")
@@ -182,7 +213,11 @@ class BoardModel(
         val g = groupId ?: return
         scope.launch {
             val b = backend() ?: return@launch
-            try { _state.update { it.copy(notices = b.notices(g, boardId), error = "") } } catch (e: ShellProblem) { problem(e, "Could not load the notices.") }
+            try {
+                val list = b.notices(g, boardId)
+                val interact = list.any { it.required } && runCatching { b.canAcknowledge(g, boardId) }.getOrDefault(false)
+                _state.update { it.copy(notices = list, canAcknowledge = interact, error = "") }
+            } catch (e: ShellProblem) { problem(e, "Could not load the notices.") }
         }
     }
 
@@ -224,15 +259,36 @@ class BoardModel(
         scope.launch {
             val b = backend() ?: return@launch
             try {
+                val deadline = if (s.required && s.ackBy.isNotBlank()) org.famlogic.core.calendar.WallTime.parse(s.ackBy, false)?.atZone(java.time.ZoneId.systemDefault())?.toOffsetDateTime() else null
+                if (s.required && s.ackBy.isNotBlank() && deadline == null) {
+                    _state.update { it.copy(busy = false, error = "Enter the time as a date and hours and minutes, such as 2026-12-28 09:00.") }
+                    return@launch
+                }
                 b.post(g, board.id, CreateBoardNoticeRequest(
                     text = s.text.trim(), changeId = newChangeId(), title = s.title.trim().ifEmpty { null },
                     priority = CreateBoardNoticeRequest.Priority.valueOf(s.priority.name), pinned = if (s.pinned) true else null,
-                    expires = BoardWords.expiry(s.expires),
+                    required = if (s.required) true else null,
+                    expires = if (s.eventId.isEmpty()) BoardWords.expiry(s.expires) else null,
+                    event = s.eventId.ifEmpty { null }, eventAt = if (s.eventId.isEmpty()) null else s.eventAt,
+                    ackDeadline = deadline,
                 ))
-                _state.update { it.copy(title = "", text = "", expires = "", priority = BoardNotice.Priority.normal, pinned = false) }
+                _state.update { it.copy(title = "", text = "", expires = "", ackBy = "", eventId = "", required = false, priority = BoardNotice.Priority.normal, pinned = false) }
                 load()
             } catch (e: ShellProblem) { problem(e, "Could not post that.") }
             _state.update { it.copy(busy = false) }
+        }
+    }
+
+    /** "I have read this": marks the notice acknowledged for me. */
+    fun acknowledge(n: BoardNotice) {
+        val g = groupId ?: return
+        _state.update { it.copy(error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.acknowledge(g, n.id)
+                _state.update { s -> s.copy(notices = s.notices.map { if (it.id == n.id) it.copy(acknowledged = true) else it }) }
+            } catch (e: ShellProblem) { problem(e, "Could not do that.") }
         }
     }
 

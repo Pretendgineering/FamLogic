@@ -59,9 +59,15 @@ class FakeBoard(var offline: Boolean = false, var canMake: Boolean = true, var c
     override suspend fun deleteBoard(groupId: String, boardId: String) { log += "delete board $boardId"; boards.removeAll { it.id == boardId } }
     override suspend fun post(groupId: String, boardId: String, request: CreateBoardNoticeRequest): BoardNotice {
         log += "post $boardId title=${request.title} priority=${request.priority?.value} pinned=${request.pinned} expires=${request.expires}"
+        extra += "post required=${request.required} event=${request.event}/${request.eventAt?.value} by=${request.ackDeadline}"
         return notice("n9", boardId, request.title.orEmpty(), request.text).also { all += it }
     }
     override suspend fun remove(groupId: String, noticeId: String) { log += "remove $noticeId"; all.removeAll { it.id == noticeId } }
+    val extra = mutableListOf<String>()
+    var interact = true
+    override suspend fun canAcknowledge(groupId: String, boardId: String) = interact
+    override suspend fun acknowledge(groupId: String, noticeId: String) { extra += "ack $noticeId" }
+    override suspend fun events(groupId: String) = listOf("e1" to "Swim lesson, 28 Dec")
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -100,6 +106,29 @@ class BoardTest {
         rule.onNodeWithText("Post notice").performClick()
         assertEquals(listOf("post b1 title=Soup priority=urgent pinned=true expires=null"), b.log)
         rule.onNodeWithText("Soup is on the stove").assertExists()
+    }
+
+    @Test fun aNoticeCanAskForAcknowledgementAndBeTakenDownWithAnEvent() {
+        val b = FakeBoard()
+        b.all += notice("n5", "b1", "Permission slips", "Sign and return").copy(required = true, acknowledgedBy = listOf("m-g1"))
+        b.all += notice("n6", "b1", "Trip money", "Bring 5").copy(required = true, author = "m-2")
+        val m = BoardModel({ b }, CoroutineScope(Dispatchers.Unconfined)).also { it.open("g1", "m-g1") }
+        rule.setContent { FamTheme(UiPrefs()) { BoardScreen(m, {}) } }
+        rule.onNodeWithText("Acknowledged by Mira Cedar").assertExists()
+        rule.onNodeWithContentDescription("I have read this, Trip money").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("ack n6"), b.extra)
+        rule.onNodeWithText("You have acknowledged this").assertExists()
+        rule.onNodeWithContentDescription("Notice").performTextReplacement("Bring towels")
+        rule.onNodeWithText("Ask people to acknowledge it", substring = true).performClick()
+        rule.onNodeWithText("Acknowledge by (optional)").assertExists()
+        rule.onNodeWithText("Swim lesson, 28 Dec", substring = true).performClick()
+        rule.onNodeWithText("when the event starts", substring = true).performClick()
+        rule.onNodeWithText("Take it down on (optional)").assertDoesNotExist()
+        rule.onNodeWithText("Post notice").performClick()
+        rule.waitForIdle()
+        assertEquals("post required=true event=e1/start by=null", b.extra.last())
+        assertEquals("post b1 title=null priority=normal pinned=null expires=null", b.log.last())
     }
 
     @Test fun withoutPermissionsThereAreNoPostOrMakeControls() {

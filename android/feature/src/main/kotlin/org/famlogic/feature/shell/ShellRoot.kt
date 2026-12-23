@@ -209,7 +209,7 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     val board by model.board.state.collectAsState()
     var boardOpen by rememberSaveable { mutableStateOf(false) }
     if (active != null && boardOpen) {
-        LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.board.open(active.groupId) }
+        LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.board.open(active.groupId, active.membershipId) }
         org.famlogic.feature.board.BoardScreen(model.board, onBack = { boardOpen = false }, polls = model.boardPolls)
         return
     }
