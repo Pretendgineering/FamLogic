@@ -331,6 +331,14 @@ export class Api {
     }
   }
   homeBadges = (groupId: string) => this.call<HomeBadges>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/badges`);
+  homeTemplates = (groupId: string) => this.call<components['schemas']['HomeShareList']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/templates`);
+  saveHomeTemplate = (groupId: string, name: string, pkg: components['schemas']['HomeLayoutPackage']) => this.call<components['schemas']['HomeShareSummary']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/home/templates`, { name, package: pkg });
+  homeTemplate = (groupId: string, id: string) => this.call<components['schemas']['HomeSharePackage']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/templates/${encodeURIComponent(id)}`);
+  deleteHomeTemplate = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/home/templates/${encodeURIComponent(id)}`);
+  homeOffers = (groupId: string, box: 'in' | 'out') => this.call<components['schemas']['HomeShareList']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/offers?box=${box}`);
+  offerHomeLayout = (groupId: string, to: string, name: string, pkg: components['schemas']['HomeLayoutPackage']) => this.call<components['schemas']['HomeShareSummary']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/home/offers`, { to, name, package: pkg });
+  homeOffer = (groupId: string, id: string) => this.call<components['schemas']['HomeSharePackage']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/offers/${encodeURIComponent(id)}`);
+  answerHomeOffer = (groupId: string, id: string, action: 'accept' | 'decline' | 'withdraw') => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/home/offers/${encodeURIComponent(id)}/answer`, { action });
   homeStarters = (groupId: string) => this.call<HomeStarters>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/starters`);
   putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; pageNames?: string[]; pageRules?: HomePageRules }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);
