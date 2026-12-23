@@ -73,6 +73,25 @@ type Service struct {
 	// Starters leave out tiles of an area the person cannot view, so the first
 	// Home has no tile that cannot load. Nil leaves every tile in.
 	CanView func(ctx context.Context, accountID, groupID, area string) (bool, error)
+	// Silenced says whether a member's notification settings (a muted group or
+	// a running temporary mute) silence ordinary notices in their group. Action
+	// badges on Home follow it. Nil means no one is silenced.
+	Silenced func(ctx context.Context, groupID, membershipID string) (bool, error)
+}
+
+// ActionBadges says whether Home tiles may show action badges (overdue, or
+// waiting on this person) for a membership: not when the member has muted the
+// group (IDEA-024).
+func (s *Service) ActionBadges(ctx context.Context, membershipID string) (bool, error) {
+	if s.Silenced == nil {
+		return true, nil
+	}
+	var group string
+	if err := s.DB.QueryRowContext(ctx, `SELECT group_id FROM memberships WHERE id = ?`, membershipID).Scan(&group); err != nil {
+		return false, err
+	}
+	silenced, err := s.Silenced(ctx, group, membershipID)
+	return !silenced, err
 }
 
 // viewArea is the capability area a tile's module reads. Modules with no

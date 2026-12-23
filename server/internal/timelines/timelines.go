@@ -530,3 +530,32 @@ func (s *Service) Now(ctx context.Context, a records.Actor, subject string, at t
 	}
 	return view, nil
 }
+
+// ScreenTimeline is a Timeline shared with the whole group, as a shared screen shows
+// it on its day bar: the day as it stands now, with no owner, no waiting change, no
+// linked routines and no edit rights. It runs with no account, so the caller must
+// already have checked that this is the timeline the screen's profile names. A
+// timeline that is not shared with the group, or is gone, is "not found".
+func (s *Service) ScreenTimeline(ctx context.Context, groupID, id string) (Timeline, error) {
+	var t Timeline
+	var retired sql.NullString
+	err := s.DB.QueryRowContext(ctx, `SELECT id, name, zone, audience, retired_at FROM timelines WHERE id = ? AND group_id = ?`, id, groupID).Scan(&t.ID, &t.Name, &t.Zone, &t.Audience, &retired)
+	if errors.Is(err, sql.ErrNoRows) || retired.Valid || (err == nil && t.Audience != "group") {
+		return Timeline{}, ErrNotFound
+	}
+	if err != nil {
+		return Timeline{}, err
+	}
+	var blocks string
+	if err := s.DB.QueryRowContext(ctx, `SELECT rev, blocks FROM timeline_revisions WHERE timeline_id = ? AND effective_from <= ? ORDER BY rev DESC LIMIT 1`, id, ts(s.now())).Scan(&t.Rev, &blocks); err != nil {
+		return Timeline{}, err
+	}
+	_ = json.Unmarshal([]byte(blocks), &t.Blocks)
+	out := make([]Block, 0, len(t.Blocks))
+	for _, b := range t.Blocks {
+		b.RoutineID = ""
+		out = append(out, b)
+	}
+	t.Blocks = out
+	return t, nil
+}

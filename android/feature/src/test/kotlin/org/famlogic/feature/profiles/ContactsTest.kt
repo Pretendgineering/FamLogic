@@ -47,6 +47,11 @@ class FakeContacts : ContactsBackend by NoContactsBackend {
         if (similarOnce && !confirm) return ContactSaved.Similar(listOf(contacts.first()))
         return ContactSaved.Saved(contact("c9", form.name).also { contacts = contacts + it })
     }
+    override suspend fun setPhoto(groupId: String, current: Contact, jpeg: ByteArray?): Contact {
+        log += "photo ${current.id} ${jpeg?.size ?: "off"}"
+        return current.copy(photo = if (jpeg == null) "" else "b1", revision = current.revision + 1).also { saved -> contacts = contacts.map { if (it.id == saved.id) saved else it } }
+    }
+    override suspend fun photo(groupId: String, blobId: String): ByteArray? = null
     override suspend fun delete(groupId: String, contactId: String) { log += "delete $contactId" }
     override suspend fun setShared(groupId: String, contact: Contact, shared: Boolean) { log += "shared ${contact.id} $shared" }
 }
@@ -59,6 +64,28 @@ class ContactsTest {
 
     private fun model(b: FakeContacts) = ContactsModel({ b }, CoroutineScope(Dispatchers.Unconfined)).also { it.open("g1", "m-g1") }
     private fun show(m: ContactsModel) = rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ContactsCard(m) } } }
+
+    @Test fun `a contact photo is kept at once and taken off again, apart from the rest of the contact`() {
+        val b = FakeContacts()
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("Open Pat Cedar").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Change").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Add a photo").assertExists()
+        rule.onNodeWithText("Remove photo").assertDoesNotExist()
+        m.keepPhoto(m.state.value.editing!!.contact!!, ByteArray(10))
+        rule.waitForIdle()
+        assertEquals("photo c2 10", b.log.last())
+        rule.onNodeWithText("Change photo").assertExists()
+        rule.onNodeWithText("Remove photo").performClick()
+        rule.waitForIdle()
+        assertEquals("photo c2 off", b.log.last())
+        rule.onNodeWithText("Add a photo").assertExists()
+        assertEquals(false, b.log.any { it.startsWith("save") })
+    }
 
     @Test fun `contacts are listed, found by typing, and open with their details and my notes`() {
         show(model(FakeContacts()))

@@ -3,6 +3,8 @@
   import { onMount, untrack } from 'svelte';
   import { Api, ApiError, type GroupMembership, type Member, type Task, type TaskTab } from '../api/client';
   import { newChangeId } from '../lib/ids';
+  import { commandToTaskChange, lostConnection, offlineChanges, overlayTasks, KIND_TASK_COMPLETE, KIND_TASK_ITEM, type TaskChange } from '../lib/offlineChanges';
+  import type { Command } from '../lib/outbox';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
@@ -10,6 +12,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import ConvertDialog from './ConvertDialog.svelte';
   import TaskEditor from './TaskEditor.svelte';
+  import Rejected from './Rejected.svelte';
   import Routines from '../routines/Routines.svelte';
   import Chores from '../chores/Chores.svelte';
   import { kindTab, showTime, tabs } from './kinds';
@@ -28,7 +31,23 @@
   let converting = $state<Task | null>(null);
 
   const who = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
-  const shown = $derived(all.filter((t) => kindTab[t.kind] === tab));
+  let waiting = $state<TaskChange[]>([]);
+  let rejected = $state<(Command & { key: string })[]>([]);
+  const shown = $derived(overlayTasks(all, waiting).filter((t) => kindTab[t.kind] === tab));
+
+  async function loadQueue() {
+    const w = await offlineChanges.waiting(group.groupId);
+    waiting = w.map(commandToTaskChange).filter((c): c is TaskChange => c !== null);
+    rejected = await offlineChanges.rejected(group.groupId);
+  }
+  async function keep(kind: string, t: Task, payload: Record<string, unknown>): Promise<boolean> {
+    const ok = await offlineChanges.add({ kind, groupId: group.groupId, recordId: t.id, expectedRevision: t.revision, payload });
+    error = ok ? '' : 'This browser cannot keep changes safely while you are offline. Try again when you are online.';
+    if (!ok) await load();
+    return ok;
+  }
+  const waitingIds = $derived(new Set(waiting.map((w) => w.taskId)));
+  const dismissRejected = (key: string) => offlineChanges.dismiss(key);
 
   async function load() {
     try {
@@ -41,13 +60,20 @@
       loading = false;
     }
   }
-  onMount(async () => {
-    try {
-      members = (await api.members(group.groupId)).members;
-    } catch {
-      /* naming people is optional; the list still works */
-    }
-    await load();
+  onMount(() => {
+    void (async () => {
+      try {
+        members = (await api.members(group.groupId)).members;
+      } catch {
+        /* naming people is optional; the list still works */
+      }
+      await load();
+      await loadQueue();
+    })();
+    return offlineChanges.subscribe(() => {
+      void loadQueue();
+      void load();
+    });
   });
   // A change somewhere else (another device, another person) reloads the list.
   let seen = untrack(() => refresh);
@@ -80,12 +106,21 @@
 
   async function toggle(t: Task) {
     error = '';
+    const done = t.status !== 'done';
     try {
-      if (t.status === 'done') await api.reopenTask(group.groupId, t.id, t.revision, newChangeId());
-      else await api.completeTask(group.groupId, t.id, t.revision, newChangeId());
+      if (!navigator.onLine) {
+        await keep(KIND_TASK_COMPLETE, t, { done });
+        return;
+      }
+      if (done) await api.completeTask(group.groupId, t.id, t.revision, newChangeId());
+      else await api.reopenTask(group.groupId, t.id, t.revision, newChangeId());
       await load();
       onchanged?.();
     } catch (e) {
+      if (lostConnection(e)) {
+        await keep(KIND_TASK_COMPLETE, t, { done });
+        return;
+      }
       error = e instanceof ApiError ? e.message : 'Could not change that.';
       await load();
     }
@@ -93,10 +128,18 @@
   async function tick(t: Task, itemId: string, done: boolean) {
     error = '';
     try {
+      if (!navigator.onLine) {
+        await keep(KIND_TASK_ITEM, t, { itemId, done });
+        return;
+      }
       await api.setTaskItem(group.groupId, t.id, itemId, t.revision, newChangeId(), done);
       await load();
       onchanged?.();
     } catch (e) {
+      if (lostConnection(e)) {
+        await keep(KIND_TASK_ITEM, t, { itemId, done });
+        return;
+      }
       error = e instanceof ApiError ? e.message : 'Could not change that.';
       await load();
     }
@@ -124,6 +167,7 @@
   <h2>Tasks</h2>
   <Tabs {tabs} bind:selected={tab} />
   {#if error}<Banner kind="error">{error}</Banner>{/if}
+  <Rejected rows={rejected} ondismiss={dismissRejected} />
 
   {#if tab === 'chores'}
     <Chores {api} {group} {members} {refresh} {onchanged} />
@@ -173,6 +217,7 @@
               {#if t.repeat}<span>Repeats</span>{/if}
             </div>
             {#if t.waiting.blocked && t.status !== 'done'}<div class="waiting">Waiting on {blockedBy(t)}</div>{/if}
+            {#if waitingIds.has(t.id)}<div class="waiting">Waiting to send</div>{/if}
             {#if t.items.length}
               <ul class="items">
                 {#each t.items as it (it.id)}

@@ -1,0 +1,107 @@
+package org.famlogic.feature.gallery
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import org.famlogic.core.api.models.Contact
+import org.famlogic.core.profiles.ContactsModel
+import org.famlogic.core.profiles.ProfilesModel
+import org.famlogic.core.tasks.TasksModel
+import org.famlogic.core.ui.FamTheme
+import org.famlogic.core.ui.UiMode
+import org.famlogic.core.ui.UiPrefs
+import org.famlogic.feature.profiles.ContactsCard
+import org.famlogic.feature.profiles.FakeContacts
+import org.famlogic.feature.profiles.FakeProfiles
+import org.famlogic.feature.profiles.ProfilesCard
+import org.famlogic.feature.shell.FakeTasks
+import org.famlogic.feature.shell.task
+import org.famlogic.feature.tasks.TasksScreen
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
+
+/**
+ * The same very long names, unbroken strings and web addresses the web demo stress check uses (tools/ops/demo-stress.py),
+ * shown at phone width in Standard and Easy Viewing. Nothing may run past the right edge of the screen.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w360dp-h2400dp-xxhdpi")
+class LongNamesTest {
+    @get:Rule val rule = createComposeRule()
+    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private val out = File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots/long-names")
+
+    private val long = "Marguerite-Alexandria-Featherstonehaugh-Smythe-Wolfeschlegelsteinhausenbergerdorff"
+    private val sentence = "A very long title that keeps going on and on to see how it wraps in lists, tiles and the calendar"
+
+    /** Every node's right edge must stay inside the screen (a little room for rounding). */
+    private fun assertNothingRunsSideways(where: String) {
+        val root = rule.onRoot(useUnmergedTree = true).fetchSemanticsNode()
+        val width = root.boundsInRoot.right
+        fun walk(n: SemanticsNode) {
+            val r = n.boundsInRoot
+            if (r.width > 0f) assertTrue("$where: a node runs past the right edge (${r.right} of $width)", r.right <= width + 2f)
+            n.children.forEach(::walk)
+        }
+        walk(root)
+    }
+
+    private val easy = mutableStateOf(false)
+
+    private fun start(content: @androidx.compose.runtime.Composable () -> Unit) {
+        rule.setContent { FamTheme(if (easy.value) UiPrefs(mode = UiMode.Easy) else UiPrefs()) { Column(Modifier.padding(16.dp)) { content() } } }
+    }
+
+    /** Look at what is on screen in Standard and in Easy Viewing. */
+    private fun look(name: String) {
+        for ((id, on) in listOf("standard" to false, "easy" to true)) {
+            easy.value = on
+            rule.waitForIdle()
+            assertNothingRunsSideways("$name $id")
+            out.mkdirs()
+            rule.onRoot().captureRoboImage(File(out, "$name-$id-phone.png").path)
+        }
+    }
+
+    @Test fun `tasks with long titles stay on screen`() {
+        val m = TasksModel({ FakeTasks(listOf(task("t1", long), task("t2", "$sentence $long"), task("t3", sentence))) }, scope).also { it.open("g1") }
+        start { val s by m.state.collectAsState(); TasksScreen(s, m, long) }
+        look("long-tasks")
+    }
+
+    @Test fun `contacts with long names stay on screen`() {
+        val b = FakeContacts()
+        b.contacts = b.contacts.map { it.copy(name = "$sentence $long", relationship = long, organization = long) }
+        val m = ContactsModel({ b }, scope).also { it.open("g1", "m-g1") }
+        start { ContactsCard(m) }
+        look("long-contacts")
+        m.show(m.state.value.list.first())
+        look("long-contact-card")
+    }
+
+    @Test fun `profiles with long names stay on screen`() {
+        val b = FakeProfiles()
+        b.profiles = b.profiles.map { it.copy(name = long, preferredName = long) }
+        val m = ProfilesModel({ b }, scope).also { it.open("g1") }
+        start { ProfilesCard(m, { LocalDate.of(2026, 12, 22) }, null) }
+        look("long-profiles")
+    }
+}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dueText, sortDue, type DueRow } from './maintenanceDue';
 
-const row = (o: Partial<DueRow>): DueRow => ({ assetId: 'a', assetName: 'Boiler', ruleId: 'r', title: 'Service', overdue: false, soon: false, unit: '', group: 'Cedar', ...o });
+const row = (o: Partial<DueRow>): DueRow => ({ assetId: 'a', assetName: 'Boiler', ruleId: 'r', title: 'Service', overdue: false, soon: false, unit: '', group: 'Cedar', groupId: 'g', ...o });
 
 describe('maintenance due tile', () => {
   it('puts overdue before soon before the rest, then by date', () => {

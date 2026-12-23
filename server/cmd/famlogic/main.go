@@ -243,6 +243,14 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	rewardSvc := &rewards.Service{DB: db, Allow: taskSvc.Allow}
 	toolSvc := &tools.Service{DB: db, Allow: taskSvc.Allow}
 	homeSvc.ToolOn = toolSvc.Enabled
+	homeSvc.Silenced = func(ctx context.Context, group, membership string) (bool, error) {
+		prefs, err := notify.PrefsFor(ctx, &settings.Service{DB: db, Cat: settingsCat}, group, membership)
+		if err != nil {
+			return false, err
+		}
+		out, err := notify.Decide(prefs, "normal", time.Now())
+		return out == notify.Nothing, err
+	}
 	homeSvc.CanView = func(ctx context.Context, account, group, area string) (bool, error) {
 		if !cat.HasGrant(area, "view") {
 			return true, nil // an area the catalog does not have has no view to lack

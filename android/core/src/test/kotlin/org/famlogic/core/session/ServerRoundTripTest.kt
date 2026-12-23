@@ -298,6 +298,12 @@ class ServerRoundTripTest {
         assertTrue(ct.save(gid, null, true, form, org.famlogic.core.tasks.newChangeId(), false) is org.famlogic.core.profiles.ContactSaved.Similar)
         ct.setShared(gid, saved, true)
         assertTrue(ct.list(gid).single { it.id == saved.id }.shared)
+        // A square photo is kept on the contact, comes back byte for byte, and can be taken off again.
+        val jpeg = java.util.Base64.getDecoder().decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+        val withPhoto = ct.setPhoto(gid, ct.list(gid).single { it.id == saved.id }, jpeg)
+        assertTrue(!withPhoto.photo.isNullOrEmpty())
+        assertTrue(ct.photo(gid, withPhoto.photo!!)!!.contentEquals(jpeg))
+        assertEquals("", ct.setPhoto(gid, withPhoto, null).photo.orEmpty())
         val card = ct.vcard(gid, saved.id, false)
         assertTrue(card.contains("Dr Lake") && !card.contains("Ask for Pat"))
         val items = ct.previewImport(gid, "BEGIN:VCARD\nVERSION:3.0\nFN:Pat Cedar\nTEL:07700 900789\nEND:VCARD\n")
@@ -435,6 +441,30 @@ class ServerRoundTripTest {
         tm.act(gid, watch.id, "cancel")
     }
 
+    // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
+    // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
+    // on again brings back exactly the same data.
+    private suspend fun toolOffRoundTrip(b: ApiBackend, gid: String) {
+        val tm = b.timers
+        b.tools.setEnabled(gid, "timers", true)
+        tm.create(gid, "Soup", false, 900, false)
+        val soup = tm.list(gid).single { it.name == "Soup" }
+        b.tools.setEnabled(gid, "timers", false)
+        fun refused(e: Throwable?): String { assertTrue("expected a refusal, got $e", e is org.famlogic.core.session.ShellProblem); return e!!.message.orEmpty() }
+        val save = refused(runCatching { tm.create(gid, "Late save", false, 60, false) }.exceptionOrNull())
+        assertTrue(save, save.contains("switched off"))
+        refused(runCatching { tm.act(gid, soup.id, "start") }.exceptionOrNull())
+        refused(runCatching { tm.lap(gid, soup.id) }.exceptionOrNull())
+        assertEquals(false, b.tools.list(gid).single { it.id == "timers" }.enabled)
+        b.tools.setEnabled(gid, "timers", true)
+        val back = tm.list(gid)
+        assertTrue(back.none { it.name == "Late save" })
+        val same = back.single { it.id == soup.id }
+        assertEquals(org.famlogic.core.api.models.Timer.State.idle, same.state)
+        assertEquals("Soup", same.name)
+        tm.act(gid, soup.id, "cancel")
+    }
+
     /** The pieces added after setup, kept in their own function so the main test stays small enough to compile. */
     private suspend fun laterPieces(b: ApiBackend, gid: String, mine: String) {
         careCardRoundTrip(b, gid)
@@ -449,6 +479,7 @@ class ServerRoundTripTest {
         pantryRoundTrip(b, gid)
         managedHomeRoundTrip(b, gid, mine)
         timersRoundTrip(b, gid)
+        toolOffRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)
@@ -458,16 +489,16 @@ class ServerRoundTripTest {
         syncRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
+        screenTimeRoundTrip(b, gid, mine)
     }
 
-    /** A chore completion that waited on the device is applied once even when it is sent twice. */
-    private suspend fun choreCompletionRoundTrip(b: ApiBackend, gid: String) {
-        val chores = b.chores
-        val due = chores.occurrences(gid, false).firstOrNull() ?: return
-        val cid = java.util.UUID.randomUUID().toString()
-        chores.applyCompletion(gid, due.id, cid)
-        chores.applyCompletion(gid, due.id, cid)
-        assertTrue(chores.occurrences(gid, true).any { it.id == due.id })
+    /** The device and request lists read; the server refuses a managed device the guardian would manage themselves, in plain words. (The test group has one person, so adding a device and its rules need a second account and are checked in unit tests only.) */
+    private suspend fun screenTimeRoundTrip(b: ApiBackend, gid: String, mine: String) {
+        val st = b.screenTime
+        assertTrue(runCatching { st.devices(gid) }.getOrElse { throw AssertionError("devices: " + it.message) }.isEmpty())
+        val own = runCatching { st.saveDevice(gid, null, org.famlogic.core.screentime.DeviceDraft(name = "Mine", subjectId = mine, zone = "UTC")) }.exceptionOrNull()
+        assertTrue("you cannot manage your own device", own is ShellProblem && own.message.orEmpty().contains("your own device"))
+        assertTrue(runCatching { st.requests(gid) }.getOrElse { throw AssertionError("requests: " + it.message) }.isEmpty())
     }
 
     /** A task change that waited on the device is applied once even when it is sent twice, and one made against an older revision is not an error. */
@@ -489,6 +520,16 @@ class ServerRoundTripTest {
         assertEquals(org.famlogic.core.api.models.Task.Status.done, after.status)
         // Made against an older revision, a reopen is accepted without an error and the server keeps the task done (its merge rule, not the phone's).
         t.apply(gid, org.famlogic.core.tasks.TaskChange.Complete(task.id, task.revision, false), java.util.UUID.randomUUID().toString())
+    }
+
+    /** A chore completion that waited on the device is applied once even when it is sent twice. */
+    private suspend fun choreCompletionRoundTrip(b: ApiBackend, gid: String) {
+        val chores = b.chores
+        val due = chores.occurrences(gid, false).firstOrNull() ?: return
+        val cid = java.util.UUID.randomUUID().toString()
+        chores.applyCompletion(gid, due.id, cid)
+        chores.applyCompletion(gid, due.id, cid)
+        assertTrue(chores.occurrences(gid, true).any { it.id == due.id })
     }
 
     /** The change feed catches up from nothing, a new record moves it on, and the live stream sends a hint for it. */

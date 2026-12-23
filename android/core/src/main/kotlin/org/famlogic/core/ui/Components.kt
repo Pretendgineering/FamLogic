@@ -100,7 +100,7 @@ fun FamButton(
                 if (!live) disabled()
             }
             .clickable(enabled = live, onClick = onClick, role = Role.Button, interactionSource = remember { MutableInteractionSource() }, indication = null)
-            .padding(horizontal = Fam.space(5)),
+            .padding(horizontal = Fam.space(5), vertical = Fam.space(2)),
         contentAlignment = Alignment.Center,
     ) {
         FamText(if (busy) "$label…" else label, style = FamTextStyle.Body, color = fg, weight = FontWeight.SemiBold)
