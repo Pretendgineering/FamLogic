@@ -90,6 +90,7 @@ data class RoutineEditing(
     val endWhenDone: Boolean = true,
     val carryover: Boolean = false,
     val guided: Boolean = false,
+    val essential: Boolean = false,
     val steps: List<StepRow> = listOf(StepRow()),
     val zone: String = java.time.ZoneId.systemDefault().id,
 ) {
@@ -179,7 +180,7 @@ class RoutinesModel(
             id = r.id, title = r.title, emoji = r.emoji.orEmpty(), reference = r.kind == Routine.Kind.reference, who = r.members.toSet(),
             scheduled = !r.start.isNullOrEmpty(), repeat = r.rule?.takeIf { it.isNotEmpty() } ?: "FREQ=DAILY",
             start = r.start?.let { org.famlogic.core.calendar.WallTime.toInput(it, false) }.orEmpty(), lengthMin = r.endsAfterMin.toString(),
-            endWhenDone = r.endWhenDone, carryover = r.carryover, guided = r.guided, zone = r.zone?.takeIf { it.isNotEmpty() } ?: java.time.ZoneId.systemDefault().id,
+            endWhenDone = r.endWhenDone, carryover = r.carryover, guided = r.guided, essential = r.essential == true, zone = r.zone?.takeIf { it.isNotEmpty() } ?: java.time.ZoneId.systemDefault().id,
             steps = r.steps.map { StepRow(it.id, it.text, it.picture.orEmpty(), it.durationSecs?.takeIf { s -> s > 0 }?.let { s -> (Math.round(s / 6.0) / 10.0).toString().removeSuffix(".0") }.orEmpty(), it.durationKind ?: org.famlogic.core.api.models.RoutineStep.DurationKind.none) }.ifEmpty { listOf(StepRow()) },
         )
         _state.update { it.copy(editing = e) }
@@ -214,7 +215,7 @@ class RoutinesModel(
                 val timed = r.kind != org.famlogic.core.api.models.RoutineStep.DurationKind.none && secs > 0
                 org.famlogic.core.api.models.RoutineStep(r.text.trim(), r.id, r.picture.trim(), if (timed) r.kind else org.famlogic.core.api.models.RoutineStep.DurationKind.none, if (timed) Math.round(secs).toInt() else 0)
             },
-            id = e.id, emoji = e.emoji.trim(), members = e.who.toList(), endWhenDone = e.endWhenDone, carryover = e.carryover, guided = e.guided,
+            id = e.id, emoji = e.emoji.trim(), members = e.who.toList(), endWhenDone = e.endWhenDone, carryover = e.carryover, guided = e.guided, essential = e.essential,
             start = wall, zone = wall?.let { e.zone }, rule = wall?.let { e.repeat }, endsAfterMin = wall?.let { (e.lengthMin.toIntOrNull() ?: 0).coerceAtLeast(0) },
         )
         _state.update { it.copy(editing = null) }

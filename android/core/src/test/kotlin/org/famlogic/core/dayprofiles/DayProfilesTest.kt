@@ -39,6 +39,18 @@ class FakeDays(var canAssign: Boolean = true) : DayProfilesBackend {
     override suspend fun absences(groupId: String) = away
     override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { log += "away ${request.memberId} ${request.from}..${request.until} ${request.reason}" }
     override suspend fun removeAbsence(groupId: String, id: String) { log += "unaway $id" }
+    override suspend fun householdAway(groupId: String, from: String, until: String, reason: String?, except: List<String>) { log += "household $from..$until $reason except=$except" }
+    var share = false
+    override suspend fun shareAway(groupId: String) = share
+    override suspend fun setShareAway(groupId: String, on: Boolean) { log += "share $on"; share = on }
+    var routines = listOf(
+        org.famlogic.core.api.models.Routine("ro1", "Evening meds", org.famlogic.core.api.models.Routine.Kind.routine, listOf("m2"), 30, true, false, true, false, emptyList(), start = "2026-12-23T19:00:00"),
+        org.famlogic.core.api.models.Routine("ro2", "Tidy up", org.famlogic.core.api.models.Routine.Kind.routine, listOf("m1"), 30, true, false, true, false, emptyList(), start = "2026-12-23T18:00:00"),
+        org.famlogic.core.api.models.Routine("ro3", "Feed the cat", org.famlogic.core.api.models.Routine.Kind.routine, listOf("m2"), 30, true, false, true, false, emptyList(), start = "2026-12-23T07:00:00", essential = true),
+        org.famlogic.core.api.models.Routine("ro4", "Packing list", org.famlogic.core.api.models.Routine.Kind.reference, listOf("m2"), 0, true, false, true, false, emptyList()),
+    )
+    override suspend fun routines(groupId: String) = routines
+    override suspend fun keepRunning(groupId: String, routine: org.famlogic.core.api.models.Routine) = routine.copy(essential = true).also { log += "keep ${it.id}" }
     override suspend fun returnAbsence(groupId: String, id: String) { log += "back $id"; away = away.filter { it.id != id } }
     var wake = WakeSchedule("w1", "m2", "Jonas", "sun", "#3366aa", "Europe/London", mapOf("0" to WakeDay(390, 420, 1200)), true)
     override suspend fun wakeSchedules(groupId: String) = listOf(wake)
@@ -113,6 +125,31 @@ class DayProfilesTest {
         m.backAway("a2")
         assertEquals("back a2", b.log.last())
         assertEquals(emptyList<String>(), m.state.value.absences.map { it.id })
+    }
+
+    @Test fun theWholeHouseholdCanBeAwayExceptSomeAndEssentialRoutinesKeepRunning() {
+        val b = FakeDays()
+        val m = model(b)
+        m.open("g1")
+        m.awayWho("m2")
+        assertEquals(listOf("ro1"), m.pausing().map { it.id })
+        m.awayHousehold(true)
+        m.toggleLeftOut("m1")
+        assertEquals(listOf("ro1"), m.pausing().map { it.id })
+        m.toggleLeftOut("m1"); m.toggleLeftOut("m2")
+        assertEquals(listOf("ro2"), m.pausing().map { it.id })
+        m.toggleLeftOut("m2")
+        m.keepRunning(m.state.value.routines.first { it.id == "ro1" })
+        assertEquals("keep ro1", b.log.last())
+        assertEquals(listOf("ro2"), m.pausing().map { it.id })
+        m.toggleLeftOut("m1")
+        m.awayFrom("2026-12-24"); m.awayUntil("2026-12-26"); m.awayReason("Trip")
+        m.addAway()
+        assertEquals("household 2026-12-24..2026-12-26 Trip except=[m1]", b.log.last())
+        assertFalse(m.state.value.awayHousehold)
+        m.toggleShare()
+        assertEquals("share true", b.log.last())
+        assertTrue(m.state.value.awayShare)
     }
 
     @Test fun peopleWhoCannotAssignOnlyEditTheirOwnDays() {

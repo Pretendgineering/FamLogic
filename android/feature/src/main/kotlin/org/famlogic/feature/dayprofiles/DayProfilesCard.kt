@@ -115,15 +115,30 @@ private fun Away(model: DayProfilesModel, canSet: Boolean, me: String) {
         if ((canSet || a.memberId == me) && a.from <= model.todayText()) FamButton(if (a.memberId == me) "I am back" else "Back now", { model.backAway(a.id) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = (if (a.memberId == me) "I am back, away from " else "Back now, ${model.personName(a.memberId)} away from ") + a.from })
         if (canSet) FamButton("Remove time away for ${model.personName(a.memberId)} from ${a.from}", { model.removeAway(a.id) }, kind = ButtonKind.Secondary, enabled = !s.busy)
     }
+    FamChoice("Show on my profile when I am away", s.awayShare, { model.toggleShare() })
     if (!canSet) return
     FamText("Add time away", weight = FontWeight.SemiBold)
-    FamText("Who", style = FamTextStyle.Hint, color = c.muted)
-    FamChoice("Me", s.awayWho == me, { model.awayWho(me) })
-    for (m in s.members.filter { it.membershipId != me }) FamChoice("${m.displayName} (away)", s.awayWho == m.membershipId, { model.awayWho(m.membershipId) })
+    FamChoice("The whole household", s.awayHousehold, { model.awayHousehold(!s.awayHousehold) })
+    if (s.awayHousehold) {
+        FamText("Not away", style = FamTextStyle.Hint, color = c.muted)
+        for (m in s.members.filter { !it.suspended }) FamChoice(if (m.membershipId == me) "Me" else m.displayName, m.membershipId in s.awayLeftOut, { model.toggleLeftOut(m.membershipId) })
+    } else {
+        FamText("Who", style = FamTextStyle.Hint, color = c.muted)
+        FamChoice("Me", s.awayWho == me, { model.awayWho(me) })
+        for (m in s.members.filter { it.membershipId != me }) FamChoice("${m.displayName} (away)", s.awayWho == m.membershipId, { model.awayWho(m.membershipId) })
+    }
     FamDateTimeField("First day", s.awayFrom, model::awayFrom, dateOnly = true)
     FamDateTimeField("Last day (optional)", s.awayUntil, model::awayUntil, dateOnly = true)
     FamField("Reason (optional, private)", s.awayReason, model::awayReason)
-    FamButton("Add time away", model::addAway, enabled = !s.busy && s.awayFrom.isNotEmpty())
+    val pausing = model.pausing(s)
+    if (pausing.isNotEmpty()) {
+        FamText("These routines will not start while ${if (s.awayHousehold) "they are" else "this person is"} away. Keep one running if it must not stop, such as medication or animal care.", style = FamTextStyle.Hint, color = c.muted)
+        for (r in pausing) {
+            FamText(r.title)
+            FamButton("Keep running", { model.keepRunning(r) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Keep running, ${r.title}" })
+        }
+    }
+    FamButton(if (s.awayHousehold) "Set everyone away" else "Add time away", model::addAway, enabled = !s.busy && s.awayFrom.isNotEmpty())
 }
 
 /** What a kind of day changes: the times on a wake clock, and which timeline a person follows. */
