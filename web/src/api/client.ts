@@ -342,6 +342,8 @@ export class Api {
     const qs = q.toString();
     return this.call<{ posts: FeedPost[]; canPost: boolean; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/posts${qs ? `?${qs}` : ''}`);
   };
+  feedSettings = (groupId: string) => this.call<components['schemas']['FeedSettings']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`);
+  setFeedSettings = (groupId: string, activityDays: number) => this.call<components['schemas']['FeedSettings']>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/feed/settings`, { activityDays });
   feedActivity = (groupId: string, before?: number, limit?: number) => {
     const q = new URLSearchParams();
     if (before) q.set('before', String(before));

@@ -222,7 +222,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		}
 		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
 	}
-	feedSvc := &feed.Service{Records: recordsSvc}
+	feedSvc := &feed.Service{Records: recordsSvc, DB: db}
 	boardSvc := &board.Service{Records: recordsSvc, DB: db, Allow: recordsSvc.Allow} // Notify is set below, once the outbox exists
 	albumSvc := &albums.Service{Records: recordsSvc, Files: blobSvc}
 	pollSvc := &polls.Service{Records: recordsSvc, DB: db}

@@ -1,0 +1,1 @@
+| 2026-12-23 | Feed Activity window per group (Proposed, coordinator's pick, not yet Taylor's): default stays 90 days; a Group Admin may choose 7, 30, 90, 180 or 365; it only changes what the Activity list shows and deletes nothing. No setting deletes posts. | `docs/FamLogic-Rebuild.md` Activity window per group |

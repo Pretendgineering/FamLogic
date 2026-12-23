@@ -369,6 +369,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Feed != nil && d.Groups != nil {
 			feedRoutes(mux, d.Identity, d.Groups, d.Feed)
+			if fs, ok := d.Feed.(FeedSettingsService); ok {
+				feedSettingsRoutes(mux, d.Identity, d.Groups, fs)
+			}
 		}
 		if d.Calendar != nil && d.Groups != nil {
 			calendarRoutes(mux, d.Identity, d.Groups, d.Calendar)

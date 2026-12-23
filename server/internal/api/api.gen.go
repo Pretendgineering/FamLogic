@@ -6068,6 +6068,16 @@ type FeedReaction struct {
 // FeedReactionKind defines model for FeedReaction.Kind.
 type FeedReactionKind string
 
+// FeedSettings defines model for FeedSettings.
+type FeedSettings struct {
+	// ActivityDays How many days back the Activity list reaches.
+	ActivityDays int  `json:"activityDays"`
+	CanChange    bool `json:"canChange"`
+
+	// Options The windows a group may choose, in days.
+	Options []int `json:"options"`
+}
+
 // FillMealCooksRequest defines model for FillMealCooksRequest.
 type FillMealCooksRequest struct {
 	Days *int   `json:"days,omitempty"`
@@ -8788,6 +8798,11 @@ type SetCalendarInvitesRequest struct {
 	} `json:"invites"`
 }
 
+// SetFeedSettingsRequest defines model for SetFeedSettingsRequest.
+type SetFeedSettingsRequest struct {
+	ActivityDays int `json:"activityDays"`
+}
+
 // SetGroupAdminRequest defines model for SetGroupAdminRequest.
 type SetGroupAdminRequest struct {
 	Confirmed    bool `json:"confirmed"`
@@ -9996,6 +10011,9 @@ type CreateFeedPostJSONRequestBody = CreateFeedPostRequest
 
 // CreateFeedCommentJSONRequestBody defines body for CreateFeedComment for application/json ContentType.
 type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
+
+// SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
+type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest

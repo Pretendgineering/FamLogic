@@ -7982,6 +7982,89 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/feed/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getFeedSettings
+      summary: Feed settings for this group
+      description: Anyone who may view the Feed sees how far back its Activity list reaches and whether they may change it.
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The Feed settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedSettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setFeedSettings
+      summary: Change how far back Activity reaches
+      description: "Needs the right to manage the Feed area. Only the Activity list changes: nothing is deleted, and the records it shows are never touched."
+      tags: [feed]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetFeedSettingsRequest'
+      responses:
+        '200':
+          description: The Feed settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FeedSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/checklist-templates:
     parameters:
       - name: groupId
@@ -25188,6 +25271,26 @@ components:
           type: string
         changeId:
           type: string
+    FeedSettings:
+      type: object
+      required: [activityDays, options, canChange]
+      properties:
+        activityDays:
+          type: integer
+          description: How many days back the Activity list reaches.
+        options:
+          type: array
+          description: The windows a group may choose, in days.
+          items:
+            type: integer
+        canChange:
+          type: boolean
+    SetFeedSettingsRequest:
+      type: object
+      required: [activityDays]
+      properties:
+        activityDays:
+          type: integer
     CreateTaskRequest:
       type: object
       required: [title, changeId]
