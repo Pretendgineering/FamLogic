@@ -45,6 +45,10 @@
     from = until = reason = '';
     list = (await api.choreAbsences(group.groupId)).absences.filter((a) => a.until >= today());
   });
+  const back = (id: string) => guard(async () => {
+    await api.returnFromChoreAbsence(group.groupId, id);
+    list = (await api.choreAbsences(group.groupId)).absences.filter((a) => a.until >= today());
+  });
   const remove = (id: string) => guard(async () => {
     await api.removeChoreAbsence(group.groupId, id);
     list = list.filter((a) => a.id !== id);
@@ -58,6 +62,7 @@
   <ul>
     {#each list as a (a.id)}
       <li>{nameOf(a.memberId)}: {a.from}{a.until !== a.from ? ` to ${a.until}` : ''}{a.reason ? `. ${a.reason}` : ''}
+        {#if (canSet || a.memberId === me) && a.from <= today()}<Button variant="secondary" disabled={busy} onclick={() => void back(a.id)}>{a.memberId === me ? 'I am back' : 'Back now'}</Button>{/if}
         {#if canSet}<Button variant="secondary" disabled={busy} onclick={() => void remove(a.id)}>Remove</Button>{/if}</li>
     {/each}
   </ul>

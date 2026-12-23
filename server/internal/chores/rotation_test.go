@@ -356,3 +356,45 @@ func TestTheReasonForAnAbsenceIsSeenOnlyByThePersonAndPeopleWhoSetThem(t *testin
 		}
 	}
 }
+
+func TestComingBackEarlyEndsTheTimeAwayFromThatDayOnly(t *testing.T) {
+	f, ctx := newFx(t)
+	ab, err := f.c.AddAbsence(ctx, f.jules, f.caseyMem, "2026-12-20", "2026-12-26", "trip")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := f.c.AddAbsence(ctx, f.jules, f.robinMem, "2026-12-24", "2026-12-26", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.c.ReturnEarly(ctx, f.casey, other.ID, "2026-12-25"); err == nil {
+		t.Fatal("a person without the grant ended someone else's time away")
+	}
+	_ = f.c.RemoveAbsence(ctx, f.jules, other.ID)
+	until := func() string {
+		l, _ := f.c.Absences(ctx, f.jules)
+		if len(l) == 0 {
+			return ""
+		}
+		return l[0].Until
+	}
+	if err := f.c.ReturnEarly(ctx, f.casey, ab.ID, "2026-12-23"); err != nil {
+		t.Fatalf("the person may come back: %v", err)
+	}
+	if got := until(); got != "2026-12-22" {
+		t.Fatalf("until %q, want the day before they came back", got)
+	}
+	if err := f.c.ReturnEarly(ctx, f.jules, ab.ID, "2026-12-30"); err == nil {
+		t.Fatal("a time away that already ended cannot end again")
+	}
+	if err := f.c.ReturnEarly(ctx, f.jules, ab.ID, "bad"); err == nil {
+		t.Fatal("a bad date is refused")
+	}
+	// Back on or before the first day: it never happened.
+	if err := f.c.ReturnEarly(ctx, f.jules, ab.ID, "2026-12-19"); err != nil {
+		t.Fatal(err)
+	}
+	if until() != "" {
+		t.Fatal("an absence that had not started is taken back")
+	}
+}

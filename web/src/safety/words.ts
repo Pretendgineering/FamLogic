@@ -1,4 +1,4 @@
-import type { SafetyAlert } from '../api/client';
+import type { SafetyAlert, SafetyNudge, SafetyRideAnswer } from '../api/client';
 
 export const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -21,4 +21,25 @@ export function timeToMinutes(v: string): number | undefined {
 export function alertLine(a: Pick<SafetyAlert, 'kind' | 'subject' | 'subjectId'>, me: string): string {
   const who = a.subject === me ? 'You' : a.subject;
   return a.kind === 'missed_arrival' ? `${who} did not check in by the end of the arrival window` : `${who} checked in`;
+}
+
+export const nudgeLabels: Record<SafetyNudge['kind'], string> = { heart: 'Heart', thumbs_up: 'Thumbs up', here_i_am: 'Here I am', call_me: 'Call me', where_are_you: 'Where are you?' };
+
+/** What a nudge says to its reader. */
+export function nudgeLine(n: Pick<SafetyNudge, 'kind' | 'from'>): string {
+  switch (n.kind) {
+    case 'heart': return `${n.from} sent a heart`;
+    case 'thumbs_up': return `${n.from} sent a thumbs up`;
+    case 'here_i_am': return `${n.from} says here I am`;
+    case 'call_me': return `${n.from} asks you to call`;
+    default: return `${n.from} asks where you are`;
+  }
+}
+
+/** A ride answer in words, with the person's own estimate and whether it is old. */
+export function rideAnswerLine(a: Pick<SafetyRideAnswer, 'name' | 'answer' | 'etaMin' | 'etaState'>): string {
+  if (a.answer === 'cannot') return `${a.name} cannot`;
+  if (a.answer !== 'on_my_way') return `${a.name} has not answered`;
+  const base = `${a.name} is on the way, about ${a.etaMin} ${a.etaMin === 1 ? 'minute' : 'minutes'}`;
+  return a.etaState === 'stale' ? `${base}, not updated for a while` : base;
 }

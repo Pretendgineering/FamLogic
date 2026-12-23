@@ -262,6 +262,24 @@ func (e BlobState) Valid() bool {
 	}
 }
 
+// Defines values for BoardNoticeEventAt.
+const (
+	BoardNoticeEventAtEnd   BoardNoticeEventAt = "end"
+	BoardNoticeEventAtStart BoardNoticeEventAt = "start"
+)
+
+// Valid indicates whether the value is a known member of the BoardNoticeEventAt enum.
+func (e BoardNoticeEventAt) Valid() bool {
+	switch e {
+	case BoardNoticeEventAtEnd:
+		return true
+	case BoardNoticeEventAtStart:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BoardNoticePriority.
 const (
 	BoardNoticePriorityLow    BoardNoticePriority = "low"
@@ -1069,6 +1087,24 @@ func (e ConvertTaskRequestTo) Valid() bool {
 	case ConvertTaskRequestToRoutine:
 		return true
 	case ConvertTaskRequestToSingle:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CreateBoardNoticeRequestEventAt.
+const (
+	CreateBoardNoticeRequestEventAtEnd   CreateBoardNoticeRequestEventAt = "end"
+	CreateBoardNoticeRequestEventAtStart CreateBoardNoticeRequestEventAt = "start"
+)
+
+// Valid indicates whether the value is a known member of the CreateBoardNoticeRequestEventAt enum.
+func (e CreateBoardNoticeRequestEventAt) Valid() bool {
+	switch e {
+	case CreateBoardNoticeRequestEventAtEnd:
+		return true
+	case CreateBoardNoticeRequestEventAtStart:
 		return true
 	default:
 		return false
@@ -3160,6 +3196,60 @@ func (e SafetyContactInputRole) Valid() bool {
 	}
 }
 
+// Defines values for SafetyNudgeKind.
+const (
+	SafetyNudgeKindCallMe      SafetyNudgeKind = "call_me"
+	SafetyNudgeKindHeart       SafetyNudgeKind = "heart"
+	SafetyNudgeKindHereIAm     SafetyNudgeKind = "here_i_am"
+	SafetyNudgeKindThumbsUp    SafetyNudgeKind = "thumbs_up"
+	SafetyNudgeKindWhereAreYou SafetyNudgeKind = "where_are_you"
+)
+
+// Valid indicates whether the value is a known member of the SafetyNudgeKind enum.
+func (e SafetyNudgeKind) Valid() bool {
+	switch e {
+	case SafetyNudgeKindCallMe:
+		return true
+	case SafetyNudgeKindHeart:
+		return true
+	case SafetyNudgeKindHereIAm:
+		return true
+	case SafetyNudgeKindThumbsUp:
+		return true
+	case SafetyNudgeKindWhereAreYou:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyNudgeRequestKind.
+const (
+	SafetyNudgeRequestKindCallMe      SafetyNudgeRequestKind = "call_me"
+	SafetyNudgeRequestKindHeart       SafetyNudgeRequestKind = "heart"
+	SafetyNudgeRequestKindHereIAm     SafetyNudgeRequestKind = "here_i_am"
+	SafetyNudgeRequestKindThumbsUp    SafetyNudgeRequestKind = "thumbs_up"
+	SafetyNudgeRequestKindWhereAreYou SafetyNudgeRequestKind = "where_are_you"
+)
+
+// Valid indicates whether the value is a known member of the SafetyNudgeRequestKind enum.
+func (e SafetyNudgeRequestKind) Valid() bool {
+	switch e {
+	case SafetyNudgeRequestKindCallMe:
+		return true
+	case SafetyNudgeRequestKindHeart:
+		return true
+	case SafetyNudgeRequestKindHereIAm:
+		return true
+	case SafetyNudgeRequestKindThumbsUp:
+		return true
+	case SafetyNudgeRequestKindWhereAreYou:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SafetyRecipientRole.
 const (
 	SafetyRecipientRoleEscalation SafetyRecipientRole = "escalation"
@@ -3199,10 +3289,74 @@ func (e SafetyRecipientState) Valid() bool {
 	}
 }
 
+// Defines values for SafetyRideStatus.
+const (
+	SafetyRideStatusCancelled SafetyRideStatus = "cancelled"
+	SafetyRideStatusDone      SafetyRideStatus = "done"
+	SafetyRideStatusExpired   SafetyRideStatus = "expired"
+	SafetyRideStatusOpen      SafetyRideStatus = "open"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRideStatus enum.
+func (e SafetyRideStatus) Valid() bool {
+	switch e {
+	case SafetyRideStatusCancelled:
+		return true
+	case SafetyRideStatusDone:
+		return true
+	case SafetyRideStatusExpired:
+		return true
+	case SafetyRideStatusOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRideAnswerEtaState.
+const (
+	SafetyRideAnswerEtaStateOk          SafetyRideAnswerEtaState = "ok"
+	SafetyRideAnswerEtaStateStale       SafetyRideAnswerEtaState = "stale"
+	SafetyRideAnswerEtaStateUnavailable SafetyRideAnswerEtaState = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRideAnswerEtaState enum.
+func (e SafetyRideAnswerEtaState) Valid() bool {
+	switch e {
+	case SafetyRideAnswerEtaStateOk:
+		return true
+	case SafetyRideAnswerEtaStateStale:
+		return true
+	case SafetyRideAnswerEtaStateUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SafetyRideAnswerRequestAnswer.
+const (
+	Cannot  SafetyRideAnswerRequestAnswer = "cannot"
+	OnMyWay SafetyRideAnswerRequestAnswer = "on_my_way"
+)
+
+// Valid indicates whether the value is a known member of the SafetyRideAnswerRequestAnswer enum.
+func (e SafetyRideAnswerRequestAnswer) Valid() bool {
+	switch e {
+	case Cannot:
+		return true
+	case OnMyWay:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendPollRequestDestination.
 const (
-	SendPollRequestDestinationCalendar SendPollRequestDestination = "calendar"
-	SendPollRequestDestinationMeal     SendPollRequestDestination = "meal"
+	SendPollRequestDestinationCalendar     SendPollRequestDestination = "calendar"
+	SendPollRequestDestinationMeal         SendPollRequestDestination = "meal"
+	SendPollRequestDestinationMealServings SendPollRequestDestination = "meal_servings"
 )
 
 // Valid indicates whether the value is a known member of the SendPollRequestDestination enum.
@@ -3211,6 +3365,8 @@ func (e SendPollRequestDestination) Valid() bool {
 	case SendPollRequestDestinationCalendar:
 		return true
 	case SendPollRequestDestinationMeal:
+		return true
+	case SendPollRequestDestinationMealServings:
 		return true
 	default:
 		return false
@@ -4307,12 +4463,19 @@ type BoardNotice struct {
 	BoardId string `json:"boardId"`
 
 	// CanRemove Whether I may remove this notice.
-	CanRemove bool                `json:"canRemove"`
-	Expires   *time.Time          `json:"expires,omitempty"`
-	Id        string              `json:"id"`
-	Pinned    bool                `json:"pinned"`
-	Posted    time.Time           `json:"posted"`
-	Priority  BoardNoticePriority `json:"priority"`
+	CanRemove bool `json:"canRemove"`
+
+	// Event A calendar event this notice expires with.
+	Event   *string             `json:"event,omitempty"`
+	EventAt *BoardNoticeEventAt `json:"eventAt,omitempty"`
+
+	// EventOffsetMinutes Minutes after (or, negative, before) the event's start or end.
+	EventOffsetMinutes *int                `json:"eventOffsetMinutes,omitempty"`
+	Expires            *time.Time          `json:"expires,omitempty"`
+	Id                 string              `json:"id"`
+	Pinned             bool                `json:"pinned"`
+	Posted             time.Time           `json:"posted"`
+	Priority           BoardNoticePriority `json:"priority"`
 
 	// Required The author asked people to acknowledge it. Seeing it never counts as acknowledging.
 	Required bool   `json:"required"`
@@ -4320,6 +4483,9 @@ type BoardNotice struct {
 	Text     string `json:"text"`
 	Title    string `json:"title"`
 }
+
+// BoardNoticeEventAt defines model for BoardNotice.EventAt.
+type BoardNoticeEventAt string
 
 // BoardNoticePriority defines model for BoardNotice.Priority.
 type BoardNoticePriority string
@@ -5336,17 +5502,27 @@ type CreateAppPasswordRequest struct {
 // CreateBoardNoticeRequest defines model for CreateBoardNoticeRequest.
 type CreateBoardNoticeRequest struct {
 	// AckDeadline Needs required reading and a time in the future.
-	AckDeadline *time.Time                        `json:"ackDeadline,omitempty"`
-	ChangeId    string                            `json:"changeId"`
-	Expires     *time.Time                        `json:"expires,omitempty"`
-	Pinned      *bool                             `json:"pinned,omitempty"`
-	Priority    *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
+	AckDeadline *time.Time `json:"ackDeadline,omitempty"`
+	ChangeId    string     `json:"changeId"`
+
+	// Event A calendar event I can see. The notice expires with it and takes no expiry of its own.
+	Event   *string                          `json:"event,omitempty"`
+	EventAt *CreateBoardNoticeRequestEventAt `json:"eventAt,omitempty"`
+
+	// EventOffsetMinutes Minutes after (or, negative, before) the event's start or end.
+	EventOffsetMinutes *int                              `json:"eventOffsetMinutes,omitempty"`
+	Expires            *time.Time                        `json:"expires,omitempty"`
+	Pinned             *bool                             `json:"pinned,omitempty"`
+	Priority           *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
 
 	// Required Ask people to acknowledge the notice.
 	Required *bool   `json:"required,omitempty"`
 	Text     string  `json:"text"`
 	Title    *string `json:"title,omitempty"`
 }
+
+// CreateBoardNoticeRequestEventAt defines model for CreateBoardNoticeRequest.EventAt.
+type CreateBoardNoticeRequestEventAt string
 
 // CreateBoardNoticeRequestPriority defines model for CreateBoardNoticeRequest.Priority.
 type CreateBoardNoticeRequestPriority string
@@ -8483,6 +8659,12 @@ type RetireBinDayRequest struct {
 	ChangeId     string `json:"changeId"`
 }
 
+// ReturnFromChoreAbsenceRequest defines model for ReturnFromChoreAbsenceRequest.
+type ReturnFromChoreAbsenceRequest struct {
+	// Day The first day back, like 2026-12-24. Today when left out.
+	Day *string `json:"day,omitempty"`
+}
+
 // ReverseEntryRequest defines model for ReverseEntryRequest.
 type ReverseEntryRequest struct {
 	Reason string `json:"reason"`
@@ -8804,6 +8986,37 @@ type SafetyContactsRequest struct {
 	Contacts []SafetyContactInput `json:"contacts"`
 }
 
+// SafetyNudge defines model for SafetyNudge.
+type SafetyNudge struct {
+	At     string          `json:"at"`
+	From   string          `json:"from"`
+	FromId string          `json:"fromId"`
+	Id     string          `json:"id"`
+	Kind   SafetyNudgeKind `json:"kind"`
+	Seen   bool            `json:"seen"`
+	To     string          `json:"to"`
+	ToId   string          `json:"toId"`
+}
+
+// SafetyNudgeKind defines model for SafetyNudge.Kind.
+type SafetyNudgeKind string
+
+// SafetyNudgeList defines model for SafetyNudgeList.
+type SafetyNudgeList struct {
+	Nudges []SafetyNudge `json:"nudges"`
+}
+
+// SafetyNudgeRequest defines model for SafetyNudgeRequest.
+type SafetyNudgeRequest struct {
+	Kind SafetyNudgeRequestKind `json:"kind"`
+
+	// To Membership id.
+	To string `json:"to"`
+}
+
+// SafetyNudgeRequestKind defines model for SafetyNudgeRequest.Kind.
+type SafetyNudgeRequestKind string
+
 // SafetyPlan defines model for SafetyPlan.
 type SafetyPlan struct {
 	Days        []int  `json:"days"`
@@ -8869,6 +9082,65 @@ type SafetyRecipientRole string
 
 // SafetyRecipientState Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
 type SafetyRecipientState string
+
+// SafetyRide defines model for SafetyRide.
+type SafetyRide struct {
+	Answers   []SafetyRideAnswer `json:"answers"`
+	Asker     string             `json:"asker"`
+	AskerId   string             `json:"askerId"`
+	At        string             `json:"at"`
+	ExpiresAt string             `json:"expiresAt"`
+	Id        string             `json:"id"`
+	Note      string             `json:"note"`
+	Status    SafetyRideStatus   `json:"status"`
+}
+
+// SafetyRideStatus defines model for SafetyRide.Status.
+type SafetyRideStatus string
+
+// SafetyRideAnswer defines model for SafetyRideAnswer.
+type SafetyRideAnswer struct {
+	// Answer Empty until answered, then on_my_way or cannot.
+	Answer       string                   `json:"answer"`
+	AnsweredAt   string                   `json:"answeredAt"`
+	EtaMin       int                      `json:"etaMin"`
+	EtaState     SafetyRideAnswerEtaState `json:"etaState"`
+	MembershipId string                   `json:"membershipId"`
+	Name         string                   `json:"name"`
+}
+
+// SafetyRideAnswerEtaState defines model for SafetyRideAnswer.EtaState.
+type SafetyRideAnswerEtaState string
+
+// SafetyRideAnswerRequest defines model for SafetyRideAnswerRequest.
+type SafetyRideAnswerRequest struct {
+	Answer SafetyRideAnswerRequestAnswer `json:"answer"`
+
+	// EtaMin My own estimate in minutes, 1 to 120, for on my way.
+	EtaMin *int `json:"etaMin,omitempty"`
+}
+
+// SafetyRideAnswerRequestAnswer defines model for SafetyRideAnswerRequest.Answer.
+type SafetyRideAnswerRequestAnswer string
+
+// SafetyRideEndRequest defines model for SafetyRideEndRequest.
+type SafetyRideEndRequest struct {
+	// Done True when picked up, false when no longer needed.
+	Done bool `json:"done"`
+}
+
+// SafetyRideList defines model for SafetyRideList.
+type SafetyRideList struct {
+	Rides []SafetyRide `json:"rides"`
+}
+
+// SafetyRideRequest defines model for SafetyRideRequest.
+type SafetyRideRequest struct {
+	Note *string `json:"note,omitempty"`
+
+	// To Membership ids asked.
+	To []string `json:"to"`
+}
 
 // SaveDisplayProfileRequest defines model for SaveDisplayProfileRequest.
 type SaveDisplayProfileRequest struct {
@@ -9141,7 +9413,9 @@ type SendPollRequest struct {
 	CalendarId *string `json:"calendarId,omitempty"`
 
 	// Day For a meal: the day, 2026-12-25.
-	Day         *string                    `json:"day,omitempty"`
+	Day *string `json:"day,omitempty"`
+
+	// Destination meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal.
 	Destination SendPollRequestDestination `json:"destination"`
 
 	// End For a calendar: local end.
@@ -9160,7 +9434,7 @@ type SendPollRequest struct {
 	Zone *string `json:"zone,omitempty"`
 }
 
-// SendPollRequestDestination defines model for SendPollRequest.Destination.
+// SendPollRequestDestination meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal.
 type SendPollRequestDestination string
 
 // SendToChecklistRequest defines model for SendToChecklistRequest.
@@ -10359,6 +10633,9 @@ type AcceptChecklistTemplateJSONRequestBody = AcceptChecklistTemplateRequest
 // AddChoreAbsenceJSONRequestBody defines body for AddChoreAbsence for application/json ContentType.
 type AddChoreAbsenceJSONRequestBody = AddChoreAbsenceRequest
 
+// ReturnFromChoreAbsenceJSONRequestBody defines body for ReturnFromChoreAbsence for application/json ContentType.
+type ReturnFromChoreAbsenceJSONRequestBody = ReturnFromChoreAbsenceRequest
+
 // SetChoreFairnessMeasureJSONRequestBody defines body for SetChoreFairnessMeasure for application/json ContentType.
 type SetChoreFairnessMeasureJSONRequestBody = FairnessMeasure
 
@@ -10806,8 +11083,20 @@ type CreateSafetyCheckInJSONRequestBody = SafetyCheckInRequest
 // SetSafetyContactsJSONRequestBody defines body for SetSafetyContacts for application/json ContentType.
 type SetSafetyContactsJSONRequestBody = SafetyContactsRequest
 
+// SendSafetyNudgeJSONRequestBody defines body for SendSafetyNudge for application/json ContentType.
+type SendSafetyNudgeJSONRequestBody = SafetyNudgeRequest
+
 // CreateSafetyPlanJSONRequestBody defines body for CreateSafetyPlan for application/json ContentType.
 type CreateSafetyPlanJSONRequestBody = SafetyPlanRequest
+
+// RequestSafetyRideJSONRequestBody defines body for RequestSafetyRide for application/json ContentType.
+type RequestSafetyRideJSONRequestBody = SafetyRideRequest
+
+// AnswerSafetyRideJSONRequestBody defines body for AnswerSafetyRide for application/json ContentType.
+type AnswerSafetyRideJSONRequestBody = SafetyRideAnswerRequest
+
+// EndSafetyRideJSONRequestBody defines body for EndSafetyRide for application/json ContentType.
+type EndSafetyRideJSONRequestBody = SafetyRideEndRequest
 
 // SetScreenPinJSONRequestBody defines body for SetScreenPin for application/json ContentType.
 type SetScreenPinJSONRequestBody = SetScreenPinRequest

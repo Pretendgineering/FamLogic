@@ -21,6 +21,13 @@ type SafetyService interface {
 	CreatePlan(ctx context.Context, a records.Actor, in safety.PlanInput) (safety.Plan, error)
 	Plans(ctx context.Context, a records.Actor) ([]safety.Plan, error)
 	RemovePlan(ctx context.Context, a records.Actor, id string) error
+	SendNudge(ctx context.Context, a records.Actor, to, kind string) (safety.Nudge, error)
+	Nudges(ctx context.Context, a records.Actor) ([]safety.Nudge, error)
+	SeeNudge(ctx context.Context, a records.Actor, id string) error
+	RequestRide(ctx context.Context, a records.Actor, note string, to []string) (safety.Ride, error)
+	Rides(ctx context.Context, a records.Actor) ([]safety.Ride, error)
+	AnswerRide(ctx context.Context, a records.Actor, id, answer string, etaMin int) (safety.Ride, error)
+	EndRide(ctx context.Context, a records.Actor, id string, done bool) (safety.Ride, error)
 }
 
 func apiSafetyContacts(list []safety.Contact) SafetyContactList {
@@ -158,6 +165,97 @@ func safetyRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SafetyService) 
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	route("GET "+base+"/nudges", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ss.Nudges(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := SafetyNudgeList{Nudges: make([]SafetyNudge, 0, len(list))}
+		for _, n := range list {
+			out.Nudges = append(out.Nudges, apiNudge(n))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/nudges", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafetyNudgeRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		n, err := ss.SendNudge(r.Context(), a, in.To, string(in.Kind))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiNudge(n))
+	})
+	route("POST "+base+"/nudges/{nudgeId}/seen", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ss.SeeNudge(r.Context(), a, r.PathValue("nudgeId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/rides", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ss.Rides(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := SafetyRideList{Rides: make([]SafetyRide, 0, len(list))}
+		for _, x := range list {
+			out.Rides = append(out.Rides, apiRide(x))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/rides", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafetyRideRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		x, err := ss.RequestRide(r.Context(), a, derefString(in.Note), in.To)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiRide(x))
+	})
+	route("POST "+base+"/rides/{rideId}/answer", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafetyRideAnswerRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		x, err := ss.AnswerRide(r.Context(), a, r.PathValue("rideId"), string(in.Answer), derefInt(in.EtaMin))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiRide(x))
+	})
+	route("POST "+base+"/rides/{rideId}/end", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SafetyRideEndRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		x, err := ss.EndRide(r.Context(), a, r.PathValue("rideId"), in.Done)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiRide(x))
+	})
+}
+
+func apiNudge(n safety.Nudge) SafetyNudge {
+	return SafetyNudge{Id: n.ID, Kind: SafetyNudgeKind(n.Kind), From: n.From, FromId: n.FromID, To: n.To, ToId: n.ToID, At: n.At, Seen: n.Seen}
+}
+
+func apiRide(r safety.Ride) SafetyRide {
+	out := SafetyRide{Id: r.ID, Asker: r.Asker, AskerId: r.AskerID, Note: r.Note, Status: SafetyRideStatus(r.Status), At: r.At, ExpiresAt: r.ExpiresAt, Answers: make([]SafetyRideAnswer, 0, len(r.Answers))}
+	for _, a := range r.Answers {
+		out.Answers = append(out.Answers, SafetyRideAnswer{MembershipId: a.MembershipID, Name: a.Name, Answer: a.Answer, EtaMin: a.EtaMin, EtaState: SafetyRideAnswerEtaState(a.EtaState), AnsweredAt: a.AnsweredAt})
+	}
+	return out
 }
 
 func derefInt(p *int) int {

@@ -5065,6 +5065,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chores/absences/{absenceId}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                absenceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Come back early
+         * @description Ends the time away from a day (today when none is given). The person who is away may do this for themselves; otherwise it needs the assign grant.
+         */
+        post: operations["returnFromChoreAbsence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chores/occurrences/{occurrenceId}/claim": {
         parameters: {
             query?: never;
@@ -8822,6 +8845,124 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/safety/nudges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Nudges sent to me
+         * @description Newest first. A nudge carries no position.
+         */
+        get: operations["listSafetyNudges"];
+        put?: never;
+        /**
+         * Send a nudge
+         * @description A heart, a thumbs up, here I am, call me, or where are you. Where are you is a grown-up nudge and only goes between adults.
+         */
+        post: operations["sendSafetyNudge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/nudges/{nudgeId}/seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                nudgeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** I have seen this nudge */
+        post: operations["seeSafetyNudge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/rides": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Ride requests I made or was asked
+         * @description A recipient sees only their own answer; the asker sees every answer.
+         */
+        get: operations["listSafetyRides"];
+        put?: never;
+        /**
+         * Ask for a lift
+         * @description No place or position is sent; the note says where. It ends after 90 minutes.
+         */
+        post: operations["requestSafetyRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/rides/{rideId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                rideId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer a ride request
+         * @description On my way with my own estimate in minutes, or cannot.
+         */
+        post: operations["answerSafetyRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/safety/rides/{rideId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                rideId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End my ride request
+         * @description Picked up, or no longer needed. Only the asker.
+         */
+        post: operations["endSafetyRide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -11290,8 +11431,11 @@ export interface components {
             sentTo: string[];
         };
         SendPollRequest: {
-            /** @enum {string} */
-            destination: "meal" | "calendar";
+            /**
+             * @description meal_servings sets a planned meal's servings from the number who chose the option sent; only for a poll on a planned meal.
+             * @enum {string}
+             */
+            destination: "meal" | "meal_servings" | "calendar";
             /** @description Leave out to send the winner. */
             optionId?: string;
             /** @description For a meal: the day, 2026-12-25. */
@@ -11471,6 +11615,12 @@ export interface components {
             posted: string;
             /** @description Whether I may remove this notice. */
             canRemove: boolean;
+            /** @description A calendar event this notice expires with. */
+            event?: string;
+            /** @enum {string} */
+            eventAt?: "start" | "end";
+            /** @description Minutes after (or, negative, before) the event's start or end. */
+            eventOffsetMinutes?: number;
             /**
              * Format: date-time
              * @description When the author wants acknowledgements by. People who have not yet are reminded in the last day and once it has passed, and the author is told once with a count.
@@ -11496,6 +11646,12 @@ export interface components {
             pinned?: boolean;
             /** Format: date-time */
             expires?: string;
+            /** @description A calendar event I can see. The notice expires with it and takes no expiry of its own. */
+            event?: string;
+            /** @enum {string} */
+            eventAt?: "start" | "end";
+            /** @description Minutes after (or, negative, before) the event's start or end. */
+            eventOffsetMinutes?: number;
             /**
              * Format: date-time
              * @description Needs required reading and a time in the future.
@@ -11652,6 +11808,10 @@ export interface components {
         ChoreSubstituteRequest: {
             occurrenceKey: string;
             member: string;
+        };
+        ReturnFromChoreAbsenceRequest: {
+            /** @description The first day back, like 2026-12-24. Today when left out. */
+            day?: string;
         };
         ChoreAbsence: {
             id: string;
@@ -13420,6 +13580,65 @@ export interface components {
         };
         SafetyPlanList: {
             plans: components["schemas"]["SafetyPlan"][];
+        };
+        SafetyNudgeRequest: {
+            /** @description Membership id. */
+            to: string;
+            /** @enum {string} */
+            kind: "heart" | "thumbs_up" | "here_i_am" | "call_me" | "where_are_you";
+        };
+        SafetyNudge: {
+            id: string;
+            /** @enum {string} */
+            kind: "heart" | "thumbs_up" | "here_i_am" | "call_me" | "where_are_you";
+            from: string;
+            fromId: string;
+            to: string;
+            toId: string;
+            at: string;
+            seen: boolean;
+        };
+        SafetyNudgeList: {
+            nudges: components["schemas"]["SafetyNudge"][];
+        };
+        SafetyRideRequest: {
+            note?: string;
+            /** @description Membership ids asked. */
+            to: string[];
+        };
+        SafetyRideAnswerRequest: {
+            /** @enum {string} */
+            answer: "on_my_way" | "cannot";
+            /** @description My own estimate in minutes, 1 to 120, for on my way. */
+            etaMin?: number;
+        };
+        SafetyRideEndRequest: {
+            /** @description True when picked up, false when no longer needed. */
+            done: boolean;
+        };
+        SafetyRideAnswer: {
+            membershipId: string;
+            name: string;
+            /** @description Empty until answered, then on_my_way or cannot. */
+            answer: string;
+            etaMin: number;
+            /** @enum {string} */
+            etaState: "ok" | "stale" | "unavailable";
+            answeredAt: string;
+        };
+        SafetyRide: {
+            id: string;
+            asker: string;
+            askerId: string;
+            note: string;
+            /** @enum {string} */
+            status: "open" | "done" | "cancelled" | "expired";
+            at: string;
+            expiresAt: string;
+            answers: components["schemas"]["SafetyRideAnswer"][];
+        };
+        SafetyRideList: {
+            rides: components["schemas"]["SafetyRide"][];
         };
     };
     responses: never;
@@ -29704,6 +29923,67 @@ export interface operations {
             };
         };
     };
+    returnFromChoreAbsence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                absenceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ReturnFromChoreAbsenceRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or absence, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     claimChoreOccurrence: {
         parameters: {
             query?: never;
@@ -42070,6 +42350,402 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafetyNudges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyNudgeList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sendSafetyNudge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyNudgeRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyNudge"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    seeSafetyNudge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                nudgeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSafetyRides: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyRideList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    requestSafetyRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyRideRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyRide"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    answerSafetyRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                rideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyRideAnswerRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyRide"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    endSafetyRide: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                rideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SafetyRideEndRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SafetyRide"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
             };
             /** @description Not signed in. */
             401: {

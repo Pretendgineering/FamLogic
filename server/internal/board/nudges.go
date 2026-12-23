@@ -145,6 +145,9 @@ func (s *Service) sweepGroup(ctx context.Context, group string, now time.Time) (
 		if err != nil || now.Before(deadline.Add(-RemindBefore)) || now.After(deadline.Add(OverdueFor)) {
 			continue
 		}
+		if gone := s.applyEvent(ctx, group, &n); gone {
+			continue
+		}
 		if n.Expires != "" {
 			if t, err := time.Parse(time.RFC3339, n.Expires); err == nil && !t.After(now) {
 				continue

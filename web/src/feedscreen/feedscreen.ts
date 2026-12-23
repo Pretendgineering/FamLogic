@@ -98,3 +98,27 @@ export function withReaction(list: FeedReaction[], kind: FeedReactionKind, on: b
   const order = REACTIONS.map((r) => r.kind);
   return out.filter((r) => r.count > 0).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
 }
+
+export type ActivityKind = FeedActivity['kind'];
+
+/** What the person has chosen to look at: which kinds of activity, and nothing older than a day. */
+export type FeedFilter = { kinds: ActivityKind[]; from: string };
+
+/** The day (yyyy-mm-dd, local) a time falls on. */
+const dayOf = (iso: string) => {
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+/** Keeps only the activity of chosen kinds (all when none chosen) on or after the day. Hides, never removes. */
+export function filterActivity(list: FeedActivity[], f: FeedFilter): FeedActivity[] {
+  return list.filter((a) => (f.kinds.length === 0 || f.kinds.includes(a.kind)) && (!f.from || dayOf(a.at) >= f.from));
+}
+
+/** Keeps only posts on or after the day. */
+export function filterPosts(list: FeedPost[], f: FeedFilter): FeedPost[] {
+  return list.filter((p) => !f.from || dayOf(p.posted) >= f.from);
+}
+
+/** Whether any filter is on, to say so on screen. */
+export const filtering = (f: FeedFilter) => f.kinds.length > 0 || f.from !== '';

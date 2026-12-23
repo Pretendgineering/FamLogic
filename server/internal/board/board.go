@@ -59,6 +59,17 @@ type Service struct {
 	DB     *sql.DB
 	Allow  records.Authorize
 	Notify Notifier
+	// Events lets a notice be linked to a calendar event and expire with it. Without it a link is refused.
+	Events EventTimes
+}
+
+// EventTimes is what the board needs of the calendar to expire a notice with its event.
+type EventTimes interface {
+	// EventWindow returns the start and end of the first occurrence that has not ended by since,
+	// and gone when the event was removed or has no occurrence left.
+	EventWindow(ctx context.Context, groupID, eventID string, since time.Time) (start, end time.Time, gone bool, err error)
+	// EventVisible says whether the actor may see the event.
+	EventVisible(ctx context.Context, a records.Actor, eventID string) (bool, error)
 }
 
 func (s *Service) now() time.Time {
@@ -105,6 +116,11 @@ type Notice struct {
 	// Required marks a notice its author wants people to acknowledge. Seeing it
 	// never counts as acknowledging; a person does that on purpose.
 	Required bool
+	// Event links the notice to a calendar event; it expires with it. At is "start" or "end" and
+	// OffsetMinutes moves the expiry (negative is before). Empty Event means no link.
+	Event       string
+	EventAt     string
+	EventOffset int
 	// AckDeadline is when the author wants acknowledgements by (RFC 3339); empty for none.
 	AckDeadline string
 	// Acknowledged says whether this member has acknowledged it.
@@ -124,6 +140,11 @@ type NoticeInput struct {
 	Required bool
 	// AckDeadline needs Required; it must be in the future.
 	AckDeadline string
+	// Event, EventAt and EventOffset link the notice to a calendar event it expires with. When an
+	// event is linked, Expires must be empty.
+	Event       string
+	EventAt     string
+	EventOffset int
 	ChangeID    string
 }
 
@@ -149,7 +170,19 @@ func noticeOf(r records.Record) Notice {
 	pinned, _ := p["pinned"].(bool)
 	required, _ := p["required"].(bool)
 	return Notice{ID: r.ID, Revision: r.Revision, BoardID: str(p, "board"), Author: r.OwnerID, Title: str(p, "title"), Text: str(p, "text"),
-		Priority: str(p, "priority"), Pinned: pinned, Expires: str(p, "expires"), Posted: r.CreatedAt, Required: required, AckDeadline: str(p, "ackDeadline")}
+		Priority: str(p, "priority"), Pinned: pinned, Expires: str(p, "expires"), Posted: r.CreatedAt, Required: required, AckDeadline: str(p, "ackDeadline"), Event: str(p, "event"), EventAt: str(p, "eventAt"), EventOffset: intOf(p["eventOffset"])}
+}
+
+func intOf(v any) int {
+	switch x := v.(type) {
+	case int:
+		return x
+	case int64:
+		return int(x)
+	case float64:
+		return int(x)
+	}
+	return 0
 }
 
 func chars(s string) int { return len([]rune(s)) }
@@ -268,6 +301,21 @@ func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (No
 			return Notice{}, fmt.Errorf("%w: an acknowledgement deadline needs required reading and a time in the future", ErrBad)
 		}
 	}
+	if in.Event != "" {
+		if in.Expires != "" || (in.EventAt != "start" && in.EventAt != "end") || in.EventOffset < -43200 || in.EventOffset > 43200 {
+			return Notice{}, fmt.Errorf("%w: a notice linked to an event expires with it, at its start or end, up to 30 days either side, and takes no expiry of its own", ErrBad)
+		}
+		if s.Events == nil {
+			return Notice{}, fmt.Errorf("%w: events cannot be linked here", ErrBad)
+		}
+		if ok, err := s.Events.EventVisible(ctx, a, in.Event); err != nil {
+			return Notice{}, err
+		} else if !ok {
+			return Notice{}, fmt.Errorf("%w: choose an event you can see", ErrBad)
+		}
+	} else if in.EventAt != "" || in.EventOffset != 0 {
+		return Notice{}, fmt.Errorf("%w: name the event first", ErrBad)
+	}
 	if in.ChangeID == "" {
 		return Notice{}, fmt.Errorf("%w: a change id is required", ErrBad)
 	}
@@ -285,7 +333,7 @@ func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (No
 	}
 	class, aud := records.FollowAudience(b.Owner, boardClass, b.Audience, me)
 	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, ChangeID: in.ChangeID,
-		Payload: map[string]any{"kind": kindNotice, "board": b.ID, "title": title, "text": text, "priority": pr, "pinned": in.Pinned, "expires": in.Expires, "required": in.Required, "ackDeadline": in.AckDeadline}})
+		Payload: map[string]any{"kind": kindNotice, "board": b.ID, "title": title, "text": text, "priority": pr, "pinned": in.Pinned, "expires": in.Expires, "required": in.Required, "ackDeadline": in.AckDeadline, "event": in.Event, "eventAt": in.EventAt, "eventOffset": in.EventOffset}})
 	if err != nil {
 		return Notice{}, err
 	}
@@ -336,6 +384,9 @@ func (s *Service) Notices(ctx context.Context, a Actor, boardID string) ([]Notic
 		n.Acknowledged = mine[n.ID]
 		if n.Required && n.Author == me {
 			n.AcknowledgedBy = acks[n.ID]
+		}
+		if gone := s.applyEvent(ctx, a.GroupID, &n); gone {
+			continue
 		}
 		if n.Expires != "" {
 			if t, err := time.Parse(time.RFC3339, n.Expires); err == nil && !t.After(now) {
@@ -438,6 +489,9 @@ func (s *Service) ScreenNotices(ctx context.Context, groupID, boardID string) ([
 			continue
 		}
 		n := noticeOf(r)
+		if gone := s.applyEvent(ctx, groupID, &n); gone {
+			continue
+		}
 		if n.Expires != "" {
 			if t, err := time.Parse(time.RFC3339, n.Expires); err == nil && !t.After(now) {
 				continue
@@ -495,4 +549,27 @@ func (s *Service) ScreenAnnouncements(ctx context.Context, groupID string) ([]No
 		return out[i].Posted.After(out[j].Posted)
 	})
 	return out, nil
+}
+
+// applyEvent sets a linked notice's expiry from its event as the event is now, so rescheduling
+// moves it, and reports true when the event is gone (removed, or no occurrence left): the notice is
+// then no longer shown but stays stored, so nothing is deleted. A calendar that cannot be asked
+// leaves the notice showing.
+func (s *Service) applyEvent(ctx context.Context, groupID string, n *Notice) bool {
+	if n.Event == "" || s.Events == nil {
+		return false
+	}
+	start, end, gone, err := s.Events.EventWindow(ctx, groupID, n.Event, n.Posted)
+	if err != nil {
+		return false
+	}
+	if gone {
+		return true
+	}
+	at := start
+	if n.EventAt == "end" {
+		at = end
+	}
+	n.Expires = at.Add(time.Duration(n.EventOffset) * time.Minute).UTC().Format(time.RFC3339)
+	return false
 }
