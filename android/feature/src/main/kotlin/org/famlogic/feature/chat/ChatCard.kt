@@ -1,0 +1,202 @@
+package org.famlogic.feature.chat
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import org.famlogic.core.api.models.ChatMessage
+import org.famlogic.core.chat.ChatAction
+import org.famlogic.core.chat.ChatModel
+import org.famlogic.core.chat.ChatState
+import org.famlogic.core.chat.ChatWords
+import org.famlogic.core.ui.BannerKind
+import org.famlogic.core.ui.ButtonKind
+import org.famlogic.core.ui.Fam
+import org.famlogic.core.ui.FamBanner
+import org.famlogic.core.ui.FamButton
+import org.famlogic.core.ui.FamCard
+import org.famlogic.core.ui.FamCheckbox
+import org.famlogic.core.ui.FamChoice
+import org.famlogic.core.ui.FamField
+import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamText
+import org.famlogic.core.ui.FamTextStyle
+
+/**
+ * Chat: the group channel, direct conversations and private ones. Supervision is shown to everyone in a conversation, and a guardian who
+ * reads through supervision cannot write. Says plainly that messages are sealed on the server but not end-to-end encrypted.
+ */
+@Composable
+fun ChatCard(model: ChatModel) {
+    val s by model.state.collectAsState()
+    val c = Fam.colors
+    Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
+        FamCard(title = "Chat") {
+            FamText(ChatWords.SEALED, style = FamTextStyle.Hint, color = c.muted)
+            if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+            if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
+            val watchers = s.supervision?.of.orEmpty()
+            if (watchers.isNotEmpty()) FamBanner(BannerKind.Info, "${watchers.joinToString(" and ") { it.guardian.name }} can read your messages sent while Chat Supervision is on.")
+            if (!s.loaded) FamSkeleton(lines = 3)
+            for (cv in s.conversations) {
+                val label = ChatWords.name(cv, model.myId) + (if (cv.supervised) " (supervised)" else "") + (if (cv.viaSupervision) " (read only)" else "") + ChatWords.unread(cv.unread ?: 0)
+                FamChoice(label, cv.id == s.openId, { model.openConversation(cv.id) })
+            }
+        }
+        val cur = s.current
+        if (cur != null) Conversation(model, s, cur)
+        if (s.canModerate) Reports(model, s)
+        StartConversation(model, s)
+        if (model.admin && s.supervision != null) Supervision(model, s)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Conversation(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation) {
+    val c = Fam.colors
+    FamCard(title = ChatWords.name(cur, model.myId)) {
+        val line = ChatWords.supervisedLine(cur)
+        if (line.isNotEmpty()) FamBanner(BannerKind.Info, line)
+        if (s.messages.isEmpty()) FamText("No messages you can read yet.", style = FamTextStyle.Hint, color = c.muted)
+        for (m in s.messages) Message(model, s, cur, m)
+        if (!cur.viaSupervision) {
+            FamField("Message", s.text, model::editText, singleLine = false)
+            FamButton("Send", model::send, busy = s.busy == "send", enabled = s.text.isNotBlank() && s.busy != "send")
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation, m: ChatMessage) {
+    val c = Fam.colors
+    Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        when {
+            m.kind == "system" -> FamText(m.text, color = c.muted)
+            m.deleted == true -> FamText(ChatWords.DELETED, color = c.muted)
+            else -> FamText((if (m.mine) "You" else m.sender) + ": " + m.text + (if (m.edited == true) " (Edited)" else ""))
+        }
+        FamText(ChatWords.sentAt(m.sentAt), style = FamTextStyle.Hint, color = c.muted)
+        if (m.kind == "system" || m.deleted == true) return@Column
+        val reactions = m.reactions.orEmpty()
+        if (reactions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(1)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+            for (r in reactions) FamButton(
+                "${r.emoji} ${r.count}", { model.react(m, r.emoji) }, kind = if (r.mine) ButtonKind.Primary else ButtonKind.Secondary, enabled = !cur.viaSupervision,
+                modifier = Modifier.semantics { contentDescription = "${r.emoji} from ${r.count} ${if (r.count == 1) "person" else "people"}${if (r.mine) ", including you" else ""}" },
+            )
+        }
+        if (!cur.viaSupervision) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(1)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+            for ((emoji, label) in ChatWords.REACTIONS) FamButton(emoji, { model.react(m, emoji) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "React with $label" })
+            if (ChatWords.canEditNow(m, model.now)) FamButton("Edit", { model.startEdit(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Edit message from ${if (m.mine) "you" else m.sender}" })
+            FamButton("Delete", { model.askDelete(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Delete message from ${if (m.mine) "you" else m.sender}" })
+            if (!m.mine) FamButton("Report", { model.askReport(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Report message from ${m.sender}" })
+        }
+        if (m.edited == true) {
+            FamButton("Show earlier versions", { model.showVersions(m) }, kind = ButtonKind.Secondary, busy = s.busy == "v${m.id}")
+            for (v in s.versions[m.id].orEmpty()) FamText("${v.text} \u00B7 replaced ${ChatWords.sentAt(v.replacedAt)}", style = FamTextStyle.Hint, color = c.muted)
+        }
+        when (val a = s.action) {
+            is ChatAction.Edit -> if (a.messageId == m.id) {
+                FamField("Edit message", a.text, model::editing, singleLine = false)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("Save", model::saveEdit, busy = s.busy == "e${m.id}")
+                    FamButton("Cancel", model::cancelAction, kind = ButtonKind.Secondary)
+                }
+            }
+            is ChatAction.Report -> if (a.messageId == m.id) {
+                FamText("Report this message", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                FamText(ChatWords.REPORT_EXPLAINER)
+                FamField("Why are you reporting it", a.reason, model::reason, singleLine = false)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("Send report", model::sendReport, busy = s.busy == "p${m.id}", enabled = a.reason.isNotBlank())
+                    FamButton("Cancel", model::cancelAction, kind = ButtonKind.Secondary)
+                }
+            }
+            is ChatAction.Delete -> if (a.messageId == m.id) {
+                val everyone = ChatWords.canDeleteForEveryoneNow(m, model.now)
+                FamText("Delete this message", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                FamText(ChatWords.DELETE_FOR_ME)
+                if (everyone) FamText(ChatWords.DELETE_FOR_EVERYONE)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("Delete for me", { model.delete(m, false) }, kind = ButtonKind.Secondary, busy = s.busy == "d${m.id}")
+                    if (everyone) FamButton("Delete for everyone", { model.delete(m, true) }, busy = s.busy == "d${m.id}")
+                    FamButton("Cancel", model::cancelAction, kind = ButtonKind.Secondary)
+                }
+            }
+            null -> {}
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Reports(model: ChatModel, s: ChatState) {
+    val c = Fam.colors
+    FamCard(title = "Reported messages") {
+        FamText(ChatWords.REPORTS_ABOUT, style = FamTextStyle.Hint, color = c.muted)
+        if (s.reports.isEmpty()) FamText("Nothing has been reported.", style = FamTextStyle.Hint, color = c.muted)
+        for (r in s.reports) {
+            FamText("${r.reporter}: ${r.reason}")
+            FamText("${ChatWords.reportState(r.state)}, ${ChatWords.sentAt(r.createdAt)}", style = FamTextStyle.Hint, color = c.muted)
+            if (r.state == "open") FamButton("Review", { model.openReview(r) }, kind = ButtonKind.Secondary, busy = s.busy == "o${r.id}", modifier = Modifier.semantics { contentDescription = "Review report from ${r.reporter}" })
+        }
+        val rv = s.review
+        if (rv != null) {
+            FamText("Reviewing a report", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+            FamText("${rv.sender} wrote, ${ChatWords.sentAt(rv.sentAt)}:")
+            if (rv.held) FamText((if (rv.deleted) "(deleted) " else "") + rv.text) else FamText("The content is no longer held.", color = c.muted)
+            for (v in rv.versions) FamText("${v.text} \u00B7 replaced ${ChatWords.sentAt(v.replacedAt)}", style = FamTextStyle.Hint, color = c.muted)
+            FamText("Opened by: " + rv.reads.joinToString(", ") { "${it.reviewer} ${ChatWords.sentAt(it.at)}" }, style = FamTextStyle.Hint, color = c.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton("Dismiss report", { model.resolve(rv.report, false) }, kind = ButtonKind.Secondary, busy = s.busy == "x${rv.report.id}")
+                FamButton("Remove for everyone", { model.resolve(rv.report, true) }, busy = s.busy == "x${rv.report.id}")
+                FamButton("Close", model::closeReview, kind = ButtonKind.Secondary)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StartConversation(model: ChatModel, s: ChatState) {
+    val others = s.members.filter { it.membershipId != model.myId }
+    FamCard(title = "Start a conversation") {
+        FamText("Who to talk with", weight = FontWeight.SemiBold)
+        for (m in others) {
+            FamCheckbox(m.membershipId in s.withIds, { model.toggleWith(m.membershipId, it) }, m.displayName)
+            FamText(m.displayName)
+        }
+        if (s.withIds.size > 1) FamField("Name for the conversation", s.title, model::editTitle)
+        FamButton("Start", model::start, busy = s.busy == "start", enabled = s.withIds.isNotEmpty() && s.busy != "start")
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Supervision(model: ChatModel, s: ChatState) {
+    val c = Fam.colors
+    val others = s.members.filter { it.membershipId != model.myId }
+    FamCard(title = "Chat Supervision") {
+        FamText(ChatWords.SUPERVISION_ABOUT, style = FamTextStyle.Hint, color = c.muted)
+        for (m in others) {
+            val on = model.supervisedNow(m.membershipId)
+            FamText(m.displayName)
+            FamButton((if (on) "Turn off for " else "Turn on for ") + m.displayName, { model.setSupervision(m.membershipId, !on) }, kind = ButtonKind.Secondary, busy = s.busy == "s${m.membershipId}")
+        }
+        FamText("Approved contacts", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        FamText(ChatWords.CONTACTS_ABOUT, style = FamTextStyle.Hint, color = c.muted)
+        FamText("Child", weight = FontWeight.SemiBold)
+        for (m in others) FamChoice(m.displayName, s.contactWho == m.membershipId, { model.pickChild(m.membershipId) })
+        FamText("Approve", weight = FontWeight.SemiBold)
+        for (m in others) FamChoice(m.displayName, s.contactWith == m.membershipId, { model.pickContact(m.membershipId) })
+        FamButton("Approve this contact", model::approveContact, kind = ButtonKind.Secondary, busy = s.busy == "ok", enabled = s.contactWho.isNotEmpty() && s.contactWith.isNotEmpty())
+    }
+}

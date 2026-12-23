@@ -682,6 +682,7 @@ class ServerRoundTripTest {
         emergencyAndSafeJourneyRoundTrip(b, gid)
         cameraAlertsRoundTrip(b, gid)
         snoozeRoundTrip(b, gid)
+        chatRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1061,6 +1062,21 @@ class ServerRoundTripTest {
         assertEquals(listOf(15, 60), edited.reminders!!.sorted())
         assertTrue(t.heldReminders(gid, made.id).isEmpty())
         t.delete(gid, made.id)
+    }
+
+    private suspend fun chatRoundTrip(b: ApiBackend, gid: String) {
+        val channel = b.chat.conversations(gid).first { it.kind == "channel" }
+        b.chat.send(gid, channel.id, "Dinner at six")
+        val sent = b.chat.messages(gid, channel.id).first { it.text == "Dinner at six" }
+        assertEquals(true, sent.mine)
+        b.chat.react(gid, sent.id, "\uD83D\uDC4D", true)
+        assertEquals(1, b.chat.messages(gid, channel.id).first { it.id == sent.id }.reactions.orEmpty().sumOf { it.count })
+        b.chat.edit(gid, sent.id, "Dinner at seven")
+        assertEquals(true, b.chat.messages(gid, channel.id).first { it.id == sent.id }.edited)
+        assertEquals("Dinner at six", b.chat.versions(gid, sent.id).single().text)
+        b.chat.delete(gid, sent.id, true)
+        assertEquals(true, b.chat.messages(gid, channel.id).first { it.id == sent.id }.deleted)
+        assertEquals(true, b.chat.supervision(gid) != null)
     }
 
     private suspend fun snoozeRoundTrip(b: ApiBackend, gid: String) {

@@ -13,6 +13,7 @@ enum class GroupSection(val label: String) {
  */
 enum class GroupFeature(val label: String, val hint: String, val area: String? = null, val groupAdminOnly: Boolean = false, val section: GroupSection = GroupSection.Account) {
     People("People", "Who is in this group, invitations and roles", section = GroupSection.People),
+    Chat("Chat", "Talk with the group or with one person", "chat", section = GroupSection.People),
     Meals("Meal plan", "Plan the week and send shopping to a checklist", "meals", section = GroupSection.Household),
     Recipes("Recipes", "Keep and scale recipes", "recipes", section = GroupSection.Household),
     Pantry("Pantry", "What is on hand", "pantry", section = GroupSection.Household),
