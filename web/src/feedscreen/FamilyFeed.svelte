@@ -9,7 +9,7 @@
   import Button from '../ui/Button.svelte';
   import PostTalk from './PostTalk.svelte';
   import Memories from './Memories.svelte';
-  import { activityHref, activityText, combined, filterActivity, filterPosts, filtering, grouped, pageBefore, type ActivityKind } from './feedscreen';
+  import { activityHref, activityText, combined, oldestDay, filterActivity, filterPosts, filtering, grouped, pageBefore, type ActivityKind } from './feedscreen';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -34,7 +34,9 @@
   const nameOf = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
   let kinds = $state<ActivityKind[]>([]);
   let from = $state('');
-  const filter = $derived({ kinds, from });
+  let by = $state('');
+  let reaching = $state(false);
+  const filter = $derived({ kinds, from, by });
   const shownPosts = $derived(filterPosts(posts, filter));
   const shownActivity = $derived(filterActivity(activity, filter));
   const kindNames: { id: ActivityKind; label: string }[] = [{ id: 'event', label: 'Events' }, { id: 'notice', label: 'Notices' }, { id: 'task', label: 'Tasks' }];
@@ -86,6 +88,20 @@
       }
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load older posts.';
+    }
+  }
+  /** Loads older pages until the chosen date is on screen or nothing older is left (at most 30 pages). */
+  async function reach() {
+    reaching = true;
+    try {
+      for (let i = 0; i < 30 && from && moreShown; i++) {
+        const oldest = oldestDay(posts, activity, view);
+        if (oldest && oldest < from) break;
+        await older();
+        if (error) break;
+      }
+    } finally {
+      reaching = false;
     }
   }
   async function post(e: SubmitEvent) {
@@ -144,8 +160,10 @@
         <button type="button" aria-pressed={kinds.includes(k.id)} onclick={() => toggleKind(k.id)}>{k.label}</button>
       {/each}
     {/if}
-    <label class="since">From <input type="date" bind:value={from} /></label>
-    {#if filtering(filter)}<button type="button" onclick={() => { kinds = []; from = ''; }}>Show everything</button>{/if}
+    <label class="since">From <input type="date" bind:value={from} onchange={reach} /></label>
+    <label class="since">From person <select bind:value={by}><option value="">Everyone</option>{#each members as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}</select></label>
+    {#if reaching}<span class="quiet" role="status">Loading older entries</span>{/if}
+    {#if filtering(filter)}<button type="button" onclick={() => { kinds = []; from = ''; by = ''; }}>Show everything</button>{/if}
   </div>
   {#if canPost && view !== 'activity'}<form onsubmit={post}>
     <label for="feed-text">Write a post</label>
