@@ -139,3 +139,23 @@ func TestDeletingForEveryoneHidesTheFileAtOnceAndTheSweepDestroysIt(t *testing.T
 		t.Fatalf("after the hold the file is destroyed: %s", state)
 	}
 }
+
+func TestTheFileSweepNeverDestroysAFileOnALiveChatMessage(t *testing.T) {
+	f, ctx := newFx(t)
+	withFiles(t, f)
+	dm, _ := f.c.Start(ctx, f.pat, StartInput{With: []string{f.samM}})
+	id := upload(t, f, f.pat, jpegWithLocation())
+	m, err := f.c.SendWith(ctx, f.pat, dm.ID, "photo", []string{id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.tick(72 * time.Hour)
+	if _, err := f.c.Files.(*blobs.Service).Sweep(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, rc, err := f.c.OpenAttachment(ctx, f.sam, m.ID, id); err != nil {
+		t.Fatalf("a chat file survives the sweep that removes files of records that are gone: %v", err)
+	} else {
+		rc.Close()
+	}
+}
