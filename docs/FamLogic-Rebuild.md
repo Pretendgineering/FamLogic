@@ -5952,6 +5952,8 @@ Find anything a person may see, across modules and groups, without AI.
 - [ ] Search button, keyboard shortcut, Home tile and optional Steward access. Works without AI.
 - [ ] Add a feature…
 
+**Built in task 1 (Proposed engineering choices):** the `search` package, its API (`GET /v1/search` with `q`, `module`, `kind`, `group`, `from`, `to`, `limit`; modules, suggestions, recent and saved searches) and the tasks adapter. There is no index on disk: each module's adapter reads as the person with its own record rules and the core fans out over their groups, labelling each hit with its module and group; counts are of the hits returned to that person. Every word of a query must appear in a record. Recent (20) and saved (50) searches keep only words and filters, so rerunning applies current permissions; suggestions come only from the person's own recent searches. A module adds itself by implementing `search.Adapter` and passing `searchtest.Run` (every hit opens directly, an outsider gets nothing, taking access away removes the hit at once). Not built: the calendar, recipes, contacts, profiles, board and feed adapters, the person filter, attachment filenames and permitted document contents, the screens, Home tile, shortcut and Steward access.
+
 ##### Functions
 
 - [ ] Search “Toyota” and open a result straight into its own group and module.

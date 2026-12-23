@@ -66,6 +66,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/rewards"
 	"github.com/pretendgineering/famlogic/server/internal/routines"
 	"github.com/pretendgineering/famlogic/server/internal/safefetch"
+	"github.com/pretendgineering/famlogic/server/internal/search"
 	"github.com/pretendgineering/famlogic/server/internal/serverstatus"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/store"
@@ -223,6 +224,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	feedSvc := &feed.Service{Records: recordsSvc}
 	boardSvc := &board.Service{Records: recordsSvc}
+	searchSvc := &search.Service{Groups: groupSvc, Adapters: []search.Adapter{tasks.SearchAdapter{S: taskSvc}}}
+	searchHistory := &search.History{DB: db}
 	albumSvc := &albums.Service{Records: recordsSvc, Files: blobSvc}
 	pollSvc := &polls.Service{Records: recordsSvc, DB: db}
 	calendarSvc.Polls = pollSvc
@@ -393,6 +396,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Calendar:           calendarSvc,
 			Feed:               feedSvc,
 			Board:              boardSvc,
+			Search:             searchSvc,
+			SearchHistory:      searchHistory,
 			Albums:             albumSvc,
 			Immich:             immichAPI,
 			Polls:              pollSvc,
