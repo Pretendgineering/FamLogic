@@ -467,6 +467,16 @@ class ServerRoundTripTest {
         b.profiles.delete(gid, pet.id)
     }
 
+    // Export My Data: what it would hold, then a real zip.
+    private suspend fun exportRoundTrip(b: ApiBackend, gid: String) {
+        val preview = b.export.preview(gid, listOf("tasks", "contacts"), "", "")
+        assertTrue(preview.included.any { it.id == "contacts" })
+        val zip = b.export.make(gid, listOf("tasks", "contacts"), "", "")
+        assertTrue(zip.length() > 0)
+        assertEquals("PK", zip.readBytes().take(2).toByteArray().decodeToString())
+        zip.delete()
+    }
+
     // ISO-02, client half: a tool is switched off while an editor for it is open. Every later call from that editor is
     // refused in the server's plain words, nothing is written, the tool reads as off on the next fetch, and switching it
     // on again brings back exactly the same data.
@@ -508,6 +518,7 @@ class ServerRoundTripTest {
         toolOffRoundTrip(b, gid)
         vaccinesRoundTrip(b, gid)
         vetVisitRoundTrip(b, gid)
+        exportRoundTrip(b, gid)
         vaultRoundTrip(b, gid, mine)
         maintenanceRoundTrip(b, gid)
         timelinesAndWakeRoundTrip(b, gid, mine)
