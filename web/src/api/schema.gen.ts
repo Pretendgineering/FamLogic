@@ -7624,6 +7624,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/cameras/{cameraId}/displays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Shared screens allowed to show a camera
+         * @description Only a group admin. A shared screen shows a camera only when it is granted that one camera here, apart from anyone's own viewing grant.
+         */
+        get: operations["listCameraDisplays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/cameras/{cameraId}/displays/{displayId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cameraId: string;
+                displayId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Let a shared screen show a camera
+         * @description Only a group admin. The screen must be one of this group's shared screens. Without this the screen never shows the camera, whoever is at it.
+         */
+        put: operations["grantCameraDisplay"];
+        post?: never;
+        /**
+         * Take back a shared screen's grant
+         * @description Only a group admin. The screen's next picture is refused.
+         */
+        delete: operations["revokeCameraDisplay"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/cameras/{cameraId}/snapshot": {
         parameters: {
             query?: never;
@@ -11786,6 +11837,9 @@ export interface components {
             /** @description With the password, sent to the camera as Basic authentication. */
             username?: string;
             password?: string;
+        };
+        CameraDisplayList: {
+            displayIds: string[];
         };
         CameraViewer: {
             membershipId: string;
@@ -38515,6 +38569,154 @@ export interface operations {
                 groupId: string;
                 cameraId: string;
                 membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Taken back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listCameraDisplays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cameraId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraDisplayList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    grantCameraDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cameraId: string;
+                displayId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Granted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    revokeCameraDisplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                cameraId: string;
+                displayId: string;
             };
             cookie?: never;
         };

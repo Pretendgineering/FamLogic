@@ -579,6 +579,9 @@ export class Api {
   cameraViewers = (groupId: string, cameraId: string) => this.call<{ viewers: CameraViewer[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/viewers`);
   grantCameraView = (groupId: string, cameraId: string, membershipId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/viewers/${encodeURIComponent(membershipId)}`);
   revokeCameraView = (groupId: string, cameraId: string, membershipId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/viewers/${encodeURIComponent(membershipId)}`);
+  cameraDisplays = (groupId: string, cameraId: string) => this.call<{ displayIds: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/displays`);
+  grantCameraDisplay = (groupId: string, cameraId: string, displayId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/displays/${encodeURIComponent(displayId)}`);
+  revokeCameraDisplay = (groupId: string, cameraId: string, displayId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/cameras/${encodeURIComponent(cameraId)}/displays/${encodeURIComponent(displayId)}`);
   /** One picture from a camera, read just now. It is shown and dropped, never kept. */
   async cameraSnapshot(groupId: string, cameraId: string): Promise<Blob> {
     const t = this.token();

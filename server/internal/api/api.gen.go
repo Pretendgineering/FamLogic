@@ -5033,6 +5033,11 @@ type Camera struct {
 // CameraStatus How the last read went: unknown before any read, ok, or offline after a failed read.
 type CameraStatus string
 
+// CameraDisplayList defines model for CameraDisplayList.
+type CameraDisplayList struct {
+	DisplayIds []string `json:"displayIds"`
+}
+
 // CameraList defines model for CameraList.
 type CameraList struct {
 	Cameras []Camera `json:"cameras"`
