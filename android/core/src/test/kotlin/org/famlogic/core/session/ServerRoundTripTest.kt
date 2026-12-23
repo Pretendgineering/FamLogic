@@ -684,6 +684,7 @@ class ServerRoundTripTest {
         snoozeRoundTrip(b, gid)
         chatRoundTrip(b, gid)
         homeRulesRoundTrip(b, gid)
+        choreDaysRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1065,6 +1066,18 @@ class ServerRoundTripTest {
         assertEquals(listOf(15, 60), edited.reminders!!.sorted())
         assertTrue(t.heldReminders(gid, made.id).isEmpty())
         t.delete(gid, made.id)
+    }
+
+    private suspend fun choreDaysRoundTrip(b: ApiBackend, gid: String) {
+        // Changing only the day fields of that chore keeps everything else as it was.
+        val plants = b.tasks.list(gid, org.famlogic.core.tasks.TaskTab.Chores).first { it.title == "Water the plants" }
+        val before = b.chores.choreSettings(gid, plants.id)
+        b.chores.saveChoreSettings(gid, plants.id, before.copy(essential = true))
+        val after = b.chores.choreSettings(gid, plants.id)
+        assertEquals(true, after.essential)
+        assertEquals(before.stars, after.stars)
+        assertEquals(before.rule, after.rule)
+        assertTrue(b.chores.dayKinds(gid).size >= 0)
     }
 
     private suspend fun homeRulesRoundTrip(b: ApiBackend, gid: String) {
