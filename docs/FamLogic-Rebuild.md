@@ -2530,6 +2530,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S32 task 4 (23 December 2026).** A vote on where to go: the trip hosts shared polls, which follow the trip's audience (everyone, or the owner and travelers) and are re-aligned whenever travelers or sharing change, so a person taken off the trip loses its votes. A closed poll does not change the trip by itself. Not built yet: the countdown tile and reminders, document expiry reminders, archive and templates.
 
+**Built in S32 task 5 (23 December 2026).** Pre-trip reminders: a daily sweep tells the trip's maker and named travelers a week before and the day before the first day, once each, with the trip's name and the number of days only. Archived trips and trips without a start date are skipped. Not built yet: document expiry reminders, a countdown tile bound to a trip (the Countdown tile already counts down to a trip that is on the calendar), archive and templates.
+
 #### Acceptance · `QA-TRAVEL` · not run
 
 - [ ] A traveler changes a hotel in a restricted itinerary. The public calendar and location feed acquire no address or inferred trip details.
@@ -5713,6 +5715,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 **Built in S30 task 3 (23 December 2026).** A credential is accepted for the first time, on two routes only: list tasks and open one task, each with the tasks Read grant. Every use checks the credential (not revoked, paused or expired, its maker's account on, its one group, the exact grant, the maker still holding the right as an ordinary member), then the route's own checks as the maker, so the result is the intersection. Every other route and every write refuses a credential until it is opted in one route at a time. MCP tools, event subscriptions and webhooks are not built.
 
 **Built in S30 task 4 (23 December 2026).** A credential with the Tick off grant (the tasks area's own `complete` action) may tick a checklist item or complete a task; nothing else. The record says what it did ("through AI and API access: <name>" on a task's history line or checklist item; a person's own ticks stay unmarked). Completing over unmet prerequisites is a person's decision and is refused for a credential. Creating, editing, assigning, deleting and all other routes still refuse credentials until each is opted in.
+
+**Built in S30 task 5 (23 December 2026).** The MCP door, `POST /v1/mcp`, accepts only an agent credential and offers the same operations as the opted-in HTTP routes as tools: list_tasks and get_task (Read), tick_item and complete_task (Tick off). A tool is listed and callable only while the credential holds its grant and its maker still holds the right, and a call runs the same checks and service as the maker and is marked as made through the credential. Event subscriptions and webhooks are not built.
 
 #### Acceptance · `QA-API` · not run
 

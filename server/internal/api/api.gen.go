@@ -4195,6 +4195,21 @@ func (e ListTasksParamsTab) Valid() bool {
 	}
 }
 
+// Defines values for McpCallJSONBodyJsonrpc.
+const (
+	N20 McpCallJSONBodyJsonrpc = "2.0"
+)
+
+// Valid indicates whether the value is a known member of the McpCallJSONBodyJsonrpc enum.
+func (e McpCallJSONBodyJsonrpc) Valid() bool {
+	switch e {
+	case N20:
+		return true
+	default:
+		return false
+	}
+}
+
 // AcceptChecklistTemplateRequest defines model for AcceptChecklistTemplateRequest.
 type AcceptChecklistTemplateRequest struct {
 	ChangeId string  `json:"changeId"`
@@ -5354,6 +5369,98 @@ type ChangeMealRequest struct {
 	Servings        *int    `json:"servings,omitempty"`
 	Slot            *string `json:"slot,omitempty"`
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
+}
+
+// ChatContactSet defines model for ChatContactSet.
+type ChatContactSet struct {
+	Approved  bool   `json:"approved"`
+	ContactId string `json:"contactId"`
+
+	// MembershipId The person who may only message approved contacts.
+	MembershipId string `json:"membershipId"`
+}
+
+// ChatConversation defines model for ChatConversation.
+type ChatConversation struct {
+	CreatedAt string `json:"createdAt"`
+	Id        string `json:"id"`
+
+	// Kind channel, direct or multi.
+	Kind         string       `json:"kind"`
+	LastAt       string       `json:"lastAt"`
+	Mine         bool         `json:"mine"`
+	Participants []ChatPerson `json:"participants"`
+	Supervised   bool         `json:"supervised"`
+
+	// SupervisedBy Names of guardians currently supervising someone in it.
+	SupervisedBy []string `json:"supervisedBy"`
+	Title        string   `json:"title"`
+
+	// ViaSupervision I can read it only through Chat Supervision, and cannot write.
+	ViaSupervision bool `json:"viaSupervision"`
+}
+
+// ChatConversationList defines model for ChatConversationList.
+type ChatConversationList struct {
+	Conversations []ChatConversation `json:"conversations"`
+}
+
+// ChatInterval defines model for ChatInterval.
+type ChatInterval struct {
+	// EndAt Empty while supervision is on.
+	EndAt      string     `json:"endAt"`
+	Guardian   ChatPerson `json:"guardian"`
+	Id         string     `json:"id"`
+	StartAt    string     `json:"startAt"`
+	Supervised ChatPerson `json:"supervised"`
+}
+
+// ChatMessage defines model for ChatMessage.
+type ChatMessage struct {
+	Id string `json:"id"`
+
+	// Kind message, or system for a permanent notice.
+	Kind     string `json:"kind"`
+	Mine     bool   `json:"mine"`
+	Sender   string `json:"sender"`
+	SenderId string `json:"senderId"`
+	SentAt   string `json:"sentAt"`
+	Text     string `json:"text"`
+}
+
+// ChatMessageList defines model for ChatMessageList.
+type ChatMessageList struct {
+	Messages []ChatMessage `json:"messages"`
+}
+
+// ChatPerson defines model for ChatPerson.
+type ChatPerson struct {
+	MembershipId string `json:"membershipId"`
+	Name         string `json:"name"`
+}
+
+// ChatSend defines model for ChatSend.
+type ChatSend struct {
+	Text string `json:"text"`
+}
+
+// ChatStart defines model for ChatStart.
+type ChatStart struct {
+	Title *string `json:"title,omitempty"`
+
+	// With Membership ids, one for a direct conversation or several for a private one.
+	With []string `json:"with"`
+}
+
+// ChatSupervision defines model for ChatSupervision.
+type ChatSupervision struct {
+	Mine []ChatInterval `json:"mine"`
+	Of   []ChatInterval `json:"of"`
+}
+
+// ChatSupervisionSet defines model for ChatSupervisionSet.
+type ChatSupervisionSet struct {
+	Supervised bool `json:"supervised"`
 }
 
 // ChecklistTemplate defines model for ChecklistTemplate.
@@ -9254,6 +9361,18 @@ type RedeemPairingCodeRequest struct {
 // RedeemPairingCodeRequestDeviceKind defines model for RedeemPairingCodeRequest.DeviceKind.
 type RedeemPairingCodeRequestDeviceKind string
 
+// ReminderSnooze defines model for ReminderSnooze.
+type ReminderSnooze struct {
+	Id        string    `json:"id"`
+	RecordRef string    `json:"recordRef"`
+	WakeAt    time.Time `json:"wakeAt"`
+}
+
+// ReminderSnoozeList defines model for ReminderSnoozeList.
+type ReminderSnoozeList struct {
+	Snoozes []ReminderSnooze `json:"snoozes"`
+}
+
 // RenewMaintenanceRenewalRequest defines model for RenewMaintenanceRenewalRequest.
 type RenewMaintenanceRenewalRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -10547,6 +10666,13 @@ type SkipChoreRequest struct {
 	Reason *string `json:"reason,omitempty"`
 }
 
+// SnoozeReminderRequest defines model for SnoozeReminderRequest.
+type SnoozeReminderRequest struct {
+	// RecordRef The id of the task or event whose reminder is put off.
+	RecordRef string    `json:"recordRef"`
+	Until     time.Time `json:"until"`
+}
+
 // StartJourneyRequest defines model for StartJourneyRequest.
 type StartJourneyRequest struct {
 	// Destination A name for where I am going. Ignored when a place is chosen.
@@ -11310,6 +11436,11 @@ type GroupChangesParams struct {
 	Limit *int   `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListChatMessagesParams defines parameters for ListChatMessages.
+type ListChatMessagesParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // GetChoreFairnessParams defines parameters for GetChoreFairness.
 type GetChoreFairnessParams struct {
 	// Week Any date in the week, as YYYY-MM-DD. Default this week.
@@ -11584,6 +11715,17 @@ type TimelineNowParams struct {
 	Subject *string `form:"subject,omitempty" json:"subject,omitempty"`
 }
 
+// McpCallJSONBody defines body for McpCall for application/json ContentType.
+type McpCallJSONBody struct {
+	Id      any                    `json:"id,omitempty"`
+	Jsonrpc McpCallJSONBodyJsonrpc `json:"jsonrpc"`
+	Method  string                 `json:"method"`
+	Params  *map[string]any        `json:"params,omitempty"`
+}
+
+// McpCallJSONBodyJsonrpc defines model for McpCallJSONBody.Jsonrpc.
+type McpCallJSONBodyJsonrpc string
+
 // SearchParams defines parameters for Search.
 type SearchParams struct {
 	Q string `form:"q" json:"q"`
@@ -11668,6 +11810,18 @@ type SetFrigateJSONRequestBody = SetFrigateRequest
 
 // MatchFrigateCameraJSONRequestBody defines body for MatchFrigateCamera for application/json ContentType.
 type MatchFrigateCameraJSONRequestBody = MatchFrigateRequest
+
+// SetChatContactJSONRequestBody defines body for SetChatContact for application/json ContentType.
+type SetChatContactJSONRequestBody = ChatContactSet
+
+// StartChatConversationJSONRequestBody defines body for StartChatConversation for application/json ContentType.
+type StartChatConversationJSONRequestBody = ChatStart
+
+// SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
+type SendChatMessageJSONRequestBody = ChatSend
+
+// SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
+type SetChatSupervisionJSONRequestBody = ChatSupervisionSet
 
 // OfferChecklistTemplatesJSONRequestBody defines body for OfferChecklistTemplates for application/json ContentType.
 type OfferChecklistTemplatesJSONRequestBody = ChecklistTemplateOffersRequest
@@ -12185,6 +12339,9 @@ type RespondSafetySosJSONRequestBody = SafetySosRespondRequest
 // SetScreenPinJSONRequestBody defines body for SetScreenPin for application/json ContentType.
 type SetScreenPinJSONRequestBody = SetScreenPinRequest
 
+// SnoozeReminderJSONRequestBody defines body for SnoozeReminder for application/json ContentType.
+type SnoozeReminderJSONRequestBody = SnoozeReminderRequest
+
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest
 
@@ -12307,6 +12464,9 @@ type JoinWithInvitationJSONRequestBody = JoinWithInvitationRequest
 
 // PreviewInvitationJSONRequestBody defines body for PreviewInvitation for application/json ContentType.
 type PreviewInvitationJSONRequestBody = InvitationToken
+
+// McpCallJSONRequestBody defines body for McpCall for application/json ContentType.
+type McpCallJSONRequestBody McpCallJSONBody
 
 // TotpBeginJSONRequestBody defines body for TotpBegin for application/json ContentType.
 type TotpBeginJSONRequestBody = PasswordRequest

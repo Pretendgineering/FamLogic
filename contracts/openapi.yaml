@@ -8538,6 +8538,106 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/snoozes:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listReminderSnoozes
+      summary: My snoozed reminders
+      description: |
+        Only the signed-in person's own, soonest first. Snoozing changes only the person's own reminder; shared due dates and other people's reminders are unchanged.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The waiting snoozes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderSnoozeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: snoozeReminder
+      summary: Put my reminder for a task or event off until a time
+      description: |
+        The reminder returns at that time as an ordinary notice, once. Only a task or an event the person can read can be snoozed; nothing in Safety can. The time must be from now up to 30 days ahead, and a person may have 50 waiting at once.
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SnoozeReminderRequest'
+      responses:
+        '201':
+          description: Snoozed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReminderSnooze'
+        '400':
+          description: The time is not allowed, or too many are waiting.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such task or event for this person.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/snoozes/{snoozeId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: snoozeId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: cancelReminderSnooze
+      summary: Cancel one of my snoozes
+      tags: [tasks]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Cancelled. The reminder does not come back.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such waiting snooze of yours.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/tasks/{taskId}/held-reminders:
     parameters:
       - name: groupId
@@ -13813,6 +13913,47 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/mcp:
+    post:
+      operationId: mcpCall
+      summary: Model Context Protocol door for agent credentials
+      description: One JSON-RPC 2.0 message per request (initialize, ping, tools/list, tools/call). Only an agent credential works here, never a person's sign-in, and the group is the credential's own. A tool is listed and callable only while the credential holds its grant and its maker still holds the right; each call runs the same checks and the same service as the matching HTTP route, as the maker, and what it writes is marked as made through the credential.
+      tags: [agents]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [jsonrpc, method]
+              properties:
+                jsonrpc:
+                  type: string
+                  enum: ['2.0']
+                id: {}
+                method:
+                  type: string
+                params:
+                  type: object
+                  additionalProperties: true
+      responses:
+        '200':
+          description: A JSON-RPC result or error.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '202':
+          description: A notification, accepted.
+        '401':
+          description: Not signed in with an active agent credential.
           content:
             application/json:
               schema:
@@ -26280,6 +26421,325 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChatConversations
+      summary: My conversations
+      description: "The group channel, every conversation I am in, and any I can read only through Chat Supervision. Supervision is shown to everyone in a conversation, including people who join later."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatConversationList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: startChatConversation
+      summary: Start a conversation
+      description: "Direct with one person, private with several. A person who may only message approved contacts needs approval first, and nobody can start a conversation with them unapproved; joining a group never opens a way to message a child."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatStart'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatConversation'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/messages:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChatMessages
+      summary: Read a conversation
+      description: "Newest first, only what I may read: my own history window, plus supervised periods for a guardian. Message bodies are sealed on the server but not end-to-end encrypted, and an elevated Server Admin read is possible and audited."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessageList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: sendChatMessage
+      summary: Send a message
+      description: "Only people in the conversation send. A guardian reading through supervision cannot write."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSend'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatMessage'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/supervision:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getChatSupervision
+      summary: Chat Supervision I run and who supervises me
+      description: "As a guardian, my own intervals. For everyone, who currently supervises me. Nothing is covert."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSupervision'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/supervision/{membershipId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setChatSupervision
+      summary: Turn Chat Supervision on or off for a member
+      description: "Only a guardian who is also a Group Admin. Turning it on never exposes earlier messages, and each change leaves a permanent notice in every conversation the person is in."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSupervisionSet'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatInterval'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/contacts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setChatContact
+      summary: Approve or remove a contact
+      description: "Only a guardian who is also a Group Admin. Approval lets someone who may only message approved contacts message this person."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatContactSet'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not read it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -29515,6 +29975,35 @@ components:
       properties:
         activityDays:
           type: integer
+    ReminderSnooze:
+      type: object
+      required: [id, recordRef, wakeAt]
+      properties:
+        id:
+          type: string
+        recordRef:
+          type: string
+        wakeAt:
+          type: string
+          format: date-time
+    ReminderSnoozeList:
+      type: object
+      required: [snoozes]
+      properties:
+        snoozes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ReminderSnooze'
+    SnoozeReminderRequest:
+      type: object
+      required: [recordRef, until]
+      properties:
+        recordRef:
+          type: string
+          description: The id of the task or event whose reminder is put off.
+        until:
+          type: string
+          format: date-time
     CreateTaskRequest:
       type: object
       required: [title, changeId]
@@ -34170,3 +34659,82 @@ components:
         accuracyM: {type: number, format: double}
         at: {type: string}
         live: {type: boolean, description: "False when older than three minutes: the last position from outside the person's private zones."}
+    ChatPerson:
+      type: object
+      required: [membershipId, name]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+    ChatConversation:
+      type: object
+      required: [id, kind, title, participants, mine, viaSupervision, supervised, supervisedBy, createdAt, lastAt]
+      properties:
+        id: {type: string}
+        kind: {type: string, description: "channel, direct or multi."}
+        title: {type: string}
+        participants: {type: array, items: {$ref: '#/components/schemas/ChatPerson'}}
+        mine: {type: boolean}
+        viaSupervision: {type: boolean, description: "I can read it only through Chat Supervision, and cannot write."}
+        supervised: {type: boolean}
+        supervisedBy: {type: array, items: {type: string}, description: "Names of guardians currently supervising someone in it."}
+        createdAt: {type: string}
+        lastAt: {type: string}
+    ChatConversationList:
+      type: object
+      required: [conversations]
+      properties:
+        conversations: {type: array, items: {$ref: '#/components/schemas/ChatConversation'}}
+    ChatStart:
+      type: object
+      required: [with]
+      properties:
+        title: {type: string}
+        with: {type: array, items: {type: string}, description: "Membership ids, one for a direct conversation or several for a private one."}
+    ChatSend:
+      type: object
+      required: [text]
+      properties:
+        text: {type: string}
+    ChatMessage:
+      type: object
+      required: [id, senderId, sender, kind, text, sentAt, mine]
+      properties:
+        id: {type: string}
+        senderId: {type: string}
+        sender: {type: string}
+        kind: {type: string, description: "message, or system for a permanent notice."}
+        text: {type: string}
+        sentAt: {type: string}
+        mine: {type: boolean}
+    ChatMessageList:
+      type: object
+      required: [messages]
+      properties:
+        messages: {type: array, items: {$ref: '#/components/schemas/ChatMessage'}}
+    ChatInterval:
+      type: object
+      required: [id, supervised, guardian, startAt, endAt]
+      properties:
+        id: {type: string}
+        supervised: {$ref: '#/components/schemas/ChatPerson'}
+        guardian: {$ref: '#/components/schemas/ChatPerson'}
+        startAt: {type: string}
+        endAt: {type: string, description: "Empty while supervision is on."}
+    ChatSupervision:
+      type: object
+      required: [mine, of]
+      properties:
+        mine: {type: array, items: {$ref: '#/components/schemas/ChatInterval'}}
+        of: {type: array, items: {$ref: '#/components/schemas/ChatInterval'}}
+    ChatSupervisionSet:
+      type: object
+      required: [supervised]
+      properties:
+        supervised: {type: boolean}
+    ChatContactSet:
+      type: object
+      required: [membershipId, contactId, approved]
+      properties:
+        membershipId: {type: string, description: "The person who may only message approved contacts."}
+        contactId: {type: string}
+        approved: {type: boolean}

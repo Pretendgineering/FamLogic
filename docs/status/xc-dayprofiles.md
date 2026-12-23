@@ -6,4 +6,6 @@ Piece 14: reminders before a task is due (up to five, assignees or owner), with 
 
 Piece 12: event reminders can follow each person's kind of day (only on or never on), held reminders shown to the person, unknown kinds still reminded (migration `calendar_reminder_kinds`, additive). Task reminders do not exist yet.
 
+Snooze (XC-SNOOZE) is tracked in its own review record, `XC-SNOOZE-T1`: snooze a task or event reminder until a time (migration `reminder_snoozes`, additive). Place arrival and the shortcut list are still to build.
+
 Piece 15: a person's today and a task's due day follow their home time zone (the zone of a place they marked as home), not UTC, for task reminders, returning early from time away, progress trackers and outside calendar times without a zone.

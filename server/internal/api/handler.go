@@ -116,6 +116,8 @@ type Deps struct {
 	Vault VaultService
 	// Chores serves chores and their occurrences. Nil leaves them off.
 	Chores ChoreService
+	// Snoozes serves a person's own snoozed reminders. Nil leaves them off.
+	Snoozes SnoozeService
 	// Timers serves timers and stopwatches. Nil leaves them off.
 	Timers TimerService
 	// Progress serves the Progress Tracker. Nil leaves it off.
@@ -139,12 +141,16 @@ type Deps struct {
 	Agents AgentService
 	// AgentAuth accepts an agent credential on the few routes that opt in. Nil refuses every credential.
 	AgentAuth AgentAuth
+	// MCP serves the Model Context Protocol door for agent credentials. Nil leaves it off.
+	MCP MCPGroups
 	// PlaceReminders serves personal place reminders. Nil leaves them off.
 	PlaceReminders PlaceReminderService
 	// MapServices serves the outside map services, off until a server admin switches them on. Nil leaves them off.
 	MapServices MapServicesService
 	// Journeys serves "I'm leaving now" and ETA sharing. Nil leaves them off.
 	Journeys JourneyService
+	// Chat serves conversations and messages. Nil leaves them off.
+	Chat ChatService
 	// Safety serves check-ins and arrival windows. Nil leaves them off.
 	Safety SafetyService
 	// Blobs serves file uploads and downloads. Nil leaves them off.
@@ -266,6 +272,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks, d.AgentAuth)
+			if d.MCP != nil {
+				mcpRoutes(mux, d.Groups, d.MCP, d.Tasks)
+			}
 			if tt, ok := d.Tasks.(TemplateService); ok {
 				templateRoutes(mux, d.Identity, d.Groups, tt)
 			}
@@ -310,6 +319,9 @@ func Handler(d Deps) http.Handler {
 		if d.Safety != nil && d.Groups != nil {
 			safetyRoutes(mux, d.Identity, d.Groups, d.Safety)
 		}
+		if d.Chat != nil && d.Groups != nil {
+			chatRoutes(mux, d.Identity, d.Groups, d.Chat)
+		}
 		if d.Agents != nil && d.Groups != nil {
 			agentRoutes(mux, d.Identity, d.Groups, d.Agents)
 		}
@@ -324,6 +336,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Places != nil && d.Groups != nil {
 			placeRoutes(mux, d.Identity, d.Groups, d.Places)
+		}
+		if d.Snoozes != nil && d.Groups != nil {
+			snoozeRoutes(mux, d.Identity, d.Groups, d.Snoozes)
 		}
 		if d.Timers != nil && d.Groups != nil {
 			timerRoutes(mux, d.Identity, d.Groups, d.Timers)

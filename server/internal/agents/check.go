@@ -99,3 +99,12 @@ func (s *Service) Touch(ctx context.Context, credentialID string) error {
 	_, err := s.DB.ExecContext(ctx, `UPDATE agent_credentials SET last_used_at = ? WHERE id = ?`, stamp(s.now()), credentialID)
 	return err
 }
+
+// GroupOf says which group the credential holding secret was made for, without deciding anything:
+// a caller that does not name a group (MCP, which has one URL for every group) needs it to ask Authorize.
+// An unknown secret answers false.
+func (s *Service) GroupOf(ctx context.Context, secret string) (string, bool) {
+	var g string
+	err := s.DB.QueryRowContext(ctx, `SELECT group_id FROM agent_credentials WHERE secret_hash = ?`, hash(secret)).Scan(&g)
+	return g, err == nil
+}
