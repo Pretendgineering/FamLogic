@@ -71,7 +71,7 @@ class CarHomeModel(
     val state: StateFlow<CarHomeState> = _state
     /** Maintenance, fuel and the driver card of the car's vehicle. Filled only while parked, emptied the moment it is not. */
     val parked = CarParkedModel(maintenance, scope)
-    private var groupId = ""
+    private var currentGroup = ""
 
     /** Every change of state ends here, so the parked-only data can never outlive being parked. */
     private fun mutate(change: (CarHomeState) -> CarHomeState) {
@@ -80,7 +80,7 @@ class CarHomeModel(
         _state.value = after
         val wasParked = before.car.effective == DriveState.Parked
         val isParked = after.active && after.car.effective == DriveState.Parked
-        if (isParked && !wasParked) after.profile?.let { parked.load(groupId, it.vehicleId) }
+        if (isParked && !wasParked) after.profile?.let { parked.load(currentGroup, it.vehicleId) }
         if (!isParked && wasParked) parked.clear()
     }
 
@@ -88,7 +88,7 @@ class CarHomeModel(
         val b = backend() ?: return
         scope.launch {
             when (val r = b.profile(groupId, deviceId)) {
-                is CarLookup.Car -> { this@CarHomeModel.groupId = groupId; mutate { s ->
+                is CarLookup.Car -> { currentGroup = groupId; mutate { s ->
                     val keep = s.car.driver?.takeIf { d -> r.profile.drivers.any { it.membershipId == d.membershipId } }
                     s.copy(active = true, profile = r.profile, car = s.car.chooseDriver(keep).withRestrictions(CarRestrictions(r.profile.openWhileDriving)))
                 } }
