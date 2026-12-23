@@ -32,6 +32,7 @@ const people = [
   { membershipId: 'm4', state: 'paused', at: '' },
 ];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
+const journeys = [];
 await page.route('**/v1/**', (route) => {
   const req = route.request();
   const u = new URL(req.url());
@@ -64,6 +65,20 @@ await page.route('**/v1/**', (route) => {
   }
   if (u.pathname === '/v1/groups/g1/location/people') return json({ people });
   if (u.pathname === '/v1/groups/g1/location/viewers') return json({ viewers: settings.sharing ? settings.viewers.map((v) => ({ membershipId: v, precision: settings.precision })) : [] });
+  const jm = u.pathname.match(/^\/v1\/groups\/g1\/journeys(?:\/(incoming|saved|[^/]+))?(?:\/([^/]+))?$/);
+  if (jm) {
+    const [, a, b] = jm;
+    if (!a && req.method() === 'GET') return json({ journeys: journeys.filter((j) => j.status === 'active') });
+    if (!a && req.method() === 'POST') {
+      const body = req.postDataJSON();
+      calls.push(`JOURNEY ${body.destination} ${body.minutes} ${(body.recipients ?? []).map((r) => `${r.member}:${r.departure ? 'd' : ''}${r.eta ? 'e' : ''}`).join(',')}`);
+      journeys.push({ id: 'j1', destination: body.destination, placeId: '', status: 'active', startedAt: '2026-12-23T10:00:00Z', expiresAt: '2026-12-23T13:00:00Z', etaAt: new Date(Date.now() + body.minutes * 60000).toISOString(), etaState: body.minutes ? 'ok' : 'unavailable', recipients: (body.recipients ?? []).map((r) => ({ ...r, name: 'Casey' })) });
+      return json(journeys.at(-1), 201);
+    }
+    if (a === 'incoming') return json({ journeys: [{ id: 'j9', traveller: 'Sam', travellerId: 'm3', destination: 'School', startedAt: '2026-12-23T10:00:00Z', expiresAt: '2026-12-23T13:00:00Z', etaAt: new Date(Date.now() + 12 * 60000).toISOString(), etaState: 'ok' }] });
+    if (a === 'saved') return json({ journeys: [] });
+    if (b === 'arrive') { journeys[0].status = 'arrived'; calls.push('ARRIVE'); return json(journeys[0]); }
+  }
   return route.abort();
 });
 await page.goto(base + '#/groups/map');
@@ -96,6 +111,20 @@ await save.click();
 await page.waitForSelector('text=Place saved.');
 check(calls.includes('PLACE Gran 51.52,-0.2 150 false'), 'the place was saved with a comma decimal read correctly');
 await page.waitForSelector('.map >> text=Gran');
+const jtext = async () => await page.locator('section[aria-label=Journeys]').innerText();
+await page.waitForSelector('text=Sam is going to School');
+check((await jtext()).includes('About 12 minutes') || (await jtext()).includes('About 11 minutes'), 'an incoming estimate is in words');
+await page.getByRole('button', { name: 'I am leaving now' }).waitFor();
+check(await page.getByRole('button', { name: 'I am leaving now' }).isDisabled(), 'a journey without a destination could be started');
+await page.fill('.journeys label:has-text("Destination") input', 'Soccer practice');
+await page.fill('.journeys label:has-text("My estimate") input', '25');
+await page.selectOption('.journeys label:has-text("Casey") select', { label: 'My ETA only' });
+await page.getByRole('button', { name: 'I am leaving now' }).click();
+await page.waitForSelector('text=You are on your way.');
+check(calls.includes('JOURNEY Soccer practice 25 m2:e'), 'the journey was started with ETA only for Casey: ' + calls.join('|'));
+await page.getByRole('button', { name: 'I got to Soccer practice' }).click();
+await page.waitForSelector('text=Arrived.');
+check(calls.includes('ARRIVE'), 'arrival was sent');
 await ctx.close();
 await browser.close();
 server.close();
