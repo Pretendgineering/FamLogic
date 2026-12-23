@@ -43,7 +43,61 @@ func homeLayout(l homelayout.Layout) HomeLayout {
 		names := l.PageNames
 		out.PageNames = &names
 	}
+	out.PageRules = homePageRules(l.PageRules)
 	return out
+}
+
+func homePageRules(r *homelayout.PageRules) *HomePageRules {
+	if r == nil {
+		return nil
+	}
+	out := HomePageRules{Mode: HomePageRulesMode(r.Mode), Rules: make([]HomePageRule, 0, len(r.Rules))}
+	for _, x := range r.Rules {
+		o := HomePageRule{Page: x.Page}
+		if len(x.Days) > 0 {
+			d := make([]HomePageRuleDays, 0, len(x.Days))
+			for _, v := range x.Days {
+				d = append(d, HomePageRuleDays(v))
+			}
+			o.Days = &d
+		}
+		if x.From != "" {
+			f, t := x.From, x.To
+			o.From, o.To = &f, &t
+		}
+		if x.Kind != "" {
+			k := x.Kind
+			o.Kind = &k
+		}
+		out.Rules = append(out.Rules, o)
+	}
+	return &out
+}
+
+func layoutPageRules(r *HomePageRules) *homelayout.PageRules {
+	if r == nil {
+		return nil
+	}
+	out := homelayout.PageRules{Mode: string(r.Mode), Rules: make([]homelayout.PageRule, 0, len(r.Rules))}
+	for _, x := range r.Rules {
+		o := homelayout.PageRule{Page: x.Page}
+		if x.Days != nil {
+			for _, d := range *x.Days {
+				o.Days = append(o.Days, string(d))
+			}
+		}
+		if x.From != nil {
+			o.From = *x.From
+		}
+		if x.To != nil {
+			o.To = *x.To
+		}
+		if x.Kind != nil {
+			o.Kind = *x.Kind
+		}
+		out.Rules = append(out.Rules, o)
+	}
+	return &out
 }
 
 func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
@@ -108,6 +162,7 @@ func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
 		if in.PageNames != nil {
 			l.PageNames = *in.PageNames
 		}
+		l.PageRules = layoutPageRules(in.PageRules)
 		for _, i := range in.Items {
 			l.Items = append(l.Items, homeItem(i))
 		}
@@ -252,6 +307,7 @@ func homeRoutes(mux *http.ServeMux, id Identity, gs Groups, h Home) {
 		if in.PageNames != nil {
 			l.PageNames = *in.PageNames
 		}
+		l.PageRules = layoutPageRules(in.PageRules)
 		for _, i := range in.Items {
 			l.Items = append(l.Items, homeItem(i))
 		}

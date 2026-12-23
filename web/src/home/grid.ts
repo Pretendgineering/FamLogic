@@ -1,13 +1,15 @@
 // The Home grid engine (spec: Grid rules, design trial D10). Pure and
 // deterministic, so the same fixtures can prove the same result on every client.
 //
+import type { HomePageRules } from '../api/client';
+
 // A layout keeps each tile at a stable logical place. Rearranging tries, in
 // order: an open drop, a swap with an equal-sized tile, (when the policy allows)
 // shrinking neighbours within their minimum, then pushing neighbours down. Gaps
 // the person left are never closed except by Compact. Every operation returns the
 // previous layout, so undo is exact.
 export type Item = { id: string; tile: string; w: number; h: number; col: number; row: number; settings?: Record<string, unknown> };
-export type Layout = { columns: number; pageRows: number; items: Item[]; pageNames?: string[] };
+export type Layout = { columns: number; pageRows: number; items: Item[]; pageNames?: string[]; pageRules?: HomePageRules };
 export type Policy = 'push' | 'shrink';
 export type Mode = 'open' | 'swap' | 'shrink' | 'push' | 'unchanged' | 'refused';
 export type Result = { layout: Layout; undo: Layout; mode: Mode; moved: string[] };

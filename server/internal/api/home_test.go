@@ -489,3 +489,89 @@ func TestHomeBadgesFollowMute(t *testing.T) {
 		t.Fatalf("signed out: %d", rec.Code)
 	}
 }
+
+func TestHomePageRules(t *testing.T) {
+	dir := t.TempDir()
+	db, err := store.Open(filepath.Join(dir, "h.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	ctx := context.Background()
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := tiles.Load()
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Home: &homelayout.Service{DB: db, Tiles: cat}})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	u := "/v1/groups/" + cedar.GroupID + "/home?surface=phone&mode=standard"
+	items := []map[string]any{{"id": "c1", "tile": "clock", "w": 2, "h": 2, "col": 0, "row": 0}}
+	save := func(v int, extra map[string]any) int {
+		body := map[string]any{"baseVersion": v, "columns": 4, "pageRows": 4, "items": items}
+		for k, x := range extra {
+			body[k] = x
+		}
+		return do(h, "PUT", u, jt.Token, body).Code
+	}
+	rules := func() *HomePageRules {
+		var l HomeLayout
+		_ = json.Unmarshal(do(h, "GET", u, jt.Token, nil).Body.Bytes(), &l)
+		return l.PageRules
+	}
+	if rules() != nil {
+		t.Fatal("a layout starts with no rules, so none run")
+	}
+	if c := save(0, nil); c != 200 || rules() != nil {
+		t.Fatalf("a save with no rules: %d", c)
+	}
+	school := map[string]any{"mode": "suggest", "rules": []map[string]any{
+		{"page": 1, "days": []string{"mon", "tue", "mon"}, "from": "06:30", "to": "08:30"},
+		{"page": 2, "kind": "kind_school"},
+	}}
+	if c := save(1, map[string]any{"pageRules": school}); c != 200 {
+		t.Fatalf("save rules: %d", c)
+	}
+	got := rules()
+	if got == nil || got.Mode != "suggest" || len(got.Rules) != 2 || len(*got.Rules[0].Days) != 2 || *got.Rules[0].From != "06:30" || *got.Rules[1].Kind != "kind_school" {
+		t.Fatalf("rules read back (days de-duplicated): %+v", got)
+	}
+	// An older app's save leaves the rules out and cannot wipe them.
+	if c := save(2, nil); c != 200 || rules() == nil || len(rules().Rules) != 2 {
+		t.Fatalf("an older app's save wiped the rules")
+	}
+	// Mode automatic is allowed; the rules are checked.
+	bad := []map[string]any{
+		{"mode": "sometimes", "rules": []any{}},
+		{"mode": "suggest", "rules": []map[string]any{{"page": 20, "days": []string{"mon"}}}},
+		{"mode": "suggest", "rules": []map[string]any{{"page": 1}}},
+		{"mode": "suggest", "rules": []map[string]any{{"page": 1, "days": []string{"funday"}}}},
+		{"mode": "suggest", "rules": []map[string]any{{"page": 1, "from": "08:00"}}},
+		{"mode": "suggest", "rules": []map[string]any{{"page": 1, "from": "25:00", "to": "26:00"}}},
+		{"mode": "suggest", "rules": []map[string]any{{"page": 1, "kind": "has space"}}},
+	}
+	for i, b := range bad {
+		if c := save(3, map[string]any{"pageRules": b}); c != 400 {
+			t.Fatalf("bad rules %d: %d", i, c)
+		}
+	}
+	tooMany := make([]map[string]any, 21)
+	for i := range tooMany {
+		tooMany[i] = map[string]any{"page": 0, "days": []string{"sat"}}
+	}
+	if c := save(3, map[string]any{"pageRules": map[string]any{"mode": "automatic", "rules": tooMany}}); c != 400 {
+		t.Fatalf("21 rules: %d", c)
+	}
+	// Off with no rules clears them.
+	if c := save(3, map[string]any{"pageRules": map[string]any{"mode": "off", "rules": []any{}}}); c != 200 || rules() != nil {
+		t.Fatalf("off and empty should clear: %d %+v", c, rules())
+	}
+	// Off with rules keeps the rules but runs nothing.
+	if c := save(4, map[string]any{"pageRules": map[string]any{"mode": "off", "rules": []map[string]any{{"page": 0, "days": []string{"sun"}}}}}); c != 200 || rules() == nil || rules().Mode != "off" || len(rules().Rules) != 1 {
+		t.Fatalf("off with rules: %d", c)
+	}
+}

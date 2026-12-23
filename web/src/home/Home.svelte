@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HomeStarters } from '../api/client';
+  import { onDestroy, onMount, tick } from 'svelte';
+  import { Api, ApiError, type GroupMembership, type HomePageRule, type HomeStarters } from '../api/client';
   import { usable } from '../lib/groups';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -12,6 +12,7 @@
   import TileGallery from './TileGallery.svelte';
   import QuickAdd from '../quickadd/QuickAdd.svelte';
   import { pageLabel, withPageName, MAX_PAGE_NAME } from './pages';
+  import { DAYS, describeRule, localDate, MAX_RULES, newRule, pickPage, ruleIsComplete, usesKind, withRules } from './pagerules';
   import { cellAt, describeMove, gridFor, keyStep, pageCount, placement, surfaceFor, type Surface } from './geometry';
   import Clock from './tiles/Clock.svelte';
   import GroupSummary from './tiles/GroupSummary.svelte';
@@ -78,7 +79,7 @@
     try {
       const saved = await api.getHome(group.groupId, surface, viewMode);
       if (saved) {
-        layout = { columns: saved.columns, pageRows: saved.pageRows, items: saved.items.map((i) => ({ ...i })), ...(saved.pageNames?.length ? { pageNames: [...saved.pageNames] } : {}) };
+        layout = { columns: saved.columns, pageRows: saved.pageRows, items: saved.items.map((i) => ({ ...i })), ...(saved.pageNames?.length ? { pageNames: [...saved.pageNames] } : {}), ...(saved.pageRules ? { pageRules: { mode: saved.pageRules.mode, rules: saved.pageRules.rules.map((r) => ({ ...r })) } } : {}) };
         version = saved.version;
         managed = saved.managed;
         hasSaved = true;
@@ -99,6 +100,58 @@
     }
     undoStack = [];
     loading = false;
+    void applyRules();
+  }
+
+  // ---- pages by time of day (IDEA-022) ------------------------------------
+  // The rules only choose a page, and only when Home opens or the person comes back to it: they never
+  // move a tile and never interrupt something open. Suggest offers the page; Automatic goes to it.
+  let suggestion = $state<number | null>(null);
+  let kinds = $state<{ id: string; name: string }[]>([]);
+  async function dayKind(): Promise<string | undefined> {
+    try {
+      const k = await api.dayKinds(group.groupId);
+      kinds = k.profiles.map((p) => ({ id: p.id, name: p.name }));
+      const r = await api.dayProfileDays(group.groupId, k.me, localDate(new Date()), 1);
+      return r.days[0]?.profileId;
+    } catch {
+      return undefined; // without the day's kind, only rules that need it stay quiet
+    }
+  }
+  async function applyRules() {
+    suggestion = null;
+    const rules = layout.pageRules;
+    if (!rules || rules.mode === 'off' || arranging || loading || choosing || total < 2) return;
+    const kind = usesKind(rules) ? await dayKind() : undefined;
+    const page = pickPage(rules, new Date(), kind, total);
+    if (page === null) return;
+    if (rules.mode === 'automatic') {
+      await tick();
+      goPage(page);
+    } else {
+      suggestion = page;
+    }
+  }
+  function onVisible() {
+    if (document.visibilityState === 'visible') void applyRules();
+  }
+  let rulesOpen = $state(false);
+  async function openRules() {
+    rulesOpen = !rulesOpen;
+    if (rulesOpen && kinds.length === 0) await dayKind();
+  }
+  function setRules(next: { mode: 'off' | 'suggest' | 'automatic'; rules: HomePageRule[] }) {
+    commit(withRules(layout, next), 'Page rules changed.');
+  }
+  const rulesNow = $derived(layout.pageRules ?? { mode: 'off' as const, rules: [] as HomePageRule[] });
+  function editRule(i: number, change: Partial<HomePageRule>) {
+    const list = rulesNow.rules.map((r, j) => (j === i ? { ...r, ...change } : r));
+    setRules({ mode: rulesNow.mode, rules: list });
+  }
+  function toggleDay(i: number, day: NonNullable<HomePageRule['days']>[number], on: boolean) {
+    const cur = rulesNow.rules[i].days ?? [];
+    const days = DAYS.map((d) => d.id).filter((d) => (d === day ? on : cur.includes(d)));
+    editRule(i, { days });
   }
 
   $effect(() => {
@@ -135,6 +188,8 @@
         pageRows: layout.pageRows,
         items: layout.items,
         pageNames: layout.pageNames ?? [],
+        // A rule with nothing to hold on is kept on screen to finish, but is not sent.
+        pageRules: { mode: rulesNow.mode, rules: rulesNow.rules.filter(ruleIsComplete) },
       });
       version = r.version;
       if (notice?.kind === 'error') notice = null;
@@ -335,6 +390,7 @@
     window.addEventListener('famlogic:prefs', onPrefs);
     window.addEventListener('resize', onResize);
     window.addEventListener('online', retry);
+    document.addEventListener('visibilitychange', onVisible);
   });
   onDestroy(() => {
     clearTimeout(saveTimer);
@@ -343,6 +399,7 @@
     window.removeEventListener('famlogic:prefs', onPrefs);
     window.removeEventListener('resize', onResize);
     window.removeEventListener('online', retry);
+    document.removeEventListener('visibilitychange', onVisible);
   });
 </script>
 
@@ -396,6 +453,62 @@
         </label>
       {/each}
     </fieldset>
+  {/if}
+
+  {#if arranging && !loading}
+    <div class="pagerules">
+      <Button variant="secondary" onclick={() => void openRules()}>{rulesOpen ? 'Hide pages by time of day' : 'Pages by time of day'}</Button>
+      {#if rulesOpen}
+        <p class="hint">Choose which of your pages opens first by day, time or kind of day. This only picks a page when Home opens or you come back to it. It never moves a tile, and you can always switch page yourself.</p>
+        <label class="rulemode">When it applies
+          <select aria-label="Pages by time of day" value={rulesNow.mode} onchange={(e) => setRules({ mode: e.currentTarget.value as 'off' | 'suggest' | 'automatic', rules: rulesNow.rules })}>
+            <option value="off">Off</option>
+            <option value="suggest">Suggest the page</option>
+            <option value="automatic">Open the page</option>
+          </select>
+        </label>
+        {#each rulesNow.rules as r, i (i)}
+          <fieldset class="rule">
+            <legend>Rule {i + 1}</legend>
+            <label>Open
+              <select aria-label={`Rule ${i + 1} page`} value={r.page} onchange={(e) => editRule(i, { page: Number(e.currentTarget.value) })}>
+                {#each Array(Math.max(Math.min(total, 20), r.page + 1)) as _, p (p)}<option value={p}>{pageLabel(layout.pageNames, p)}</option>{/each}
+              </select>
+            </label>
+            <div class="days" role="group" aria-label={`Rule ${i + 1} days`}>
+              {#each DAYS as d (d.id)}
+                <label class="day"><input type="checkbox" checked={r.days?.includes(d.id) ?? false} onchange={(e) => toggleDay(i, d.id, e.currentTarget.checked)} />{d.label}</label>
+              {/each}
+            </div>
+            <div class="times">
+              <label>From <input type="time" aria-label={`Rule ${i + 1} from`} value={r.from ?? ''} onchange={(e) => { const v = e.currentTarget.value; editRule(i, v ? { from: v, to: r.to || v } : { from: undefined, to: undefined }); }} /></label>
+              <label>To <input type="time" aria-label={`Rule ${i + 1} to`} value={r.to ?? ''} onchange={(e) => { const v = e.currentTarget.value; editRule(i, v ? { to: v, from: r.from || v } : { from: undefined, to: undefined }); }} /></label>
+            </div>
+            {#if kinds.length}
+              <label>Kind of day
+                <select aria-label={`Rule ${i + 1} kind of day`} value={r.kind ?? ''} onchange={(e) => editRule(i, { kind: e.currentTarget.value || undefined })}>
+                  <option value="">Any</option>
+                  {#each kinds as k (k.id)}<option value={k.id}>{k.name}</option>{/each}
+                </select>
+              </label>
+            {/if}
+            <p class="hint">{describeRule(r, kinds.find((k) => k.id === r.kind)?.name)}</p>
+            <Button variant="secondary" onclick={() => setRules({ mode: rulesNow.mode, rules: rulesNow.rules.filter((_, j) => j !== i) })}>Remove rule {i + 1}</Button>
+          </fieldset>
+        {/each}
+        {#if rulesNow.rules.length < MAX_RULES}
+          <Button variant="secondary" onclick={() => setRules({ mode: rulesNow.mode === 'off' ? 'suggest' : rulesNow.mode, rules: [...rulesNow.rules, newRule(Math.min(1, Math.max(total - 1, 0)))] })}>Add a rule</Button>
+        {/if}
+      {/if}
+    </div>
+  {/if}
+
+  {#if suggestion !== null && !arranging}
+    <div class="suggest" role="status">
+      <span>Open {pageLabel(layout.pageNames, suggestion)}?</span>
+      <Button variant="secondary" onclick={() => { const p = suggestion; suggestion = null; if (p !== null) goPage(p); }}>Go to {pageLabel(layout.pageNames, suggestion)}</Button>
+      <Button variant="secondary" onclick={() => (suggestion = null)}>Not now</Button>
+    </div>
   {/if}
 
   {#if !loading && !choosing && total > 1}
@@ -629,6 +742,15 @@
     padding: 0 var(--s2);
     min-width: 0;
   }
+  .pagerules, .rule { display: grid; gap: var(--s2); }
+  .rule { border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2); margin: 0; }
+  .rule label, .rulemode { display: grid; gap: var(--s1); font-size: var(--font-hint); color: var(--c-muted); }
+  .rule select, .rule input[type='time'], .rulemode select { font: inherit; min-height: var(--control-min); padding: 0 var(--s2); min-width: 0; }
+  .days { display: flex; flex-wrap: wrap; gap: var(--s2); }
+  .day { display: flex !important; align-items: center; gap: var(--s1); min-height: var(--control-min); }
+  .times { display: flex; flex-wrap: wrap; gap: var(--s3); }
+  .pagerules .hint { margin: 0; font-size: var(--font-hint); color: var(--c-muted); }
+  .suggest { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2); }
   .pagebreak {
     position: absolute;
     left: 0;
