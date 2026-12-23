@@ -68,6 +68,8 @@ class FakeBoard(var offline: Boolean = false, var canMake: Boolean = true, var c
     override suspend fun canAcknowledge(groupId: String, boardId: String) = interact
     override suspend fun acknowledge(groupId: String, noticeId: String) { extra += "ack $noticeId" }
     override suspend fun events(groupId: String) = listOf("e1" to "Swim lesson, 28 Dec")
+    var expired = listOf(notice("old", "b1", "Bake sale", "Cakes on Saturday").copy(expires = OffsetDateTime.parse("2026-12-10T00:00:00Z")))
+    override suspend fun archive(groupId: String, boardId: String) = if (boardId == "b1") expired else emptyList()
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -93,6 +95,28 @@ class BoardTest {
         rule.onNodeWithText("Bins").assertExists()
         rule.onAllNodesWithText("Urgent").onFirst().assertExists()
         assertEquals(listOf("n3", "n2", "n1"), m.state.value.top.map { it.id })
+    }
+
+    @Test fun expiredNoticesAreReadInTheArchiveOfTheOpenBoard() {
+        val m = model(FakeBoard())
+        rule.setContent { FamTheme(UiPrefs()) { BoardScreen(m, {}) } }
+        rule.onNodeWithText("Bake sale").assertDoesNotExist()
+        rule.onNodeWithText("Expired notices").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Bake sale").assertExists()
+        rule.onNodeWithText("Cakes on Saturday").assertExists()
+        rule.onNodeWithText("Mira Cedar \u00b7 Expired 10 December").assertExists()
+        rule.onNodeWithText("Hide expired notices").performClick()
+        rule.onNodeWithText("Bake sale").assertDoesNotExist()
+    }
+
+    @Test fun anEmptyArchiveSaysSo() {
+        val b = FakeBoard().also { it.expired = emptyList() }
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { BoardScreen(m, {}) } }
+        rule.onNodeWithText("Expired notices").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("No expired notices").assertExists()
     }
 
     @Test fun postingANoticeSendsItsSettings() {
