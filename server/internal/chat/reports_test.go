@@ -8,6 +8,7 @@ import (
 
 func TestReportingNeedsAReasonReachesReviewersOnlyAndCannotBeDuplicated(t *testing.T) {
 	f, ctx := newFx(t)
+	f.c.SetModerator(ctx, f.jules, f.julesM, true)
 	ch := channelOf(t, f)
 	m, _ := f.c.Send(ctx, f.pat, ch, "something unkind")
 	f.sent = nil
@@ -45,6 +46,7 @@ func TestReportingNeedsAReasonReachesReviewersOnlyAndCannotBeDuplicated(t *testi
 
 func TestOnlyReviewersListAndOpenReportsAndTheyAreLogged(t *testing.T) {
 	f, ctx := newFx(t)
+	f.c.SetModerator(ctx, f.jules, f.julesM, true)
 	ch := channelOf(t, f)
 	m, _ := f.c.Send(ctx, f.pat, ch, "first words")
 	f.c.Edit(ctx, f.pat, m.ID, "second words")
@@ -80,6 +82,7 @@ func TestOnlyReviewersListAndOpenReportsAndTheyAreLogged(t *testing.T) {
 
 func TestAReportedMessageIsHeldPastThirtyDaysUntilTheReportIsClosed(t *testing.T) {
 	f, ctx := newFx(t)
+	f.c.SetModerator(ctx, f.jules, f.julesM, true)
 	ch := channelOf(t, f)
 	m, _ := f.c.Send(ctx, f.pat, ch, "reported then deleted")
 	r, _ := f.c.ReportMessage(ctx, f.sam, m.ID, "rude")
@@ -110,6 +113,7 @@ func TestAReportedMessageIsHeldPastThirtyDaysUntilTheReportIsClosed(t *testing.T
 
 func TestAReviewerCanRemoveAMessageForEveryoneAndOnlyOnce(t *testing.T) {
 	f, ctx := newFx(t)
+	f.c.SetModerator(ctx, f.jules, f.julesM, true)
 	ch := channelOf(t, f)
 	f.tick(48 * time.Hour) // far outside the sender's own window
 	m, _ := f.c.Send(ctx, f.pat, ch, "bad old message")
@@ -145,5 +149,86 @@ func TestAReviewerCanRemoveAMessageForEveryoneAndOnlyOnce(t *testing.T) {
 	f.db.QueryRow(`SELECT length(sealed) FROM chat_messages WHERE id = ?`, m.ID).Scan(&n)
 	if n != 0 {
 		t.Fatal("emptied when they do")
+	}
+}
+
+func TestAReportWithNobodyToReviewItSaysSoAndNamesWhoElseToTalkTo(t *testing.T) {
+	f, ctx := newFx(t)
+	ch := channelOf(t, f)
+	m, _ := f.c.Send(ctx, f.jules, ch, "a message")
+	// nobody has been named to review reports; Sam is made a Group Admin to talk to
+	if _, err := f.db.Exec(`UPDATE memberships SET is_group_admin = 1 WHERE id = ?`, f.samM); err != nil {
+		t.Fatal(err)
+	}
+	r, err := f.c.ReportMessage(ctx, f.robin, m.ID, "it frightened me")
+	if err != nil || r.Reviewers == nil || *r.Reviewers != 0 {
+		t.Fatalf("nobody can review it, and the reporter is told so: %v %+v n=%d", err, r, *r.Reviewers)
+	}
+	if len(r.TalkTo) != 1 || r.TalkTo[0] != "Sam" {
+		t.Fatalf("the Group Admins the reporter could talk to instead (not the sender, not the reporter): %v", r.TalkTo)
+	}
+	if err := f.c.SetModerator(ctx, f.jules, f.patM, true); err != nil {
+		t.Fatal(err)
+	}
+	l, _ := f.c.Reports(ctx, f.pat)
+	if len(l) != 1 || l[0].Reviewers != nil {
+		t.Fatalf("the saved report is still there for when a reviewer exists: %+v", l)
+	}
+	// with a reviewer available the count says so and nobody else is suggested
+	m2, _ := f.c.Send(ctx, f.jules, ch, "another")
+	r2, _ := f.c.ReportMessage(ctx, f.robin, m2.ID, "again")
+	if r2.Reviewers == nil || *r2.Reviewers != 1 || len(r2.TalkTo) != 0 {
+		t.Fatalf("one reviewer, no suggestion: %+v", r2)
+	}
+}
+
+func TestOnlyANamedPersonReviewsAndBeingAGroupAdminIsNotEnough(t *testing.T) {
+	f, ctx := newFx(t)
+	ch := channelOf(t, f)
+	m, _ := f.c.Send(ctx, f.pat, ch, "words")
+	r, _ := f.c.ReportMessage(ctx, f.sam, m.ID, "rude")
+	if _, err := f.c.Reports(ctx, f.jules); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("Jules is a Group Admin and holds every grant, yet reviews nothing until named: %v", err)
+	}
+	if _, err := f.c.Review(ctx, f.jules, r.ID); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("not even to open one: %v", err)
+	}
+	if _, err := f.c.Resolve(ctx, f.jules, r.ID, true); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("or to remove a message: %v", err)
+	}
+	if err := f.c.SetModerator(ctx, f.pat, f.patM, true); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("an adult who is not a Group Admin names nobody: %v", err)
+	}
+	if err := f.c.SetModerator(ctx, f.jules, "mem_nobody", true); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("someone no longer in the group: %v", err)
+	}
+	if err := f.c.SetModerator(ctx, f.jules, f.patM, true); err != nil {
+		t.Fatal(err)
+	}
+	ms, _ := f.c.Moderators(ctx, f.robin)
+	if len(ms) != 1 || ms[0].Name != "Pat" {
+		t.Fatalf("everyone in the group can see who reviews: %+v", ms)
+	}
+	if err := f.c.SetModerator(ctx, f.jules, f.patM, true); err != nil {
+		t.Fatalf("naming twice is harmless: %v", err)
+	}
+	if _, err := f.c.Review(ctx, f.pat, r.ID); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a named reviewer still cannot review a report about their own message: %v", err)
+	}
+	m2, _ := f.c.Send(ctx, f.jules, ch, "other words")
+	r2, _ := f.c.ReportMessage(ctx, f.sam, m2.ID, "rude too")
+	if _, err := f.c.Review(ctx, f.pat, r2.ID); err != nil {
+		t.Fatalf("the named reviewer reviews: %v", err)
+	}
+	f.db.Exec(`UPDATE memberships SET removed_at = ? WHERE id = ?`, stamp(*f.now), f.patM)
+	if _, err := f.c.Reports(ctx, f.pat); err == nil {
+		t.Fatal("a reviewer who has left the group reviews nothing")
+	}
+	f.db.Exec(`UPDATE memberships SET removed_at = NULL WHERE id = ?`, f.patM)
+	if err := f.c.SetModerator(ctx, f.jules, f.patM, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.c.Reports(ctx, f.pat); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("un-named: %v", err)
 	}
 }

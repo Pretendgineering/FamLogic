@@ -48,8 +48,19 @@ export const reactionChoices: { emoji: string; label: string }[] = [
 
 export const unreadLabel = (n: number): string => (n > 0 ? ` (${n} unread)` : '');
 
-/** Said when reporting: who sees the report and what happens to the message. */
-export const reportExplainer =
-  'Adults in this group who are allowed to review reports will see your reason and this one message, and nothing else from the conversation. The message is kept while the report is open, even if it is deleted. The person who wrote it is not told who reported it.';
+/**
+ * Said when reporting: who sees the report and what happens to the message. Reviewers are named by a Group Admin,
+ * so the words use the real names, and say plainly when nobody has been chosen.
+ */
+export function reportExplainer(reviewers: string[]): string {
+  const who = reviewers.length > 0 ? `${reviewers.join(' and ')} ${reviewers.length === 1 ? 'is' : 'are'} chosen to review reports and will see` : 'Nobody in this group has been chosen to review reports yet. When someone is, they will see';
+  return `${who} your reason and this one message, and nothing else from the conversation. The message is kept while the report is open, even if it is deleted. The person who wrote it is not told who reported it.`;
+}
+
+/** Said after reporting when nobody can review it: it is saved, and who else the person could talk to. */
+export function noReviewerLine(talkTo: string[]): string {
+  const who = talkTo.length > 0 ? `Talk to ${talkTo.join(' or ')}, who ${talkTo.length === 1 ? 'is a Group Admin' : 'are Group Admins'} here, or to an adult you trust in person.` : 'Talk to an adult you trust in person.';
+  return `Your report is saved, but nobody here can review it yet. ${who}`;
+}
 
 export const reportStateLine = (state: string): string => (state === 'open' ? 'Waiting for review' : state === 'removed' ? 'Message removed for everyone' : 'Dismissed');

@@ -30,10 +30,16 @@ type ChatService interface {
 	Reports(ctx context.Context, a records.Actor) ([]chat.Report, error)
 	Review(ctx context.Context, a records.Actor, id string) (chat.Review, error)
 	Resolve(ctx context.Context, a records.Actor, id string, remove bool) (chat.Report, error)
+	Moderators(ctx context.Context, a records.Actor) ([]chat.Person, error)
+	SetModerator(ctx context.Context, a records.Actor, who string, on bool) error
 }
 
 func apiChatReport(r chat.Report) ChatReport {
-	return ChatReport{Id: r.ID, MessageId: r.MessageID, Conversation: r.Conversation, Reporter: r.Reporter, Reason: r.Reason, CreatedAt: r.CreatedAt, State: r.State, ResolvedBy: r.ResolvedBy, ResolvedAt: r.ResolvedAt}
+	var talk *[]string
+	if r.Reviewers != nil {
+		talk = &r.TalkTo
+	}
+	return ChatReport{Id: r.ID, MessageId: r.MessageID, Conversation: r.Conversation, Reporter: r.Reporter, Reason: r.Reason, CreatedAt: r.CreatedAt, State: r.State, ResolvedBy: r.ResolvedBy, ResolvedAt: r.ResolvedAt, Reviewers: r.Reviewers, TalkTo: talk}
 }
 
 func apiChatConversation(c chat.Conversation) ChatConversation {
@@ -247,6 +253,29 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		writeJSON(w, http.StatusOK, apiChatReport(rep))
+	})
+	route("GET "+base+"/moderators", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		ms, err := cs.Moderators(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatModeratorList{Moderators: make([]ChatPerson, 0, len(ms))}
+		for _, p := range ms {
+			out.Moderators = append(out.Moderators, ChatPerson{MembershipId: p.MembershipID, Name: p.Name})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+base+"/moderators/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatModeratorSet
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := cs.SetModerator(r.Context(), a, r.PathValue("membershipId"), in.Reviewer); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("GET "+base+"/supervision", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		v, err := cs.Supervision(r.Context(), a)

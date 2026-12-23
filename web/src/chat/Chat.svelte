@@ -6,8 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { allowed } from '../chores/stars';
-  import { canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, reactionChoices, reportExplainer, reportStateLine, sealedStatement, sentAt, supervisedLine, unreadLabel } from './words';
+  import { canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, sentAt, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -28,10 +27,12 @@
   let versionsOf = $state<Record<string, { text: string; replacedAt: string }[]>>({});
   let now = $state(Date.now());
   let reporting = $state('');
+  let reportNote = $state('');
   let reason = $state('');
   let reports = $state<ChatReport[]>([]);
   let review = $state<ChatReview | null>(null);
   let canModerate = $state(false);
+  let moderators = $state<{ membershipId: string; name: string }[]>([]);
   let note = $state('');
   let error = $state('');
 
@@ -59,8 +60,10 @@
       members = m.members;
       conversations = c.conversations;
       sup = s;
-      canModerate = allowed((await api.permissions(group.groupId, group.membershipId).catch(() => ({ entries: [] }))).entries, 'chat', 'moderate');
-      reports = canModerate ? (await api.chatReports(group.groupId).catch(() => ({ reports: [] }))).reports : [];
+      moderators = (await api.chatModerators(group.groupId).catch(() => ({ moderators: [] }))).moderators;
+      const mine = await api.chatReports(group.groupId).catch(() => null);
+      canModerate = mine !== null;
+      reports = mine?.reports ?? [];
       if (!openId && c.conversations.length > 0) openId = c.conversations[0].id;
       await loadMessages();
     } catch (e) {
@@ -111,10 +114,11 @@
     }, '');
   const sendReport = (id: string) =>
     act(`p${id}`, async () => {
-      await api.reportChat(group.groupId, id, reason);
+      const r = await api.reportChat(group.groupId, id, reason);
       reporting = '';
       reason = '';
-    }, 'Reported. Only people allowed to review reports will see it.');
+      reportNote = r.reviewers === 0 ? noReviewerLine(r.talkTo ?? []) : 'Reported. Only the people chosen to review reports will see it.';
+    }, '');
   const openReview = (id: string) =>
     act(`o${id}`, async () => {
       review = await api.reviewChat(group.groupId, id);
@@ -144,6 +148,7 @@
     <p class="quiet">{sealedStatement}</p>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#if note}<Banner kind="info">{note}</Banner>{/if}
+    {#if reportNote}<Banner kind="info">{reportNote}</Banner>{/if}
     {#if sup && sup.of.length > 0}
       <Banner kind="info">{sup.of.map((i) => i.guardian.name).join(' and ')} can read your messages sent while Chat Supervision is on.</Banner>
     {/if}
@@ -205,7 +210,7 @@
               {/if}
               {#if reporting === m.id}
                 <div class="stack" role="group" aria-label="Report this message">
-                  <p>{reportExplainer}</p>
+                  <p>{reportExplainer(moderators.map((p) => p.name))}</p>
                   <label class="f">Why are you reporting it <textarea rows="2" maxlength="500" bind:value={reason}></textarea></label>
                   <div class="acts"><Button busy={busy === `p${m.id}`} onclick={() => void sendReport(m.id)}>Send report</Button><Button variant="secondary" onclick={() => (reporting = '')}>Cancel</Button></div>
                 </div>
@@ -236,7 +241,7 @@
 {#if canModerate}
   <Card title="Reported messages">
     <div class="stack">
-      <p class="quiet">Only people allowed to review reports see this. Opening a report shows the reported message and nothing else from its conversation, and each time it is opened is recorded for the next reviewer to see.</p>
+      <p class="quiet">Only people a Group Admin has chosen to review reports see this. Opening a report shows the reported message and nothing else from its conversation, and each time it is opened is recorded for the next reviewer to see.</p>
       {#if reports.length === 0}<p class="quiet">Nothing has been reported.</p>{/if}
       <ul class="plain">
         {#each reports as r (r.id)}
@@ -277,6 +282,17 @@
     <div class="acts"><Button busy={busy === 'start'} onclick={() => void start()}>Start</Button></div>
   </div>
 </Card>
+
+{#if group.isGroupAdmin}
+  <Card title="Who reviews reports">
+    <div class="stack">
+      <p class="quiet">Being a Group Admin does not let you read reported messages. Choose the people who review them; everyone in the group can see who they are. Until someone is chosen, a report is saved and nobody can open it.</p>
+      {#each others.concat(members.filter((m) => m.membershipId === group.membershipId)) as m (m.membershipId)}
+        <label class="check"><input type="checkbox" checked={moderators.some((p) => p.membershipId === m.membershipId)} onchange={(e) => void act(`m${m.membershipId}`, () => api.setChatModerator(group.groupId, m.membershipId, e.currentTarget.checked), 'Saved.')} /> {m.displayName}</label>
+      {/each}
+    </div>
+  </Card>
+{/if}
 
 {#if sup && group.isGroupAdmin}
   <Card title="Chat Supervision">

@@ -33,6 +33,10 @@ type Report struct {
 	State        string
 	ResolvedBy   string
 	ResolvedAt   string
+	// Set only on the report just made: how many people can review it, and, when nobody can, the Group Admins
+	// the reporter could talk to instead.
+	Reviewers *int
+	TalkTo    []string
 }
 
 // Review is a reported message as a reviewer sees it: the message and every earlier text, and who has looked.
@@ -117,12 +121,22 @@ func (s *Service) ReportMessage(ctx context.Context, a records.Actor, messageID,
 	}
 	s.tellReviewers(ctx, a.GroupID, id, me.id, r.sender)
 	rep, _, _, _, err := s.reportRow(ctx, a.GroupID, id)
-	return rep, err
+	if err != nil {
+		return rep, err
+	}
+	n := len(s.reviewers(ctx, a.GroupID, me.id, r.sender))
+	rep.Reviewers = &n
+	rep.TalkTo = []string{}
+	if n == 0 {
+		rep.TalkTo = s.admins(ctx, a.GroupID, me.id, r.sender)
+	}
+	return rep, nil
 }
 
-// reviewers are the people who hold the moderate action, other than the reporter and the person reported.
+// reviewers are the people a Group Admin has named to review reports, other than those given, who are still in
+// the group. Being a Group Admin is not enough.
 func (s *Service) reviewers(ctx context.Context, group string, not ...string) []member {
-	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM memberships WHERE group_id = ?`, group)
+	rows, err := s.DB.QueryContext(ctx, `SELECT membership_id FROM chat_moderators WHERE group_id = ? ORDER BY named_at, membership_id`, group)
 	if err != nil {
 		return nil
 	}
@@ -142,13 +156,91 @@ outer:
 				continue outer
 			}
 		}
-		m, err := s.member(ctx, group, id)
-		if err != nil {
-			continue
-		}
-		if ok, err := s.can(ctx, m.account, group, "moderate"); err == nil && ok {
+		if m, err := s.member(ctx, group, id); err == nil && m.removed == "" {
 			out = append(out, m)
 		}
+	}
+	return out
+}
+
+// reviewerOnly lets through someone who has been named to review reports.
+func (s *Service) reviewerOnly(ctx context.Context, a records.Actor) error {
+	if err := s.need(ctx, a, "view"); err != nil {
+		return err
+	}
+	me, err := s.me(ctx, a)
+	if err != nil {
+		return err
+	}
+	for _, m := range s.reviewers(ctx, a.GroupID) {
+		if m.id == me.id {
+			return nil
+		}
+	}
+	return ErrNotAllowed
+}
+
+// Moderators lists the people named to review reports, visible to everyone who can use chat so that nobody
+// reports into the dark.
+func (s *Service) Moderators(ctx context.Context, a records.Actor) ([]Person, error) {
+	if err := s.need(ctx, a, "view"); err != nil {
+		return nil, err
+	}
+	out := []Person{}
+	for _, m := range s.reviewers(ctx, a.GroupID) {
+		out = append(out, Person{MembershipID: m.id, Name: m.name})
+	}
+	return out, nil
+}
+
+// SetModerator names or un-names a reviewer. Only a Group Admin does this, and only for someone still in the
+// group who holds chat access; naming is the explicit act the spec asks for, never a side effect of a role.
+func (s *Service) SetModerator(ctx context.Context, a records.Actor, who string, on bool) error {
+	if err := s.need(ctx, a, "view"); err != nil {
+		return err
+	}
+	me, err := s.me(ctx, a)
+	if err != nil {
+		return err
+	}
+	if !me.admin {
+		return ErrNotAllowed
+	}
+	t, err := s.member(ctx, a.GroupID, who)
+	if err != nil || t.removed != "" {
+		return ErrNotFound
+	}
+	if !on {
+		_, err = s.DB.ExecContext(ctx, `DELETE FROM chat_moderators WHERE group_id = ? AND membership_id = ?`, a.GroupID, who)
+		return err
+	}
+	if ok, err := s.can(ctx, t.account, a.GroupID, "view"); err != nil || !ok {
+		return ErrBad
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO chat_moderators (group_id, membership_id, named_by, named_at) VALUES (?, ?, ?, ?)`, a.GroupID, who, me.id, stamp(s.now()))
+	return err
+}
+
+// admins are the names of the group's current Group Admins other than the people given.
+func (s *Service) admins(ctx context.Context, group string, not ...string) []string {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id, display_name FROM memberships WHERE group_id = ? AND is_group_admin = 1 AND removed_at IS NULL ORDER BY display_name`, group)
+	if err != nil {
+		return []string{}
+	}
+	defer rows.Close()
+	out := []string{}
+outer:
+	for rows.Next() {
+		var id, name string
+		if rows.Scan(&id, &name) != nil {
+			continue
+		}
+		for _, n := range not {
+			if id == n {
+				continue outer
+			}
+		}
+		out = append(out, name)
 	}
 	return out
 }
@@ -165,7 +257,7 @@ func (s *Service) tellReviewers(ctx context.Context, group, report string, not .
 // Reports lists reports for people who may review them, open ones first, newest first. It shows the reason and
 // who reported, never the message.
 func (s *Service) Reports(ctx context.Context, a records.Actor) ([]Report, error) {
-	if err := s.need(ctx, a, "moderate"); err != nil {
+	if err := s.reviewerOnly(ctx, a); err != nil {
 		return nil, err
 	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM chat_reports WHERE group_id = ? ORDER BY (state = 'open') DESC, created_at DESC, id DESC LIMIT 200`, a.GroupID)
@@ -197,7 +289,7 @@ func (s *Service) Reports(ctx context.Context, a records.Actor) ([]Report, error
 // Opening it is recorded, and the people who reviewed it are shown. Nobody reviews a report about their own
 // message or one they made themselves.
 func (s *Service) Review(ctx context.Context, a records.Actor, id string) (Review, error) {
-	if err := s.need(ctx, a, "moderate"); err != nil {
+	if err := s.reviewerOnly(ctx, a); err != nil {
 		return Review{}, err
 	}
 	me, err := s.me(ctx, a)
@@ -274,7 +366,7 @@ func (s *Service) allVersions(ctx context.Context, group, id string) ([]Version,
 // Resolve closes an open report: dismiss it, or remove the message for everyone (a reviewer's removal, outside
 // the sender's windows). Removing leaves the same placeholder and starts the 30 day hold from now.
 func (s *Service) Resolve(ctx context.Context, a records.Actor, id string, remove bool) (Report, error) {
-	if err := s.need(ctx, a, "moderate"); err != nil {
+	if err := s.reviewerOnly(ctx, a); err != nil {
 		return Report{}, err
 	}
 	me, err := s.me(ctx, a)

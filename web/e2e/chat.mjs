@@ -56,6 +56,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/reports') return json({ reports: [{ id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: new Date().toISOString(), state: 'open', resolvedBy: '', resolvedAt: '' }] });
   if (u.pathname === '/v1/groups/g1/chat/reports/r1') return json({ report: { id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: '', state: 'open', resolvedBy: '', resolvedAt: '' }, sender: 'Casey', sentAt: new Date().toISOString(), text: 'the reported words', deleted: false, held: true, versions: [{ text: 'older words', replacedAt: new Date().toISOString() }], reads: [{ reviewer: 'Robin', at: new Date().toISOString() }] });
   if (u.pathname === '/v1/groups/g1/chat/reports/r1/resolve') { const b = req.postDataJSON(); calls.push(`RESOLVE ${b.remove}`); return json({ id: 'r1', messageId: 'x9', conversation: 'channel', reporter: 'Sam', reason: 'It was rude', createdAt: '', state: b.remove ? 'removed' : 'dismissed', resolvedBy: 'Robin', resolvedAt: '' }); }
+  if (u.pathname === '/v1/groups/g1/chat/moderators') return json({ moderators: [{ membershipId: 'm1', name: 'Robin' }] });
+  if (u.pathname.startsWith('/v1/groups/g1/chat/moderators/')) { const b = req.postDataJSON(); calls.push(`MODERATOR ${u.pathname.split('/').pop()} ${b.reviewer}`); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/supervision' && req.method() === 'GET') return json({ mine: supervised ? [{ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }] : [], of: [] });
   if (u.pathname === '/v1/groups/g1/chat/supervision/m2') { const b = req.postDataJSON(); calls.push(`SUPERVISE ${b.supervised}`); supervised = b.supervised; return json({ id: 's1', supervised: { membershipId: 'm2', name: 'Casey' }, guardian: { membershipId: 'm1', name: 'Robin' }, startAt: '', endAt: '' }); }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"not found"}' });
@@ -89,10 +91,10 @@ await page.waitForSelector('text=This message was deleted.');
 check(calls.includes('DELETE everyone'), 'deleted for everyone leaves a placeholder');
 const casey = page.getByRole('listitem').filter({ hasText: 'Pizza tonight?' });
 await casey.getByRole('button', { name: 'Report', exact: true }).click();
-check((await text()).includes('Adults in this group who are allowed to review reports will see your reason and this one message'), 'the report form says who will see it');
+check((await text()).includes('Robin is chosen to review reports and will see your reason and this one message'), 'the report form names who will see it');
 await page.getByRole('textbox', { name: 'Why are you reporting it' }).fill('Not kind');
 await page.getByRole('button', { name: 'Send report' }).click();
-await page.waitForSelector('text=Reported. Only people allowed to review reports will see it.');
+await page.waitForSelector('text=Reported. Only the people chosen to review reports will see it.');
 check(calls.includes('REPORT Not kind'), 'a report was sent');
 await page.getByRole('button', { name: 'Review', exact: true }).click();
 await page.waitForSelector('text=the reported words');
@@ -100,6 +102,8 @@ check((await text()).includes('older words') && (await text()).includes('Opened 
 await page.getByRole('button', { name: 'Remove for everyone' }).click();
 await page.waitForSelector('text=Removed for everyone.');
 check(calls.includes('RESOLVE true'), 'a reviewer removed the message');
+await page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Who reviews reports' }) }).getByLabel('Casey').check();
+check(calls.includes('MODERATOR m2 true'), 'a Group Admin chose a reviewer: ' + calls.join('|'));
 await page.getByRole('button', { name: /Casey, Sam/ }).click();
 await page.waitForSelector('text=Seen only by supervision');
 check((await text()).includes('You can read this only through Chat Supervision. You cannot write in it.'), 'a guardian reading through supervision is told it is read only');

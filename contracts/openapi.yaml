@@ -27558,6 +27558,91 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/moderators:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: chatModerators
+      summary: Who reviews reported messages
+      description: "Visible to everyone who can use chat, so nobody reports into the dark. Nobody is a reviewer until a Group Admin names them."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatModeratorList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/moderators/{membershipId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setChatModerator
+      summary: Name or un-name a reviewer
+      description: "Group Admins only. Being a Group Admin gives no review authority by itself."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatModeratorSet'
+      responses:
+        '204':
+          description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
 components:
   securitySchemes:
     bearerAuth:
@@ -35697,6 +35782,8 @@ components:
         state: {type: string, description: "open, dismissed or removed."}
         resolvedBy: {type: string}
         resolvedAt: {type: string}
+        reviewers: {type: integer, description: "Only on a report just made: how many people can review it."}
+        talkTo: {type: array, items: {type: string}, description: "Only on a report just made with nobody to review it: Group Admins to talk to instead."}
     ChatReportList:
       type: object
       required: [reports]
@@ -35720,3 +35807,13 @@ components:
         held: {type: boolean, description: "false once the 30 day hold ended and the content was emptied."}
         versions: {type: array, items: {$ref: '#/components/schemas/ChatVersion'}}
         reads: {type: array, items: {$ref: '#/components/schemas/ChatReviewRead'}}
+    ChatModeratorList:
+      type: object
+      required: [moderators]
+      properties:
+        moderators: {type: array, items: {$ref: '#/components/schemas/ChatPerson'}}
+    ChatModeratorSet:
+      type: object
+      required: [reviewer]
+      properties:
+        reviewer: {type: boolean}

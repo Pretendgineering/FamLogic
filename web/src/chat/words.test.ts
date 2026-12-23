@@ -45,10 +45,14 @@ describe('editing and deleting words', () => {
 });
 
 describe('report words', () => {
-  it('says who sees a report and that the message is kept', async () => {
-    const { reportExplainer, reportStateLine } = await import('./words');
-    expect(reportExplainer).toContain('allowed to review reports');
-    expect(reportExplainer).toContain('kept while the report is open');
+  it('names the reviewers, or says plainly that nobody has been chosen', async () => {
+    const { reportExplainer, reportStateLine, noReviewerLine } = await import('./words');
+    expect(reportExplainer(['Pat'])).toContain('Pat is chosen to review reports');
+    expect(reportExplainer(['Pat', 'Jules'])).toContain('Pat and Jules are chosen');
+    expect(reportExplainer([])).toContain('Nobody in this group has been chosen to review reports yet');
+    expect(reportExplainer([])).toContain('kept while the report is open');
+    expect(noReviewerLine(['Sam'])).toContain('Talk to Sam, who is a Group Admin here');
+    expect(noReviewerLine([])).toContain('an adult you trust in person');
     expect(reportStateLine('open')).toBe('Waiting for review');
     expect(reportStateLine('removed')).toBe('Message removed for everyone');
     expect(reportStateLine('dismissed')).toBe('Dismissed');
