@@ -343,7 +343,7 @@ tiles:
     settings:
       - { key: name, label: Folder name, type: string, default: Folder }
       - { key: apps, label: Apps in this folder, type: string, default: "" }
-  - id: camera
+  - id: cameras
     label: Cameras
     module: cameras
     clients: [web]

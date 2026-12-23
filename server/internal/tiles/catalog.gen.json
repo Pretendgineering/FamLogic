@@ -600,7 +600,7 @@
       ]
     },
     {
-      "id": "camera",
+      "id": "cameras",
       "label": "Cameras",
       "module": "cameras",
       "clients": [

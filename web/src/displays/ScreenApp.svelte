@@ -233,8 +233,8 @@
               <MaintenanceDue readOnly {api} {sources} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('maintenance')} title={tileLabel('maintenance')} />
             {:else if it.tile === 'picture_frame'}
               <PictureFrame {api} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('picture_frame')} title={tileLabel('picture_frame')} seconds={Number(it.settings?.seconds) || 15} fit={typeof it.settings?.fit === 'string' ? it.settings.fit : 'cover'} order={typeof it.settings?.order === 'string' ? it.settings.order : 'sequential'} />
-            {:else if it.tile === 'camera'}
-              <CameraTile {api} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('camera')} title={tileLabel('camera')} seconds={Number(it.settings?.seconds) || 10} />
+            {:else if it.tile === 'cameras'}
+              <CameraTile {api} w={it.w} h={it.h} refresh={refreshNo} empty={tileEmpty('cameras')} title={tileLabel('cameras')} seconds={Number(it.settings?.seconds) || 10} />
             {:else}
               <h2>{tileLabel(it.tile)}</h2>
               <p>Still being built for screens.</p>
