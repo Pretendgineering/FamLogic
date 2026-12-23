@@ -8,6 +8,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Field from '../ui/Field.svelte';
+  import Season from '../ui/Season.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import { newChangeId } from '../lib/ids';
   import { qrSvg } from '../lib/qr';
@@ -50,6 +51,8 @@
   let docFile = $state<File | null>(null);
   let library = $state<MaintenanceDocument[] | null>(null);
   let libQuery = $state('');
+  let seasonFrom = $state('');
+  let seasonTo = $state('');
   let docTags = $state('');
   let docNotes = $state('');
   let docAlso = $state<string[]>([]);
@@ -203,6 +206,7 @@
   function reset() {
     name = location = meterName = title = on = notes = reading = amount = everyDays = everyMeter = '';
     baseline = false;
+    seasonFrom = seasonTo = '';
     kind = 'home';
     parent = '';
   }
@@ -244,7 +248,8 @@
     run(() =>
       api.createMaintenanceRule(group.groupId, detail!.asset.id, {
         title: title.trim(), everyDays: String(everyDays) ? parseInt(String(everyDays), 10) : undefined,
-        meter: String(everyMeter) ? meterId : undefined, everyMeter: String(everyMeter) ? parseFloat(String(everyMeter)) : undefined, changeId: newChangeId(),
+        meter: String(everyMeter) ? meterId : undefined, everyMeter: String(everyMeter) ? parseFloat(String(everyMeter)) : undefined,
+        ...(seasonFrom && seasonTo ? { seasonFrom, seasonTo } : {}), changeId: newChangeId(),
       }), 'Could not plan this.');
   async function tick(id: string, ticked: boolean) {
     try {
@@ -263,7 +268,7 @@
       const use = parseFloat(String(everyMeter));
       return api.changeMaintenanceRule(group.groupId, detail!.asset.id, changing!.id, {
         baseRevision: changing!.revision, effectiveFrom: on, changeId: newChangeId(),
-        ...(days > 0 ? { everyDays: days } : {}), ...(use > 0 ? { everyMeter: use } : {}),
+        ...(days > 0 ? { everyDays: days } : {}), ...(use > 0 ? { everyMeter: use } : {}), seasonFrom, seasonTo,
       });
     }, 'Could not change this schedule.');
   const renew = () =>
@@ -320,6 +325,8 @@
       error = e instanceof ApiError ? e.message : 'Could not search documents.';
     }
   }
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const mdText = (v: string) => `${parseInt(v.slice(3, 5), 10)} ${monthNames[parseInt(v.slice(0, 2), 10) - 1] ?? ''}`;
   const money = (cents: number, cur: string) => `${(cents / 100).toFixed(2)} ${cur}`;
 </script>
 
@@ -344,7 +351,8 @@
             {#if d.remaining != null}{d.dueOn ? ', ' : ''}{d.remaining < 0 ? `${-d.remaining} ${unitOf(d.rule.meter)} over` : `${d.remaining} ${unitOf(d.rule.meter)} left`}{/if}
             {#if d.rule.effectiveFrom && d.rule.effectiveFrom > today}<span class="hint">(starts {d.rule.effectiveFrom})</span>{/if}
             {#if d.rule.effectiveUntil}<span class="hint">(until {d.rule.effectiveUntil})</span>{/if}
-            {#if !d.rule.effectiveUntil}<Button variant="secondary" onclick={() => { changing = d.rule; everyDays = d.rule.everyDays ? String(d.rule.everyDays) : ''; everyMeter = d.rule.everyMeter ? String(d.rule.everyMeter) : ''; on = today; dialog = 'change'; }}>Change schedule</Button>{/if}
+            {#if d.rule.seasonFrom && d.rule.seasonTo}<span class="hint">(only {mdText(d.rule.seasonFrom)} to {mdText(d.rule.seasonTo)})</span>{/if}
+            {#if !d.rule.effectiveUntil}<Button variant="secondary" onclick={() => { changing = d.rule; seasonFrom = d.rule.seasonFrom ?? ''; seasonTo = d.rule.seasonTo ?? ''; everyDays = d.rule.everyDays ? String(d.rule.everyDays) : ''; everyMeter = d.rule.everyMeter ? String(d.rule.everyMeter) : ''; on = today; dialog = 'change'; }}>Change schedule</Button>{/if}
           </li>
         {/each}
       </ul>
@@ -694,9 +702,10 @@
       <Field label="Or every how much use" bind:value={everyMeter} type="number" />
     {/if}
     <Field label="Starts on" bind:value={on} type="date" required />
+    <Season bind:from={seasonFrom} bind:to={seasonTo} />
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
-      <Button disabled={busy || !on || !(parseInt(String(everyDays), 10) > 0 || parseFloat(String(everyMeter)) > 0)} onclick={changeSchedule}>Change</Button>
+      <Button disabled={busy || !on || !!seasonFrom !== !!seasonTo || !(parseInt(String(everyDays), 10) > 0 || parseFloat(String(everyMeter)) > 0)} onclick={changeSchedule}>Change</Button>
     {/snippet}
   </Dialog>
 {:else if dialog === 'rule'}
@@ -707,9 +716,10 @@
       <label class="f">Meter <select bind:value={meterId}>{#each meters as m (m.id)}<option value={m.id}>{m.name} ({m.unit})</option>{/each}</select></label>
       <Field label="Or every how much use" bind:value={everyMeter} type="number" />
     {/if}
+    <Season bind:from={seasonFrom} bind:to={seasonTo} />
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
-      <Button disabled={busy || !title.trim() || (!everyDays && !everyMeter)} onclick={addRule}>Save</Button>
+      <Button disabled={busy || !title.trim() || (!everyDays && !everyMeter) || !!seasonFrom !== !!seasonTo} onclick={addRule}>Save</Button>
     {/snippet}
   </Dialog>
 {/if}

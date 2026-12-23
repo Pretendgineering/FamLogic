@@ -18,6 +18,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/agents"
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/api"
 	"github.com/pretendgineering/famlogic/server/internal/backup"
@@ -54,6 +55,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/places"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/polls"
+	"github.com/pretendgineering/famlogic/server/internal/privacyzones"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/progress"
 	"github.com/pretendgineering/famlogic/server/internal/push"
@@ -275,7 +277,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
 	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
-	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc}
+	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
+	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -339,7 +342,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	// The vault bridge keeps readable Markdown notes of shared tasks in the vault
 	// folder and takes validated edits back (S12). It waits out a restore hold.
-	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}, &vault.Meetings{Records: recordsSvc, Service: meetingSvc}, &vault.Recipes{Service: recipeSvc}, &vault.MealWeeks{Service: mealSvc}}}
+	vaultEngine := &vault.Engine{DB: db, Root: layout.Vault, Families: []vault.Family{&vault.Tasks{Records: recordsSvc, Service: taskSvc}, &vault.Meetings{Records: recordsSvc, Service: meetingSvc}, &vault.Recipes{Service: recipeSvc}, &vault.MealWeeks{Service: mealSvc}, &vault.Maintenance{Records: recordsSvc}, &vault.Profiles{Records: recordsSvc}}}
 	vaultRunner := &vault.Runner{Engine: vaultEngine, Hold: func(ctx context.Context) (bool, error) { return backup.OutboundHeld(ctx, db) }, Logf: func(f string, a ...any) { fmt.Fprintf(errOut, f+"\n", a...) }}
 	go vaultRunner.Run(ctx)
 	go purgeLoop(ctx, groupSvc, &retention.Service{DB: db}, blobSvc, errOut)
@@ -372,6 +375,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			DayProfiles:        dayProfileSvc,
 			Places:             placeSvc,
 			Location:           locationSvc,
+			PrivacyZones:       zoneSvc,
+			Settings:           &settings.Service{DB: db, Cat: settingsCat},
+			Agents:             &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)},
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
 			MapServices:        mapSvc,

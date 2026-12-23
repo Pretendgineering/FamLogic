@@ -1,0 +1,10 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# AI and API access (S30): view sees the page and the person's own credentials; interact makes and stops them.
+id: api
+label: "AI and API access"
+order: 140
+actions: [view, interact, manage_area]
+grants:
+  adult: [view, interact]

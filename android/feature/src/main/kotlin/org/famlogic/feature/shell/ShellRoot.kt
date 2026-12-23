@@ -357,6 +357,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.maintenance.open(active.groupId) }
             org.famlogic.feature.maintenance.MaintenanceCard(model.maintenance)
         }
+        GroupFeature.Export -> {
+            LaunchedEffect(active.groupId) { model.exportData.open(active.groupId) }
+            org.famlogic.feature.export.ExportCard(model.exportData)
+        }
         GroupFeature.ScreenTime -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.screenTime.open(active.groupId) }
             org.famlogic.feature.screentime.ScreenTimeCard(model.screenTime, active.isGroupAdmin)

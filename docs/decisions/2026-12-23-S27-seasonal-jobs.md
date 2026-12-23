@@ -1,0 +1,1 @@
+| 2026-12-23 | Proposed (coordinator's pick, not yet Taylor's): maintenance rules get an optional yearly range shared with seasonal chores; out of season a job is quiet and one due out of season is due on the first day of the next season; no hemisphere-based catalog start months | `docs/FamLogic-Rebuild.md` Maintenance, S27 task 19 |

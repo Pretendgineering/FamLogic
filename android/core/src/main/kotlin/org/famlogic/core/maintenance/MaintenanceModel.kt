@@ -91,6 +91,7 @@ object MaintenanceWords {
         var line = d.rule.title + ": " + parts.joinToString(", ")
         if (d.rule.effectiveFrom.isNotEmpty() && d.rule.effectiveFrom > today) line += " (starts ${d.rule.effectiveFrom})"
         if (d.rule.effectiveUntil.isNotEmpty()) line += " (until ${d.rule.effectiveUntil})"
+        if (!d.rule.seasonFrom.isNullOrEmpty() && !d.rule.seasonTo.isNullOrEmpty()) line += " (${org.famlogic.core.ui.SeasonWords.range(d.rule.seasonFrom!!, d.rule.seasonTo!!)})"
         return line
     }
 
@@ -137,6 +138,9 @@ interface MaintenanceBackend {
     suspend fun card(groupId: String, assetId: String): VehicleCard? = null
     suspend fun saveCard(groupId: String, assetId: String, baseRevision: Int, fields: List<VehicleCardField>): VehicleCard = error("no server")
     suspend fun homeFeatures(groupId: String, assetId: String): List<HomeFeature> = emptyList()
+    /** Assets taken off the list; their history, documents and schedules are kept and they can be brought back. */
+    suspend fun archived(groupId: String): List<MaintenanceAsset> = emptyList()
+    suspend fun setArchived(groupId: String, asset: MaintenanceAsset, archived: Boolean): Unit = error("no server")
     suspend fun setHomeFeature(groupId: String, assetId: String, featureId: String, ticked: Boolean, changeId: String): List<HomeFeature> = error("no server")
 }
 
@@ -157,6 +161,10 @@ class ApiMaintenanceBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun renew(groupId: String, assetId: String, renewalId: String, request: RenewMaintenanceRenewalRequest) { guarded { api.renewMaintenanceRenewal(groupId, assetId, renewalId, request) } }
     override suspend fun editAsset(groupId: String, asset: MaintenanceAsset, name: String, location: String, parent: String) = guarded {
         api.editMaintenanceAsset(groupId, asset.id, org.famlogic.core.api.models.EditMaintenanceAssetRequest(baseRevision = asset.revision, changeId = newChangeId(), name = name, location = location, parent = parent))
+    }
+    override suspend fun archived(groupId: String) = guarded { api.listMaintenanceAssets(groupId).assets.filter { it.archived } }
+    override suspend fun setArchived(groupId: String, asset: MaintenanceAsset, archived: Boolean) {
+        guarded { api.editMaintenanceAsset(groupId, asset.id, org.famlogic.core.api.models.EditMaintenanceAssetRequest(baseRevision = asset.revision, changeId = newChangeId(), archived = archived)) }
     }
     override suspend fun library(groupId: String, query: String) = guarded { api.listAllMaintenanceDocuments(groupId, query.ifBlank { null }).documents }
     override suspend fun documents(groupId: String, assetId: String, query: String) = guarded { api.listMaintenanceDocuments(groupId, assetId, query.ifBlank { null }).documents }
@@ -208,11 +216,11 @@ sealed interface MaintenanceForm {
     data class Service(val title: String = "", val date: String = "", val meterId: String = "", val reading: String = "", val cost: String = "", val estimate: Boolean = false, val notes: String = "") : MaintenanceForm
     data class Edit(val name: String, val location: String, val parent: String) : MaintenanceForm
     data class Reading(val meterId: String = "", val value: String = "", val baseline: Boolean = false) : MaintenanceForm
-    data class Rule(val title: String = "", val everyDays: String = "", val meterId: String = "", val everyMeter: String = "") : MaintenanceForm
+    data class Rule(val title: String = "", val everyDays: String = "", val meterId: String = "", val everyMeter: String = "", val seasonFrom: String = "", val seasonTo: String = "") : MaintenanceForm
     data class Renewal(val kind: AddMaintenanceRenewalRequest.Kind = AddMaintenanceRenewalRequest.Kind.registration, val title: String = "", val expires: String = "") : MaintenanceForm
     data class Renew(val renewal: MaintenanceRenewal, val expires: String = "") : MaintenanceForm
     /** A rule's schedule changed from [effectiveFrom] on; blank boxes keep nothing, the rule needs days or use. */
-    data class Change(val rule: org.famlogic.core.api.models.MaintenanceRule, val everyDays: String, val everyMeter: String, val effectiveFrom: String) : MaintenanceForm
+    data class Change(val rule: org.famlogic.core.api.models.MaintenanceRule, val everyDays: String, val everyMeter: String, val effectiveFrom: String, val seasonFrom: String = "", val seasonTo: String = "") : MaintenanceForm
     data class Bin(val name: String = "", val start: String = "", val everyWeeks: Int = 1, val calendar: String = "", val reminderMinutes: Int = 360) : MaintenanceForm
     data class Fill(val quantity: String = "", val unit: LogFillUpRequest.Unit = LogFillUpRequest.Unit.l, val reading: String = "", val total: String = "", val full: Boolean = true) : MaintenanceForm
     data class Card(val revision: Int, val lines: List<VehicleCardField>) : MaintenanceForm
@@ -222,6 +230,9 @@ sealed interface MaintenanceForm {
 data class MaintenanceState(
     val loading: Boolean = true,
     val assets: List<MaintenanceAsset> = emptyList(),
+    /** Assets taken off the list, shown on request with a way to bring each back. */
+    val archived: List<MaintenanceAsset> = emptyList(),
+    val showArchived: Boolean = false,
     val detail: MaintenanceAssetDetail? = null,
     /** What a home may have, with what this one has ticked. Empty for other kinds of asset. */
     val features: List<HomeFeature> = emptyList(),
@@ -274,6 +285,7 @@ class MaintenanceModel(
         val g = groupId ?: return
         try {
             val list = b.assets(g)
+            val gone = runCatching { b.archived(g) }.getOrDefault(emptyList())
             val openId = _state.value.detail?.asset?.id
             val open = openId?.let { b.detail(g, it) }
             val rn = openId?.let { b.renewals(g, it) } ?: emptyList()
@@ -281,7 +293,7 @@ class MaintenanceModel(
             val (cd, isHeld) = open?.let { loadCard(b, g, it.asset) } ?: (null to false)
             val fl = open?.let { loadFuel(b, g, it.asset) }
             val bd = if (open?.asset?.kind == MaintenanceAsset.Kind.home) runCatching { b.binDays(g, openId!!) }.getOrDefault(emptyList()) else emptyList()
-            _state.update { it.copy(loading = false, assets = list, detail = open, fuel = fl, binDays = bd, renewals = rn, documents = dc, card = cd, cardHeld = isHeld, error = "") }
+            _state.update { it.copy(loading = false, assets = list, archived = gone, detail = open, fuel = fl, binDays = bd, renewals = rn, documents = dc, card = cd, cardHeld = isHeld, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loading = false) }
             problem(e, "Could not load maintenance.")
@@ -342,6 +354,22 @@ class MaintenanceModel(
         }
     }
 
+    fun toggleArchived() = _state.update { it.copy(showArchived = !it.showArchived) }
+
+    /** Archiving takes an asset off the list and stops nothing from being kept. */
+    fun setArchived(asset: MaintenanceAsset, archived: Boolean) {
+        val g = groupId ?: return
+        _state.update { it.copy(error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                b.setArchived(g, asset, archived)
+                if (archived) _state.update { it.copy(form = null, detail = null, card = null, fuel = null, binDays = emptyList(), cardHeld = false, features = emptyList(), renewals = emptyList(), documents = emptyList(), docQuery = "") }
+                load()
+            } catch (e: ShellProblem) { problem(e, "Could not change this asset.") }
+        }
+    }
+
     fun startAsset() = _state.update { it.copy(form = MaintenanceForm.Asset()) }
     fun startEdit() = _state.update { s -> s.detail?.asset?.let { a -> s.copy(form = MaintenanceForm.Edit(a.name, a.location, a.parent)) } ?: s }
 
@@ -362,7 +390,7 @@ class MaintenanceModel(
     fun startRule() = _state.update { it.copy(form = MaintenanceForm.Rule(meterId = it.detail?.asset?.meters?.firstOrNull()?.id ?: "")) }
     fun startRenewal() = _state.update { it.copy(form = MaintenanceForm.Renewal()) }
     fun startChange(r: org.famlogic.core.api.models.MaintenanceRule, today: String = java.time.LocalDate.now().toString()) = _state.update {
-        it.copy(form = MaintenanceForm.Change(r, if (r.everyDays > 0) r.everyDays.toString() else "", if (r.everyMeter > 0) MaintenanceWords.number(r.everyMeter) else "", today))
+        it.copy(form = MaintenanceForm.Change(r, if (r.everyDays > 0) r.everyDays.toString() else "", if (r.everyMeter > 0) MaintenanceWords.number(r.everyMeter) else "", today, r.seasonFrom.orEmpty(), r.seasonTo.orEmpty()))
     }
     fun startRenew(r: MaintenanceRenewal) = _state.update { it.copy(form = MaintenanceForm.Renew(r)) }
     fun startCard() { val c = _state.value.card ?: return; if (_state.value.cardHeld) return; _state.update { it.copy(form = MaintenanceForm.Card(c.revision, c.fields)) } }
@@ -414,12 +442,12 @@ class MaintenanceModel(
         is MaintenanceForm.Reading -> f.value.trim().toDoubleOrNull() != null
         is MaintenanceForm.Renewal -> f.title.isNotBlank() && f.expires.isNotBlank()
         is MaintenanceForm.Renew -> f.expires.isNotBlank()
-        is MaintenanceForm.Change -> f.effectiveFrom.isNotBlank() && ((f.everyDays.trim().toIntOrNull() ?: 0) > 0 || (f.everyMeter.trim().toDoubleOrNull() ?: 0.0) > 0.0)
+        is MaintenanceForm.Change -> f.effectiveFrom.isNotBlank() && org.famlogic.core.ui.SeasonWords.complete(f.seasonFrom, f.seasonTo) && ((f.everyDays.trim().toIntOrNull() ?: 0) > 0 || (f.everyMeter.trim().toDoubleOrNull() ?: 0.0) > 0.0)
         is MaintenanceForm.Card -> true
         is MaintenanceForm.Bin -> f.name.isNotBlank() && f.start.isNotBlank() && f.calendar.isNotEmpty()
         is MaintenanceForm.Fill -> (f.quantity.trim().toDoubleOrNull() ?: 0.0) > 0.0
         is MaintenanceForm.Document -> f.title.isNotBlank() && f.url.isNotBlank()
-        is MaintenanceForm.Rule -> f.title.isNotBlank() && (f.everyDays.trim().toIntOrNull() != null || f.everyMeter.trim().toDoubleOrNull() != null)
+        is MaintenanceForm.Rule -> f.title.isNotBlank() && org.famlogic.core.ui.SeasonWords.complete(f.seasonFrom, f.seasonTo) && (f.everyDays.trim().toIntOrNull() != null || f.everyMeter.trim().toDoubleOrNull() != null)
         null -> false
     }
 
@@ -455,6 +483,7 @@ class MaintenanceModel(
                     is MaintenanceForm.Change -> b.changeRule(g, assetId ?: return@launch, f.rule.id, org.famlogic.core.api.models.ChangeMaintenanceRuleRequest(
                         baseRevision = f.rule.revision, effectiveFrom = f.effectiveFrom.trim(), changeId = newChangeId(),
                         everyDays = f.everyDays.trim().toIntOrNull()?.takeIf { it > 0 }, everyMeter = f.everyMeter.trim().toDoubleOrNull()?.takeIf { it > 0.0 },
+                        seasonFrom = f.seasonFrom, seasonTo = f.seasonTo,
                     ))
                     is MaintenanceForm.Bin -> b.addBinDay(g, assetId ?: return@launch, AddBinDayRequest(f.name.trim(), f.start.trim(), f.calendar, java.util.TimeZone.getDefault().id, newChangeId(), f.everyWeeks, f.reminderMinutes))
                     is MaintenanceForm.Fill -> {
@@ -472,6 +501,7 @@ class MaintenanceModel(
                     is MaintenanceForm.Rule -> b.addRule(g, assetId ?: return@launch, CreateMaintenanceRuleRequest(
                         title = f.title.trim(), changeId = newChangeId(), everyDays = f.everyDays.trim().toIntOrNull(),
                         meter = if (f.everyMeter.trim().toDoubleOrNull() != null) f.meterId else null, everyMeter = f.everyMeter.trim().toDoubleOrNull(),
+                        seasonFrom = f.seasonFrom.takeIf { it.isNotEmpty() && f.seasonTo.isNotEmpty() }, seasonTo = f.seasonTo.takeIf { it.isNotEmpty() && f.seasonFrom.isNotEmpty() },
                     ))
                 }
             } catch (e: ShellProblem) {

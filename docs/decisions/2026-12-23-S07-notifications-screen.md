@@ -1,0 +1,1 @@
+| 2026-12-23 | Proposed: the notifications screen is called "Notifications" (the spec's name), lives under Groups for the group in view, takes the device's time zone when quiet hours are first switched on, and carries the two profile reminders; timed mutes are 1 hour, 8 hours, 1 day and 1 week | `docs/FamLogic-Rebuild.md` Notifications screen, 03J |

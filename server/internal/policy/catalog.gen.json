@@ -476,6 +476,15 @@
       ]
     },
     {
+      "id": "api",
+      "label": "AI and API access",
+      "actions": [
+        "view",
+        "interact",
+        "manage_area"
+      ]
+    },
+    {
       "id": "dayprofiles",
       "label": "Day Profiles",
       "actions": [
@@ -705,6 +714,10 @@
           "create_personal",
           "create_shared",
           "edit_shared"
+        ],
+        "api": [
+          "view",
+          "interact"
         ],
         "dayprofiles": [
           "view",

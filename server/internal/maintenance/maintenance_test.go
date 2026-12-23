@@ -682,3 +682,74 @@ func TestAScreenSeesDueJobsOnSharedAssetsWithoutWhoMadeThem(t *testing.T) {
 		t.Fatalf("another group's jobs are never shown: %+v", other)
 	}
 }
+
+// A seasonal job (06AG, IDEA-111's range): out of season it is quiet, one that
+// falls due out of season is due on the first day of the next season and is
+// never called overdue before then, and a range may wrap the new year.
+func TestSeasonalJobsMoveToTheNextSeason(t *testing.T) {
+	f, ctx := newFx(t)
+	home, _ := f.t.CreateAsset(ctx, f.robin, AssetInput{Kind: "home", Name: "Cedar house", ChangeID: "a1"})
+	if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Clean gutters", EveryDays: 90, LeadDays: 7, SeasonFrom: "10-01", ChangeID: "r0"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("one end of a season: %v", err)
+	}
+	if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Clean gutters", EveryDays: 90, LeadDays: 7, SeasonFrom: "13-01", SeasonTo: "02-01", ChangeID: "r0b"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a bad month: %v", err)
+	}
+	if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Clean gutters", EveryDays: 90, LeadDays: 7, SeasonFrom: "10-01", SeasonTo: "11-30", ChangeID: "r1"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.t.SetRule(ctx, f.robin, RuleInput{Asset: home.ID, Title: "Service the heating", EveryDays: 30, LeadDays: 7, ChangeID: "r2"}); err != nil {
+		t.Fatal(err)
+	}
+	tl := &taskLog{}
+	due := func() map[string]Due {
+		ds, err := f.t.DueFor(ctx, f.robin, home.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := map[string]Due{}
+		for _, d := range ds {
+			m[d.Rule.Title] = d
+		}
+		return m
+	}
+	// 20 December 2026 plus 90 days is 20 March 2027: out of season, so it moves to 1 October 2027.
+	if g := due()["Clean gutters"]; g.DueOn != "2027-10-01" || g.Overdue || g.Soon {
+		t.Fatalf("a job due out of season: %+v", g)
+	}
+	// Well past the old date, still out of season: not overdue, no reminder, while the year-round job is.
+	*f.now = time.Date(2027, 6, 1, 12, 0, 0, 0, time.UTC)
+	if g := due()["Clean gutters"]; g.Overdue || g.Soon || g.DueOn != "2027-10-01" {
+		t.Fatalf("out of season in June: %+v", g)
+	}
+	if h := due()["Service the heating"]; !h.Overdue {
+		t.Fatalf("the year-round job: %+v", h)
+	}
+	if _, err := f.t.SweepGroup(ctx, f.group, tl); err != nil {
+		t.Fatal(err)
+	}
+	for k := range tl.keys {
+		if strings.Contains(k, "Clean gutters") {
+			t.Fatalf("a reminder made out of season: %v", tl.keys)
+		}
+	}
+	// The week before the season is still quiet; on its first day the job is due, not overdue.
+	*f.now = time.Date(2027, 9, 28, 12, 0, 0, 0, time.UTC)
+	if g := due()["Clean gutters"]; g.Soon || g.Overdue {
+		t.Fatalf("the week before the season: %+v", g)
+	}
+	*f.now = time.Date(2027, 10, 1, 12, 0, 0, 0, time.UTC)
+	if g := due()["Clean gutters"]; !g.Soon || g.Overdue {
+		t.Fatalf("first day of the season: %+v", g)
+	}
+	// A schedule change keeps the season unless a new one is given, and the new one may wrap the year.
+	gut := due()["Clean gutters"].Rule
+	next, err := f.t.ReplaceRule(ctx, f.robin, gut.ID, gut.Revision, RuleChange{EveryDays: 100, EffectiveFrom: "2027-10-02", ChangeID: "c1"})
+	if err != nil || next.SeasonFrom != "10-01" || next.SeasonTo != "11-30" {
+		t.Fatalf("season after a change: %+v %v", next, err)
+	}
+	wrap, err := f.t.ReplaceRule(ctx, f.robin, next.ID, next.Revision, RuleChange{EveryDays: 100, EffectiveFrom: "2027-10-03", Season: &[2]string{"11-01", "02-29"}, ChangeID: "c2"})
+	if err != nil || wrap.SeasonFrom != "11-01" || wrap.SeasonTo != "02-29" {
+		t.Fatalf("a wrapping season: %+v %v", wrap, err)
+	}
+}

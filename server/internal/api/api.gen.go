@@ -142,6 +142,57 @@ func (e AdjustPantryRequestReason) Valid() bool {
 	}
 }
 
+// Defines values for AgentCredentialStatus.
+const (
+	AgentCredentialStatusActive    AgentCredentialStatus = "active"
+	AgentCredentialStatusExpired   AgentCredentialStatus = "expired"
+	AgentCredentialStatusRevoked   AgentCredentialStatus = "revoked"
+	AgentCredentialStatusSuspended AgentCredentialStatus = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AgentCredentialStatus enum.
+func (e AgentCredentialStatus) Valid() bool {
+	switch e {
+	case AgentCredentialStatusActive:
+		return true
+	case AgentCredentialStatusExpired:
+		return true
+	case AgentCredentialStatusRevoked:
+		return true
+	case AgentCredentialStatusSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AgentEventKind.
+const (
+	AgentEventKindCreated   AgentEventKind = "created"
+	AgentEventKindResumed   AgentEventKind = "resumed"
+	AgentEventKindRevoked   AgentEventKind = "revoked"
+	AgentEventKindRotated   AgentEventKind = "rotated"
+	AgentEventKindSuspended AgentEventKind = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the AgentEventKind enum.
+func (e AgentEventKind) Valid() bool {
+	switch e {
+	case AgentEventKindCreated:
+		return true
+	case AgentEventKindResumed:
+		return true
+	case AgentEventKindRevoked:
+		return true
+	case AgentEventKindRotated:
+		return true
+	case AgentEventKindSuspended:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupDestinationLastState.
 const (
 	BackupStateNever          BackupDestinationLastState = "never"
@@ -2221,6 +2272,54 @@ func (e MeetingState) Valid() bool {
 	}
 }
 
+// Defines values for MySettingSource.
+const (
+	Choice  MySettingSource = "choice"
+	Default MySettingSource = "default"
+	Lock    MySettingSource = "lock"
+)
+
+// Valid indicates whether the value is a known member of the MySettingSource enum.
+func (e MySettingSource) Valid() bool {
+	switch e {
+	case Choice:
+		return true
+	case Default:
+		return true
+	case Lock:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MySettingType.
+const (
+	Boolean MySettingType = "boolean"
+	Enum    MySettingType = "enum"
+	Integer MySettingType = "integer"
+	List    MySettingType = "list"
+	String  MySettingType = "string"
+)
+
+// Valid indicates whether the value is a known member of the MySettingType enum.
+func (e MySettingType) Valid() bool {
+	switch e {
+	case Boolean:
+		return true
+	case Enum:
+		return true
+	case Integer:
+		return true
+	case List:
+		return true
+	case String:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NotReadyStatus.
 const (
 	NotReadyStatusNotReady NotReadyStatus = "not_ready"
@@ -2500,6 +2599,54 @@ func (e PresetImpactEffect) Valid() bool {
 	}
 }
 
+// Defines values for PrivacyZoneMode.
+const (
+	PrivacyZoneModeApproximate PrivacyZoneMode = "approximate"
+	PrivacyZoneModeCity        PrivacyZoneMode = "city"
+	PrivacyZoneModeHidden      PrivacyZoneMode = "hidden"
+	PrivacyZoneModeStatus      PrivacyZoneMode = "status"
+)
+
+// Valid indicates whether the value is a known member of the PrivacyZoneMode enum.
+func (e PrivacyZoneMode) Valid() bool {
+	switch e {
+	case PrivacyZoneModeApproximate:
+		return true
+	case PrivacyZoneModeCity:
+		return true
+	case PrivacyZoneModeHidden:
+		return true
+	case PrivacyZoneModeStatus:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PrivacyZoneInputMode.
+const (
+	PrivacyZoneInputModeApproximate PrivacyZoneInputMode = "approximate"
+	PrivacyZoneInputModeCity        PrivacyZoneInputMode = "city"
+	PrivacyZoneInputModeHidden      PrivacyZoneInputMode = "hidden"
+	PrivacyZoneInputModeStatus      PrivacyZoneInputMode = "status"
+)
+
+// Valid indicates whether the value is a known member of the PrivacyZoneInputMode enum.
+func (e PrivacyZoneInputMode) Valid() bool {
+	switch e {
+	case PrivacyZoneInputModeApproximate:
+		return true
+	case PrivacyZoneInputModeCity:
+		return true
+	case PrivacyZoneInputModeHidden:
+		return true
+	case PrivacyZoneInputModeStatus:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProfileKind.
 const (
 	ProfileKindContact  ProfileKind = "contact"
@@ -2542,6 +2689,48 @@ func (e ProfileKind) Valid() bool {
 	case ProfileKindSizes:
 		return true
 	case ProfileKindVet:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuickAddPreviewDestination.
+const (
+	QuickAddPreviewDestinationEvent QuickAddPreviewDestination = "event"
+	QuickAddPreviewDestinationTask  QuickAddPreviewDestination = "task"
+)
+
+// Valid indicates whether the value is a known member of the QuickAddPreviewDestination enum.
+func (e QuickAddPreviewDestination) Valid() bool {
+	switch e {
+	case QuickAddPreviewDestinationEvent:
+		return true
+	case QuickAddPreviewDestinationTask:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuickAddQuestionField.
+const (
+	QuickAddQuestionFieldDate   QuickAddQuestionField = "date"
+	QuickAddQuestionFieldPerson QuickAddQuestionField = "person"
+	QuickAddQuestionFieldRepeat QuickAddQuestionField = "repeat"
+	QuickAddQuestionFieldTime   QuickAddQuestionField = "time"
+)
+
+// Valid indicates whether the value is a known member of the QuickAddQuestionField enum.
+func (e QuickAddQuestionField) Valid() bool {
+	switch e {
+	case QuickAddQuestionFieldDate:
+		return true
+	case QuickAddQuestionFieldPerson:
+		return true
+	case QuickAddQuestionFieldRepeat:
+		return true
+	case QuickAddQuestionFieldTime:
 		return true
 	default:
 		return false
@@ -3349,6 +3538,27 @@ func (e ListChoreOccurrencesParamsTab) Valid() bool {
 	}
 }
 
+// Defines values for PreviewPrivacyZonesParamsPrecision.
+const (
+	PreviewPrivacyZonesParamsPrecisionApproximate PreviewPrivacyZonesParamsPrecision = "approximate"
+	PreviewPrivacyZonesParamsPrecisionCity        PreviewPrivacyZonesParamsPrecision = "city"
+	PreviewPrivacyZonesParamsPrecisionExact       PreviewPrivacyZonesParamsPrecision = "exact"
+)
+
+// Valid indicates whether the value is a known member of the PreviewPrivacyZonesParamsPrecision enum.
+func (e PreviewPrivacyZonesParamsPrecision) Valid() bool {
+	switch e {
+	case PreviewPrivacyZonesParamsPrecisionApproximate:
+		return true
+	case PreviewPrivacyZonesParamsPrecisionCity:
+		return true
+	case PreviewPrivacyZonesParamsPrecisionExact:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListTasksParamsTab.
 const (
 	ListTasksParamsTabChecklists ListTasksParamsTab = "checklists"
@@ -3511,6 +3721,79 @@ type AdjustStarsRequest struct {
 	ChangeId string `json:"changeId"`
 	MemberId string `json:"memberId"`
 	Reason   string `json:"reason"`
+}
+
+// AgentCredential defines model for AgentCredential.
+type AgentCredential struct {
+	CreatedAt  time.Time             `json:"createdAt"`
+	Events     []AgentEvent          `json:"events"`
+	ExpiresAt  time.Time             `json:"expiresAt"`
+	Grants     []AgentGrantState     `json:"grants"`
+	Id         string                `json:"id"`
+	LastUsedAt *time.Time            `json:"lastUsedAt"`
+	Name       string                `json:"name"`
+	Note       string                `json:"note"`
+	Status     AgentCredentialStatus `json:"status"`
+}
+
+// AgentCredentialStatus defines model for AgentCredential.Status.
+type AgentCredentialStatus string
+
+// AgentCredentialCreated defines model for AgentCredentialCreated.
+type AgentCredentialCreated struct {
+	Credential AgentCredential `json:"credential"`
+
+	// Secret Shown once.
+	Secret string `json:"secret"`
+}
+
+// AgentCredentialList defines model for AgentCredentialList.
+type AgentCredentialList struct {
+	Credentials []AgentCredential `json:"credentials"`
+	Scopes      []AgentScope      `json:"scopes"`
+}
+
+// AgentEvent defines model for AgentEvent.
+type AgentEvent struct {
+	At   time.Time      `json:"at"`
+	Kind AgentEventKind `json:"kind"`
+}
+
+// AgentEventKind defines model for AgentEvent.Kind.
+type AgentEventKind string
+
+// AgentGrant defines model for AgentGrant.
+type AgentGrant struct {
+	Action string `json:"action"`
+	Area   string `json:"area"`
+}
+
+// AgentGrantState defines model for AgentGrantState.
+type AgentGrantState struct {
+	Action string `json:"action"`
+	Area   string `json:"area"`
+
+	// Holds False when the person no longer holds this right, so the credential has lost it too.
+	Holds bool `json:"holds"`
+
+	// Label Plain words, such as Shopping lists: Add.
+	Label string `json:"label"`
+}
+
+// AgentScope defines model for AgentScope.
+type AgentScope struct {
+	Actions []struct {
+		Action string `json:"action"`
+		Label  string `json:"label"`
+	} `json:"actions"`
+	Area  string `json:"area"`
+	Label string `json:"label"`
+}
+
+// AgentSecret defines model for AgentSecret.
+type AgentSecret struct {
+	// Secret Shown once.
+	Secret string `json:"secret"`
 }
 
 // Album defines model for Album.
@@ -3973,9 +4256,12 @@ type CalendarInvitation struct {
 	EventId  string                     `json:"eventId"`
 	Required bool                       `json:"required"`
 	Response CalendarInvitationResponse `json:"response"`
-	Start    string                     `json:"start"`
-	Title    string                     `json:"title"`
-	Zone     string                     `json:"zone"`
+
+	// RsvpBy When an answer is wanted by, if the organiser set a deadline.
+	RsvpBy *time.Time `json:"rsvpBy,omitempty"`
+	Start  string     `json:"start"`
+	Title  string     `json:"title"`
+	Zone   string     `json:"zone"`
 }
 
 // CalendarInvitationResponse defines model for CalendarInvitation.Response.
@@ -4120,6 +4406,11 @@ type CalendarRides struct {
 	Rides []CalendarRide         `json:"rides"`
 }
 
+// CalendarRsvpBy defines model for CalendarRsvpBy.
+type CalendarRsvpBy struct {
+	DueAt *time.Time `json:"dueAt,omitempty"`
+}
+
 // CalendarRsvpRequest defines model for CalendarRsvpRequest.
 type CalendarRsvpRequest struct {
 	Guests *int `json:"guests,omitempty"`
@@ -4262,6 +4553,12 @@ type ChangeMaintenanceRuleRequest struct {
 	EveryMeter    *float64 `json:"everyMeter,omitempty"`
 	LeadDays      *int     `json:"leadDays,omitempty"`
 	LeadMeter     *float64 `json:"leadMeter,omitempty"`
+
+	// SeasonFrom Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Leave both out to keep the rule's season; send both empty to clear it.
+	SeasonFrom *string `json:"seasonFrom,omitempty"`
+
+	// SeasonTo End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28).
+	SeasonTo *string `json:"seasonTo,omitempty"`
 }
 
 // ChangeMealRequest defines model for ChangeMealRequest.
@@ -4699,6 +4996,14 @@ type ConvertTaskResult struct {
 	Task    *Task       `json:"task,omitempty"`
 }
 
+// CreateAgentCredentialRequest defines model for CreateAgentCredentialRequest.
+type CreateAgentCredentialRequest struct {
+	ExpiresAt time.Time    `json:"expiresAt"`
+	Grants    []AgentGrant `json:"grants"`
+	Name      string       `json:"name"`
+	Note      *string      `json:"note,omitempty"`
+}
+
 // CreateAlbumRequest defines model for CreateAlbumRequest.
 type CreateAlbumRequest struct {
 	Audience *CalendarAudience `json:"audience,omitempty"`
@@ -4875,7 +5180,13 @@ type CreateMaintenanceRuleRequest struct {
 	LeadDays   *int      `json:"leadDays,omitempty"`
 	LeadMeter  *float64  `json:"leadMeter,omitempty"`
 	Meter      *string   `json:"meter,omitempty"`
-	Title      string    `json:"title"`
+
+	// SeasonFrom Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Missing means all year.
+	SeasonFrom *string `json:"seasonFrom,omitempty"`
+
+	// SeasonTo End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28).
+	SeasonTo *string `json:"seasonTo,omitempty"`
+	Title    string  `json:"title"`
 }
 
 // CreateMeetingRequest defines model for CreateMeetingRequest.
@@ -6361,6 +6672,12 @@ type LinkProfileRequest struct {
 	Member string `json:"member"`
 }
 
+// LocationBattery defines model for LocationBattery.
+type LocationBattery struct {
+	Charging bool `json:"charging"`
+	Percent  int  `json:"percent"`
+}
+
 // LocationHistory defines model for LocationHistory.
 type LocationHistory struct {
 	Points []LocationHistoryPoint `json:"points"`
@@ -6391,9 +6708,13 @@ type LocationPeople struct {
 // LocationPerson defines model for LocationPerson.
 type LocationPerson struct {
 	At           string              `json:"at"`
+	Battery      *LocationBattery    `json:"battery,omitempty"`
 	MembershipId string              `json:"membershipId"`
 	Position     *LocationShown      `json:"position,omitempty"`
 	State        LocationPersonState `json:"state"`
+
+	// Status Words only, when the person is inside a zone they chose to show as words.
+	Status *string `json:"status,omitempty"`
 }
 
 // LocationPersonState defines model for LocationPerson.State.
@@ -6401,9 +6722,11 @@ type LocationPersonState string
 
 // LocationReading defines model for LocationReading.
 type LocationReading struct {
-	AccuracyM *float64 `json:"accuracyM,omitempty"`
-	Lat       float64  `json:"lat"`
-	Lng       float64  `json:"lng"`
+	AccuracyM      *float64 `json:"accuracyM,omitempty"`
+	BatteryPercent *int     `json:"batteryPercent,omitempty"`
+	Charging       *bool    `json:"charging,omitempty"`
+	Lat            float64  `json:"lat"`
+	Lng            float64  `json:"lng"`
 }
 
 // LocationReportResult defines model for LocationReportResult.
@@ -6414,8 +6737,11 @@ type LocationReportResult struct {
 // LocationSettings defines model for LocationSettings.
 type LocationSettings struct {
 	Audience LocationSettingsAudience `json:"audience"`
-	Enabled  bool                     `json:"enabled"`
-	History  bool                     `json:"history"`
+
+	// Battery Also share my battery level and charging state with the people who see my location. Off until I choose it.
+	Battery *bool `json:"battery,omitempty"`
+	Enabled bool  `json:"enabled"`
+	History bool  `json:"history"`
 
 	// HistoryViewers Membership ids who may replay my past movements. A separate grant from seeing me now.
 	HistoryViewers *[]string                 `json:"historyViewers,omitempty"`
@@ -6742,7 +7068,13 @@ type MaintenanceRule struct {
 	// Replaces The rule this one took over from, if any.
 	Replaces string `json:"replaces"`
 	Revision int    `json:"revision"`
-	Title    string `json:"title"`
+
+	// SeasonFrom Start of a yearly range as month-day, such as 10-01. Give both ends or neither. Out of season the job is quiet, and one due out of season is due on the first day of the next season. Missing means all year.
+	SeasonFrom *string `json:"seasonFrom,omitempty"`
+
+	// SeasonTo End of the yearly range, inclusive, such as 11-30. The range may cross the new year (11-01 to 02-28).
+	SeasonTo *string `json:"seasonTo,omitempty"`
+	Title    string  `json:"title"`
 }
 
 // MaintenanceSpend defines model for MaintenanceSpend.
@@ -6995,6 +7327,35 @@ type Member struct {
 // MemberList defines model for MemberList.
 type MemberList struct {
 	Members []Member `json:"members"`
+}
+
+// MySetting defines model for MySetting.
+type MySetting struct {
+	// Allowed The choices, for an enum setting.
+	Allowed *[]any `json:"allowed,omitempty"`
+
+	// Key For example notice.mode or profiles.size_reminders.
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Locked bool   `json:"locked"`
+
+	// Source lock means a Group Admin fixed it.
+	Source MySettingSource `json:"source"`
+	Type   MySettingType   `json:"type"`
+
+	// Value The value now in force: a boolean, a string or a number.
+	Value any `json:"value"`
+}
+
+// MySettingSource lock means a Group Admin fixed it.
+type MySettingSource string
+
+// MySettingType defines model for MySetting.Type.
+type MySettingType string
+
+// MySettingList defines model for MySettingList.
+type MySettingList struct {
+	Settings []MySetting `json:"settings"`
 }
 
 // NextMeeting defines model for NextMeeting.
@@ -7371,6 +7732,47 @@ type PresetImpactList struct {
 	Impacts []PresetImpact `json:"impacts"`
 }
 
+// PrivacyZone defines model for PrivacyZone.
+type PrivacyZone struct {
+	Id      string          `json:"id"`
+	Lat     float64         `json:"lat"`
+	Lng     float64         `json:"lng"`
+	Mode    PrivacyZoneMode `json:"mode"`
+	Name    string          `json:"name"`
+	RadiusM int             `json:"radiusM"`
+	Status  string          `json:"status"`
+	Until   string          `json:"until"`
+}
+
+// PrivacyZoneMode defines model for PrivacyZone.Mode.
+type PrivacyZoneMode string
+
+// PrivacyZoneInput defines model for PrivacyZoneInput.
+type PrivacyZoneInput struct {
+	Lat     float64              `json:"lat"`
+	Lng     float64              `json:"lng"`
+	Mode    PrivacyZoneInputMode `json:"mode"`
+	Name    string               `json:"name"`
+	RadiusM int                  `json:"radiusM"`
+	Status  *string              `json:"status,omitempty"`
+
+	// Until RFC 3339 end time for a temporary zone.
+	Until *string `json:"until,omitempty"`
+}
+
+// PrivacyZoneInputMode defines model for PrivacyZoneInput.Mode.
+type PrivacyZoneInputMode string
+
+// PrivacyZoneList defines model for PrivacyZoneList.
+type PrivacyZoneList struct {
+	Zones []PrivacyZone `json:"zones"`
+}
+
+// PrivacyZonePreview defines model for PrivacyZonePreview.
+type PrivacyZonePreview struct {
+	Text string `json:"text"`
+}
+
 // PrivateAccess defines model for PrivateAccess.
 type PrivateAccess struct {
 	Actor    string    `json:"actor"`
@@ -7522,6 +7924,46 @@ type PushSubscription struct {
 	Auth     string `json:"auth"`
 	Endpoint string `json:"endpoint"`
 	P256dh   string `json:"p256dh"`
+}
+
+// QuickAddPreview defines model for QuickAddPreview.
+type QuickAddPreview struct {
+	// Date YYYY-MM-DD in the person's zone.
+	Date        *string                    `json:"date,omitempty"`
+	Destination QuickAddPreviewDestination `json:"destination"`
+	People      *[]string                  `json:"people,omitempty"`
+	Questions   *[]QuickAddQuestion        `json:"questions,omitempty"`
+
+	// Ready True when nothing is unclear; the person still confirms.
+	Ready bool `json:"ready"`
+
+	// Repeat An RRULE value.
+	Repeat *string `json:"repeat,omitempty"`
+
+	// Time HH:MM, 24 hour.
+	Time  *string `json:"time,omitempty"`
+	Title string  `json:"title"`
+}
+
+// QuickAddPreviewDestination defines model for QuickAddPreview.Destination.
+type QuickAddPreviewDestination string
+
+// QuickAddQuestion defines model for QuickAddQuestion.
+type QuickAddQuestion struct {
+	Field   QuickAddQuestionField `json:"field"`
+	Message string                `json:"message"`
+	Options *[]string             `json:"options,omitempty"`
+}
+
+// QuickAddQuestionField defines model for QuickAddQuestion.Field.
+type QuickAddQuestionField string
+
+// QuickAddRequest defines model for QuickAddRequest.
+type QuickAddRequest struct {
+	Text string `json:"text"`
+
+	// Zone IANA time zone the person's own clock is in. Defaults to UTC.
+	Zone *string `json:"zone,omitempty"`
 }
 
 // ReasonRequest defines model for ReasonRequest.
@@ -8158,6 +8600,12 @@ type SetMaintenanceRuleEnabledRequest struct {
 	BaseRevision int    `json:"baseRevision"`
 	ChangeId     string `json:"changeId"`
 	Enabled      bool   `json:"enabled"`
+}
+
+// SetMySettingRequest defines model for SetMySettingRequest.
+type SetMySettingRequest struct {
+	// Value A boolean, a string or a number, as the setting's type says.
+	Value any `json:"value"`
 }
 
 // SetOverrideRequest defines model for SetOverrideRequest.
@@ -9022,6 +9470,16 @@ type ListPollsParams struct {
 	HostKind *string `form:"hostKind,omitempty" json:"hostKind,omitempty"`
 }
 
+// PreviewPrivacyZonesParams defines parameters for PreviewPrivacyZones.
+type PreviewPrivacyZonesParams struct {
+	Lat       float64                             `form:"lat" json:"lat"`
+	Lng       float64                             `form:"lng" json:"lng"`
+	Precision *PreviewPrivacyZonesParamsPrecision `form:"precision,omitempty" json:"precision,omitempty"`
+}
+
+// PreviewPrivacyZonesParamsPrecision defines parameters for PreviewPrivacyZones.
+type PreviewPrivacyZonesParamsPrecision string
+
 // GetRecipeParams defines parameters for GetRecipe.
 type GetRecipeParams struct {
 	// Rev A revision number. Omit for the latest.
@@ -9115,6 +9573,9 @@ type ClaimDisplayPairingJSONRequestBody = ClaimDisplayPairingRequest
 
 // CreateGroupJSONRequestBody defines body for CreateGroup for application/json ContentType.
 type CreateGroupJSONRequestBody = CreateGroupRequest
+
+// CreateAgentCredentialJSONRequestBody defines body for CreateAgentCredential for application/json ContentType.
+type CreateAgentCredentialJSONRequestBody = CreateAgentCredentialRequest
 
 // CreateAlbumJSONRequestBody defines body for CreateAlbum for application/json ContentType.
 type CreateAlbumJSONRequestBody = CreateAlbumRequest
@@ -9263,6 +9724,9 @@ type ChangeCalendarEventRideJSONRequestBody = CalendarRideRequest
 // AnswerCalendarEventInviteJSONRequestBody defines body for AnswerCalendarEventInvite for application/json ContentType.
 type AnswerCalendarEventInviteJSONRequestBody = CalendarRsvpRequest
 
+// SetCalendarEventRsvpByJSONRequestBody defines body for SetCalendarEventRsvpBy for application/json ContentType.
+type SetCalendarEventRsvpByJSONRequestBody = CalendarRsvpBy
+
 // MakeExportJSONRequestBody defines body for MakeExport for application/json ContentType.
 type MakeExportJSONRequestBody = ExportRequest
 
@@ -9371,6 +9835,9 @@ type SetMaintenanceRuleEnabledJSONRequestBody = SetMaintenanceRuleEnabledRequest
 // LogMaintenanceServiceJSONRequestBody defines body for LogMaintenanceService for application/json ContentType.
 type LogMaintenanceServiceJSONRequestBody = LogMaintenanceServiceRequest
 
+// SetMySettingJSONRequestBody defines body for SetMySetting for application/json ContentType.
+type SetMySettingJSONRequestBody = SetMySettingRequest
+
 // PlanMealJSONRequestBody defines body for PlanMeal for application/json ContentType.
 type PlanMealJSONRequestBody = PlanMealRequest
 
@@ -9470,6 +9937,9 @@ type UpdateGroupPresetJSONRequestBody = PresetChangesRequest
 // PreviewPresetChangeJSONRequestBody defines body for PreviewPresetChange for application/json ContentType.
 type PreviewPresetChangeJSONRequestBody = PresetChangesRequest
 
+// CreatePrivacyZoneJSONRequestBody defines body for CreatePrivacyZone for application/json ContentType.
+type CreatePrivacyZoneJSONRequestBody = PrivacyZoneInput
+
 // EditProfileSectionJSONRequestBody defines body for EditProfileSection for application/json ContentType.
 type EditProfileSectionJSONRequestBody = EditProfileSectionRequest
 
@@ -9517,6 +9987,9 @@ type UpdateTrackerJSONRequestBody = TrackerRequest
 
 // AddTrackerEntryJSONRequestBody defines body for AddTrackerEntry for application/json ContentType.
 type AddTrackerEntryJSONRequestBody = TrackerEntryRequest
+
+// PreviewQuickAddJSONRequestBody defines body for PreviewQuickAdd for application/json ContentType.
+type PreviewQuickAddJSONRequestBody = QuickAddRequest
 
 // ReactivateGroupJSONRequestBody defines body for ReactivateGroup for application/json ContentType.
 type ReactivateGroupJSONRequestBody = ConfirmRequest

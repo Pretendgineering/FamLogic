@@ -99,6 +99,7 @@ fun EventEditor(editor: EventEditorModel, onClose: () -> Unit) {
             for (w in ShareWith.entries) FamChoice(w.label, s.share == w, { editor.share(w) })
         }
         editor.invites?.let { InvitesSection(it, editor.hasDate) }
+        editor.rides?.let { RidesSection(it, editor.hasDate) }
         if (s.warn.isNotEmpty()) FamBanner(BannerKind.Warn, s.warn)
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2)), modifier = Modifier.padding(top = Fam.space(2))) {
@@ -153,4 +154,45 @@ fun InvitesSection(model: org.famlogic.core.calendar.InvitesModel, hasDate: Bool
         if (s.saved.isNotEmpty()) FamText(s.saved, style = FamTextStyle.Hint, color = c.muted, modifier = Modifier.semantics { contentDescription = s.saved })
         FamText("Invited people can open this event but not the rest of its calendar. Who it is shared with is set separately.", style = FamTextStyle.Hint, color = c.muted)
     }
+}
+
+/** Who is driving: a drop-off and a pickup, each with a driver, a request waiting on someone, and a record. Seeing a driver shows no location. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun RidesSection(model: org.famlogic.core.calendar.RidesModel, hasDate: Boolean) {
+    val s by model.state.collectAsState()
+    if (s.loading || !s.visible) return
+    val c = Fam.colors
+    FamText("Who is driving", style = FamTextStyle.Card)
+    if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+    if (hasDate) Row(verticalAlignment = Alignment.CenterVertically) {
+        FamCheckbox(s.thisDateOnly, model::thisDateOnly, label = "This date only")
+        FamText("This date only", modifier = Modifier.weight(1f))
+    }
+    for ((leg, label) in org.famlogic.core.calendar.RideWords.legs) {
+        val p = model.prompts(leg)
+        FamText(label, weight = FontWeight.SemiBold)
+        FamText(org.famlogic.core.calendar.RideWords.text(model.ride(leg), model::nameOf, model.me))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            if (p.offer) FamButton("I will drive", { model.act(leg, org.famlogic.core.api.models.CalendarRideRequest.Action.offer) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "I will drive, $label" })
+            if (p.answer) {
+                FamButton("Yes, I will drive", { model.act(leg, org.famlogic.core.api.models.CalendarRideRequest.Action.accept) }, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Yes, I will drive, $label" })
+                FamButton("No", { model.act(leg, org.famlogic.core.api.models.CalendarRideRequest.Action.decline) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "No, $label" })
+            }
+            if (p.stepDown) FamButton("I cannot drive", { model.act(leg, org.famlogic.core.api.models.CalendarRideRequest.Action.step_down) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "I cannot drive, $label" })
+        }
+        if (p.swap || p.ask) {
+            FamText("Who for ${label.lowercase()}", style = FamTextStyle.Hint, color = c.muted)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for (m in model.others) FamChoice(m.displayName, s.chosen[leg] == m.membershipId, { model.choose(leg, m.membershipId) })
+            }
+            if (p.swap) FamButton("Hand over", { model.act(leg, org.famlogic.core.api.models.CalendarRideRequest.Action.swap) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Hand over, $label" })
+            else FamButton("Ask", { model.act(leg, org.famlogic.core.api.models.CalendarRideRequest.Action.ask) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Ask, $label" })
+        }
+    }
+    if (s.data.log.isNotEmpty()) {
+        FamText("Record", weight = FontWeight.SemiBold)
+        for (e in s.data.log) FamText(org.famlogic.core.calendar.RideWords.logLine(e, model::nameOf), style = FamTextStyle.Hint, color = c.muted)
+    }
+    FamText(org.famlogic.core.calendar.RideWords.PRIVACY, style = FamTextStyle.Hint, color = c.muted)
 }

@@ -38,6 +38,9 @@ interface ShellBackend {
     val timelines: org.famlogic.core.timelines.TimelinesBackend get() = org.famlogic.core.timelines.NoTimelinesBackend
     val sync: org.famlogic.core.sync.SyncBackend get() = org.famlogic.core.sync.NoSyncBackend
     val dietary: org.famlogic.core.dietary.DietaryBackend get() = org.famlogic.core.dietary.NoDietaryBackend
+    /** Whether action badges may show for this group (false when the person has muted it). */
+    suspend fun homeBadges(groupId: String): Boolean = false
+    val export: org.famlogic.core.export.ExportBackend get() = org.famlogic.core.export.NoExportBackend
     val vaccines: org.famlogic.core.vaccines.VaccinesBackend get() = org.famlogic.core.vaccines.NoVaccinesBackend
     val vetVisits: org.famlogic.core.vet.VetVisitBackend get() = org.famlogic.core.vet.NoVetVisitBackend
     val meetings: org.famlogic.core.meetings.MeetingsBackend get() = org.famlogic.core.meetings.NoMeetingsBackend
@@ -116,6 +119,8 @@ class ApiBackend(
     override val timelines = org.famlogic.core.timelines.ApiTimelinesBackend(baseUrl, client)
     override val meetings = org.famlogic.core.meetings.ApiMeetingsBackend(baseUrl, client)
     override val dietary = org.famlogic.core.dietary.ApiDietaryBackend(baseUrl, client)
+    override suspend fun homeBadges(groupId: String) = try { homeApi.homeBadges(groupId).action } catch (e: ClientException) { false } catch (e: java.io.IOException) { false }
+    override val export = org.famlogic.core.export.ApiExportBackend(baseUrl, client)
     override val vaccines = org.famlogic.core.vaccines.ApiVaccinesBackend(baseUrl, client)
     override val vetVisits = org.famlogic.core.vet.ApiVetVisitBackend(baseUrl, client)
     override val sync = org.famlogic.core.sync.ApiSyncBackend(baseUrl, client)

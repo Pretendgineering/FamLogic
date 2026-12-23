@@ -12,6 +12,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/quickadd"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
@@ -126,6 +127,12 @@ type Deps struct {
 	Places PlacesService
 	// Location serves location sharing. Nil leaves it off.
 	Location LocationService
+	// PrivacyZones serves private location zones. Nil leaves them off.
+	PrivacyZones PrivacyZoneService
+	// Settings serves a person's own settings in a group. Nil leaves it off.
+	Settings PersonalSettings
+	// Agents manages agent credentials. Nil leaves it off.
+	Agents AgentService
 	// PlaceReminders serves personal place reminders. Nil leaves them off.
 	PlaceReminders PlaceReminderService
 	// MapServices serves the outside map services, off until a server admin switches them on. Nil leaves them off.
@@ -280,8 +287,17 @@ func Handler(d Deps) http.Handler {
 		if d.Journeys != nil && d.Groups != nil {
 			journeyRoutes(mux, d.Identity, d.Groups, d.Journeys)
 		}
+		if d.Agents != nil && d.Groups != nil {
+			agentRoutes(mux, d.Identity, d.Groups, d.Agents)
+		}
+		if d.Settings != nil && d.Groups != nil {
+			mySettingsRoutes(mux, d.Identity, d.Groups, d.Settings)
+		}
 		if d.Location != nil && d.Groups != nil {
 			locationRoutes(mux, d.Identity, d.Groups, d.Location)
+		}
+		if d.PrivacyZones != nil && d.Groups != nil {
+			privacyZoneRoutes(mux, d.Identity, d.Groups, d.PrivacyZones)
 		}
 		if d.Places != nil && d.Groups != nil {
 			placeRoutes(mux, d.Identity, d.Groups, d.Places)
@@ -665,6 +681,65 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 					out = append(out, mem)
 				}
 				writeJSON(w, http.StatusOK, MemberList{Members: out})
+			}
+		}))
+		mux.HandleFunc("POST /v1/groups/{groupId}/quickadd/preview", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			var req QuickAddRequest
+			if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&req); err != nil || strings.TrimSpace(req.Text) == "" || len(req.Text) > 300 {
+				writeError(w, http.StatusBadRequest, "send a line of up to 300 characters")
+				return
+			}
+			loc := time.UTC
+			if req.Zone != nil && *req.Zone != "" {
+				l, err := time.LoadLocation(*req.Zone)
+				if err != nil {
+					writeError(w, http.StatusBadRequest, "unknown time zone")
+					return
+				}
+				loc = l
+			}
+			list, err := g.Members(r.Context(), p.AccountID, r.PathValue("groupId"))
+			switch {
+			case errors.Is(err, groups.ErrNotFound):
+				writeError(w, http.StatusNotFound, "no such group")
+			case errors.Is(err, groups.ErrSuspended):
+				writeError(w, http.StatusForbidden, err.Error())
+			case err != nil:
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+			default:
+				var who []quickadd.Member
+				for _, m := range list {
+					if !m.Suspended {
+						who = append(who, quickadd.Member{ID: m.MembershipID, Name: m.DisplayName})
+					}
+				}
+				pv := quickadd.Parse(req.Text, time.Now().In(loc), who)
+				out := QuickAddPreview{Destination: QuickAddPreviewDestination(pv.Destination), Title: pv.Title, Ready: pv.Ready()}
+				if pv.Date != "" {
+					out.Date = &pv.Date
+				}
+				if pv.Time != "" {
+					out.Time = &pv.Time
+				}
+				if pv.Repeat != "" {
+					out.Repeat = &pv.Repeat
+				}
+				if len(pv.People) > 0 {
+					out.People = &pv.People
+				}
+				if len(pv.Questions) > 0 {
+					qs := make([]QuickAddQuestion, 0, len(pv.Questions))
+					for _, q := range pv.Questions {
+						qq := QuickAddQuestion{Field: QuickAddQuestionField(q.Field), Message: q.Message}
+						if len(q.Options) > 0 {
+							o := q.Options
+							qq.Options = &o
+						}
+						qs = append(qs, qq)
+					}
+					out.Questions = &qs
+				}
+				writeJSON(w, http.StatusOK, out)
 			}
 		}))
 		mux.HandleFunc("PUT /v1/groups/{groupId}/members/{membershipId}/admin", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {

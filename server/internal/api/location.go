@@ -33,7 +33,7 @@ func apiLocationSettings(s thereabouts.Settings) LocationSettings {
 		hv = []string{}
 	}
 	return LocationSettings{Enabled: s.Enabled, Audience: LocationSettingsAudience(s.Audience), Viewers: v, Precision: LocationSettingsPrecision(s.Precision),
-		Mode: LocationSettingsMode(s.Mode), Until: s.Until, History: s.History, HistoryViewers: &hv, PausedUntil: s.PausedUntil, Sharing: s.Sharing}
+		Mode: LocationSettingsMode(s.Mode), Until: s.Until, History: s.History, HistoryViewers: &hv, PausedUntil: s.PausedUntil, Sharing: s.Sharing, Battery: &s.Battery}
 }
 
 func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationService) {
@@ -84,7 +84,7 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 			return
 		}
 		s, err := ls.SetSettings(r.Context(), a, thereabouts.Settings{Enabled: in.Enabled, Audience: string(in.Audience), Viewers: in.Viewers, Precision: string(in.Precision),
-			Mode: string(in.Mode), Until: in.Until, History: in.History, HistoryViewers: derefStrings(in.HistoryViewers)})
+			Mode: string(in.Mode), Until: in.Until, History: in.History, HistoryViewers: derefStrings(in.HistoryViewers), Battery: in.Battery != nil && *in.Battery})
 		settings(w, s, err)
 	})
 	route("POST "+base+"/pause", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
@@ -108,7 +108,7 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 		if in.AccuracyM != nil {
 			acc = *in.AccuracyM
 		}
-		kept, err := ls.Report(r.Context(), a, thereabouts.Position{Lat: in.Lat, Lng: in.Lng, AccuracyM: acc})
+		kept, err := ls.Report(r.Context(), a, thereabouts.Position{Lat: in.Lat, Lng: in.Lng, AccuracyM: acc, BatteryPercent: in.BatteryPercent, Charging: in.Charging})
 		if err != nil {
 			fail(w, err)
 			return
@@ -126,6 +126,13 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 			x := LocationPerson{MembershipId: p.MembershipID, State: LocationPersonState(p.State), At: p.At}
 			if p.Position != nil {
 				x.Position = &LocationShown{Lat: p.Position.Lat, Lng: p.Position.Lng, AccuracyM: p.Position.AccuracyM, Precision: LocationShownPrecision(p.Position.Precision)}
+			}
+			if p.Status != "" {
+				st := p.Status
+				x.Status = &st
+			}
+			if p.Battery != nil {
+				x.Battery = &LocationBattery{Percent: p.Battery.Percent, Charging: p.Battery.Charging}
 			}
 			out.People = append(out.People, x)
 		}
