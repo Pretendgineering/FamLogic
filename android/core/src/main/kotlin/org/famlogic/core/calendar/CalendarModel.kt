@@ -35,6 +35,12 @@ data class CalendarState(
     val connecting: Boolean = false,
     val source: Calendar? = null,
     val busy: Boolean = false,
+    /** Heads-ups about clashes, and routines due on the day shown. Both are advice and a view only. */
+    val hints: List<org.famlogic.core.api.models.CalendarHint> = emptyList(),
+    val routines: List<org.famlogic.core.api.models.RoutineScheduleEntry> = emptyList(),
+    val people: List<org.famlogic.core.api.models.Member> = emptyList(),
+    val showHints: Boolean = true,
+    val showRoutines: Boolean = false,
 ) {
     val colorOf: Map<String, String> get() = calendars.associate { it.id to it.color.value } + (BIRTHDAYS to "pink")
     /** Birthdays are a derived layer, not a stored calendar: it has its own colour and on/off switch, shown once there are birthdays to show. */
@@ -55,9 +61,12 @@ class CalendarModel(
     private val today: () -> LocalDate = { LocalDate.now() },
     initialView: CalView = CalView.Month,
     private val onViewChosen: (CalView) -> Unit = {},
+    initialHints: Boolean = true,
+    initialRoutines: Boolean = false,
+    private val onSwitches: (hints: Boolean, routines: Boolean) -> Unit = { _, _ -> },
     private val onSignedOut: () -> Unit = {},
 ) {
-    private val _state = MutableStateFlow(CalendarState(view = initialView, anchor = today()))
+    private val _state = MutableStateFlow(CalendarState(view = initialView, anchor = today(), showHints = initialHints, showRoutines = initialRoutines))
     val state: StateFlow<CalendarState> = _state
 
     private var groupId: String? = null
@@ -66,12 +75,12 @@ class CalendarModel(
     /** Show this group's calendar. Calling again for the same group just reloads. */
     fun open(groupId: String, membershipId: String = "") {
         me = membershipId
-        if (this.groupId != groupId) _state.value = CalendarState(view = _state.value.view, anchor = today())
+        if (this.groupId != groupId) _state.value = CalendarState(view = _state.value.view, anchor = today(), showHints = _state.value.showHints, showRoutines = _state.value.showRoutines)
         this.groupId = groupId
         reload()
     }
 
-    fun clear() { groupId = null; _state.value = CalendarState(view = _state.value.view, anchor = today()) }
+    fun clear() { groupId = null; _state.value = CalendarState(view = _state.value.view, anchor = today(), showHints = _state.value.showHints, showRoutines = _state.value.showRoutines) }
 
     fun reload() { scope.launch { load() } }
 
@@ -85,9 +94,14 @@ class CalendarModel(
             val hidden = b.hidden(g)
             val occ = b.occurrences(g, CalDates.midnight(first, viewer), CalDates.midnight(after, viewer))
             val inv = runCatching { b.invitations(g) }.getOrDefault(emptyList()).filter { it.response == CalendarInvitation.Response.awaiting }
+            val from = CalDates.midnight(first, viewer); val to = CalDates.midnight(after, viewer)
+            // Heads-ups and routines are extras: a group that does not show them simply has none.
+            val hints = if (s.showHints && s.view != CalView.Month) runCatching { b.hints(g, from, to) }.getOrDefault(emptyList()) else emptyList()
+            val routines = if (s.showRoutines && s.view == CalView.Day) runCatching { b.routineSchedule(g, from, to) }.getOrDefault(emptyList()) else emptyList()
+            val people = if ((hints.isNotEmpty() || routines.isNotEmpty()) && _state.value.people.isEmpty()) runCatching { b.members(g) }.getOrDefault(emptyList()) else _state.value.people
             // A move made while this was loading wins: show only what matches the window now asked for.
             if (_state.value.view == s.view && _state.value.anchor == s.anchor) {
-                _state.update { it.copy(calendars = cals, hidden = hidden, occurrences = occ, invitations = inv, loading = false, error = "") }
+                _state.update { it.copy(calendars = cals, hidden = hidden, occurrences = occ, invitations = inv, hints = hints, routines = routines, people = people, loading = false, error = "") }
             }
         } catch (p: ShellProblem) {
             fail(p, "Could not load the calendar.")
@@ -99,6 +113,13 @@ class CalendarModel(
         if (p.signedOut) onSignedOut()
         _state.update { it.copy(error = p.message ?: fallback) }
     }
+
+    fun toggleHints() { _state.update { it.copy(showHints = !it.showHints) }; _state.value.let { onSwitches(it.showHints, it.showRoutines) }; reload() }
+    fun toggleRoutines() { _state.update { it.copy(showRoutines = !it.showRoutines) }; _state.value.let { onSwitches(it.showHints, it.showRoutines) }; reload() }
+
+    /** A person's name for the heads-ups and routines; "Someone" when it cannot be told. */
+    fun nameOf(id: String) = _state.value.people.firstOrNull { it.membershipId == id }?.displayName ?: "Someone"
+    val mine: String get() = me
 
     fun chooseView(v: CalView) {
         _state.update { it.copy(view = v, error = "") }

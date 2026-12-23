@@ -11,6 +11,13 @@ interface DeviceSettings : PrefsStore {
     var calendarView: String?
         get() = null
         set(_) {}
+    /** Whether the calendar shows heads-ups about clashes (on unless switched off), and the routines overlay on the day view (off unless switched on). */
+    var calendarHints: Boolean
+        get() = true
+        set(_) {}
+    var calendarRoutines: Boolean
+        get() = false
+        set(_) {}
     /** Driver card lines kept for reading with no signal (text; see SettingsHeldCards). */
     var heldCards: String?
         get() = null
@@ -22,6 +29,8 @@ class InMemoryDeviceSettings(
     override var activeGroupId: String? = null,
     override var calendarView: String? = null,
     override var heldCards: String? = null,
+    override var calendarHints: Boolean = true,
+    override var calendarRoutines: Boolean = false,
     private var prefs: UiPrefs = UiPrefs(),
 ) : DeviceSettings {
     override fun load() = prefs

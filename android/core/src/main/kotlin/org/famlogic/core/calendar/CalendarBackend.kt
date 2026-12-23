@@ -56,6 +56,10 @@ interface CalendarBackend {
     suspend fun clearLeaveBy(groupId: String, eventId: String): Unit = error("no server")
     /** My saved trips with a known time, to copy the minutes from. */
     suspend fun savedTrips(groupId: String): List<org.famlogic.core.api.models.SavedJourney> = emptyList()
+    /** Advice about clashes among the events I can see. Advisory only: nothing here blocks or changes anything. */
+    suspend fun hints(groupId: String, from: OffsetDateTime, to: OffsetDateTime): List<org.famlogic.core.api.models.CalendarHint> = emptyList()
+    /** When routines are due to start in a window, for the Routines overlay on the day view. */
+    suspend fun routineSchedule(groupId: String, from: OffsetDateTime, to: OffsetDateTime): List<org.famlogic.core.api.models.RoutineScheduleEntry> = emptyList()
     suspend fun create(groupId: String, request: CreateCalendarEventRequest): CalendarEvent
     suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest): CalendarEvent
     /** The dates a whole-series change would send back to the series. */
@@ -137,6 +141,8 @@ class ApiCalendarBackend(private val baseUrl: String, private val client: Call.F
     override suspend fun setLeaveBy(groupId: String, eventId: String, request: org.famlogic.core.api.models.SetCalendarLeaveByRequest) = guarded { api.setCalendarEventLeaveBy(groupId, eventId, request) }
     override suspend fun clearLeaveBy(groupId: String, eventId: String) { guarded { api.clearCalendarEventLeaveBy(groupId, eventId) } }
     override suspend fun savedTrips(groupId: String) = guarded { org.famlogic.core.api.apis.MapApi(baseUrl, client).listSavedJourneys(groupId).journeys }
+    override suspend fun hints(groupId: String, from: OffsetDateTime, to: OffsetDateTime) = guarded { api.listCalendarHints(groupId, from, to).hints }
+    override suspend fun routineSchedule(groupId: String, from: OffsetDateTime, to: OffsetDateTime) = guarded { org.famlogic.core.api.apis.RoutinesApi(baseUrl, client).listRoutineSchedule(groupId, from, to).propertyEntries }
     override suspend fun create(groupId: String, request: CreateCalendarEventRequest) = guarded { api.createCalendarEvent(groupId, request) }
     override suspend fun edit(groupId: String, eventId: String, request: EditCalendarEventRequest) = guarded { api.editCalendarEvent(groupId, eventId, request).event }
     override suspend fun dropped(groupId: String, eventId: String, request: EditCalendarEventRequest) = guarded { api.previewCalendarEventEdit(groupId, eventId, request).dropped }

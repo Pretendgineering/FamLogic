@@ -82,6 +82,11 @@ class FakeCalendar(
     override suspend fun members(groupId: String) = cedarMembers.also { check() }
     override suspend fun invites(groupId: String, eventId: String) = inviteList.also { check() }
     var rsvpDue: java.time.OffsetDateTime? = null
+    var hintList = emptyList<org.famlogic.core.api.models.CalendarHint>()
+    var routineList = emptyList<org.famlogic.core.api.models.RoutineScheduleEntry>()
+    val advice = mutableListOf<String>()
+    override suspend fun hints(groupId: String, from: java.time.OffsetDateTime, to: java.time.OffsetDateTime): List<org.famlogic.core.api.models.CalendarHint> { advice += "hints"; return hintList }
+    override suspend fun routineSchedule(groupId: String, from: java.time.OffsetDateTime, to: java.time.OffsetDateTime): List<org.famlogic.core.api.models.RoutineScheduleEntry> { advice += "routines"; return routineList }
     var leave = org.famlogic.core.api.models.CalendarLeaveBy()
     var trips = listOf(org.famlogic.core.api.models.SavedJourney("t1", "School run", "Cedar School", "p1", emptyList(), 25))
     val leaveLog = mutableListOf<String>()

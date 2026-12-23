@@ -110,6 +110,8 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
             }
             FamButton(if (state.addingCalendar) "Cancel" else "New calendar", { model.showNewCalendar(!state.addingCalendar) }, kind = ButtonKind.Secondary)
             FamButton("Connect other calendars", model::openConnect, kind = ButtonKind.Secondary)
+            if (state.view != CalView.Month) FamButton(if (state.showHints) "Hide heads-ups" else "Show heads-ups", model::toggleHints, kind = ButtonKind.Secondary)
+            if (state.view == CalView.Day) FamButton(if (state.showRoutines) "Hide routines" else "Show routines", model::toggleRoutines, kind = ButtonKind.Secondary)
         }
         if (state.addingCalendar) NewCalendar(state, model)
         if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
@@ -291,6 +293,19 @@ private fun DayList(state: CalendarState, model: CalendarModel, today: LocalDate
                 val list = days[d].orEmpty()
                 if (list.isEmpty()) FamText("Nothing planned.", color = c.muted)
                 for (o in list) EventRow(o, state, model) { model.edit(EventTarget(o, d)) }
+                val advice = if (state.showHints) org.famlogic.core.calendar.CalendarHintWords.on(state.hints, d, model.viewer) else emptyList()
+                if (advice.isNotEmpty()) {
+                    FamText("Heads-up", style = FamTextStyle.Hint, color = c.muted, modifier = Modifier.semantics { heading() })
+                    for (h in advice) FamText("! " + org.famlogic.core.calendar.CalendarHintWords.text(h, model::nameOf, model.mine))
+                }
+                if (state.view == CalView.Day && state.showRoutines) {
+                    FamText("Routines", style = FamTextStyle.Hint, color = c.muted, modifier = Modifier.semantics { heading() })
+                    if (state.routines.isEmpty()) FamText("No routines are due on this day.", color = c.muted)
+                    for (r in state.routines) {
+                        val who = r.members.joinToString(", ") { model.nameOf(it) }
+                        FamText(CalDates.time(r.start, model.viewer) + "  " + (if (r.emoji.isNotEmpty()) r.emoji + " " else "") + r.title + if (who.isNotEmpty()) " ($who)" else "")
+                    }
+                }
             }
         }
     }

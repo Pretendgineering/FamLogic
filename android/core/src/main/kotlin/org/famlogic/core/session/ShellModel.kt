@@ -152,6 +152,8 @@ class ShellModel(
         { backend?.calendar }, scope,
         initialView = CalView.of(settings.calendarView),
         onViewChosen = { settings.calendarView = it.id },
+        initialHints = settings.calendarHints, initialRoutines = settings.calendarRoutines,
+        onSwitches = { h, r -> settings.calendarHints = h; settings.calendarRoutines = r },
         onSignedOut = { signedOutElsewhere() },
     )
 
