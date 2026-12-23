@@ -896,6 +896,7 @@ class ServerRoundTripTest {
         val monday = org.famlogic.core.meals.MealWords.weekStart(java.time.LocalDate.now())
         assertTrue(m.slots(gid).isNotEmpty())
         assertTrue(m.cooks(gid).any { it.id == mine })
+        assertTrue(m.ideas(gid, monday).isEmpty()) // nothing was planned before this week
         assertTrue(m.meals(gid, monday, 7).isEmpty())
         val slot = m.slots(gid).first()
         val soup = m.plan(gid, org.famlogic.core.api.models.PlanMealRequest(monday.toString(), slot, title = "Soup", servings = 3))

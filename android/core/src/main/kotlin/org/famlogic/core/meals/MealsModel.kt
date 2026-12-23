@@ -64,7 +64,11 @@ interface MealsBackend {
     suspend fun remove(groupId: String, mealId: String)
     suspend fun recipes(groupId: String): List<MealRecipe>
     suspend fun cooks(groupId: String): List<MealCook>
+    /** Meals had before, for a day; never fails the screen. */
+    suspend fun ideas(groupId: String, day: LocalDate): List<MealIdea> = emptyList()
 }
+
+data class MealIdea(val title: String, val recipeId: String?, val times: Int)
 
 object NoMealsBackend : MealsBackend {
     override suspend fun meals(groupId: String, from: LocalDate, days: Int): List<Meal> = emptyList()
@@ -88,6 +92,7 @@ class ApiMealsBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
     override suspend fun change(groupId: String, mealId: String, request: ChangeMealRequest) = guarded { api.changeMeal(groupId, mealId, request) }
     override suspend fun remove(groupId: String, mealId: String) = guarded { api.removeMeal(groupId, mealId) }
     override suspend fun recipes(groupId: String) = guarded { recipesApi.listRecipes(groupId).recipes.map { r -> MealRecipe(r.id, r.title, r.ingredients.map { it.name }) } }
+    override suspend fun ideas(groupId: String, day: LocalDate) = guarded { api.suggestMeals(groupId, day.toString()).suggestions.map { MealIdea(it.title, it.recipeId, it.times) } }
     override suspend fun cooks(groupId: String) = guarded { groups.listMembers(groupId).members.filter { !it.suspended }.map { MealCook(it.membershipId, it.displayName) } }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
@@ -100,7 +105,7 @@ class ApiMealsBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
     }
 }
 
-data class Planning(val day: LocalDate, val slot: String, val recipeId: String = "", val text: String = "", val servings: String = "4")
+data class Planning(val day: LocalDate, val slot: String, val recipeId: String = "", val text: String = "", val servings: String = "4", val ideas: List<MealIdea> = emptyList())
 data class MealDetail(val meal: Meal, val servings: String, val cookId: String)
 
 data class MealsState(
@@ -183,7 +188,17 @@ class MealsModel(
     }
 
     // Planning
-    fun startPlan(day: LocalDate, slot: String) = _state.update { it.copy(planning = Planning(day, slot)) }
+    fun startPlan(day: LocalDate, slot: String) {
+        _state.update { it.copy(planning = Planning(day, slot)) }
+        val b = backend() ?: return
+        val g = groupId ?: return
+        scope.launch {
+            // Ideas from past weeks are a convenience: a failure just leaves the list empty.
+            val ideas = runCatching { b.ideas(g, day) }.getOrDefault(emptyList())
+            _state.update { s -> s.copy(planning = s.planning?.takeIf { it.day == day && it.slot == slot }?.copy(ideas = ideas) ?: s.planning) }
+        }
+    }
+    fun useIdea(i: MealIdea) = editPlan { it.copy(recipeId = i.recipeId.orEmpty(), text = if (i.recipeId == null) i.title else "") }
     fun editPlan(f: (Planning) -> Planning) = _state.update { s -> s.copy(planning = s.planning?.let(f)) }
     fun cancelPlan() = _state.update { it.copy(planning = null) }
     fun canPlan(p: Planning?) = p != null && (p.recipeId.isNotEmpty() || p.text.isNotBlank())
