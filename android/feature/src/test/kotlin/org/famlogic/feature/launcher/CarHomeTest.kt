@@ -6,6 +6,8 @@ import java.io.File
 import org.famlogic.core.carmode.CarFunction
 import org.famlogic.core.carmode.CarRestrictions
 import org.famlogic.core.carmode.CarState
+import org.famlogic.core.carmode.CarTrip
+import org.famlogic.core.carmode.CarTripState
 import org.famlogic.core.carmode.Driver
 import org.famlogic.core.carmode.ParkedLine
 import org.famlogic.core.carmode.ParkedState
@@ -32,7 +34,7 @@ class CarHomeTest {
         captureRoboImage(File(out, "$name.png").path) { FamTheme(UiPrefs()) { content() } }
     }
 
-    private fun screen(car: CarState, parked: ParkedState = ParkedState()) = @Composable { CarHomeContent(car, parked, "Cedar car", drivers, {}, {}, {}, {}) }
+    private fun screen(car: CarState, parked: ParkedState = ParkedState(), trips: CarTripState = CarTripState()) = @Composable { CarHomeContent(car, parked, trips, {}, {}, {}, {}, "Cedar car", drivers, {}, {}, {}, {}) }
 
     @Test fun noDriverIsTheMostRestrictedView() {
         shoot("car-no-driver", screen(CarState()))
@@ -48,7 +50,8 @@ class CarHomeTest {
             listOf(ParkedLine("Oil change", "Due soon, 2027-01-08")), listOf(ParkedLine("Last fill", "2026-12-10, 40 litres")),
             listOf(ParkedLine("Make and model", "Cedar test car"), ParkedLine("Roadside", "0100 000 000")),
         )
-        shoot("car-parked", screen(parked, info))
+        val trips = CarTripState(saved = listOf(CarTrip("s1", "School run", "Cedar school", "Jules (left and ETA)"), CarTrip("s2", "Home", "Home", "")))
+        shoot("car-parked", screen(parked, info, trips))
     }
 
     @Test fun theTilesAreOnlyWhatIsBuilt() {
