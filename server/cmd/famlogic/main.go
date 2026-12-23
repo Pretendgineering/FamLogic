@@ -273,6 +273,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	dayProfileSvc := &dayprofiles.Service{DB: db, Allow: recordsSvc.Allow}
+	taskSvc.Kind = dayProfileSvc.KindOn
 	calendarSvc.Kind = dayProfileSvc.KindOn
 	exportSvc := &export.Service{Tasks: taskSvc, Calendars: calendarSvc, Contacts: profileSvc, Albums: albumSvc, Files: blobSvc, Meetings: meetingSvc, Member: recordsSvc.MembershipOf}
 	dayProfileKinds := (&dayprofiles.Service{DB: db, Allow: taskSvc.Allow}).KindsFor
@@ -331,6 +332,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	calendarSvc.Notify = outbox
+	taskSvc.Notify = outbox
 	boardSvc.Notify = outbox
 	boardSvc.Events = calendarSvc // a notice linked to an event expires with it
 	boardSvc.Register(jobEngine)  // acknowledgement reminders; before the loop starts
@@ -340,7 +342,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
 	dayProfileSvc.Notify = outbox
 	dayProfileSvc.Register(jobEngine) // handover reminders; before the loop starts
-	profileSvc.Register(jobEngine) // size reminders; before the loop starts
+	profileSvc.Register(jobEngine)    // size reminders; before the loop starts
 	if err := profileSvc.EnsureSizeSource(ctx, jobEngine); err != nil {
 		return fail(1, "profile size reminders: %s", err)
 	}
@@ -366,9 +368,13 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err := journeySvc.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "journey expiry: %s", err)
 	}
+	taskSvc.Register(jobEngine)
 	calendarSvc.Register(jobEngine) // reminders; before the loop starts, like chores
 	if err := calendarSvc.EnsureSourceSweep(ctx, jobEngine); err != nil {
 		return fail(1, "calendar sources: %s", err)
+	}
+	if err := taskSvc.EnsureReminderSource(ctx, jobEngine); err != nil {
+		return fail(1, "task reminders: %s", err)
 	}
 	if err := calendarSvc.EnsureReminderSource(ctx, jobEngine); err != nil {
 		return fail(1, "calendar reminders: %s", err)

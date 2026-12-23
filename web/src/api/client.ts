@@ -453,6 +453,7 @@ export class Api {
   acceptChecklistTemplate = (groupId: string, id: string, body: components['schemas']['AcceptChecklistTemplateRequest']) =>
     this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/checklist-templates/${encodeURIComponent(id)}/accept`, body);
   createTask = (groupId: string, body: components['schemas']['CreateTaskRequest']) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks`, body);
+  heldTaskReminders = (groupId: string, taskId: string) => this.call<{ due: string[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/held-reminders`);
   editTask = (groupId: string, taskId: string, body: components['schemas']['EditTaskRequest']) => this.call<Task>('PATCH', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}`, body);
   completeTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/complete`, { baseRevision, changeId });
   reopenTask = (groupId: string, taskId: string, baseRevision: number, changeId: string) => this.call<Task>('POST', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/reopen`, { baseRevision, changeId });
