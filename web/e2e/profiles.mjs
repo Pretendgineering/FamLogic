@@ -46,6 +46,7 @@ async function start(width, scheme) {
   const calls = [];
   const diet = [];
   const cc = [];
+  const settings = { vaccine: true, locked: false };
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const req = route.request();
@@ -90,6 +91,14 @@ async function start(width, scheme) {
       if (body.fields) s.fields = body.fields.map((f, i) => ({ id: f.id ?? `n${++n}`, label: f.label, value: f.value, updatedAt: new Date().toISOString() }));
       s.revision++;
       return json(s);
+    }
+    if (u.pathname.startsWith('/v1/groups/g1/me/settings')) {
+      const key = u.pathname.split('/').slice(6)[0];
+      const mine = (k, label, value, locked = false) => ({ key: k, label, type: 'boolean', value, source: locked ? 'lock' : 'default', locked });
+      if (!key) return json({ settings: [mine('notice.preview', 'What a notification shows', true), mine('profiles.size_reminders', 'Remind me when a size on a profile is out of date', true), mine('profiles.vaccine_reminders', 'Remind me when a vaccination is due or overdue', settings.vaccine, settings.locked)] });
+      calls.push(`${req.method()} setting ${key} ${body.value}`);
+      settings.vaccine = req.method() === 'DELETE' ? true : body.value;
+      return json({ ...mine(key, 'Remind me when a vaccination is due or overdue', settings.vaccine), source: 'choice' });
     }
     if (u.pathname === '/v1/groups/g1/dietary-tags') {
       if (req.method() === 'POST') { calls.push(`diet ${body.person} ${body.label} ${body.level}`); diet.push({ id: 'dt' + diet.length, revision: 1, person: body.person, kind: body.kind, label: body.label, level: body.level, until: body.until ?? '', source: body.source ?? 'planner' }); return json(diet[diet.length - 1], 201); }
@@ -151,7 +160,7 @@ async function start(width, scheme) {
   });
   await page.goto(base + '#/groups/profiles');
   await page.waitForSelector('section.card:has(h2:text("Profiles")) .person');
-  return { ctx, page, db, secs, calls, cc };
+  return { ctx, page, db, secs, calls, cc, settings };
 }
 const box = (page) => page.locator('section.card:has(h2:text("Profiles"))');
 const shot = async (page, name) => { if (shots) await box(page).screenshot({ path: path.join(shots, name + '.png') }); };
@@ -166,6 +175,16 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   check((await pip.innerText()).includes('No account'), 'a card with no account did not say so');
   check((await box(page).locator('.person', { hasText: 'Robin' }).innerText()).includes('You'), 'my own card was not marked');
   await shot(page, 'profiles-list-phone');
+
+  // Reminders: the two profile switches are listed (not the others), and turning one off reaches the server.
+  const rem = box(page).locator('section[aria-label=Reminders]');
+  check((await rem.locator('input[type=checkbox]').count()) === 2, 'the reminders were not the two profile switches');
+  check(!(await rem.innerText()).includes('notification shows'), 'a setting from another area was listed here');
+  await rem.getByLabel('Remind me when a vaccination is due or overdue').uncheck();
+  await page.waitForFunction(() => true);
+  await page.waitForTimeout(150);
+  check(calls.includes('PUT setting profiles.vaccine_reminders false'), `calls: ${calls}`);
+  await shot(page, 'profiles-reminders-phone');
 
   // Open Casey: sizes show how long ago each detail changed; health says it is sealed.
   await box(page).locator('.person', { hasText: 'Casey' }).click();

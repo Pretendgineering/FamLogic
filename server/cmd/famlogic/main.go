@@ -372,6 +372,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Places:             placeSvc,
 			Location:           locationSvc,
 			PrivacyZones:       zoneSvc,
+			Settings:           &settings.Service{DB: db, Cat: settingsCat},
 			PlaceReminders:     fenceSvc,
 			Journeys:           journeySvc,
 			MapServices:        mapSvc,

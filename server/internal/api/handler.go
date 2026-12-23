@@ -127,6 +127,8 @@ type Deps struct {
 	Location LocationService
 	// PrivacyZones serves private location zones. Nil leaves them off.
 	PrivacyZones PrivacyZoneService
+	// Settings serves a person's own settings in a group. Nil leaves it off.
+	Settings PersonalSettings
 	// PlaceReminders serves personal place reminders. Nil leaves them off.
 	PlaceReminders PlaceReminderService
 	// MapServices serves the outside map services, off until a server admin switches them on. Nil leaves them off.
@@ -277,6 +279,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Journeys != nil && d.Groups != nil {
 			journeyRoutes(mux, d.Identity, d.Groups, d.Journeys)
+		}
+		if d.Settings != nil && d.Groups != nil {
+			mySettingsRoutes(mux, d.Identity, d.Groups, d.Settings)
 		}
 		if d.Location != nil && d.Groups != nil {
 			locationRoutes(mux, d.Identity, d.Groups, d.Location)
