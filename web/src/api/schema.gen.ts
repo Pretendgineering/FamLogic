@@ -10273,7 +10273,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a message
-         * @description for=me hides my copy only, at any time. for=everyone is the sender's own message within 24 hours and leaves a placeholder; the content is held for 30 days for reports and then emptied (Proposed).
+         * @description scope=me hides my copy only, at any time. scope=everyone is the sender's own message within 24 hours and leaves a placeholder; the content is held for 30 days for reports and then emptied (Proposed).
          */
         delete: operations["deleteChatMessage"];
         options?: never;
@@ -48970,7 +48970,7 @@ export interface operations {
     deleteChatMessage: {
         parameters: {
             query: {
-                for: "me" | "everyone";
+                scope: "me" | "everyone";
             };
             header?: never;
             path: {

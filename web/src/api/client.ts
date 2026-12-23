@@ -848,7 +848,7 @@ export class Api {
   chatMessages = (groupId: string, id: string) => this.call<{ messages: ChatMessage[] }>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(id)}/messages`);
   sendChat = (groupId: string, id: string, text: string) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(id)}/messages`, { text });
   editChat = (groupId: string, id: string, text: string) => this.call<ChatMessage>('PATCH', `${this.chatPath(groupId)}/messages/${encodeURIComponent(id)}`, { text });
-  deleteChat = (groupId: string, id: string, who: 'me' | 'everyone') => this.call<void>('DELETE', `${this.chatPath(groupId)}/messages/${encodeURIComponent(id)}?for=${who}`);
+  deleteChat = (groupId: string, id: string, who: 'me' | 'everyone') => this.call<void>('DELETE', `${this.chatPath(groupId)}/messages/${encodeURIComponent(id)}?scope=${who}`);
   chatVersions = (groupId: string, id: string) => this.call<{ versions: { text: string; replacedAt: string }[] }>('GET', `${this.chatPath(groupId)}/messages/${encodeURIComponent(id)}/versions`);
   reactChat = (groupId: string, id: string, emoji: string, active: boolean) => this.call<ChatMessage>('PUT', `${this.chatPath(groupId)}/messages/${encodeURIComponent(id)}/reactions`, { emoji, active });
   markChatRead = (groupId: string, id: string) => this.call<void>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(id)}/read`);

@@ -147,9 +147,9 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		writeJSON(w, http.StatusOK, apiChatMessage(m))
 	})
 	route("DELETE "+base+"/messages/{messageId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		who := r.URL.Query().Get("for")
+		who := r.URL.Query().Get("scope")
 		if who != "me" && who != "everyone" {
-			writeError(w, http.StatusBadRequest, "say for=me or for=everyone")
+			writeError(w, http.StatusBadRequest, "say scope=me or scope=everyone")
 			return
 		}
 		if err := cs.Delete(r.Context(), a, r.PathValue("messageId"), who == "everyone"); err != nil {

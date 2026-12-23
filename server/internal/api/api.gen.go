@@ -4108,18 +4108,18 @@ func (e WakeStateSymbol) Valid() bool {
 	}
 }
 
-// Defines values for DeleteChatMessageParamsFor.
+// Defines values for DeleteChatMessageParamsScope.
 const (
-	DeleteChatMessageParamsForEveryone DeleteChatMessageParamsFor = "everyone"
-	DeleteChatMessageParamsForMe       DeleteChatMessageParamsFor = "me"
+	DeleteChatMessageParamsScopeEveryone DeleteChatMessageParamsScope = "everyone"
+	DeleteChatMessageParamsScopeMe       DeleteChatMessageParamsScope = "me"
 )
 
-// Valid indicates whether the value is a known member of the DeleteChatMessageParamsFor enum.
-func (e DeleteChatMessageParamsFor) Valid() bool {
+// Valid indicates whether the value is a known member of the DeleteChatMessageParamsScope enum.
+func (e DeleteChatMessageParamsScope) Valid() bool {
 	switch e {
-	case DeleteChatMessageParamsForEveryone:
+	case DeleteChatMessageParamsScopeEveryone:
 		return true
-	case DeleteChatMessageParamsForMe:
+	case DeleteChatMessageParamsScopeMe:
 		return true
 	default:
 		return false
@@ -11499,11 +11499,11 @@ type ListChatMessagesParams struct {
 
 // DeleteChatMessageParams defines parameters for DeleteChatMessage.
 type DeleteChatMessageParams struct {
-	For DeleteChatMessageParamsFor `form:"for" json:"for"`
+	Scope DeleteChatMessageParamsScope `form:"scope" json:"scope"`
 }
 
-// DeleteChatMessageParamsFor defines parameters for DeleteChatMessage.
-type DeleteChatMessageParamsFor string
+// DeleteChatMessageParamsScope defines parameters for DeleteChatMessage.
+type DeleteChatMessageParamsScope string
 
 // GetChoreFairnessParams defines parameters for GetChoreFairness.
 type GetChoreFairnessParams struct {

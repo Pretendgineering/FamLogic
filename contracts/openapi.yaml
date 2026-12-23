@@ -26805,12 +26805,12 @@ paths:
     delete:
       operationId: deleteChatMessage
       summary: Delete a message
-      description: "for=me hides my copy only, at any time. for=everyone is the sender's own message within 24 hours and leaves a placeholder; the content is held for 30 days for reports and then emptied (Proposed)."
+      description: "scope=me hides my copy only, at any time. scope=everyone is the sender's own message within 24 hours and leaves a placeholder; the content is held for 30 days for reports and then emptied (Proposed)."
       tags: [chat]
       security:
         - bearerAuth: []
       parameters:
-        - name: for
+        - name: scope
           in: query
           required: true
           schema:
