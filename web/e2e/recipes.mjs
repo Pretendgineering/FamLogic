@@ -68,6 +68,16 @@ await page.fill('.recipes .body input[type="number"]', '6');
 await page.dispatchEvent('.recipes .body input[type="number"]', 'change');
 await page.waitForSelector('text=600 g Pasta');
 check(await page.isVisible('text=The saved recipe still serves 2'), 'the preview says the saved recipe is unchanged');
+// the printable page shows the scaled recipe and nothing of the screen around it
+check(await page.isVisible('button:has-text("Print Pasta")'), 'a recipe can be printed');
+const sheet = await page.$eval('[data-testid=recipe-sheet]', (el) => el.textContent ?? '');
+check(sheet.includes('Pasta') && sheet.includes('Serves 6') && sheet.includes('600 g Pasta') && sheet.includes('Boil the water.'), `the paper page has the recipe: ${sheet}`);
+check(!sheet.includes('Cook Pasta') && !sheet.includes('Print') && !sheet.includes('Retire') && !sheet.includes('Private') && !sheet.includes('Shown to the group'), 'the paper page has no buttons or sharing words');
+await page.emulateMedia({ media: 'print' });
+check(await page.isVisible('[data-testid=recipe-sheet]'), 'the paper page shows when printing');
+check(!(await page.isVisible('.recipes .head')), 'the screen around it is hidden when printing');
+await page.emulateMedia({ media: 'screen' });
+check(!(await page.isVisible('[data-testid=recipe-sheet]')), 'the paper page is hidden on screen');
 await page.click('button:has-text("Cook Pasta")');
 await page.waitForSelector('dialog[open] >> text=Step 1 of 2');
 check(await page.isVisible('dialog[open] >> text=Boil the water.'), 'the first step is shown');

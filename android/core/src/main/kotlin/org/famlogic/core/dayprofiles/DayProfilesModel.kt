@@ -52,7 +52,9 @@ interface DayProfilesBackend {
     suspend fun addRule(groupId: String, request: DayRuleRequest): Unit = error("no server")
     suspend fun addOverride(groupId: String, request: DayOverrideRequest): Unit = error("no server")
     suspend fun remove(groupId: String, assignmentId: String): Unit = error("no server")
-    suspend fun makeKind(groupId: String, name: String, color: String): Unit = error("no server")
+    suspend fun makeKind(groupId: String, name: String, color: String, handover: Boolean = false): Unit = error("no server")
+    /** Saves a kind of day with a change of home on or off, or its packing note; what is not given stays as it was. */
+    suspend fun saveKind(groupId: String, kind: org.famlogic.core.api.models.DayProfile, handover: Boolean? = null, packing: String? = null): Unit = error("no server")
     suspend fun retireKind(groupId: String, kindId: String): Unit = error("no server")
     /** Time away from chore rotations. */
     suspend fun absences(groupId: String): List<ChoreAbsence> = emptyList()
@@ -96,7 +98,10 @@ class ApiDayProfilesBackend(baseUrl: String, client: Call.Factory = ApiClient.de
     override suspend fun addRule(groupId: String, request: DayRuleRequest) { guarded { api.addDayRule(groupId, request) } }
     override suspend fun addOverride(groupId: String, request: DayOverrideRequest) { guarded { api.addDayOverride(groupId, request) } }
     override suspend fun remove(groupId: String, assignmentId: String) { guarded { api.removeDayAssignment(groupId, assignmentId) } }
-    override suspend fun makeKind(groupId: String, name: String, color: String) { guarded { api.createDayProfile(groupId, DayProfileRequest(name, color)) } }
+    override suspend fun makeKind(groupId: String, name: String, color: String, handover: Boolean) { guarded { api.createDayProfile(groupId, DayProfileRequest(name, color, handover = handover.takeIf { it })) } }
+    override suspend fun saveKind(groupId: String, kind: org.famlogic.core.api.models.DayProfile, handover: Boolean?, packing: String?) {
+        guarded { api.changeDayProfile(groupId, kind.id, DayProfileRequest(kind.name, kind.color, icon = kind.icon, handover = handover, packing = packing)) }
+    }
     override suspend fun retireKind(groupId: String, kindId: String) { guarded { api.retireDayProfile(groupId, kindId) } }
     override suspend fun absences(groupId: String) = guarded { chores.listChoreAbsences(groupId).absences }
     override suspend fun addAbsence(groupId: String, request: AddChoreAbsenceRequest) { guarded { chores.addChoreAbsence(groupId, request) } }
@@ -162,6 +167,9 @@ data class DayState(
     val preview: DayPreview? = null,
     val newName: String = "",
     val newColor: String = "#3366aa",
+    val newHandover: Boolean = false,
+    /** Packing notes being typed, by kind of day id. */
+    val packing: Map<String, String> = emptyMap(),
     val busy: Boolean = false,
     val error: String = "",
     val absences: List<ChoreAbsence> = emptyList(),
@@ -345,6 +353,18 @@ class DayProfilesModel(
     fun above(on: Boolean) = _state.update { it.copy(aboveRules = on, preview = null) }
     fun newName(v: String) = _state.update { it.copy(newName = v.take(60)) }
     fun newColor(v: String) = _state.update { it.copy(newColor = v.take(7)) }
+    fun newHandover(on: Boolean) = _state.update { it.copy(newHandover = on) }
+    fun typePacking(id: String, v: String) = _state.update { it.copy(packing = it.packing + (id to v.take(500))) }
+    fun toggleHandover(p: org.famlogic.core.api.models.DayProfile) = run { b, g ->
+        b.saveKind(g, p, handover = p.handover != true)
+        val kinds = b.kinds(g)
+        _state.update { it.copy(kinds = kinds) }
+    }
+    fun savePacking(p: org.famlogic.core.api.models.DayProfile) = run { b, g ->
+        b.saveKind(g, p, packing = (_state.value.packing[p.id] ?: p.packing.orEmpty()).trim())
+        val kinds = b.kinds(g)
+        _state.update { it.copy(kinds = kinds, packing = it.packing - p.id) }
+    }
 
     private fun ruleBody(s: DayState) = DayRuleRequest(s.kindId, subject = s.who.takeIf { !forGroup(s) }, group = true.takeIf { forGroup(s) }, weekdays = s.weekdays.sorted(), from = s.from.ifEmpty { null }, to = s.to.ifEmpty { null })
     private fun overrideBody(s: DayState) = DayOverrideRequest(s.kindId, s.from, s.to.ifEmpty { s.from }, subject = s.who.takeIf { !forGroup(s) }, group = true.takeIf { forGroup(s) })
@@ -370,9 +390,9 @@ class DayProfilesModel(
         val s = _state.value
         if (s.newName.isBlank()) return
         run { b, g ->
-            b.makeKind(g, s.newName.trim(), s.newColor)
+            b.makeKind(g, s.newName.trim(), s.newColor, s.newHandover)
             val kinds = b.kinds(g)
-            _state.update { it.copy(newName = "", kinds = kinds, kindId = it.kindId.ifEmpty { kinds.profiles.firstOrNull()?.id ?: "" }) }
+            _state.update { it.copy(newName = "", newHandover = false, kinds = kinds, kindId = it.kindId.ifEmpty { kinds.profiles.firstOrNull()?.id ?: "" }) }
         }
     }
 

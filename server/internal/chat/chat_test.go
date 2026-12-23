@@ -1,7 +1,10 @@
 package chat
 
 import (
+	"context"
+
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"strings"
 	"testing"
 	"time"
@@ -246,5 +249,38 @@ func TestOnlyAnAuthorisedGuardianSupervisesAndNotThemself(t *testing.T) {
 	v, _ := f.c.Supervision(ctx, f.robin)
 	if len(v.Of) != 1 || v.Of[0].Guardian.Name != "Jules" || len(v.Mine) != 0 {
 		t.Fatalf("the supervised person is told who supervises them: %+v", v)
+	}
+}
+
+type auditSink struct{ got []audit.Entry }
+
+func (a *auditSink) RecordLater(_ context.Context, e audit.Entry) { a.got = append(a.got, e) }
+
+func TestAGuardiansReadingIsOnTheAuditLogByIdsAndNotRepeatedForTenMinutes(t *testing.T) {
+	f, ctx := newFx(t)
+	sink := &auditSink{}
+	f.c.Audit = sink
+	f.c.ApproveContact(ctx, f.jules, f.robinM, f.patM, true)
+	dm, _ := f.c.Start(ctx, f.pat, StartInput{With: []string{f.robinM}})
+	f.c.SetSupervision(ctx, f.jules, f.robinM, true)
+	f.c.Send(ctx, f.robin, dm.ID, "a private hello")
+	if _, err := f.c.Messages(ctx, f.robin, dm.ID, 0); err != nil || len(sink.got) != 0 {
+		t.Fatalf("a person reading their own conversation is not a guardian's read: %v %v", err, sink.got)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := f.c.Messages(ctx, f.jules, dm.ID, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(sink.got) != 1 || sink.got[0].Action != "chat.supervised.read" || sink.got[0].Target != dm.ID || sink.got[0].Actor != f.jules.AccountID {
+		t.Fatalf("one entry, by ids: %+v", sink.got)
+	}
+	if strings.Contains(sink.got[0].Detail+sink.got[0].Target, "hello") {
+		t.Fatal("never any text")
+	}
+	f.tick(11 * time.Minute)
+	f.c.Messages(ctx, f.jules, dm.ID, 0)
+	if len(sink.got) != 2 {
+		t.Fatalf("recorded again after ten minutes: %d", len(sink.got))
 	}
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -38,6 +39,9 @@ fun FeedScreen(
     polls: org.famlogic.core.polls.PollsModel? = null,
     /** Where an activity entry opens: the screen its source lives in. */
     onOpen: (FeedActivity.Kind) -> Unit = {},
+    /** Thank someone, shown under a button; given with the signed-in member's id so a person cannot thank themselves. */
+    kudos: org.famlogic.core.kudos.KudosModel? = null,
+    me: String = "",
 ) {
     val s by model.state.collectAsState()
     val c = Fam.colors
@@ -47,13 +51,18 @@ fun FeedScreen(
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         FamTabs(feedViews, s.view.id, { id -> model.chooseView(FeedView.entries.first { it.id == id }) })
         FeedFilter(s, model)
+        if (kudos != null) {
+            var thanking by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            FamButton(if (thanking) "Hide thank-yous" else "Thank someone", { thanking = !thanking }, kind = ButtonKind.Secondary)
+            if (thanking) org.famlogic.feature.kudos.KudosCard(kudos, me, s.names, s.canPost)
+        }
         if (s.canPost && s.view != FeedView.Activity) {
             FamField("Write a post", s.text, model::type, singleLine = false)
             FamChoice("Pin to the top", selected = s.pinned, onSelect = { model.pin(!s.pinned) })
             FamButton("Post", { model.post() }, busy = s.busy, enabled = s.text.isNotBlank() && !s.busy)
         }
-        val shownPosts = FeedWords.filterPosts(s.posts, s.from, zone)
-        val shownActivity = FeedWords.filterActivity(s.activity, s.kinds, s.from, zone)
+        val shownPosts = FeedWords.filterPosts(s.posts, s.from, zone, s.by)
+        val shownActivity = FeedWords.filterActivity(s.activity, s.kinds, s.from, zone, s.by)
         when {
             !s.loaded -> FamText("Loading", color = c.muted)
             s.view == FeedView.Activity -> {
@@ -114,6 +123,11 @@ private fun FeedFilter(s: org.famlogic.core.feed.FeedState, model: FeedModel) {
         if (s.view != FeedView.Posts) for (k in FeedActivity.Kind.entries) FamChoice(FeedWords.kindLabel(k), k in s.kinds, { model.toggleKind(k) })
     }
     org.famlogic.core.ui.FamDateTimeField("From", s.from, model::from, dateOnly = true)
+    FamText("From person", weight = FontWeight.SemiBold)
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamChoice("Everyone", s.by.isEmpty(), { model.by("") })
+        for ((id, name) in s.names) FamChoice(name, s.by == id, { model.by(id) })
+    }
     if (s.filtering) FamButton("Show everything", { model.showEverything() }, kind = ButtonKind.Secondary)
 }
 

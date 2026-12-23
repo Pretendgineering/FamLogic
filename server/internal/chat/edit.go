@@ -82,12 +82,15 @@ func (s *Service) readable(ctx context.Context, a records.Actor, id string) (msg
 	if err != nil {
 		return r, member{}, Conversation{}, err
 	}
-	ws, _, _, err := s.readWindows(ctx, a.GroupID, c, me)
+	ws, mine, via, err := s.readWindows(ctx, a.GroupID, c, me)
 	if err != nil {
 		return r, member{}, Conversation{}, err
 	}
 	if !in(ws, r.sentAt) {
 		return r, member{}, Conversation{}, ErrNotFound
+	}
+	if via && !mine {
+		s.supervisedRead(ctx, a, r.id)
 	}
 	var hidden int
 	s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM chat_hidden WHERE message_id = ? AND membership_id = ?`, id, me.id).Scan(&hidden)

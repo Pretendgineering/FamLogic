@@ -12,8 +12,10 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -62,6 +64,27 @@ type Service struct {
 	Notify Notifier
 	Files  Files // nil turns attachments off
 	Clock  func() time.Time
+	// Audit, when set, is told whenever a guardian reads a conversation through Chat Supervision. It never holds anything up.
+	Audit interface {
+		RecordLater(ctx context.Context, e audit.Entry)
+	}
+
+	seen sync.Map // actor + conversation -> when a supervised read was last recorded
+}
+
+// supervisedRead puts a guardian's reading of someone else's conversation on the audit log: who, which conversation or message, never
+// any text. A guardian's app asks for the same conversation again and again, so one entry covers ten minutes of reading it.
+func (s *Service) supervisedRead(ctx context.Context, a records.Actor, target string) {
+	if s.Audit == nil {
+		return
+	}
+	now := s.now()
+	key := a.AccountID + "|" + target
+	if t, ok := s.seen.Load(key); ok && now.Sub(t.(time.Time)) < 10*time.Minute {
+		return
+	}
+	s.seen.Store(key, now)
+	s.Audit.RecordLater(ctx, audit.Entry{At: now, Group: a.GroupID, Actor: a.AccountID, Action: "chat.supervised.read", Target: target})
 }
 
 func (s *Service) now() time.Time {
@@ -664,12 +687,15 @@ func (s *Service) Messages(ctx context.Context, a records.Actor, convID string, 
 	if err != nil {
 		return nil, err
 	}
-	ws, mine, _, err := s.readWindows(ctx, a.GroupID, c, me)
+	ws, mine, via, err := s.readWindows(ctx, a.GroupID, c, me)
 	if err != nil {
 		return nil, err
 	}
 	if len(ws) == 0 {
 		return nil, ErrNotFound
+	}
+	if via && !mine {
+		s.supervisedRead(ctx, a, c.ID)
 	}
 	blocked, err := s.blockedSet(ctx, a.GroupID, me.id)
 	if err != nil {

@@ -3,7 +3,8 @@
   // open and when, gives extra time, and answers requests. The server decides
   // every save and every answer, and says what the device can really enforce.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type LauncherDevice, type LauncherPolicy, type LauncherRequest, type Member } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type LauncherDevice, type LauncherPolicy, type LauncherRequest, type Member, type PermissionEntry } from '../api/client';
+  import { allowed } from '../chores/stars';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
@@ -32,7 +33,12 @@
     if (!c) return;
     if (await act('carsave', () => api.saveLauncherCar(group.groupId, c.device.id, { vehicleId: c.vehicleId.trim(), drivers: c.drivers, openWhileDriving: c.open }))) car = null;
   }
-  const canAdd = $derived(group.isGroupAdmin || devices.some((d) => d.canEdit) || devices.length === 0);
+  // Adding a device needs the group's Screen time rule; until it is known the old reading of "may I" stands. The server decides either way.
+  let perms = $state<PermissionEntry[] | null>(null);
+  onMount(() => {
+    void api.permissions(group.groupId, group.membershipId).then((p) => (perms = p.entries)).catch(() => (perms = null));
+  });
+  const canAdd = $derived(perms === null ? group.isGroupAdmin || devices.some((d) => d.canEdit) || devices.length === 0 : allowed(perms, 'launcher', 'create_shared'));
 
   const who = (id?: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
 
@@ -191,7 +197,7 @@
   {#if !loaded}
     <p class="quiet">Loading.</p>
   {:else if devices.length === 0}
-    <EmptyState what="No devices yet. Add a child's phone or tablet to choose which apps it may open, and when." />
+    <EmptyState what={canAdd ? "No devices yet. Add a child's phone or tablet to choose which apps it may open, and when." : 'No devices yet.'} />
   {:else}
     <ul class="list">
       {#each devices as d (d.id)}

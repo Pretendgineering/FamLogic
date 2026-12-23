@@ -18,6 +18,7 @@ import org.famlogic.core.api.models.SafetyCheckInRequest
 import org.famlogic.core.api.models.SafetyRide
 import org.famlogic.core.api.models.SafetyRideAnswerRequest
 import org.famlogic.core.api.models.SafetySos
+import org.famlogic.core.safety.SafetyPositionWords
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import org.famlogic.core.safety.SafetyModel
@@ -40,7 +41,7 @@ import org.famlogic.core.ui.FamTextStyle
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SafetyCard(model: SafetyModel) {
+fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocation = org.famlogic.feature.map.NoPhoneLocation) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     val others = model.others(s)
@@ -52,6 +53,7 @@ fun SafetyCard(model: SafetyModel) {
 
         FamText("SOS", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
         FamText(SafetyWords.SOS_ABOUT, style = FamTextStyle.Hint, color = c.muted)
+        if (!location.allowed) FamButton("Allow this phone to share where it is", location::ask, kind = ButtonKind.Secondary)
         if (s.counting > 0) {
             FamText("Sending in ${s.counting}. Press Cancel to stop it.", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             FamButton("Cancel", model::cancelSos, kind = ButtonKind.Secondary)
@@ -66,6 +68,7 @@ fun SafetyCard(model: SafetyModel) {
         for (x in s.sos) {
             FamText((if (x.subjectId == model.me) "Your SOS" else "SOS from ${x.subject}") + (if (x.practice) " (practice)" else "") + (if (x.state == SafetySos.State.resolved) " (ended)" else "") + (if (x.note.isNotEmpty()) ": ${x.note}" else ""), weight = FontWeight.SemiBold)
             for (r in x.recipients) FamText(SafetyWords.sosRecipientLine(r), style = FamTextStyle.Hint, color = c.muted)
+            x.position?.let { p -> if (x.state == SafetySos.State.active) FamText(SafetyPositionWords.line(p)) }
             if (x.state == SafetySos.State.active && x.subjectId == model.me && x.recipients.isEmpty()) FamText("Nobody was told.", style = FamTextStyle.Hint, color = c.muted)
             if (x.state == SafetySos.State.active && x.subjectId == model.me) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 FamButton("I am OK", { model.endSos(x) }, busy = s.busy == "ok${x.id}")

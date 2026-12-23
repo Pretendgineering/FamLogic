@@ -43,10 +43,20 @@ data class NewChore(
     val dueHours: String = "24",
     val stars: String = "",
     val approval: Boolean = false,
+    val onlyKinds: Set<String> = emptySet(),
+    val exceptKinds: Set<String> = emptySet(),
+    val essential: Boolean = false,
 ) {
     val valid: Boolean get() = title.isNotBlank() && start.isNotBlank() &&
         (!ChoreModes.needsPeople(mode) || who.isNotEmpty()) && (mode != org.famlogic.core.api.models.ChoreSettings.Mode.fixed || who.size == 1)
 }
+
+/** Which kinds of day a chore follows, being changed. Only these three fields change; the rest is saved as it was. */
+data class DaysEdit(
+    val choreId: String, val title: String,
+    val settings: org.famlogic.core.api.models.ChoreSettings? = null,
+    val onlyKinds: Set<String> = emptySet(), val exceptKinds: Set<String> = emptySet(), val essential: Boolean = false,
+)
 
 data class Offering(val occurrence: ChoreOccurrence, val to: String, val stars: String = "")
 
@@ -63,6 +73,9 @@ data class ChoresState(
     val offering: Offering? = null,
     val declining: Declining? = null,
     val newChore: NewChore? = null,
+    val days: DaysEdit? = null,
+    /** The group's kinds of day, as id and name; empty when it has none. */
+    val dayKinds: List<Pair<String, String>> = emptyList(),
     /** Chores marked done on this device that are waiting to be sent. */
     val waiting: Set<String> = emptySet(),
 ) {
@@ -170,7 +183,46 @@ class ChoresModel(
         act(o.occurrence.id) { b, g -> b.offer(g, o.occurrence.id, o.to, o.stars.toIntOrNull() ?: 0) }
     }
 
-    fun startNewChore(tomorrow: String) = _state.update { it.copy(newChore = NewChore(start = tomorrow)) }
+    fun startNewChore(tomorrow: String) {
+        _state.update { it.copy(newChore = NewChore(start = tomorrow)) }
+        loadKinds()
+    }
+
+    private fun loadKinds() {
+        val g = groupId ?: return
+        scope.launch { backend()?.let { b -> val k = b.dayKinds(g); _state.update { it.copy(dayKinds = k) } } }
+    }
+
+    fun toggleOnlyKind(id: String) = _state.value.newChore?.let { c -> editNewChore(c.copy(onlyKinds = c.onlyKinds.flip(id))) }
+    fun toggleExceptKind(id: String) = _state.value.newChore?.let { c -> editNewChore(c.copy(exceptKinds = c.exceptKinds.flip(id))) }
+
+    fun openDays(o: ChoreOccurrence) {
+        val g = groupId ?: return
+        _state.update { it.copy(days = DaysEdit(o.choreId, o.title), error = "") }
+        loadKinds()
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val s = b.choreSettings(g, o.choreId)
+                _state.update { st -> st.copy(days = st.days?.takeIf { it.choreId == o.choreId }?.copy(settings = s, onlyKinds = s.onlyKinds.orEmpty().toSet(), exceptKinds = s.exceptKinds.orEmpty().toSet(), essential = s.essential ?: false)) }
+            } catch (e: ShellProblem) {
+                if (e.signedOut) onSignedOut()
+                _state.update { it.copy(days = null, error = e.message ?: "Could not open that chore.") }
+            }
+        }
+    }
+    fun toggleDaysOnly(id: String) = _state.update { s -> s.copy(days = s.days?.let { it.copy(onlyKinds = it.onlyKinds.flip(id)) }) }
+    fun toggleDaysExcept(id: String) = _state.update { s -> s.copy(days = s.days?.let { it.copy(exceptKinds = it.exceptKinds.flip(id)) }) }
+    fun daysEssential(on: Boolean) = _state.update { s -> s.copy(days = s.days?.copy(essential = on)) }
+    fun closeDays() = _state.update { it.copy(days = null) }
+    fun saveDays() {
+        val d = _state.value.days ?: return
+        val settings = d.settings ?: return
+        _state.update { it.copy(days = null) }
+        act("days${d.choreId}") { b, g -> b.saveChoreSettings(g, d.choreId, settings.copy(onlyKinds = d.onlyKinds.toList(), exceptKinds = d.exceptKinds.toList(), essential = d.essential)) }
+    }
+
+    private fun Set<String>.flip(id: String) = if (id in this) this - id else this + id
     fun editNewChore(c: NewChore) = _state.update { it.copy(newChore = c.copy(stars = c.stars.filter { ch -> ch.isDigit() }.trimStart('0').take(4), dueHours = c.dueHours.filter { ch -> ch.isDigit() }.take(4))) }
     fun cancelNewChore() = _state.update { it.copy(newChore = null) }
     fun toggleWho(member: String) {
@@ -192,6 +244,7 @@ class ChoresModel(
                 NewChoreSpec(
                     c.title.trim(), c.mode, if (ChoreModes.needsPeople(c.mode)) c.who else emptyList(), c.repeat, wall, zone,
                     maxOf(1, (c.dueHours.toIntOrNull() ?: 24) * 60), (c.stars.toIntOrNull() ?: 0).coerceIn(0, 1000), c.approval,
+                    if (ChoreModes.needsPeople(c.mode)) c.onlyKinds.toList() else emptyList(), if (ChoreModes.needsPeople(c.mode)) c.exceptKinds.toList() else emptyList(), c.essential,
                 ),
             )
         }

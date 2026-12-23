@@ -84,6 +84,10 @@ var auditedRoutes = map[string]string{
 	"POST /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks":                    "key.webhook.created",
 	"DELETE /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks/{webhookId}":      "key.webhook.deleted",
 	"POST /v1/groups/{groupId}/agent-credentials/{credentialId}/webhooks/{webhookId}/resume": "key.webhook.resumed",
+	"POST /v1/groups/{groupId}/chat/messages/{messageId}/report":                             "chat.report.made",
+	"GET /v1/groups/{groupId}/chat/reports":                                                  "chat.reports.listed",
+	"GET /v1/groups/{groupId}/chat/reports/{reportId}":                                       "chat.report.opened",
+	"POST /v1/groups/{groupId}/chat/reports/{reportId}/resolve":                              "chat.report.resolved",
 	"PUT /v1/groups/{groupId}/chat/supervision/{membershipId}":                               "chat.supervision.set",
 	"GET /v1/groups/{groupId}/safety/emergency/{membershipId}":                               "emergency.card.opened",
 	"GET /v1/groups/{groupId}/safety/emergency/shared":                                       "emergency.cards.listed",
@@ -107,7 +111,15 @@ type AuditWriter interface {
 
 type statusWriter struct {
 	http.ResponseWriter
-	code int
+	code   int
+	action string // a route may name a more exact action once it knows what it did, for example supervision turned on or off
+}
+
+// setAuditAction lets a listed route say which action it really was. Nothing happens when the route is not audited.
+func setAuditAction(w http.ResponseWriter, action string) {
+	if sw, ok := w.(*statusWriter); ok {
+		sw.action = action
+	}
 }
 
 func (w *statusWriter) WriteHeader(c int) {
@@ -152,8 +164,11 @@ func auditing(mux *http.ServeMux, id Identity, w AuditWriter) http.Handler {
 		if err != nil {
 			return
 		}
+		if sw.action != "" {
+			action = sw.action
+		}
 		var target []string
-		for _, k := range []string{"membershipId", "presetId", "credentialId", "webhookId", "appPasswordId", "id", "invitationId", "cameraId", "displayId", "deviceId", "reviewId"} {
+		for _, k := range []string{"membershipId", "presetId", "credentialId", "messageId", "reportId", "webhookId", "appPasswordId", "id", "invitationId", "cameraId", "displayId", "deviceId", "reviewId"} {
 			if v := r.PathValue(k); v != "" {
 				target = append(target, v)
 			}

@@ -26,6 +26,7 @@ import org.famlogic.core.api.models.SafetyRideAnswer
 import org.famlogic.core.api.models.SafetyRideAnswerRequest
 import org.famlogic.core.api.models.SafetyRideEndRequest
 import org.famlogic.core.api.models.SafetyRideRequest
+import org.famlogic.core.api.models.SafetyPositionReport
 import org.famlogic.core.api.models.SafetySos
 import org.famlogic.core.api.models.SafetySosRecipient
 import org.famlogic.core.api.models.SafetySosRequest
@@ -49,7 +50,8 @@ interface SafetyBackend {
     suspend fun removePlan(groupId: String, planId: String) { error("no server") }
     suspend fun acknowledge(groupId: String, alertId: String) { error("no server") }
     suspend fun sos(groupId: String): List<SafetySos> = emptyList()
-    suspend fun startSos(groupId: String, note: String, practice: Boolean): SafetySos = error("no server")
+    suspend fun startSos(groupId: String, note: String, practice: Boolean, position: SafetyPositionReport? = null): SafetySos = error("no server")
+    suspend fun shareSosPosition(groupId: String, sosId: String, report: SafetyPositionReport): SafetySos = error("no server")
     suspend fun resolveSos(groupId: String, sosId: String): SafetySos = error("no server")
     suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int): SafetySos = error("no server")
     suspend fun nudges(groupId: String): List<SafetyNudge> = emptyList()
@@ -76,7 +78,8 @@ class ApiSafetyBackend(baseUrl: String, client: Call.Factory = ApiClient.default
     override suspend fun removePlan(groupId: String, planId: String) { guarded { api.removeSafetyPlan(groupId, planId) } }
     override suspend fun acknowledge(groupId: String, alertId: String) { guarded { api.acknowledgeSafetyAlert(groupId, alertId) } }
     override suspend fun sos(groupId: String) = guarded { api.listSafetySos(groupId).sos }
-    override suspend fun startSos(groupId: String, note: String, practice: Boolean) = guarded { api.startSafetySos(groupId, SafetySosRequest(note.ifEmpty { null }, practice)) }
+    override suspend fun startSos(groupId: String, note: String, practice: Boolean, position: SafetyPositionReport?) = guarded { api.startSafetySos(groupId, SafetySosRequest(note.ifEmpty { null }, practice, position?.position, position?.lastKnown)) }
+    override suspend fun shareSosPosition(groupId: String, sosId: String, report: SafetyPositionReport) = guarded { api.shareSafetySosPosition(groupId, sosId, report) }
     override suspend fun resolveSos(groupId: String, sosId: String) = guarded { api.resolveSafetySos(groupId, sosId) }
     override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int) = guarded { api.respondSafetySos(groupId, sosId, SafetySosRespondRequest(response, etaMin)) }
     override suspend fun nudges(groupId: String) = guarded { api.listSafetyNudges(groupId).nudges }
@@ -169,7 +172,7 @@ object SafetyWords {
         return "${r.name}: $sent, $answer"
     }
 
-    const val SOS_ABOUT = "Tells everyone you chose, at once, even if they have quiet hours on. It does not contact emergency services and does not send where you are. If you need help right now, call emergency services yourself."
+    const val SOS_ABOUT = "Tells everyone you chose, at once, even if they have quiet hours on. It does not contact emergency services. If this device can tell where you are, your latest position from outside your private places goes with it, and it stops when the SOS ends. If you need help right now, call emergency services yourself."
     const val RIDE_ABOUT = "Asks the people you choose for a lift. No position is sent: say where you are in the note. It ends by itself after 90 minutes."
 
     fun checkedIn(c: SafetyCheckIn) = when {
@@ -220,6 +223,9 @@ class SafetyModel(
     /** One second of the SOS countdown; tests pass a faster one. */
     private val tick: suspend () -> Unit = { kotlinx.coroutines.delay(1000) },
     private val onSignedOut: () -> Unit = {},
+    private val positions: PositionBody = PositionBody(),
+    /** The wait between position updates while my SOS is active; tests pass their own. */
+    private val minute: suspend () -> Unit = { kotlinx.coroutines.delay(60_000) },
 ) {
     private val _state = MutableStateFlow(SafetyState())
     val state: StateFlow<SafetyState> = _state
@@ -237,7 +243,7 @@ class SafetyModel(
         scope.launch { load() }
     }
 
-    fun clear() { counter?.cancel(); groupId = null; me = ""; _state.value = SafetyState() }
+    fun clear() { positions.clear(); counter?.cancel(); sharing?.cancel(); sharing = null; groupId = null; me = ""; _state.value = SafetyState() }
 
     private suspend fun load() {
         val b = backend() ?: return
@@ -246,6 +252,7 @@ class SafetyModel(
             val members = b.members(g); val contacts = b.contacts(g); val alerts = b.alerts(g); val plans = b.plans(g)
             val sos = b.sos(g); val nudges = b.nudges(g); val rides = b.rides(g)
             _state.update { it.copy(loaded = true, members = members, contacts = contacts, alerts = alerts, plans = plans, sos = sos, nudges = nudges, rides = rides, roles = contacts.associate { c -> c.membershipId to c.role.value }) }
+            keepSharing()
         } catch (p: ShellProblem) {
             if (p.signedOut) onSignedOut()
             _state.update { it.copy(loaded = true, error = p.message ?: "Could not load Safety.") }
@@ -272,6 +279,23 @@ class SafetyModel(
     private fun etaOf(id: String) = _state.value.eta[id]?.toIntOrNull() ?: 0
 
     private var counter: kotlinx.coroutines.Job? = null
+    private var sharing: kotlinx.coroutines.Job? = null
+
+    private fun mineActive() = _state.value.sos.firstOrNull { it.state == SafetySos.State.active && !it.practice && it.subjectId == me }
+
+    /** While my own SOS is active the phone's newest reading goes with it every minute; the server keeps only readings from outside my private places, and it stops when the SOS ends. */
+    private fun keepSharing() {
+        if (sharing?.isActive == true || mineActive() == null) return
+        sharing = scope.launch {
+            while (true) {
+                val x = mineActive() ?: break
+                val g = groupId ?: break
+                val report = positions.next()
+                if (report != null) runCatching { backend()?.shareSosPosition(g, x.id, report) }
+                minute()
+            }
+        }
+    }
 
     /** Starts the cancel countdown. Nothing is sent until it reaches zero, and Cancel sends nothing at all. */
     fun beginSos() {
@@ -293,10 +317,10 @@ class SafetyModel(
 
     private fun sendSos() {
         val s = _state.value
-        act("sos", "Could not send the SOS.") { b, g -> b.startSos(g, s.checkNote.trim(), s.sosPractice); if (s.sosPractice) "Practice SOS: nothing was sent." else "SOS sent." }
+        act("sos", "Could not send the SOS.") { b, g -> b.startSos(g, s.checkNote.trim(), s.sosPractice, if (s.sosPractice) null else positions.next()); if (s.sosPractice) "Practice SOS: nothing was sent." else "SOS sent." }
     }
 
-    fun sosAgain(x: SafetySos) = act("sos", "Could not send the SOS.") { b, g -> b.startSos(g, _state.value.checkNote.trim(), x.practice); "Sent again to anyone who has not answered." }
+    fun sosAgain(x: SafetySos) = act("sos", "Could not send the SOS.") { b, g -> b.startSos(g, _state.value.checkNote.trim(), x.practice, if (x.practice) null else positions.next()); "Sent again to anyone who has not answered." }
     fun endSos(x: SafetySos) = act("ok${x.id}", "Could not end the SOS.") { b, g -> b.resolveSos(g, x.id); "Ended. Your contacts were told." }
     fun seeSos(x: SafetySos) = act("se${x.id}", "Could not answer.") { b, g -> b.respondSos(g, x.id, SafetySosRespondRequest.Response.seen, 0); "Marked as seen." }
     fun onMyWaySos(x: SafetySos) = act("om${x.id}", "Could not answer.") { b, g -> b.respondSos(g, x.id, SafetySosRespondRequest.Response.on_my_way, etaOf(x.id)); "Answered." }

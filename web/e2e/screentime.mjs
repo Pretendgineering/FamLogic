@@ -41,7 +41,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/unread') return json({ counts: {} });
   if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
   if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
-  if (u.pathname.includes('/permissions')) return json({ entries: [{ area: 'launcher', action: 'view', allowed: true }] });
+  if (u.pathname.includes('/permissions')) return json({ entries: ['view', 'create_shared'].map((action) => ({ area: 'launcher', action, allowed: true })) });
   if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Jules', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
   const b = '/v1/groups/g1/launcher';
   if (u.pathname === b + '/devices' && req.method() === 'GET') return json({ devices });

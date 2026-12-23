@@ -184,7 +184,7 @@ private fun TaskCard(t: Task, state: TasksState, model: TasksModel) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     FamCheckbox(it.done, { d -> model.tick(t, it.id, d) }, label = "${it.text}, item of ${t.title}")
                     FamText(it.text, color = if (it.done) c.muted else c.text, modifier = Modifier.weight(1f).let { m -> m }, style = FamTextStyle.Body)
-                    if (it.done && it.by != null) FamText(who[it.by!!] ?: "Someone", style = FamTextStyle.Hint, color = c.muted)
+                    if (it.done && it.by != null) FamText((who[it.by!!] ?: "Someone") + (it.via?.takeIf { v -> v.isNotEmpty() }?.let { v -> ", through $v" } ?: ""), style = FamTextStyle.Hint, color = c.muted)
                 }
             }
         }

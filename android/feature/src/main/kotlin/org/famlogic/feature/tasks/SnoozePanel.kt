@@ -34,7 +34,7 @@ fun SnoozePanel(s: SnoozeState, model: TasksModel, zone: java.time.ZoneId = java
         FamText(SnoozeWords.ABOUT, style = FamTextStyle.Hint, color = Fam.colors.muted)
         if (!s.loaded) { FamSkeleton(lines = 2); return@FamCard }
         for (m in s.mine) {
-            FamText(SnoozeWords.until(m.wakeAt, zone))
+            FamText(m.placeId?.let { id -> SnoozeWords.untilArrival(s.places.firstOrNull { it.first == id }?.second ?: SnoozeWords.NO_PLACE, m.wakeAt, zone) } ?: SnoozeWords.until(m.wakeAt, zone))
             FamButton("Cancel snooze", { model.cancelSnooze(m.id) }, kind = ButtonKind.Secondary)
         }
         if (s.editing) {
@@ -52,6 +52,13 @@ fun SnoozePanel(s: SnoozeState, model: TasksModel, zone: java.time.ZoneId = java
                 for (sc in s.list) FamButton(sc.label, { model.snoozeWith(sc.id) }, kind = ButtonKind.Secondary, enabled = !s.busy)
             }
             FamDateTimeField("Pick a date and time", s.custom, model::snoozeCustom)
+            if (s.places.isNotEmpty()) {
+                FamText("Until I get to", weight = FontWeight.SemiBold)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    for ((id, name) in s.places) org.famlogic.core.ui.FamChoice(name, s.placeId == id, { model.snoozePlace(id) })
+                }
+                FamButton("Snooze until I get there", model::snoozeAtPlace, kind = ButtonKind.Secondary, enabled = s.placeId.isNotEmpty() && !s.busy)
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 FamButton("Snooze until then", model::snoozeCustomTime, enabled = s.custom.isNotBlank() && !s.busy)
                 FamButton("Change my shortcuts", { model.editShortcuts(true) }, kind = ButtonKind.Secondary)
