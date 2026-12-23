@@ -470,7 +470,7 @@ class ServerRoundTripTest {
         assertTrue(chores.occurrences(gid, true).any { it.id == due.id })
     }
 
-    /** A task change that waited on the device is applied once even when it is sent twice, and one made against an older revision is not an error. */
+    /** A task change that waited on the device is applied once even when it is sent twice, and one made against an older revision is refused with a reason (never lost silently). */
     private suspend fun queuedTaskRoundTrip(b: ApiBackend, gid: String) {
         val t = b.tasks
         val id = java.util.UUID.randomUUID().toString()
@@ -487,8 +487,12 @@ class ServerRoundTripTest {
         t.apply(gid, done, doneId)
         val after = (t.list(gid, org.famlogic.core.tasks.TaskTab.Checklists) + t.list(gid, org.famlogic.core.tasks.TaskTab.Tasks)).single { it.id == task.id }
         assertEquals(org.famlogic.core.api.models.Task.Status.done, after.status)
-        // Made against an older revision, a reopen is accepted without an error and the server keeps the task done (its merge rule, not the phone's).
-        t.apply(gid, org.famlogic.core.tasks.TaskChange.Complete(task.id, task.revision, false), java.util.UUID.randomUUID().toString())
+        // Made against an older revision, a reopen is refused as a conflict with a reason, and the task stays done: the change is never lost without a message.
+        val refused = try { t.apply(gid, org.famlogic.core.tasks.TaskChange.Complete(task.id, task.revision, false), java.util.UUID.randomUUID().toString()); null } catch (e: org.famlogic.core.session.ShellProblem) { e }
+        assertTrue("a stale reopen must be refused", refused?.conflict == true)
+        assertTrue(refused?.message.orEmpty().isNotBlank())
+        val still = (t.list(gid, org.famlogic.core.tasks.TaskTab.Checklists) + t.list(gid, org.famlogic.core.tasks.TaskTab.Tasks)).single { it.id == task.id }
+        assertEquals(org.famlogic.core.api.models.Task.Status.done, still.status)
     }
 
     /** The change feed catches up from nothing, a new record moves it on, and the live stream sends a hint for it. */
