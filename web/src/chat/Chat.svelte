@@ -423,10 +423,10 @@
 {#if sup && group.isGroupAdmin}
   <Card title="Chat Supervision">
     <div class="stack">
-      <p class="quiet">For a child you are a guardian of. Turning it on lets you read only messages sent from then on, never earlier ones, and everyone in their conversations is told. Turning it off is announced too.</p>
+      <p class="quiet">For a child you are a guardian of. Turning it on lets you read only messages sent from then on, never earlier ones, and everyone in their conversations is told. Turning it off is announced too. In groups set up with the default, a Younger Child is supervised from the start by every Group Admin who may supervise; you can change that in the Chat permissions for the role or for one person.</p>
       {#each others as m (m.membershipId)}
         <div class="acts">
-          <span>{m.displayName}</span>
+          <span>{m.displayName}{m.preset === 'younger_child' && !supervisedNow(m.membershipId) ? ' (Younger Child, not supervised)' : ''}</span>
           <Button variant="secondary" busy={busy === `s${m.membershipId}`} onclick={() => void act(`s${m.membershipId}`, () => api.setChatSupervision(group.groupId, m.membershipId, !supervisedNow(m.membershipId)), supervisedNow(m.membershipId) ? 'Supervision is off.' : 'Supervision is on.')}>
             {supervisedNow(m.membershipId) ? 'Turn off for ' + m.displayName : 'Turn on for ' + m.displayName}
           </Button>

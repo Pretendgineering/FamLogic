@@ -27,6 +27,7 @@ type fx struct {
 	julesM, patM, samM, robinM string
 	sent                       []told
 	group                      string
+	pol                        *policy.Service
 }
 
 func (f *fx) Notify(_ context.Context, n notify.Notice) (notify.Outcome, int, error) {
@@ -75,12 +76,16 @@ func newFx(t *testing.T) (*fx, context.Context) {
 		return m.MembershipID
 	}
 	patM, samM, robinM := join("acc_pat", "Pat", "adult"), join("acc_sam", "Sam", "teenager"), join("acc_robin", "Robin", "younger_child")
+	// The tests here set supervision by hand, so Robin starts opted out of the default; the default has its own tests.
+	if err := p.SetOverride(ctx, "acc_jules", cedar.GroupID, robinM, "chat", "supervised", "deny"); err != nil {
+		t.Fatal(err)
+	}
 	allow := func(ctx context.Context, acc, grp, area, action string) (bool, error) {
 		d, err := p.Check(ctx, acc, grp, area, action)
 		return d.Allowed, err
 	}
 	act := func(acc string) records.Actor { return records.Actor{AccountID: acc, GroupID: cedar.GroupID} }
-	f := &fx{now: &now, db: db, group: cedar.GroupID, julesM: cedar.MembershipID, patM: patM, samM: samM, robinM: robinM,
+	f := &fx{pol: p, now: &now, db: db, group: cedar.GroupID, julesM: cedar.MembershipID, patM: patM, samM: samM, robinM: robinM,
 		jules: act("acc_jules"), pat: act("acc_pat"), sam: act("acc_sam"), robin: act("acc_robin")}
 	f.c = &Service{DB: db, Allow: allow, Seal: kr, Notify: f, Clock: clock}
 	return f, ctx

@@ -66,6 +66,9 @@ actions:
   - id: message_anyone
     meaning: "Start a direct or private conversation with anyone in the group; without it, only approved contacts (06J)"
     presets: "adults, teenagers, grandparents"
+  - id: supervised
+    meaning: "Chat Supervision starts by default for this membership, with every participant told (02B). Has no effect on a Group Admin."
+    presets: "younger children"
   - id: supervise
     meaning: "Read supervised conversations for a designated member, only while on, and only as a Group Admin (02B to 02D)"
     presets: "adults, and only a Group Admin can use it"

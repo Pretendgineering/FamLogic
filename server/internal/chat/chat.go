@@ -137,6 +137,11 @@ func (s *Service) me(ctx context.Context, a records.Actor) (member, error) {
 	if err != nil {
 		return member{}, err
 	}
+	// Whoever uses Chat first in a group settles default supervision before anything is read or sent, so a
+	// supervised-by-default member's first message is already covered (02B).
+	if err := s.ensureDefaults(ctx, a.GroupID); err != nil {
+		return member{}, err
+	}
 	return s.member(ctx, a.GroupID, id)
 }
 
