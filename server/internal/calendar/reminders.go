@@ -109,6 +109,11 @@ func (s *Service) SweepReminders(ctx context.Context, now time.Time) (int, error
 	if err != nil {
 		return sent, err
 	}
+	lb, err := s.sweepLeaveBy(ctx, now)
+	sent += lb
+	if err != nil {
+		return sent, err
+	}
 	for _, g := range groups {
 		recs, err := s.Records.ListUnfiltered(ctx, g, Family)
 		if err != nil {
