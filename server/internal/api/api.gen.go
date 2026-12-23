@@ -3153,6 +3153,13 @@ type AddHabitRequest struct {
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
 
+// AddImmichSourceRequest defines model for AddImmichSourceRequest.
+type AddImmichSourceRequest struct {
+	// Link The shared link from Immich, with its key.
+	Link string `json:"link"`
+	Name string `json:"name"`
+}
+
 // AddMaintenanceDocumentRequest defines model for AddMaintenanceDocumentRequest.
 type AddMaintenanceDocumentRequest struct {
 	// AlsoFor Other assets this document serves.
@@ -3281,6 +3288,11 @@ type AlbumPhoto struct {
 // AlbumPhotoList defines model for AlbumPhotoList.
 type AlbumPhotoList struct {
 	Photos []AlbumPhoto `json:"photos"`
+}
+
+// AllowOutboundHostRequest defines model for AllowOutboundHostRequest.
+type AllowOutboundHostRequest struct {
+	Host string `json:"host"`
 }
 
 // AnswerLauncherRequest defines model for AnswerLauncherRequest.
@@ -5411,6 +5423,23 @@ type HomeStarters struct {
 	Templates []HomeStarter `json:"templates"`
 }
 
+// ImmichSource defines model for ImmichSource.
+type ImmichSource struct {
+	Created time.Time `json:"created"`
+
+	// Host The address the link is on. The key is never returned.
+	Host string `json:"host"`
+
+	// Id Starts with im_. Used in a screen's albums list.
+	Id   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// ImmichSourceList defines model for ImmichSourceList.
+type ImmichSourceList struct {
+	Sources []ImmichSource `json:"sources"`
+}
+
 // ImportContactsRequest defines model for ImportContactsRequest.
 type ImportContactsRequest struct {
 	AddDuplicates *bool  `json:"addDuplicates,omitempty"`
@@ -6368,6 +6397,11 @@ type OfferChoreTradeRequest struct {
 // OpenCareCardRequest defines model for OpenCareCardRequest.
 type OpenCareCardRequest struct {
 	Secret string `json:"secret"`
+}
+
+// OutboundHostList defines model for OutboundHostList.
+type OutboundHostList struct {
+	Hosts []string `json:"hosts"`
 }
 
 // PairDisplayRequest defines model for PairDisplayRequest.
@@ -8457,6 +8491,9 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest
 
+// AddImmichSourceJSONRequestBody defines body for AddImmichSource for application/json ContentType.
+type AddImmichSourceJSONRequestBody = AddImmichSourceRequest
+
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = CreateInvitationRequest
 
@@ -8843,6 +8880,9 @@ type CreateBackupDestinationJSONRequestBody = BackupDestinationInput
 
 // UpdateBackupDestinationJSONRequestBody defines body for UpdateBackupDestination for application/json ContentType.
 type UpdateBackupDestinationJSONRequestBody = BackupDestinationInput
+
+// AllowOutboundHostJSONRequestBody defines body for AllowOutboundHost for application/json ContentType.
+type AllowOutboundHostJSONRequestBody = AllowOutboundHostRequest
 
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest

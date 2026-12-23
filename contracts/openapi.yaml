@@ -16699,6 +16699,254 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/immich-sources:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listImmichSources
+      summary: Immich shared links this group shows on picture frames
+      description: >-
+        For people who may make shared albums. The key of a link is never returned.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImmichSourceList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addImmichSource
+      summary: Add an Immich shared link
+      description: >-
+        The server reads the link once to check it works. Its address must already be on the
+        server admin's allow-list, or the answer is 409. The key is kept sealed.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddImmichSourceRequest'
+      responses:
+        '201':
+          description: Added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ImmichSource'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The server admin has not allowed this address yet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '502':
+          description: Immich could not be reached with that link.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/immich-sources/{sourceId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: sourceId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteImmichSource
+      summary: Remove an Immich shared link
+      description: >-
+        Screens stop showing its pictures at once and every cached copy is dropped.
+      tags: [media]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such source.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/outbound-hosts:
+    get:
+      operationId: listOutboundHosts
+      summary: Addresses this server may call for Immich
+      description: >-
+        Server Admins in Server Admin Mode. Empty until an admin adds an address; while it is
+        empty the server calls nothing outside for pictures.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundHostList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: allowOutboundHost
+      summary: Allow an address
+      description: >-
+        A host name or address only (no port, path or password). A listed address may be on the home
+        network; link-local addresses never are reachable.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AllowOutboundHostRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundHostList'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/outbound-hosts/{host}:
+    parameters:
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeOutboundHost
+      summary: Take an address off the list
+      description: >-
+        Pictures from sources on it stop at once and their cached copies are dropped.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OutboundHostList'
+        '400':
+          description: Invalid input.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/albums:
     parameters:
       - name: groupId
@@ -22771,6 +23019,35 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Board'
+    ImmichSource:
+      type: object
+      required: [id, name, host, created]
+      properties:
+        id: {type: string, description: "Starts with im_. Used in a screen's albums list."}
+        name: {type: string}
+        host: {type: string, description: The address the link is on. The key is never returned.}
+        created: {type: string, format: date-time}
+    ImmichSourceList:
+      type: object
+      required: [sources]
+      properties:
+        sources: {type: array, items: {$ref: '#/components/schemas/ImmichSource'}}
+    AddImmichSourceRequest:
+      type: object
+      required: [name, link]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 80}
+        link: {type: string, description: "The shared link from Immich, with its key."}
+    OutboundHostList:
+      type: object
+      required: [hosts]
+      properties:
+        hosts: {type: array, items: {type: string}}
+    AllowOutboundHostRequest:
+      type: object
+      required: [host]
+      properties:
+        host: {type: string}
     Album:
       type: object
       required: [id, revision, name, owner, private, audience, photos, canAdd, canRemove]

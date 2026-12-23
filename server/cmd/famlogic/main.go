@@ -37,6 +37,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/immich"
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
 	"github.com/pretendgineering/famlogic/server/internal/launcher"
 	"github.com/pretendgineering/famlogic/server/internal/live"
@@ -310,6 +311,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if cfg.BackupKeep > 0 {
 		go backup.Loop(ctx, db, backupKey, layout.Backups, cfg.BackupKeep, backup.Sources{Vault: layout.Vault, Blobs: layout.Blobs}, func(err error) { fmt.Fprintf(errOut, "daily backup: %s\n", err) })
 	}
+	// Immich sources for picture frames. The demo never reads outside, so it has none.
+	var immichAPI api.ImmichService
+	if !cfg.Demo {
+		immichAPI = &immich.Service{DB: db, Seal: keyring, Albums: albumSvc}
+	}
 	console := &serverstatus.Service{Extra: destSvc.Problems, DB: db, Layout: layout, Backup: backupKey, Keep: cfg.BackupKeep, Version: version.Version, Started: time.Now(), Demo: cfg.Demo}
 	go console.AutoVerify(ctx, func(err error) { fmt.Fprintf(errOut, "backup check: %s\n", err) })
 	if !cfg.Demo {
@@ -361,6 +367,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Feed:               feedSvc,
 			Board:              boardSvc,
 			Albums:             albumSvc,
+			Immich:             immichAPI,
 			Polls:              pollSvc,
 			RecoveryKit:        &recoverykit.Service{DB: db, Master: master, Backup: backupKey},
 			CalDAV:             &caldav.Handler{Cal: calendarSvc, Auth: ids},

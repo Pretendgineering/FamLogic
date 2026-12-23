@@ -6,6 +6,7 @@
   import Button from '../ui/Button.svelte';
   import Banner from '../ui/Banner.svelte';
   import BackupDestinations from './BackupDestinations.svelte';
+  import OutboundHosts from './OutboundHosts.svelte';
 
   let { api, group }: { api: Api; group: GroupMembership } = $props();
   let status = $state<ServerStatus | null>(null);
@@ -91,6 +92,8 @@
     </div>
   {/if}
 </Card>
+
+{#if status}<OutboundHosts {api} />{/if}
 
 {#if status}<BackupDestinations {api} changed={() => api.serverStatus().then((s) => (status = s)).catch(() => {})} />{/if}
 
