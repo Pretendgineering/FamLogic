@@ -68,6 +68,7 @@ object TileRules {
     /** Action badges mark only what is overdue or waiting on this person, as on the web (06D, IDEA-024). */
     fun late(allowed: Boolean, count: Int) = if (allowed) count else 0
     fun choresLate(list: List<ChoreOccurrence>, now: OffsetDateTime) = list.count { runCatching { OffsetDateTime.parse(it.dueAt).isBefore(now) }.getOrDefault(false) }
+    fun tasksLate(list: List<org.famlogic.core.api.models.Task>, now: OffsetDateTime) = list.count { it.due.isNotEmpty() && runCatching { OffsetDateTime.parse(it.due).isBefore(now) }.getOrDefault(false) }
     fun maintenanceLate(list: List<MaintenanceDueItem>) = list.count { it.overdue }
     /** Required invitations not yet answered, for events that have not started. Optional invitations never badge. */
     fun awaitingReply(list: List<org.famlogic.core.api.models.CalendarInvitation>, now: OffsetDateTime) =

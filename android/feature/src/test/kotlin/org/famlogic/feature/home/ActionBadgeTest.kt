@@ -1,5 +1,7 @@
 package org.famlogic.feature.home
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -58,5 +60,18 @@ class ActionBadgeTest {
         home(TileData(chores = chores, badges = false))
         rule.onNodeWithText("1 overdue").assertDoesNotExist()
         rule.onNodeWithText("Feed the dog").assertExists()
+    }
+
+    @Test fun anOverdueTaskBadgesOnMyTasksOnlyWhereAllowed() {
+        val grid = HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, listOf(TileItem("a", "tasks.mine", 4, 2, 0, 0)))
+        val state = HomeState.Ready(grid, managed = false, saved = true)
+        val editor = HomeEditor({ null }, CoroutineScope(Dispatchers.Unconfined))
+        val mine = org.famlogic.core.tasks.MineState(true, false, listOf(org.famlogic.feature.shell.cedarTasks[0].copy(id = "m1", title = "Pay the water bill", due = late), org.famlogic.feature.shell.cedarTasks[0].copy(id = "m2", title = "Plan the picnic", due = "")))
+        var allowed by androidx.compose.runtime.mutableStateOf(true)
+        rule.setContent { FamTheme(UiPrefs(), systemDark = false) { HomeView(state, editor, group("g1", "Cedar family"), 0, mine = mine, tiles = TileData(badges = allowed)) } }
+        rule.onNodeWithText("1 overdue").assertExists()
+        allowed = false
+        rule.waitForIdle()
+        rule.onNodeWithText("1 overdue").assertDoesNotExist()
     }
 }

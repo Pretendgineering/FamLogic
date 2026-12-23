@@ -46,7 +46,7 @@ private fun TileFrame(item: TileItem, body: @Composable () -> Unit) {
 
 /** Marks what needs this person: a symbol and words, never colour alone. Nothing is drawn for zero (06D, IDEA-024). */
 @Composable
-private fun ActionBadge(count: Int, what: String) {
+internal fun ActionBadge(count: Int, what: String) {
     if (count <= 0) return
     val c = Fam.colors
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(Fam.radius("badge"))
