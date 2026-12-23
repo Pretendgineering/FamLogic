@@ -202,6 +202,16 @@ func TestMaintenanceAPI(t *testing.T) {
 	if rec.Code != 200 || strings.Contains(rec.Body.String(), "Tyre receipt") || !strings.Contains(rec.Body.String(), "Owner manual") {
 		t.Fatalf("child documents: %d %s", rec.Code, rec.Body.String())
 	}
+	// The library lists every asset's documents once each, and a child never sees a receipt in it.
+	lib := "/v1/groups/" + cedar.GroupID + "/maintenance/documents"
+	var all MaintenanceDocumentList
+	_ = json.Unmarshal(do(h, "GET", lib, rt.Token, nil).Body.Bytes(), &all)
+	if len(all.Documents) != 2 {
+		t.Fatalf("library for an adult: %d", len(all.Documents))
+	}
+	if rec := do(h, "GET", lib+"?q=tyres", ct.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Tyre receipt") || !strings.Contains(rec.Body.String(), "Owner manual") {
+		t.Fatalf("library for a child: %d %s", rec.Code, rec.Body.String())
+	}
 	rec = do(h, "PUT", base+"/"+car.Id+"/documents/"+doc.Id+"/link", rt.Token, map[string]any{"baseRevision": doc.Revision, "changeId": "d5"})
 	if rec.Code != 200 {
 		t.Fatalf("link again: %d %s", rec.Code, rec.Body.String())

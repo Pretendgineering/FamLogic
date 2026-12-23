@@ -46,6 +46,8 @@
   let docKind = $state<MaintenanceDocument['category']>('manual');
   let docUrl = $state('');
   let docFile = $state<File | null>(null);
+  let library = $state<MaintenanceDocument[] | null>(null);
+  let libQuery = $state('');
   let docTags = $state('');
   let docNotes = $state('');
   let docAlso = $state<string[]>([]);
@@ -54,7 +56,7 @@
   let renewing = $state<MaintenanceRenewal | null>(null);
   let renewKind = $state<MaintenanceRenewal['kind']>('insurance');
   let features = $state<HomeFeatureList['features']>([]);
-  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | 'binday' | 'qr' | 'change' | null>(null);
+  let dialog = $state<'asset' | 'service' | 'reading' | 'rule' | 'renewal' | 'renew' | 'document' | 'card' | 'fill' | 'binday' | 'qr' | 'change' | 'edit' | null>(null);
   type DueRule = MaintenanceAssetDetail['due'][number]['rule'];
   let changing = $state<DueRule | null>(null);
   const today = new Date().toLocaleDateString('en-CA');
@@ -262,6 +264,20 @@
     }, 'Could not change this schedule.');
   const renew = () =>
     run(() => api.renewMaintenanceRenewal(group.groupId, detail!.asset.id, renewing!.id, renewing!.revision, on, newChangeId()), 'Could not renew this.');
+  async function showLibrary() {
+    try {
+      library = (await api.maintenanceLibrary(group.groupId, libQuery.trim())).documents;
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not load the documents.';
+    }
+  }
+  const assetName = (id: string) => assets.find((x) => x.id === id)?.name ?? '';
+  const saveAsset = () =>
+    run(
+      () => api.editMaintenanceAsset(group.groupId, detail!.asset.id, { baseRevision: detail!.asset.revision, name: name.trim(), location: location.trim(), parent, changeId: newChangeId() }),
+      'Could not change this asset.',
+    );
   const addDocument = () =>
     run(async () => {
       const blobId = docFile ? (await api.uploadBlob(group.groupId, 'document', docFile)).id : undefined;
@@ -303,6 +319,7 @@
   {:else if detail}
     <h3>{detail.asset.name}</h3>
     <p class="hint">{kindLabel[detail.asset.kind]}{detail.asset.parent && homeName(detail.asset.parent) ? ` · at ${homeName(detail.asset.parent)}` : ''}{detail.asset.location ? ` · ${detail.asset.location}` : ''}</p>
+    <Button variant="secondary" onclick={() => { name = detail!.asset.name; location = detail!.asset.location; parent = detail!.asset.parent; dialog = 'edit'; }}>Change</Button>
     <Button variant="secondary" onclick={() => void showQr()}>QR code</Button>
     <h4>Due</h4>
     {#if detail.due.length === 0}
@@ -443,6 +460,26 @@
       {/each}
     </ul>
     <Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>
+    <Button variant="secondary" onclick={() => void showLibrary()}>All documents</Button>
+    {#if library}
+      <h4>All documents</h4>
+      <Field label="Search all documents" bind:value={libQuery} />
+      <Button variant="secondary" onclick={() => void showLibrary()}>Search</Button>
+      {#if library.length === 0}
+        <p class="hint">No documents match.</p>
+      {:else}
+        <ul>
+          {#each library as d (d.id)}
+            <li>
+              {d.title} ({d.category}) <span class="hint">· {d.assets.map(assetName).filter(Boolean).join(', ')}</span>
+              {#if d.tags.length}<span class="hint">· {d.tags.join(', ')}</span>{/if}
+              <Button variant="secondary" onclick={() => openDocument(d)}>{d.blob ? 'Preview' : 'Open'}</Button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <Button variant="secondary" onclick={() => (library = null)}>Close</Button>
+    {/if}
   {/if}
 </Card>
 
@@ -470,6 +507,24 @@
     {#snippet actions()}
       <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
       <Button disabled={busy || !name.trim()} onclick={addAsset}>Add</Button>
+    {/snippet}
+  </Dialog>
+{:else if dialog === 'edit'}
+  <Dialog open title="Change this asset" onclose={() => (dialog = null)}>
+    <Field label="Name" bind:value={name} required />
+    {#if detail && detail.asset.kind !== 'home' && homes.length > 0}
+      <label class="f">Which home
+        <select bind:value={parent}>
+          <option value="">Not tied to a home</option>
+          {#each homes as h (h.id)}<option value={h.id}>{h.name}</option>{/each}
+        </select>
+      </label>
+    {/if}
+    <Field label="Where it is" bind:value={location} />
+    <p class="hint">Its history, schedules and documents stay with it.</p>
+    {#snippet actions()}
+      <Button variant="secondary" onclick={() => (dialog = null)}>Cancel</Button>
+      <Button disabled={busy || !name.trim()} onclick={saveAsset}>Save</Button>
     {/snippet}
   </Dialog>
 {:else if dialog === 'service'}
