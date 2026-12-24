@@ -48,6 +48,14 @@ func (s *Service) SendWith(ctx context.Context, a records.Actor, convID, text st
 	if utf8.RuneCountInString(text) > MaxBody {
 		return Message{}, ErrBad
 	}
+	me, err := s.me(ctx, a)
+	if err != nil {
+		return Message{}, err
+	}
+	okImages, okPDFs, err := s.kindsOf(ctx, me.id)
+	if err != nil {
+		return Message{}, err
+	}
 	seen := map[string]bool{}
 	infos := make([]blobs.Blob, 0, len(files))
 	for _, id := range files {
@@ -58,6 +66,9 @@ func (s *Service) SendWith(ctx context.Context, a records.Actor, convID, text st
 		b, err := s.Files.Info(ctx, a, id)
 		if err != nil || b.State != "pending" || b.Uploader != a.AccountID || b.Purpose != blobs.PurposeChat || !chatKinds[b.ContentType] {
 			return Message{}, ErrBad
+		}
+		if (b.ContentType == "application/pdf" && !okPDFs) || (strings.HasPrefix(b.ContentType, "image/") && !okImages) {
+			return Message{}, ErrNotAllowed
 		}
 		infos = append(infos, b)
 	}

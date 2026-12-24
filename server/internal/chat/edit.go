@@ -142,7 +142,8 @@ func (s *Service) Edit(ctx context.Context, a records.Actor, id, text string) (M
 		return Message{}, ErrNotAllowed
 	}
 	sent, err := time.Parse(time.RFC3339Nano, r.sentAt)
-	if err != nil || s.now().Sub(sent) > EditWindow {
+	win, werr := s.Windows(ctx, a.GroupID)
+	if err != nil || werr != nil || s.now().Sub(sent) > time.Duration(win.EditMinutes)*time.Minute {
 		return Message{}, ErrTooLate
 	}
 	old, err := s.open(ctx, a.GroupID, r.sealed, aad(r.id))
@@ -241,7 +242,8 @@ func (s *Service) Delete(ctx context.Context, a records.Actor, id string, everyo
 		return nil
 	}
 	sent, err := time.Parse(time.RFC3339Nano, r.sentAt)
-	if err != nil || s.now().Sub(sent) > DeleteWindow {
+	win, werr := s.Windows(ctx, a.GroupID)
+	if err != nil || werr != nil || s.now().Sub(sent) > time.Duration(win.DeleteMinutes)*time.Minute {
 		return ErrTooLate
 	}
 	_, err = s.DB.ExecContext(ctx, `UPDATE chat_messages SET deleted_at = ?, deleted_by = ?, held_until = ? WHERE id = ?`, stamp(s.now()), me.id, stamp(s.now().Add(HoldFor)), r.id)

@@ -5820,6 +5820,25 @@ type ChatEdit struct {
 	Text string `json:"text"`
 }
 
+// ChatFileKinds defines model for ChatFileKinds.
+type ChatFileKinds struct {
+	Images       bool   `json:"images"`
+	MembershipId string `json:"membershipId"`
+	Name         string `json:"name"`
+	Pdfs         bool   `json:"pdfs"`
+}
+
+// ChatFileKindsList defines model for ChatFileKindsList.
+type ChatFileKindsList struct {
+	Members []ChatFileKinds `json:"members"`
+}
+
+// ChatFileKindsSet defines model for ChatFileKindsSet.
+type ChatFileKindsSet struct {
+	Images bool `json:"images"`
+	Pdfs   bool `json:"pdfs"`
+}
+
 // ChatInterval defines model for ChatInterval.
 type ChatInterval struct {
 	// EndAt Empty while supervision is on.
@@ -6011,6 +6030,15 @@ type ChatSend struct {
 
 	// Text May be empty when files are sent.
 	Text string `json:"text"`
+}
+
+// ChatSettings defines model for ChatSettings.
+type ChatSettings struct {
+	// DeleteMinutes How long after sending a person can delete it for everyone. 1440 by default.
+	DeleteMinutes int `json:"deleteMinutes"`
+
+	// EditMinutes How long after sending a person can edit their message. 30 by default.
+	EditMinutes int `json:"editMinutes"`
 }
 
 // ChatStart defines model for ChatStart.
@@ -12887,6 +12915,9 @@ type SendChatMessageJSONRequestBody = ChatSend
 // AddChatPeopleJSONRequestBody defines body for AddChatPeople for application/json ContentType.
 type AddChatPeopleJSONRequestBody = ChatAddPeople
 
+// SetChatFileKindsJSONRequestBody defines body for SetChatFileKinds for application/json ContentType.
+type SetChatFileKindsJSONRequestBody = ChatFileKindsSet
+
 // EditChatMessageJSONRequestBody defines body for EditChatMessage for application/json ContentType.
 type EditChatMessageJSONRequestBody = ChatEdit
 
@@ -12910,6 +12941,9 @@ type ScheduleChatMessageJSONRequestBody = ChatScheduleNew
 
 // EditChatScheduledJSONRequestBody defines body for EditChatScheduled for application/json ContentType.
 type EditChatScheduledJSONRequestBody = ChatScheduleNew
+
+// SetChatSettingsJSONRequestBody defines body for SetChatSettings for application/json ContentType.
+type SetChatSettingsJSONRequestBody = ChatSettings
 
 // SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
 type SetChatSupervisionJSONRequestBody = ChatSupervisionSet

@@ -65,6 +65,9 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/pins/pin1') { pinNow = false; calls.push('UNPIN'); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/scheduled') { if (req.method() === 'POST') { const b = req.postDataJSON(); schedNow = { id: 'sch1', conversationId: b.conversationId, text: b.text, sendAt: b.sendAt, state: 'pending' }; calls.push(`SCHEDULE ${b.text}`); return json(schedNow, 201); } return json({ scheduled: schedNow ? [schedNow] : [] }); }
   if (u.pathname === '/v1/groups/g1/chat/scheduled/sch1') { calls.push(req.method() === 'DELETE' ? 'SCHEDCANCEL' : 'SCHEDEDIT'); if (req.method() === 'DELETE') schedNow = null; return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/chat/settings') { if (req.method() === 'PUT') { const b = req.postDataJSON(); calls.push(`WINDOWS ${b.editMinutes} ${b.deleteMinutes}`); return json(b); } return json({ editMinutes: 30, deleteMinutes: 1440 }); }
+  if (u.pathname === '/v1/groups/g1/chat/file-kinds') return json({ members: [{ membershipId: 'm2', name: 'Casey', images: true, pdfs: true }] });
+  if (u.pathname.startsWith('/v1/groups/g1/chat/file-kinds/')) { const b = req.postDataJSON(); calls.push(`KINDS ${u.pathname.split('/').pop()} ${b.images} ${b.pdfs}`); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/blocks') return json({ blocked: blockedNow ? [{ membershipId: 'm2', name: 'Casey' }] : [] });
   if (u.pathname === '/v1/groups/g1/chat/blocks/m2') { const b = req.postDataJSON(); blockedNow = b.blocked; calls.push(`BLOCK ${b.blocked}`); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/moderators') return json({ moderators: [{ membershipId: 'm1', name: 'Robin' }] });
@@ -95,7 +98,7 @@ await page.waitForSelector('button[aria-pressed="true"]');
 check(calls.includes('REACT \u{1F44D} true'), 'a reaction was sent: ' + calls.join('|'));
 await yes.getByRole('button', { name: 'Edit', exact: true }).click();
 await page.getByRole('textbox', { name: 'Edit message' }).fill('Yes, at seven');
-await page.getByRole('button', { name: 'Save' }).click();
+await page.getByRole('button', { name: 'Save', exact: true }).click();
 await page.waitForSelector('text=Yes, at seven');
 check(calls.includes('EDIT Yes, at seven'), 'an edit was sent');
 check((await text()).includes('(Edited)'), 'an edited message is labelled Edited');
@@ -125,7 +128,7 @@ await page.waitForFunction(() => !document.body.innerText.includes('Waiting for 
 check(calls.includes('SCHEDCANCEL'), 'cancelling was sent');
 const pizza = page.getByRole('listitem').filter({ hasText: 'Pizza tonight?' });
 await pizza.getByRole('button', { name: 'Pin', exact: true }).click();
-await page.getByRole('spinbutton').fill('3');
+await page.getByRole('spinbutton', { name: 'Keep it pinned' }).fill('3');
 await page.getByRole('button', { name: 'Pin for everyone' }).click();
 await page.waitForSelector('section[aria-label="Pinned messages"]');
 check(calls.includes('PIN x1 true expires'), 'a pin for everyone with an end was sent: ' + calls.join('|'));
@@ -152,6 +155,13 @@ await page.waitForSelector('text=Seen only by supervision');
 check((await text()).includes('You can read this only through Chat Supervision. You cannot write in it.'), 'a guardian reading through supervision is told it is read only');
 check((await page.getByRole('textbox', { name: 'Message' }).count()) === 0, 'there is no box to write in a conversation read only through supervision');
 check((await text()).includes('Casey (Younger Child, not supervised)'), 'a Younger Child who is not supervised is flagged next to Turn on');
+await page.getByLabel('Minutes to edit a message').fill('10');
+await page.getByRole('button', { name: 'Save windows' }).click();
+await page.waitForSelector('text=Saved.');
+check(calls.includes('WINDOWS 10 1440'), 'the edit window was saved: ' + calls.join('|'));
+await page.getByRole('checkbox', { name: 'PDFs' }).uncheck();
+await page.waitForFunction(() => document.body.innerText.includes('Saved.'));
+check(calls.includes('KINDS m2 true false'), 'a member was limited to pictures');
 await page.getByRole('button', { name: 'Turn on for Casey' }).click();
 await page.waitForSelector('text=Supervision is on.');
 check(calls.includes('SUPERVISE true'), 'supervision was turned on');

@@ -28852,6 +28852,177 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getChatSettings
+      summary: How long people can edit and delete for everyone
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The windows. 30 minutes and 24 hours until a Group Admin changes them.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setChatSettings
+      summary: Change the edit and delete windows (Group Admins)
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSettings'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/file-kinds:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChatFileKinds
+      summary: Which kinds of file each member may send (Group Admins)
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Every active member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatFileKindsList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/file-kinds/{membershipId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setChatFileKinds
+      summary: Limit which kinds of file one member may send (Group Admins)
+      description: "Only narrows what Chat accepts. Words are never limited."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatFileKindsSet'
+      responses:
+        '204':
+          description: Saved.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/contacts:
     parameters:
       - name: groupId
@@ -38148,6 +38319,31 @@ components:
       required: [scheduled]
       properties:
         scheduled: {type: array, items: {$ref: '#/components/schemas/ChatScheduled'}}
+    ChatSettings:
+      type: object
+      required: [editMinutes, deleteMinutes]
+      properties:
+        editMinutes: {type: integer, minimum: 1, maximum: 1440, description: "How long after sending a person can edit their message. 30 by default."}
+        deleteMinutes: {type: integer, minimum: 1, maximum: 10080, description: "How long after sending a person can delete it for everyone. 1440 by default."}
+    ChatFileKindsSet:
+      type: object
+      required: [images, pdfs]
+      properties:
+        images: {type: boolean}
+        pdfs: {type: boolean}
+    ChatFileKinds:
+      type: object
+      required: [membershipId, name, images, pdfs]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+        images: {type: boolean}
+        pdfs: {type: boolean}
+    ChatFileKindsList:
+      type: object
+      required: [members]
+      properties:
+        members: {type: array, items: {$ref: '#/components/schemas/ChatFileKinds'}}
     ChatModeratorSet:
       type: object
       required: [reviewer]
