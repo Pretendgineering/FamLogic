@@ -1,0 +1,1 @@
+| 2026-12-24 | Use-by reminders are per person and off by default: one notice a day at most, sent only to someone who chose a number of days (0 to 30) and may still view the pantry, saying only that some food is due soon, never what. Internal only, no outside service. Proposed: the coordinator's pick, not Taylor's | [S22 task 20](status/S22-meals.md) |

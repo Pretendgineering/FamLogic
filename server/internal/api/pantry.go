@@ -26,6 +26,8 @@ type PantryService interface {
 	AddLot(ctx context.Context, a records.Actor, itemID string, in pantry.LotInput) (pantry.Lot, error)
 	Lots(ctx context.Context, a records.Actor, within int) ([]pantry.Lot, error)
 	CloseLot(ctx context.Context, a records.Actor, id, how string) (pantry.Lot, pantry.Item, error)
+	Reminder(ctx context.Context, a records.Actor) (int, error)
+	SetReminder(ctx context.Context, a records.Actor, days int) (int, error)
 }
 
 // MealHandoff sends the plan's ingredients to a checklist.
@@ -170,6 +172,26 @@ func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, 
 			out.Lots = append(out.Lots, apiPantryLot(l))
 		}
 		writeJSON(w, http.StatusOK, out)
+	})
+	route("GET "+base+"/reminder", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		d, err := ps.Reminder(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, PantryReminder{Days: d})
+	})
+	route("PUT "+base+"/reminder", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in PantryReminder
+		if !decode(w, r, &in) {
+			return
+		}
+		d, err := ps.SetReminder(r.Context(), a, in.Days)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, PantryReminder{Days: d})
 	})
 	route("POST "+base+"/{itemId}/lots", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var in AddPantryLotRequest
