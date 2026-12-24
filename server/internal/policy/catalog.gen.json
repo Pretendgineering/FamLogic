@@ -828,6 +828,13 @@
           "message_anyone",
           "supervise"
         ],
+        "ledger": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
+        ],
         "health": [
           "view",
           "create_personal",

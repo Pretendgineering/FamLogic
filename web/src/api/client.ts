@@ -126,6 +126,13 @@ export type LedgerAccount = components['schemas']['LedgerAccount'];
 export type LedgerAccountList = components['schemas']['LedgerAccountList'];
 export type LedgerCategory = components['schemas']['LedgerCategory'];
 export type LedgerTransaction = components['schemas']['LedgerTransaction'];
+export type LedgerBudget = components['schemas']['LedgerBudget'];
+export type LedgerBudgetLine = components['schemas']['LedgerBudgetLine'];
+export type LedgerBudgetReport = components['schemas']['LedgerBudgetReport'];
+export type LedgerGoal = components['schemas']['LedgerGoal'];
+export type LedgerContribution = components['schemas']['LedgerContribution'];
+export type LedgerBudgetRequest = components['schemas']['LedgerBudgetRequest'];
+export type LedgerGoalRequest = components['schemas']['LedgerGoalRequest'];
 export type LedgerSplit = components['schemas']['LedgerSplit'];
 export type LedgerTransactionRequest = components['schemas']['LedgerTransactionRequest'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
@@ -857,6 +864,18 @@ export class Api {
   updateLedgerTransaction = (groupId: string, id: string, body: LedgerTransactionRequest) =>
     this.call<LedgerTransaction>('PUT', `${this.ledgerPath(groupId)}/transactions/${encodeURIComponent(id)}`, body);
   deleteLedgerTransaction = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/transactions/${encodeURIComponent(id)}`);
+  ledgerBudgets = (groupId: string) => this.call<{ budgets: LedgerBudget[] }>('GET', `${this.ledgerPath(groupId)}/budgets`);
+  saveLedgerBudget = (groupId: string, id: string | null, body: LedgerBudgetRequest) =>
+    this.call<LedgerBudget>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/budgets${id ? `/${encodeURIComponent(id)}` : ''}`, body);
+  deleteLedgerBudget = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/budgets/${encodeURIComponent(id)}`);
+  ledgerBudgetReport = (groupId: string, id: string, day?: string) =>
+    this.call<LedgerBudgetReport>('GET', `${this.ledgerPath(groupId)}/budgets/${encodeURIComponent(id)}/report${day ? `?day=${encodeURIComponent(day)}` : ''}`);
+  ledgerGoals = (groupId: string) => this.call<{ goals: LedgerGoal[] }>('GET', `${this.ledgerPath(groupId)}/goals`);
+  saveLedgerGoal = (groupId: string, id: string | null, body: LedgerGoalRequest) =>
+    this.call<LedgerGoal>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/goals${id ? `/${encodeURIComponent(id)}` : ''}`, body);
+  deleteLedgerGoal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/goals/${encodeURIComponent(id)}`);
+  addLedgerContribution = (groupId: string, goalId: string, body: { date: string; amount: number; note?: string; changeId: string }) =>
+    this.call<LedgerGoal>('POST', `${this.ledgerPath(groupId)}/goals/${encodeURIComponent(goalId)}/contributions`, body);
   addLedgerTransfer = (groupId: string, body: { fromAccountId: string; toAccountId: string; date: string; amount: number; note?: string; changeId: string }) =>
     this.call<{ transactions: LedgerTransaction[] }>('POST', `${this.ledgerPath(groupId)}/transfers`, body);
   trackers = (groupId: string) => this.call<{ trackers: Tracker[] }>('GET', this.progressPath(groupId));

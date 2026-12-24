@@ -28,9 +28,12 @@ const (
 
 // Record types inside the family.
 const (
-	typeAccount     = "account"
-	typeCategory    = "category"
-	typeTransaction = "transaction"
+	typeAccount      = "account"
+	typeCategory     = "category"
+	typeTransaction  = "transaction"
+	typeBudget       = "budget"
+	typeGoal         = "goal"
+	typeContribution = "contribution"
 )
 
 // Account kinds.
@@ -194,6 +197,9 @@ type snapshot struct {
 	accounts   map[string]records.Record
 	categories map[string]records.Record
 	txns       []records.Record
+	budgets    map[string]records.Record
+	goals      map[string]records.Record
+	gifts      []records.Record // contributions to goals
 }
 
 func (s *Service) load(ctx context.Context, a records.Actor) (snapshot, error) {
@@ -201,7 +207,7 @@ func (s *Service) load(ctx context.Context, a records.Actor) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	sn := snapshot{accounts: map[string]records.Record{}, categories: map[string]records.Record{}}
+	sn := snapshot{accounts: map[string]records.Record{}, categories: map[string]records.Record{}, budgets: map[string]records.Record{}, goals: map[string]records.Record{}}
 	for _, r := range list {
 		switch str(r.Payload, "type") {
 		case typeAccount:
@@ -210,6 +216,12 @@ func (s *Service) load(ctx context.Context, a records.Actor) (snapshot, error) {
 			sn.categories[r.ID] = r
 		case typeTransaction:
 			sn.txns = append(sn.txns, r)
+		case typeBudget:
+			sn.budgets[r.ID] = r
+		case typeGoal:
+			sn.goals[r.ID] = r
+		case typeContribution:
+			sn.gifts = append(sn.gifts, r)
 		}
 	}
 	return sn, nil

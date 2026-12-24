@@ -3,11 +3,13 @@
 # Presets never grant manage_area or operate_device (spec 03I).
 # Budget (S28, spec 06AU). A personal ledger is private to its owner, sealed, and never reachable through a
 # Group Admin's grants: every record in it is private, so a grant only says whether a person may keep one.
-# Values are Proposed: a teenager keeps a personal ledger from the start (02A); an adult's is switched on
-# for them per person; younger children, grandparents and friends have none. No preset gets a shared ledger.
+# Values are Proposed: an adult and a teenager keep a personal ledger from the start once Budget is on for
+# the group (02A names teens by default; the spec asks nothing of adults, so they get it too); older and younger
+# children, grandparents and friends have none. No preset gets a shared ledger.
 id: ledger
 label: "Budget"
 order: 190
 actions: [view, create_personal, edit_own, delete_own, restore, manage_area]
 grants:
+  adult: [view, create_personal, edit_own, delete_own, restore]
   teenager: [view, create_personal, edit_own, delete_own, restore]

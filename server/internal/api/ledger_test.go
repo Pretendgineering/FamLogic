@@ -126,4 +126,49 @@ func TestLedgerAPI(t *testing.T) {
 	if rec := do(h, "POST", g+"/transfers", mt.Token, map[string]any{"fromAccountId": ac.Id, "toAccountId": ac.Id, "date": "2026-12-11", "amount": 5, "changeId": "x1"}); rec.Code != 400 {
 		t.Fatalf("%d", rec.Code)
 	}
+	// Budgets and goals are private too, and a split of an odd amount loses nothing.
+	var bd LedgerBudget
+	rec = do(h, "POST", g+"/budgets", mt.Token, map[string]any{"name": "Dec", "currency": "USD", "period": "month", "rollover": true, "since": "2026-11-01", "lines": []map[string]any{{"categoryId": food.Id, "limit": 30000}}, "changeId": "b1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &bd)
+	if rec.Code != 201 || bd.Id == "" || !bd.Rollover || len(bd.Lines) != 1 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/budgets", mt.Token, map[string]any{"name": "Bad", "currency": "USD", "period": "month", "lines": []map[string]any{{"categoryId": food.Id, "limit": 0}}, "changeId": "b2"}); rec.Code != 400 {
+		t.Fatalf("a zero limit: %d", rec.Code)
+	}
+	var rep LedgerBudgetReport
+	rec = do(h, "GET", g+"/budgets/"+bd.Id+"/report?day=2026-12-15", mt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &rep)
+	if rec.Code != 200 || rep.Start != "2026-12-01" || len(rep.Lines) != 1 || rep.Lines[0].Carry != 30000 || rep.Lines[0].Available != 60000 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var goal LedgerGoal
+	rec = do(h, "POST", g+"/goals", mt.Token, map[string]any{"name": "Bike", "currency": "USD", "target": 10001, "deadline": "2099-12-31", "changeId": "g1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &goal)
+	if rec.Code != 201 || goal.Id == "" || goal.Plan == nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var sum int64
+	for _, p := range *goal.Plan {
+		sum += p
+	}
+	if sum != 10001 {
+		t.Fatalf("the plan does not add up: %d", sum)
+	}
+	rec = do(h, "POST", g+"/goals/"+goal.Id+"/contributions", mt.Token, map[string]any{"date": "2026-12-20", "amount": 2501, "changeId": "gc1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &goal)
+	if rec.Code != 201 || goal.Saved != 2501 || goal.Permille != 250 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	for _, path := range []string{"/budgets", "/goals"} {
+		if body := do(h, "GET", g+path, jt.Token, nil).Body.String(); strings.Contains(body, "Dec") || strings.Contains(body, "Bike") {
+			t.Fatalf("%s showed the owner's plans to an admin: %s", path, body)
+		}
+	}
+	if rec := do(h, "GET", g+"/budgets/"+bd.Id+"/report", jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("an admin read a budget report: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/goals/"+goal.Id+"/contributions", jt.Token, map[string]any{"date": "2026-12-20", "amount": 5, "changeId": "gc2"}); rec.Code != 404 {
+		t.Fatalf("an admin paid into a goal: %d", rec.Code)
+	}
 }

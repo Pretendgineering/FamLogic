@@ -10,6 +10,9 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Field from '../ui/Field.svelte';
+  import Tabs from '../ui/Tabs.svelte';
+  import Budgets from './Budgets.svelte';
+  import Goals from './Goals.svelte';
   import { editableMinor, formatMinor, parseMinor } from './money';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -24,6 +27,13 @@
     { id: 'other', label: 'Other' },
   ];
   const kindLabel = (k: string) => kinds.find((x) => x.id === k)?.label ?? k;
+
+  let view = $state('accounts');
+  const views = [
+    { id: 'accounts', label: 'Accounts' },
+    { id: 'budgets', label: 'Budgets' },
+    { id: 'goals', label: 'Goals' },
+  ];
 
   let data = $state<LedgerAccountList>({ accounts: [], totals: [], currencies: [] });
   let categories = $state<LedgerCategory[]>([]);
@@ -231,7 +241,13 @@
 
 <section class="ledger" aria-label="Budget">
   <p class="quiet">Only you can see this ledger. Nobody else can see it, or that it exists, whatever their role.</p>
+  <Tabs tabs={views} bind:selected={view} />
   {#if error}<Banner kind="error">{error}</Banner>{/if}
+  {#if view === 'budgets'}
+    <Budgets {api} {group} {categories} currencies={data.currencies} {refresh} />
+  {:else if view === 'goals'}
+    <Goals {api} {group} currencies={data.currencies} {refresh} />
+  {:else}
   <div class="acts">
     <Button onclick={() => startAccount('new')}>Add an account</Button>
     <Button variant="secondary" onclick={() => (cats = true)}>Categories</Button>
@@ -300,6 +316,7 @@
         </ul>
       {/if}
     {/if}
+  {/if}
   {/if}
 </section>
 

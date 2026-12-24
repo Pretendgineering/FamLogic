@@ -7966,6 +7966,162 @@ export interface paths {
         patch: operations["editHealthEntry"];
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My budgets
+         * @description My budgets. Nobody else can read them, whatever their role.
+         */
+        get: operations["listLedgerBudgets"];
+        put?: never;
+        /**
+         * Make a budget
+         * @description Plans a month, a week or a custom range in one currency, with an amount for each category line. With rollover on, what an expense line leaves unspent is added to the same line in the next period; being over does not carry. Money only: nothing is moved or held back. A retry with the same change id changes nothing.
+         */
+        post: operations["createLedgerBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/budgets/{budgetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a budget
+         * @description Replaces the budget's settings and lines. A rollover that was running keeps its starting day.
+         */
+        put: operations["updateLedgerBudget"];
+        post?: never;
+        /**
+         * Delete a budget
+         * @description Moves it to my recycle bin. Works even when Budget is off.
+         */
+        delete: operations["deleteLedgerBudget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/budgets/{budgetId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A budget against what happened
+         * @description The period that holds the day (today when none is given): for each line the limit, what carried in, what was spent or received, and what is left, plus what no line covers. Transfers and other currencies never count; a split counts in each of its categories; a subcategory counts toward its parent's line.
+         */
+        get: operations["getLedgerBudgetReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My savings goals
+         * @description Goals with what is saved, what is left, how far along in thousandths, and a plan of what to put by each remaining month that adds up to exactly what is left.
+         */
+        get: operations["listLedgerGoals"];
+        put?: never;
+        /**
+         * Make a savings goal
+         * @description A note of intent in one currency: nothing moves between accounts.
+         */
+        post: operations["createLedgerGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/goals/{goalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a goal
+         * @description Name, target, deadline or archive. The currency stays.
+         */
+        put: operations["updateLedgerGoal"];
+        post?: never;
+        /**
+         * Delete a goal
+         * @description Moves the goal and its contributions to my recycle bin.
+         */
+        delete: operations["deleteLedgerGoal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/goals/{goalId}/contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What went toward a goal
+         * @description Newest first.
+         */
+        get: operations["listLedgerContributions"];
+        put?: never;
+        /**
+         * Put toward a goal
+         * @description A positive amount puts money by; a negative one takes it back. What is saved stays between zero and the largest amount. A retry with the same change id changes nothing.
+         */
+        post: operations["addLedgerContribution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -15580,6 +15736,136 @@ export interface components {
         };
         TrackerList: {
             trackers: components["schemas"]["Tracker"][];
+        };
+        LedgerBudgetLine: {
+            categoryId: string;
+            /**
+             * Format: int64
+             * @description Minor units planned for the category in one period.
+             */
+            limit: number;
+        };
+        LedgerBudget: {
+            id: string;
+            name: string;
+            currency: string;
+            /** @enum {string} */
+            period: "month" | "week" | "custom";
+            start?: string;
+            end?: string;
+            /** @description First day that counts toward a rollover. */
+            since?: string;
+            rollover: boolean;
+            lines: components["schemas"]["LedgerBudgetLine"][];
+            archived: boolean;
+        };
+        LedgerBudgetList: {
+            budgets: components["schemas"]["LedgerBudget"][];
+        };
+        LedgerBudgetRequest: {
+            name: string;
+            currency: string;
+            /** @enum {string} */
+            period: "month" | "week" | "custom";
+            start?: string;
+            end?: string;
+            since?: string;
+            rollover?: boolean;
+            lines: components["schemas"]["LedgerBudgetLine"][];
+            archived?: boolean;
+            changeId: string;
+        };
+        LedgerReportLine: {
+            categoryId: string;
+            /** @enum {string} */
+            flow: "income" | "expense";
+            /** Format: int64 */
+            limit: number;
+            /**
+             * Format: int64
+             * @description What earlier periods left unspent, when rollover is on.
+             */
+            carry: number;
+            /**
+             * Format: int64
+             * @description The limit plus the carry.
+             */
+            available: number;
+            /**
+             * Format: int64
+             * @description Money spent for an expense line, received for an income one.
+             */
+            actual: number;
+            /**
+             * Format: int64
+             * @description Available minus actual; negative when over.
+             */
+            left: number;
+        };
+        LedgerFlows: {
+            /** Format: int64 */
+            expense: number;
+            /** Format: int64 */
+            income: number;
+        };
+        LedgerBudgetReport: {
+            budgetId: string;
+            currency: string;
+            start: string;
+            end: string;
+            lines: components["schemas"]["LedgerReportLine"][];
+            planned: components["schemas"]["LedgerFlows"];
+            actual: components["schemas"]["LedgerFlows"];
+            unassigned: components["schemas"]["LedgerFlows"];
+        };
+        LedgerGoal: {
+            id: string;
+            name: string;
+            currency: string;
+            /** Format: int64 */
+            target: number;
+            deadline?: string;
+            archived: boolean;
+            /** Format: int64 */
+            saved: number;
+            /** Format: int64 */
+            remaining: number;
+            /** @description How far along, 0 to 1000. */
+            permille: number;
+            reached: boolean;
+            /** @description What to put by each remaining month, the deadline's month last; adds up to remaining exactly. */
+            plan?: number[];
+        };
+        LedgerGoalList: {
+            goals: components["schemas"]["LedgerGoal"][];
+        };
+        LedgerGoalRequest: {
+            name: string;
+            /** @description Needed to make a goal; ignored when changing. */
+            currency?: string;
+            /** Format: int64 */
+            target: number;
+            deadline?: string;
+            archived?: boolean;
+            changeId: string;
+        };
+        LedgerContribution: {
+            id: string;
+            goalId: string;
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            note?: string;
+        };
+        LedgerContributionList: {
+            contributions: components["schemas"]["LedgerContribution"][];
+        };
+        LedgerContributionRequest: {
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            note?: string;
+            changeId: string;
         };
         LedgerAccount: {
             id: string;
@@ -43300,6 +43586,625 @@ export interface operations {
             };
             /** @description Someone changed this since your version. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The budgets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBudgetList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description The budget. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBudget"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description The budget. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBudget"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLedgerBudgetReport: {
+        parameters: {
+            query?: {
+                /** @description Any day in the period, such as 2026-12-24. */
+                day?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBudgetReport"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The goals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerGoalList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerGoalRequest"];
+            };
+        };
+        responses: {
+            /** @description The goal. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerGoal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerGoalRequest"];
+            };
+        };
+        responses: {
+            /** @description The goal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerGoal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerContributions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contributions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerContributionList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addLedgerContribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerContributionRequest"];
+            };
+        };
+        responses: {
+            /** @description The goal as it now stands. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerGoal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
