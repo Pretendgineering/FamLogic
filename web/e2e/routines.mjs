@@ -97,6 +97,16 @@ await routines.getByRole('button', { name: 'One step at a time' }).click();
 await page.waitForSelector('dialog[open] .text >> text=Pajamas on');
 await page.waitForSelector('dialog[open] >> text=The time is up');
 check((await routines.innerText()).includes('1 of 2 done'), 'time up must not finish the step');
+// Cues and clock: a still note by default; the choice of clock is kept on the device.
+await page.waitForSelector('dialog[open] >> text=Time is up for this step');
+const dlg = page.locator('dialog[open]');
+await dlg.locator('summary').click();
+await dlg.getByLabel('Clock face').check();
+check(await dlg.locator('svg path').count() > 0, 'the clock face was not drawn');
+check((await page.evaluate(() => localStorage.getItem('famlogic.guided.cues'))).includes('"clock":"face"'), 'the clock choice was not kept on the device');
+await dlg.getByLabel('Show a note').uncheck();
+check(await dlg.locator('text=Time is up for this step').count() === 0, 'the note stayed when turned off');
+await dlg.getByLabel('Show a note').check();
 await page.locator('dialog[open]').getByRole('button', { name: 'Done: Pajamas on' }).click();
 await page.waitForSelector('dialog[open] >> text=Every step is done');
 await page.locator('dialog[open]').getByRole('button', { name: 'Close' }).click();
