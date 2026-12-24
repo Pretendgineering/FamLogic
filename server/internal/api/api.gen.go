@@ -7941,6 +7941,9 @@ type DisplayViewer struct {
 	// Identify People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.
 	Identify *bool `json:"identify,omitempty"`
 
+	// IdentifyComplete The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.
+	IdentifyComplete *bool `json:"identifyComplete,omitempty"`
+
 	// IdentifySeconds How long the screen stays identified with nobody touching it. 60 when left out.
 	IdentifySeconds *int `json:"identifySeconds,omitempty"`
 

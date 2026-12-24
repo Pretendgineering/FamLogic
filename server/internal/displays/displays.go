@@ -133,6 +133,9 @@ type Viewer struct {
 	// IdentifySeconds is how long the screen stays identified with nobody touching it:
 	// 15 to 300, and 60 when zero.
 	IdentifySeconds int `json:"identifySeconds,omitempty"`
+	// IdentifyComplete lets the person identified here mark their own open tasks done
+	// from the screen, as themselves. Off by default; it needs Identify.
+	IdentifyComplete bool `json:"identifyComplete,omitempty"`
 }
 
 // Display is one registered screen.
@@ -483,6 +486,9 @@ func cleanViewer(v Viewer) (Viewer, error) {
 	}
 	sort.Strings(out)
 	v.Modules = out
+	if v.IdentifyComplete && !v.Identify {
+		return v, bad("people can mark tasks done at a screen only where they can identify themselves")
+	}
 	if v.IdentifySeconds != 0 && (v.IdentifySeconds < 15 || v.IdentifySeconds > 300) {
 		return v, bad("a screen stays identified for 15 to 300 seconds with nobody touching it")
 	}

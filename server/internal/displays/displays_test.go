@@ -249,3 +249,12 @@ func TestSharedScheduleCases(t *testing.T) {
 		}
 	}
 }
+
+func TestMarkingTasksDoneAtAScreenNeedsIdentifying(t *testing.T) {
+	if _, err := cleanViewer(Viewer{Modules: []string{"calendar"}, IdentifyComplete: true}); err == nil {
+		t.Fatal("completing without identifying is refused")
+	}
+	if v, err := cleanViewer(Viewer{Modules: []string{"calendar"}, Identify: true, IdentifyComplete: true}); err != nil || !v.IdentifyComplete {
+		t.Fatalf("allowed once people can identify: %+v %v", v, err)
+	}
+}
