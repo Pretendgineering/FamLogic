@@ -571,6 +571,9 @@ export class Api {
   allowWebhookHost = (host: string) => this.call<{ hosts: string[] }>('POST', '/v1/server/webhook-hosts', { host });
   removeWebhookHost = (host: string) => this.call<{ hosts: string[] }>('DELETE', `/v1/server/webhook-hosts/${encodeURIComponent(host)}`);
   mySettings = (groupId: string) => this.call<{ settings: MySetting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/me/settings`);
+  pushKey = () => this.call<components['schemas']['PushKey']>('GET', '/v1/push/key');
+  subscribePush = (body: components['schemas']['PushSubscription']) => this.call<void>('PUT', '/v1/push/subscription', body);
+  unsubscribePush = () => this.call<void>('DELETE', '/v1/push/subscription');
   setMySetting = (groupId: string, key: string, value: boolean | string | number) => this.call<MySetting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`, { value });
   resetMySetting = (groupId: string, key: string) => this.call<MySetting>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`);
   profileVaccines = (groupId: string, id: string) => this.call<{ vaccines: ProfileVaccine[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/vaccines`);
