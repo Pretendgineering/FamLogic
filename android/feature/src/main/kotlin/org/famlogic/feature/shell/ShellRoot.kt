@@ -368,6 +368,8 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         return
     }
     FamText("Groups", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
+    // On a device set up by the launcher, what the device is and the Home app come first, not buried in a part.
+    org.famlogic.feature.launcher.LocalThisDevice.current?.let { org.famlogic.feature.launcher.ThisDeviceCard(it) }
     if (state.groups.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
             for (g in state.groups) GroupRow(g, g.groupId == state.activeGroupId, state.unread[g.groupId] ?: 0) { model.choose(g.groupId) }
