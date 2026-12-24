@@ -867,6 +867,8 @@ export class Api {
   planMeal = (groupId: string, body: { day: string; slot: string; title?: string; recipeId?: string; servings?: number; leftoverOf?: string }) => this.call<Meal>('POST', this.mealPath(groupId), body);
   changeMeal = (groupId: string, id: string, body: { day?: string; slot?: string; servings?: number; useLatestRecipe?: boolean; cookId?: string }) =>
     this.call<Meal>('PATCH', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`, body);
+  setMealSwap = (groupId: string, id: string, insteadOf: string, use: string) => this.call<Meal>('POST', `${this.mealPath(groupId)}/${encodeURIComponent(id)}/swaps`, { insteadOf, use });
+  clearMealSwap = (groupId: string, id: string, insteadOf: string) => this.call<Meal>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}/swaps?insteadOf=${encodeURIComponent(insteadOf)}`);
   removeMeal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`);
   mealShopping = (groupId: string, from: string, days: number) => this.call<{ lines: MealPreviewLine[] }>('GET', `${this.mealPath(groupId)}/shopping-preview?from=${from}&days=${days}`);
   mealSuggestions = (groupId: string, day: string) => this.call<{ suggestions: MealSuggestion[] }>('GET', `${this.mealPath(groupId)}/suggestions?day=${day}`);

@@ -11218,7 +11218,10 @@ type Meal struct {
 	RecipeRev *int    `json:"recipeRev,omitempty"`
 	Servings  int     `json:"servings"`
 	Slot      string  `json:"slot"`
-	Title     string  `json:"title"`
+
+	// Swaps Ingredients this one meal uses instead of the recipe's. They change this meal's shopping lines only and never clear a dietary warning.
+	Swaps *[]MealSwap `json:"swaps,omitempty"`
+	Title string      `json:"title"`
 }
 
 // MealCookChore defines model for MealCookChore.
@@ -11261,8 +11264,11 @@ type MealPreviewLine struct {
 	Meals    []string `json:"meals"`
 	Name     string   `json:"name"`
 	Quantity *float64 `json:"quantity,omitempty"`
-	ToTaste  *bool    `json:"toTaste,omitempty"`
-	Unit     *string  `json:"unit,omitempty"`
+
+	// SwappedFor The recipe's own ingredient, when a meal swaps it for this one
+	SwappedFor *string `json:"swappedFor,omitempty"`
+	ToTaste    *bool   `json:"toTaste,omitempty"`
+	Unit       *string `json:"unit,omitempty"`
 }
 
 // MealShoppingPreview defines model for MealShoppingPreview.
@@ -11289,6 +11295,12 @@ type MealSuggestion struct {
 // MealSuggestions defines model for MealSuggestions.
 type MealSuggestions struct {
 	Suggestions []MealSuggestion `json:"suggestions"`
+}
+
+// MealSwap defines model for MealSwap.
+type MealSwap struct {
+	InsteadOf string `json:"insteadOf"`
+	Use       string `json:"use"`
 }
 
 // Meeting defines model for Meeting.
@@ -13568,6 +13580,12 @@ type SetMaintenanceRuleEnabledRequest struct {
 	Enabled      bool   `json:"enabled"`
 }
 
+// SetMealSwapRequest defines model for SetMealSwapRequest.
+type SetMealSwapRequest struct {
+	InsteadOf string `json:"insteadOf"`
+	Use       string `json:"use"`
+}
+
 // SetMySettingRequest defines model for SetMySettingRequest.
 type SetMySettingRequest struct {
 	// Value A boolean, a string or a number, as the setting's type says.
@@ -14843,6 +14861,12 @@ type WhatCanIMakeParams struct {
 	Servings *int `form:"servings,omitempty" json:"servings,omitempty"`
 }
 
+// ClearMealSwapParams defines parameters for ClearMealSwap.
+type ClearMealSwapParams struct {
+	// InsteadOf The recipe's own ingredient that was swapped.
+	InsteadOf string `form:"insteadOf" json:"insteadOf"`
+}
+
 // GetMemberHomeParams defines parameters for GetMemberHome.
 type GetMemberHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
@@ -15548,6 +15572,9 @@ type SetMealSlotsJSONRequestBody = MealSlots
 
 // ChangeMealJSONRequestBody defines body for ChangeMeal for application/json ContentType.
 type ChangeMealJSONRequestBody = ChangeMealRequest
+
+// SetMealSwapJSONRequestBody defines body for SetMealSwap for application/json ContentType.
+type SetMealSwapJSONRequestBody = SetMealSwapRequest
 
 // CreateMeetingJSONRequestBody defines body for CreateMeeting for application/json ContentType.
 type CreateMeetingJSONRequestBody = CreateMeetingRequest

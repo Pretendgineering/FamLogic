@@ -7727,6 +7727,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meals/{mealId}/swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use one ingredient instead of another on this meal
+         * @description Records on this one meal that an ingredient of its recipe is swapped for another. It changes this meal's shopping lines only; the recipe is not edited and a dietary warning on the meal is not cleared. A second swap for the same ingredient replaces the first.
+         */
+        post: operations["setMealSwap"];
+        /** Take a swap off this meal */
+        delete: operations["clearMealSwap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meals/{mealId}": {
         parameters: {
             query?: never;
@@ -16993,6 +17017,16 @@ export interface components {
             cookId?: string;
             /** @description A later revision of the recipe exists */
             newerRev?: number;
+            /** @description Ingredients this one meal uses instead of the recipe's. They change this meal's shopping lines only and never clear a dietary warning. */
+            swaps?: components["schemas"]["MealSwap"][];
+        };
+        MealSwap: {
+            insteadOf: string;
+            use: string;
+        };
+        SetMealSwapRequest: {
+            insteadOf: string;
+            use: string;
         };
         MealList: {
             meals: components["schemas"]["Meal"][];
@@ -17023,6 +17057,8 @@ export interface components {
             unit?: string;
             toTaste?: boolean;
             meals: string[];
+            /** @description The recipe's own ingredient, when a meal swaps it for this one */
+            swappedFor?: string;
         };
         MealShoppingPreview: {
             lines: components["schemas"]["MealPreviewLine"][];
@@ -44456,6 +44492,122 @@ export interface operations {
                 };
             };
             /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setMealSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMealSwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The meal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Not valid, or the ingredient is not in the recipe. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or meal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clearMealSwap: {
+        parameters: {
+            query: {
+                /** @description The recipe's own ingredient that was swapped. */
+                insteadOf: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or meal, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

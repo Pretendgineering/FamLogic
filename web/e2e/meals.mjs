@@ -59,6 +59,20 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/meals/cooks' && req.method() === 'PUT') { linked = req.postDataJSON().choreId; calls.push(`LINK ${linked}`); return json({ choreId: linked }); }
   if (u.pathname === '/v1/groups/g1/meals/cooks/fill') { calls.push('FILL'); return json({ set: 1 }); }
   if (u.pathname === '/v1/groups/g1/meals' && req.method() === 'POST') { const b = req.postDataJSON(); calls.push(`PLAN ${b.day}|${b.slot}|${b.title}|${b.leftoverOf ?? ''}`); return json({ id: 'ml9', ...b, servings: b.servings ?? 4 }, 201); }
+  const sw = u.pathname.match(/^\/v1\/groups\/g1\/meals\/(ml\d)\/swaps$/);
+  if (sw && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`MEALSWAP ${b.insteadOf}>${b.use}`);
+    const x = meals.find((y) => y.id === sw[1]);
+    x.swaps = [{ insteadOf: b.insteadOf, use: b.use }];
+    return json(x);
+  }
+  if (sw && req.method() === 'DELETE') {
+    calls.push(`MEALUNSWAP ${u.searchParams.get('insteadOf')}`);
+    const x = meals.find((y) => y.id === sw[1]);
+    x.swaps = [];
+    return json(x);
+  }
   const m = u.pathname.match(/^\/v1\/groups\/g1\/meals\/(ml\d)$/);
   if (m && req.method() === 'PATCH') {
     const b = req.postDataJSON();
@@ -109,6 +123,18 @@ await page.click('dialog[open] button:has-text("Check this meal against food tag
 await page.waitForSelector('dialog[open] .swap');
 check(await page.isVisible('dialog[open] >> text=Must avoid peanuts'), 'the conflict is still shown beside the swap');
 check(await page.isVisible('dialog[open] .swap:has-text("From your list: use seed butter")') && await page.isVisible('dialog[open] >> text=a swap does not make a meal safe'), 'the swap sits beside the conflict with its caution');
+// Accept the swap for this one meal: the warning stays, the swap is shown, and it can be undone.
+await page.click('dialog[open] button:has-text("Use seed butter for this meal only")');
+await page.waitForSelector('dialog[open] .swapped');
+check(calls.includes('MEALSWAP Peanut butter>seed butter'), 'the swap is recorded on the meal: ' + calls.join('|'));
+check(await page.isVisible('dialog[open] .swapped >> text=seed butter instead of Peanut butter'), 'the meal shows what it swaps');
+check(await page.isVisible('dialog[open] .swapped >> text=does not make a meal safe'), 'the meal says a swap is not a safety check');
+await page.click('dialog[open] button:has-text("Check this meal against food tags")');
+await page.waitForSelector('dialog[open] >> text=Must avoid peanuts');
+check(await page.isVisible('dialog[open] >> text=Must avoid peanuts'), 'the warning is still shown after the swap is recorded');
+await page.click('dialog[open] button:has-text("Use Peanut butter again")');
+await page.waitForSelector('dialog[open] .swapped', { state: 'detached' });
+check(calls.includes('MEALUNSWAP Peanut butter'), 'the swap is taken off the meal');
 await page.click('dialog[open] button:has-text("See what changed")');
 await page.waitForSelector('dialog[open] .changes li:has-text("Serves 6 instead of 4")');
 check(await page.isVisible('dialog[open] .changes li:has-text("Peanut butter: 150 g instead of 100 g")') && await page.isVisible('dialog[open] .changes li:has-text("New ingredient: Lime, 1")'), 'the changes between recipe versions are listed');

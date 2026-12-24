@@ -50,6 +50,15 @@ type Entry struct {
 	CookID     string `json:"cookId,omitempty"`
 	// NewerRev is set when the recipe has a later revision than the one planned.
 	NewerRev int `json:"newerRev,omitempty"`
+	// Swaps are ingredients this one meal uses instead of the recipe's. They change this meal's
+	// shopping lines only, never the recipe, and never clear a dietary warning.
+	Swaps []Variation `json:"swaps,omitempty"`
+}
+
+// Variation is one swap recorded on one meal: use this instead of that.
+type Variation struct {
+	InsteadOf string `json:"insteadOf"`
+	Use       string `json:"use"`
 }
 
 // Input plans a meal.
@@ -64,10 +73,12 @@ type Input struct {
 
 // PreviewLine is one ingredient the plan needs.
 type PreviewLine struct {
-	Name     string   `json:"name"`
-	Quantity *float64 `json:"quantity,omitempty"`
-	Unit     string   `json:"unit,omitempty"`
-	ToTaste  bool     `json:"toTaste,omitempty"`
+	// SwappedFor is the recipe's own ingredient when a meal swaps it for this one.
+	SwappedFor string   `json:"swappedFor,omitempty"`
+	Name       string   `json:"name"`
+	Quantity   *float64 `json:"quantity,omitempty"`
+	Unit       string   `json:"unit,omitempty"`
+	ToTaste    bool     `json:"toTaste,omitempty"`
 	// Meals names the planned meals that need it.
 	Meals []string `json:"meals"`
 }
@@ -223,10 +234,14 @@ func (s *Service) Plan(ctx context.Context, a records.Actor, in Input) (Entry, e
 
 func (s *Service) entry(ctx context.Context, groupID, id string) (Entry, error) {
 	var e Entry
-	err := s.DB.QueryRowContext(ctx, `SELECT id, day, slot, title, recipe_id, recipe_rev, servings, leftover_of, cook_id FROM meal_entries WHERE id = ? AND group_id = ? AND removed_at IS NULL`, id, groupID).
-		Scan(&e.ID, &e.Day, &e.Slot, &e.Title, &e.RecipeID, &e.RecipeRev, &e.Servings, &e.LeftoverOf, &e.CookID)
+	var raw string
+	err := s.DB.QueryRowContext(ctx, `SELECT id, day, slot, title, recipe_id, recipe_rev, servings, leftover_of, cook_id, swaps FROM meal_entries WHERE id = ? AND group_id = ? AND removed_at IS NULL`, id, groupID).
+		Scan(&e.ID, &e.Day, &e.Slot, &e.Title, &e.RecipeID, &e.RecipeRev, &e.Servings, &e.LeftoverOf, &e.CookID, &raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Entry{}, ErrNotFound
+	}
+	if err == nil && raw != "" && raw != "[]" {
+		_ = json.Unmarshal([]byte(raw), &e.Swaps)
 	}
 	return e, err
 }
@@ -494,10 +509,20 @@ func (s *Service) Preview(ctx context.Context, a records.Actor, from string, day
 			return nil, err
 		}
 		for _, g := range ing {
-			k := key{strings.ToLower(strings.TrimSpace(g.Name)), strings.ToLower(g.Unit)}
+			name, from := g.Name, ""
+			for _, v := range e.Swaps {
+				if strings.EqualFold(strings.TrimSpace(v.InsteadOf), strings.TrimSpace(g.Name)) {
+					name, from = v.Use, g.Name
+					break
+				}
+			}
+			k := key{strings.ToLower(strings.TrimSpace(name)), strings.ToLower(g.Unit)}
 			l := idx[k]
 			if l == nil {
-				l = &PreviewLine{Name: g.Name, Unit: g.Unit, ToTaste: g.ToTaste, Meals: []string{}}
+				l = &PreviewLine{Name: name, Unit: g.Unit, ToTaste: g.ToTaste, Meals: []string{}}
+				if from != "" {
+					l.SwappedFor = from
+				}
 				idx[k] = l
 				order = append(order, k)
 			}

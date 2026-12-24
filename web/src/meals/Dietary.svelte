@@ -6,7 +6,7 @@
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
 
-  let { api, group, ingredients }: { api: Api; group: GroupMembership; ingredients: string[] } = $props();
+  let { api, group, ingredients, onuse }: { api: Api; group: GroupMembership; ingredients: string[]; onuse?: (insteadOf: string, use: string) => void } = $props();
 
   let result = $state<DietaryCheckResult | null>(null);
   let people = $state<Profile[]>([]);
@@ -94,7 +94,9 @@
           <li>
             <strong>{nameOf(c.person)}</strong>: {levelWord[c.level] ?? c.level} {c.label}, in {c.ingredient}
             {#each c.swaps ?? [] as w (w.id)}
-              <span class="swap">From your list: use {w.use}{w.note ? `. ${w.note}` : ''}.</span>
+              <span class="swap">From your list: use {w.use}{w.note ? `. ${w.note}` : ''}.
+                {#if onuse}<Button variant="secondary" onclick={() => onuse(c.ingredient, w.use)}>Use {w.use} for this meal only<span class="sr">, instead of {c.ingredient}</span></Button>{/if}
+              </span>
             {/each}
           </li>
         {/each}

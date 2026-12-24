@@ -26,6 +26,8 @@ type MealService interface {
 	Remove(ctx context.Context, a records.Actor, id string) error
 	Week(ctx context.Context, a records.Actor, from string, days int) ([]meals.Entry, error)
 	Preview(ctx context.Context, a records.Actor, from string, days int) ([]meals.PreviewLine, error)
+	SetSwap(ctx context.Context, a records.Actor, id, insteadOf, use string) (meals.Entry, error)
+	ClearSwap(ctx context.Context, a records.Actor, id, insteadOf string) (meals.Entry, error)
 }
 
 func apiMeal(e meals.Entry) Meal {
@@ -35,6 +37,13 @@ func apiMeal(e meals.Entry) Meal {
 	}
 	if e.NewerRev > 0 {
 		m.NewerRev = &e.NewerRev
+	}
+	if len(e.Swaps) > 0 {
+		sw := make([]MealSwap, 0, len(e.Swaps))
+		for _, v := range e.Swaps {
+			sw = append(sw, MealSwap{InsteadOf: v.InsteadOf, Use: v.Use})
+		}
+		m.Swaps = &sw
 	}
 	return m
 }
@@ -148,7 +157,7 @@ func mealRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MealService) {
 		}
 		out := MealShoppingPreview{Lines: make([]MealPreviewLine, 0, len(lines))}
 		for _, l := range lines {
-			x := MealPreviewLine{Name: l.Name, Quantity: l.Quantity, Unit: optional(l.Unit), Meals: l.Meals}
+			x := MealPreviewLine{Name: l.Name, Quantity: l.Quantity, Unit: optional(l.Unit), Meals: l.Meals, SwappedFor: optional(l.SwappedFor)}
 			if l.ToTaste {
 				t := true
 				x.ToTaste = &t
@@ -225,5 +234,25 @@ func mealRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MealService) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+base+"/{mealId}/swaps", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in SetMealSwapRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		e, err := ms.SetSwap(r.Context(), a, r.PathValue("mealId"), in.InsteadOf, in.Use)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiMeal(e))
+	})
+	route("DELETE "+base+"/{mealId}/swaps", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		e, err := ms.ClearSwap(r.Context(), a, r.PathValue("mealId"), r.URL.Query().Get("insteadOf"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiMeal(e))
 	})
 }
