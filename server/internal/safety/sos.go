@@ -35,6 +35,13 @@ type SOSRecipient struct {
 	Response     string `json:"response"`
 	EtaMin       int    `json:"etaMin"`
 	AnsweredAt   string `json:"answeredAt"`
+	// SharingDistance is true when this contact chose to let the sender see roughly how far away they are.
+	SharingDistance bool `json:"sharingDistance,omitempty"`
+	// DistanceM is how far away they are, rounded to 100 metres, and only ever set for the person who sent the
+	// SOS, while it is active, for 90 minutes after the answer, and until they are within 150 metres.
+	DistanceM int `json:"distanceM,omitempty"`
+	// Close is true once they are within 150 metres; the distance is then no longer shown.
+	Close bool `json:"close,omitempty"`
 }
 
 // SOS is an emergency alert as the person who raised it, or a contact, sees it.
@@ -172,6 +179,12 @@ func (s *Service) ResolveSOS(ctx context.Context, a records.Actor, id string) (S
 // RespondSOS records how a contact answered: they have seen it, or they are on their way with their own
 // estimate in minutes. Opening a notice is not this. The person who raised it sees who answered.
 func (s *Service) RespondSOS(ctx context.Context, a records.Actor, id, response string, etaMin int) (SOS, error) {
+	return s.RespondSOSWith(ctx, a, id, response, etaMin, false)
+}
+
+// RespondSOSWith is RespondSOS plus the choice to let the sender see roughly how far away the contact is.
+// The choice only means anything for "on my way", and it is off unless the contact ticks it.
+func (s *Service) RespondSOSWith(ctx context.Context, a records.Actor, id, response string, etaMin int, shareDistance bool) (SOS, error) {
 	if err := s.can(ctx, a, "interact"); err != nil {
 		return SOS{}, err
 	}
@@ -184,9 +197,14 @@ func (s *Service) RespondSOS(ctx context.Context, a records.Actor, id, response 
 	}
 	if response == ResponseSeen {
 		etaMin = 0
+		shareDistance = false
 	}
-	res, err := s.DB.ExecContext(ctx, `UPDATE safety_sos_recipients SET response = ?, eta_min = ?, answered_at = ? WHERE sos_id = ? AND membership_id = ?
-		AND sos_id IN (SELECT id FROM safety_sos WHERE group_id = ? AND state = 'active')`, response, etaMin, stamp(s.now()), id, me, a.GroupID)
+	share := 0
+	if shareDistance {
+		share = 1
+	}
+	res, err := s.DB.ExecContext(ctx, `UPDATE safety_sos_recipients SET response = ?, eta_min = ?, answered_at = ?, share_distance = ? WHERE sos_id = ? AND membership_id = ?
+		AND sos_id IN (SELECT id FROM safety_sos WHERE group_id = ? AND state = 'active')`, response, etaMin, stamp(s.now()), share, id, me, a.GroupID)
 	if err != nil {
 		return SOS{}, err
 	}
@@ -208,7 +226,7 @@ func (s *Service) sos(ctx context.Context, group, id, viewer string) (SOS, error
 		return SOS{}, err
 	}
 	x.Practice = p == 1
-	rows, err := s.DB.QueryContext(ctx, `SELECT r.membership_id, m.display_name, r.state, r.sent_at, r.response, r.eta_min, r.answered_at FROM safety_sos_recipients r JOIN memberships m ON m.id = r.membership_id WHERE r.sos_id = ? ORDER BY m.display_name, r.membership_id`, id)
+	rows, err := s.DB.QueryContext(ctx, `SELECT r.membership_id, m.display_name, r.state, r.sent_at, r.response, r.eta_min, r.answered_at, r.share_distance FROM safety_sos_recipients r JOIN memberships m ON m.id = r.membership_id WHERE r.sos_id = ? ORDER BY m.display_name, r.membership_id`, id)
 	if err != nil {
 		return SOS{}, err
 	}
@@ -217,12 +235,14 @@ func (s *Service) sos(ctx context.Context, group, id, viewer string) (SOS, error
 	involved := x.SubjectID == viewer
 	for rows.Next() {
 		var r SOSRecipient
-		if err := rows.Scan(&r.MembershipID, &r.Name, &r.State, &r.SentAt, &r.Response, &r.EtaMin, &r.AnsweredAt); err != nil {
+		var sd int
+		if err := rows.Scan(&r.MembershipID, &r.Name, &r.State, &r.SentAt, &r.Response, &r.EtaMin, &r.AnsweredAt, &sd); err != nil {
 			return SOS{}, err
 		}
 		if r.MembershipID == viewer {
 			involved = true
 		}
+		r.SharingDistance = sd == 1
 		if x.SubjectID == viewer || r.MembershipID == viewer {
 			x.Recipients = append(x.Recipients, r)
 		}
@@ -236,6 +256,9 @@ func (s *Service) sos(ctx context.Context, group, id, viewer string) (SOS, error
 	if x.State == "active" && !x.Practice {
 		if x.Position, err = s.read(ctx, "safety_sos", id, group, "sospos"); err != nil {
 			return SOS{}, err
+		}
+		if x.SubjectID == viewer && x.Position != nil {
+			s.addDistances(ctx, group, &x)
 		}
 	}
 	return x, nil

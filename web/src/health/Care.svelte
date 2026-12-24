@@ -26,6 +26,8 @@
   let picked = $state<string[]>([...allSections]);
   let endsOn = $state('');
   let logDoses = $state(false);
+  let readEps = $state(false);
+  let addEps = $state(false);
 
   let reading = $state<{ who: string; subject: string; data: HealthCareRecords } | null>(null);
 
@@ -61,6 +63,15 @@
     picked = [...allSections];
     endsOn = '';
     logDoses = false;
+    readEps = false;
+    addEps = false;
+  }
+  // A younger child's carers start with both switches on, because they are named by a Group Admin and the child
+  // cannot end it. For anyone else it stays their own choice, off until they turn it on.
+  function chose() {
+    const young = forWho !== group.membershipId;
+    readEps = young;
+    addEps = young;
   }
   function toggle(id: string) {
     picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
@@ -74,6 +85,8 @@
         sections: picked as never,
         endsOn: endsOn || undefined,
         logDoses: logDoses && picked.includes('medicines') ? true : undefined,
+        readEpisodes: readEps ? true : undefined,
+        addEpisodes: readEps && addEps ? true : undefined,
       });
       open = false;
       await load();
@@ -105,10 +118,54 @@
       busy = '';
     }
   }
-  const endWords = (g: HealthCareGrant) => (g.endsOn ? ` until ${g.endsOn}` : '') + (g.logDoses ? ', and can record doses' : '');
+  const endWords = (g: HealthCareGrant) => (g.endsOn ? ` until ${g.endsOn}` : '') + (g.logDoses ? ', and can record doses' : '') + (g.readEpisodes ? (g.addEpisodes ? ', and can read and add visit notes and illness episodes' : ', and can read visit notes and illness episodes') : '');
 
   // A carer allowed to record doses logs one for the person's medicine. The dose is always kept; a warning only
   // says another dose is closer than the time the person typed. The app never suggests a dose or a time.
+  let addingNote = $state<'visit' | 'episode' | null>(null);
+  let noteTitle = $state('');
+  let noteDay = $state('');
+  let noteText = $state('');
+  async function addNote() {
+    const kind = addingNote;
+    if (!kind || !reading) return;
+    busy = 'note';
+    try {
+      if (kind === 'visit') {
+        await api.addHealthCareAppointment(group.groupId, reading.subject, { title: noteTitle.trim(), day: noteDay || undefined, notes: noteText.trim() || undefined, changeId: newChangeId() });
+      } else {
+        await api.addHealthCareIllness(group.groupId, reading.subject, {
+          title: noteTitle.trim(),
+          started: noteDay,
+          log: noteText.trim() ? [{ day: noteDay, text: noteText.trim() }] : undefined,
+          changeId: newChangeId(),
+        });
+      }
+      addingNote = null;
+      const who = reading.who;
+      const subject = reading.subject;
+      reading = { who, subject, data: await api.healthCareRecords(group.groupId, subject) };
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not save this.';
+    } finally {
+      busy = '';
+    }
+  }
+  async function takeBack(kind: 'visit' | 'episode', id: string) {
+    if (!reading) return;
+    busy = 'back';
+    try {
+      if (kind === 'visit') await api.deleteHealthCareAppointment(group.groupId, id);
+      else await api.deleteHealthCareIllness(group.groupId, id);
+      const who = reading.who;
+      const subject = reading.subject;
+      reading = { who, subject, data: await api.healthCareRecords(group.groupId, subject) };
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not take this back.';
+    } finally {
+      busy = '';
+    }
+  }
   let giving = $state<{ subject: string; medicine: HealthMedicine } | null>(null);
   let outcome = $state<'taken' | 'skipped'>('taken');
   let doseNote = $state('');
@@ -185,9 +242,9 @@
 {#if open}
   <Dialog open={true} title="Name a carer" onclose={() => (open = false)}>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
-    <p class="quiet">A carer can only read, never change. You choose what they read, and you can end it at any time. A Group Admin can end it only for someone who cannot end it themselves.</p>
+    <p class="quiet">A carer reads what you choose and never changes what was written. You can also let them record doses or add visit notes and illness episodes. You can end it at any time. A Group Admin can end it only for someone who cannot end it themselves.</p>
     <label class="f">Whose records
-      <select bind:value={forWho}>
+      <select bind:value={forWho} onchange={chose}>
         <option value={group.membershipId}>Mine</option>
         {#each people.filter((m) => m.membershipId !== group.membershipId) as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}
       </select>
@@ -208,10 +265,29 @@
     {#if picked.includes('medicines')}
       <label class="check"><input type="checkbox" bind:checked={logDoses} /> Let them record that a dose was given</label>
     {/if}
+    <fieldset class="f">
+      <legend>Visit notes and illness episodes</legend>
+      <label class="check"><input type="checkbox" bind:checked={readEps} onchange={() => { if (!readEps) addEps = false; }} /> Let them read visit notes and illness episodes</label>
+      <label class="check"><input type="checkbox" bind:checked={addEps} disabled={!readEps} /> Let them add visit notes and illness episodes too</label>
+      <p class="quiet">These are kept apart from the sections above. They are not put on the calendar.</p>
+    </fieldset>
     <label class="f">Until, if it should end by itself <input type="date" bind:value={endsOn} /></label>
     {#snippet actions()}
       <Button disabled={!carer || picked.length === 0 || busy === 'name'} onclick={() => void name()}>Let them read</Button>
       <Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if addingNote && reading}
+  <Dialog open={true} title={addingNote === 'visit' ? 'Add a visit note' : 'Add an illness episode'} onclose={() => (addingNote = null)}>
+    <p class="quiet">It joins {reading.who}'s own list and says you added it. {reading.who} can take it back.</p>
+    <label class="f">{addingNote === 'visit' ? 'What the visit is' : 'What it was'} <input bind:value={noteTitle} maxlength="100" /></label>
+    <label class="f">{addingNote === 'visit' ? 'The day, if known' : 'The day it began'} <input type="date" bind:value={noteDay} /></label>
+    <label class="f">{addingNote === 'visit' ? 'Notes' : 'A first note, if any'} <input bind:value={noteText} maxlength={addingNote === 'visit' ? 2000 : 500} /></label>
+    {#snippet actions()}
+      <Button disabled={!noteTitle.trim() || (addingNote === 'episode' && !noteDay) || busy === 'note'} onclick={() => void addNote()}>Save</Button>
+      <Button variant="secondary" onclick={() => (addingNote = null)}>Cancel</Button>
     {/snippet}
   </Dialog>
 {/if}
@@ -258,7 +334,32 @@
       <h4 class="section-label">Allergies and conditions</h4>
       <ul class="plain">{#each reading.data.conditions as c (c.id)}<li class="card"><strong>{c.name}</strong><span class="quiet">{c.kind === 'allergy' ? 'Allergy' : 'Condition'}</span>{#if c.detail}<span>{c.detail}</span>{/if}</li>{/each}</ul>
     {/if}
-    {#if !reading.data.entries.length && !reading.data.medicines.length && !reading.data.conditions.length}
+    {#if reading.data.readEpisodes}
+      <h4 class="section-label">Visit notes</h4>
+      {#if reading.data.canAddEpisodes}<div class="acts"><Button variant="secondary" onclick={() => { addingNote = 'visit'; noteTitle = ''; noteDay = ''; noteText = ''; }}>Add a visit note</Button><Button variant="secondary" onclick={() => { addingNote = 'episode'; noteTitle = ''; noteDay = ''; noteText = ''; }}>Add an illness episode</Button></div>{/if}
+      <ul class="plain">
+        {#each reading.data.appointments ?? [] as a (a.id)}
+          <li class="card">
+            <strong>{a.title}</strong>{#if a.day}<span class="quiet">{a.day}</span>{/if}
+            {#each a.questions as q (q)}<span>{q}</span>{/each}{#if a.notes}<span>{a.notes}</span>{/if}
+            {#if a.by}<span class="quiet">Added by {named(a.by)}</span>{/if}
+            {#if a.by === group.membershipId}<div class="acts"><Button variant="secondary" onclick={() => void takeBack('visit', a.id)}>Take back</Button></div>{/if}
+          </li>
+        {:else}<li class="quiet">No visit notes yet.</li>{/each}
+      </ul>
+      <h4 class="section-label">Illness episodes</h4>
+      <ul class="plain">
+        {#each reading.data.illnesses ?? [] as i (i.id)}
+          <li class="card">
+            <strong>{i.title}</strong><span class="quiet">From {i.started}{i.ended ? ` to ${i.ended}` : ''}</span>
+            {#each i.log as l (l.day + l.text)}<span>{l.day}: {l.text}</span>{/each}
+            {#if i.by}<span class="quiet">Added by {named(i.by)}</span>{/if}
+            {#if i.by === group.membershipId}<div class="acts"><Button variant="secondary" onclick={() => void takeBack('episode', i.id)}>Take back</Button></div>{/if}
+          </li>
+        {:else}<li class="quiet">No illness episodes yet.</li>{/each}
+      </ul>
+    {/if}
+    {#if !reading.data.entries.length && !reading.data.medicines.length && !reading.data.conditions.length && !reading.data.readEpisodes}
       <p class="quiet">Nothing has been added to these sections yet.</p>
     {/if}
     {#snippet actions()}<Button variant="secondary" onclick={() => (reading = null)}>Close</Button>{/snippet}
