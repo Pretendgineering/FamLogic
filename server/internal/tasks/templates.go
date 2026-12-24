@@ -38,9 +38,23 @@ const (
 	LinkSeries   = "event_series"
 	LinkCalendar = "event_calendar"
 	LinkCategory = "event_category"
+	// LinkArrival offers the template to a person who arrives at the place (06H, start on arrival). The value is a place id.
+	LinkArrival = "arrival_place"
 )
 
-var linkKinds = map[string]bool{LinkSeries: true, LinkCalendar: true, LinkCategory: true}
+var linkKinds = map[string]bool{LinkSeries: true, LinkCalendar: true, LinkCategory: true, LinkArrival: true}
+
+// checkArrivalPlaces accepts an arrival link only for a place the person making the link may see.
+func (s *Service) checkArrivalPlaces(ctx context.Context, a Actor, links []Link) error {
+	for _, l := range links {
+		if l.Kind == LinkArrival {
+			if err := s.checkPlace(ctx, a, strings.TrimSpace(l.Value)); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
 
 func (in TemplateInput) check() error {
 	n := strings.TrimSpace(in.Name)
@@ -120,6 +134,9 @@ func (s *Service) CreateTemplate(ctx context.Context, a Actor, in TemplateInput)
 	if err := s.needTemplates(ctx, a, "create_shared"); err != nil {
 		return Template{}, err
 	}
+	if err := s.checkArrivalPlaces(ctx, a, in.Links); err != nil {
+		return Template{}, err
+	}
 	me, err := s.membership(ctx, a)
 	if err != nil {
 		return Template{}, err
@@ -161,6 +178,9 @@ func (s *Service) EditTemplate(ctx context.Context, a Actor, id string, in Templ
 		return Template{}, err
 	}
 	if err := s.needTemplates(ctx, a, "edit_shared"); err != nil {
+		return Template{}, err
+	}
+	if err := s.checkArrivalPlaces(ctx, a, in.Links); err != nil {
 		return Template{}, err
 	}
 	if _, err := s.template(ctx, a, id); err != nil {

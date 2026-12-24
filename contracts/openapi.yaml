@@ -37423,7 +37423,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [event_series, event_calendar, event_category]
+          enum: [event_series, event_calendar, event_category, arrival_place]
         value:
           type: string
     ChecklistTemplate:

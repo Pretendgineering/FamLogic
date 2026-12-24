@@ -882,6 +882,7 @@ func (e ChatPollNewResults) Valid() bool {
 
 // Defines values for ChecklistTemplateLinkKind.
 const (
+	ArrivalPlace  ChecklistTemplateLinkKind = "arrival_place"
 	EventCalendar ChecklistTemplateLinkKind = "event_calendar"
 	EventCategory ChecklistTemplateLinkKind = "event_category"
 	EventSeries   ChecklistTemplateLinkKind = "event_series"
@@ -890,6 +891,8 @@ const (
 // Valid indicates whether the value is a known member of the ChecklistTemplateLinkKind enum.
 func (e ChecklistTemplateLinkKind) Valid() bool {
 	switch e {
+	case ArrivalPlace:
+		return true
 	case EventCalendar:
 		return true
 	case EventCategory:
