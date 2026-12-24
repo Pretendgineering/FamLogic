@@ -171,7 +171,11 @@ type Service struct {
 	Allow records.Authorize
 	// Rewards pays stars for completions. Nil turns paying off.
 	Rewards *rewards.Service
-	Now     func() time.Time
+	// Done is told after a completion is saved, once for each performer, and Undone after it is taken back. A failure
+	// in either never stops the completion or the undo.
+	Done   func(ctx context.Context, group, member, choreID, completionID string, at time.Time) error
+	Undone func(ctx context.Context, completionID string) error
+	Now    func() time.Time
 	// Kind says which kind of day (a day profile id) a date is for a person, or "" when none applies. Nil
 	// means none ever does, so a chore limited to some kinds of day is never made.
 	Kind func(ctx context.Context, group, subject, date string) (string, string, error)

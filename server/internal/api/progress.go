@@ -52,6 +52,10 @@ func apiTracker(t progress.Tracker) Tracker {
 		rt := t.Routine
 		out.Routine = &rt
 	}
+	if t.Chore != "" {
+		ch := t.Chore
+		out.Chore = &ch
+	}
 	if len(t.Contributions) > 0 {
 		cs := make([]TrackerContribution, 0, len(t.Contributions))
 		for _, c := range t.Contributions {
@@ -85,6 +89,7 @@ func trackerInput(r TrackerRequest) progress.Input {
 	}
 	in.Breakdown = r.Breakdown
 	in.Routine = r.Routine
+	in.Chore = r.Chore
 	if r.Milestones != nil {
 		in.Milestones = make([]progress.Milestone, 0, len(*r.Milestones))
 		for _, m := range *r.Milestones {

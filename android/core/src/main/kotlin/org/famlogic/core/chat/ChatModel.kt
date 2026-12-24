@@ -21,6 +21,8 @@ import org.famlogic.core.api.models.ChatReport
 import org.famlogic.core.api.models.ChatReportRequest
 import org.famlogic.core.api.models.ChatResolve
 import org.famlogic.core.api.models.ChatReview
+import org.famlogic.core.api.models.ChatScheduleNew
+import org.famlogic.core.api.models.ChatScheduled
 import org.famlogic.core.api.models.ChatSend
 import org.famlogic.core.api.models.ChatStart
 import org.famlogic.core.api.models.ChatSupervision
@@ -50,6 +52,11 @@ interface ChatBackend {
     suspend fun supervision(groupId: String): ChatSupervision? = null
     suspend fun setSupervision(groupId: String, membershipId: String, on: Boolean) { throw ShellProblem("This cannot be done yet.") }
     suspend fun approveContact(groupId: String, membershipId: String, contactId: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun scheduled(groupId: String): List<ChatScheduled> = emptyList()
+    suspend fun schedule(groupId: String, conversationId: String, text: String, sendAt: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun changeScheduled(groupId: String, id: String, text: String, sendAt: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun cancelScheduled(groupId: String, id: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun sendScheduledNow(groupId: String, id: String) { throw ShellProblem("This cannot be done yet.") }
 }
 
 object NoChatBackend : ChatBackend
@@ -77,6 +84,11 @@ class ApiChatBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultCl
     override suspend fun supervision(groupId: String) = guarded { api.getChatSupervision(groupId) }
     override suspend fun setSupervision(groupId: String, membershipId: String, on: Boolean) { guarded { api.setChatSupervision(groupId, membershipId, ChatSupervisionSet(on)) } }
     override suspend fun approveContact(groupId: String, membershipId: String, contactId: String) { guarded { api.setChatContact(groupId, ChatContactSet(membershipId = membershipId, contactId = contactId, approved = true)) } }
+    override suspend fun scheduled(groupId: String) = guarded { api.listChatScheduled(groupId).scheduled }
+    override suspend fun schedule(groupId: String, conversationId: String, text: String, sendAt: String) { guarded { api.scheduleChatMessage(groupId, ChatScheduleNew(text = text, sendAt = sendAt, conversationId = conversationId)) } }
+    override suspend fun changeScheduled(groupId: String, id: String, text: String, sendAt: String) { guarded { api.editChatScheduled(groupId, id, ChatScheduleNew(text = text, sendAt = sendAt)) } }
+    override suspend fun cancelScheduled(groupId: String, id: String) { guarded { api.cancelChatScheduled(groupId, id) } }
+    override suspend fun sendScheduledNow(groupId: String, id: String) { guarded { api.sendHeldChatScheduled(groupId, id) } }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -93,6 +105,8 @@ sealed interface ChatAction {
     data class Delete(val messageId: String) : ChatAction
     data class Report(val messageId: String, val reason: String = "") : ChatAction
 }
+
+data class ChatScheduleEdit(val id: String, val text: String, val when_: String)
 
 data class ChatState(
     val loaded: Boolean = false,
@@ -113,6 +127,10 @@ data class ChatState(
     val canModerate: Boolean = false,
     val reports: List<ChatReport> = emptyList(),
     val review: ChatReview? = null,
+    val later: String = "",
+    val scheduled: List<ChatScheduled> = emptyList(),
+    /** The scheduled message being changed. */
+    val changing: ChatScheduleEdit? = null,
     val note: String = "",
     val error: String = "",
 ) {
@@ -129,6 +147,7 @@ class ChatModel(
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit = {},
     private val clock: () -> Instant = Instant::now,
+    private val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
 ) {
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state
@@ -163,10 +182,11 @@ class ChatModel(
             val members = b.members(g)
             val conversations = b.conversations(g)
             val sup = b.supervision(g)
+            val scheduled = runCatching { b.scheduled(g) }.getOrDefault(emptyList())
             val reports = if (moderator) runCatching { b.reports(g) }.getOrDefault(emptyList()) else emptyList()
             _state.update { s ->
                 s.copy(
-                    loaded = true, members = members, conversations = conversations, supervision = sup, canModerate = moderator, reports = reports,
+                    loaded = true, members = members, conversations = conversations, supervision = sup, scheduled = scheduled, canModerate = moderator, reports = reports,
                     openId = s.openId.ifEmpty { conversations.firstOrNull()?.id.orEmpty() },
                 )
             }
@@ -222,6 +242,41 @@ class ChatModel(
         if (t.isEmpty() || s.openId.isEmpty()) return
         act("send", "", "Could not send this message.") { b, g -> b.send(g, s.openId, t); _state.update { it.copy(text = "") } }
     }
+
+    // Send later
+
+    fun editLater(v: String) = _state.update { it.copy(later = v) }
+
+    /** A typed local date and time as the RFC 3339 time the server wants; null when it is not a time. */
+    fun toInstant(v: String): String? =
+        org.famlogic.core.calendar.WallTime.parse(v, false)?.atZone(zone)?.toInstant()?.toString()
+
+    fun schedule() {
+        val s = _state.value
+        val t = s.text.trim()
+        if (t.isEmpty() || s.openId.isEmpty()) return
+        val at = toInstant(s.later)
+        if (at == null) { _state.update { it.copy(error = "Choose a date and time for it to go.") }; return }
+        act("schedule", "Scheduled. You can change or cancel it under Scheduled messages.", "Could not schedule this message.") { b, g ->
+            b.schedule(g, s.openId, t, at); _state.update { it.copy(text = "", later = "") }
+        }
+    }
+
+    fun startChange(x: ChatScheduled) {
+        val local = runCatching { Instant.parse(x.sendAt).atZone(zone).toLocalDateTime() }.getOrNull()
+        _state.update { it.copy(changing = ChatScheduleEdit(x.id, x.text, local?.let { t -> org.famlogic.core.calendar.WallTime.format(t, false) } ?: "")) }
+    }
+    fun changingText(v: String) = _state.update { st -> st.changing?.let { st.copy(changing = it.copy(text = v.take(4000))) } ?: st }
+    fun changingWhen(v: String) = _state.update { st -> st.changing?.let { st.copy(changing = it.copy(when_ = v)) } ?: st }
+    fun stopChange() = _state.update { it.copy(changing = null) }
+    fun saveChange() {
+        val c = _state.value.changing ?: return
+        val at = toInstant(c.when_)
+        if (c.text.isBlank() || at == null) { _state.update { it.copy(error = "Write a message and choose a date and time for it to go.") }; return }
+        act("es${c.id}", "Saved.", "Could not save this message.") { b, g -> b.changeScheduled(g, c.id, c.text.trim(), at); _state.update { it.copy(changing = null) } }
+    }
+    fun cancelScheduled(x: ChatScheduled) = act("cs${x.id}", "Cancelled. Nothing was sent.", "Could not cancel this message.") { b, g -> b.cancelScheduled(g, x.id) }
+    fun sendScheduledNow(x: ChatScheduled) = act("sh${x.id}", "Sent.", "Could not send this message.") { b, g -> b.sendScheduledNow(g, x.id) }
 
     fun toggleWith(id: String, on: Boolean) = _state.update { it.copy(withIds = if (on) it.withIds + id else it.withIds - id) }
     fun editTitle(v: String) = _state.update { it.copy(title = v.take(60)) }

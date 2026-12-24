@@ -7,7 +7,7 @@
   import type { AlbumPhoto } from '../api/client';
   import type { ScreenApi } from './screenApi';
 
-  let { api, w, h, refresh, empty, title, seconds = 15, fit = 'cover', order = 'sequential' }: { api: ScreenApi; w: number; h: number; refresh: number; empty: string; title: string; seconds?: number; fit?: string; order?: string } = $props();
+  let { api, w, h, refresh, empty, title, seconds = 15, fit = 'cover', order = 'sequential', album = '' }: { api: ScreenApi; w: number; h: number; refresh: number; empty: string; title: string; seconds?: number; fit?: string; order?: string; album?: string } = $props();
 
   let list = $state<AlbumPhoto[]>([]);
   let loaded = $state(false);
@@ -44,7 +44,7 @@
 
   async function load() {
     try {
-      const got = (await api.displayPhotos()).photos;
+      const got = (await api.displayPhotos(album)).photos;
       const same = got.length === list.length && got.every((p, i) => p.id === list[i]?.id);
       if (!same) list = order === 'shuffle' ? shuffled(got) : got;
       release(new Set(list.map((p) => p.fileId)));

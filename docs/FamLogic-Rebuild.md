@@ -4720,6 +4720,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S26 task 6 (24 December 2026).** Routine counts (**Proposed**, see docs/decisions): a count tracker can follow one of the group's routines, and each run its maker finishes adds one for the day, once however often steps are ticked or unticked. Nothing is taken away afterwards. Days away neither count nor break the streak, as before. Chores feeding trackers, the Home tile per tracker and Android are not built.
 
+**Built in S26 task 7 (24 December 2026).** Chore counts (**Proposed**, see docs/decisions): a count tracker can follow one of the group's chores, as it can a routine (not both). Each completion by its owner adds one for the day, and undoing the completion takes that one away. The Home tile per tracker and Android are not built.
+
 ##### Acceptance · `QA-PROGRESS` · not run
 
 - [ ] Place two trackers on Home, then revoke access to one. The other still refreshes; the revoked name, chart and trend do not leak in a placeholder or voice answer.
