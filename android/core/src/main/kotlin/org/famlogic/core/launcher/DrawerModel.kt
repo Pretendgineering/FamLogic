@@ -14,6 +14,32 @@ data class DrawerPrefs(
     val order: List<String> = emptyList(),
 )
 
+/**
+ * Where a grown-up put each app on a managed device (home, the app list, or hidden). It is layered over the
+ * person's own arrangement and never saved into it: take the policy away and the person's own choices are
+ * as they were. Placement is how an app is shown, never whether it may be opened, and an essential app
+ * (calls, FamLogic) is never hidden.
+ */
+object Placement {
+    const val HOME = "home"
+    const val HIDDEN = "hidden"
+
+    /** Apps a grown-up put on Home, in the order the rules list them. */
+    fun home(policy: Policy?): List<String> = policy?.apps.orEmpty().filter { it.place == HOME }.map { it.app }
+
+    /** Apps a grown-up hid from the list, leaving out any that must stay reachable. */
+    fun hidden(policy: Policy?, essential: (String) -> Boolean): Set<String> =
+        policy?.apps.orEmpty().filter { it.place == HIDDEN && !essential(it.app) }.map { it.app }.toSet()
+
+    /** The person's arrangement with the grown-up's placement on top: hidden apps out, Home apps first among favourites. */
+    fun over(prefs: DrawerPrefs, policy: Policy?, essential: (String) -> Boolean): DrawerPrefs {
+        val hide = hidden(policy, essential)
+        val home = home(policy).filter { it !in hide }
+        if (hide.isEmpty() && home.isEmpty()) return prefs
+        return prefs.copy(hidden = prefs.hidden + hide, favourites = home + prefs.favourites.filter { it !in home && it !in hide })
+    }
+}
+
 /** An app as the list shows it: the person's own name for it, and what the rules say about opening it. */
 data class Entry(val app: AppInfo, val decision: Decision, val shown: Boolean = true) {
     val locked get() = !decision.allowed

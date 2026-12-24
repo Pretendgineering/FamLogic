@@ -40888,6 +40888,7 @@ components:
         windows: {type: array, items: {$ref: '#/components/schemas/LauncherWindow'}}
         dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
         conditions: {$ref: '#/components/schemas/LauncherConditions'}
+        place: {type: string, enum: [home, drawer, hidden], description: 'Where the app sits on the device, set by a grown-up: Home, the app list (the usual) or hidden from it. How it is shown, never whether it may be opened.'}
     LauncherBedtime:
       type: object
       required: [enabled, start, end, windDownMinutes]

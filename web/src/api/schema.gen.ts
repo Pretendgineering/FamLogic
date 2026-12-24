@@ -17862,6 +17862,11 @@ export interface components {
             windows?: components["schemas"]["LauncherWindow"][];
             dailyMinutes?: number;
             conditions?: components["schemas"]["LauncherConditions"];
+            /**
+             * @description Where the app sits on the device, set by a grown-up: Home, the app list (the usual) or hidden from it. How it is shown, never whether it may be opened.
+             * @enum {string}
+             */
+            place?: "home" | "drawer" | "hidden";
         };
         LauncherBedtime: {
             enabled: boolean;
