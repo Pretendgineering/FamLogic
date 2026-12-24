@@ -1396,12 +1396,59 @@ export interface paths {
          * @description A server-sent-events stream. Each `hint` event carries only the group
          *     and the latest journal sequence, as `{"group": "grp_...", "seq": 12}`,
          *     never record contents. A client that sees a newer sequence asks for the
-         *     changes through the normal API, where permissions apply. The stream
+         *     changes through the normal API, where permissions apply. A `notice`
+         *     event, `{"pending": 2}`, says how many alerts wait in this device's
+         *     outbox (see `listNotifications`); it comes when the number changes
+         *     and is not sent for zero at the start. The stream
          *     ends when the session or device is revoked.
          */
         get: operations["events"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The alerts waiting for this device
+         * @description The notification outbox of the calling device: alerts the server has decided to deliver (the
+         *     group's mode, mute, quiet hours and away were applied when each was queued), oldest first.
+         *     What a row shows follows its preview level: hidden gives only the group, sender adds the
+         *     category, full adds the record reference too. A row is no longer listed once confirmed, once
+         *     it is two days old, or once the person may no longer see it. Nothing is confirmed by reading.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Say that alerts reached this device
+         * @description Marks the listed alerts delivered, once each and only for this device. Ids that are not this device's, or are already settled, are ignored.
+         */
+        post: operations["confirmNotifications"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12879,6 +12926,27 @@ export interface components {
         RecoveryCodes: {
             codes: string[];
         };
+        NotificationItem: {
+            id: string;
+            groupId: string;
+            /** @enum {string} */
+            priority: "normal" | "important" | "urgent";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The area the alert came from. Left out at the hidden preview level. */
+            category?: string;
+            /** @description The record the alert is about. Left out unless the preview level is full. */
+            recordRef?: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["NotificationItem"][];
+        };
+        NotificationConfirm: {
+            ids: string[];
+        };
+        NotificationConfirmed: {
+            confirmed: number;
+        };
         PushKey: {
             publicKey: string;
         };
@@ -22512,6 +22580,79 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": string;
+                };
+            };
+            /** @description Not signed in, or the session was revoked or has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The waiting alerts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            /** @description Not signed in, or the session was revoked or has expired. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    confirmNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationConfirm"];
+            };
+        };
+        responses: {
+            /** @description How many were newly marked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationConfirmed"];
+                };
+            };
+            /** @description No ids, or too many. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Not signed in, or the session was revoked or has expired. */

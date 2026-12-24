@@ -15,56 +15,47 @@ const write = (file, text) => {
   writeFileSync(file, text);
 };
 
-// ---- DESIGN: a house with a second house behind it, see-through, with small eaves, corners joined. ----
-const COLORS = { background: '#5e4e9a', front: '#ffffff', back: '#ddd9ec' };
-const HOUSE = { peak: [44, 32], eaveL: [18, 53.3], eaveR: [70, 53.3], wallL: [22, 50], wallR: [66, 50], baseL: [22, 80], baseR: [66, 80] };
-const BACK_OFFSET = [14, -11];
-// Full mark (home screen, install icon): every corner joined. Tab mark: bolder, three joins, for 16 to 48 pixels.
-const FULL = { front: 4.2, back: 2.2, join: 1.6, joins: ['peak', 'eaveR', 'baseR', 'eaveL', 'baseL'] };
-const TAB = { front: 5.6, back: 3.4, join: 3, joins: ['peak', 'eaveR', 'baseR'] };
+// ---- DESIGN: the prototype's mark, redrawn exactly from its own files (server/web/icon.svg and the
+// Android ic_launcher_foreground): a house and a second house behind it at the upper right, see-through,
+// corners joined, drawn in a 64 by 64 box. Lines are white; the back house and the joins are softer. ----
+const COLORS = { background: '#6f5aa8', line: '#ffffff' };
+const FRONT = 'M11 34L27 20L43 34M15 31V50H39V31';
+const BACK = 'M21 26L37 12L53 26M25 23V42H49V23';
+const JOIN = 'M27 20L37 12M15 50L25 42M39 50L49 42M43 34L53 26M11 34L21 26';
+const FULL = { front: 2.6, back: 2, join: 1.4, backAlpha: 0.7, joinAlpha: 0.6 };
+// Tab mark: the same drawing with heavier lines and only the three clearest joins, for 16 to 48 pixels.
+const TAB = { front: 4.2, back: 3, join: 2.4, backAlpha: 0.8, joinAlpha: 0.75, joinPath: 'M27 20L37 12M39 50L49 42M43 34L53 26' };
 // ---- end of design ----
 
-const shift = (h, [dx, dy]) => Object.fromEntries(Object.entries(h).map(([k, [x, y]]) => [k, [x + dx, y + dy]]));
-const r = (n) => +n.toFixed(2);
-const pt = (p) => `${r(p[0])} ${r(p[1])}`;
+// Moves a path written in the 64 box to a new place: x' = x * k + dx, y' = y * k + dy.
+function place(d, k, dx, dy) {
+  const n = (v) => +v.toFixed(2);
+  return d
+    .replace(/([ML])(-?[\d.]+) (-?[\d.]+)/g, (_, c, x, y) => `${c}${n(x * k + dx)} ${n(y * k + dy)}`)
+    .replace(/H(-?[\d.]+)/g, (_, x) => `H${n(x * k + dx)}`)
+    .replace(/V(-?[\d.]+)/g, (_, y) => `V${n(y * k + dy)}`);
+}
+// Where the 64 box lands in a 108 box: the prototype's Android icon scales it 1.25 about (32, 31).
+const AND = { k: 1.25, dx: 14, dy: 15.25 };
 
-// Both houses, centred in a 108 box, scaled about its middle; returns path data per layer.
-function layers(style, scale = 1) {
-  let front = HOUSE;
-  let back = shift(HOUSE, BACK_OFFSET);
-  const pts = [...Object.values(front), ...Object.values(back)];
-  const xs = pts.map((p) => p[0]);
-  const ys = pts.map((p) => p[1]);
-  const c = [54 - (Math.min(...xs) + Math.max(...xs)) / 2, 54 - (Math.min(...ys) + Math.max(...ys)) / 2];
-  const place = (h) =>
-    Object.fromEntries(Object.entries(shift(h, c)).map(([k, [x, y]]) => [k, [54 + (x - 54) * scale, 54 + (y - 54) * scale]]));
-  front = place(front);
-  back = place(back);
-  const house = (h) =>
-    `M${pt(h.eaveL)}L${pt(h.peak)}L${pt(h.eaveR)}M${pt(h.wallL)}L${pt(h.baseL)}L${pt(h.baseR)}L${pt(h.wallR)}`;
-  return {
-    front: house(front),
-    back: house(back),
-    join: style.joins.map((k) => `M${pt(front[k])}L${pt(back[k])}`).join(''),
-    w: { front: r(style.front * scale), back: r(style.back * scale), join: r(style.join * scale) },
-  };
+const stroke = (d, color, w, alpha = 1) =>
+  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" ${alpha < 1 ? `stroke-opacity="${alpha}" ` : ''}stroke-linecap="round" stroke-linejoin="round"/>`;
+
+// Standalone SVG in the 64 box (as the prototype's icon.svg): a round badge, or a full square.
+function svg(style, { shape = 'circle', scale = 1 } = {}) {
+  const bg = shape === 'circle' ? `<circle cx="32" cy="32" r="31" fill="${COLORS.background}"/>` : shape === 'square' ? `<rect width="64" height="64" fill="${COLORS.background}"/>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${bg}<g transform="translate(32 32) scale(${scale}) translate(-32 -31)">${stroke(style.joinPath ?? JOIN, COLORS.line, style.join, style.joinAlpha)}${stroke(BACK, COLORS.line, style.back, style.backAlpha)}${stroke(FRONT, COLORS.line, style.front)}</g></svg>\n`;
 }
 
-const stroke = (d, color, w) =>
-  `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-
-function svg(style, { scale = 1, rounded = false, bare = false } = {}) {
-  const l = layers(style, scale);
-  const bg = bare ? '' : rounded ? `<rect width="108" height="108" rx="24" fill="${COLORS.background}"/>` : `<rect width="108" height="108" fill="${COLORS.background}"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">${bg}${stroke(l.join, COLORS.back, l.w.join)}${stroke(l.back, COLORS.back, l.w.back)}${stroke(l.front, COLORS.front, l.w.front)}</svg>\n`;
-}
-
-// Android vector drawable of the mark, in the adaptive icon's 108 dp box. `mono` draws one colour for themed icons.
-function vector(style, mono) {
-  const l = layers(style, 0.88);
-  const p = (d, color, w) =>
-    `    <path android:pathData="${d}" android:strokeColor="${color}" android:strokeWidth="${w}" android:strokeLineCap="round" android:strokeLineJoin="round" />`;
-  const [cj, cb, cf] = mono ? ['#FF000000', '#FF000000', '#FF000000'] : [COLORS.back, COLORS.back, COLORS.front].map((h) => '#FF' + h.slice(1).toUpperCase());
+// Android vector drawable in the adaptive icon's 108 dp box. `mono` draws black for themed icons. `tiles` adds the
+// Launcher's row of three app tiles, with the house a little smaller and higher so the two apps can be told apart.
+function vector(style, mono, tiles) {
+  const { k, dx, dy } = tiles ? { k: 1.0, dx: 22, dy: 15 } : AND;
+  const f = (hex) => (mono ? '#FF000000' : '#FF' + hex.slice(1).toUpperCase());
+  const p = (d, w, alpha) =>
+    `    <path android:pathData="${place(d, k, dx, dy)}" android:strokeColor="${f(COLORS.line)}"${alpha < 1 ? ` android:strokeAlpha="${alpha}"` : ''} android:strokeWidth="${+(w * k).toFixed(2)}" android:strokeLineCap="round" android:strokeLineJoin="round" />`;
+  const tile = (x, a) =>
+    `    <path android:pathData="M${x + 1.5} 70h7a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1 -1.5 1.5h-7a1.5 1.5 0 0 1 -1.5 -1.5v-7a1.5 1.5 0 0 1 1.5 -1.5z" android:fillColor="${f(COLORS.line)}"${a < 1 ? ` android:fillAlpha="${a}"` : ''} />`;
   return `<?xml version="1.0" encoding="utf-8"?>
 <!-- Generated by tools/icons/generate.mjs; do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
@@ -72,9 +63,9 @@ function vector(style, mono) {
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-${p(l.join, cj, l.w.join)}
-${p(l.back, cb, l.w.back)}
-${p(l.front, cf, l.w.front)}
+${p(JOIN, style.join, style.joinAlpha)}
+${p(BACK, style.back, style.backAlpha)}
+${p(FRONT, style.front, 1)}${tiles ? `\n${tile(38, 1)}\n${tile(49, 0.8)}\n${tile(60, 0.6)}` : ''}
 </vector>
 `;
 }
@@ -96,8 +87,9 @@ const bgColor = `<?xml version="1.0" encoding="utf-8"?>
 
 for (const m of ['app', 'launcher', 'tv']) {
   const res = out('android', m, 'src', 'main', 'res');
-  write(path.join(res, 'drawable', 'ic_launcher_foreground.xml'), vector(FULL, false));
-  write(path.join(res, 'drawable', 'ic_launcher_monochrome.xml'), vector(FULL, true));
+  const tiles = m === 'launcher';
+  write(path.join(res, 'drawable', 'ic_launcher_foreground.xml'), vector(FULL, false, tiles));
+  write(path.join(res, 'drawable', 'ic_launcher_monochrome.xml'), vector(FULL, true, tiles));
   write(path.join(res, 'mipmap-anydpi', 'ic_launcher.xml'), adaptive);
   write(path.join(res, 'mipmap-anydpi', 'ic_launcher_round.xml'), adaptive);
   write(path.join(res, 'values', 'ic_launcher_background.xml'), bgColor);
@@ -105,7 +97,7 @@ for (const m of ['app', 'launcher', 'tv']) {
 
 // Web: the tab mark as a vector, plus PNGs for install, phones and old browsers.
 const pub = out('web', 'public');
-write(path.join(pub, 'favicon.svg'), svg(TAB, { rounded: true }));
+write(path.join(pub, 'favicon.svg'), svg(TAB, { scale: 1.15 }));
 write(
   path.join(pub, 'manifest.webmanifest'),
   JSON.stringify(
@@ -140,14 +132,14 @@ async function png(file, w, h, body) {
   writeFileSync(file, buf);
 }
 const img = (s, w, h = w) => `<div style="width:${w}px;height:${h}px">${s.replace('<svg ', `<svg width="${w}" height="${h}" `)}</div>`;
-await png(path.join(pub, 'icon-512.png'), 512, 512, img(svg(FULL, { rounded: true }), 512));
-await png(path.join(pub, 'icon-192.png'), 192, 192, img(svg(FULL, { rounded: true }), 192));
-await png(path.join(pub, 'icon-maskable-512.png'), 512, 512, img(svg(FULL, { scale: 0.8 }), 512));
-await png(path.join(pub, 'apple-touch-icon.png'), 180, 180, img(svg(FULL, { scale: 0.92 }), 180));
-await png(path.join(pub, 'favicon-32.png'), 32, 32, img(svg(TAB, { rounded: true }), 32));
+await png(path.join(pub, 'icon-512.png'), 512, 512, img(svg(FULL), 512));
+await png(path.join(pub, 'icon-192.png'), 192, 192, img(svg(FULL), 192));
+await png(path.join(pub, 'icon-maskable-512.png'), 512, 512, img(svg(FULL, { shape: 'square', scale: 0.8 }), 512));
+await png(path.join(pub, 'apple-touch-icon.png'), 180, 180, img(svg(FULL, { shape: 'square', scale: 1.1 }), 180));
+await png(path.join(pub, 'favicon-32.png'), 32, 32, img(svg(TAB, { scale: 1.15 }), 32));
 
 // Android TV banner, 320 by 180.
-const mark = svg(FULL, { bare: true }).replace('<svg ', '<svg width="124" height="124" ');
+const mark = svg(FULL, { shape: 'none', scale: 1.15 }).replace('<svg ', '<svg width="130" height="130" ');
 await png(
   out('android', 'tv', 'src', 'main', 'res', 'drawable-xhdpi', 'banner.png'),
   320,

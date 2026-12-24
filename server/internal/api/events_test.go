@@ -16,6 +16,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/journal"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/migrate"
+	"github.com/pretendgineering/famlogic/server/internal/notify"
 	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
 
@@ -27,6 +28,7 @@ type evFx struct {
 	device string
 	acc    string
 	group  string
+	outbox *notify.Service
 }
 
 func newEvFx(t *testing.T) *evFx {
@@ -59,10 +61,11 @@ func newEvFx(t *testing.T) *evFx {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Live: live.Source{DB: db}, StreamTick: 20 * time.Millisecond})
+	ob := &notify.Service{DB: db}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Live: live.Source{DB: db}, Outbox: ob, StreamTick: 20 * time.Millisecond})
 	srv := httptest.NewServer(h)
 	t.Cleanup(srv.Close)
-	return &evFx{srv: srv, db: db, svc: svc, token: sess.Token, device: sess.DeviceID, acc: acc.ID, group: g.GroupID}
+	return &evFx{srv: srv, db: db, svc: svc, token: sess.Token, device: sess.DeviceID, acc: acc.ID, group: g.GroupID, outbox: ob}
 }
 
 func (f *evFx) open(t *testing.T) (*bufio.Scanner, func()) {

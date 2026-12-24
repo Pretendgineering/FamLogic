@@ -3168,7 +3168,10 @@ paths:
         A server-sent-events stream. Each `hint` event carries only the group
         and the latest journal sequence, as `{"group": "grp_...", "seq": 12}`,
         never record contents. A client that sees a newer sequence asks for the
-        changes through the normal API, where permissions apply. The stream
+        changes through the normal API, where permissions apply. A `notice`
+        event, `{"pending": 2}`, says how many alerts wait in this device's
+        outbox (see `listNotifications`); it comes when the number changes
+        and is not sent for zero at the start. The stream
         ends when the session or device is revoked.
       tags: [delivery]
       security:
@@ -3180,6 +3183,70 @@ paths:
             text/event-stream:
               schema:
                 type: string
+        '401':
+          description: Not signed in, or the session was revoked or has expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/notifications:
+    get:
+      operationId: listNotifications
+      summary: The alerts waiting for this device
+      description: |
+        The notification outbox of the calling device: alerts the server has decided to deliver (the
+        group's mode, mute, quiet hours and away were applied when each was queued), oldest first.
+        What a row shows follows its preview level: hidden gives only the group, sender adds the
+        category, full adds the record reference too. A row is no longer listed once confirmed, once
+        it is two days old, or once the person may no longer see it. Nothing is confirmed by reading.
+      tags: [delivery]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema: {type: integer, minimum: 1, maximum: 100}
+      responses:
+        '200':
+          description: The waiting alerts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationList'
+        '401':
+          description: Not signed in, or the session was revoked or has expired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/notifications/confirm:
+    post:
+      operationId: confirmNotifications
+      summary: Say that alerts reached this device
+      description: Marks the listed alerts delivered, once each and only for this device. Ids that are not this device's, or are already settled, are ignored.
+      tags: [delivery]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationConfirm'
+      responses:
+        '200':
+          description: How many were newly marked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationConfirmed'
+        '400':
+          description: No ids, or too many.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '401':
           description: Not signed in, or the session was revoked or has expired.
           content:
@@ -32981,6 +33048,41 @@ components:
           type: array
           items:
             type: string
+    NotificationItem:
+      type: object
+      required: [id, groupId, priority, createdAt]
+      properties:
+        id: {type: string}
+        groupId: {type: string}
+        priority: {type: string, enum: [normal, important, urgent]}
+        createdAt: {type: string, format: date-time}
+        category:
+          type: string
+          description: The area the alert came from. Left out at the hidden preview level.
+        recordRef:
+          type: string
+          description: The record the alert is about. Left out unless the preview level is full.
+    NotificationList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificationItem'
+    NotificationConfirm:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          maxItems: 100
+          items: {type: string}
+    NotificationConfirmed:
+      type: object
+      required: [confirmed]
+      properties:
+        confirmed: {type: integer}
     PushKey:
       type: object
       required: [publicKey]

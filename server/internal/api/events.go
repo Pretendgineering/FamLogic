@@ -20,7 +20,7 @@ type Live interface {
 // carrying only {group, seq} hints (spec 12.7), never record contents. The
 // stream ends when the session or device is revoked, and stops hinting about a
 // group the person has lost.
-func eventRoutes(mux *http.ServeMux, id Identity, live Live, tick time.Duration) {
+func eventRoutes(mux *http.ServeMux, id Identity, live Live, out Outbox, tick time.Duration) {
 	if tick <= 0 {
 		tick = time.Second
 	}
@@ -40,6 +40,7 @@ func eventRoutes(mux *http.ServeMux, id Identity, live Live, tick time.Duration)
 		fl.Flush()
 
 		sent := map[string]int64{}
+		noticed := 0
 		beat := 0
 		t := time.NewTicker(tick)
 		defer t.Stop()
@@ -65,6 +66,12 @@ func eventRoutes(mux *http.ServeMux, id Identity, live Live, tick time.Duration)
 			for g := range sent {
 				if _, still := heads[g]; !still {
 					delete(sent, g)
+				}
+			}
+			if out != nil {
+				if n, err := out.Pending(r.Context(), p.DeviceID); err == nil && n != noticed {
+					fmt.Fprintf(w, "event: notice\ndata: {\"pending\":%d}\n\n", n)
+					noticed = n
 				}
 			}
 			if beat++; beat%15 == 0 {

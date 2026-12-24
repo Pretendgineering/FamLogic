@@ -46,6 +46,16 @@ class SseParser {
 @JsonClass(generateAdapter = false)
 internal data class HintJson(val group: String? = null, val seq: Double? = null)
 
+@JsonClass(generateAdapter = false)
+internal data class NoticeJson(val pending: Double? = null)
+
+/** The number of alerts waiting for this device, from a `notice` event. */
+fun parseNotice(data: String): Int? = try {
+    Moshi.Builder().add(KotlinJsonAdapterFactory()).build().adapter(NoticeJson::class.java).fromJson(data)?.pending?.toInt()
+} catch (_: Exception) {
+    null
+}
+
 fun parseHint(data: String): Hint? = try {
     val v = Moshi.Builder().add(KotlinJsonAdapterFactory()).build().adapter(HintJson::class.java).fromJson(data)
     if (v?.group != null && v.seq != null) Hint(v.group, v.seq.toLong()) else null
@@ -76,6 +86,8 @@ class LiveStream(
     private val onHint: (Hint) -> Unit,
     private val onState: (LiveState) -> Unit,
     private val wait: suspend (Long) -> Unit = { delay(it) },
+    /** Called with the number of alerts waiting for this device whenever the server says it changed. */
+    private val onNotice: (Int) -> Unit = {},
 ) {
     private var job: Job? = null
     private var conn: LiveConnection? = null
@@ -104,7 +116,10 @@ class LiveStream(
                 backoff = 1000L
                 val parser = SseParser()
                 c.readChunks { chunk ->
-                    for (ev in parser.push(chunk)) if (ev.event == "hint") parseHint(ev.data)?.let(onHint)
+                    for (ev in parser.push(chunk)) when (ev.event) {
+                        "hint" -> parseHint(ev.data)?.let(onHint)
+                        "notice" -> parseNotice(ev.data)?.let(onNotice)
+                    }
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
