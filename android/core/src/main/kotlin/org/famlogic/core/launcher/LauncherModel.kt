@@ -216,21 +216,26 @@ class LauncherModel(
     }
 
     /**
-     * A signed-in grown-up adds this tablet for a child and picks it, so a new tablet is set up in one place.
-     * The server decides who may; a refusal is shown in its own words and nothing is chosen.
+     * A signed-in grown-up adds this tablet for a child. The tablet is NOT chosen here: the grown-up is signed out
+     * of it next (see [DeviceSetup.signOutPhase]) and the child signs in as themselves and picks it from the list,
+     * so the child is never left in the grown-up's account. [before] runs first so the hand-over can be remembered
+     * if the app closes part-way; [after] runs once the server has the device. The server decides who may; a
+     * refusal is shown in its own words and nothing changes.
      */
-    fun addThisDevice(groupId: String, name: String, subjectId: String, zone: String, apps: List<AppInfo>) {
+    fun addThisDevice(groupId: String, name: String, subjectId: String, zone: String, before: () -> Unit = {}, after: () -> Unit = {}, failed: () -> Unit = {}) {
         if (name.isBlank() || subjectId.isEmpty()) { _state.update { it.copy(error = "Choose whose tablet this is and give it a name.") }; return }
         _state.update { it.copy(adding = true, error = "") }
         scope.launch {
             val b = backend()
             if (b == null) { _state.update { it.copy(adding = false) }; return@launch }
+            before()
             try {
-                val d = b.register(groupId, name.trim(), subjectId, zone)
+                b.register(groupId, name.trim(), subjectId, zone)
                 _state.update { it.copy(adding = false) }
-                choose(d, apps)
+                after()
             } catch (e: ShellProblem) {
                 _state.update { it.copy(adding = false) }
+                failed()
                 problem(e)
             }
         }

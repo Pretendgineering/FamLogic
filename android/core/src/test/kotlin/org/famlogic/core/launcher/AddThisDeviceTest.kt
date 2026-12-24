@@ -26,25 +26,28 @@ class AddThisDeviceTest {
 
     private fun model(b: Backend) = LauncherModel({ b }, MemoryLauncherStore(), CoroutineScope(Dispatchers.Unconfined))
 
-    @Test fun `adding picks the new device so its rules apply here`() {
-        val b = Backend(); val m = model(b)
-        m.addThisDevice("g1", " Ada tablet ", "m1", "Europe/Dublin", emptyList())
+    @Test fun `adding leaves the device unchosen so the child picks it after signing in as themselves`() {
+        val b = Backend(); val m = model(b); val log = mutableListOf<String>()
+        m.addThisDevice("g1", " Ada tablet ", "m1", "Europe/Dublin", { log += "before" }, { log += "after" }, { log += "failed" })
         assertEquals(listOf("Ada tablet/m1/Europe/Dublin"), b.registered)
-        assertTrue(m.state.value.chosen)
+        assertEquals(listOf("before", "after"), log)
+        assertFalse(m.state.value.chosen)
         assertFalse(m.state.value.adding)
     }
 
     @Test fun `a refusal is shown in the server's words and nothing is chosen`() {
         val b = Backend(refuse = "you cannot manage your own device; ask another guardian"); val m = model(b)
-        m.addThisDevice("g1", "Tablet", "m1", "UTC", emptyList())
+        val log = mutableListOf<String>()
+        m.addThisDevice("g1", "Tablet", "m1", "UTC", { log += "before" }, { log += "after" }, { log += "failed" })
+        assertEquals(listOf("before", "failed"), log)
         assertEquals("you cannot manage your own device; ask another guardian", m.state.value.error)
         assertFalse(m.state.value.chosen)
     }
 
     @Test fun `no person or no name asks for both and sends nothing`() {
         val b = Backend(); val m = model(b)
-        m.addThisDevice("g1", "Tablet", "", "UTC", emptyList())
-        m.addThisDevice("g1", " ", "m1", "UTC", emptyList())
+        m.addThisDevice("g1", "Tablet", "", "UTC")
+        m.addThisDevice("g1", " ", "m1", "UTC")
         assertTrue(b.registered.isEmpty())
         assertEquals("Choose whose tablet this is and give it a name.", m.state.value.error)
     }

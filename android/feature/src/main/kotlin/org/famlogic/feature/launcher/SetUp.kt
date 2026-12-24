@@ -24,7 +24,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.famlogic.core.launcher.DeviceKind
+import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.ButtonKind
+import org.famlogic.core.ui.FamBanner
 import org.famlogic.core.ui.Fam
 import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamCard
@@ -118,6 +120,25 @@ fun HomeAppStep(onChoose: () -> Unit, onLater: () -> Unit, modifier: Modifier = 
             FamText("To change it later, open Groups, the first page in Settings, and look for This device at the top.", style = FamTextStyle.Hint, color = Fam.colors.muted)
             FamButton("Choose the Home app", onChoose)
             FamButton("Not now", onLater, kind = ButtonKind.Secondary)
+        }
+    }
+}
+
+/**
+ * After a grown-up adds a child's tablet: the grown-up is signed out of it, so the child signs in as themselves.
+ * It will not go on until the server has ended the sign-in. Without a connection it says so and waits.
+ */
+@Composable
+fun FinishHandOver(busy: Boolean, error: String, onRetry: () -> Unit, onHere: () -> Unit, modifier: Modifier = Modifier) {
+    SetupFrame(3, 4, modifier) {
+        FamCard(title = "Handing the tablet over") {
+            FamText(if (busy) "Signing you out of this tablet." else "This tablet is added. You are signed in here, and the child must not be left in your account.")
+            if (error.isNotEmpty()) FamBanner(BannerKind.Error, error)
+            if (!busy) {
+                FamButton("Sign out and hand it over", onRetry)
+                FamText("If there is no connection you can sign out on this tablet only. Your sign-in then stays active on the server until it expires; end it from My devices on another device.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+                if (error.isNotEmpty()) FamButton("Sign out on this tablet only", onHere, kind = ButtonKind.Secondary)
+            }
         }
     }
 }

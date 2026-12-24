@@ -32,7 +32,10 @@ class ShellModelTest {
         override suspend fun start(): StartState = StartState.SignedIn(Me("a1", "mira", "d1"))
         override suspend fun setup(setupPassword: String, username: String, password: String, groupName: String) = Me("a1", username, "d1")
         override suspend fun signIn(username: String, password: String) = Me("a1", username, "d1")
+        var strictFails: String? = null
+        var ended = 0
         override suspend fun signOut() {}
+        override suspend fun signOutStrict() { strictFails?.let { throw ShellProblem(it, offline = true) }; ended++ }
         override suspend fun groups() = groups
         override suspend fun unread() = mapOf("g2" to 4)
         override suspend fun openGroup(groupId: String) { opened += groupId }
@@ -72,6 +75,23 @@ class ShellModelTest {
         m.choose("g2")
         assertEquals(0, m.state.value.unread["g2"])
         assertTrue("g2" in b.opened)
+    }
+
+    @Test fun handingATabletOverSignsOutOnlyOnceTheServerHasEndedTheSignIn() {
+        val b = Backend(listOf(g("g1")))
+        val m = model(b)
+        m.start()
+        var result: String? = "unset"
+        b.strictFails = "Cannot reach the server. Check the connection and try again."
+        m.signOutEverywhere { result = it }
+        assertEquals("Cannot reach the server. Check the connection and try again.", result)
+        assertTrue("still signed in, nothing forgotten", m.state.value.screen is Screen.Main)
+        assertEquals(0, b.ended)
+        b.strictFails = null
+        m.signOutEverywhere { result = it }
+        assertNull(result)
+        assertEquals(1, b.ended)
+        assertEquals(Screen.SignIn, m.state.value.screen)
     }
 
     @Test fun anUnusableGroupIsNotChosen() {

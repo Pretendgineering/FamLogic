@@ -58,7 +58,9 @@ import org.famlogic.feature.launcher.AppDrawer
 import org.famlogic.feature.launcher.CalmPage
 import org.famlogic.feature.launcher.CarHome
 import org.famlogic.feature.launcher.ChooseDevice
+import org.famlogic.feature.launcher.FinishHandOver
 import org.famlogic.feature.launcher.HomeAppStep
+import org.famlogic.core.launcher.HandOver
 import org.famlogic.feature.launcher.LocalThisDevice
 import org.famlogic.feature.launcher.SetUpDevice
 import org.famlogic.feature.launcher.ThisDevice
@@ -209,6 +211,11 @@ class LauncherActivity : ComponentActivity() {
         var kind by remember { mutableStateOf(kindStore.kind()) }
         var homeAsked by remember { mutableStateOf(kindStore.homeAsked()) }
         val isHome = homeTick.intValue >= 0 && isHomeApp()
+        // A grown-up adding a child's tablet from the tablet is signed out afterwards. The step is kept on disk, and
+        // finding it half done at start-up counts as needing the sign-out, so closing the app cannot leave the child signed in.
+        var hand by remember { mutableStateOf(DeviceSetup.signOutPhase(kindStore.handOver()).also { if (it != kindStore.handOver()) kindStore.setHandOver(it) }) }
+        var handBusy by remember { mutableStateOf(false) }
+        var handError by remember { mutableStateOf("") }
         val car by vm.car.state.collectAsState()
         val snap = l.snapshot
         // A car screen asks the server who may drive and what stays open; a head unit restart always starts as driving.
@@ -227,6 +234,18 @@ class LauncherActivity : ComponentActivity() {
                 if (++n % 5 == 0) vm.launcher.refresh(installed.list())
             }
         }
+        fun finishHandOver() {
+            handBusy = true; handError = ""
+            vm.shell.signOutEverywhere { err ->
+                handBusy = false
+                if (err == null) { kindStore.setHandOver(HandOver.None); hand = HandOver.None } else handError = err
+            }
+        }
+        LaunchedEffect(hand, main != null, shell.screen) {
+            if (hand == HandOver.SignOut && main != null && !handBusy) finishHandOver()
+            // Already signed out some other way: nothing is left to end.
+            if (hand == HandOver.SignOut && shell.screen == Screen.SignIn) { kindStore.setHandOver(HandOver.None); hand = HandOver.None }
+        }
         val step = DeviceSetup.next(kind, l.chosen || skipped, homeAsked, isHome)
         val thisDevice = ThisDevice(
             kind = kind, isHomeApp = isHome,
@@ -241,6 +260,8 @@ class LauncherActivity : ComponentActivity() {
         FamTheme(vm.settings.load()) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
                 when {
+                    main != null && hand == HandOver.SignOut -> FinishHandOver(handBusy, handError, onRetry = { finishHandOver() },
+                        onHere = { vm.shell.signOut(); kindStore.setHandOver(HandOver.None); hand = HandOver.None })
                     apps && !l.global.bedtime -> {
                         BackHandler { apps = false }
                         CompositionLocalProvider(LocalAppIcons provides installed::icon) {
@@ -260,7 +281,10 @@ class LauncherActivity : ComponentActivity() {
                         SetupStep.ChooseChildDevice -> ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(),
                             onSkip = { skipped = true; kindStore.setKind(DeviceKind.Personal); kind = DeviceKind.Personal },
                             onBack = { kindStore.clear(); kind = null; homeAsked = false },
-                            defaultName = android.os.Build.MODEL ?: "Tablet")
+                            defaultName = android.os.Build.MODEL ?: "Tablet",
+                            onBeforeAdd = { kindStore.setHandOver(HandOver.Adding) },
+                            onAdded = { kindStore.setHandOver(HandOver.SignOut); hand = HandOver.SignOut },
+                            onAddFailed = { kindStore.setHandOver(HandOver.None) })
                         // The screen page needs the server's address. Until it is known the usual first page asks for it.
                         SetupStep.SharedScreen ->
                             if (vm.settings.serverUrl.isNullOrEmpty()) ShellRoot(vm.shell)

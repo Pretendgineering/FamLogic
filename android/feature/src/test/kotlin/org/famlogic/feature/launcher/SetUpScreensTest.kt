@@ -55,11 +55,12 @@ class SetUpScreensTest {
                     0 -> SetUpDevice(onChoose = {})
                     1 -> HomeAppStep(onChoose = {}, onLater = {})
                     2 -> ChooseDevice(kidsModel, "g1", emptyList(), onSkip = {}, onBack = {}, defaultName = "Tablet", step = 3, of = 4)
+                    3 -> FinishHandOver(busy = false, error = "Cannot reach the server. Check the connection and try again.", onRetry = {}, onHere = {})
                     else -> ThisDeviceCard(ThisDevice(DeviceKind.Kids, false, {}, {}))
                 }
             }
         }
-        for ((i, name) in listOf("device", "home-app", "child-tablet", "this-device").withIndex()) {
+        for ((i, name) in listOf("device", "home-app", "child-tablet", "hand-over", "this-device").withIndex()) {
             step = i
             rule.waitForIdle()
             rule.onRoot().captureRoboImage(File(dir, "$device-setup-${i + 1}-$name.png").path)

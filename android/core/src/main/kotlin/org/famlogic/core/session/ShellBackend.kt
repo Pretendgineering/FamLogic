@@ -89,6 +89,9 @@ interface ShellBackend {
     suspend fun setup(setupPassword: String, username: String, password: String, groupName: String): Me
     suspend fun signIn(username: String, password: String): Me
     suspend fun signOut()
+
+    /** Signs out only once the server has ended the sign-in; throws [ShellProblem] and keeps the sign-in when it cannot. */
+    suspend fun signOutStrict() { signOut() }
     /** The name of the group an invitation is for. Throws [SignInFailed] in plain words when it does not work. */
     suspend fun previewInvitation(token: String): String
     suspend fun join(token: String, username: String, password: String, displayName: String): Joined
@@ -200,6 +203,7 @@ class ApiBackend(
         session.setup(setupPassword, username, password, groupName)
     override suspend fun signIn(username: String, password: String) = session.signIn(username, password)
     override suspend fun signOut() = session.signOut()
+    override suspend fun signOutStrict() = session.signOutStrict()
     override suspend fun previewInvitation(token: String) = session.previewInvitation(token)
     override suspend fun join(token: String, username: String, password: String, displayName: String) = session.join(token, username, password, displayName)
     override suspend fun signInAndAccept(token: String, username: String, password: String, displayName: String) = session.signInAndAccept(token, username, password, displayName)

@@ -44,4 +44,15 @@ class DeviceSetupTest {
         assertEquals(DeviceKind.Easy, DeviceKind.from("easy"))
         assertEquals(null, DeviceKind.from("nonsense"))
     }
+
+    @Test fun aHandOverFoundHalfDoneAtStartIsFinishedNotForgotten() {
+        assertEquals(HandOver.SignOut, DeviceSetup.signOutPhase(HandOver.Adding))
+        assertEquals(HandOver.SignOut, DeviceSetup.signOutPhase(HandOver.SignOut))
+        assertEquals(HandOver.None, DeviceSetup.signOutPhase(HandOver.None))
+        val s = MemoryDeviceKindStore()
+        s.setHandOver(HandOver.Adding)
+        assertEquals(HandOver.Adding, s.handOver())
+        s.clear()
+        assertEquals(HandOver.None, s.handOver())
+    }
 }

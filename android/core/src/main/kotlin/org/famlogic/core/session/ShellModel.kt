@@ -343,10 +343,29 @@ class ShellModel(
         }
     }
 
+    /**
+     * Signs out and clears what this person could see, but only after the server has ended the sign-in. Reports
+     * done, or the plain reason it could not. Used when a grown-up hands a tablet to a child.
+     */
+    fun signOutEverywhere(onResult: (String?) -> Unit) {
+        val b = backend ?: run { onResult("Cannot reach the server. Check the connection and try again."); return }
+        scope.launch {
+            try { b.signOutStrict() } catch (e: ShellProblem) { onResult(e.message ?: "That did not work."); return@launch }
+            clearSignedIn()
+            onResult(null)
+        }
+    }
+
     fun signOut() {
         val b = backend ?: return
         scope.launch {
             b.signOut()
+            clearSignedIn()
+        }
+    }
+
+    private fun clearSignedIn() {
+        run {
             home.reset()
             tasks.clear(); chores.clear(); rewards.clear(); fairness.clear(); routines.clear(); profiles.clear(); careCards.clear(); contacts.clear(); vaccines.clear(); emergency.clear(); safeJourney.clear(); trips.clear(); chat.clear(); tripPolls.clear(); cameras.clear(); map.clear(); history.clear(); journeys.clear(); notices.clear(); templates.clear(); safety.clear(); search.clear(); dayProfiles.clear(); quickAdd.clear(); exportData.clear(); vetVisit.clear(); managedHome.clear(); screenTime.clear(); meetings.clear(); sync.clear(); dietary.clear(); tileData.clear(); pictures.clear(); boardPolls.clear(); feedPolls.clear(); mealPolls.clear(); tools.clear(); timelines.clear(); wake.clear(); vault.clear(); maintenance.clear(); recipes.clear(); kudos.clear(); feed.clear(); meals.clear(); board.clear(); timers.clear(); calendar.clear(); people.clear()
             _state.update { ShellState(prefs = it.prefs, serverUrl = it.serverUrl, screen = Screen.SignIn) }

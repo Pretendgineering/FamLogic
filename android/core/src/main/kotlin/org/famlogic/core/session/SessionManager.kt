@@ -185,6 +185,23 @@ class SessionManager(
         useToken(null)
     }
 
+    /**
+     * Ends the sign-in on the server first and only then forgets it here, so the sign-in is never left alive on the
+     * server with nothing on the device to end it later. A session the server says is already gone counts as ended.
+     * Anything else (no connection) is reported and nothing is forgotten.
+     */
+    suspend fun signOutStrict() {
+        try {
+            identity.logout()
+        } catch (e: ClientException) {
+            if (e.statusCode != 401) throw ShellProblem(ApiProblem.message(e))
+        } catch (e: IOException) {
+            throw ShellProblem(UNREACHABLE, offline = true)
+        }
+        store.clear()
+        useToken(null)
+    }
+
     private companion object {
         const val UNREACHABLE = "Cannot reach the server. Check the connection and try again."
     }

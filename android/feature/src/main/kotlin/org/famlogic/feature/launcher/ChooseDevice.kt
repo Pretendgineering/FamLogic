@@ -30,7 +30,7 @@ import org.famlogic.core.ui.FamText
 fun ChooseDevice(
     model: LauncherModel, groupId: String, apps: List<AppInfo>, onSkip: () -> Unit, modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null, zone: String = java.util.TimeZone.getDefault().id, defaultName: String = "Tablet",
-    step: Int = 3, of: Int = 4,
+    step: Int = 3, of: Int = 4, onBeforeAdd: () -> Unit = {}, onAdded: () -> Unit = {}, onAddFailed: () -> Unit = {},
 ) {
     val s by model.state.collectAsState()
     LaunchedEffect(groupId) { model.chooseFrom(groupId); model.loadPeople(groupId) }
@@ -48,8 +48,8 @@ fun ChooseDevice(
             FamText("A grown-up can add it now. Whose tablet is it?")
             s.people.forEach { (id, person) -> FamChoice(person, who == id, { who = id }) }
             FamField("Name for this tablet", name, { name = it })
-            FamButton("Add this tablet", { model.addThisDevice(groupId, name, who, zone, apps) }, busy = s.adding)
-            FamText("Then set which apps open and when, from Screen time on a grown-up's phone or the web.", color = Fam.colors.muted)
+            FamButton("Add this tablet", { model.addThisDevice(groupId, name, who, zone, onBeforeAdd, onAdded, onAddFailed) }, busy = s.adding)
+            FamText("You are then signed out of this tablet so the child signs in as themselves. Set which apps open and when from Screen time.", color = Fam.colors.muted)
         } else if (s.choices.isEmpty()) FamCard(title = "Add this tablet") {
             FamText("A grown-up signs in on this tablet to add it. If you are the grown-up, go back and sign in with your own account.", color = Fam.colors.muted)
         }
