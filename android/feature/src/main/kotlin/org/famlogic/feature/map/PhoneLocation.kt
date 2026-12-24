@@ -61,6 +61,9 @@ private fun hasLocation(c: Context) =
 
 /** The phone's own location service, so it works without Google; the battery is read in the same breath. */
 @SuppressLint("MissingPermission")
+suspend fun readPhoneFix(c: Context): PhoneFix? = readFix(c)
+
+@SuppressLint("MissingPermission")
 private suspend fun readFix(c: Context): PhoneFix? {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
     val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
