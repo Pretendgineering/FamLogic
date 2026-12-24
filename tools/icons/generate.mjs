@@ -16,7 +16,7 @@ const write = (file, text) => {
 };
 
 // ---- DESIGN: a house with a second house behind it, see-through, with small eaves, corners joined. ----
-const COLORS = { background: '#5b4a9e', front: '#ffffff', back: '#ddd9ec' };
+const COLORS = { background: '#5e4e9a', front: '#ffffff', back: '#ddd9ec' };
 const HOUSE = { peak: [44, 32], eaveL: [18, 53.3], eaveR: [70, 53.3], wallL: [22, 50], wallR: [66, 50], baseL: [22, 80], baseR: [66, 80] };
 const BACK_OFFSET = [14, -11];
 // Full mark (home screen, install icon): every corner joined. Tab mark: bolder, three joins, for 16 to 48 pixels.
