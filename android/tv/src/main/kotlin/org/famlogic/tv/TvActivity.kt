@@ -92,7 +92,8 @@ class TvActivity : Activity() {
         web = null
     }
 
-    private fun showSetup(error: String?) {
+    /** The first thing a new TV shows. Used by the screenshot test too. */
+    internal fun showSetup(error: String?) {
         clearWeb()
         root.removeAllViews()
         val field = TvLook.field(
@@ -111,18 +112,22 @@ class TvActivity : Activity() {
         }
         val card = TvLook.card(
             this,
-            TvLook.title(this, "FamLogic"),
-            TvLook.line(this, "Type the address of your FamLogic server", muted = true).apply { setPadding(0, 16, 0, 24) },
+            TvLook.title(this, TvSetup.TITLE),
+            TvLook.line(this, TvSetup.STEP_ONE, muted = true).apply { setPadding(0, 8, 0, 4) },
+            TvLook.line(this, TvSetup.STEP_TWO, muted = true).apply { setPadding(0, 0, 0, 16) },
             field.also { it.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) },
-            TvLook.line(this, error ?: "", problem = true).apply { setPadding(0, 16, 0, 0) },
-            TvLook.button(this, "Connect", main = true) { connect(field.text.toString()) },
+            *(if (error.isNullOrEmpty()) emptyArray() else arrayOf(TvLook.line(this, error, problem = true).apply { setPadding(0, 16, 0, 16) })),
+            TvLook.button(this, TvSetup.CONNECT, main = true) { connect(field.text.toString()) },
+            TvLook.line(this, TvSetup.REMOTE_HINT, muted = true).apply { setPadding(0, 16, 0, 0) },
         )
         centred(card)
         field.requestFocus()
     }
 
-    /** Puts a card in the middle of the screen, at most 1100 wide, with room round it. */
+    /** Puts a card in the middle of the screen, at most 1100 wide, inside the usual TV safe margins (5% of each side). */
     private fun centred(card: View) {
+        val m = resources.displayMetrics
+        root.setPadding((m.widthPixels * 0.05f).toInt(), (m.heightPixels * 0.05f).toInt(), (m.widthPixels * 0.05f).toInt(), (m.heightPixels * 0.05f).toInt())
         val width = minOf((resources.displayMetrics.widthPixels * 0.8f).toInt(), (1100 * resources.displayMetrics.density).toInt())
         root.addView(card, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     }
@@ -145,6 +150,7 @@ class TvActivity : Activity() {
     private fun showScreen(base: String) {
         clearWeb()
         root.removeAllViews()
+        root.setPadding(0, 0, 0, 0)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         val view = WebView(this).apply {
             setBackgroundColor(Color.BLACK)

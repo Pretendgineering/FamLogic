@@ -59,6 +59,12 @@ interface LauncherBackend {
     suspend fun devices(groupId: String): List<DeviceInfo>
     suspend fun evaluate(groupId: String, deviceId: String, apps: List<String>, usage: Map<String, Int>): Snapshot
     suspend fun ask(groupId: String, deviceId: String, kind: String, app: String, label: String, minutes: Int)
+
+    /** The people a grown-up may add a tablet for (membership id and name). */
+    suspend fun people(groupId: String): List<Pair<String, String>> = emptyList()
+
+    /** Registers this tablet as a managed device for a child. Needs the right to create shared Screen time records; the server decides. */
+    suspend fun register(groupId: String, name: String, subjectId: String, zone: String): DeviceInfo = throw ShellProblem("This is not available here.")
 }
 
 /** Keeps the snapshot and the chosen device on the device. */
@@ -83,6 +89,13 @@ class MemoryLauncherStore : LauncherStore {
 class ApiLauncherBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : LauncherBackend {
     private val api = LauncherApi(baseUrl, client)
     private val groups = org.famlogic.core.api.apis.GroupsApi(baseUrl, client)
+
+    override suspend fun people(groupId: String) = guarded { groups.listMembers(groupId).members.map { it.membershipId to it.displayName } }
+
+    override suspend fun register(groupId: String, name: String, subjectId: String, zone: String) = guarded {
+        val d = api.createLauncherDevice(groupId, org.famlogic.core.api.models.SaveLauncherDeviceRequest(name = name, mode = "standard", managed = true, zone = zone, level = "launch", subjectId = subjectId))
+        DeviceInfo(d.id, groupId, d.name, d.managed)
+    }
 
     override suspend fun devices(groupId: String) = guarded { api.listLauncherDevices(groupId).devices.map { DeviceInfo(it.id, groupId, it.name, it.managed) } }
 
@@ -149,6 +162,9 @@ data class LauncherState(
     val stale: Boolean = false,
     val error: String = "",
     val asked: Set<String> = emptySet(),
+    /** The people a grown-up can add this tablet for, and whether adding is under way. */
+    val people: List<Pair<String, String>> = emptyList(),
+    val adding: Boolean = false,
 )
 
 /**
@@ -188,6 +204,40 @@ class LauncherModel(
                 val list = b.devices(groupId)
                 _state.update { it.copy(choices = list, error = "") }
             } catch (e: ShellProblem) { problem(e) }
+        }
+    }
+
+    /** Loads who a tablet can be added for; a person who may not add one simply sees none. */
+    fun loadPeople(groupId: String) {
+        scope.launch {
+            val b = backend() ?: return@launch
+            try { _state.update { it.copy(people = b.people(groupId)) } } catch (e: ShellProblem) { /* the list is optional */ }
+        }
+    }
+
+    /**
+     * A signed-in grown-up adds this tablet for a child. The tablet is NOT chosen here: the grown-up is signed out
+     * of it next (see [DeviceSetup.signOutPhase]) and the child signs in as themselves and picks it from the list,
+     * so the child is never left in the grown-up's account. [before] runs first so the hand-over can be remembered
+     * if the app closes part-way; [after] runs once the server has the device. The server decides who may; a
+     * refusal is shown in its own words and nothing changes.
+     */
+    fun addThisDevice(groupId: String, name: String, subjectId: String, zone: String, before: () -> Unit = {}, after: () -> Unit = {}, failed: () -> Unit = {}) {
+        if (name.isBlank() || subjectId.isEmpty()) { _state.update { it.copy(error = "Choose whose tablet this is and give it a name.") }; return }
+        _state.update { it.copy(adding = true, error = "") }
+        scope.launch {
+            val b = backend()
+            if (b == null) { _state.update { it.copy(adding = false) }; return@launch }
+            before()
+            try {
+                b.register(groupId, name.trim(), subjectId, zone)
+                _state.update { it.copy(adding = false) }
+                after()
+            } catch (e: ShellProblem) {
+                _state.update { it.copy(adding = false) }
+                failed()
+                problem(e)
+            }
         }
     }
 

@@ -125,7 +125,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: android-screenshots
-          path: android/feature/build/screenshots
+          path: |
+            android/feature/build/screenshots
+            android/tv/build/screenshots
       - uses: actions/upload-artifact@v4
         with:
           name: famlogic-foss-debug-apk

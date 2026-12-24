@@ -49,5 +49,8 @@ class PrefsDeviceKindStore(context: Context) : org.famlogic.core.launcher.Device
     override fun setKind(k: org.famlogic.core.launcher.DeviceKind) { p.edit().putString("kind", k.id).apply() }
     override fun homeAsked() = p.getBoolean("homeAsked", false)
     override fun setHomeAsked() { p.edit().putBoolean("homeAsked", true).apply() }
+    override fun handOver() = runCatching { org.famlogic.core.launcher.HandOver.valueOf(p.getString("handOver", null) ?: "None") }.getOrDefault(org.famlogic.core.launcher.HandOver.None)
+    // commit(), not apply(): the mark must be on disk before the next step, even if the app is closed at once.
+    override fun setHandOver(h: org.famlogic.core.launcher.HandOver) { p.edit().putString("handOver", h.name).commit() }
     override fun clear() { p.edit().clear().apply() }
 }
