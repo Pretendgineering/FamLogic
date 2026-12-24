@@ -920,6 +920,24 @@ class ServerRoundTripTest {
         assertEquals(monday.plusDays(1).toString(), moved.day)
         assertEquals(mine, m.meals(gid, monday, 7).single().cookId)
         assertTrue(m.shopping(gid, monday, 7).isEmpty())
+        // A food swap list for the group, and one swap on one meal only.
+        val d = b.dietary
+        assertTrue(d.swaps(gid).first.isEmpty())
+        d.addSwap(gid, "peanut butter", "sunflower seed butter", "Check the label for nuts.")
+        val swap = d.swaps(gid).first.single()
+        assertEquals("sunflower seed butter", swap.use)
+        // A swap needs a meal made from a recipe.
+        b.recipes.save(gid, null, org.famlogic.core.api.models.SaveRecipeRequest("Nut butter toast", 2, listOf(org.famlogic.core.api.models.RecipeIngredient("peanut butter", quantity = 1.0, unit = "jar")), listOf("Spread."), true))
+        val toast = b.recipes.list(gid).single { it.title == "Nut butter toast" }
+        val onToast = m.plan(gid, org.famlogic.core.api.models.PlanMealRequest(monday.toString(), slot, recipeId = toast.id, servings = 2))
+        val swapped = m.setSwap(gid, onToast.id, "peanut butter", "sunflower seed butter")
+        assertEquals(listOf("peanut butter"), swapped.swaps.orEmpty().map { it.insteadOf })
+        assertTrue(m.shopping(gid, monday, 7).any { it.swappedFor == "peanut butter" })
+        assertTrue(m.clearSwap(gid, onToast.id, "peanut butter").swaps.orEmpty().isEmpty())
+        m.remove(gid, onToast.id)
+        b.recipes.retire(gid, toast.id)
+        d.removeSwap(gid, swap.id)
+        assertTrue(d.swaps(gid).first.isEmpty())
         m.remove(gid, soup.id)
         assertTrue(m.meals(gid, monday, 7).isEmpty())
     }
