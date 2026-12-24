@@ -58,11 +58,14 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   await page.goto(base + '#/groups/ledger');
   await page.getByRole('tab', { name: 'Subscriptions' }).click();
   await page.getByText('Tune').first().waitFor();
+  await page.getByText(/2 running in USD/).first().waitFor();
   check(await page.getByText(/2 running in USD/).count() === 1, `${label}: the totals are missing`);
   check(await page.getByText(/120\.00 USD a year, about 10\.00 USD a month/).count() >= 1, `${label}: the yearly and monthly cost are not shown`);
   check(await page.getByText('Trial ends soon').count() === 1 && await page.getByText('Possible overlap').count() === 2, `${label}: the flags are not shown`);
+  await page.getByText(/9\.00 USD from/).first().waitFor();
   check(await page.getByText(/9\.00 USD from/).count() === 1, `${label}: the price history is missing`);
   check(await page.getByRole('link', { name: 'How to cancel Tune' }).getAttribute('rel') === 'noopener noreferrer', `${label}: the cancel link is not safe`);
+  await page.getByText(/never cancels anything with the provider/).first().waitFor();
   check(await page.getByText(/never cancels anything with the provider/).count() === 1, `${label}: the no-contact note is missing`);
   check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `${label}: sideways scroll`);
   if (shots) await page.screenshot({ path: path.join(shots, `${label}-subscriptions.png`), fullPage: true });
