@@ -33,6 +33,13 @@ func serverConsoleRoutes(mux *http.ServeMux, id Identity, c ServerConsole) {
 			JobsFailed: st.JobsFailed, JobsOverdue: st.JobsOverdue, OldestOverdueSeconds: st.OldestOverdueSecs,
 			Undelivered7d: st.Undelivered7d, Problems: append([]string{}, st.Problems...),
 		}
+		if len(st.Apps) > 0 {
+			apps := make([]AppVersionCount, 0, len(st.Apps))
+			for _, a := range st.Apps {
+				apps = append(apps, AppVersionCount{App: a.App, Version: a.Version, Devices: a.Devices})
+			}
+			out.Apps = &apps
+		}
 		if st.LastVerifiedNote != "" {
 			out.LastCheckNote = &st.LastVerifiedNote
 		}

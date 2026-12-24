@@ -1530,6 +1530,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/devices/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Say which app and version this device is running
+         * @description The app calls this when it starts. Only this device's own record changes.
+         */
+        put: operations["reportMyApp"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/devices/{deviceId}": {
         parameters: {
             query?: never;
@@ -13380,6 +13400,18 @@ export interface components {
             /** Format: date-time */
             lastSeenAt: string;
             thisDevice: boolean;
+            /** @description Which app the device last reported, such as android, launcher or web. */
+            app?: string;
+            appVersion?: string;
+        };
+        ReportApp: {
+            app: string;
+            version: string;
+        };
+        AppVersionCount: {
+            app: string;
+            version: string;
+            devices: number;
         };
         MyDeviceList: {
             items: components["schemas"]["MyDevice"][];
@@ -13888,6 +13920,8 @@ export interface components {
             oldestOverdueSeconds: number;
             /** @description Notifications that expired undelivered in the last week. */
             undelivered7d: number;
+            /** @description How many signed-in devices run each version of each app, as the apps report it. Names no person or device. */
+            apps?: components["schemas"]["AppVersionCount"][];
             problems: string[];
         };
         BackupDestinationInput: {
@@ -24533,6 +24567,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyDeviceList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reportMyApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportApp"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The app name or version is not plain text of at most 40 characters. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description Not signed in. */

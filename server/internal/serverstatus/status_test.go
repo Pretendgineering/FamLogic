@@ -157,3 +157,25 @@ func TestMonthlyCheckRunsWhenDueOnly(t *testing.T) {
 		t.Fatal("damaged backup raised no error")
 	}
 }
+
+func TestStatusCountsAppVersionsWithoutNamingAnyone(t *testing.T) {
+	s, _ := fixture(t)
+	ctx := context.Background()
+	for i, d := range []struct{ app, ver string }{{"android", "1.0.0-alpha.9"}, {"android", "1.0.0-alpha.9"}, {"web", "1.0.0-alpha.9"}, {"android", "1.0.0-alpha.5"}} {
+		id := string(rune('a' + i))
+		s.DB.ExecContext(ctx, `INSERT INTO accounts (id, username, username_key, password_hash, created_at) VALUES (?, ?, ?, 'x', '2026-12-24T00:00:00Z')`, id, "u"+id, "u"+id)
+		s.DB.ExecContext(ctx, `INSERT INTO devices (id, account_id, name, kind, created_at, app, app_version) VALUES (?, ?, 'Phone', 'phone', '2026-12-24T00:00:00Z', ?, ?)`, id, id, d.app, d.ver)
+	}
+	s.DB.ExecContext(ctx, `INSERT INTO devices (id, account_id, name, kind, created_at, revoked_at, app, app_version) VALUES ('r', 'a', 'Old', 'phone', '2026-12-24T00:00:00Z', '2026-12-24T01:00:00Z', 'android', '0.1')`)
+	st, err := s.Status(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]int{}
+	for _, a := range st.Apps {
+		got[a.App+" "+a.Version] = a.Devices
+	}
+	if len(got) != 3 || got["android 1.0.0-alpha.9"] != 2 || got["web 1.0.0-alpha.9"] != 1 || got["android 1.0.0-alpha.5"] != 1 {
+		t.Fatalf("counts: %v", got)
+	}
+}

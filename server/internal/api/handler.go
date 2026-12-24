@@ -26,6 +26,7 @@ type Identity interface {
 	LogoutOthers(ctx context.Context, p identity.Principal) (int, error)
 	MyDevices(ctx context.Context, accountID string) ([]identity.MyDevice, error)
 	RevokeDevice(ctx context.Context, accountID, deviceID string) error
+	ReportApp(ctx context.Context, accountID, deviceID, app, version string) error
 	CreatePairingCode(ctx context.Context, creator identity.Principal, targetAccountID string) (identity.PairingCode, error)
 	RevokePairingCode(ctx context.Context, p identity.Principal, id string) error
 	RedeemPairingCode(ctx context.Context, code, deviceName, deviceKind string) (identity.Session, error)
@@ -605,9 +606,24 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 		}
 		out := make([]MyDevice, 0, len(list))
 		for _, d := range list {
-			out = append(out, MyDevice{Id: d.ID, Name: d.Name, Kind: d.Kind, AddedAt: d.Added, LastSeenAt: d.LastSeen, ThisDevice: d.ID == p.DeviceID})
+			out = append(out, MyDevice{Id: d.ID, Name: d.Name, Kind: d.Kind, AddedAt: d.Added, LastSeenAt: d.LastSeen, ThisDevice: d.ID == p.DeviceID, App: optional(d.App), AppVersion: optional(d.Version)})
 		}
 		writeJSON(w, http.StatusOK, MyDeviceList{Items: out})
+	}))
+	mux.HandleFunc("PUT /v1/me/devices/current", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		var in ReportApp
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&in); err != nil {
+			writeError(w, http.StatusBadRequest, "the request was not understood")
+			return
+		}
+		switch err := id.ReportApp(r.Context(), p.AccountID, p.DeviceID, in.App, in.Version); {
+		case errors.Is(err, identity.ErrBadApp):
+			writeError(w, http.StatusBadRequest, err.Error())
+		case err != nil:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		default:
+			w.WriteHeader(http.StatusNoContent)
+		}
 	}))
 	mux.HandleFunc("DELETE /v1/me/devices/{deviceId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		err := id.RevokeDevice(r.Context(), p.AccountID, r.PathValue("deviceId"))

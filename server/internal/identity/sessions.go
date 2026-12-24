@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -187,13 +188,38 @@ type MyDevice struct {
 	Kind     string
 	Added    time.Time
 	LastSeen time.Time
+	// App and Version are what the app on the device last reported, empty until it does.
+	App, Version string
+}
+
+// ErrBadApp is returned for an app name or version that is not plain text of a sensible length.
+var ErrBadApp = errors.New("the app name and version must be plain text of at most 40 characters")
+
+var plainApp = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._+ \-]{0,39}$`)
+
+// ReportApp records which app and version a device is running. It touches only the caller's own device.
+func (s *Service) ReportApp(ctx context.Context, accountID, deviceID, app, version string) error {
+	app, version = strings.TrimSpace(app), strings.TrimSpace(version)
+	if !plainApp.MatchString(app) || !plainApp.MatchString(version) {
+		return ErrBadApp
+	}
+	res, err := s.DB.ExecContext(ctx,
+		`UPDATE devices SET app = ?, app_version = ?, app_reported_at = ? WHERE id = ? AND account_id = ? AND revoked_at IS NULL`,
+		app, version, s.Now().UTC().Format(time.RFC3339Nano), deviceID, accountID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
 }
 
 // MyDevices lists the account's devices that are still signed in, most
 // recently used first. It never lists another account's devices.
 func (s *Service) MyDevices(ctx context.Context, accountID string) ([]MyDevice, error) {
 	rows, err := s.DB.QueryContext(ctx,
-		`SELECT d.id, d.name, d.kind, d.created_at, COALESCE(MAX(s.last_seen_at), d.created_at)
+		`SELECT d.id, d.name, d.kind, d.created_at, COALESCE(MAX(s.last_seen_at), d.created_at), COALESCE(d.app, ''), COALESCE(d.app_version, '')
 		   FROM devices d LEFT JOIN sessions s ON s.device_id = d.id AND s.revoked_at IS NULL
 		  WHERE d.account_id = ? AND d.revoked_at IS NULL
 		  GROUP BY d.id ORDER BY 5 DESC, d.id`, accountID)
@@ -205,7 +231,7 @@ func (s *Service) MyDevices(ctx context.Context, accountID string) ([]MyDevice, 
 	for rows.Next() {
 		var d MyDevice
 		var added, seen string
-		if err := rows.Scan(&d.ID, &d.Name, &d.Kind, &added, &seen); err != nil {
+		if err := rows.Scan(&d.ID, &d.Name, &d.Kind, &added, &seen, &d.App, &d.Version); err != nil {
 			return nil, err
 		}
 		d.Added, _ = time.Parse(time.RFC3339Nano, added)
