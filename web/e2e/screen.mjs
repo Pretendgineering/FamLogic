@@ -34,7 +34,7 @@ let locked = false;
 const sent = [];
 const items = (n) => [{ id: n + 'a', tile: 'clock', w: 2, h: 2, col: 0, row: 0 }, { id: n + 'b', tile: n === 'x' ? 'calendar' : 'meals', w: 2, h: 2, col: 2, row: 0 }];
 const profile = {
-  id: 'dp1', version: 1, orientation: 'landscape', textScale: 100,
+  id: 'dp1', version: 1, theme: 'forest', orientation: 'landscape', textScale: 100,
   pages: [{ id: 'p1', name: 'Today', columns: 4, pageRows: 2, items: items('x') }, { id: 'p2', name: 'Evening', columns: 4, pageRows: 2, items: items('y') }, { id: 'p3', name: 'Wall', columns: 4, pageRows: 4, items: [{ id: 'wa', tile: 'board', w: 2, h: 2, col: 0, row: 0 }, { id: 'wb', tile: 'family_members', w: 2, h: 1, col: 2, row: 0 }, { id: 'wc', tile: 'wake_up_clock', w: 2, h: 1, col: 2, row: 1 }, { id: 'wd', tile: 'shopping', w: 2, h: 1, col: 0, row: 2 }, { id: 'we', tile: 'maintenance', w: 2, h: 1, col: 2, row: 2 }, { id: 'wg', tile: 'feed', w: 2, h: 1, col: 2, row: 3 }, { id: 'wf', tile: 'picture_frame', w: 2, h: 1, col: 0, row: 3, settings: { seconds: '8' } }] }],
   rotation: { enabled: false, seconds: 30 }, schedule: [],
   dimming: { dimAfterMinutes: 0, nightStart: -1, nightEnd: -1, nightMode: 'dim' },
@@ -92,6 +92,7 @@ check(await page.locator('.tile').count() === 2, 'the clock and one more tile sh
 await page.waitForSelector('text=Pizza night');
 check(sent.some((x) => x.includes('/v1/display/calendar/occurrences Bearer dsp_abc')), 'the calendar tile reads through the screen route');
 check(!sent.some((x) => /\/v1\/groups\//.test(x)), 'a screen never calls an account route');
+check(await page.evaluate(() => document.documentElement.dataset.theme) === 'forest', 'the screen wears the theme its profile names');
 check((await page.getByRole('alert').textContent()).includes('Dinner in five minutes'), 'a message sent to the screen shows in words');
 check(await page.locator('.bar').count() === 1, 'the day bar shows');
 await page.waitForSelector('.bar .block');

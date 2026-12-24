@@ -48,15 +48,21 @@ type CareGrant struct {
 	CanEnd bool
 	// LogDoses says the carer may record that a dose was given. Only meaningful with the medicines section.
 	LogDoses bool
+	// ReadEpisodes says the carer may read the person's visit notes and illness episodes; AddEpisodes that they may
+	// also add them. Both are off unless the grant says so.
+	ReadEpisodes bool
+	AddEpisodes  bool
 }
 
 // CareInput names a carer.
 type CareInput struct {
-	Subject  string   // the person the records belong to; empty means the actor
-	Carer    string   // the membership id of the carer
-	Sections []string // empty means every section
-	EndsOn   string   // a day, or empty for no end date
-	LogDoses bool     // the carer may record doses; needs the medicines section
+	Subject      string   // the person the records belong to; empty means the actor
+	Carer        string   // the membership id of the carer
+	Sections     []string // empty means every section
+	EndsOn       string   // a day, or empty for no end date
+	LogDoses     bool     // the carer may record doses; needs the medicines section
+	ReadEpisodes bool     // the carer may read visit notes and illness episodes
+	AddEpisodes  bool     // the carer may add them; needs ReadEpisodes
 }
 
 func (s *Service) audit(ctx context.Context, a Actor, action, target, detail string) {
@@ -130,6 +136,9 @@ func (s *Service) NameCarer(ctx context.Context, a Actor, in CareInput) (CareGra
 			return CareGrant{}, fmt.Errorf("%w: recording doses needs the medicines section", ErrBad)
 		}
 	}
+	if in.AddEpisodes && !in.ReadEpisodes {
+		return CareGrant{}, fmt.Errorf("%w: adding visit notes and illness episodes needs reading them", ErrBad)
+	}
 	if in.EndsOn != "" {
 		d, err := time.Parse("2006-01-02", in.EndsOn)
 		if err != nil || d.Before(s.now().UTC().Truncate(24*time.Hour)) {
@@ -178,8 +187,8 @@ func (s *Service) NameCarer(ctx context.Context, a Actor, in CareInput) (CareGra
 	sj, _ := json.Marshal(sections)
 	id := ids.New("hc", s.now())
 	now := s.now().UTC().Format(time.RFC3339)
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO health_care_grants (id, group_id, subject_id, carer_id, sections, ends_on, named_by, created_at, can_log_doses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, a.GroupID, subject, in.Carer, string(sj), in.EndsOn, me, now, b2i(in.LogDoses)); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO health_care_grants (id, group_id, subject_id, carer_id, sections, ends_on, named_by, created_at, can_log_doses, can_read_episodes, can_add_episodes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, a.GroupID, subject, in.Carer, string(sj), in.EndsOn, me, now, b2i(in.LogDoses), b2i(in.ReadEpisodes), b2i(in.AddEpisodes)); err != nil {
 		return CareGrant{}, err
 	}
 	s.audit(ctx, a, "health.care.named", id, "sections: "+strings.Join(sections, ","))
@@ -196,7 +205,7 @@ func (s *Service) NameCarer(ctx context.Context, a Actor, in CareInput) (CareGra
 }
 
 func (s *Service) grants(ctx context.Context, group, me, where string, args ...any) ([]CareGrant, error) {
-	q := `SELECT id, subject_id, carer_id, sections, ends_on, named_by, created_at, can_log_doses FROM health_care_grants WHERE group_id = ? AND ended_at IS NULL AND (ends_on = '' OR ends_on >= ?) ` + where + ` ORDER BY created_at, id`
+	q := `SELECT id, subject_id, carer_id, sections, ends_on, named_by, created_at, can_log_doses, can_read_episodes, can_add_episodes FROM health_care_grants WHERE group_id = ? AND ended_at IS NULL AND (ends_on = '' OR ends_on >= ?) ` + where + ` ORDER BY created_at, id`
 	all := append([]any{group, s.now().UTC().Format("2006-01-02")}, args...)
 	rows, err := s.DB.QueryContext(ctx, q, all...)
 	if err != nil {
@@ -207,13 +216,14 @@ func (s *Service) grants(ctx context.Context, group, me, where string, args ...a
 	for rows.Next() {
 		var g CareGrant
 		var sj string
-		var logd int
-		if err := rows.Scan(&g.ID, &g.SubjectID, &g.CarerID, &sj, &g.EndsOn, &g.NamedBy, &g.CreatedAt, &logd); err != nil {
+		var logd, reade, adde int
+		if err := rows.Scan(&g.ID, &g.SubjectID, &g.CarerID, &sj, &g.EndsOn, &g.NamedBy, &g.CreatedAt, &logd, &reade, &adde); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(sj), &g.Sections)
 		g.Mine = g.SubjectID == me
 		g.LogDoses = logd == 1
+		g.ReadEpisodes, g.AddEpisodes = reade == 1, adde == 1
 		out = append(out, g)
 	}
 	return out, rows.Err()
@@ -317,6 +327,11 @@ type CareRecords struct {
 	Sections   []string // the sections the grant lets the carer read
 	Doses      []Dose   // the history of the medicines the carer reads, the person's own and those a carer gave
 	CanLog     bool     // the carer may record a dose
+	// Visit notes and illness episodes, only when a grant lets the carer read them. CanAddEpisodes says they may add.
+	ReadEpisodes   bool
+	CanAddEpisodes bool
+	Appointments   []Appointment
+	Illnesses      []Illness
 }
 
 func b2i(b bool) int {
@@ -340,6 +355,7 @@ func (s *Service) ReadFor(ctx context.Context, a Actor, subject string) (CareRec
 		return out, ErrNotFound
 	}
 	out.Sections = granted
+	out.Appointments, out.Illnesses = []Appointment{}, []Illness{}
 	has := map[string]bool{}
 	for _, g := range granted {
 		has[g] = true
@@ -385,6 +401,27 @@ func (s *Service) ReadFor(ctx context.Context, a Actor, subject string) (CareRec
 		if ok, err := s.canLog(ctx, a, subject); err == nil {
 			out.CanLog = ok
 		}
+	}
+	if read, add, err := s.episodeGrant(ctx, a, subject); err == nil && read {
+		out.ReadEpisodes, out.CanAddEpisodes = true, add
+		for _, r := range recs {
+			if r.OwnerID != subject {
+				continue
+			}
+			switch str(r.Payload, "type") {
+			case typeAppointment:
+				out.Appointments = append(out.Appointments, appointmentOf(r))
+			case typeIllness:
+				out.Illnesses = append(out.Illnesses, illnessOf(r))
+			}
+		}
+		aps, ills, err := s.careNotes(ctx, a.GroupID, subject)
+		if err != nil {
+			return out, err
+		}
+		out.Appointments, out.Illnesses = append(out.Appointments, aps...), append(out.Illnesses, ills...)
+		sortAppointments(out.Appointments)
+		sortIllnesses(out.Illnesses)
 	}
 	sort.SliceStable(out.Entries, func(i, j int) bool { return out.Entries[i].At > out.Entries[j].At })
 	if len(out.Entries) > 500 {

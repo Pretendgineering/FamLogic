@@ -114,6 +114,21 @@ type Body struct {
 	Dimming     Dimming     `json:"dimming"`
 	Timeline    TimelineBar `json:"timeline"`
 	Appearance  *Appearance `json:"appearance,omitempty"`
+	// Theme is the colour theme the screen wears, by the ids in contracts/design/tokens.yaml. Left out, the
+	// screen keeps the Default theme. It is how the screen looks, never what it may show.
+	Theme string `json:"theme,omitempty"`
+}
+
+// Themes are the colour themes a screen can wear, in the order of contracts/design/tokens.yaml.
+var Themes = []string{"dracula", "forest", "ocean", "paper", "noir", "orange", "chill", "nightshift", "gamer", "couch", "contrast", "hannah"}
+
+func knownTheme(id string) bool {
+	for _, t := range Themes {
+		if t == id {
+			return true
+		}
+	}
+	return false
 }
 
 // Profile is a saved display profile.
@@ -303,6 +318,9 @@ func (s *Service) Validate(ctx context.Context, groupID string, b Body) error {
 	nightOff := d.NightStart == -1 && d.NightEnd == -1
 	if !nightOff && (d.NightStart < 0 || d.NightStart > 1439 || d.NightEnd < 0 || d.NightEnd > 1439 || d.NightStart == d.NightEnd) {
 		return bad("night mode needs a start and a different end, or both left off")
+	}
+	if b.Theme != "" && !knownTheme(b.Theme) {
+		return bad("a screen wears one of the known colour themes")
 	}
 	if a := b.Appearance; a != nil {
 		if a.Scheme != "light" && a.Scheme != "dark" && a.Scheme != "day" {
