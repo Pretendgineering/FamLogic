@@ -139,3 +139,28 @@ func TestAScreenSeesOnlyAGroupTimelineWithoutOwnerRoutinesOrEditRights(t *testin
 		t.Fatalf("a retired timeline stops showing: %v", err)
 	}
 }
+
+func TestAScreenFollowsTheTimelineGivenToItForToday(t *testing.T) {
+	f, ctx := newFx(t)
+	blocks := []Block{{Start: 7 * 60, End: 9 * 60, Label: "Morning", Emoji: "S"}}
+	tl, err := f.c.Save(ctx, f.robin, Input{Name: "School day", Zone: "UTC", Shared: true, Blocks: blocks})
+	if err != nil {
+		t.Fatal(err)
+	}
+	monday := time.Date(2026, 12, 21, 12, 0, 0, 0, time.UTC)
+	if got, err := f.c.ScreenFollowing(ctx, f.group, "scr1", monday); err != nil || got != "" {
+		t.Fatalf("nothing given means the profile's own: %q %v", got, err)
+	}
+	if err := f.c.Assign(ctx, f.robin, tl.ID, "display:scr1", []int{0, 1}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := f.c.ScreenFollowing(ctx, f.group, "scr1", monday); got != tl.ID {
+		t.Fatalf("Monday is given: %q", got)
+	}
+	if got, _ := f.c.ScreenFollowing(ctx, f.group, "scr1", monday.AddDate(0, 0, 2)); got != "" {
+		t.Fatalf("Wednesday is not: %q", got)
+	}
+	if got, _ := f.c.ScreenFollowing(ctx, f.group, "scr2", monday); got != "" {
+		t.Fatalf("another screen is untouched: %q", got)
+	}
+}

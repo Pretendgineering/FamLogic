@@ -631,6 +631,34 @@ func (s *Service) Now(ctx context.Context, a records.Actor, subject string, at t
 	return view, nil
 }
 
+// ScreenFollowing is the Timeline a shared screen has been given for today, set by
+// assigning a timeline to "display:<screen id>" on some weekdays. Today is read in
+// the timeline's own zone. It answers "" when the screen has none for today, and the
+// caller then keeps the Timeline its profile names.
+func (s *Service) ScreenFollowing(ctx context.Context, groupID, screenID string, at time.Time) (string, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT t.id, t.zone, x.weekday FROM timeline_assignments x JOIN timelines t ON t.id = x.timeline_id
+		WHERE x.group_id = ? AND x.subject = ? AND t.retired_at IS NULL AND t.audience = 'group' ORDER BY x.weekday, t.id`, groupID, "display:"+screenID)
+	if err != nil {
+		return "", err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, zone string
+		var weekday int
+		if err := rows.Scan(&id, &zone, &weekday); err != nil {
+			return "", err
+		}
+		loc, err := time.LoadLocation(zone)
+		if err != nil {
+			loc = time.UTC
+		}
+		if (int(at.In(loc).Weekday())+6)%7 == weekday {
+			return id, nil
+		}
+	}
+	return "", rows.Err()
+}
+
 // ScreenTimeline is a Timeline shared with the whole group, as a shared screen shows
 // it on its day bar: the day as it stands now, with no owner, no waiting change, no
 // linked routines and no edit rights. It runs with no account, so the caller must
