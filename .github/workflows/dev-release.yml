@@ -81,11 +81,28 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      # Build one architecture into the local Docker and ask the server itself what version it reports.
+      # A release whose server says another version than the release is stopped here, before anything is pushed.
+      - name: Build for this machine and check the server reports the release version
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: server/Dockerfile
+          load: true
+          tags: famlogic-version-check
+          build-args: VERSION=${{ env.VERSION }}
+          cache-from: type=gha
+      - name: The server reports the release version
+        run: |
+          got=$(docker run --rm famlogic-version-check --version)
+          echo "got: $got"
+          [ "$got" = "famlogic ${VERSION}" ] || { echo "Expected 'famlogic ${VERSION}'." >&2; exit 1; }
       - uses: docker/build-push-action@v6
         with:
           context: .
           file: server/Dockerfile
           platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ env.VERSION }}
           push: ${{ env.PUBLISH == 'true' }}
           tags: |
             ${{ env.IMAGE }}:edge
@@ -156,6 +173,11 @@ jobs:
           printf '%s' "$PASS" | "$BT/apksigner" sign --ks "$KS" --ks-key-alias famlogic-dev --ks-pass stdin \
             --out "$OUT" "$RUNNER_TEMP/aligned.apk"
           "$BT/apksigner" verify --print-certs "$OUT" | grep -E "Verifies|SHA-256"
+          # The version the phone shows and compares must be the release version, and must rise with every release.
+          badge=$("$BT/aapt2" dump badging "$OUT" | head -1)
+          echo "$badge"
+          case "$badge" in *"versionName='${VERSION}'"*) ;; *) echo "The app does not say version ${VERSION}." >&2; exit 1;; esac
+          case "$badge" in *"versionCode='${{ github.run_number }}'"*) ;; *) echo "The app's versionCode is not ${{ github.run_number }}." >&2; exit 1;; esac
       - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.product }}-${{ matrix.edition }}
@@ -177,6 +199,12 @@ jobs:
           pattern: apk-*
           merge-multiple: true
           path: out
+      - name: The published image reports the release version
+        run: |
+          docker pull "${IMAGE}:${VERSION}"
+          got=$(docker run --rm "${IMAGE}:${VERSION}" --version)
+          echo "got: $got"
+          [ "$got" = "famlogic ${VERSION}" ] || { echo "Published image says '$got'." >&2; exit 1; }
       - name: Pre-release with the APKs, checksums and the installer
         env:
           GH_TOKEN: ${{ github.token }}
