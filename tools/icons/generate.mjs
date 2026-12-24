@@ -18,10 +18,10 @@ const write = (file, text) => {
 // ---- DESIGN: a house with a second house behind it, see-through, with small eaves, corners joined. ----
 const COLORS = { background: '#5b4a9e', front: '#ffffff', back: '#ddd9ec' };
 const HOUSE = { peak: [44, 32], eaveL: [18, 53.3], eaveR: [70, 53.3], wallL: [22, 50], wallR: [66, 50], baseL: [22, 80], baseR: [66, 80] };
-const BACK_OFFSET = [-14, 11];
+const BACK_OFFSET = [14, -11];
 // Full mark (home screen, install icon): every corner joined. Tab mark: bolder, three joins, for 16 to 48 pixels.
-const FULL = { front: 4.2, back: 2.2, join: 1.6, joins: ['peak', 'eaveL', 'baseL', 'eaveR', 'baseR'] };
-const TAB = { front: 5.6, back: 3.4, join: 3, joins: ['peak', 'eaveL', 'baseL'] };
+const FULL = { front: 4.2, back: 2.2, join: 1.6, joins: ['peak', 'eaveR', 'baseR', 'eaveL', 'baseL'] };
+const TAB = { front: 5.6, back: 3.4, join: 3, joins: ['peak', 'eaveR', 'baseR'] };
 // ---- end of design ----
 
 const shift = (h, [dx, dy]) => Object.fromEntries(Object.entries(h).map(([k, [x, y]]) => [k, [x + dx, y + dy]]));
