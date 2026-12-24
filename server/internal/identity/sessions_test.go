@@ -137,3 +137,33 @@ func TestWrongPasswordStartsNoSession(t *testing.T) {
 		t.Fatalf("%d sessions after a failed login", n)
 	}
 }
+
+func TestMyDevicesListsOnlyMyOwnAndSignsOneOut(t *testing.T) {
+	s, ctx := testService(t), context.Background()
+	s.CreateAccount(ctx, "Jules", goodPassword)
+	robin, _ := s.CreateAccount(ctx, "Robin", goodPassword)
+	mustLogin(t, s, "Robin", "Old tablet")
+	here := mustLogin(t, s, "Robin", "New tablet")
+	other := mustLogin(t, s, "Jules", "Jules phone")
+
+	list, err := s.MyDevices(ctx, robin.ID)
+	if err != nil || len(list) != 2 {
+		t.Fatalf("%d devices, err %v", len(list), err)
+	}
+	for _, d := range list {
+		if d.Name == "Jules phone" {
+			t.Fatal("another account's device is listed")
+		}
+	}
+	if err := s.RevokeDevice(ctx, robin.ID, list[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ = s.MyDevices(ctx, robin.ID); len(list) != 1 {
+		t.Fatalf("%d devices after sign out", len(list))
+	}
+	jp, _ := s.Authenticate(ctx, other.Token)
+	if err := s.RevokeDevice(ctx, robin.ID, jp.DeviceID); err == nil {
+		t.Fatal("signed out another account's device")
+	}
+	_ = here
+}
