@@ -109,8 +109,11 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                     if (sync.rejected > 0) RejectedChanges(model.sync.rejectedChanges(), model.sync::dismiss)
                 }
             }
+            val corner = remember { mutableStateOf<org.famlogic.core.ui.CornerAdd?>(null) }
+            androidx.compose.runtime.CompositionLocalProvider(org.famlogic.core.ui.LocalCornerAdd provides corner) {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(
-                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = Fam.space(4)),
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Fam.space(4)).padding(bottom = if (corner.value != null) 88.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(Fam.space(4)),
             ) {
                 if (showAppearance && state.screen !is Screen.Main) AppearanceCard(state.prefs, systemDark, model::setPrefs)
@@ -137,6 +140,9 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                     )
                     is Screen.Main -> MainScreen(state, home, model, surface, systemDark)
                 }
+            }
+            corner.value?.let { org.famlogic.core.ui.FamAddButton(it.label, it.onClick, Modifier.align(Alignment.BottomEnd).padding(end = Fam.space(4), bottom = Fam.space(4))) }
+            }
             }
             if (state.screen is Screen.Main && !wide) {
                 FamBottomBar(places, state.section.name, { id -> model.go(Section.valueOf(id)) })
@@ -321,7 +327,7 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
     LaunchedEffect(active?.groupId, active?.membershipId) { model.loadViewable() }
     val feature = part?.let { runCatching { GroupFeature.valueOf(it) }.getOrNull() }
     if (feature != null && active != null && feature in GroupFeature.visible(active.isGroupAdmin, state.viewable)) {
-        FamButton("Back to Groups", { part = null }, kind = ButtonKind.Secondary)
+        org.famlogic.core.ui.FamPageHead(feature.label, active.groupName, onBack = { part = null }, backLabel = "Back to Groups")
         GroupPart(feature, active, state, model, systemDark)
         return
     }

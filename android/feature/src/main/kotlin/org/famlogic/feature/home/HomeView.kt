@@ -136,9 +136,6 @@ fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unrea
 
 @Composable
 private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, board: BoardState, onOpenBoard: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-        FamText("Home", style = FamTextStyle.Card, modifier = Modifier.weight(1f).semantics { heading() })
-    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         when {
             state.managed -> FamText("Managed by a group admin", style = FamTextStyle.Hint, color = Fam.colors.muted)

@@ -46,8 +46,7 @@ fun FeedScreen(
     val s by model.state.collectAsState()
     val c = Fam.colors
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
-        FamText("Family Feed", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
-        FamButton("Back to Home", onBack, kind = ButtonKind.Secondary)
+        org.famlogic.core.ui.FamPageHead("Family Feed", onBack = onBack, backLabel = "Back to Home")
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         FamTabs(feedViews, s.view.id, { id -> model.chooseView(FeedView.entries.first { it.id == id }) })
         FeedFilter(s, model)
