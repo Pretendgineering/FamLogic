@@ -4,12 +4,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
@@ -104,10 +106,13 @@ internal class FakeChat : ChatBackend {
 class ChatCardTest {
     @get:Rule val rule = createComposeRule()
 
-    private fun show(b: FakeChat, admin: Boolean = false, moderate: Boolean = false, now: String = "2026-12-23T10:10:00Z"): ChatModel {
+    private fun show(b: FakeChat, admin: Boolean = false, moderate: Boolean = false, now: String = "2026-12-23T10:10:00Z", open: Boolean = true): ChatModel {
         val m = ChatModel({ b }, CoroutineScope(Dispatchers.Unconfined), clock = { Instant.parse(now) })
         m.open("g1", "m1", admin, moderate)
         rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChatCard(m) } } }
+        rule.waitForIdle()
+        // Chat opens on the list of conversations; most checks are about the first one, so open it.
+        if (open) m.state.value.conversations.firstOrNull()?.let { m.openConversation(it.id) }
         rule.waitForIdle()
         return m
     }
@@ -119,11 +124,13 @@ class ChatCardTest {
         m.open("g1", "m1", false, false)
         rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChatCard(m) } } }
         rule.waitForIdle()
+        m.showPage(org.famlogic.core.chat.ChatPage.Settings); rule.waitForIdle()
         rule.onNodeWithText("Scheduled messages").assertExists()
         rule.onNodeWithText("Waiting for you to look at it", substring = true).assertExists()
         rule.onNodeWithText("The people who would receive it changed.").assertExists()
         rule.onNodeWithText("Send now").performClick(); rule.waitForIdle()
         org.junit.Assert.assertTrue(b.log.contains("sendnow s1"))
+        m.showPage(org.famlogic.core.chat.ChatPage.List); m.openConversation("c1"); rule.waitForIdle()
         m.editText("Good morning"); m.editLater("2026-12-24 07:30"); rule.waitForIdle()
         rule.onNodeWithText("Schedule").performClick(); rule.waitForIdle()
         org.junit.Assert.assertTrue(b.log.contains("schedule c1 Good morning 2026-12-24T07:30:00Z"))
@@ -133,10 +140,12 @@ class ChatCardTest {
 
     @Test fun aPersonCanBeBlockedFromTheirMessageAndUnblockedFromTheList() {
         val b = FakeChat()
-        show(b)
+        val m = show(b)
+        m.select("a"); rule.waitForIdle()
         rule.onNodeWithText("Block Birch Cedar").performClick(); rule.waitForIdle()
         assertEquals("block m2 true", b.log.last())
         rule.onNodeWithText("Birch Cedar is blocked. You will not see what they send you, and they are not told.").assertExists()
+        m.showPage(org.famlogic.core.chat.ChatPage.Settings); rule.waitForIdle()
         rule.onNodeWithText("People you blocked").assertExists()
         rule.onNodeWithContentDescription("Unblock Birch Cedar").performClick(); rule.waitForIdle()
         assertEquals("block m2 false", b.log.last())
@@ -150,6 +159,7 @@ class ChatCardTest {
         rule.onNodeWithText("For everyone", substring = true).assertExists()
         rule.onNodeWithContentDescription("Unpin message from Birch Cedar").performClick(); rule.waitForIdle()
         assertEquals("unpin p1", b.log.last())
+        m.select("a"); rule.waitForIdle()
         rule.onAllNodesWithContentDescription("Pin message from Birch Cedar").onFirst().performClick(); rule.waitForIdle()
         m.pinDays("3"); rule.waitForIdle()
         rule.onNodeWithText("Pin for everyone").performClick(); rule.waitForIdle()
@@ -162,6 +172,7 @@ class ChatCardTest {
         val b = FakeChat()
         b.conversations = listOf(conv("c2"))
         val m = show(b)
+        rule.onNodeWithContentDescription("People options").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Add people").performClick(); rule.waitForIdle()
         rule.onNodeWithText(ChatWords.ADD_PEOPLE).assertExists()
         rule.onAllNodesWithContentDescription("Cleo Lake").onFirst().performClick(); rule.waitForIdle()
@@ -174,6 +185,7 @@ class ChatCardTest {
         val b = FakeChat()
         b.conversations = listOf(conv("c2", "multi", "Trip planning").copy(canRemove = true))
         show(b)
+        rule.onNodeWithContentDescription("People options").performClick(); rule.waitForIdle()
         rule.onNodeWithText(ChatWords.REMOVE_PEOPLE).assertExists()
         rule.onNodeWithText("Remove Birch Cedar").performClick(); rule.waitForIdle()
         assertEquals("remove c2 m2", b.log.last())
@@ -189,7 +201,9 @@ class ChatCardTest {
         m.open("g1", "m1", false, false)
         rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChatCard(m, polls = { org.famlogic.core.polls.PollsModel({ fake }, CoroutineScope(Dispatchers.Unconfined)) }) } } }
         rule.waitForIdle()
+        m.openConversation("c1"); rule.waitForIdle()
         rule.onNodeWithText("What for dinner?").assertExists()
+        rule.onNodeWithContentDescription("More options").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Ask a poll").performClick(); rule.waitForIdle()
         rule.onNodeWithText("Ask the poll").assertIsNotEnabled()
         rule.onNodeWithContentDescription("Question").performTextInput("Lunch?")
@@ -209,12 +223,13 @@ class ChatCardTest {
 
     @Test fun theScreenSaysHowMessagesAreKeptAndOpensTheFirstConversationAsRead() {
         val b = FakeChat()
-        show(b)
-        rule.onNodeWithText(ChatWords.SEALED).assertExists()
-        rule.onNodeWithText("Cedar family").assertExists()
-        rule.onNodeWithText("Birch Cedar: Dinner at six").assertExists()
-        rule.onNodeWithText("You: On my way").assertExists()
+        val m = show(b)
+        rule.onNodeWithText("Dinner at six").assertExists()
+        rule.onNodeWithText("Birch Cedar").assertExists()
+        rule.onNodeWithText("On my way").assertExists()
         assertEquals("read c1", b.log.last())
+        m.showPage(org.famlogic.core.chat.ChatPage.Settings); rule.waitForIdle()
+        rule.onNodeWithText(ChatWords.SEALED).assertExists()
     }
 
     @Test fun sendingAMessageSendsItsText() {
@@ -230,9 +245,10 @@ class ChatCardTest {
         val b = FakeChat()
         b.conversations = listOf(conv("c2", via = true))
         b.supervision = ChatSupervision(emptyList(), listOf(ChatInterval("i1", ash, birch, "2026-12-23T08:00:00Z", "")))
-        show(b)
+        val m = show(b)
         rule.onNodeWithText("You can read this only through Chat Supervision. You cannot write in it.").assertExists()
         rule.onNodeWithText("Send").assertDoesNotExist()
+        m.closeConversation(); rule.waitForIdle()
         rule.onNodeWithText("Birch Cedar can read your messages sent while Chat Supervision is on.").assertExists()
     }
 
@@ -262,7 +278,8 @@ class ChatCardTest {
 
     @Test fun reactingTogglesMyReaction() {
         val b = FakeChat()
-        show(b)
+        val m = show(b)
+        m.select("a"); rule.waitForIdle()
         rule.onAllNodesWithText("\u2764\uFE0F")[0].performClick()
         rule.waitForIdle()
         assertEquals("react a true", b.log.last())
@@ -271,6 +288,7 @@ class ChatCardTest {
     @Test fun editIsOfferedOnlyInsideItsWindow() {
         val b = FakeChat()
         val m = show(b)
+        m.select("b"); rule.waitForIdle()
         rule.onNodeWithContentDescription("Edit message from you").assertExists()
         rule.onNodeWithContentDescription("Edit message from you").performClick()
         rule.onNodeWithContentDescription("Edit message").performTextInput(" now")
@@ -280,13 +298,15 @@ class ChatCardTest {
     }
 
     @Test fun editIsNotOfferedOncePastThirtyMinutes() {
-        show(FakeChat(), now = "2026-12-23T11:00:00Z")
+        val m = show(FakeChat(), now = "2026-12-23T11:00:00Z")
+        m.select("b"); rule.waitForIdle()
         rule.onNodeWithContentDescription("Edit message from you").assertDoesNotExist()
     }
 
     @Test fun deletingExplainsAndOffersEveryoneOnlyInsideItsWindow() {
         val b = FakeChat()
-        show(b)
+        val m = show(b)
+        m.select("b"); rule.waitForIdle()
         rule.onNodeWithContentDescription("Delete message from you").performClick()
         rule.onNodeWithText(ChatWords.DELETE_FOR_ME).assertExists()
         rule.onNodeWithText(ChatWords.DELETE_FOR_EVERYONE).assertExists()
@@ -297,8 +317,10 @@ class ChatCardTest {
 
     @Test fun reportingNeedsAReasonAndOnlyOthersMessagesCanBeReported() {
         val b = FakeChat()
-        show(b)
+        val m = show(b)
+        m.select("b"); rule.waitForIdle()
         rule.onNodeWithContentDescription("Report message from you").assertDoesNotExist()
+        m.select("a"); rule.waitForIdle()
         rule.onNodeWithContentDescription("Report message from Birch Cedar").performClick()
         rule.onNodeWithText(ChatWords.REPORT_EXPLAINER).assertExists()
         rule.onNodeWithContentDescription("Why are you reporting it").performTextInput("Unkind")
@@ -311,7 +333,7 @@ class ChatCardTest {
         val b = FakeChat()
         b.messages = listOf(msg("b", "On my way", true, edited = true))
         show(b)
-        rule.onNodeWithText("You: On my way (Edited)").assertExists()
+        rule.onNodeWithText("On my way (Edited)").assertExists()
         rule.onNodeWithText("Show earlier versions").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("On my way soon \u00B7 replaced 2026-12-23 10:05 UTC").assertExists()
@@ -319,7 +341,8 @@ class ChatCardTest {
 
     @Test fun startingAConversationNamesIt() {
         val b = FakeChat()
-        show(b)
+        val m = show(b)
+        m.showPage(org.famlogic.core.chat.ChatPage.New); rule.waitForIdle()
         rule.onNodeWithContentDescription("Birch Cedar").performClick()
         rule.onNodeWithContentDescription("Cleo Lake").performClick()
         rule.onNodeWithContentDescription("Name for the conversation").performTextInput("Lake plans")
@@ -338,7 +361,8 @@ class ChatCardTest {
     @Test fun aReviewerOpensAReportAndRemovesTheMessage() {
         val b = FakeChat()
         b.reports = listOf(ChatReport("r1", "a", "c1", "Cleo Lake", "Unkind", "2026-12-23T11:00:00Z", "open", "", ""))
-        show(b, moderate = true)
+        val m = show(b, moderate = true)
+        m.showPage(org.famlogic.core.chat.ChatPage.Settings); rule.waitForIdle()
         rule.onNodeWithText("Cleo Lake: Unkind").assertExists()
         rule.onNodeWithText("Review").performClick()
         rule.waitForIdle()
@@ -350,7 +374,8 @@ class ChatCardTest {
 
     @Test fun aGroupAdminTurnsSupervisionOnAndApprovesAContact() {
         val b = FakeChat()
-        show(b, admin = true)
+        val m = show(b, admin = true)
+        m.showPage(org.famlogic.core.chat.ChatPage.Settings); rule.waitForIdle()
         rule.onNodeWithText("Turn on for Birch Cedar").performClick()
         rule.waitForIdle()
         assertEquals("supervise m2 true", b.log.last())
@@ -359,5 +384,24 @@ class ChatCardTest {
     @Test fun supervisionControlsAreNotShownToAnyoneButAGroupAdmin() {
         show(FakeChat())
         rule.onNodeWithText("Chat Supervision").assertDoesNotExist()
+    }
+
+    @Test @Config(sdk = [35], qualifiers = "w390dp-h780dp-xxhdpi")
+    fun picturesOfTheListAndAConversation() {
+        val dir = java.io.File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots").apply { mkdirs() }
+        val b = FakeChat()
+        b.conversations = listOf(conv("c1", "channel", "Cedar family", unread = 2), conv("c2", "direct", unread = null), conv("c3", "multi", "Trip planning", supervised = true, by = listOf("Cleo Lake")))
+        b.messages = listOf(
+            msg("a", "Dinner at six, who is home?", false, "2026-12-23T09:00:00Z"),
+            msg("b", "On my way", true, "2026-12-23T10:00:00Z", reactions = listOf(ChatReaction("\uD83D\uDC4D", 1, false))),
+            msg("c", "Can someone pick up Robin from practice?", false, "2026-12-23T10:02:00Z"),
+            msg("d", "I can, leaving at five", true, "2026-12-23T10:04:00Z"),
+        )
+        val m = show(b, open = false)
+        rule.onRoot().captureRoboImage(java.io.File(dir, "chat-list-phone.png").path)
+        m.openConversation("c3"); rule.waitForIdle()
+        rule.onRoot().captureRoboImage(java.io.File(dir, "chat-conversation-phone.png").path)
+        m.select("a"); rule.waitForIdle()
+        rule.onRoot().captureRoboImage(java.io.File(dir, "chat-message-actions-phone.png").path)
     }
 }

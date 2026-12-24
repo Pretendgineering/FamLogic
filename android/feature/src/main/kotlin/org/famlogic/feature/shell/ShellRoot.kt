@@ -117,6 +117,13 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
             val corner = remember { mutableStateOf<org.famlogic.core.ui.CornerAdd?>(null) }
             androidx.compose.runtime.CompositionLocalProvider(org.famlogic.core.ui.LocalCornerAdd provides corner) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
+            // Chat is a full-height screen: a list of conversations, then one conversation with its message box fixed at the bottom.
+            val chatGroup = state.active
+            if (state.screen is Screen.Main && state.section == Section.Chat && chatGroup != null && mayChat) {
+                val mayModerate = state.permitted?.contains("chat.moderate") == true
+                LaunchedEffect(chatGroup.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(chatGroup.groupId, chatGroup.membershipId, chatGroup.isGroupAdmin, mayModerate) }
+                Box(Modifier.fillMaxSize().padding(horizontal = Fam.space(4))) { org.famlogic.feature.chat.ChatCard(model.chat, model::newPollsModel) }
+            } else
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Fam.space(4)).padding(bottom = if (corner.value != null) 88.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(Fam.space(4)),
@@ -385,7 +392,7 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
             for ((section, parts) in GroupFeature.grouped(active.isGroupAdmin, state.viewable)) {
                 FamText(section.label, style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
                 for (f in parts) {
-                    FamButton(f.label, { part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
+                    FamButton(f.label, { if (f == GroupFeature.Chat) model.go(Section.Chat) else part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
                     FamText(f.hint, style = FamTextStyle.Hint, color = Fam.colors.muted)
                 }
             }

@@ -180,8 +180,14 @@ sealed interface ChatAction {
 
 data class ChatScheduleEdit(val id: String, val text: String, val when_: String)
 
+/** Which Chat page is showing: the list of conversations (or the open one), starting a conversation, or Chat's settings. */
+enum class ChatPage { List, New, Settings }
+
 data class ChatState(
     val loaded: Boolean = false,
+    val page: ChatPage = ChatPage.List,
+    /** The message whose actions (react, edit, delete, pin, report) are showing; empty when none. */
+    val selected: String = "",
     val members: List<Member> = emptyList(),
     val conversations: List<ChatConversation> = emptyList(),
     val openId: String = "",
@@ -281,7 +287,6 @@ class ChatModel(
             _state.update { s ->
                 s.copy(
                     loaded = true, members = members, conversations = conversations, supervision = sup, scheduled = scheduled, blocked = blocked, fileKinds = kinds, canModerate = moderator, reports = reports,
-                    openId = s.openId.ifEmpty { conversations.firstOrNull()?.id.orEmpty() },
                 )
             }
             loadMessages()
@@ -326,8 +331,12 @@ class ChatModel(
         }
     }
 
+    fun showPage(p: ChatPage) = _state.update { it.copy(page = p, error = "", note = "") }
+    fun closeConversation() = _state.update { it.copy(openId = "", messages = emptyList(), pins = emptyList(), action = null, poll = null, selected = "", adding = false, note = "") }
+    fun select(id: String) = _state.update { it.copy(selected = if (it.selected == id) "" else id) }
+
     fun openConversation(id: String) {
-        _state.update { it.copy(openId = id, messages = emptyList(), action = null, poll = null, adding = false, addIds = emptySet(), opened = emptyMap(), note = "") }
+        _state.update { it.copy(page = ChatPage.List, selected = "", openId = id, messages = emptyList(), action = null, poll = null, adding = false, addIds = emptySet(), opened = emptyMap(), note = "") }
         scope.launch { loadMessages() }
     }
 
@@ -452,7 +461,7 @@ class ChatModel(
         if (s.withIds.isEmpty()) return
         act("start", "Started.", "Could not start this conversation.") { b, g ->
             val c = b.start(g, s.withIds.toList(), if (s.withIds.size > 1) s.title.trim() else "")
-            _state.update { it.copy(openId = c.id, withIds = emptySet(), title = "") }
+            _state.update { it.copy(page = ChatPage.List, openId = c.id, withIds = emptySet(), title = "") }
         }
     }
 
