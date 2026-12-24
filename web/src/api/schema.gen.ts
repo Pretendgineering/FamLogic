@@ -8905,6 +8905,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/health/care/{memberId}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a visit note to someone I care for
+         * @description Only for a carer the person allowed to add visit notes and illness episodes. It joins the person's own list and says who added it.
+         */
+        post: operations["addHealthCareAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{memberId}/illnesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an illness episode for someone I care for
+         * @description Only for a carer the person allowed to add visit notes and illness episodes. It joins the person's own list and says who added it.
+         */
+        post: operations["addHealthCareIllness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/appointments/{appointmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back a visit note I added for someone I care for */
+        delete: operations["deleteHealthCareAppointment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/illnesses/{illnessId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                illnessId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back an illness episode I added for someone I care for */
+        delete: operations["deleteHealthCareIllness"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -13647,6 +13733,10 @@ export interface components {
             canEnd: boolean;
             /** @description The carer may record that a dose was given. */
             logDoses?: boolean;
+            /** @description The carer may read the person's visit notes and illness episodes. */
+            readEpisodes?: boolean;
+            /** @description The carer may also add visit notes and illness episodes to the person's lists. */
+            addEpisodes?: boolean;
         };
         HealthCareList: {
             grants: components["schemas"]["HealthCareGrant"][];
@@ -13662,6 +13752,10 @@ export interface components {
             endsOn?: string;
             /** @description Let the carer record that a dose was given. Needs the medicines section. */
             logDoses?: boolean;
+            /** @description Let the carer read visit notes and illness episodes. Off when left out. */
+            readEpisodes?: boolean;
+            /** @description Let the carer also add them. Needs readEpisodes. */
+            addEpisodes?: boolean;
         };
         HealthCareRecords: {
             sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
@@ -13672,6 +13766,14 @@ export interface components {
             doses?: components["schemas"]["HealthDose"][];
             /** @description I may record that a dose was given. */
             canLog?: boolean;
+            /** @description A grant lets me read this person's visit notes and illness episodes. */
+            readEpisodes?: boolean;
+            /** @description I may add visit notes and illness episodes for this person. */
+            canAddEpisodes?: boolean;
+            /** @description Visit notes, only when readEpisodes. */
+            appointments?: components["schemas"]["HealthAppointment"][];
+            /** @description Illness episodes, only when readEpisodes. */
+            illnesses?: components["schemas"]["HealthIllness"][];
         };
         AddHealthConditionRequest: {
             /** @enum {string} */
@@ -13699,6 +13801,8 @@ export interface components {
             questions: string[];
             notes: string;
             done: boolean;
+            /** @description The carer who added it. Left out when the person made it. */
+            by?: string;
         };
         HealthAppointmentList: {
             appointments: components["schemas"]["HealthAppointment"][];
@@ -13731,6 +13835,8 @@ export interface components {
             /** @description A day, or empty while it goes on. */
             ended: string;
             log: components["schemas"]["HealthIllnessLine"][];
+            /** @description The carer who added it. Left out when the person made it. */
+            by?: string;
         };
         HealthIllnessList: {
             illnesses: components["schemas"]["HealthIllness"][];
@@ -48281,6 +48387,192 @@ export interface operations {
             path: {
                 groupId: string;
                 doseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthCareAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthAppointmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthAppointment"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthCareIllness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthIllnessRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthIllness"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthCareAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthCareIllness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                illnessId: string;
             };
             cookie?: never;
         };

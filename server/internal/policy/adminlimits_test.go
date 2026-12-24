@@ -140,6 +140,7 @@ func TestTheTestsNamedAsProofOfAnAdminLimitStillExist(t *testing.T) {
 		"TestAGroupAdminNamesCarersForAYoungerChildWhoCannotEndThem",
 		"TestATeenagerNamesAndEndsTheirOwnCarersAndNobodyCanOverrideThem",
 		"TestACarerAllowedToLogDosesRecordsThemInThePersonsHistory",
+		"TestACarerReadsAndAddsVisitNotesAndEpisodesOnlyWhenTheGrantSaysSo",
 	} {
 		if !strings.Contains(src.String(), "func "+name+"(") {
 			t.Errorf("the proof test %s no longer exists", name)

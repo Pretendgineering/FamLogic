@@ -886,6 +886,12 @@ export class Api {
   nameHealthCarer = (groupId: string, body: NameHealthCarerRequest) => this.call<HealthCareGrant>('POST', this.carePath(groupId), body);
   endHealthCare = (groupId: string, grantId: string) => this.call<void>('DELETE', `${this.carePath(groupId)}/${encodeURIComponent(grantId)}`);
   healthCareRecords = (groupId: string, memberId: string) => this.call<HealthCareRecords>('GET', `${this.carePath(groupId)}/${encodeURIComponent(memberId)}/records`);
+  addHealthCareAppointment = (groupId: string, memberId: string, body: components['schemas']['AddHealthAppointmentRequest']) =>
+    this.call<HealthAppointment>('POST', `/v1/groups/${encodeURIComponent(groupId)}/health/care/${encodeURIComponent(memberId)}/appointments`, body);
+  addHealthCareIllness = (groupId: string, memberId: string, body: components['schemas']['AddHealthIllnessRequest']) =>
+    this.call<HealthIllness>('POST', `/v1/groups/${encodeURIComponent(groupId)}/health/care/${encodeURIComponent(memberId)}/illnesses`, body);
+  deleteHealthCareAppointment = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/health/care/appointments/${encodeURIComponent(id)}`);
+  deleteHealthCareIllness = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/health/care/illnesses/${encodeURIComponent(id)}`);
   addHealthCareDose = (groupId: string, memberId: string, medicineId: string, body: AddHealthDoseRequest) =>
     this.call<HealthDoseAdded>('POST', `${this.carePath(groupId)}/${encodeURIComponent(memberId)}/medicines/${encodeURIComponent(medicineId)}/doses`, body);
   deleteHealthCareDose = (groupId: string, doseId: string) => this.call<void>('DELETE', `${this.carePath(groupId)}/doses/${encodeURIComponent(doseId)}`);

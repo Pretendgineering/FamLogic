@@ -337,4 +337,39 @@ func TestHealthCareGrantsAPI(t *testing.T) {
 	if rec := do(h, "GET", g+"/care/"+mem["Casey"]+"/records", rt.Token, nil); rec.Code != 404 {
 		t.Fatalf("read after it ended: %d", rec.Code)
 	}
+	// A grant that lets a carer read and add visit notes and illness episodes: they join the child's own lists.
+	if rec := do(h, "POST", g+"/care", jt.Token, map[string]any{"subject": mem["Casey"], "carer": mem["Robin"], "addEpisodes": true}); rec.Code != 400 {
+		t.Fatalf("adding without reading: %d", rec.Code)
+	}
+	rec = do(h, "POST", g+"/care", jt.Token, map[string]any{"subject": mem["Casey"], "carer": mem["Robin"], "readEpisodes": true, "addEpisodes": true})
+	gr = HealthCareGrant{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &gr)
+	if rec.Code != 201 || gr.ReadEpisodes == nil || !*gr.ReadEpisodes || gr.AddEpisodes == nil || !*gr.AddEpisodes {
+		t.Fatalf("name a carer with episodes: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", g+"/care/"+mem["Casey"]+"/illnesses", rt.Token, map[string]any{"title": "Cold", "started": "2026-12-20", "changeId": "i1"})
+	var il HealthIllness
+	_ = json.Unmarshal(rec.Body.Bytes(), &il)
+	if rec.Code != 201 || il.By == nil || *il.By != mem["Robin"] {
+		t.Fatalf("a carer's episode: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/care/"+mem["Casey"]+"/appointments", rt.Token, map[string]any{"title": "Check-up", "day": "2027-01-10", "changeId": "a1"}); rec.Code != 201 {
+		t.Fatalf("a carer's visit note: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/care/"+mem["Casey"]+"/illnesses", jt.Token, map[string]any{"title": "Cold", "started": "2026-12-20", "changeId": "i2"}); rec.Code != 404 {
+		t.Fatalf("a Group Admin who is not the carer added an episode: %d", rec.Code)
+	}
+	rec = do(h, "GET", g+"/care/"+mem["Casey"]+"/records", rt.Token, nil)
+	rr = HealthCareRecords{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &rr)
+	if rec.Code != 200 || rr.Illnesses == nil || len(*rr.Illnesses) != 1 || rr.Appointments == nil || len(*rr.Appointments) != 1 || rr.CanAddEpisodes == nil {
+		t.Fatalf("the carer reads them back: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "GET", g+"/illnesses", ct.Token, nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), mem["Robin"]) {
+		t.Fatalf("the child's own list says who added it: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", g+"/illnesses/"+il.Id, ct.Token, nil); rec.Code != 204 {
+		t.Fatalf("the child takes it back: %d", rec.Code)
+	}
 }

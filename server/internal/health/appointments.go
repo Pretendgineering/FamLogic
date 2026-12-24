@@ -28,6 +28,8 @@ type Appointment struct {
 	Questions []string
 	Notes     string
 	Done      bool
+	// By is the carer who added it. Empty when the person made it.
+	By string
 }
 
 // AppointmentInput creates one.
@@ -143,18 +145,13 @@ func (s *Service) ListAppointments(ctx context.Context, a Actor) ([]Appointment,
 			out = append(out, appointmentOf(r))
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool {
-		if out[i].Done != out[j].Done {
-			return !out[i].Done
-		}
-		if out[i].On != out[j].On {
-			if out[i].On == "" || out[j].On == "" {
-				return out[i].On != ""
-			}
-			return out[i].On < out[j].On
-		}
-		return strings.ToLower(out[i].Title) < strings.ToLower(out[j].Title)
-	})
+	// What a carer added for the person is part of their list, marked with who added it.
+	aps, _, err := s.careNotes(ctx, a.GroupID, me)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, aps...)
+	sortAppointments(out)
 	return out, nil
 }
 
@@ -198,8 +195,27 @@ func (s *Service) RemoveAppointment(ctx context.Context, a Actor, id string) err
 	if err := s.may(ctx, a, "delete_own"); err != nil {
 		return err
 	}
+	if strings.HasPrefix(id, noteIDPrefix) {
+		return s.removeNoteOf(ctx, a, id, "appointment")
+	}
 	if _, _, err := s.mineOf(ctx, a, id, typeAppointment); err != nil {
 		return err
 	}
 	return s.Records.Delete(ctx, a, id)
+}
+
+// sortAppointments puts the ones to come first by day, then the done ones.
+func sortAppointments(out []Appointment) {
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Done != out[j].Done {
+			return !out[i].Done
+		}
+		if out[i].On != out[j].On {
+			if out[i].On == "" || out[j].On == "" {
+				return out[i].On != ""
+			}
+			return out[i].On < out[j].On
+		}
+		return strings.ToLower(out[i].Title) < strings.ToLower(out[j].Title)
+	})
 }

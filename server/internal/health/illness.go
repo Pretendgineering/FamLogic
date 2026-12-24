@@ -32,6 +32,8 @@ type Illness struct {
 	Started  string
 	Ended    string
 	Log      []IllnessLine
+	// By is the carer who added it. Empty when the person made it.
+	By string
 }
 
 // IllnessInput creates one.
@@ -132,8 +134,18 @@ func (s *Service) ListIllnesses(ctx context.Context, a Actor) ([]Illness, error)
 			out = append(out, illnessOf(r))
 		}
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Started > out[j].Started })
+	_, ills, err := s.careNotes(ctx, a.GroupID, me)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, ills...)
+	sortIllnesses(out)
 	return out, nil
+}
+
+// sortIllnesses puts the newest episode first.
+func sortIllnesses(out []Illness) {
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Started > out[j].Started })
 }
 
 // EditIllness changes one of the actor's own at a revision they have seen.
@@ -172,6 +184,9 @@ func (s *Service) EditIllness(ctx context.Context, a Actor, id string, base int,
 func (s *Service) RemoveIllness(ctx context.Context, a Actor, id string) error {
 	if err := s.may(ctx, a, "delete_own"); err != nil {
 		return err
+	}
+	if strings.HasPrefix(id, noteIDPrefix) {
+		return s.removeNoteOf(ctx, a, id, "illness")
 	}
 	if _, _, err := s.mineOf(ctx, a, id, typeIllness); err != nil {
 		return err

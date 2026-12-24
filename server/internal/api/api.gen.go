@@ -8890,6 +8890,9 @@ type HealthStatus string
 
 // HealthAppointment defines model for HealthAppointment.
 type HealthAppointment struct {
+	// By The carer who added it. Left out when the person made it.
+	By *string `json:"by,omitempty"`
+
 	// Day The day of the visit, or empty.
 	Day       string   `json:"day"`
 	Done      bool     `json:"done"`
@@ -8907,6 +8910,9 @@ type HealthAppointmentList struct {
 
 // HealthCareGrant defines model for HealthCareGrant.
 type HealthCareGrant struct {
+	// AddEpisodes The carer may also add visit notes and illness episodes to the person's lists.
+	AddEpisodes *bool `json:"addEpisodes,omitempty"`
+
 	// CanEnd I may end this access now.
 	CanEnd bool `json:"canEnd"`
 
@@ -8922,9 +8928,12 @@ type HealthCareGrant struct {
 	LogDoses *bool `json:"logDoses,omitempty"`
 
 	// Mine The records are mine.
-	Mine     bool                      `json:"mine"`
-	NamedBy  string                    `json:"namedBy"`
-	Sections []HealthCareGrantSections `json:"sections"`
+	Mine    bool   `json:"mine"`
+	NamedBy string `json:"namedBy"`
+
+	// ReadEpisodes The carer may read the person's visit notes and illness episodes.
+	ReadEpisodes *bool                     `json:"readEpisodes,omitempty"`
+	Sections     []HealthCareGrantSections `json:"sections"`
 
 	// Subject The membership the records belong to.
 	Subject string `json:"subject"`
@@ -8940,15 +8949,27 @@ type HealthCareList struct {
 
 // HealthCareRecords defines model for HealthCareRecords.
 type HealthCareRecords struct {
+	// Appointments Visit notes, only when readEpisodes.
+	Appointments *[]HealthAppointment `json:"appointments,omitempty"`
+
+	// CanAddEpisodes I may add visit notes and illness episodes for this person.
+	CanAddEpisodes *bool `json:"canAddEpisodes,omitempty"`
+
 	// CanLog I may record that a dose was given.
 	CanLog     *bool             `json:"canLog,omitempty"`
 	Conditions []HealthCondition `json:"conditions"`
 
 	// Doses The history of the medicines the carer reads, the person's own and those a carer gave, newest first.
-	Doses     *[]HealthDose               `json:"doses,omitempty"`
-	Entries   []HealthEntry               `json:"entries"`
-	Medicines []HealthMedicine            `json:"medicines"`
-	Sections  []HealthCareRecordsSections `json:"sections"`
+	Doses   *[]HealthDose `json:"doses,omitempty"`
+	Entries []HealthEntry `json:"entries"`
+
+	// Illnesses Illness episodes, only when readEpisodes.
+	Illnesses *[]HealthIllness `json:"illnesses,omitempty"`
+	Medicines []HealthMedicine `json:"medicines"`
+
+	// ReadEpisodes A grant lets me read this person's visit notes and illness episodes.
+	ReadEpisodes *bool                       `json:"readEpisodes,omitempty"`
+	Sections     []HealthCareRecordsSections `json:"sections"`
 }
 
 // HealthCareRecordsSections defines model for HealthCareRecords.Sections.
@@ -9045,6 +9066,9 @@ type HealthEntryList struct {
 
 // HealthIllness defines model for HealthIllness.
 type HealthIllness struct {
+	// By The carer who added it. Left out when the person made it.
+	By *string `json:"by,omitempty"`
+
 	// Ended A day, or empty while it goes on.
 	Ended    string              `json:"ended"`
 	Id       string              `json:"id"`
@@ -11023,6 +11047,9 @@ type MySettingList struct {
 
 // NameHealthCarerRequest defines model for NameHealthCarerRequest.
 type NameHealthCarerRequest struct {
+	// AddEpisodes Let the carer also add them. Needs readEpisodes.
+	AddEpisodes *bool `json:"addEpisodes,omitempty"`
+
 	// Carer The membership that may read.
 	Carer string `json:"carer"`
 
@@ -11031,6 +11058,9 @@ type NameHealthCarerRequest struct {
 
 	// LogDoses Let the carer record that a dose was given. Needs the medicines section.
 	LogDoses *bool `json:"logDoses,omitempty"`
+
+	// ReadEpisodes Let the carer read visit notes and illness episodes. Off when left out.
+	ReadEpisodes *bool `json:"readEpisodes,omitempty"`
 
 	// Sections Leave out for every section.
 	Sections *[]NameHealthCarerRequestSections `json:"sections,omitempty"`
@@ -14759,6 +14789,12 @@ type EditHealthAppointmentJSONRequestBody = EditHealthAppointmentRequest
 
 // NameHealthCarerJSONRequestBody defines body for NameHealthCarer for application/json ContentType.
 type NameHealthCarerJSONRequestBody = NameHealthCarerRequest
+
+// AddHealthCareAppointmentJSONRequestBody defines body for AddHealthCareAppointment for application/json ContentType.
+type AddHealthCareAppointmentJSONRequestBody = AddHealthAppointmentRequest
+
+// AddHealthCareIllnessJSONRequestBody defines body for AddHealthCareIllness for application/json ContentType.
+type AddHealthCareIllnessJSONRequestBody = AddHealthIllnessRequest
 
 // AddHealthCareDoseJSONRequestBody defines body for AddHealthCareDose for application/json ContentType.
 type AddHealthCareDoseJSONRequestBody = AddHealthDoseRequest

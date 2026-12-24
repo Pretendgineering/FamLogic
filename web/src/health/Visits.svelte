@@ -1,8 +1,9 @@
 <script lang="ts">
   // Notes to get ready for a visit: what it is, the day, the questions to ask. Private to the
-  // person. Nothing here is put on the calendar or shared with a carer.
+  // person, and to any carer they have let read them. Nothing here is put on the calendar. A note a carer added
+  // says who added it and can be taken back, not changed.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HealthAppointment } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HealthAppointment, type Member } from '../api/client';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -13,6 +14,8 @@
 
   let items = $state<HealthAppointment[]>([]);
   let loaded = $state(false);
+  let members = $state<Member[]>([]);
+  const named = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'a carer';
   let error = $state('');
   let busy = $state('');
   let open = $state(false);
@@ -32,7 +35,10 @@
       loaded = true;
     }
   }
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    api.members(group.groupId).then((r) => (members = r.members)).catch(() => {});
+  });
   $effect(() => {
     void refresh;
     void load();
@@ -87,7 +93,7 @@
 
 <section class="visits" aria-label="Visit notes">
   {#if error && !open}<Banner kind="error">{error}</Banner>{/if}
-  <Banner kind="warn">These notes are private to you. They are not put on the calendar and a carer cannot read them. If you want the visit on the calendar, add it there with just its name and day.</Banner>
+  <Banner kind="warn">These notes are private to you, and to any carer you have let read them. They are not put on the calendar. If you want the visit on the calendar, add it there with just its name and day.</Banner>
   <div class="acts"><Button onclick={() => start(null)}>Add a visit note</Button></div>
   {#if loaded && items.length === 0}
     <EmptyState what="No visit notes yet." />
@@ -100,9 +106,12 @@
             <ul class="qs">{#each a.questions as q, i (i)}<li>{q}</li>{/each}</ul>
           {/if}
           {#if a.notes}<p class="note">{a.notes}</p>{/if}
+          {#if a.by}<p class="quiet">Added by {named(a.by)}</p>{/if}
           <div class="acts">
-            <Button variant="secondary" onclick={() => start(a)}>Change {a.title}</Button>
-            <Button variant="secondary" disabled={busy === 't' + a.id} onclick={() => void tick(a)}>{a.done ? `Reopen ${a.title}` : `Mark ${a.title} done`}</Button>
+            {#if !a.by}
+              <Button variant="secondary" onclick={() => start(a)}>Change {a.title}</Button>
+              <Button variant="secondary" disabled={busy === 't' + a.id} onclick={() => void tick(a)}>{a.done ? `Reopen ${a.title}` : `Mark ${a.title} done`}</Button>
+            {/if}
             <Button variant="secondary" disabled={busy === 'd' + a.id} onclick={() => void remove(a)}>Delete {a.title}</Button>
           </div>
         </li>

@@ -23536,6 +23536,172 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{memberId}/appointments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addHealthCareAppointment
+      summary: Add a visit note to someone I care for
+      description: Only for a carer the person allowed to add visit notes and illness episodes. It joins the person's own list and says who added it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthAppointmentRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAppointment'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{memberId}/illnesses:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addHealthCareIllness
+      summary: Add an illness episode for someone I care for
+      description: Only for a carer the person allowed to add visit notes and illness episodes. It joins the person's own list and says who added it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthIllnessRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthIllness'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/appointments/{appointmentId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteHealthCareAppointment
+      summary: Take back a visit note I added for someone I care for
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/illnesses/{illnessId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: illnessId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteHealthCareIllness
+      summary: Take back an illness episode I added for someone I care for
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/progress:
     parameters:
       - name: groupId
@@ -34669,6 +34835,8 @@ components:
         mine: {type: boolean, description: "The records are mine."}
         canEnd: {type: boolean, description: "I may end this access now."}
         logDoses: {type: boolean, description: "The carer may record that a dose was given."}
+        readEpisodes: {type: boolean, description: "The carer may read the person's visit notes and illness episodes."}
+        addEpisodes: {type: boolean, description: "The carer may also add visit notes and illness episodes to the person's lists."}
     HealthCareList:
       type: object
       required: [grants]
@@ -34688,6 +34856,8 @@ components:
           items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
         endsOn: {type: string, description: "A day, when the access ends by itself."}
         logDoses: {type: boolean, description: "Let the carer record that a dose was given. Needs the medicines section."}
+        readEpisodes: {type: boolean, description: "Let the carer read visit notes and illness episodes. Off when left out."}
+        addEpisodes: {type: boolean, description: "Let the carer also add them. Needs readEpisodes."}
     HealthCareRecords:
       type: object
       required: [sections, entries, medicines, conditions]
@@ -34709,6 +34879,16 @@ components:
           description: "The history of the medicines the carer reads, the person's own and those a carer gave, newest first."
           items: {$ref: '#/components/schemas/HealthDose'}
         canLog: {type: boolean, description: "I may record that a dose was given."}
+        readEpisodes: {type: boolean, description: "A grant lets me read this person's visit notes and illness episodes."}
+        canAddEpisodes: {type: boolean, description: "I may add visit notes and illness episodes for this person."}
+        appointments:
+          type: array
+          description: "Visit notes, only when readEpisodes."
+          items: {$ref: '#/components/schemas/HealthAppointment'}
+        illnesses:
+          type: array
+          description: "Illness episodes, only when readEpisodes."
+          items: {$ref: '#/components/schemas/HealthIllness'}
     AddHealthConditionRequest:
       type: object
       required: [kind, name, changeId]
@@ -34764,6 +34944,9 @@ components:
           type: string
         done:
           type: boolean
+        by:
+          type: string
+          description: The carer who added it. Left out when the person made it.
     HealthAppointmentList:
       type: object
       required: [appointments]
@@ -34836,6 +35019,9 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HealthIllnessLine'
+        by:
+          type: string
+          description: The carer who added it. Left out when the person made it.
     HealthIllnessList:
       type: object
       required: [illnesses]

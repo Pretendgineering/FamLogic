@@ -3,7 +3,7 @@
   // person's own words. Private to them. They choose which episodes go on a printed summary,
   // for a doctor or a school; nothing is sent anywhere.
   import { onMount, tick } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HealthIllness, type HealthIllnessLine } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HealthIllness, type HealthIllnessLine, type Member } from '../api/client';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -14,6 +14,8 @@
 
   let items = $state<HealthIllness[]>([]);
   let loaded = $state(false);
+  let members = $state<Member[]>([]);
+  const named = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'a carer';
   let error = $state('');
   let busy = $state('');
   let open = $state(false);
@@ -35,7 +37,10 @@
       loaded = true;
     }
   }
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    api.members(group.groupId).then((r) => (members = r.members)).catch(() => {});
+  });
   $effect(() => {
     void refresh;
     void load();
@@ -86,7 +91,7 @@
 
 <section class="eps" aria-label="Illness episodes">
   {#if error && !open}<Banner kind="error">{error}</Banner>{/if}
-  <Banner kind="warn">These notes are private to you and a carer cannot read them. You choose which episodes go on a printed summary.</Banner>
+  <Banner kind="warn">These notes are private to you, and to any carer you have let read them. You choose which episodes go on a printed summary.</Banner>
   <div class="acts">
     <Button onclick={() => start(null)}>Add an episode</Button>
     {#if chosen.length > 0}<Button variant="secondary" onclick={() => void print()}>Print {chosen.length === 1 ? 'the chosen episode' : `the ${chosen.length} chosen episodes`}</Button>{/if}
@@ -101,8 +106,9 @@
           {#if i.log.length}
             <dl>{#each i.log as l, k (k)}<dt>{l.day}</dt><dd>{l.text}</dd>{/each}</dl>
           {/if}
+          {#if i.by}<p class="quiet">Added by {named(i.by)}</p>{/if}
           <div class="acts">
-            <Button variant="secondary" onclick={() => start(i)}>Change {i.title}</Button>
+            {#if !i.by}<Button variant="secondary" onclick={() => start(i)}>Change {i.title}</Button>{/if}
             <Button variant="secondary" disabled={busy === 'd' + i.id} onclick={() => void remove(i)}>Delete {i.title}</Button>
           </div>
         </li>
