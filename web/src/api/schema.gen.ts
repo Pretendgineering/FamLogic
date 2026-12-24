@@ -9082,6 +9082,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/pays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Pay schedule - list
+         * @description My pay schedules: money I say I expect, entered by hand. They are private to my ledger and are used only in my own forecast; the family's bills have none.
+         */
+        get: operations["listLedgerPays"];
+        put?: never;
+        /**
+         * Pay schedule - add
+         * @description Adds a pay schedule: an amount, how often (once, every week, every two weeks or every month) and the next pay day, optionally into one of my accounts. FamLogic reads no bank and guesses no income. A retry with the same change id adds it once.
+         */
+        post: operations["createLedgerPay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/pays/{payId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                payId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pay schedule - change
+         * @description Changes a pay schedule. Its currency stays.
+         */
+        put: operations["updateLedgerPay"];
+        post?: never;
+        /**
+         * Pay schedule - remove
+         * @description Removes a pay schedule.
+         */
+        delete: operations["deleteLedgerPay"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/ledger/subscriptions": {
         parameters: {
             query?: never;
@@ -18167,8 +18220,13 @@ export interface components {
             available: number;
             /** Format: int64 */
             left: number;
-            /** @description True when what falls due is more than the cash on hand. */
+            /** @description True when what falls due is more than the cash on hand plus the pay I said to expect. */
             short: boolean;
+            /**
+             * Format: int64
+             * @description The pay from my own pay schedule expected in the window, counted in left.
+             */
+            income?: number;
         };
         LedgerForecastWindow: {
             currency: string;
@@ -18187,6 +18245,45 @@ export interface components {
             currencies: components["schemas"]["LedgerForecastCurrency"][];
             accounts: components["schemas"]["LedgerForecastAccount"][];
             periods: components["schemas"]["LedgerForecastWindow"][];
+            /** @description Expected pay days from my own pay schedule. Never in the family's forecast. */
+            income?: components["schemas"]["LedgerForecastIncome"][];
+        };
+        LedgerPay: {
+            id: string;
+            name: string;
+            currency: string;
+            /**
+             * Format: int64
+             * @description Minor units.
+             */
+            amount: number;
+            /** @description The next pay day. */
+            start: string;
+            /** @description Empty for once, or FREQ=WEEKLY, FREQ=WEEKLY;INTERVAL=2 or FREQ=MONTHLY. */
+            rule?: string;
+            accountId?: string;
+        };
+        LedgerPayList: {
+            pays: components["schemas"]["LedgerPay"][];
+        };
+        LedgerPayRequest: {
+            name: string;
+            /** @description Needed when adding. */
+            currency?: string;
+            /** Format: int64 */
+            amount: number;
+            start: string;
+            rule?: string;
+            accountId?: string;
+            changeId: string;
+        };
+        LedgerForecastIncome: {
+            date: string;
+            name: string;
+            currency: string;
+            /** Format: int64 */
+            amount: number;
+            accountId?: string;
         };
         LedgerBillOccurrenceList: {
             occurrences: components["schemas"]["LedgerBillOccurrence"][];
@@ -50020,6 +50117,210 @@ export interface operations {
                 };
             };
             /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerPays: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pay schedules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerPayList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerPay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerPayRequest"];
+            };
+        };
+        responses: {
+            /** @description The new pay schedule. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerPay"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerPay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                payId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerPayRequest"];
+            };
+        };
+        responses: {
+            /** @description The pay schedule. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerPay"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerPay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                payId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
             404: {
                 headers: {
                     [name: string]: unknown;

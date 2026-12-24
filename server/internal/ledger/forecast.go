@@ -52,7 +52,17 @@ type ForecastAccount struct {
 	Short    bool   `json:"short"`
 }
 
-// ForecastCurrency is what the window asks for in one currency against the cash on hand.
+// ForecastIncome is one expected pay day from the person's own pay schedule.
+type ForecastIncome struct {
+	Date      string `json:"date"`
+	Name      string `json:"name"`
+	Currency  string `json:"currency"`
+	Amount    int64  `json:"amount"`
+	AccountID string `json:"accountId,omitempty"`
+}
+
+// ForecastCurrency is what the window asks for in one currency against the cash on hand and the pay the person
+// said to expect. Left is the cash plus that pay, less what falls due.
 type ForecastCurrency struct {
 	Currency    string `json:"currency"`
 	Obligations int64  `json:"obligations"`
@@ -61,6 +71,7 @@ type ForecastCurrency struct {
 	Available   int64  `json:"available"`
 	Left        int64  `json:"left"`
 	Short       bool   `json:"short"`
+	Income      int64  `json:"income"`
 }
 
 // ForecastPeriod is what falls due in one pay period in one currency.
@@ -81,6 +92,7 @@ type Forecast struct {
 	Currencies []ForecastCurrency `json:"currencies"`
 	Accounts   []ForecastAccount  `json:"accounts"`
 	Periods    []ForecastPeriod   `json:"periods"`
+	Income     []ForecastIncome   `json:"income"`
 }
 
 // estimateOf averages the totals paid on a bill's last settled due dates. It reports false with no history.
@@ -161,9 +173,13 @@ func (s *Service) Forecast(ctx context.Context, a records.Actor, days int, perio
 	if err != nil {
 		return Forecast{}, err
 	}
+	pays, _, err := s.loadPays(ctx, a)
+	if err != nil {
+		return Forecast{}, err
+	}
 	today := s.today()
 	hi := today.AddDate(0, 0, days)
-	out := Forecast{From: fmtDay(today), To: fmtDay(hi), Period: period, Items: []ForecastItem{}, Currencies: []ForecastCurrency{}, Accounts: []ForecastAccount{}, Periods: []ForecastPeriod{}}
+	out := Forecast{From: fmtDay(today), To: fmtDay(hi), Period: period, Items: []ForecastItem{}, Currencies: []ForecastCurrency{}, Accounts: []ForecastAccount{}, Periods: []ForecastPeriod{}, Income: []ForecastIncome{}}
 
 	occs, err := s.occurrencesFrom(sn, today.AddDate(0, 0, -90), hi, "")
 	if err != nil {
@@ -230,6 +246,24 @@ func (s *Service) Forecast(ctx context.Context, a records.Actor, days int, perio
 		return x.Name < y.Name
 	})
 
+	if !s.Household {
+		for _, p := range pays {
+			ds, err := p.payDays(today, hi)
+			if err != nil {
+				return Forecast{}, err
+			}
+			for _, d := range ds {
+				out.Income = append(out.Income, ForecastIncome{Date: d, Name: p.Name, Currency: p.Currency, Amount: p.Amount, AccountID: p.AccountID})
+			}
+		}
+		sort.SliceStable(out.Income, func(i, j int) bool {
+			if out.Income[i].Date != out.Income[j].Date {
+				return out.Income[i].Date < out.Income[j].Date
+			}
+			return out.Income[i].Name < out.Income[j].Name
+		})
+	}
+
 	// Cash on hand and how each account runs.
 	accts, _, err := s.Accounts(ctx, a)
 	if err != nil {
@@ -247,26 +281,49 @@ func (s *Service) Forecast(ctx context.Context, a records.Actor, days int, perio
 			hasCash[ac.Currency] = true
 		}
 	}
+	touched := map[string]bool{}
+	for _, it := range out.Items {
+		touched[it.AccountID] = true
+	}
+	for _, in := range out.Income {
+		touched[in.AccountID] = true
+	}
 	for _, ac := range accts {
-		if ac.Archived {
-			continue
-		}
-		for _, it := range out.Items {
-			if it.AccountID == ac.ID && it.Currency == ac.Currency {
-				fa := ForecastAccount{ID: ac.ID, Name: ac.Name, Currency: ac.Currency, Balance: ac.Balance, Lowest: ac.Balance, LowestOn: out.From, Ending: ac.Balance}
-				byID[ac.ID] = &fa
-				break
-			}
+		if !ac.Archived && touched[ac.ID] {
+			fa := ForecastAccount{ID: ac.ID, Name: ac.Name, Currency: ac.Currency, Balance: ac.Balance, Lowest: ac.Balance, LowestOn: out.From, Ending: ac.Balance}
+			byID[ac.ID] = &fa
 		}
 	}
-	for _, it := range out.Items { // already in date order
-		fa := byID[it.AccountID]
-		if fa == nil || it.Currency != fa.Currency {
+	// What falls due and what comes in, in day order. On one day the bills go first, so a shortfall is not hidden
+	// by a pay that may arrive later in the day.
+	type move struct {
+		date    string
+		pay     bool
+		amount  int64
+		account string
+		cur     string
+	}
+	var moves []move
+	for _, it := range out.Items {
+		moves = append(moves, move{it.Date, false, -it.Amount, it.AccountID, it.Currency})
+	}
+	for _, in := range out.Income {
+		moves = append(moves, move{in.Date, true, in.Amount, in.AccountID, in.Currency})
+	}
+	sort.SliceStable(moves, func(i, j int) bool {
+		if moves[i].date != moves[j].date {
+			return moves[i].date < moves[j].date
+		}
+		return !moves[i].pay && moves[j].pay
+	})
+	for _, m := range moves {
+		fa := byID[m.account]
+		if fa == nil || m.cur != fa.Currency {
 			continue
 		}
-		fa.Ending -= it.Amount
+		fa.Ending += m.amount
 		if fa.Ending < fa.Lowest {
-			fa.Lowest, fa.LowestOn = fa.Ending, it.Date
+			fa.Lowest, fa.LowestOn = fa.Ending, m.date
 		}
 	}
 	for _, ac := range accts {
@@ -301,8 +358,13 @@ func (s *Service) Forecast(ctx context.Context, a records.Actor, days int, perio
 		p.Obligations += it.Amount
 		p.Count++
 	}
+	for _, in := range out.Income {
+		if c := cur[in.Currency]; c != nil {
+			c.Income += in.Amount
+		}
+	}
 	for _, c := range cur {
-		c.Left = c.Available - c.Obligations
+		c.Left = c.Available + c.Income - c.Obligations
 		c.Short = c.Known && c.Left < 0
 		out.Currencies = append(out.Currencies, *c)
 	}

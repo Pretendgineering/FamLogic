@@ -46,6 +46,10 @@ type LedgerService interface {
 	CreateSubscription(ctx context.Context, a records.Actor, in ledger.SubscriptionInput) (ledger.SubscriptionView, error)
 	UpdateSubscription(ctx context.Context, a records.Actor, id string, in ledger.SubscriptionInput) (ledger.SubscriptionView, error)
 	DeleteSubscription(ctx context.Context, a records.Actor, id string) error
+	Pays(ctx context.Context, a records.Actor) ([]ledger.Pay, error)
+	CreatePay(ctx context.Context, a records.Actor, in ledger.PayInput) (ledger.Pay, error)
+	UpdatePay(ctx context.Context, a records.Actor, id string, in ledger.PayInput) (ledger.Pay, error)
+	DeletePay(ctx context.Context, a records.Actor, id string) error
 	BillOccurrences(ctx context.Context, a records.Actor, from, to string) ([]ledger.BillOccurrence, error)
 	Forecast(ctx context.Context, a records.Actor, days int, period string) (ledger.Forecast, error)
 	AddPayment(ctx context.Context, a records.Actor, billID string, in ledger.PaymentInput) (ledger.BillOccurrence, error)
@@ -827,6 +831,50 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			w.WriteHeader(http.StatusNoContent)
 		})
 	}
+	// Pay schedules are private to a person's own ledger; the family's bills have none.
+	route("GET "+base+"/pays", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ls.Pays(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerPayList{Pays: make([]LedgerPay, 0, len(list))}
+		for _, p := range list {
+			out.Pays = append(out.Pays, apiPay(p))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/pays", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerPayRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		p, err := ls.CreatePay(r.Context(), a, payInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiPay(p))
+	})
+	route("PUT "+base+"/pays/{payId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerPayRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		p, err := ls.UpdatePay(r.Context(), a, r.PathValue("payId"), payInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiPay(p))
+	})
+	route("DELETE "+base+"/pays/{payId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ls.DeletePay(r.Context(), a, r.PathValue("payId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	billRoutes(base, base+"/bills", ls)
 	if hs != nil {
 		hb := "/v1/groups/{groupId}/household-bills"
@@ -845,7 +893,7 @@ func apiForecast(f ledger.Forecast) LedgerForecast {
 	}
 	for _, c := range f.Currencies {
 		out.Currencies = append(out.Currencies, LedgerForecastCurrency{Currency: c.Currency, Obligations: c.Obligations, Estimated: c.Estimated,
-			Known: c.Known, Available: c.Available, Left: c.Left, Short: c.Short})
+			Known: c.Known, Available: c.Available, Left: c.Left, Short: c.Short, Income: &c.Income})
 	}
 	for _, a := range f.Accounts {
 		out.Accounts = append(out.Accounts, LedgerForecastAccount{Id: a.ID, Name: a.Name, Currency: a.Currency, Balance: a.Balance,
@@ -853,6 +901,29 @@ func apiForecast(f ledger.Forecast) LedgerForecast {
 	}
 	for _, p := range f.Periods {
 		out.Periods = append(out.Periods, LedgerForecastWindow{Currency: p.Currency, Start: p.Start, End: p.End, Obligations: p.Obligations, Count: p.Count})
+	}
+	inc := make([]LedgerForecastIncome, 0, len(f.Income))
+	for _, in := range f.Income {
+		inc = append(inc, LedgerForecastIncome{Date: in.Date, Name: in.Name, Currency: in.Currency, Amount: in.Amount, AccountId: optional(in.AccountID)})
+	}
+	out.Income = &inc
+	return out
+}
+
+func apiPay(p ledger.Pay) LedgerPay {
+	return LedgerPay{Id: p.ID, Name: p.Name, Currency: p.Currency, Amount: p.Amount, Start: p.Start, Rule: optional(p.Rule), AccountId: optional(p.AccountID)}
+}
+
+func payInput(in LedgerPayRequest) ledger.PayInput {
+	out := ledger.PayInput{Name: in.Name, Amount: in.Amount, Start: in.Start, ChangeID: in.ChangeId}
+	if in.Currency != nil {
+		out.Currency = *in.Currency
+	}
+	if in.Rule != nil {
+		out.Rule = *in.Rule
+	}
+	if in.AccountId != nil {
+		out.AccountID = *in.AccountId
 	}
 	return out
 }
