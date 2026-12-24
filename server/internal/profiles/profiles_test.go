@@ -975,3 +975,32 @@ func TestAGroupAdminWhoIsNotNamedReadsNoPrivateProfileData(t *testing.T) {
 		t.Fatalf("an unshared contact listed for an unnamed Group Admin: %v", l)
 	}
 }
+
+// A contact can carry one emoji for when it has no photo. Leaving it out of an edit keeps it, so a client that
+// does not know the field never drops it; an empty one clears it.
+func TestAContactsPictureSurvivesAnEditFromAClientThatDoesNotKnowIt(t *testing.T) {
+	f, ctx := newFx(t)
+	e := "🐾"
+	c, _, err := f.t.CreateContact(ctx, f.robin, ContactInput{Name: "Paws Vet", Emoji: &e, ChangeID: "e1"})
+	if err != nil || c.Emoji != e {
+		t.Fatalf("create with a picture: %+v %v", c, err)
+	}
+	got, err := f.t.EditContact(ctx, f.robin, c.ID, c.Revision, ContactInput{Name: "Paws Vet Clinic", ChangeID: "e2"})
+	if err != nil || got.Emoji != e || got.Name != "Paws Vet Clinic" {
+		t.Fatalf("an edit without the field: %+v %v", got, err)
+	}
+	e2 := "🏥"
+	got, err = f.t.EditContact(ctx, f.robin, c.ID, got.Revision, ContactInput{Name: "Paws Vet Clinic", Emoji: &e2, ChangeID: "e3"})
+	if err != nil || got.Emoji != e2 {
+		t.Fatalf("change it: %+v %v", got, err)
+	}
+	empty := ""
+	got, err = f.t.EditContact(ctx, f.robin, c.ID, got.Revision, ContactInput{Name: "Paws Vet Clinic", Emoji: &empty, ChangeID: "e4"})
+	if err != nil || got.Emoji != "" {
+		t.Fatalf("clear it: %+v %v", got, err)
+	}
+	long := "this is far too long to be one emoji"
+	if _, err := f.t.EditContact(ctx, f.robin, c.ID, got.Revision, ContactInput{Name: "Paws Vet Clinic", Emoji: &long, ChangeID: "e5"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a long picture: %v", err)
+	}
+}

@@ -42,6 +42,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
   if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm3', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
   if (u.pathname === '/v1/groups/g1/tasks') return json({ tasks: [] });
+  if (u.pathname === '/v1/groups/g1/places') return json({ places: [{ id: 'pl1', name: 'School', shape: 'circle', lat: 1, lng: 2, radiusM: 150, shared: true, canEdit: false }] });
   if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: [{ area: 'tasks', action: 'assign', allowed: true, source: 'preset' }] });
   const m = u.pathname.match(/^\/v1\/groups\/g1\/routines(?:\/(.*))?$/);
   if (!m) return route.abort();
@@ -63,6 +64,7 @@ await page.route('**/v1/**', (route) => {
     return json(h, 201);
   }
   if (rest === 'help/h1/answer') { run.steps[0].extraSecs = req.postDataJSON().extraSecs; helpQueue = []; run.help = []; return json({}); }
+  if (rest === '' && req.method() === 'POST') { calls.push('SAVED ' + (req.postDataJSON().endsOnLeaving ?? '(unset)')); return json({ ...bank[0], id: 'rt9' }, 201); }
   if (rest === 'rt1/start') return json({ ...run, id: 'rr2', source: 'manual' }, 201);
   return route.abort();
 });
@@ -113,6 +115,10 @@ check(await save.isDisabled(), 'a routine with no steps and no people could be s
 await page.fill('dialog[open] input[maxlength="200"]', 'Make the bed');
 await page.locator('dialog[open] label.check', { hasText: 'Casey' }).locator('input').check();
 check(await save.isEnabled(), 'a complete routine could not be saved');
+await page.locator('dialog[open]').getByLabel('Ends when they leave').selectOption({ label: 'School' });
+await save.click();
+for (let i = 0; i < 20 && !calls.includes('SAVED pl1'); i++) await page.waitForTimeout(250);
+check(calls.includes('SAVED pl1'), 'the place a routine ends on leaving was not saved: ' + calls.join('|'));
 
 await ctx.close();
 await browser.close();

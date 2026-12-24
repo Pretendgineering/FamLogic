@@ -160,7 +160,7 @@
       {#each shown as c (c.id)}
         <li>
           <button type="button" class={["person", { selected: open?.id === c.id }]} onclick={() => (open = c)}>
-            <Avatar {api} groupId={group.groupId} profile={{ photo: c.photo ?? '', color: '', emoji: '', name: c.name, preferredName: c.nickname }} size={2.25} />
+            <Avatar {api} groupId={group.groupId} profile={{ photo: c.photo ?? '', color: '', emoji: c.emoji ?? '', name: c.name, preferredName: c.nickname }} size={2.25} />
             <span class="name">{c.name}</span>
             {#if c.relationship}<span class="hint">{c.relationship}</span>{/if}
             {#if c.emergency}<span class="tag">Emergency</span>{/if}

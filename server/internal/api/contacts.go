@@ -21,6 +21,10 @@ func apiContact(c profiles.Contact) Contact {
 		photo, rev := c.Photo, c.PhotoRev
 		out.Photo, out.PhotoRevision = &photo, &rev
 	}
+	if c.Emoji != "" {
+		e := c.Emoji
+		out.Emoji = &e
+	}
 	for _, d := range c.Details {
 		d := d
 		out.Details = append(out.Details, ContactDetail{Id: &d.ID, Kind: ContactDetailKind(d.Kind), Label: &d.Label, Value: d.Value})
@@ -57,6 +61,7 @@ func contactInput(in ContactRequest) profiles.ContactInput {
 	set(&c.Member, in.Member)
 	set(&c.Notes, in.Notes)
 	set(&c.Preferred, in.Preferred)
+	c.Emoji = in.Emoji
 	if in.Emergency != nil {
 		c.Emergency = *in.Emergency
 	}

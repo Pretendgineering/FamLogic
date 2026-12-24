@@ -138,6 +138,8 @@ class ShellModel(
     val screenTime = org.famlogic.core.screentime.ScreenTimeModel({ backend?.screenTime }, scope, onSignedOut = { signedOutElsewhere() })
     val maintenance = org.famlogic.core.maintenance.MaintenanceModel({ backend?.maintenance }, scope, onSignedOut = { signedOutElsewhere() }, held = org.famlogic.core.maintenance.SettingsHeldCards({ settings.heldCards }, { settings.heldCards = it }))
     val kudos = org.famlogic.core.kudos.KudosModel({ backend?.kudos }, scope, onSignedOut = { signedOutElsewhere() }, onSent = { feed.reload() })
+    /** A polls model for one chat message; each poll in a conversation has its own. */
+    fun newPollsModel() = org.famlogic.core.polls.PollsModel({ backend?.polls }, scope, onSignedOut = { signedOutElsewhere() })
     val feedPolls = org.famlogic.core.polls.PollsModel({ backend?.polls }, scope, onSignedOut = { signedOutElsewhere() })
     val boardPolls = org.famlogic.core.polls.PollsModel({ backend?.polls }, scope, onSignedOut = { signedOutElsewhere() })
     val mealPolls = org.famlogic.core.polls.PollsModel({ backend?.polls }, scope, onSignedOut = { signedOutElsewhere() })
