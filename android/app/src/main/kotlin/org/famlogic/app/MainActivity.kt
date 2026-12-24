@@ -81,6 +81,11 @@ class MainActivity : ComponentActivity() {
         override fun turnOn() = org.famlogic.app.alerts.AlertsController.turnOn(this@MainActivity)
         override fun turnOff() = org.famlogic.app.alerts.AlertsController.turnOff(this@MainActivity)
         override fun needsPermission() = org.famlogic.app.alerts.AlertsController.needsPermission(this@MainActivity)
+        override fun hasSosSetting() = org.famlogic.app.alerts.AlertsController.sosLockScreenSettings(this@MainActivity) != null
+        override fun sosOverLockScreen() = org.famlogic.app.alerts.AlertsController.canShowSosOverLockScreen(this@MainActivity)
+        override fun openSosSetting() {
+            org.famlogic.app.alerts.AlertsController.sosLockScreenSettings(this@MainActivity)?.let { startActivity(it) }
+        }
         override fun requestPermission(done: (Boolean) -> Unit) {
             permissionDone = done
             permissionAsk.launch(android.Manifest.permission.POST_NOTIFICATIONS)
