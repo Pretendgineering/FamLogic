@@ -331,6 +331,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	taskSvc.Events = hookSvc
 	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc, DB: db}
 	exportSvc.Trips = tripSvc
+	exportSvc.Prefs = exportPrefs{Settings: &settings.Service{DB: db, Cat: settingsCat}, Homes: homeSvc}
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	taskSvc.Zone, calendarSvc.Zone = placeSvc.HomeZone, placeSvc.HomeZone
@@ -857,4 +858,18 @@ type zoneInside struct{ z *privacyzones.Service }
 func (a zoneInside) Inside(ctx context.Context, group, member string, lat, lng float64) (bool, error) {
 	r, err := a.z.Restrict(ctx, group, member, lat, lng)
 	return r.Mode != "", err
+}
+
+// exportPrefs gives Export My Data the person's own choices and saved Homes.
+type exportPrefs struct {
+	Settings *settings.Service
+	Homes    *homelayout.Service
+}
+
+func (e exportPrefs) Mine(ctx context.Context, groupID, membershipID string) ([]settings.Entry, error) {
+	return e.Settings.Mine(ctx, groupID, membershipID)
+}
+
+func (e exportPrefs) Saved(ctx context.Context, membershipID string) ([]homelayout.Saved, error) {
+	return e.Homes.Saved(ctx, membershipID)
 }

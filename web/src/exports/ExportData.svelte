@@ -15,10 +15,11 @@
     { id: 'contacts', label: 'Contacts', hint: 'vCard (.vcf), opens in any address book' },
     { id: 'albums', label: 'Photo albums', hint: 'The original pictures, in a folder for each album' },
     { id: 'meetings', label: 'Family meetings', hint: 'Topics, notes, jobs and minutes, as Markdown text' },
+    { id: 'preferences', label: 'Preferences and Home', hint: 'Your own settings and saved Home layouts, as JSON' },
     { id: 'trips', label: 'Trips', hint: 'Itinerary and the bookings you are allowed to read, as Markdown text' },
     { id: 'recipes', label: 'Recipes', hint: 'Yours and the ones shared with you, as Markdown text' },
   ];
-  let picked = $state<Record<string, boolean>>({ tasks: true, calendars: true, contacts: true, albums: true, meetings: true, recipes: true, trips: true });
+  let picked = $state<Record<string, boolean>>({ tasks: true, calendars: true, contacts: true, albums: true, meetings: true, recipes: true, trips: true, preferences: true });
   let from = $state('');
   let to = $state('');
   let preview = $state<ExportPreview | null>(null);
@@ -34,7 +35,7 @@
   });
   // Any change to what is chosen makes an earlier look or save out of date.
   $effect(() => {
-    void [from, to, picked.tasks, picked.calendars, picked.contacts, picked.albums, picked.meetings, picked.recipes, picked.trips];
+    void [from, to, picked.tasks, picked.calendars, picked.contacts, picked.albums, picked.meetings, picked.recipes, picked.trips, picked.preferences];
     preview = null;
     saved = false;
   });
