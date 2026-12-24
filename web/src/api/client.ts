@@ -122,6 +122,15 @@ export type Tracker = components['schemas']['Tracker'];
 export type HealthEntry = components['schemas']['HealthEntry'];
 export type AddHealthEntryRequest = components['schemas']['AddHealthEntryRequest'];
 export type EditHealthEntryRequest = components['schemas']['EditHealthEntryRequest'];
+export type HealthMedicine = components['schemas']['HealthMedicine'];
+export type HealthDose = components['schemas']['HealthDose'];
+export type HealthCondition = components['schemas']['HealthCondition'];
+export type AddHealthConditionRequest = components['schemas']['AddHealthConditionRequest'];
+export type EditHealthConditionRequest = components['schemas']['EditHealthConditionRequest'];
+export type AddHealthMedicineRequest = components['schemas']['AddHealthMedicineRequest'];
+export type EditHealthMedicineRequest = components['schemas']['EditHealthMedicineRequest'];
+export type AddHealthDoseRequest = components['schemas']['AddHealthDoseRequest'];
+export type HealthDoseAdded = components['schemas']['HealthDoseAdded'];
 export type LedgerAccount = components['schemas']['LedgerAccount'];
 export type LedgerAccountList = components['schemas']['LedgerAccountList'];
 export type LedgerCategory = components['schemas']['LedgerCategory'];
@@ -849,6 +858,19 @@ export class Api {
   addHealthEntry = (groupId: string, body: AddHealthEntryRequest) => this.call<HealthEntry>('POST', this.healthPath(groupId), body);
   editHealthEntry = (groupId: string, id: string, body: EditHealthEntryRequest) => this.call<HealthEntry>('PATCH', `${this.healthPath(groupId)}/${encodeURIComponent(id)}`, body);
   deleteHealthEntry = (groupId: string, id: string) => this.call<void>('DELETE', `${this.healthPath(groupId)}/${encodeURIComponent(id)}`);
+  private medicinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/medicines`;
+  healthMedicines = (groupId: string) => this.call<{ medicines: HealthMedicine[] }>('GET', this.medicinePath(groupId));
+  addHealthMedicine = (groupId: string, body: AddHealthMedicineRequest) => this.call<HealthMedicine>('POST', this.medicinePath(groupId), body);
+  editHealthMedicine = (groupId: string, id: string, body: EditHealthMedicineRequest) => this.call<HealthMedicine>('PATCH', `${this.medicinePath(groupId)}/${encodeURIComponent(id)}`, body);
+  deleteHealthMedicine = (groupId: string, id: string) => this.call<void>('DELETE', `${this.medicinePath(groupId)}/${encodeURIComponent(id)}`);
+  healthDoses = (groupId: string, medicineId: string) => this.call<{ doses: HealthDose[] }>('GET', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`);
+  addHealthDose = (groupId: string, medicineId: string, body: AddHealthDoseRequest) => this.call<HealthDoseAdded>('POST', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`, body);
+  deleteHealthDose = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/health/doses/${encodeURIComponent(id)}`);
+  private conditionPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/conditions`;
+  healthConditions = (groupId: string) => this.call<{ conditions: HealthCondition[] }>('GET', this.conditionPath(groupId));
+  addHealthCondition = (groupId: string, body: AddHealthConditionRequest) => this.call<HealthCondition>('POST', this.conditionPath(groupId), body);
+  editHealthCondition = (groupId: string, id: string, body: EditHealthConditionRequest) => this.call<HealthCondition>('PATCH', `${this.conditionPath(groupId)}/${encodeURIComponent(id)}`, body);
+  deleteHealthCondition = (groupId: string, id: string) => this.call<void>('DELETE', `${this.conditionPath(groupId)}/${encodeURIComponent(id)}`);
   private progressPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/progress`;
   private ledgerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/ledger`;
   ledgerAccounts = (groupId: string) => this.call<LedgerAccountList>('GET', `${this.ledgerPath(groupId)}/accounts`);
@@ -968,17 +990,20 @@ export class Api {
   chatPins = (groupId: string, conversationId: string) => this.call<{ pins: ChatPin[] }>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/pins`);
   pinChat = (groupId: string, messageId: string, shared: boolean, expiresAt?: string) => this.call<{ id: string }>('POST', `${this.chatPath(groupId)}/pins`, expiresAt ? { messageId, shared, expiresAt } : { messageId, shared });
   unpinChat = (groupId: string, pinId: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/pins/${encodeURIComponent(pinId)}`);
+  askChatPoll = (groupId: string, conversationId: string, body: components['schemas']['ChatPollNew']) => this.call<components['schemas']['ChatPollMade']>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/polls`, body);
+  supervisedChatPolls = (groupId: string, conversationId: string) => this.call<components['schemas']['ChatSupervisedPollList']>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/polls`);
   chatScheduled = (groupId: string) => this.call<{ scheduled: ChatScheduled[] }>('GET', `${this.chatPath(groupId)}/scheduled`);
-  scheduleChat = (groupId: string, conversationId: string, text: string, sendAt: string) => this.call<ChatScheduled>('POST', `${this.chatPath(groupId)}/scheduled`, { conversationId, text, sendAt });
-  editScheduledChat = (groupId: string, id: string, text: string, sendAt: string) => this.call<ChatScheduled>('PUT', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`, { text, sendAt });
+  scheduleChat = (groupId: string, conversationId: string, text: string, sendAt: string, more: { attachmentIds?: string[]; repeat?: string; repeatUntil?: string } = {}) => this.call<ChatScheduled>('POST', `${this.chatPath(groupId)}/scheduled`, { conversationId, text, sendAt, ...more });
+  editScheduledChat = (groupId: string, id: string, text: string, sendAt: string, more: { repeat?: string; repeatUntil?: string } = {}) => this.call<ChatScheduled>('PUT', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`, { text, sendAt, ...more });
   cancelScheduledChat = (groupId: string, id: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`);
   sendHeldChat = (groupId: string, id: string) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}/send`);
   addChatPeople = (groupId: string, conversationId: string, withIds: string[]) => this.call<ChatConversation>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/people`, { with: withIds });
+  removeChatPerson = (groupId: string, conversationId: string, membershipId: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/people/${encodeURIComponent(membershipId)}`);
   leaveChat = (groupId: string, conversationId: string) => this.call<void>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/leave`);
   chatSettings = (groupId: string) => this.call<{ editMinutes: number; deleteMinutes: number }>('GET', `${this.chatPath(groupId)}/settings`);
   setChatSettings = (groupId: string, editMinutes: number, deleteMinutes: number) => this.call<{ editMinutes: number; deleteMinutes: number }>('PUT', `${this.chatPath(groupId)}/settings`, { editMinutes, deleteMinutes });
-  chatFileKinds = (groupId: string) => this.call<{ members: { membershipId: string; name: string; images: boolean; pdfs: boolean }[] }>('GET', `${this.chatPath(groupId)}/file-kinds`);
-  setChatFileKinds = (groupId: string, membershipId: string, images: boolean, pdfs: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/file-kinds/${encodeURIComponent(membershipId)}`, { images, pdfs });
+  chatFileKinds = (groupId: string) => this.call<{ members: { membershipId: string; name: string; images: boolean; pdfs: boolean; voice?: boolean }[] }>('GET', `${this.chatPath(groupId)}/file-kinds`);
+  setChatFileKinds = (groupId: string, membershipId: string, images: boolean, pdfs: boolean, voice?: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/file-kinds/${encodeURIComponent(membershipId)}`, { images, pdfs, ...(voice === undefined ? {} : { voice }) });
   chatBlocks = (groupId: string) => this.call<{ blocked: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/blocks`);
   setChatBlock = (groupId: string, membershipId: string, blocked: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/blocks/${encodeURIComponent(membershipId)}`, { blocked });
   setChatModerator = (groupId: string, membershipId: string, reviewer: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/moderators/${encodeURIComponent(membershipId)}`, { reviewer });
@@ -1001,6 +1026,17 @@ export class Api {
   removePrivacyZone = (groupId: string, id: string) => this.call<void>('DELETE', `${this.zonePath(groupId)}/${encodeURIComponent(id)}`);
   previewPrivacyZones = (groupId: string, lat: number, lng: number, precision: string) => this.call<{ text: string }>('GET', `${this.zonePath(groupId)}/preview?lat=${lat}&lng=${lng}&precision=${encodeURIComponent(precision)}`);
   locationHistory = (groupId: string, person: string, day: string) => this.call<{ points: { at: string; lat: number; lng: number; accuracyM: number; precision: 'exact' | 'approximate' | 'city' }[] }>('GET', `${this.locationPath(groupId)}/history?person=${encodeURIComponent(person)}&day=${encodeURIComponent(day)}`);
+  locationVisits = (groupId: string, person: string, day: string) => this.call<{ visits: { id: string; placeId: string; placeName: string; icon: string; arrivedAt: string; leftAt: string; minutes: number }[] }>('GET', `${this.locationPath(groupId)}/history/visits?person=${encodeURIComponent(person)}&day=${encodeURIComponent(day)}`);
+  async exportLocationHistory(groupId: string, from: string, to: string, format: 'gpx' | 'kml' | 'csv'): Promise<Blob> {
+    const t = this.token();
+    const res = await this.fetcher(`${this.locationPath(groupId)}/history/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&format=${format}`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+    if (!res.ok) {
+      let msg = 'Could not make the file.';
+      try { msg = ((await res.json()) as { error?: string }).error ?? msg; } catch { /* keep the plain words */ }
+      throw new ApiError(msg, res.status);
+    }
+    return res.blob();
+  }
   deleteLocationHistory = (groupId: string, from = '') => this.call<void>('DELETE', `${this.locationPath(groupId)}/history${from ? `?from=${encodeURIComponent(from)}` : ''}`);
   locationPeople = (groupId: string) => this.call<{ people: LocationPerson[] }>('GET', `${this.locationPath(groupId)}/people`);
   locationViewers = (groupId: string) => this.call<{ viewers: LocationViewer[] }>('GET', `${this.locationPath(groupId)}/viewers`);

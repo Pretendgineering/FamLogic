@@ -48,7 +48,7 @@ private fun trip(everyone: Boolean = false, calendar: TripCalendarLink? = null, 
 private fun stop(id: String, day: String, pos: Int, title: String = id) =
     TripStop(id = id, revision = 1, tripId = "t1", day = day, position = pos, kind = TripStop.Kind.activity, title = title, place = "", start = "", end = "", notes = "")
 
-private class FakeTrips : TripsBackend {
+internal class FakeTrips : TripsBackend {
     val log = mutableListOf<String>()
     var trip = trip()
     var stops = listOf(stop("s1", "2027-02-12", 0, "Cabin"), stop("s2", "2027-02-12", 1, "Canoe"))

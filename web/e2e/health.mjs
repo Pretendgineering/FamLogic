@@ -26,6 +26,9 @@ const calls = [];
 const lines = [];
 page.on('pageerror', (e) => lines.push(e.message));
 let entries = [];
+let meds = [];
+let doses = [];
+let conds = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -55,6 +58,32 @@ await page.route('**/v1/**', (route) => {
     calls.push(`DEL ${m[1]}`);
     entries = entries.filter((x) => x.id !== m[1]);
     return route.fulfill({ status: 204 });
+  }
+  if (u.pathname === '/v1/groups/g1/health/medicines' && req.method() === 'GET') return json({ medicines: meds });
+  if (u.pathname === '/v1/groups/g1/health/medicines' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`MED ${b.name} ${b.dose} ${b.minGapMinutes}`);
+    meds.push({ id: 'md1', revision: 1, name: b.name, dose: b.dose ?? '', note: b.note ?? '', minGapMinutes: b.minGapMinutes ?? 0, refillOn: b.refillOn ?? '', stoppedOn: b.stoppedOn ?? '' });
+    return json(meds[0], 201);
+  }
+  if (u.pathname === '/v1/groups/g1/health/medicines/md1/doses' && req.method() === 'GET') return json({ doses });
+  if (u.pathname === '/v1/groups/g1/health/medicines/md1/doses' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`DOSE ${b.outcome}`);
+    doses.unshift({ id: 'ds' + (doses.length + 1), medicineId: 'md1', at: b.at, outcome: b.outcome });
+    return json({ dose: doses[0] }, 201);
+  }
+  if (u.pathname.startsWith('/v1/groups/g1/health/doses/') && req.method() === 'DELETE') {
+    calls.push('TAKEBACK');
+    doses = doses.filter((d) => d.id !== u.pathname.split('/').pop());
+    return route.fulfill({ status: 204 });
+  }
+  if (u.pathname === '/v1/groups/g1/health/conditions' && req.method() === 'GET') return json({ conditions: conds });
+  if (u.pathname === '/v1/groups/g1/health/conditions' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`COND ${b.kind} ${b.name}`);
+    conds.push({ id: 'cd1', revision: 1, kind: b.kind, name: b.name, detail: b.detail ?? '', since: b.since ?? '', endedOn: b.endedOn ?? '' });
+    return json(conds[0], 201);
   }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no"}' });
 });
@@ -95,6 +124,48 @@ await page.selectOption('.health label:has-text("Show") select', 'all');
 await page.click('.health button:has-text("Delete Weight")');
 await page.waitForFunction(() => !document.body.textContent.includes('Weight: 73,0'));
 check(calls.includes('DEL h1'), 'delete was sent');
+// Medicines: the gap is only what was typed; a close repeat warns and can still be logged.
+await page.click('[role=tab]:has-text("Medicines")');
+await page.waitForSelector('.meds >> text=medicines yet');
+await page.click('.meds button:has-text("Add a medicine")');
+await page.fill('dialog[open] label:has-text("Name") input', 'Ibuprofen');
+await page.fill('dialog[open] label:has-text("Dose") input', '5 ml');
+await page.fill('dialog[open] label:has-text("How long") input', '4');
+await page.click('dialog[open] button:has-text("Save")');
+await page.waitForSelector('.meds .card >> text=At least 4 hours between doses');
+check(calls.includes('MED Ibuprofen 5 ml 240'), 'the gap is sent in minutes as typed: ' + calls.join(' | '));
+await page.click('.meds button:has-text("Log a dose of Ibuprofen")');
+await page.click('dialog[open] button:has-text("Save")');
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+check(calls.includes('DOSE taken'), 'the first dose is logged');
+await page.click('.meds button:has-text("Log a dose of Ibuprofen")');
+await page.waitForSelector('dialog[open] >> text=closer than the 4 hours you set');
+check((await page.locator('dialog[open]').textContent()).includes('Log it'), 'a repeat dose offers to log it anyway');
+const before = calls.filter((c) => c === 'DOSE taken').length;
+await page.click('dialog[open] button:has-text("Log it")');
+check(calls.filter((c) => c === 'DOSE taken').length === before, 'the first press only asks');
+await page.click('dialog[open] button:has-text("Log it anyway")');
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+check(calls.filter((c) => c === 'DOSE taken').length === before + 1, 'the repeat dose is kept once confirmed');
+await page.click('.meds button:has-text("History of Ibuprofen")');
+await page.waitForSelector('dialog[open] >> text=Taken');
+await page.click('dialog[open] button:has-text("Take back this dose") >> nth=0');
+await page.waitForFunction(() => document.querySelectorAll('dialog[open] .card').length === 1);
+check(calls.includes('TAKEBACK'), 'a dose can be taken back');
+// Allergies and conditions: private, and the screen says where they are not shown.
+await page.click('dialog[open] button:has-text("Close")');
+await page.waitForFunction(() => !document.querySelector('dialog[open]'));
+await page.click('[role=tab]:has-text("Allergies and conditions")');
+await page.waitForSelector('.conds >> text=allergies or conditions yet');
+const said = await page.locator('.conds').textContent();
+check(said.includes('do not appear on the emergency card') && said.includes('Care Card') && said.includes('profile'), 'the screen says these are not on the emergency card, a Care Card or a profile');
+check((await page.locator('.conds a[href="#/groups/safety"]').count()) === 1 && (await page.locator('.conds a[href="#/groups/profiles"]').count()) >= 1, 'it links to where those are edited');
+await page.click('.conds button:has-text("Add an allergy or condition")');
+await page.fill('dialog[open] label:has-text("Name") input', 'Peanuts');
+await page.fill('dialog[open] label:has-text("Details") input', 'hives');
+await page.click('dialog[open] button:has-text("Save")');
+await page.waitForSelector('.conds .card >> text=Peanuts');
+check(calls.includes('COND allergy Peanuts'), 'the allergy was sent');
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 check(lines.length === 0, 'no console errors: ' + lines.join('|'));
 await browser.close();

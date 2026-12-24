@@ -204,11 +204,11 @@ private fun School(model: DayProfilesModel) {
     FamText("School calendar", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
     FamText("Choose a school calendar file (.ics). Every all-day event in it, such as a holiday or a training day, sets the kind of day you pick for that child. Their weekly rules stay as they are. Importing again replaces the last import for that child and nothing else.", style = FamTextStyle.Hint, color = c.muted)
     FamText("Child", style = FamTextStyle.Hint, color = c.muted)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+    org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         for (m in people) FamChoice(m.displayName, who == m.membershipId, { model.schoolWho(m.membershipId) }, modifier = Modifier.semantics { contentDescription = "Child, ${m.displayName}" })
     }
     FamText("Kind of day for the days off", style = FamTextStyle.Hint, color = c.muted)
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+    org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         for (p in kinds.profiles) FamChoice(p.name, kind == p.id, { model.schoolKind(p.id) }, modifier = Modifier.semantics { contentDescription = "Days off are ${p.name}" })
     }
     FamButton(if (s.schoolFile.isEmpty()) "Choose a calendar file" else "Calendar file: ${s.schoolFile}", { pick.launch(arrayOf("text/calendar", "text/*", "*/*")) }, kind = ButtonKind.Secondary)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HealthEntry } from '../api/client';
-import { figure, fromLocalInput, headline, localInput, minutesWords, sleepWords } from './words';
+import { figure, fromLocalInput, gapFields, gapMinutes, gapWords, headline, localInput, minutesWords, nearDose, sleepWords } from './words';
 
 const e = (o: Partial<HealthEntry>): HealthEntry => ({ id: 'a', revision: 1, kind: 'measure', value: '72.50', unit: 'kg', at: '2026-12-23T08:00:00Z', source: 'manual', ...o });
 
@@ -25,5 +25,36 @@ describe('health words', () => {
     const iso = '2026-12-23T08:15:00.000Z';
     expect(fromLocalInput(localInput(iso))).toBe(iso);
     expect(fromLocalInput('')).toBe('');
+  });
+});
+
+describe('time between doses', () => {
+  it('is only ever what the person typed', () => {
+    expect(gapWords(0)).toBe('No time between doses set');
+    expect(gapWords(240)).toBe('At least 4 hours between doses');
+    expect(gapWords(60)).toBe('At least 1 hour between doses');
+    expect(gapWords(90)).toBe('At least 1 h 30 min between doses');
+    expect(gapWords(45)).toBe('At least 45 minutes between doses');
+  });
+  it('reads hours or minutes and refuses what is not a number', () => {
+    expect(gapMinutes('', 'hours')).toBe(0);
+    expect(gapMinutes('4', 'hours')).toBe(240);
+    expect(gapMinutes('1,5', 'hours')).toBe(90);
+    expect(gapMinutes('45', 'minutes')).toBe(45);
+    expect(gapMinutes('45.5', 'minutes')).toBe(-1);
+    expect(gapMinutes('-1', 'hours')).toBe(-1);
+    expect(gapMinutes('soon', 'hours')).toBe(-1);
+    expect(gapMinutes('200', 'hours')).toBe(-1);
+  });
+  it('shows stored minutes back the way they were typed', () => {
+    expect(gapFields(240)).toEqual({ amount: '4', unit: 'hours' });
+    expect(gapFields(90)).toEqual({ amount: '90', unit: 'minutes' });
+    expect(gapFields(0)).toEqual({ amount: '', unit: 'hours' });
+  });
+  it('finds a dose taken nearer than the gap, and ignores a skipped one', () => {
+    const doses = [{ at: '2026-12-23T06:00:00Z', outcome: 'taken' }, { at: '2026-12-23T08:30:00Z', outcome: 'skipped' }];
+    expect(nearDose(doses, '2026-12-23T08:30:00Z', 240)).toEqual({ at: '2026-12-23T06:00:00Z', mins: 150 });
+    expect(nearDose(doses, '2026-12-23T10:00:00Z', 240)).toBeNull();
+    expect(nearDose(doses, '2026-12-23T07:00:00Z', 0)).toBeNull();
   });
 });

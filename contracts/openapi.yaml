@@ -21478,6 +21478,494 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/medicines:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthMedicines
+      summary: My own medicines
+      description: Only the medicines you keep. Nobody else can read them, whatever their role. Needs view on health.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthMedicineList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthMedicine
+      summary: Keep a medicine
+      description: The name, dose and time between doses are kept exactly as typed. The app never suggests a dose or a gap.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthMedicineRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthMedicine'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/medicines/{medicineId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: medicineId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editHealthMedicine
+      summary: Change one of my medicines
+      description: Name only what changes. An empty day clears it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditHealthMedicineRequest'
+      responses:
+        '200':
+          description: The medicine after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthMedicine'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Someone changed this since your version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHealthMedicine
+      summary: Delete one of my medicines and its history
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/medicines/{medicineId}/doses:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: medicineId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthDoses
+      summary: The history of one of my medicines
+      description: Doses taken and skipped, newest first.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthDoseList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthDose
+      summary: Record a dose taken or skipped
+      description: The dose is always kept. When another dose taken is nearer than the time between doses you set, a warning comes back with it. It never blocks the dose and never suggests one.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthDoseRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthDoseAdded'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/doses/{doseId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: doseId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteHealthDose
+      summary: Take back one of my recorded doses
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/conditions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthConditions
+      summary: My own conditions and allergies
+      description: Only yours. They are private to you and are not on the emergency card, a Care Card or a profile.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthConditionList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthCondition
+      summary: Keep a condition or an allergy
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthConditionRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCondition'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/conditions/{conditionId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conditionId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editHealthCondition
+      summary: Change one of my conditions or allergies
+      description: Name only what changes. An empty day clears it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditHealthConditionRequest'
+      responses:
+        '200':
+          description: After the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCondition'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Someone changed this since your version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHealthCondition
+      summary: Delete one of my conditions or allergies
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/ledger/imports/preview:
     parameters:
       - name: groupId
@@ -26309,6 +26797,127 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/location/history/visits:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLocationVisits
+      summary: One person's arrivals and departures for one day
+      description: Stays at saved places that began on the day. Mine in full. Someone else's only with the history grant, only while they still share with me, only when they share exactly, and only at places I can see. Anything else is not found. Kept 90 days, and never recorded from inside a private zone.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: person
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: day
+          in: query
+          required: true
+          description: A day as 2026-12-22, in UTC.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationVisits'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/location/history/export:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: exportLocationHistory
+      summary: Download my own history as GPX, KML or CSV
+      description: "Only the caller's own history, at full precision, for up to 93 days, of what the keep period still holds. Someone else's history is never exported, even with the history grant."
+      tags: [map]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day as 2026-12-01, in UTC.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: true
+          description: Last day as 2026-12-22, in UTC.
+          schema:
+            type: string
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [gpx, kml, csv]
+      responses:
+        '200':
+          description: The file.
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/gpx+xml:
+              schema:
+                type: string
+            application/vnd.google-earth.kml+xml:
+              schema:
+                type: string
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/location/history:
     parameters:
       - name: groupId
@@ -29637,6 +30246,139 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/polls:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: askChatPoll
+      summary: Ask a poll in a conversation
+      description: "The poll is a message in the conversation and a poll on the shared polls service. Only the people in the conversation now can see and vote on it; people who join later do not see it. Voting, adding an option and closing use the shared polls routes with host kind chat and the message id."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatPollNew'
+      responses:
+        '201':
+          description: Asked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatPollMade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      operationId: listSupervisedChatPolls
+      summary: Polls a guardian may read in a supervised conversation
+      description: "Only for a guardian reading through Chat Supervision: the polls made while supervision was on, read-only, and an anonymous poll stays anonymous. The reading is put on the audit log. People in the conversation use the shared polls routes instead."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The polls.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSupervisedPollList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/people/{membershipId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeChatPerson
+      summary: Remove someone from a group conversation
+      description: "Only the person who started the group conversation, never themselves (they leave instead), and at least two people stay. A notice says who was removed and by whom. The person sees nothing sent from then on. Chat Supervision of a child is not affected."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/settings:
     parameters:
       - name: groupId
@@ -32059,6 +32801,193 @@ components:
           type: string
           enum: [manual, estimated]
         note:
+          type: string
+        changeId:
+          type: string
+    HealthMedicine:
+      type: object
+      required: [id, revision, name, dose, note, minGapMinutes, refillOn, stoppedOn]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        dose:
+          type: string
+          description: Exactly as typed, for example 5 ml.
+        note:
+          type: string
+        minGapMinutes:
+          type: integer
+          minimum: 0
+          description: The time between doses the person set, in minutes. 0 means none was set.
+        refillOn:
+          type: string
+          description: A day, or empty.
+        stoppedOn:
+          type: string
+          description: A day, or empty.
+    HealthMedicineList:
+      type: object
+      required: [medicines]
+      properties:
+        medicines:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthMedicine'
+    AddHealthMedicineRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name:
+          type: string
+        dose:
+          type: string
+        note:
+          type: string
+        minGapMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+        refillOn:
+          type: string
+        stoppedOn:
+          type: string
+        changeId:
+          type: string
+    EditHealthMedicineRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        dose:
+          type: string
+        note:
+          type: string
+        minGapMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+        refillOn:
+          type: string
+        stoppedOn:
+          type: string
+        changeId:
+          type: string
+    HealthDose:
+      type: object
+      required: [id, medicineId, at, outcome]
+      properties:
+        id:
+          type: string
+        medicineId:
+          type: string
+        at:
+          type: string
+          description: RFC 3339.
+        outcome:
+          type: string
+          enum: [taken, skipped]
+        note:
+          type: string
+    HealthDoseList:
+      type: object
+      required: [doses]
+      properties:
+        doses:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthDose'
+    AddHealthDoseRequest:
+      type: object
+      required: [changeId]
+      properties:
+        at:
+          type: string
+          description: Left out means now.
+        outcome:
+          type: string
+          enum: [taken, skipped]
+        note:
+          type: string
+        changeId:
+          type: string
+    HealthDoseAdded:
+      type: object
+      required: [dose]
+      properties:
+        dose:
+          $ref: '#/components/schemas/HealthDose'
+        warning:
+          type: string
+          description: Present when another dose taken is nearer than the time between doses the person set. The dose is kept either way.
+    HealthCondition:
+      type: object
+      required: [id, revision, kind, name, detail, since, endedOn]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        kind:
+          type: string
+          enum: [condition, allergy]
+        name:
+          type: string
+        detail:
+          type: string
+          description: As typed, for example the reaction to an allergy.
+        since:
+          type: string
+          description: A day, or empty.
+        endedOn:
+          type: string
+          description: A day, or empty.
+    HealthConditionList:
+      type: object
+      required: [conditions]
+      properties:
+        conditions:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthCondition'
+    AddHealthConditionRequest:
+      type: object
+      required: [kind, name, changeId]
+      properties:
+        kind:
+          type: string
+          enum: [condition, allergy]
+        name:
+          type: string
+        detail:
+          type: string
+        since:
+          type: string
+        endedOn:
+          type: string
+        changeId:
+          type: string
+    EditHealthConditionRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        detail:
+          type: string
+        since:
+          type: string
+        endedOn:
           type: string
         changeId:
           type: string
@@ -37185,6 +38114,7 @@ components:
           type: array
           description: "Each person's own total on a count goal, only with the breakdown on, in member order and never ranked."
           items: {$ref: '#/components/schemas/TrackerContribution'}
+        routine: {type: string, description: "The routine this count follows: each finished run adds one for the day. Left out when it is filled by hand."}
     TrackerShare:
       type: object
       required: [member, canAdd]
@@ -37607,6 +38537,7 @@ components:
           type: array
           description: "Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them."
           items: {$ref: '#/components/schemas/TrackerMilestone'}
+        routine: {type: string, description: "Follow one of the group's routines (counts only). Leaving it out keeps what is there; an empty string stops following."}
     TrackerEntryRequest:
       type: object
       required: [value]
@@ -38472,6 +39403,33 @@ components:
       required: [viewers]
       properties:
         viewers: {type: array, items: {$ref: '#/components/schemas/LocationViewer'}}
+    LocationVisits:
+      type: object
+      required: [visits]
+      properties:
+        visits:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationVisit'
+    LocationVisit:
+      type: object
+      required: [id, placeId, placeName, icon, arrivedAt, leftAt, minutes]
+      properties:
+        id:
+          type: string
+        placeId:
+          type: string
+        placeName:
+          type: string
+        icon:
+          type: string
+        arrivedAt:
+          type: string
+        leftAt:
+          type: string
+          description: Empty while the stay goes on.
+        minutes:
+          type: integer
     LocationHistoryPoint:
       type: object
       required: [at, lat, lng, accuracyM, precision]
@@ -39214,6 +40172,7 @@ components:
         createdAt: {type: string}
         lastAt: {type: string}
         unread: {type: integer, description: "Messages from others, readable by me, after I last read."}
+        canRemove: {type: boolean, description: "True when I started this group conversation and may remove someone from it."}
     ChatConversationList:
       type: object
       required: [conversations]
@@ -39411,6 +40370,40 @@ components:
       required: [pins]
       properties:
         pins: {type: array, items: {$ref: '#/components/schemas/ChatPin'}}
+    ChatPollNew:
+      type: object
+      required: [question, options, changeId]
+      properties:
+        question: {type: string, minLength: 1, maxLength: 200}
+        options:
+          type: array
+          minItems: 2
+          maxItems: 20
+          items: {type: string, minLength: 1, maxLength: 100}
+        multiple: {type: boolean}
+        anonymous: {type: boolean}
+        results: {type: string, enum: [always, after_vote, after_close]}
+        allowAdd: {type: boolean}
+        closes: {type: string, format: date-time}
+        changeId: {type: string}
+    ChatPollMade:
+      type: object
+      required: [message, poll]
+      properties:
+        message: {$ref: '#/components/schemas/ChatMessage'}
+        poll: {$ref: '#/components/schemas/Poll'}
+    ChatSupervisedPoll:
+      type: object
+      required: [messageId, sentAt, poll]
+      properties:
+        messageId: {type: string}
+        sentAt: {type: string}
+        poll: {$ref: '#/components/schemas/Poll'}
+    ChatSupervisedPollList:
+      type: object
+      required: [polls]
+      properties:
+        polls: {type: array, items: {$ref: '#/components/schemas/ChatSupervisedPoll'}}
     ChatScheduleNew:
       type: object
       required: [text, sendAt]
@@ -39418,6 +40411,9 @@ components:
         text: {type: string}
         sendAt: {type: string, description: "RFC 3339."}
         conversationId: {type: string, description: "Needed when scheduling, ignored when changing."}
+        attachmentIds: {type: array, items: {type: string}, description: "Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files."}
+        repeat: {type: string, description: "daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months."}
+        repeatUntil: {type: string, description: "RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out."}
     ChatScheduled:
       type: object
       required: [id, conversationId, text, sendAt, state]
@@ -39428,6 +40424,9 @@ components:
         sendAt: {type: string}
         state: {type: string, description: "pending, held (waiting for the sender to look at it) or failed."}
         reason: {type: string, description: "Why it is held or failed, in plain words."}
+        repeat: {type: string, description: "daily, weekly or monthly when it repeats."}
+        repeatUntil: {type: string}
+        files: {type: array, items: {$ref: '#/components/schemas/ChatAttachment'}, description: "Files that will go with it."}
     ChatScheduledList:
       type: object
       required: [scheduled]
@@ -39445,6 +40444,7 @@ components:
       properties:
         images: {type: boolean}
         pdfs: {type: boolean}
+        voice: {type: boolean, description: "Whether this person may send voice messages. Leave out to keep it as it is."}
     ChatFileKinds:
       type: object
       required: [membershipId, name, images, pdfs]
@@ -39453,6 +40453,7 @@ components:
         name: {type: string}
         images: {type: boolean}
         pdfs: {type: boolean}
+        voice: {type: boolean, description: "Whether this person may send voice messages."}
     ChatFileKindsList:
       type: object
       required: [members]

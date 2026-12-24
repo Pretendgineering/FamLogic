@@ -353,7 +353,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	safetySvc.Zones = zoneInside{zoneSvc}
-	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
+	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc, Places: placeSvc}
+	fenceSvc.OnVisit = locationSvc.RecordVisit
 	healthSvc := &health.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
 	ledgerSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At, Zone: placeSvc.HomeZone}
@@ -366,6 +367,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow, Away: awaySvc.At, Kind: dayProfileSvc.KindOn}
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
+	routineSvc.Done = progressSvc.RoutineDone
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc
 	calendarSvc.Days = calendarDays{dayProfileSvc}
@@ -405,6 +407,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "board reminders: %s", err)
 	}
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
+	healthSvc.DB, healthSvc.Notify, healthSvc.Settings = db, outbox, outbox.Settings
+	healthSvc.Register(jobEngine) // refill reminders; before the loop starts
 	dayProfileSvc.Notify = outbox
 	dayProfileSvc.Register(jobEngine) // handover reminders; before the loop starts
 	profileSvc.Register(jobEngine)    // size reminders; before the loop starts
@@ -416,6 +420,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	if err := profileSvc.EnsureVaccineSource(ctx, jobEngine); err != nil {
 		return fail(1, "vaccine reminders: %s", err)
+	}
+	if err := healthSvc.EnsureRefillSource(ctx, jobEngine); err != nil {
+		return fail(1, "refill reminders: %s", err)
 	}
 	tripSvc.Notify = outbox
 	tripSvc.Register(jobEngine) // pre-trip reminders; before the loop starts
@@ -458,7 +465,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "calendar reminders: %s", err)
 	}
 	mealSvc.Rotation = choreSvc
-	pollSvc.Hosts = map[string]polls.HostResolver{"meal": mealSvc}
+	pollSvc.Hosts = map[string]polls.HostResolver{"meal": mealSvc, chat.HostKind: chatSvc}
+	chatSvc.Polls = pollSvc
 	pollSvc.Notify = outbox
 	pollSvc.Destinations = map[string]polls.Destination{"meal": mealDestination{mealSvc}, "meal_servings": servingsDestination{mealSvc}, "calendar": calendarDestination{calendarSvc}}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind

@@ -43,12 +43,12 @@ fun KudosCard(model: KudosModel, me: String, names: Map<String, String>, canPost
             if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
             if (canPost) {
                 FamText("To", weight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     for ((id, name) in others) FamChoice(name, s.to == id, { model.to(id) })
                 }
                 FamField("What for", s.note, model::note, singleLine = false)
                 FamText("Stars", weight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     for (n in KudosWords.starChoices) FamChoice("$n", s.stars == n, { model.stars(n) })
                 }
                 val who = if (s.to.isNotEmpty()) nameOf(s.to) else "they"

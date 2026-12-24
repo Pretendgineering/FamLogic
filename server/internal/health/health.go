@@ -7,6 +7,7 @@ package health
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
@@ -93,6 +94,10 @@ type Service struct {
 	Records *records.Service
 	Allow   Authorize
 	Clock   func() time.Time
+	// DB, Notify and Settings serve the refill reminders. Without Notify the sweep does nothing.
+	DB       *sql.DB
+	Notify   Notifier
+	Settings SettingsReader
 }
 
 func (s *Service) now() time.Time {
@@ -213,12 +218,17 @@ func entryOf(r records.Record) Entry {
 
 // mine is the maker's own entry or nothing: a private entry is never anyone else's, whatever their role.
 func (s *Service) mine(ctx context.Context, a Actor, id string) (records.Record, string, error) {
+	return s.mineOf(ctx, a, id, typeEntry)
+}
+
+// mineOf is the maker's own record of one type or nothing.
+func (s *Service) mineOf(ctx context.Context, a Actor, id, typ string) (records.Record, string, error) {
 	me, err := s.Records.MembershipOf(ctx, a)
 	if err != nil {
 		return records.Record{}, "", ErrNotFound
 	}
 	r, err := s.Records.Get(ctx, a, id)
-	if err != nil || r.Family != Family || str(r.Payload, "type") != typeEntry || r.OwnerID != me {
+	if err != nil || r.Family != Family || str(r.Payload, "type") != typ || r.OwnerID != me {
 		return records.Record{}, "", ErrNotFound
 	}
 	return r, me, nil

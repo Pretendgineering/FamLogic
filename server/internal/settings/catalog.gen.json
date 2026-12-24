@@ -148,6 +148,18 @@
       "reset": "back to on (06AQ)"
     },
     {
+      "key": "health.refill_reminders",
+      "label": "Remind me when a medicine is due for a refill",
+      "type": "boolean",
+      "default": true,
+      "scope": "membership",
+      "readableBy": "self",
+      "changeableBy": "self",
+      "storage": "server",
+      "sync": "eligible clients",
+      "reset": "back to on (06AS)"
+    },
+    {
       "key": "snooze.shortcuts",
       "label": "My snooze shortcuts (a comma-separated list of in1h, in3h, evening, tomorrow, weekend, nextweek)",
       "type": "string",

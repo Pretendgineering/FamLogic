@@ -16,7 +16,7 @@ export function conversationName(c: Pick<ChatConversation, 'kind' | 'title' | 'p
 export function supervisedLine(c: Pick<ChatConversation, 'supervised' | 'supervisedBy' | 'viaSupervision'>): string {
   if (c.viaSupervision) return `You can read this only through Chat Supervision. You cannot write in it.`;
   if (!c.supervised) return '';
-  return `Chat Supervision is on here. ${c.supervisedBy.join(' and ')} can read messages sent while it is on.`;
+  return `Chat Supervision is on here. ${c.supervisedBy.join(' and ')} can read messages and polls sent while it is on.`;
 }
 
 /** The time a message was sent, for a line of text. */
@@ -100,3 +100,19 @@ export function windowLabel(minutes: number): string {
   return minutes === 1 ? '1 minute' : `${minutes} minutes`;
 }
 export const settingsExplainer = 'How long after sending a person can edit a message or delete it for everyone. Anyone can always hide a message from their own view.';
+
+export const repeatChoices: { value: string; label: string }[] = [
+  { value: '', label: 'Send once' },
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'monthly', label: 'Every month' }
+];
+export const repeatLabel = (repeat?: string): string => repeatChoices.find((c) => c.value === (repeat ?? ''))?.label ?? 'Send once';
+export const repeatExplainer =
+  'A repeating message goes out at the same time each day, week or month until the date you choose, and for a year at most. A message on the 31st goes on the last day of shorter months. If a time was missed, the missed ones are skipped. A repeating message cannot carry files. Cancelling it stops every one still to come.';
+
+export const maxVoiceSeconds = 300;
+export const voiceExplainer =
+  'Press Record, speak, then Stop. You can listen to it before you send it. A voice message is sent on its own, up to 5 minutes. It is kept sealed on the server like any message, and FamLogic does not turn it into text.';
+export const clock = (seconds: number): string => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
+export const isVoice = (contentType: string): boolean => contentType.startsWith('audio/');

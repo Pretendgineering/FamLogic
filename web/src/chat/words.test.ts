@@ -10,7 +10,7 @@ describe('chat words', () => {
   });
   it('says plainly that supervision is on and by whom, and when it is read-only', () => {
     expect(supervisedLine({ supervised: false, supervisedBy: [], viaSupervision: false })).toBe('');
-    expect(supervisedLine({ supervised: true, supervisedBy: ['Jules'], viaSupervision: false })).toContain('Jules can read messages sent while it is on');
+    expect(supervisedLine({ supervised: true, supervisedBy: ['Jules'], viaSupervision: false })).toContain('Jules can read messages and polls sent while it is on');
     expect(supervisedLine({ supervised: true, supervisedBy: ['Jules'], viaSupervision: true })).toContain('cannot write');
   });
   it('does not claim end-to-end encryption', () => {
@@ -80,7 +80,7 @@ describe('scheduled words', () => {
   });
 });
 
-import { windowLabel } from './words';
+import { clock, isVoice, repeatLabel, windowLabel } from './words';
 describe('window words', () => {
   it('reads minutes as words and honours a group window', () => {
     expect(windowLabel(30)).toBe('30 minutes');
@@ -91,5 +91,24 @@ describe('window words', () => {
     const m = { mine: true, kind: 'message', sentAt: new Date(Date.now() - 10 * 60000).toISOString() };
     expect(canEditNow(m, Date.now())).toBe(true);
     expect(canEditNow(m, Date.now(), 5 * 60000)).toBe(false);
+  });
+});
+
+describe('repeating scheduled messages', () => {
+  it('names each repeat in words', () => {
+    expect(repeatLabel('')).toBe('Send once');
+    expect(repeatLabel(undefined)).toBe('Send once');
+    expect(repeatLabel('weekly')).toBe('Every week');
+    expect(repeatLabel('monthly')).toBe('Every month');
+  });
+});
+
+describe('voice messages', () => {
+  it('shows a recording time and tells voice from other files', () => {
+    expect(clock(0)).toBe('0:00');
+    expect(clock(65)).toBe('1:05');
+    expect(clock(300)).toBe('5:00');
+    expect(isVoice('audio/webm')).toBe(true);
+    expect(isVoice('image/png')).toBe(false);
   });
 });

@@ -47,7 +47,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-private class FakeSafety : SafetyBackend {
+internal class FakeSafety : SafetyBackend {
     val log = mutableListOf<String>()
     var contactList = emptyList<SafetyContact>()
     var alertList = emptyList<SafetyAlert>()
@@ -96,7 +96,7 @@ private class FakeSafety : SafetyBackend {
     override suspend fun endRide(groupId: String, rideId: String, done: Boolean): SafetyRide { log += "end $rideId $done"; return rideList.first() }
 }
 
-private fun sosOf(id: String, who: String, whoId: String, note: String = "", practice: Boolean = false, recipients: List<SafetySosRecipient> = emptyList()) =
+internal fun sosOf(id: String, who: String, whoId: String, note: String = "", practice: Boolean = false, recipients: List<SafetySosRecipient> = emptyList()) =
     SafetySos(id, who, whoId, note, practice, SafetySos.State.active, "2026-12-23T10:00:00Z", "2026-12-23T10:00:00Z", "", recipients)
 
 @RunWith(RobolectricTestRunner::class)

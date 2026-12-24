@@ -59,6 +59,7 @@ type FileKinds struct {
 	Name         string
 	Images       bool
 	PDFs         bool
+	Voice        bool
 }
 
 // kindsOf returns what a member may send; both until a Group Admin limits them.
@@ -72,6 +73,39 @@ func (s *Service) kindsOf(ctx context.Context, membership string) (images, pdfs 
 	return i == 1, p == 1, err
 }
 
+// voiceOK says whether a member may send voice messages; yes until a Group Admin switches it off for them.
+func (s *Service) voiceOK(ctx context.Context, membership string) (bool, error) {
+	var v int
+	err := s.DB.QueryRowContext(ctx, `SELECT voice FROM chat_member_files WHERE membership_id = ?`, membership).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return true, nil
+	}
+	return v == 1, err
+}
+
+// SetVoice switches voice messages on or off for one member. Only a Group Admin.
+func (s *Service) SetVoice(ctx context.Context, a records.Actor, who string, on bool) error {
+	me, err := s.me(ctx, a)
+	if err != nil {
+		return err
+	}
+	if !me.admin {
+		return ErrNotAllowed
+	}
+	w, err := s.member(ctx, a.GroupID, who)
+	if err != nil || w.removed != "" {
+		return ErrBad
+	}
+	v := 0
+	if on {
+		v = 1
+	}
+	_, err = s.DB.ExecContext(ctx, `INSERT INTO chat_member_files (membership_id, group_id, images, pdfs, voice, changed_by, changed_at) VALUES (?, ?, 1, 1, ?, ?, ?)
+		ON CONFLICT(membership_id) DO UPDATE SET voice = excluded.voice, changed_by = excluded.changed_by, changed_at = excluded.changed_at`,
+		w.id, a.GroupID, v, me.id, stamp(s.now()))
+	return err
+}
+
 // FileKindsList lists every active member with what they may send, for Group Admins.
 func (s *Service) FileKindsList(ctx context.Context, a records.Actor) ([]FileKinds, error) {
 	me, err := s.me(ctx, a)
@@ -81,7 +115,7 @@ func (s *Service) FileKindsList(ctx context.Context, a records.Actor) ([]FileKin
 	if !me.admin {
 		return nil, ErrNotAllowed
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT m.id, m.display_name, COALESCE(f.images, 1), COALESCE(f.pdfs, 1) FROM memberships m LEFT JOIN chat_member_files f ON f.membership_id = m.id
+	rows, err := s.DB.QueryContext(ctx, `SELECT m.id, m.display_name, COALESCE(f.images, 1), COALESCE(f.pdfs, 1), COALESCE(f.voice, 1) FROM memberships m LEFT JOIN chat_member_files f ON f.membership_id = m.id
 		WHERE m.group_id = ? AND m.removed_at IS NULL ORDER BY m.display_name, m.id`, a.GroupID)
 	if err != nil {
 		return nil, err
@@ -90,11 +124,11 @@ func (s *Service) FileKindsList(ctx context.Context, a records.Actor) ([]FileKin
 	out := []FileKinds{}
 	for rows.Next() {
 		var k FileKinds
-		var i, p int
-		if err := rows.Scan(&k.MembershipID, &k.Name, &i, &p); err != nil {
+		var i, p, v int
+		if err := rows.Scan(&k.MembershipID, &k.Name, &i, &p, &v); err != nil {
 			return nil, err
 		}
-		k.Images, k.PDFs = i == 1, p == 1
+		k.Images, k.PDFs, k.Voice = i == 1, p == 1, v == 1
 		out = append(out, k)
 	}
 	return out, rows.Err()

@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
@@ -162,5 +163,129 @@ func TestCancelStopsAMessageForGood(t *testing.T) {
 	}
 	if _, err := f.c.EditScheduled(ctx, f.pat, a.ID, "x", iso(f.now.Add(time.Hour))); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a cancelled message cannot be brought back: %v", err)
+	}
+}
+
+func TestAScheduledMessageCanCarryFilesThatSurviveTheUploadSweepAndGoWithIt(t *testing.T) {
+	f, ctx := newFx(t)
+	withFiles(t, f)
+	dm, _ := f.c.Start(ctx, f.pat, StartInput{With: []string{f.samM}})
+	id := upload(t, f, f.pat, jpegWithLocation())
+	sc, err := f.c.ScheduleWith(ctx, f.pat, ScheduleInput{ConversationID: dm.ID, SendAt: iso(f.now.Add(72 * time.Hour)), Files: []string{id}})
+	if err != nil || len(sc.Files) != 1 {
+		t.Fatalf("a file alone: %v %+v", err, sc)
+	}
+	if l, _ := f.c.Scheduled(ctx, f.pat); len(l) != 1 || len(l[0].Files) != 1 {
+		t.Fatalf("listed with its file: %+v", l)
+	}
+	f.tick(50 * time.Hour)
+	f.c.Files.(interface {
+		Sweep(context.Context) (int, error)
+	}).Sweep(ctx)
+	var state string
+	f.db.QueryRow(`SELECT state FROM blobs WHERE id = ?`, id).Scan(&state)
+	if state != "attached" {
+		t.Fatalf("held past the unused upload sweep: %s", state)
+	}
+	if _, _, err := f.c.OpenAttachment(ctx, f.sam, "msg_none", id); err == nil {
+		t.Fatal("nobody opens it while it is only scheduled")
+	}
+	f.tick(30 * time.Hour)
+	f.c.SendDue(ctx)
+	ms, _ := f.c.Messages(ctx, f.sam, dm.ID, 0)
+	if len(ms) != 1 || len(ms[0].Attachments) != 1 {
+		t.Fatalf("it went with its file: %+v", ms)
+	}
+	if _, rc, err := f.c.OpenAttachment(ctx, f.sam, ms[0].ID, id); err != nil {
+		t.Fatalf("and opens like any file on a message: %v", err)
+	} else {
+		rc.Close()
+	}
+	if _, err := f.c.ScheduleWith(ctx, f.pat, ScheduleInput{ConversationID: dm.ID, Text: "x", SendAt: iso(f.now.Add(time.Hour)), Repeat: "daily", Files: []string{upload(t, f, f.pat, jpegWithLocation())}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a message with files does not repeat: %v", err)
+	}
+}
+
+func TestCancellingOrFailingDestroysTheFilesAScheduledMessageHeld(t *testing.T) {
+	f, ctx := newFx(t)
+	withFiles(t, f)
+	dm, _ := f.c.Start(ctx, f.pat, StartInput{With: []string{f.samM}})
+	a := upload(t, f, f.pat, jpegWithLocation())
+	sa, _ := f.c.ScheduleWith(ctx, f.pat, ScheduleInput{ConversationID: dm.ID, Text: "a", SendAt: iso(f.now.Add(time.Hour)), Files: []string{a}})
+	b := upload(t, f, f.pat, jpegWithLocation())
+	f.c.ScheduleWith(ctx, f.pat, ScheduleInput{ConversationID: dm.ID, Text: "b", SendAt: iso(f.now.Add(time.Hour)), Files: []string{b}})
+	if err := f.c.CancelScheduled(ctx, f.pat, sa.ID); err != nil {
+		t.Fatal(err)
+	}
+	var st string
+	f.db.QueryRow(`SELECT state FROM blobs WHERE id = ?`, a).Scan(&st)
+	if st != "deleted" {
+		t.Fatalf("cancelled destroys the file: %s", st)
+	}
+	f.c.SetFileKinds(ctx, f.jules, f.patM, false, false) // no longer allowed to send pictures when its time comes
+	f.tick(2 * time.Hour)
+	f.c.SendDue(ctx)
+	f.db.QueryRow(`SELECT state FROM blobs WHERE id = ?`, b).Scan(&st)
+	if st != "deleted" {
+		t.Fatalf("failing destroys the file: %s", st)
+	}
+	if ms, _ := f.c.Messages(ctx, f.sam, dm.ID, 0); len(ms) != 0 {
+		t.Fatalf("nothing was sent: %v", texts(ms))
+	}
+	l, _ := f.c.Scheduled(ctx, f.pat)
+	if len(l) != 1 || l[0].State != SchedFailed || l[0].Reason == "" {
+		t.Fatalf("shown as failed with a reason: %+v", l)
+	}
+}
+
+func TestARepeatingMessageGoesAgainUntilItStopsAndSkipsWhatWasMissed(t *testing.T) {
+	f, ctx := newFx(t)
+	ch, _ := f.c.Channel(ctx, f.pat)
+	sc, err := f.c.ScheduleWith(ctx, f.pat, ScheduleInput{ConversationID: ch.ID, Text: "Bins out", SendAt: iso(f.now.Add(time.Hour)), Repeat: "weekly", RepeatUntil: iso(f.now.Add(20 * 24 * time.Hour))})
+	if err != nil || sc.Repeat != "weekly" {
+		t.Fatalf("%v %+v", err, sc)
+	}
+	count := func() int {
+		ms, _ := f.c.Messages(ctx, f.sam, ch.ID, 0)
+		n := 0
+		for _, m := range ms {
+			if m.Text == "Bins out" {
+				n++
+			}
+		}
+		return n
+	}
+	f.tick(2 * time.Hour)
+	f.c.SendDue(ctx)
+	f.c.SendDue(ctx)
+	if count() != 1 {
+		t.Fatalf("once on its first day: %d", count())
+	}
+	if l, _ := f.c.Scheduled(ctx, f.pat); len(l) != 1 || l[0].State != SchedPending {
+		t.Fatalf("still waiting for the next one: %+v", l)
+	}
+	f.tick(15 * 24 * time.Hour) // two weekly times were missed: one goes, not both
+	f.c.SendDue(ctx)
+	if count() != 2 {
+		t.Fatalf("missed times are skipped, not sent in a burst: %d", count())
+	}
+	f.tick(10 * 24 * time.Hour) // past the end
+	f.c.SendDue(ctx)
+	if count() != 2 {
+		t.Fatalf("nothing after it stops: %d", count())
+	}
+	if l, _ := f.c.Scheduled(ctx, f.pat); len(l) != 0 {
+		t.Fatalf("a finished series leaves the list: %+v", l)
+	}
+	if _, err := f.c.ScheduleWith(ctx, f.pat, ScheduleInput{ConversationID: ch.ID, Text: "x", SendAt: iso(f.now.Add(time.Hour)), Repeat: "hourly"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("only daily, weekly or monthly: %v", err)
+	}
+	if _, err := f.c.ScheduleWith(ctx, f.pat, ScheduleInput{ConversationID: ch.ID, Text: "x", SendAt: iso(f.now.Add(time.Hour)), Repeat: "daily", RepeatUntil: iso(f.now.Add(500 * 24 * time.Hour))}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a series stops within a year: %v", err)
+	}
+	m, _ := f.c.ScheduleWith(ctx, f.pat, ScheduleInput{ConversationID: ch.ID, Text: "Monthly", SendAt: "2027-01-31T09:00:00Z", Repeat: "monthly"})
+	_ = m
+	if got := next(time.Date(2027, 1, 31, 9, 0, 0, 0, time.UTC), "monthly"); got.Month() != 2 || got.Day() != 28 {
+		t.Fatalf("monthly clamps to the end of a short month: %v", got)
 	}
 }

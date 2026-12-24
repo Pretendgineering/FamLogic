@@ -433,6 +433,8 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             val mapState by model.map.state.collectAsState()
             LaunchedEffect(active.groupId, mapState.members, LocalChangesSeen.current) { model.journeys.open(active.groupId, active.membershipId, mapState.members) }
             org.famlogic.feature.map.JourneysCard(model.journeys, mapState.places)
+            LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.history.open(active.groupId, active.membershipId) }
+            org.famlogic.feature.map.HistoryCard(model.history, active.membershipId, mapState.members.associate { it.membershipId to it.displayName })
         }
         GroupFeature.Safety -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.safety.open(active.groupId, active.membershipId) }

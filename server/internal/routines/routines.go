@@ -142,6 +142,8 @@ type Service struct {
 	// Kind says which kind of day (a day profile id) a date is for a person, or "" when none applies. Nil
 	// means none ever does, so routines limited to a kind of day never start.
 	Kind func(ctx context.Context, group, subject, date string) (string, string, error)
+	// Done is told when a run first has every step done. A failure here never stops a person ticking a step.
+	Done func(ctx context.Context, group, member, routineID, runID string, at time.Time) error
 }
 
 // Actor is who is acting, in one group.

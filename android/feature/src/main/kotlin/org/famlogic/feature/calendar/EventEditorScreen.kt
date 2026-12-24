@@ -212,7 +212,7 @@ fun RidesSection(model: org.famlogic.core.calendar.RidesModel, hasDate: Boolean)
         }
         if (p.swap || p.ask) {
             FamText("Who for ${label.lowercase()}", style = FamTextStyle.Hint, color = c.muted)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 for (m in model.others) FamChoice(m.displayName, s.chosen[leg] == m.membershipId, { model.choose(leg, m.membershipId) })
             }
             if (p.swap) FamButton("Hand over", { model.act(leg, org.famlogic.core.api.models.CalendarRideRequest.Action.swap) }, kind = ButtonKind.Secondary, enabled = !s.busy, modifier = Modifier.semantics { contentDescription = "Hand over, $label" })
@@ -237,7 +237,7 @@ fun LeaveBySection(model: org.famlogic.core.calendar.LeaveByModel) {
     if (!model.canEdit) return
     if (s.trips.isNotEmpty()) {
         FamText("Use a saved trip", style = FamTextStyle.Hint, color = Fam.colors.muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamChoice("Type the minutes", s.trip.isEmpty(), { model.trip("") })
             for (j in s.trips) FamChoice("${j.name} (${j.minutes} min)", s.trip == j.id, { model.trip(j.id) })
         }

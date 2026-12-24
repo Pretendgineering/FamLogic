@@ -143,7 +143,7 @@ private fun RulesForm(model: ScreenTimeModel, r: org.famlogic.core.screentime.Ru
 
         FamText("School hours", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         FamChoice("Close apps in school hours", r.schoolEnabled, { model.editRules(r.copy(schoolEnabled = !r.schoolEnabled)) })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
             ScreenTimeWords.weekdays.forEachIndexed { i, name -> FamChoice(name, i in r.schoolDays, { model.editRules(r.copy(schoolDays = if (i in r.schoolDays) r.schoolDays - i else r.schoolDays + i)) }) }
         }
         FamField("School from", r.schoolStart, { model.editRules(r.copy(schoolStart = it)) })

@@ -80,3 +80,11 @@ export function historyLine(p: { at: string; lat: number; lng: number; precision
   const places = p.precision === 'exact' ? 5 : p.precision === 'approximate' ? 3 : 1;
   return `${t} UTC, ${p.lat.toFixed(places)}, ${p.lng.toFixed(places)} (${historyPrecisionWords[p.precision] ?? p.precision})`;
 }
+
+/** One stay at a saved place: "08:02 to 08:40 UTC, Home (38 minutes)", or "08:02 UTC, Home, still there". */
+export function visitLine(v: { placeName: string; arrivedAt: string; leftAt: string; minutes: number }): string {
+  const from = new Date(v.arrivedAt).toISOString().slice(11, 16);
+  if (!v.leftAt) return `${from} UTC, ${v.placeName}, still there`;
+  const to = new Date(v.leftAt).toISOString().slice(11, 16);
+  return `${from} to ${to} UTC, ${v.placeName} (${v.minutes} ${v.minutes === 1 ? 'minute' : 'minutes'})`;
+}

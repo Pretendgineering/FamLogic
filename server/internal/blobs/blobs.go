@@ -148,6 +148,27 @@ var kinds = map[string]bool{
 	"image/webp":      true,
 	"application/pdf": true,
 	"text/plain":      false,
+	// Voice recordings, accepted only for Chat (see sniffVoice). Never shown in the page, only played by the app.
+	"audio/webm": false,
+	"audio/ogg":  false,
+	"audio/mp4":  false,
+	"audio/mpeg": false,
+}
+
+// sniffVoice recognises a voice recording from its first bytes: what a browser or phone makes when it records
+// (WebM or Ogg with Opus, MP4 audio) and plain MP3. The kind comes from the bytes, never from the client's claim.
+func sniffVoice(head []byte) (string, bool) {
+	switch {
+	case len(head) >= 4 && head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3:
+		return "audio/webm", true
+	case len(head) >= 4 && string(head[:4]) == "OggS":
+		return "audio/ogg", true
+	case len(head) >= 12 && string(head[4:8]) == "ftyp":
+		return "audio/mp4", true
+	case len(head) >= 3 && string(head[:3]) == "ID3", len(head) >= 2 && head[0] == 0xFF && head[1]&0xE0 == 0xE0:
+		return "audio/mpeg", true
+	}
+	return "", false
 }
 
 // Inline reports whether a kind may be shown in the page (rather than saved).
@@ -220,6 +241,9 @@ func (s *Service) Put(ctx context.Context, a records.Actor, purpose, name string
 		return Blob{}, fmt.Errorf("%w: the file is empty", ErrBad)
 	}
 	kind, ok := sniff(head)
+	if !ok && purpose == PurposeChat {
+		kind, ok = sniffVoice(head)
+	}
 	if !ok {
 		return Blob{}, ErrType
 	}
@@ -464,6 +488,19 @@ func (s *Service) AttachTo(ctx context.Context, a records.Actor, id, ownerID str
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotPending
+	}
+	return nil
+}
+
+// MoveAttached hands a file that belongs to one owner (such as a scheduled chat message) to another (the message
+// it became), without anyone being able to open it in between. It does nothing for a file owned by someone else.
+func (s *Service) MoveAttached(ctx context.Context, groupID, fromOwner, toOwner, id string) error {
+	res, err := s.DB.ExecContext(ctx, `UPDATE blobs SET record_id = ? WHERE id = ? AND group_id = ? AND record_id = ? AND state = 'attached'`, toOwner, id, groupID, fromOwner)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
 	}
 	return nil
 }

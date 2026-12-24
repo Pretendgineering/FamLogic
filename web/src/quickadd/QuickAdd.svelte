@@ -6,7 +6,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import { draftFrom, eventBody, missing, taskBody, type Draft, type Preview } from './plan';
 
-  let { api, groupId, open, onclose, onsaved }: { api: Api; groupId: string; open: boolean; onclose: () => void; onsaved: (text: string) => void } = $props();
+  let { api, groupId, open, onclose, onsaved, initial = '', title = 'Quick add' }: { api: Api; groupId: string; open: boolean; onclose: () => void; onsaved: (text: string) => void; initial?: string; title?: string } = $props();
 
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
   let text = $state('');
@@ -24,7 +24,7 @@
 
   $effect(() => {
     if (!open) return;
-    text = '';
+    text = initial.slice(0, 300);
     preview = null;
     draft = null;
     error = '';
@@ -79,7 +79,7 @@
   }
 </script>
 
-<Dialog {open} title="Quick add" {onclose}>
+<Dialog {open} {title} {onclose}>
   {#snippet children()}
     <form class="line" onsubmit={read}>
       <label>Say it in your own words

@@ -7,10 +7,12 @@ import (
 	"io"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/chat"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/polls"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
@@ -39,11 +41,15 @@ type ChatService interface {
 	SetWindows(ctx context.Context, a records.Actor, in chat.Settings) (chat.Settings, error)
 	FileKindsList(ctx context.Context, a records.Actor) ([]chat.FileKinds, error)
 	SetFileKinds(ctx context.Context, a records.Actor, who string, images, pdfs bool) error
+	SetVoice(ctx context.Context, a records.Actor, who string, on bool) error
+	RemovePerson(ctx context.Context, a records.Actor, convID, who string) error
+	CreatePoll(ctx context.Context, a records.Actor, convID string, in polls.Input) (chat.Message, polls.Poll, error)
+	SupervisedPolls(ctx context.Context, a records.Actor, convID string) ([]chat.SupervisedPoll, error)
 	AddPeople(ctx context.Context, a records.Actor, convID string, with []string) (chat.Conversation, error)
 	Leave(ctx context.Context, a records.Actor, convID string) error
-	Schedule(ctx context.Context, a records.Actor, convID, text, sendAt string) (chat.Scheduled, error)
+	ScheduleWith(ctx context.Context, a records.Actor, in chat.ScheduleInput) (chat.Scheduled, error)
 	Scheduled(ctx context.Context, a records.Actor) ([]chat.Scheduled, error)
-	EditScheduled(ctx context.Context, a records.Actor, id, text, sendAt string) (chat.Scheduled, error)
+	EditScheduledWith(ctx context.Context, a records.Actor, id string, in chat.ScheduleInput) (chat.Scheduled, error)
 	CancelScheduled(ctx context.Context, a records.Actor, id string) error
 	SendHeld(ctx context.Context, a records.Actor, id string) (chat.Message, error)
 	PinMessage(ctx context.Context, a records.Actor, in chat.PinInput) (string, error)
@@ -71,7 +77,7 @@ func apiChatConversation(c chat.Conversation) ChatConversation {
 	if by == nil {
 		by = []string{}
 	}
-	return ChatConversation{Id: c.ID, Kind: c.Kind, Title: c.Title, Participants: ps, Mine: c.Mine, ViaSupervision: c.ViaSupervision, Supervised: c.Supervised, SupervisedBy: by, CreatedAt: c.CreatedAt, LastAt: c.LastAt, Unread: &c.Unread}
+	return ChatConversation{Id: c.ID, Kind: c.Kind, Title: c.Title, Participants: ps, Mine: c.Mine, ViaSupervision: c.ViaSupervision, Supervised: c.Supervised, SupervisedBy: by, CreatedAt: c.CreatedAt, LastAt: c.LastAt, Unread: &c.Unread, CanRemove: &c.CanRemove}
 }
 
 func apiChatInterval(i chat.Interval) ChatInterval {
@@ -95,6 +101,34 @@ func apiChatScheduled(x chat.Scheduled) ChatScheduled {
 	if x.Reason != "" {
 		out.Reason = &x.Reason
 	}
+	if x.Repeat != "" {
+		out.Repeat = &x.Repeat
+		if x.RepeatUntil != "" {
+			out.RepeatUntil = &x.RepeatUntil
+		}
+	}
+	if len(x.Files) > 0 {
+		fs := make([]ChatAttachment, 0, len(x.Files))
+		for _, f := range x.Files {
+			fs = append(fs, ChatAttachment{Id: f.ID, Name: f.Name, ContentType: f.ContentType, Size: f.Size})
+		}
+		out.Files = &fs
+	}
+	return out
+}
+
+// scheduleInput reads what the caller said about a scheduled message.
+func scheduleInput(in ChatScheduleNew, conv string) chat.ScheduleInput {
+	out := chat.ScheduleInput{ConversationID: conv, Text: in.Text, SendAt: in.SendAt}
+	if in.AttachmentIds != nil {
+		out.Files = *in.AttachmentIds
+	}
+	if in.Repeat != nil {
+		out.Repeat = *in.Repeat
+	}
+	if in.RepeatUntil != nil {
+		out.RepeatUntil = *in.RepeatUntil
+	}
 	return out
 }
 
@@ -108,7 +142,11 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			writeError(w, http.StatusConflict, "it is too late to change that message")
 		case errors.Is(err, chat.ErrNotAllowed):
 			writeError(w, http.StatusForbidden, "you cannot do that here")
-		case errors.Is(err, chat.ErrBad), errors.Is(err, records.ErrBadInput):
+		case errors.Is(err, records.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.Is(err, records.ErrNotFound):
+			writeError(w, http.StatusNotFound, "not found")
+		case errors.Is(err, polls.ErrBad), errors.Is(err, chat.ErrBad), errors.Is(err, records.ErrBadInput):
 			writeError(w, http.StatusBadRequest, err.Error())
 		default:
 			writeError(w, http.StatusInternalServerError, "something went wrong")
@@ -167,12 +205,59 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		}
 		writeJSON(w, http.StatusOK, apiChatConversation(c))
 	})
+	route("DELETE "+base+"/conversations/{conversationId}/people/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.RemovePerson(r.Context(), a, r.PathValue("conversationId"), r.PathValue("membershipId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	route("POST "+base+"/conversations/{conversationId}/leave", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := cs.Leave(r.Context(), a, r.PathValue("conversationId")); err != nil {
 			fail(w, err)
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+base+"/conversations/{conversationId}/polls", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatPollNew
+		if !decode(w, r, &in) {
+			return
+		}
+		pi := polls.Input{Question: in.Question, Options: in.Options, ChangeID: in.ChangeId}
+		if in.Multiple != nil {
+			pi.Multiple = *in.Multiple
+		}
+		if in.Anonymous != nil {
+			pi.Anonymous = *in.Anonymous
+		}
+		if in.AllowAdd != nil {
+			pi.AllowAdd = *in.AllowAdd
+		}
+		if in.Results != nil {
+			pi.Results = string(*in.Results)
+		}
+		if in.Closes != nil {
+			pi.Closes = in.Closes.UTC().Format(time.RFC3339)
+		}
+		m, p, err := cs.CreatePoll(r.Context(), a, r.PathValue("conversationId"), pi)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, ChatPollMade{Message: apiChatMessage(m), Poll: apiPoll(p)})
+	})
+	route("GET "+base+"/conversations/{conversationId}/polls", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := cs.SupervisedPolls(r.Context(), a, r.PathValue("conversationId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatSupervisedPollList{Polls: make([]ChatSupervisedPoll, 0, len(list))}
+		for _, x := range list {
+			out.Polls = append(out.Polls, ChatSupervisedPoll{MessageId: x.MessageID, SentAt: x.SentAt, Poll: apiPoll(x.Poll)})
+		}
+		writeJSON(w, http.StatusOK, out)
 	})
 	route("GET "+base+"/conversations/{conversationId}/messages", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
@@ -415,7 +500,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if in.ConversationId != nil {
 			conv = *in.ConversationId
 		}
-		x, err := cs.Schedule(r.Context(), a, conv, in.Text, in.SendAt)
+		x, err := cs.ScheduleWith(r.Context(), a, scheduleInput(in, conv))
 		if err != nil {
 			fail(w, err)
 			return
@@ -427,7 +512,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if !decode(w, r, &in) {
 			return
 		}
-		x, err := cs.EditScheduled(r.Context(), a, r.PathValue("scheduledId"), in.Text, in.SendAt)
+		x, err := cs.EditScheduledWith(r.Context(), a, r.PathValue("scheduledId"), scheduleInput(in, ""))
 		if err != nil {
 			fail(w, err)
 			return
@@ -477,7 +562,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		}
 		out := ChatFileKindsList{Members: make([]ChatFileKinds, 0, len(ks))}
 		for _, k := range ks {
-			out.Members = append(out.Members, ChatFileKinds{MembershipId: k.MembershipID, Name: k.Name, Images: k.Images, Pdfs: k.PDFs})
+			out.Members = append(out.Members, ChatFileKinds{MembershipId: k.MembershipID, Name: k.Name, Images: k.Images, Pdfs: k.PDFs, Voice: &k.Voice})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -489,6 +574,12 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if err := cs.SetFileKinds(r.Context(), a, r.PathValue("membershipId"), in.Images, in.Pdfs); err != nil {
 			fail(w, err)
 			return
+		}
+		if in.Voice != nil {
+			if err := cs.SetVoice(r.Context(), a, r.PathValue("membershipId"), *in.Voice); err != nil {
+				fail(w, err)
+				return
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
