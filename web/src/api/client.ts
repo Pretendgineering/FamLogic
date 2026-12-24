@@ -996,6 +996,8 @@ export class Api {
   pantryLots = (groupId: string) => this.call<{ lots: PantryLot[] }>('GET', `${this.pantryPath(groupId)}/lots`);
   addPantryLot = (groupId: string, itemId: string, body: AddPantryLotRequest) => this.call<PantryLot>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(itemId)}/lots`, body);
   closePantryLot = (groupId: string, lotId: string, how: 'used' | 'discarded' | 'donated' | 'frozen') => this.call<{ lot: PantryLot; item: PantryItem }>('POST', `${this.pantryPath(groupId)}/lots/${encodeURIComponent(lotId)}/close`, { how });
+  pantryReminder = (groupId: string) => this.call<{ days: number }>('GET', `${this.pantryPath(groupId)}/reminder`);
+  setPantryReminder = (groupId: string, days: number) => this.call<{ days: number }>('PUT', `${this.pantryPath(groupId)}/reminder`, { days });
   shopStores = (groupId: string) => this.call<{ stores: ShopStore[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/stores`);
   addShopStore = (groupId: string, name: string) => this.call<ShopStore>('POST', `/v1/groups/${encodeURIComponent(groupId)}/stores`, { name });
   updateShopStore = (groupId: string, id: string, name: string, aisles: string[]) => this.call<ShopStore>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/stores/${encodeURIComponent(id)}`, { name, aisles });

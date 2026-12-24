@@ -11730,6 +11730,11 @@ type PantryLotList struct {
 	Lots []PantryLot `json:"lots"`
 }
 
+// PantryReminder defines model for PantryReminder.
+type PantryReminder struct {
+	Days int `json:"days"`
+}
+
 // PasswordRequest defines model for PasswordRequest.
 type PasswordRequest struct {
 	Password string `json:"password"`
@@ -15692,6 +15697,9 @@ type ClosePantryLotJSONRequestBody = ClosePantryLotRequest
 
 // ConfirmPurchaseJSONRequestBody defines body for ConfirmPurchase for application/json ContentType.
 type ConfirmPurchaseJSONRequestBody = ConfirmPurchaseRequest
+
+// SetPantryReminderJSONRequestBody defines body for SetPantryReminder for application/json ContentType.
+type SetPantryReminderJSONRequestBody = PantryReminder
 
 // AdjustPantryItemJSONRequestBody defines body for AdjustPantryItem for application/json ContentType.
 type AdjustPantryItemJSONRequestBody = AdjustPantryRequest

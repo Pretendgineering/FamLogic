@@ -510,7 +510,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err := trips.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "trip reminders: %s", err)
 	}
+	pantrySvc.Register(jobEngine, outbox)
 	maintSvc.Register(jobEngine, db, maintenance.TaskCreator{DB: db, Tasks: taskSvc}) // reminder tasks; before the loop starts
+	if err := pantry.EnsureReminderSource(ctx, jobEngine); err != nil {
+		return fail(1, "pantry reminders: %s", err)
+	}
 	if err := maintenance.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "maintenance reminders: %s", err)
 	}
