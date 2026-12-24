@@ -3337,6 +3337,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/me/devices:
+    get:
+      operationId: listMyDevices
+      summary: The devices I am signed in on
+      description: Only the signed-in account's own devices, most recently used first.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My devices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyDeviceList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/me/devices/{deviceId}:
+    delete:
+      operationId: signOutMyDevice
+      summary: Sign one of my devices out
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The device is signed out.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not one of my devices, or already signed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/ping:
     get:
       operationId: ping
@@ -33438,6 +33487,32 @@ components:
           type: string
         deviceId:
           type: string
+    MyDevice:
+      type: object
+      required: [id, name, kind, addedAt, lastSeenAt, thisDevice]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        addedAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        thisDevice:
+          type: boolean
+    MyDeviceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyDevice'
     LogoutOthersResponse:
       type: object
       required: [revoked]
