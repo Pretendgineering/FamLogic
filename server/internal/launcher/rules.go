@@ -75,7 +75,18 @@ type AppRule struct {
 	// DailyMinutes limits this app for the day; 0 means no limit of its own.
 	DailyMinutes int         `json:"dailyMinutes,omitempty"`
 	Conditions   *Conditions `json:"conditions,omitempty"`
+	// Place is where the app sits on the device, set by a grown-up: on Home, in the app list (the usual) or
+	// hidden from it. It is how the app is shown, never whether it may be opened: access above decides that,
+	// and an essential app is never hidden.
+	Place string `json:"place,omitempty"`
 }
+
+// Places an app can be given on a managed device.
+const (
+	PlaceHome   = "home"
+	PlaceDrawer = "drawer"
+	PlaceHidden = "hidden"
+)
 
 // Bedtime blocks everything but essentials overnight, and can wind down first.
 type Bedtime struct {

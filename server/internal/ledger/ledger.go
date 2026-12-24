@@ -39,6 +39,7 @@ const (
 	typeGoal         = "goal"
 	typeContribution = "contribution"
 	typeBill         = "bill"
+	typeSubscription = "subscription"
 	typePayment      = "billpay"
 	typeMark         = "billmark"
 )

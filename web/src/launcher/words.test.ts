@@ -10,6 +10,9 @@ describe('screen time words', () => {
   });
   it('summarises a rule', () => {
     expect(ruleWords({ app: 'games', access: 'approval', dailyMinutes: 30 })).toBe('Needs a guardian to approve, 30 minutes a day');
+    expect(ruleWords({ app: 'reader', access: 'allowed', place: 'home' })).toBe('Allowed, on Home');
+    expect(ruleWords({ app: 'games', access: 'blocked', place: 'hidden' })).toBe('Blocked, hidden from the list');
+    expect(tidy({ ...emptyPolicy(), apps: [{ app: 'a', access: 'allowed', place: 'drawer' }, { app: 'b', access: 'allowed', place: 'home' }] }).apps.map((x) => x.place)).toEqual([undefined, 'home']);
   });
   it('says set times', () => {
     expect(ruleWords({ app: 'games', access: 'allowed', windows: [{ days: [0, 1, 2, 3, 4], start: 960, end: 1140 }] })).toBe('Allowed, only weekdays 16:00 to 19:00');

@@ -10,7 +10,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import { hhmm, minutes, weekdayNames } from '../timelines/words';
-  import { carAlwaysOpen, carFunctions, carWords, carAccountWords, accessWords, draftOf, emptyPolicy, levels, levelSays, listOf, modes, requestWords, ruleWords, tidy } from './words';
+  import { carAlwaysOpen, carFunctions, carWords, carAccountWords, accessWords, placeWords, draftOf, emptyPolicy, levels, levelSays, listOf, modes, requestWords, ruleWords, tidy } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -311,6 +311,9 @@
         <label class="f">Shown as <input bind:value={r.label} /></label>
         <label class="f">Access
           <select bind:value={r.access}>{#each Object.entries(accessWords) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select>
+        </label>
+        <label class="f">Where it sits
+          <select value={r.place ?? ''} onchange={(e) => (r.place = e.currentTarget.value === '' ? undefined : (e.currentTarget.value as 'home' | 'hidden'))}>{#each Object.entries(placeWords) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select>
         </label>
         <label class="f">Most minutes a day (0 for no limit) <input type="number" min="0" max="1440" bind:value={r.dailyMinutes} /></label>
         {#each r.windows ?? [] as w, j (j)}

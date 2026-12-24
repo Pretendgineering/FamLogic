@@ -146,6 +146,9 @@ export type LedgerContribution = components['schemas']['LedgerContribution'];
 export type LedgerBudgetRequest = components['schemas']['LedgerBudgetRequest'];
 export type LedgerGoalRequest = components['schemas']['LedgerGoalRequest'];
 export type LedgerBill = components['schemas']['LedgerBill'];
+export type LedgerSubscription = components['schemas']['LedgerSubscription'];
+export type LedgerSubscriptionTotal = components['schemas']['LedgerSubscriptionTotal'];
+export type LedgerSubscriptionRequest = components['schemas']['LedgerSubscriptionRequest'];
 export type LedgerBillRequest = components['schemas']['LedgerBillRequest'];
 export type LedgerBillOccurrence = components['schemas']['LedgerBillOccurrence'];
 export type LedgerBillPaymentRequest = components['schemas']['LedgerBillPaymentRequest'];
@@ -932,6 +935,11 @@ export class Api {
     this.call<void>('DELETE', `${this.billsPath(groupId, shared)}/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`);
   markLedgerBill = (groupId: string, id: string, date: string, body: LedgerBillMarkRequest, shared = false) =>
     this.call<LedgerBillOccurrence>('PUT', `${this.billsPath(groupId, shared)}/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(date)}`, body);
+  private subsPath = (groupId: string, shared: boolean) => (shared ? `/v1/groups/${encodeURIComponent(groupId)}/household-bills/subscriptions` : `${this.ledgerPath(groupId)}/subscriptions`);
+  ledgerSubscriptions = (groupId: string, shared = false) => this.call<{ subscriptions: LedgerSubscription[]; totals: LedgerSubscriptionTotal[] }>('GET', this.subsPath(groupId, shared));
+  saveLedgerSubscription = (groupId: string, id: string | null, body: LedgerSubscriptionRequest, shared = false) =>
+    this.call<LedgerSubscription>(id ? 'PUT' : 'POST', `${this.subsPath(groupId, shared)}${id ? `/${encodeURIComponent(id)}` : ''}`, body);
+  deleteLedgerSubscription = (groupId: string, id: string, shared = false) => this.call<void>('DELETE', `${this.subsPath(groupId, shared)}/${encodeURIComponent(id)}`);
   ledgerGoals = (groupId: string) => this.call<{ goals: LedgerGoal[] }>('GET', `${this.ledgerPath(groupId)}/goals`);
   saveLedgerGoal = (groupId: string, id: string | null, body: LedgerGoalRequest) =>
     this.call<LedgerGoal>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/goals${id ? `/${encodeURIComponent(id)}` : ''}`, body);
