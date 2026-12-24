@@ -10,6 +10,7 @@ package ledger
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
@@ -39,6 +40,7 @@ const (
 	typeGoal         = "goal"
 	typeContribution = "contribution"
 	typeBill         = "bill"
+	typeSubscription = "subscription"
 	typePayment      = "billpay"
 	typeMark         = "billmark"
 )
@@ -128,6 +130,11 @@ type Service struct {
 	// Household makes this the family's shared bills instead of a personal ledger: the records are sealed but
 	// readable by whoever the area's view grant reaches, and only bills are kept.
 	Household bool
+	// DB and Notify serve the daily subscription reminders; without them there are none.
+	DB     *sql.DB
+	Notify Notifier
+	// Tasks makes and closes the chores that bills ask for; without it there are none.
+	Tasks TaskMaker
 }
 
 // family is the record family this service keeps.

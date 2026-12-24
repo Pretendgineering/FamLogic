@@ -996,8 +996,8 @@ class ServerRoundTripTest {
         // A tile's own settings are kept and read back: a boolean, a choice, a note's text and a data source.
         val withSettings = HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, listOf(
             TileItem("c", "clock", 2, 1, 0, 0, mapOf("hour24" to true)),
-            TileItem("e", "calendar", 2, 2, 2, 0, mapOf("days" to "30", "source" to mapOf("mode" to "all"))),
-            TileItem("n", "note", 2, 1, 0, 1, mapOf("text" to "Bins on Tuesday")),
+            TileItem("e", "calendar", 2, 2, 0, 1, mapOf("days" to "30", "source" to mapOf("mode" to "all"))),
+            TileItem("n", "note", 2, 1, 0, 3, mapOf("text" to "Bins on Tuesday")),
         ))
         val v3 = b.saveHome(gid, Surface.Phone, UiMode.Standard, v2, withSettings.withPageName(0, "Mornings").withPageName(1, "Evenings"))
         assertEquals(listOf("Mornings", "Evenings"), b.home(gid, Surface.Phone, UiMode.Standard)!!.grid.pageNames)
@@ -1131,6 +1131,15 @@ class ServerRoundTripTest {
         b.chat.unpin(gid, pin.id)
         assertEquals(true, b.chat.pins(gid, channel.id).none { it.id == pin.id })
         assertEquals(true, b.chat.blocks(gid).isEmpty())
+        val pdf = "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n".toByteArray()
+        b.chat.sendFiles(gid, channel.id, "The menu", listOf(org.famlogic.core.chat.PickedFile("menu.pdf", "application/pdf", pdf)))
+        val withFile = b.chat.messages(gid, channel.id).first { it.text == "The menu" }
+        val att = withFile.attachments.orEmpty().single()
+        assertEquals("menu.pdf", att.name)
+        assertEquals(true, b.chat.attachment(gid, withFile.id, att.id)?.isNotEmpty())
+        val kinds = b.chat.fileKinds(gid)
+        assertEquals(true, kinds.isNotEmpty())
+        b.chat.setFileKinds(gid, kinds.first().membershipId, true, true, true)
         b.chat.delete(gid, sent.id, true)
         assertEquals(true, b.chat.messages(gid, channel.id).first { it.id == sent.id }.deleted)
         assertEquals(true, b.chat.supervision(gid) != null)

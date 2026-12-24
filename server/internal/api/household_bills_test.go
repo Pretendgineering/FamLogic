@@ -121,6 +121,32 @@ func TestHouseholdBillsAPI(t *testing.T) {
 	if rec := do(h, "DELETE", hb+"/bills/"+b.Id, pt.Token, nil); rec.Code == 204 {
 		t.Fatal("an adult removed a bill someone else added")
 	}
+	// a chore ahead of each due date: family bills may name people, personal bills may not, and the lead is checked
+	ch := bill("Water", "hb4")
+	ch["choreLead"], ch["choreAssignees"] = 3, []string{mp.MembershipID}
+	var cb LedgerBill
+	rec = do(h, "POST", hb+"/bills", jt.Token, ch)
+	_ = json.Unmarshal(rec.Body.Bytes(), &cb)
+	if rec.Code != 201 || cb.ChoreLead == nil || *cb.ChoreLead != 3 || cb.ChoreAssignees == nil || len(*cb.ChoreAssignees) != 1 {
+		t.Fatalf("a family bill with a chore: %d %s", rec.Code, rec.Body)
+	}
+	bad := bill("Gas", "hb5")
+	bad["choreLead"] = 2
+	if rec := do(h, "POST", hb+"/bills", jt.Token, bad); rec.Code != 400 {
+		t.Fatalf("a lead of two days: %d", rec.Code)
+	}
+	own := bill("Own water", "pb2")
+	own["choreLead"], own["choreAssignees"] = 3, []string{mp.MembershipID}
+	if rec := do(h, "POST", pb, jt.Token, own); rec.Code != 400 {
+		t.Fatalf("a personal bill named someone for its chore: %d", rec.Code)
+	}
+	own["choreAssignees"] = []string{}
+	if rec := do(h, "POST", pb, jt.Token, own); rec.Code != 201 || !strings.Contains(rec.Body.String(), `"choreLead":3`) {
+		t.Fatalf("a personal bill with a private chore: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "DELETE", hb+"/bills/"+cb.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("removing the chore bill: %d", rec.Code)
+	}
 	// the personal ledger and the family's bills stay apart, in both directions
 	if rec := do(h, "GET", pb, jt.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Electric") {
 		t.Fatalf("a family bill showed in a personal ledger: %d %s", rec.Code, rec.Body)
@@ -133,6 +159,39 @@ func TestHouseholdBillsAPI(t *testing.T) {
 		t.Fatalf("a personal bill showed among the family's: %d %s", rec.Code, rec.Body)
 	}
 	if rec := do(h, "DELETE", hb+"/bills/"+b.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("a Group Admin removing: %d", rec.Code)
+	}
+
+	// subscriptions follow the same rules, at their own address in both ledgers
+	sub := map[string]any{"name": "Films", "currency": "USD", "cycle": "monthly", "amount": 1599, "renews": "2027-01-05", "changeId": "hs1"}
+	var sv LedgerSubscription
+	rec = do(h, "POST", hb+"/subscriptions", jt.Token, sub)
+	_ = json.Unmarshal(rec.Body.Bytes(), &sv)
+	if rec.Code != 201 || sv.Annual != 19188 || sv.Monthly != 1599 || len(sv.Prices) != 1 {
+		t.Fatalf("a family subscription: %d %s", rec.Code, rec.Body)
+	}
+	var sl LedgerSubscriptionList
+	rec = do(h, "GET", hb+"/subscriptions", pt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &sl)
+	if rec.Code != 200 || len(sl.Subscriptions) != 1 || len(sl.Totals) != 1 || sl.Totals[0].Annual != 19188 {
+		t.Fatalf("an adult should see it: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", hb+"/subscriptions", mt.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Films") {
+		t.Fatalf("a teenager saw a family subscription: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", hb+"/subscriptions", mt.Token, map[string]any{"name": "Sneaky", "currency": "USD", "cycle": "monthly", "amount": 100, "renews": "2027-01-05", "changeId": "hs2"}); rec.Code != 403 {
+		t.Fatalf("a teenager added a family subscription: %d", rec.Code)
+	}
+	if rec := do(h, "GET", "/v1/groups/"+cedar.GroupID+"/ledger/subscriptions", jt.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Films") {
+		t.Fatalf("a family subscription showed in a personal ledger: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "PUT", hb+"/subscriptions/"+sv.Id, pt.Token, map[string]any{"name": "Films", "cycle": "monthly", "amount": 1799, "renews": "2027-01-05", "state": "plan_to_cancel", "changeId": "hs3"}); rec.Code != 200 {
+		t.Fatalf("an adult changing the price: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "DELETE", hb+"/subscriptions/"+sv.Id, pt.Token, nil); rec.Code == 204 {
+		t.Fatal("an adult removed a subscription someone else added")
+	}
+	if rec := do(h, "DELETE", hb+"/subscriptions/"+sv.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("a Group Admin removing: %d", rec.Code)
 	}
 }

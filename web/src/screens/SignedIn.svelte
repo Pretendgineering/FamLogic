@@ -285,6 +285,7 @@
         {heading.hint ? heading.hint + ' · ' : ''}{offline ? 'Offline' : 'Live updates ' + (liveState === 'live' ? 'on' : liveState === 'connecting' ? 'connecting' : 'reconnecting')}
       </p>
     </div>
+    <div class="actions" id="home-actions"></div>
     {#if groups.filter(usable).length > 1}
       <label class="switch"><span class="sr">Group</span>
         <select value={active.groupId} onchange={(e) => open((e.currentTarget as HTMLSelectElement).value)}>
@@ -411,6 +412,17 @@
   .head h1 { margin: 0; font-size: var(--font-title); overflow-wrap: anywhere; }
   .head h1.family { color: var(--c-secondary); }
   .hint { margin: var(--s1) 0 0; font-size: var(--font-hint); }
+  .titles { flex: 1 1 auto; }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: flex-end; margin-left: auto; }
+  .actions:empty { display: none; }
+  @media (max-width: 599px) {
+    .head { flex-wrap: nowrap; align-items: center; }
+    .titles { min-width: 0; }
+    .actions { flex-wrap: nowrap; gap: var(--s1); flex: none; }
+    .head h1 { font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .head .hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  }
+  .head { margin-bottom: var(--s3); }
   .switch select { font: inherit; min-height: var(--control-min); border-radius: var(--r-field); background: var(--c-surface-2); color: var(--c-text); border: 2px solid transparent; padding: 0 var(--s3); }
   .switch select:focus-visible { border-color: var(--c-accent); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -418,9 +430,9 @@
     .frame { display: flex; align-items: flex-start; }
     .content { flex: 1 1 0; padding: var(--s5) var(--s5) var(--s5) var(--s2); }
   }
-  .measure { max-width: 46rem; }
+  .measure { max-width: 64rem; }
   .back { display: inline-flex; align-items: center; min-height: var(--control-min); color: var(--c-text); text-decoration: underline; }
-  .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); }
   .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s3) var(--s4); background: var(--c-surface-2); border-radius: var(--r-field); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }
   .fhead { margin: var(--s4) 0 var(--s2); font-family: inherit; font-size: var(--font-hint); color: var(--c-muted); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
   .feature:hover { background: var(--c-accent-soft); }

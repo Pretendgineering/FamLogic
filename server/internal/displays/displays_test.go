@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -268,5 +270,30 @@ func TestAScreenCanBeLightByDay(t *testing.T) {
 	p, err := f.c.SaveProfile(ctx, f.jules, Input{Name: "Kitchen", Body: b})
 	if err != nil || p.Appearance == nil || p.Appearance.LightUntil != 19*60 {
 		t.Fatalf("light by day is kept: %+v %v", p.Appearance, err)
+	}
+}
+
+func TestAScreenWearsOneOfTheKnownThemes(t *testing.T) {
+	f, ctx := newFx(t)
+	b := body()
+	b.Theme = "forest"
+	if p, err := f.c.SaveProfile(ctx, f.jules, Input{Name: "Kitchen", Body: b}); err != nil || p.Theme != "forest" {
+		t.Fatalf("a known theme: %+v %v", p, err)
+	}
+	b.Theme = "neon"
+	if _, err := f.c.SaveProfile(ctx, f.jules, Input{Name: "Kitchen", Body: b}); !errors.Is(err, ErrBad) {
+		t.Fatalf("an unknown theme: %v", err)
+	}
+	// The list here is the design tokens' own list, in the same order.
+	raw, err := os.ReadFile("../../../contracts/design/tokens.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, m := range regexp.MustCompile(`(?m)^  ([a-z]+):\n    name:`).FindAllStringSubmatch(string(raw), -1) {
+		ids = append(ids, m[1])
+	}
+	if strings.Join(ids, ",") != strings.Join(Themes, ",") {
+		t.Fatalf("themes drifted from contracts/design/tokens.yaml: %v vs %v", ids, Themes)
 	}
 }

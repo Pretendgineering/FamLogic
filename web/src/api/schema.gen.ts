@@ -1510,6 +1510,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The devices I am signed in on
+         * @description Only the signed-in account's own devices, most recently used first.
+         */
+        get: operations["listMyDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Sign one of my devices out */
+        delete: operations["signOutMyDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ping": {
         parameters: {
             query?: never;
@@ -8359,6 +8396,100 @@ export interface paths {
         patch: operations["editHealthCondition"];
         trace?: never;
     };
+    "/v1/groups/{groupId}/health/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My visit notes
+         * @description Private to the person. No role, carer or Group Admin reads them.
+         */
+        get: operations["listHealthAppointments"];
+        put?: never;
+        /** Keep a visit note */
+        post: operations["addHealthAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/appointments/{appointmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of mine */
+        delete: operations["deleteHealthAppointment"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one of mine
+         * @description Name only what changes. An empty day clears it.
+         */
+        patch: operations["editHealthAppointment"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/illnesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My illness episodes
+         * @description Private to the person. No role, carer or Group Admin reads them.
+         */
+        get: operations["listHealthIllnesss"];
+        put?: never;
+        /** Keep an illness episode */
+        post: operations["addHealthIllness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/illnesses/{illnessId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                illnessId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of mine */
+        delete: operations["deleteHealthIllness"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one of mine
+         * @description Name only what changes. An empty day clears it.
+         */
+        patch: operations["editHealthIllness"];
+        trace?: never;
+    };
     "/v1/groups/{groupId}/ledger/imports/preview": {
         parameters: {
             query?: never;
@@ -8621,6 +8752,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Subscriptions - list
+         * @description My subscriptions with each one's yearly cost (exact), monthly cost (rounded to the nearest minor unit), next renewal, flags and the totals per currency. Nothing adds across currencies.
+         */
+        get: operations["listLedgerSubscriptions"];
+        put?: never;
+        /**
+         * Subscriptions - add
+         * @description Adds a subscription. FamLogic only keeps track: it never contacts the provider. A retry with the same change id adds it once.
+         */
+        post: operations["createLedgerSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/subscriptions/{subscriptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subscriptions - change
+         * @description Changes a subscription. A new price starts on effectiveFrom (today when left out) and is added to the price history. The currency stays. A status change records what the person did or means to do and never cancels anything outside FamLogic.
+         */
+        put: operations["updateLedgerSubscription"];
+        post?: never;
+        /**
+         * Subscriptions - delete
+         * @description Moves the subscription to the recycle bin. Nothing outside FamLogic is cancelled.
+         */
+        delete: operations["deleteLedgerSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/household-bills/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Subscriptions - list
+         * @description The family's subscriptions with each one's yearly cost (exact), monthly cost (rounded to the nearest minor unit), next renewal, flags and the totals per currency. Nothing adds across currencies.
+         */
+        get: operations["listHouseholdSubscriptions"];
+        put?: never;
+        /**
+         * Subscriptions - add
+         * @description Adds a subscription. FamLogic only keeps track: it never contacts the provider. A retry with the same change id adds it once.
+         */
+        post: operations["createHouseholdSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/household-bills/subscriptions/{subscriptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subscriptions - change
+         * @description Changes a subscription. A new price starts on effectiveFrom (today when left out) and is added to the price history. The currency stays. A status change records what the person did or means to do and never cancels anything outside FamLogic.
+         */
+        put: operations["updateHouseholdSubscription"];
+        post?: never;
+        /**
+         * Subscriptions - delete
+         * @description Moves the subscription to the recycle bin. Nothing outside FamLogic is cancelled.
+         */
+        delete: operations["deleteHouseholdSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/household-bills": {
         parameters: {
             query?: never;
@@ -8806,6 +9043,92 @@ export interface paths {
         post?: never;
         /** Take back a dose I recorded for someone I care for */
         delete: operations["deleteHealthCareDose"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{memberId}/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a visit note to someone I care for
+         * @description Only for a carer the person allowed to add visit notes and illness episodes. It joins the person's own list and says who added it.
+         */
+        post: operations["addHealthCareAppointment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{memberId}/illnesses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an illness episode for someone I care for
+         * @description Only for a carer the person allowed to add visit notes and illness episodes. It joins the person's own list and says who added it.
+         */
+        post: operations["addHealthCareIllness"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/appointments/{appointmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back a visit note I added for someone I care for */
+        delete: operations["deleteHealthCareAppointment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/illnesses/{illnessId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                illnessId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back an illness episode I added for someone I care for */
+        delete: operations["deleteHealthCareIllness"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12555,6 +12878,19 @@ export interface components {
             accountId: string;
             deviceId: string;
         };
+        MyDevice: {
+            id: string;
+            name: string;
+            kind: string;
+            /** Format: date-time */
+            addedAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            thisDevice: boolean;
+        };
+        MyDeviceList: {
+            items: components["schemas"]["MyDevice"][];
+        };
         LogoutOthersResponse: {
             revoked: number;
         };
@@ -13553,6 +13889,10 @@ export interface components {
             canEnd: boolean;
             /** @description The carer may record that a dose was given. */
             logDoses?: boolean;
+            /** @description The carer may read the person's visit notes and illness episodes. */
+            readEpisodes?: boolean;
+            /** @description The carer may also add visit notes and illness episodes to the person's lists. */
+            addEpisodes?: boolean;
         };
         HealthCareList: {
             grants: components["schemas"]["HealthCareGrant"][];
@@ -13568,6 +13908,10 @@ export interface components {
             endsOn?: string;
             /** @description Let the carer record that a dose was given. Needs the medicines section. */
             logDoses?: boolean;
+            /** @description Let the carer read visit notes and illness episodes. Off when left out. */
+            readEpisodes?: boolean;
+            /** @description Let the carer also add them. Needs readEpisodes. */
+            addEpisodes?: boolean;
         };
         HealthCareRecords: {
             sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
@@ -13578,6 +13922,14 @@ export interface components {
             doses?: components["schemas"]["HealthDose"][];
             /** @description I may record that a dose was given. */
             canLog?: boolean;
+            /** @description A grant lets me read this person's visit notes and illness episodes. */
+            readEpisodes?: boolean;
+            /** @description I may add visit notes and illness episodes for this person. */
+            canAddEpisodes?: boolean;
+            /** @description Visit notes, only when readEpisodes. */
+            appointments?: components["schemas"]["HealthAppointment"][];
+            /** @description Illness episodes, only when readEpisodes. */
+            illnesses?: components["schemas"]["HealthIllness"][];
         };
         AddHealthConditionRequest: {
             /** @enum {string} */
@@ -13594,6 +13946,70 @@ export interface components {
             detail?: string;
             since?: string;
             endedOn?: string;
+            changeId: string;
+        };
+        HealthAppointment: {
+            id: string;
+            revision: number;
+            title: string;
+            /** @description The day of the visit, or empty. */
+            day: string;
+            questions: string[];
+            notes: string;
+            done: boolean;
+            /** @description The carer who added it. Left out when the person made it. */
+            by?: string;
+        };
+        HealthAppointmentList: {
+            appointments: components["schemas"]["HealthAppointment"][];
+        };
+        AddHealthAppointmentRequest: {
+            title: string;
+            day?: string;
+            questions?: string[];
+            notes?: string;
+            changeId: string;
+        };
+        EditHealthAppointmentRequest: {
+            baseRevision: number;
+            title?: string;
+            day?: string;
+            questions?: string[];
+            notes?: string;
+            done?: boolean;
+            changeId: string;
+        };
+        HealthIllnessLine: {
+            day: string;
+            text: string;
+        };
+        HealthIllness: {
+            id: string;
+            revision: number;
+            title: string;
+            started: string;
+            /** @description A day, or empty while it goes on. */
+            ended: string;
+            log: components["schemas"]["HealthIllnessLine"][];
+            /** @description The carer who added it. Left out when the person made it. */
+            by?: string;
+        };
+        HealthIllnessList: {
+            illnesses: components["schemas"]["HealthIllness"][];
+        };
+        AddHealthIllnessRequest: {
+            title: string;
+            started: string;
+            ended?: string;
+            log?: components["schemas"]["HealthIllnessLine"][];
+            changeId: string;
+        };
+        EditHealthIllnessRequest: {
+            baseRevision: number;
+            title?: string;
+            started?: string;
+            ended?: string;
+            log?: components["schemas"]["HealthIllnessLine"][];
             changeId: string;
         };
         ProfileSection: {
@@ -14420,6 +14836,8 @@ export interface components {
             photo?: string;
             /** @description Goes up with each new photo, so a client fetches it once and keeps it until this changes. */
             photoRevision?: number;
+            /** @description A picture shown when there is no photo. Absent when none is set. */
+            emoji?: string;
         };
         ContactList: {
             contacts: components["schemas"]["Contact"][];
@@ -14448,6 +14866,8 @@ export interface components {
             /** @description Add it although a similar contact is visible. */
             confirm?: boolean;
             changeId: string;
+            /** @description A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it. */
+            emoji?: string;
         };
         EditContactRequest: {
             baseRevision: number;
@@ -16125,6 +16545,8 @@ export interface components {
             /** @description Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was. */
             exceptKinds?: string[];
             steps: components["schemas"]["RoutineStep"][];
+            /** @description A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored. */
+            endsOnLeaving?: string;
         };
         Routine: {
             id: string;
@@ -16145,6 +16567,8 @@ export interface components {
             exceptKinds?: string[];
             retired: boolean;
             steps: components["schemas"]["RoutineStep"][];
+            /** @description A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored. */
+            endsOnLeaving?: string;
         };
         RoutineScheduleEntry: {
             routineId: string;
@@ -17043,6 +17467,10 @@ export interface components {
             dueSoonDays: number;
             archived: boolean;
             terms: components["schemas"]["LedgerBillTerms"][];
+            /** @description Days before each due date that a chore is made for it: 0 (none), 1, 3, 7 or 14. Completing the chore never marks the bill paid. */
+            choreLead?: number;
+            /** @description Membership ids the chore is for (the family's bills only; a personal bill's chore is private to its owner). */
+            choreAssignees?: string[];
         };
         LedgerBillList: {
             bills: components["schemas"]["LedgerBill"][];
@@ -17072,6 +17500,10 @@ export interface components {
             /** @description When changing: the day the new amount or schedule starts. */
             effectiveFrom?: string;
             changeId: string;
+            /** @description 0 (none), 1, 3, 7 or 14 days ahead; left out means none. */
+            choreLead?: number;
+            /** @description The family's bills only: who the chore is for. Only people who may see the family's bills are kept. */
+            choreAssignees?: string[];
         };
         LedgerBillPayment: {
             id: string;
@@ -17136,6 +17568,100 @@ export interface components {
              * @description The amount for this due date when it is not the bill's.
              */
             expected?: number;
+            changeId: string;
+        };
+        LedgerPricePoint: {
+            /** @description The day this price starts. */
+            from: string;
+            /**
+             * Format: int64
+             * @description The price of one cycle in minor units.
+             */
+            amount: number;
+        };
+        LedgerSubscription: {
+            id: string;
+            name: string;
+            provider?: string;
+            /** @description A label such as Music or Video; two running subscriptions of one kind in one currency are flagged as a possible overlap. */
+            kind?: string;
+            currency: string;
+            /** @enum {string} */
+            cycle: "weekly" | "monthly" | "quarterly" | "yearly";
+            /**
+             * Format: int64
+             * @description The price of one cycle in minor units.
+             */
+            amount: number;
+            /** @description A renewal date as entered; later ones are counted forward from it. */
+            renews: string;
+            trialEnds?: string;
+            cancelBy?: string;
+            /** @description https only. */
+            cancelUrl?: string;
+            cancelNotes?: string;
+            notes?: string;
+            /** @enum {string} */
+            state: "keep" | "review_later" | "plan_to_cancel" | "cancelled";
+            /** @enum {string} */
+            review: "none" | "monthly" | "quarterly" | "yearly";
+            lastReviewed?: string;
+            prices: components["schemas"]["LedgerPricePoint"][];
+            /** @description The first renewal on or after today. */
+            nextRenewal: string;
+            /**
+             * Format: int64
+             * @description The exact cost of a year.
+             */
+            annual: number;
+            /**
+             * Format: int64
+             * @description The yearly cost divided by twelve, rounded to the nearest minor unit. For comparing only.
+             */
+            monthly: number;
+            flags: ("trial_ending" | "cancel_soon" | "renews_soon" | "review_due" | "possible_overlap")[];
+        };
+        LedgerSubscriptionTotal: {
+            currency: string;
+            count: number;
+            /** Format: int64 */
+            annual: number;
+            /** Format: int64 */
+            monthly: number;
+            /**
+             * Format: int64
+             * @description The yearly cost of those marked Plan to cancel.
+             */
+            savings: number;
+        };
+        LedgerSubscriptionList: {
+            subscriptions: components["schemas"]["LedgerSubscription"][];
+            totals: components["schemas"]["LedgerSubscriptionTotal"][];
+        };
+        LedgerSubscriptionRequest: {
+            name: string;
+            provider?: string;
+            kind?: string;
+            /** @description Needed to add one; ignored when changing. */
+            currency?: string;
+            /** @enum {string} */
+            cycle: "weekly" | "monthly" | "quarterly" | "yearly";
+            /** Format: int64 */
+            amount: number;
+            renews: string;
+            trialEnds?: string;
+            cancelBy?: string;
+            cancelUrl?: string;
+            cancelNotes?: string;
+            notes?: string;
+            /** @enum {string} */
+            state?: "keep" | "review_later" | "plan_to_cancel" | "cancelled";
+            /** @enum {string} */
+            review?: "none" | "monthly" | "quarterly" | "yearly";
+            /** @description I looked it over today. */
+            reviewed?: boolean;
+            /** @description When changing: the day a new price starts. */
+            effectiveFrom?: string;
             changeId: string;
         };
         LedgerAccount: {
@@ -17484,6 +18010,8 @@ export interface components {
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
             appearance?: components["schemas"]["DisplayAppearance"];
+            /** @description The colour theme this screen wears, by the ids in the design tokens. Left out means Default. */
+            theme?: string;
         };
         DisplayProfileList: {
             profiles: components["schemas"]["DisplayProfile"][];
@@ -17503,6 +18031,8 @@ export interface components {
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
             appearance?: components["schemas"]["DisplayAppearance"];
+            /** @description The colour theme this screen wears, by the ids in the design tokens. Left out means Default. */
+            theme?: string;
         };
         DuplicateDisplayProfileRequest: {
             name: string;
@@ -17571,6 +18101,8 @@ export interface components {
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
             appearance?: components["schemas"]["DisplayAppearance"];
+            /** @description The colour theme this screen wears, by the ids in the design tokens. Left out means Default. */
+            theme?: string;
         };
         DisplayScreen: {
             display: components["schemas"]["DisplayScreened"];
@@ -17662,6 +18194,11 @@ export interface components {
             windows?: components["schemas"]["LauncherWindow"][];
             dailyMinutes?: number;
             conditions?: components["schemas"]["LauncherConditions"];
+            /**
+             * @description Where the app sits on the device, set by a grown-up: Home, the app list (the usual) or hidden from it. How it is shown, never whether it may be opened.
+             * @enum {string}
+             */
+            place?: "home" | "drawer" | "hidden";
         };
         LauncherBedtime: {
             enabled: boolean;
@@ -18600,6 +19137,8 @@ export interface components {
             response: "seen" | "on_my_way";
             /** @description My own estimate in minutes, 1 to 120, for on my way. */
             etaMin?: number;
+            /** @description With on my way: let the person who sent the SOS see roughly how far away I am, for 90 minutes. Off unless true. Needs me to be sharing my position with them. */
+            shareDistance?: boolean;
         };
         SafetySosRecipient: {
             membershipId: string;
@@ -18614,6 +19153,12 @@ export interface components {
             response: string;
             etaMin: number;
             answeredAt: string;
+            /** @description True when this contact chose to show how far away they are. */
+            sharingDistance?: boolean;
+            /** @description Only for the person who sent the SOS: rough distance in metres, rounded to 100, while the SOS is active, for 90 minutes after the answer, until within 150 metres. */
+            distanceM?: number;
+            /** @description True once they are within 150 metres. */
+            close?: boolean;
         };
         SafetySos: {
             id: string;
@@ -23162,6 +23707,73 @@ export interface operations {
             };
             /** @description Not signed in, or the session was revoked or has expired. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMyDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My devices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDeviceList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    signOutMyDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device is signed out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not one of my devices, or already signed out. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46398,6 +47010,468 @@ export interface operations {
             };
         };
     };
+    listHealthAppointments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mine. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthAppointmentList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthAppointmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthAppointment"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editHealthAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditHealthAppointmentRequest"];
+            };
+        };
+        responses: {
+            /** @description After the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthAppointment"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Someone changed this since your version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHealthIllnesss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mine. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthIllnessList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthIllness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthIllnessRequest"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthIllness"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthIllness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                illnessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editHealthIllness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                illnessId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditHealthIllnessRequest"];
+            };
+        };
+        responses: {
+            /** @description After the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthIllness"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Someone changed this since your version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     previewLedgerImport: {
         parameters: {
             query?: never;
@@ -47158,6 +48232,414 @@ export interface operations {
             };
         };
     };
+    listLedgerSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscriptionList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The new subscription. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscription"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscription"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHouseholdSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscriptionList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createHouseholdSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The new subscription. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscription"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateHouseholdSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscription"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHouseholdSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listHouseholdBills: {
         parameters: {
             query?: never;
@@ -47665,6 +49147,192 @@ export interface operations {
             path: {
                 groupId: string;
                 doseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthCareAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthAppointmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthAppointment"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthCareIllness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthIllnessRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthIllness"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthCareAppointment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                appointmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthCareIllness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                illnessId: string;
             };
             cookie?: never;
         };

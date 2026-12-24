@@ -74,6 +74,24 @@
 
   const total = $derived(pageCount(layout, arranging));
   let gridEl: HTMLDivElement | undefined = $state();
+  // The action buttons sit in the page header beside the group name, as one compact row.
+  let barEl: HTMLDivElement | undefined = $state();
+  // Which page is showing, for the dots: the last page whose top has scrolled past the header.
+  let currentPage = $state(0);
+  function trackPage() {
+    if (!gridEl) return;
+    const anchors = [...gridEl.querySelectorAll<HTMLElement>('.anchor')];
+    let cur = 0;
+    anchors.forEach((a, i) => { if (a.getBoundingClientRect().top <= 140) cur = i; });
+    currentPage = cur;
+  }
+  $effect(() => {
+    const target = document.getElementById('home-actions');
+    const el = barEl;
+    if (target && el) target.appendChild(el);
+    // The bar now lives in the page header, outside this component, so it is taken out when Home goes.
+    return () => el?.remove();
+  });
   let cellH = $state(112);
 
   async function load() {
@@ -393,6 +411,7 @@
   onMount(() => {
     window.addEventListener('famlogic:prefs', onPrefs);
     window.addEventListener('resize', onResize);
+    window.addEventListener('scroll', trackPage, { passive: true });
     window.addEventListener('online', retry);
     document.addEventListener('visibilitychange', onVisible);
   });
@@ -402,13 +421,14 @@
     cancelDrag();
     window.removeEventListener('famlogic:prefs', onPrefs);
     window.removeEventListener('resize', onResize);
+    window.removeEventListener('scroll', trackPage);
     window.removeEventListener('online', retry);
     document.removeEventListener('visibilitychange', onVisible);
   });
 </script>
 
 <section class="home" aria-label="Home">
-  <div class="bar">
+  <div class="bar" bind:this={barEl}>
     {#if managed}
       <span class="quiet">Managed by a group admin</span>
     {:else if choosing}
@@ -418,8 +438,12 @@
       {#if undoStack.length > 0}<Button variant="secondary" onclick={undo}>Undo</Button>{/if}
       <Button onclick={() => { arranging = false; if (dirty) void save(); }}>Done</Button>
     {:else}
-      <Button variant="secondary" onclick={() => { location.hash = '#/search'; }}>Search</Button>
-      <Button variant="secondary" onclick={() => (quickOpen = true)}>Quick add</Button>
+      <button type="button" class="iconbtn" onclick={() => { location.hash = '#/search'; }}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg><span class="lbl">Search</span>
+      </button>
+      <button type="button" class="iconbtn" onclick={() => (quickOpen = true)}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg><span class="lbl">Quick add</span>
+      </button>
       <Button variant="secondary" onclick={() => (arranging = true)}>Arrange</Button>
     {/if}
   </div>
@@ -518,7 +542,7 @@
   {#if !loading && !choosing && total > 1}
     <nav class="pages" aria-label="Home pages">
       {#each Array(total) as _, p (p)}
-        <button type="button" class="pagebtn" onclick={() => goPage(p)}>{pageLabel(shown.pageNames, p)}</button>
+        <button type="button" class="pagebtn" aria-label={pageLabel(shown.pageNames, p)} aria-current={p === currentPage ? 'true' : undefined} onclick={() => goPage(p)}><span class={['dot', p === currentPage && 'on']} aria-hidden="true"></span></button>
       {/each}
     </nav>
   {/if}
@@ -636,8 +660,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--s3);
-    margin-bottom: var(--s3);
+    justify-content: flex-end;
+    gap: var(--s2);
   }
   .bar h2 {
     margin: 0 auto 0 0;
@@ -725,14 +749,22 @@
   }
   .pagebtn {
     font: inherit;
+    min-width: var(--control-min);
     min-height: var(--control-min);
-    padding: 0 var(--s2);
-    border: 1px solid var(--c-line);
-    border-radius: var(--r-field);
+    padding: 0;
+    border: 0;
     background: none;
     color: inherit;
     cursor: pointer;
+    display: inline-grid;
+    place-items: center;
   }
+  .pagebtn:focus-visible { outline: 3px solid var(--c-accent); outline-offset: -4px; border-radius: 999px; }
+  .dot { width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--c-line); }
+  .dot.on { background: var(--c-accent); }
+  .iconbtn { font: inherit; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-height: var(--control-min); min-width: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: 999px; background: none; color: var(--c-text); cursor: pointer; }
+  .iconbtn svg { width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; flex: none; }
+  @media (max-width: 599px) { .bar > :global(button:not(.iconbtn)) { padding-inline: var(--s2); } .iconbtn { padding: 0; } .iconbtn .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); } }
   .pagenames {
     display: flex;
     flex-wrap: wrap;

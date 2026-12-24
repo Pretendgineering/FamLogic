@@ -13,6 +13,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import { allowed } from '../chores/stars';
   import Bills from './Bills.svelte';
+  import Subscriptions from './Subscriptions.svelte';
   import Budgets from './Budgets.svelte';
   import Goals from './Goals.svelte';
   import Import from './Import.svelte';
@@ -44,6 +45,7 @@
     { id: 'accounts', label: 'Accounts' },
     { id: 'budgets', label: 'Budgets' },
     { id: 'bills', label: 'Bills' },
+    { id: 'subscriptions', label: 'Subscriptions' },
     { id: 'goals', label: 'Goals' },
   ];
 
@@ -260,19 +262,25 @@
 </script>
 
 <section class="ledger" aria-label="Budget">
-  {#if !(view === 'bills' && billView === 'family' && familyView)}
+  {#if !((view === 'bills' || view === 'subscriptions') && billView === 'family' && familyView)}
     <p class="quiet">Only you can see this ledger. Nobody else can see it, or that it exists, whatever their role.</p>
   {/if}
   <Tabs tabs={views} bind:selected={view} />
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if view === 'budgets'}
     <Budgets {api} {group} {categories} currencies={data.currencies} {refresh} />
-  {:else if view === 'bills'}
+  {:else if view === 'bills' || view === 'subscriptions'}
     {#if familyView}<Tabs tabs={billViews} bind:selected={billView} />{/if}
     {#if billView === 'family' && familyView}
-      {#key 'family'}<Bills {api} {group} accounts={[]} currencies={data.currencies} {refresh} shared canAdd={familyAdd} />{/key}
+      {#if view === 'bills'}
+        {#key 'family-bills'}<Bills {api} {group} accounts={[]} currencies={data.currencies} {refresh} shared canAdd={familyAdd} />{/key}
+      {:else}
+        {#key 'family-subs'}<Subscriptions {api} {group} currencies={data.currencies} {refresh} shared canAdd={familyAdd} />{/key}
+      {/if}
+    {:else if view === 'bills'}
+      {#key 'mine-bills'}<Bills {api} {group} accounts={data.accounts} currencies={data.currencies} {refresh} />{/key}
     {:else}
-      {#key 'mine'}<Bills {api} {group} accounts={data.accounts} currencies={data.currencies} {refresh} />{/key}
+      {#key 'mine-subs'}<Subscriptions {api} {group} currencies={data.currencies} {refresh} />{/key}
     {/if}
   {:else if view === 'goals'}
     <Goals {api} {group} currencies={data.currencies} {refresh} />

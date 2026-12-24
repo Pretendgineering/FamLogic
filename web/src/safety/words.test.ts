@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine, watchingLine, positionLine, callLinkFor, directionsHref, phoneHref } from './words';
+import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine, watchingLine, positionLine, distanceWords, callLinkFor, directionsHref, phoneHref } from './words';
 
 describe('safety words', () => {
   it('reads and writes times', () => {
@@ -71,5 +71,22 @@ describe('callLinkFor and directionsHref', () => {
     const lng = 20.25;
     const pair = `${lat.toFixed(5)},${lng.toFixed(5)}`;
     expect(directionsHref({ lat, lng })).toBe(`geo:${pair}?q=${pair}`);
+  });
+});
+
+describe('distanceWords and the SOS line with a distance', () => {
+  it('uses miles in the United States and the United Kingdom and kilometres elsewhere', () => {
+    expect(distanceWords(500, 'en-US')).toBe('0.3 miles');
+    expect(distanceWords(1609, 'en-GB')).toBe('1 mile');
+    expect(distanceWords(500, 'de-DE')).toBe('500 metres');
+    expect(distanceWords(2300, 'fr-FR')).toBe('2.3 km');
+    expect(distanceWords(120, 'en-US')).toBe('400 feet');
+    expect(distanceWords(2300, 'en')).toBe('2.3 km');
+  });
+  it('adds the distance only for someone on the way, and says close when they are', () => {
+    const base = { name: 'Casey', state: 'sent' as const, response: 'on_my_way', etaMin: 10 };
+    expect(sosRecipientLine({ ...base, distanceM: 1500 }, 'en')).toBe('Casey: Sent, on the way, about 10 minutes, about 1.5 km away');
+    expect(sosRecipientLine({ ...base, close: true }, 'en')).toBe('Casey: Sent, on the way, about 10 minutes, close by now');
+    expect(sosRecipientLine({ ...base, response: 'seen', distanceM: 1500 }, 'en')).toBe('Casey: Sent, has seen it');
   });
 });

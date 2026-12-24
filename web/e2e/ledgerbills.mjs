@@ -1,6 +1,6 @@
-// Browser checks for importing a statement (S28 task 3): a file is chosen, the preview marks what is new and what may already be
-// there, only the ticked rows are sent, and a file whose date order is unclear asks for it before reading. Phone and desktop
-// width; the API is mocked in memory.
+// Browser checks for the Bills screen (S28 task 4b/4c): due and settled lists, the part-paid amount, paying, skipping,
+// removing a payment, adding a bill, and the family's bills tab at its own address. Phone and desktop width; the API is
+// mocked in memory.
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
@@ -75,8 +75,11 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   await page.goto(base + '#/groups/ledger');
   await page.getByRole('tab', { name: 'Bills' }).click();
   await page.getByText('Overdue').waitFor();
+  await page.getByText(/This month in USD/).first().waitFor();
   check(await page.getByText(/This month in USD/).count() === 1, `${label}: the month total is missing`);
+  await page.getByText(/50\.00 USD left/).first().waitFor();
   check(await page.getByText(/50\.00 USD left/).count() === 1, `${label}: the part-paid amount left is not shown`);
+  await page.getByText('Settled').first().waitFor();
   check(await page.getByText('Settled').count() === 1, `${label}: settled section missing`);
   check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `${label}: sideways scroll`);
   if (shots) await page.screenshot({ path: path.join(shots, `${label}-bills.png`), fullPage: true });
@@ -92,12 +95,17 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   await page.getByRole('button', { name: 'Add a bill' }).click();
   await page.getByLabel('Name').fill('Water');
   await page.getByLabel(/^Amount in/).fill('45.50');
+  await page.getByLabel('Make a chore ahead of each due date').selectOption('3');
+  await page.getByText('The chore is private to you.').waitFor();
+  check((await page.getByText('Who the chore is for').count()) === 0, `${label}: a personal bill offered to name people`);
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Add a bill' }).waitFor();
   check(st.saved.length === 1 && st.saved[0].name === 'Water' && st.saved[0].amount === 4550 && st.saved[0].rule === 'FREQ=MONTHLY', `${label}: the new bill was not sent right: ${JSON.stringify(st.saved)}`);
+  check(st.saved[0].choreLead === 3 && st.saved[0].choreAssignees.length === 0, `${label}: the chore setting was not sent: ${JSON.stringify(st.saved[0])}`);
   // The family's bills: their own tab, their own address, a note about sharing, no expense option.
   await page.getByRole('tab', { name: "The family's" }).click();
   await page.getByText('Rent').first().waitFor();
+  await page.getByText(/Shared with the grown-ups/).first().waitFor();
   check(await page.getByText(/Shared with the grown-ups/).count() === 1, `${label}: the family's tab does not say who it is shared with`);
   check(await page.getByText(/Only you can see this ledger/).count() === 0, `${label}: the personal-ledger line shows on the family's bills`);
   check(st.familyHits.some((h) => h === 'GET ') && st.familyHits.some((h) => h.includes('occurrences')), `${label}: the family's bills were not read from their own address: ${JSON.stringify(st.familyHits)}`);

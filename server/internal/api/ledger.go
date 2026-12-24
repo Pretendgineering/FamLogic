@@ -42,6 +42,10 @@ type LedgerService interface {
 	CreateBill(ctx context.Context, a records.Actor, in ledger.BillInput) (ledger.Bill, error)
 	UpdateBill(ctx context.Context, a records.Actor, id string, in ledger.BillInput) (ledger.Bill, error)
 	DeleteBill(ctx context.Context, a records.Actor, id string) error
+	Subscriptions(ctx context.Context, a records.Actor) ([]ledger.SubscriptionView, []ledger.SubscriptionTotal, error)
+	CreateSubscription(ctx context.Context, a records.Actor, in ledger.SubscriptionInput) (ledger.SubscriptionView, error)
+	UpdateSubscription(ctx context.Context, a records.Actor, id string, in ledger.SubscriptionInput) (ledger.SubscriptionView, error)
+	DeleteSubscription(ctx context.Context, a records.Actor, id string) error
 	BillOccurrences(ctx context.Context, a records.Actor, from, to string) ([]ledger.BillOccurrence, error)
 	AddPayment(ctx context.Context, a records.Actor, billID string, in ledger.PaymentInput) (ledger.BillOccurrence, error)
 	DeletePayment(ctx context.Context, a records.Actor, billID, paymentID string) (ledger.BillOccurrence, error)
@@ -133,7 +137,7 @@ func apiBill(b ledger.Bill) LedgerBill {
 	}
 	return LedgerBill{Id: b.ID, Name: b.Name, Payee: optional(b.Payee), Currency: b.Currency, AccountId: optional(b.AccountID), CategoryId: optional(b.CategoryID),
 		Reference: optional(b.Reference), PortalUrl: optional(b.PortalURL), Notes: optional(b.Notes), Autopay: b.Autopay, GraceDays: b.GraceDays,
-		DueSoonDays: b.DueSoonDays, Archived: b.Archived, Terms: ts}
+		DueSoonDays: b.DueSoonDays, Archived: b.Archived, Terms: ts, ChoreLead: &b.ChoreLead, ChoreAssignees: &b.ChoreAssignees}
 }
 
 func apiBillOccurrence(o ledger.BillOccurrence) LedgerBillOccurrence {
@@ -165,6 +169,12 @@ func billInput(in LedgerBillRequest) ledger.BillInput {
 	b.Autopay = in.Autopay != nil && *in.Autopay
 	b.Archived = in.Archived != nil && *in.Archived
 	b.Variable = in.Variable != nil && *in.Variable
+	if in.ChoreLead != nil {
+		b.ChoreLead = *in.ChoreLead
+	}
+	if in.ChoreAssignees != nil {
+		b.ChoreAssignees = *in.ChoreAssignees
+	}
 	if in.GraceDays != nil {
 		b.GraceDays = *in.GraceDays
 	}
@@ -172,6 +182,47 @@ func billInput(in LedgerBillRequest) ledger.BillInput {
 		b.DueSoonDays = *in.DueSoonDays
 	}
 	return b
+}
+
+func subInput(in LedgerSubscriptionRequest) ledger.SubscriptionInput {
+	str := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	v := ledger.SubscriptionInput{Name: in.Name, Cycle: string(in.Cycle), Amount: in.Amount, Renews: in.Renews, ChangeID: in.ChangeId,
+		Provider: str(in.Provider), Kind: str(in.Kind), Currency: str(in.Currency), TrialEnds: str(in.TrialEnds), CancelBy: str(in.CancelBy),
+		CancelURL: str(in.CancelUrl), CancelNotes: str(in.CancelNotes), Notes: str(in.Notes), EffectiveFrom: str(in.EffectiveFrom)}
+	if in.State != nil {
+		v.State = string(*in.State)
+	}
+	if in.Review != nil {
+		v.Review = string(*in.Review)
+	}
+	v.Reviewed = in.Reviewed != nil && *in.Reviewed
+	return v
+}
+
+func apiSubscription(v ledger.SubscriptionView) LedgerSubscription {
+	opt := func(s string) *string {
+		if s == "" {
+			return nil
+		}
+		return &s
+	}
+	out := LedgerSubscription{Id: v.ID, Name: v.Name, Currency: v.Currency, Cycle: LedgerSubscriptionCycle(v.Cycle), Amount: v.Amount, Renews: v.Renews,
+		State: LedgerSubscriptionState(v.State), Review: LedgerSubscriptionReview(v.Review), NextRenewal: v.NextRenewal, Annual: v.Annual, Monthly: v.Monthly,
+		Provider: opt(v.Provider), Kind: opt(v.Kind), TrialEnds: opt(v.TrialEnds), CancelBy: opt(v.CancelBy), CancelUrl: opt(v.CancelURL),
+		CancelNotes: opt(v.CancelNotes), Notes: opt(v.Notes), LastReviewed: opt(v.LastReviewed),
+		Prices: make([]LedgerPricePoint, 0, len(v.Prices)), Flags: make([]LedgerSubscriptionFlags, 0, len(v.Flags))}
+	for _, p := range v.Prices {
+		out.Prices = append(out.Prices, LedgerPricePoint{From: p.From, Amount: p.Amount})
+	}
+	for _, f := range v.Flags {
+		out.Flags = append(out.Flags, LedgerSubscriptionFlags(f))
+	}
+	return out
 }
 
 func apiGoal(g ledger.Goal) LedgerGoal {
@@ -707,6 +758,53 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 				return
 			}
 			writeJSON(w, http.StatusOK, apiBillOccurrence(o))
+		})
+
+		route("GET "+base+"/subscriptions", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			list, totals, err := ls.Subscriptions(r.Context(), a)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := LedgerSubscriptionList{Subscriptions: make([]LedgerSubscription, 0, len(list)), Totals: make([]LedgerSubscriptionTotal, 0, len(totals))}
+			for _, v := range list {
+				out.Subscriptions = append(out.Subscriptions, apiSubscription(v))
+			}
+			for _, t := range totals {
+				out.Totals = append(out.Totals, LedgerSubscriptionTotal{Currency: t.Currency, Count: t.Count, Annual: t.Annual, Monthly: t.Monthly, Savings: t.Savings})
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
+		route("POST "+base+"/subscriptions", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in LedgerSubscriptionRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			v, err := ls.CreateSubscription(r.Context(), a, subInput(in))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusCreated, apiSubscription(v))
+		})
+		route("PUT "+base+"/subscriptions/{subscriptionId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in LedgerSubscriptionRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			v, err := ls.UpdateSubscription(r.Context(), a, r.PathValue("subscriptionId"), subInput(in))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, apiSubscription(v))
+		})
+		route("DELETE "+base+"/subscriptions/{subscriptionId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			if err := ls.DeleteSubscription(r.Context(), a, r.PathValue("subscriptionId")); err != nil {
+				fail(w, err)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
 		})
 	}
 	billRoutes(base, ls)

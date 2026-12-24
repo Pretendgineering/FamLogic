@@ -7,7 +7,10 @@
   import Entries from './Entries.svelte';
   import Conditions from './Conditions.svelte';
   import Medicines from './Medicines.svelte';
+  import Visits from './Visits.svelte';
+  import Episodes from './Episodes.svelte';
   import Care from './Care.svelte';
+  import Trends from './Trends.svelte';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
   let tab = $state('log');
@@ -16,16 +19,25 @@
 <Tabs
   tabs={[
     { id: 'log', label: 'Measurements, water and sleep' },
+    { id: 'trends', label: 'Trends' },
     { id: 'medicines', label: 'Medicines' },
     { id: 'conditions', label: 'Allergies and conditions' },
+    { id: 'visits', label: 'Visit notes' },
+    { id: 'illness', label: 'Illness' },
     { id: 'care', label: 'Who can read' },
   ]}
   bind:selected={tab}
 />
-{#if tab === 'medicines'}
+{#if tab === 'trends'}
+  <Trends {api} {group} {refresh} />
+{:else if tab === 'medicines'}
   <Medicines {api} {group} {refresh} />
 {:else if tab === 'care'}
   <Care {api} {group} {refresh} />
+{:else if tab === 'visits'}
+  <Visits {api} {group} {refresh} />
+{:else if tab === 'illness'}
+  <Episodes {api} {group} {refresh} />
 {:else if tab === 'conditions'}
   <Conditions {api} {group} {refresh} />
 {:else}

@@ -29,6 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.heading
@@ -207,7 +210,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
             if (active == null) NoGroupYet() else {
                 val mayModerate = state.permitted?.contains("chat.moderate") == true
                 LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
-                org.famlogic.feature.chat.ChatCard(model.chat)
+                org.famlogic.feature.chat.ChatCard(model.chat, model::newPollsModel)
             }
         }
         Section.Groups -> GroupsSection(state, model, me.username, systemDark)
@@ -217,14 +220,36 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
 @Composable
 private fun NoGroupYet() = FamText("You are not in a usable group yet. Open Groups to create one, or ask a group admin for an invitation.", color = Fam.colors.muted)
 
+/** A small round button for one of Home's actions; its words are for screen readers. */
+@Composable
+private fun HomeAction(label: String, icon: List<String>, onClick: () -> Unit) {
+    val c = Fam.colors
+    androidx.compose.foundation.layout.Box(
+        Modifier.size(maxOf(Fam.sizes.controlMin, 48.dp))
+            .background(c.accentSoft, androidx.compose.foundation.shape.CircleShape)
+            .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { org.famlogic.core.ui.FamIcon(icon, size = 24.dp, color = c.secondary) }
+}
+
 @Composable
 private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, username: String, active: GroupMembership?) {
     // The page header: the group's name in the serif and the second colour, a muted line under it. No card, as on the web.
     when {
         state.groupsLoading && state.groups.isEmpty() -> FamSkeleton(lines = 2)
-        active != null -> Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
-            FamText(active.groupName, style = FamTextStyle.Title, color = Fam.colors.secondary, modifier = Modifier.semantics { heading() })
-            FamText("Hello, $username", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        active != null -> Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalAlignment = Alignment.CenterVertically) {
+            Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1)), modifier = Modifier.weight(1f)) {
+                FamText(active.groupName, style = FamTextStyle.Title, color = Fam.colors.secondary, modifier = Modifier.semantics { heading() })
+                FamText("Hello, $username", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
+            // Home's actions in one compact row beside the group name: Search and Quick add as small round buttons, Arrange at the right.
+            val ready = home as? org.famlogic.core.home.HomeState.Ready
+            if (ready == null || (!ready.managed && !ready.choosing && !ready.arranging)) {
+                HomeAction("Search", listOf("M11 4.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13z", "M16 16l4.5 4.5")) { model.openHome.value = "search" }
+                HomeAction("Quick add", listOf("M12 5v14", "M5 12h14")) { model.openHome.value = "quick" }
+                if (ready != null) FamButton("Arrange", { model.home.arrange(true) }, kind = ButtonKind.Secondary)
+            }
         }
         else -> FamCard(title = "Hello, $username") {
             FamText("You are not in a usable group yet. Open Groups to create one, or ask a group admin for an invitation.", color = Fam.colors.muted)
@@ -278,8 +303,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         // A search result for the Board or the Feed asks Home to open that screen.
         val wanted by model.openHome.collectAsState()
         LaunchedEffect(wanted) {
-            when (wanted) { "board" -> boardOpen = true; "feed" -> feedOpen = true; "quick" -> quickOpen = true }
-            if (wanted != null) { searchOpen = false; model.openHome.value = null }
+            when (wanted) { "board" -> boardOpen = true; "feed" -> feedOpen = true; "quick" -> quickOpen = true; "search" -> searchOpen = true }
+            if (wanted != null) { if (wanted != "search") searchOpen = false; model.openHome.value = null }
         }
         if (searchOpen) {
             LaunchedEffect(Unit) { model.search.open(); if (searchWords.isNotEmpty()) model.search.run(searchWords); searchWords = "" }
@@ -298,11 +323,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         } else if (quickOpen) {
             LaunchedEffect(active.groupId) { model.quickAdd.open(active.groupId) }
             org.famlogic.feature.quickadd.QuickAddCard(model.quickAdd, onClose = { quickOpen = false })
-        } else androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Fam.space(2))) {
-            FamButton("Search", { searchOpen = true }, kind = ButtonKind.Tonal)
-            FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Tonal)
         }
-        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles, onSearch = { searchWords = it; searchOpen = true }, pictures = model.pictures, cameraTile = model.cameraTile)
+        HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles, onSearch = { searchWords = it; searchOpen = true }, pictures = model.pictures, cameraTile = model.cameraTile, showArrange = false)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).
         if (active.isGroupAdmin) {
             var managing by rememberSaveable { mutableStateOf(false) }
@@ -316,6 +338,14 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
 }
 
+/** Parts that share one page with tabs: the page's title and each tab's part and label (the same as the web). */
+private class PartFamily(val title: String, val tabs: List<Pair<GroupFeature, String>>)
+
+private val partFamilies = listOf(
+    PartFamily("Meals", listOf(GroupFeature.Meals to "The week", GroupFeature.Recipes to "Recipes", GroupFeature.Pantry to "On hand")),
+    PartFamily("Profiles", listOf(GroupFeature.Profiles to "People", GroupFeature.Contacts to "Contacts")),
+)
+
 @Composable
 private fun GroupsSection(state: ShellState, model: ShellModel, username: String, systemDark: Boolean) {
     val active = state.active
@@ -327,11 +357,19 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
     LaunchedEffect(active?.groupId, active?.membershipId) { model.loadViewable() }
     val feature = part?.let { runCatching { GroupFeature.valueOf(it) }.getOrNull() }
     if (feature != null && active != null && feature in GroupFeature.visible(active.isGroupAdmin, state.viewable)) {
-        org.famlogic.core.ui.FamPageHead(feature.label, active.groupName, onBack = { part = null }, backLabel = "Back to Groups")
+        val family = partFamilies.firstOrNull { f -> f.tabs.any { it.first == feature } }
+        org.famlogic.core.ui.FamPageHead(family?.title ?: feature.label, active.groupName, onBack = { part = null }, backLabel = "Back to Groups")
+        if (family != null) {
+            // Parts that belong together share one page with tabs, as on the web; each tab is still its own part with its own rules.
+            val seen = family.tabs.filter { it.first in GroupFeature.visible(active.isGroupAdmin, state.viewable) }
+            if (seen.size > 1) org.famlogic.core.ui.FamTabs(seen.map { org.famlogic.core.ui.NavItem(it.first.name, it.second, emptyList()) }, feature.name, { part = it })
+        }
         GroupPart(feature, active, state, model, systemDark)
         return
     }
     FamText("Groups", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
+    // On a device set up by the launcher, what the device is and the Home app come first, not buried in a part.
+    org.famlogic.feature.launcher.LocalThisDevice.current?.let { org.famlogic.feature.launcher.ThisDeviceCard(it) }
     if (state.groups.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
             for (g in state.groups) GroupRow(g, g.groupId == state.activeGroupId, state.unread[g.groupId] ?: 0) { model.choose(g.groupId) }
@@ -441,7 +479,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         GroupFeature.Chat -> {
             val mayModerate = state.permitted?.contains("chat.moderate") == true
             LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
-            org.famlogic.feature.chat.ChatCard(model.chat)
+            org.famlogic.feature.chat.ChatCard(model.chat, model::newPollsModel)
         }
         GroupFeature.Trips -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.trips.open(active.groupId, active.membershipId) }

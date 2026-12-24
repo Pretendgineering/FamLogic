@@ -3337,6 +3337,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/me/devices:
+    get:
+      operationId: listMyDevices
+      summary: The devices I am signed in on
+      description: Only the signed-in account's own devices, most recently used first.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My devices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyDeviceList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/me/devices/{deviceId}:
+    delete:
+      operationId: signOutMyDevice
+      summary: Sign one of my devices out
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The device is signed out.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not one of my devices, or already signed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/ping:
     get:
       operationId: ping
@@ -22111,6 +22160,348 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/appointments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthAppointments
+      summary: My visit notes
+      description: Private to the person. No role, carer or Group Admin reads them.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Mine.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAppointmentList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthAppointment
+      summary: Keep a visit note
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthAppointmentRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAppointment'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/appointments/{appointmentId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editHealthAppointment
+      summary: Change one of mine
+      description: Name only what changes. An empty day clears it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditHealthAppointmentRequest'
+      responses:
+        '200':
+          description: After the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAppointment'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Someone changed this since your version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHealthAppointment
+      summary: Delete one of mine
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/illnesses:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthIllnesss
+      summary: My illness episodes
+      description: Private to the person. No role, carer or Group Admin reads them.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Mine.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthIllnessList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthIllness
+      summary: Keep an illness episode
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthIllnessRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthIllness'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/illnesses/{illnessId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: illnessId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editHealthIllness
+      summary: Change one of mine
+      description: Name only what changes. An empty day clears it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditHealthIllnessRequest'
+      responses:
+        '200':
+          description: After the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthIllness'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Someone changed this since your version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHealthIllness
+      summary: Delete one of mine
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/ledger/imports/preview:
     parameters:
       - name: groupId
@@ -22737,6 +23128,318 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/subscriptions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerSubscriptions
+      summary: "Subscriptions - list"
+      description: "My subscriptions with each one's yearly cost (exact), monthly cost (rounded to the nearest minor unit), next renewal, flags and the totals per currency. Nothing adds across currencies."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The subscriptions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscriptionList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerSubscription
+      summary: "Subscriptions - add"
+      description: "Adds a subscription. FamLogic only keeps track: it never contacts the provider. A retry with the same change id adds it once."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerSubscriptionRequest'
+      responses:
+        '201':
+          description: The new subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscription'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/groups/{groupId}/ledger/subscriptions/{subscriptionId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: subscriptionId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerSubscription
+      summary: "Subscriptions - change"
+      description: "Changes a subscription. A new price starts on effectiveFrom (today when left out) and is added to the price history. The currency stays. A status change records what the person did or means to do and never cancels anything outside FamLogic."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerSubscriptionRequest'
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscription'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerSubscription
+      summary: "Subscriptions - delete"
+      description: "Moves the subscription to the recycle bin. Nothing outside FamLogic is cancelled."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills/subscriptions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHouseholdSubscriptions
+      summary: "Subscriptions - list"
+      description: "The family's subscriptions with each one's yearly cost (exact), monthly cost (rounded to the nearest minor unit), next renewal, flags and the totals per currency. Nothing adds across currencies."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The subscriptions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscriptionList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createHouseholdSubscription
+      summary: "Subscriptions - add"
+      description: "Adds a subscription. FamLogic only keeps track: it never contacts the provider. A retry with the same change id adds it once."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerSubscriptionRequest'
+      responses:
+        '201':
+          description: The new subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscription'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/groups/{groupId}/household-bills/subscriptions/{subscriptionId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: subscriptionId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateHouseholdSubscription
+      summary: "Subscriptions - change"
+      description: "Changes a subscription. A new price starts on effectiveFrom (today when left out) and is added to the price history. The currency stays. A status change records what the person did or means to do and never cancels anything outside FamLogic."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerSubscriptionRequest'
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscription'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHouseholdSubscription
+      summary: "Subscriptions - delete"
+      description: "Moves the subscription to the recycle bin. Nothing outside FamLogic is cancelled."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/household-bills:
     parameters:
       - name: groupId
@@ -23176,6 +23879,172 @@ paths:
     delete:
       operationId: deleteHealthCareDose
       summary: Take back a dose I recorded for someone I care for
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{memberId}/appointments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addHealthCareAppointment
+      summary: Add a visit note to someone I care for
+      description: Only for a carer the person allowed to add visit notes and illness episodes. It joins the person's own list and says who added it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthAppointmentRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthAppointment'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{memberId}/illnesses:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addHealthCareIllness
+      summary: Add an illness episode for someone I care for
+      description: Only for a carer the person allowed to add visit notes and illness episodes. It joins the person's own list and says who added it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthIllnessRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthIllness'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/appointments/{appointmentId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: appointmentId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteHealthCareAppointment
+      summary: Take back a visit note I added for someone I care for
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/illnesses/{illnessId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: illnessId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteHealthCareIllness
+      summary: Take back an illness episode I added for someone I care for
       tags: [health]
       security:
         - bearerAuth: []
@@ -32618,6 +33487,32 @@ components:
           type: string
         deviceId:
           type: string
+    MyDevice:
+      type: object
+      required: [id, name, kind, addedAt, lastSeenAt, thisDevice]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        addedAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        thisDevice:
+          type: boolean
+    MyDeviceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyDevice'
     LogoutOthersResponse:
       type: object
       required: [revoked]
@@ -34327,6 +35222,8 @@ components:
         mine: {type: boolean, description: "The records are mine."}
         canEnd: {type: boolean, description: "I may end this access now."}
         logDoses: {type: boolean, description: "The carer may record that a dose was given."}
+        readEpisodes: {type: boolean, description: "The carer may read the person's visit notes and illness episodes."}
+        addEpisodes: {type: boolean, description: "The carer may also add visit notes and illness episodes to the person's lists."}
     HealthCareList:
       type: object
       required: [grants]
@@ -34346,6 +35243,8 @@ components:
           items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
         endsOn: {type: string, description: "A day, when the access ends by itself."}
         logDoses: {type: boolean, description: "Let the carer record that a dose was given. Needs the medicines section."}
+        readEpisodes: {type: boolean, description: "Let the carer read visit notes and illness episodes. Off when left out."}
+        addEpisodes: {type: boolean, description: "Let the carer also add them. Needs readEpisodes."}
     HealthCareRecords:
       type: object
       required: [sections, entries, medicines, conditions]
@@ -34367,6 +35266,16 @@ components:
           description: "The history of the medicines the carer reads, the person's own and those a carer gave, newest first."
           items: {$ref: '#/components/schemas/HealthDose'}
         canLog: {type: boolean, description: "I may record that a dose was given."}
+        readEpisodes: {type: boolean, description: "A grant lets me read this person's visit notes and illness episodes."}
+        canAddEpisodes: {type: boolean, description: "I may add visit notes and illness episodes for this person."}
+        appointments:
+          type: array
+          description: "Visit notes, only when readEpisodes."
+          items: {$ref: '#/components/schemas/HealthAppointment'}
+        illnesses:
+          type: array
+          description: "Illness episodes, only when readEpisodes."
+          items: {$ref: '#/components/schemas/HealthIllness'}
     AddHealthConditionRequest:
       type: object
       required: [kind, name, changeId]
@@ -34399,6 +35308,148 @@ components:
           type: string
         endedOn:
           type: string
+        changeId:
+          type: string
+    HealthAppointment:
+      type: object
+      required: [id, revision, title, day, questions, notes, done]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        title:
+          type: string
+        day:
+          type: string
+          description: The day of the visit, or empty.
+        questions:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        done:
+          type: boolean
+        by:
+          type: string
+          description: The carer who added it. Left out when the person made it.
+    HealthAppointmentList:
+      type: object
+      required: [appointments]
+      properties:
+        appointments:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthAppointment'
+    AddHealthAppointmentRequest:
+      type: object
+      required: [title, changeId]
+      properties:
+        title:
+          type: string
+        day:
+          type: string
+        questions:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        changeId:
+          type: string
+    EditHealthAppointmentRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        day:
+          type: string
+        questions:
+          type: array
+          items:
+            type: string
+        notes:
+          type: string
+        done:
+          type: boolean
+        changeId:
+          type: string
+    HealthIllnessLine:
+      type: object
+      required: [day, text]
+      properties:
+        day:
+          type: string
+        text:
+          type: string
+    HealthIllness:
+      type: object
+      required: [id, revision, title, started, ended, log]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        title:
+          type: string
+        started:
+          type: string
+        ended:
+          type: string
+          description: A day, or empty while it goes on.
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthIllnessLine'
+        by:
+          type: string
+          description: The carer who added it. Left out when the person made it.
+    HealthIllnessList:
+      type: object
+      required: [illnesses]
+      properties:
+        illnesses:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthIllness'
+    AddHealthIllnessRequest:
+      type: object
+      required: [title, started, changeId]
+      properties:
+        title:
+          type: string
+        started:
+          type: string
+        ended:
+          type: string
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthIllnessLine'
+        changeId:
+          type: string
+    EditHealthIllnessRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        title:
+          type: string
+        started:
+          type: string
+        ended:
+          type: string
+        log:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthIllnessLine'
         changeId:
           type: string
     ProfileSection:
@@ -35931,6 +36982,9 @@ components:
         photoRevision:
           type: integer
           description: Goes up with each new photo, so a client fetches it once and keeps it until this changes.
+        emoji:
+          type: string
+          description: A picture shown when there is no photo. Absent when none is set.
     ContactList:
       type: object
       required: [contacts]
@@ -35986,6 +37040,9 @@ components:
           description: Add it although a similar contact is visible.
         changeId:
           type: string
+        emoji:
+          type: string
+          description: A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it.
     EditContactRequest:
       type: object
       required: [baseRevision, contact]
@@ -38756,6 +39813,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoutineStep'
+        endsOnLeaving: {type: string, description: "A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored."}
     Routine:
       type: object
       required: [id, title, kind, members, endsAfterMin, endWhenDone, carryover, guided, retired, steps]
@@ -38784,6 +39842,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoutineStep'
+        endsOnLeaving: {type: string, description: "A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored."}
     RoutineScheduleEntry:
       type: object
       required: [routineId, title, emoji, members, zone, key, start, end]
@@ -39826,6 +40885,11 @@ components:
         terms:
           type: array
           items: {$ref: '#/components/schemas/LedgerBillTerms'}
+        choreLead: {type: integer, description: "Days before each due date that a chore is made for it: 0 (none), 1, 3, 7 or 14. Completing the chore never marks the bill paid."}
+        choreAssignees:
+          type: array
+          items: {type: string}
+          description: "Membership ids the chore is for (the family's bills only; a personal bill's chore is private to its owner)."
     LedgerBillList:
       type: object
       required: [bills]
@@ -39855,6 +40919,11 @@ components:
         rule: {type: string}
         effectiveFrom: {type: string, description: "When changing: the day the new amount or schedule starts."}
         changeId: {type: string}
+        choreLead: {type: integer, description: "0 (none), 1, 3, 7 or 14 days ahead; left out means none."}
+        choreAssignees:
+          type: array
+          items: {type: string}
+          description: "The family's bills only: who the chore is for. Only people who may see the family's bills are kept."
     LedgerBillPayment:
       type: object
       required: [id, billId, occurrence, date, amount, linked]
@@ -39921,6 +40990,81 @@ components:
       properties:
         state: {type: string, enum: [skipped, disputed, scheduled], description: "Left out to clear."}
         expected: {type: integer, format: int64, description: "The amount for this due date when it is not the bill's."}
+        changeId: {type: string}
+    LedgerPricePoint:
+      type: object
+      required: [from, amount]
+      properties:
+        from: {type: string, description: "The day this price starts."}
+        amount: {type: integer, format: int64, description: "The price of one cycle in minor units."}
+    LedgerSubscription:
+      type: object
+      required: [id, name, currency, cycle, amount, renews, state, review, prices, nextRenewal, annual, monthly, flags]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        provider: {type: string}
+        kind: {type: string, description: "A label such as Music or Video; two running subscriptions of one kind in one currency are flagged as a possible overlap."}
+        currency: {type: string}
+        cycle: {type: string, enum: [weekly, monthly, quarterly, yearly]}
+        amount: {type: integer, format: int64, description: "The price of one cycle in minor units."}
+        renews: {type: string, description: "A renewal date as entered; later ones are counted forward from it."}
+        trialEnds: {type: string}
+        cancelBy: {type: string}
+        cancelUrl: {type: string, description: "https only."}
+        cancelNotes: {type: string}
+        notes: {type: string}
+        state: {type: string, enum: [keep, review_later, plan_to_cancel, cancelled]}
+        review: {type: string, enum: [none, monthly, quarterly, yearly]}
+        lastReviewed: {type: string}
+        prices:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerPricePoint'}
+        nextRenewal: {type: string, description: "The first renewal on or after today."}
+        annual: {type: integer, format: int64, description: "The exact cost of a year."}
+        monthly: {type: integer, format: int64, description: "The yearly cost divided by twelve, rounded to the nearest minor unit. For comparing only."}
+        flags:
+          type: array
+          items: {type: string, enum: [trial_ending, cancel_soon, renews_soon, review_due, possible_overlap]}
+    LedgerSubscriptionTotal:
+      type: object
+      required: [currency, count, annual, monthly, savings]
+      properties:
+        currency: {type: string}
+        count: {type: integer}
+        annual: {type: integer, format: int64}
+        monthly: {type: integer, format: int64}
+        savings: {type: integer, format: int64, description: "The yearly cost of those marked Plan to cancel."}
+    LedgerSubscriptionList:
+      type: object
+      required: [subscriptions, totals]
+      properties:
+        subscriptions:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerSubscription'}
+        totals:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerSubscriptionTotal'}
+    LedgerSubscriptionRequest:
+      type: object
+      required: [name, cycle, amount, renews, changeId]
+      properties:
+        name: {type: string}
+        provider: {type: string}
+        kind: {type: string}
+        currency: {type: string, description: "Needed to add one; ignored when changing."}
+        cycle: {type: string, enum: [weekly, monthly, quarterly, yearly]}
+        amount: {type: integer, format: int64}
+        renews: {type: string}
+        trialEnds: {type: string}
+        cancelBy: {type: string}
+        cancelUrl: {type: string}
+        cancelNotes: {type: string}
+        notes: {type: string}
+        state: {type: string, enum: [keep, review_later, plan_to_cancel, cancelled]}
+        review: {type: string, enum: [none, monthly, quarterly, yearly]}
+        reviewed: {type: boolean, description: "I looked it over today."}
+        effectiveFrom: {type: string, description: "When changing: the day a new price starts."}
         changeId: {type: string}
     LedgerAccount:
       type: object
@@ -40303,6 +41447,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DisplayProfileList:
       type: object
       required: [profiles]
@@ -40322,6 +41467,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DuplicateDisplayProfileRequest:
       type: object
       required: [name]
@@ -40396,6 +41542,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DisplayScreen:
       type: object
       required: [display, viewer, at]
@@ -40501,6 +41648,7 @@ components:
         windows: {type: array, items: {$ref: '#/components/schemas/LauncherWindow'}}
         dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
         conditions: {$ref: '#/components/schemas/LauncherConditions'}
+        place: {type: string, enum: [home, drawer, hidden], description: 'Where the app sits on the device, set by a grown-up: Home, the app list (the usual) or hidden from it. How it is shown, never whether it may be opened.'}
     LauncherBedtime:
       type: object
       required: [enabled, start, end, windDownMinutes]
@@ -41606,6 +42754,7 @@ components:
       properties:
         response: {type: string, enum: [seen, on_my_way]}
         etaMin: {type: integer, description: "My own estimate in minutes, 1 to 120, for on my way."}
+        shareDistance: {type: boolean, description: "With on my way: let the person who sent the SOS see roughly how far away I am, for 90 minutes. Off unless true. Needs me to be sharing my position with them."}
     SafetySosRecipient:
       type: object
       required: [membershipId, name, state, sentAt, response, etaMin, answeredAt]
@@ -41617,6 +42766,9 @@ components:
         response: {type: string, description: "Empty until answered, then seen or on_my_way."}
         etaMin: {type: integer}
         answeredAt: {type: string}
+        sharingDistance: {type: boolean, description: "True when this contact chose to show how far away they are."}
+        distanceM: {type: integer, description: "Only for the person who sent the SOS: rough distance in metres, rounded to 100, while the SOS is active, for 90 minutes after the answer, until within 150 metres."}
+        close: {type: boolean, description: "True once they are within 150 metres."}
     SafetySos:
       type: object
       required: [id, subject, subjectId, note, practice, state, at, lastSentAt, resolvedAt, recipients]

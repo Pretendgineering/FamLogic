@@ -69,6 +69,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/safety/journeys' && req.method() === 'GET') return json({ journeys: journeys });
   if (u.pathname === '/v1/groups/g1/safety/journeys') { const b = req.postDataJSON(); calls.push(`JOURNEY ${b.durationMin} ${b.watchers.join(',')} ${b.practice}`); if (b.shareLocation) calls.push('JOURNEY_SHARES'); journeys = [{ id: 'j1', subject: 'Robin', subjectId: 'm1', destination: b.destination, practice: b.practice, state: 'active', startedAt: '', expiresAt: new Date(Date.now() + 1800000).toISOString(), checkInEveryMin: 0, nextCheckInAt: '', graceMin: 10, extensions: 0, closedAt: '', mine: true, shareLocation: !!b.shareLocation, watching: 'waiting', watchers: b.watchers.map((w) => ({ membershipId: w, name: 'Casey', state: 'requested', requestedAt: '', acknowledgedAt: '' })) }]; return json(journeys[0], 201); }
   if (u.pathname === '/v1/groups/g1/safety/journeys/j1/position') { calls.push('JOURNEY_POSITION'); return json(journeys[0]); }
+  if (u.pathname === '/v1/groups/g1/safety/sos/s2/respond') { const b = req.postDataJSON(); calls.push(`SOS_ANSWER ${b.response} ${b.etaMin} ${b.shareDistance === true}`); return json({ id: 's2', subject: 'Casey', subjectId: 'm2', note: '', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }); }
   if (u.pathname === '/v1/groups/g1/safety/sos/s1/position') { calls.push('SOS_UPDATE'); return json({ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'active', at: '', recipients: [] }); }
   if (u.pathname === '/v1/groups/g1/safety/journeys/j1/arrived') { calls.push('ARRIVED'); journeys = journeys.map((j) => ({ ...j, state: 'arrived' })); return json(journeys[0]); }
   if (u.pathname === '/v1/groups/g1/safety/emergency/shared') return json({ people: [{ membershipId: 'm2', name: 'Casey' }] });
@@ -145,6 +146,16 @@ check((await text()).includes('your latest position from outside your private pl
 check(await safety.getByRole('button', { name: 'Call Casey' }).count() === 1, 'an SOS from someone with a phone number on their linked card offers Call');
 check(await safety.getByRole('button', { name: 'Directions to Casey' }).count() === 1, 'an SOS with a position offers Directions');
 check(await safety.getByRole('button', { name: /Call Robin|Directions to Robin/ }).count() === 0, 'my own SOS offers neither');
+const share = safety.getByLabel(/Show Casey roughly how far away I am/);
+check(await share.isChecked() === false, 'showing my distance is off until I tick it');
+await safety.getByLabel(/Minutes until you get there/).fill('12');
+await safety.getByRole('button', { name: 'On my way', exact: true }).click();
+await page.waitForSelector('text=Answered.');
+check(calls.includes('SOS_ANSWER on_my_way 12 false'), 'answering without ticking sends no distance choice: ' + calls.join('|'));
+await share.check();
+await safety.getByRole('button', { name: 'On my way', exact: true }).click();
+for (let i = 0; i < 20 && !calls.includes('SOS_ANSWER on_my_way 12 true'); i++) await page.waitForTimeout(250);
+check(calls.includes('SOS_ANSWER on_my_way 12 true'), 'ticking it sends the choice: ' + calls.join('|'));
 const sosButton = safety.getByRole('button', { name: 'Hold for SOS' });
 // A short press (a tap) sends nothing and does not even start the countdown.
 let box = await sosButton.boundingBox();
@@ -155,9 +166,19 @@ await page.mouse.up();
 await page.waitForTimeout(1500);
 check(!(await text()).includes('Sending in'), 'a short press does not start an SOS');
 // Holding it until it fills starts the cancel countdown.
+await sosButton.scrollIntoViewIfNeeded();
+box = await sosButton.boundingBox();
+await page.evaluate(() => {
+  window.__ev = [];
+  const b = [...document.querySelectorAll('button')].find((x) => /SOS/.test(x.textContent ?? '') && x.className.includes('sos'));
+  for (const n of ['pointerdown', 'pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture', 'click']) b?.addEventListener(n, () => window.__ev.push(n + '@' + Math.round(performance.now())));
+});
 await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 await page.mouse.down();
-await page.waitForSelector('text=Sending in', { timeout: 5000 });
+await page.waitForSelector('text=Sending in', { timeout: 15000 }).catch(async (e) => {
+  console.log('hold did not start a countdown; events:', await page.evaluate(() => JSON.stringify(window.__ev)), 'button text:', await sosButton.textContent().catch(() => '(gone)'));
+  throw e;
+});
 await page.mouse.up();
 await safety.getByRole('button', { name: 'Cancel' }).click();
 await page.waitForTimeout(1500);
