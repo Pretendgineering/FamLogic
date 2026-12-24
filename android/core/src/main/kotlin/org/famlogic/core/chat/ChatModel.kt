@@ -14,7 +14,11 @@ import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.ChatContactSet
 import org.famlogic.core.api.models.ChatConversation
+import org.famlogic.core.api.models.ChatBlockSet
 import org.famlogic.core.api.models.ChatEdit
+import org.famlogic.core.api.models.ChatPerson
+import org.famlogic.core.api.models.ChatPin
+import org.famlogic.core.api.models.ChatPinNew
 import org.famlogic.core.api.models.ChatMessage
 import org.famlogic.core.api.models.ChatReact
 import org.famlogic.core.api.models.ChatReport
@@ -57,6 +61,12 @@ interface ChatBackend {
     suspend fun changeScheduled(groupId: String, id: String, text: String, sendAt: String) { throw ShellProblem("This cannot be done yet.") }
     suspend fun cancelScheduled(groupId: String, id: String) { throw ShellProblem("This cannot be done yet.") }
     suspend fun sendScheduledNow(groupId: String, id: String) { throw ShellProblem("This cannot be done yet.") }
+    /** Only my own list; nobody is told they were blocked. */
+    suspend fun blocks(groupId: String): List<ChatPerson> = emptyList()
+    suspend fun setBlock(groupId: String, membershipId: String, blocked: Boolean) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun pins(groupId: String, conversationId: String): List<ChatPin> = emptyList()
+    suspend fun pin(groupId: String, messageId: String, shared: Boolean, expiresAt: String?) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun unpin(groupId: String, pinId: String) { throw ShellProblem("This cannot be done yet.") }
 }
 
 object NoChatBackend : ChatBackend
@@ -89,6 +99,11 @@ class ApiChatBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultCl
     override suspend fun changeScheduled(groupId: String, id: String, text: String, sendAt: String) { guarded { api.editChatScheduled(groupId, id, ChatScheduleNew(text = text, sendAt = sendAt)) } }
     override suspend fun cancelScheduled(groupId: String, id: String) { guarded { api.cancelChatScheduled(groupId, id) } }
     override suspend fun sendScheduledNow(groupId: String, id: String) { guarded { api.sendHeldChatScheduled(groupId, id) } }
+    override suspend fun blocks(groupId: String) = guarded { api.listChatBlocks(groupId).blocked }
+    override suspend fun setBlock(groupId: String, membershipId: String, blocked: Boolean) { guarded { api.setChatBlock(groupId, membershipId, ChatBlockSet(blocked)) } }
+    override suspend fun pins(groupId: String, conversationId: String) = guarded { api.listChatPins(groupId, conversationId).pins }
+    override suspend fun pin(groupId: String, messageId: String, shared: Boolean, expiresAt: String?) { guarded { api.pinChatMessage(groupId, ChatPinNew(messageId = messageId, shared = shared, expiresAt = expiresAt)) } }
+    override suspend fun unpin(groupId: String, pinId: String) { guarded { api.unpinChatMessage(groupId, pinId) } }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -104,6 +119,8 @@ sealed interface ChatAction {
     data class Edit(val messageId: String, val text: String) : ChatAction
     data class Delete(val messageId: String) : ChatAction
     data class Report(val messageId: String, val reason: String = "") : ChatAction
+    /** [days] is how long it stays pinned, as typed; empty means no end. */
+    data class Pin(val messageId: String, val days: String = "") : ChatAction
 }
 
 data class ChatScheduleEdit(val id: String, val text: String, val when_: String)
@@ -131,6 +148,10 @@ data class ChatState(
     val scheduled: List<ChatScheduled> = emptyList(),
     /** The scheduled message being changed. */
     val changing: ChatScheduleEdit? = null,
+    /** People I have blocked, from my own list. */
+    val blocked: List<ChatPerson> = emptyList(),
+    /** Pins in the open conversation: mine and the ones for everyone. */
+    val pins: List<ChatPin> = emptyList(),
     val note: String = "",
     val error: String = "",
 ) {
@@ -183,10 +204,11 @@ class ChatModel(
             val conversations = b.conversations(g)
             val sup = b.supervision(g)
             val scheduled = runCatching { b.scheduled(g) }.getOrDefault(emptyList())
+            val blocked = runCatching { b.blocks(g) }.getOrDefault(emptyList())
             val reports = if (moderator) runCatching { b.reports(g) }.getOrDefault(emptyList()) else emptyList()
             _state.update { s ->
                 s.copy(
-                    loaded = true, members = members, conversations = conversations, supervision = sup, scheduled = scheduled, canModerate = moderator, reports = reports,
+                    loaded = true, members = members, conversations = conversations, supervision = sup, scheduled = scheduled, blocked = blocked, canModerate = moderator, reports = reports,
                     openId = s.openId.ifEmpty { conversations.firstOrNull()?.id.orEmpty() },
                 )
             }
@@ -203,7 +225,8 @@ class ChatModel(
         if (id.isEmpty()) return
         try {
             val list = b.messages(g, id).reversed()
-            _state.update { it.copy(messages = list, error = "") }
+            val pins = runCatching { b.pins(g, id) }.getOrDefault(emptyList())
+            _state.update { it.copy(messages = list, pins = pins, error = "") }
             val here = _state.value.conversations.firstOrNull { it.id == id }
             if (here != null && !here.viaSupervision && (here.unread ?: 0) > 0) {
                 b.markRead(g, id)
@@ -308,6 +331,23 @@ class ChatModel(
         val a = _state.value.action as? ChatAction.Report ?: return
         act("p${a.messageId}", "Reported. Only people allowed to review reports will see it.", "Could not send this report.") { b, g -> b.report(g, a.messageId, a.reason); _state.update { it.copy(action = null) } }
     }
+    // Blocking and pinning
+
+    fun block(m: ChatMessage) = act("b${m.senderId}", "${m.sender} is blocked. You will not see what they send you, and they are not told.", "Could not block ${m.sender}.") { b, g -> b.setBlock(g, m.senderId, true) }
+    fun unblock(p: ChatPerson) = act("ub${p.membershipId}", "${p.name} is unblocked.", "Could not unblock ${p.name}.") { b, g -> b.setBlock(g, p.membershipId, false) }
+
+    fun askPin(m: ChatMessage) = _state.update { it.copy(action = ChatAction.Pin(m.id)) }
+    fun pinDays(v: String) = _state.update { st -> (st.action as? ChatAction.Pin)?.let { st.copy(action = it.copy(days = v.filter(Char::isDigit).take(3))) } ?: st }
+
+    /** Pins for me or for everyone; a number of days sets an end, no more than a year ahead. */
+    fun pin(m: ChatMessage, shared: Boolean) {
+        val days = (_state.value.action as? ChatAction.Pin)?.days?.toIntOrNull()?.takeIf { it > 0 }
+        if (days != null && days > 365) { _state.update { it.copy(error = "Choose up to 365 days, or leave it empty for no end.") }; return }
+        val end = days?.let { clock().plusSeconds(it * 86400L).toString() }
+        act("pin${m.id}$shared", if (shared) "Pinned for everyone in this conversation." else "Pinned for you.", "Could not pin this message.") { b, g -> b.pin(g, m.id, shared, end); _state.update { it.copy(action = null) } }
+    }
+    fun unpin(p: ChatPin) = act("u${p.id}", "Unpinned.", "Could not unpin this message.") { b, g -> b.unpin(g, p.id) }
+
     fun cancelAction() = _state.update { it.copy(action = null) }
 
     fun react(m: ChatMessage, emoji: String) {

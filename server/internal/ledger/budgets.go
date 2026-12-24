@@ -266,7 +266,7 @@ func (s *Service) deleteTyped(ctx context.Context, a records.Actor, id, typ stri
 		return err
 	}
 	r, err := s.Records.Get(ctx, a, id)
-	if err != nil || r.Family != Family || str(r.Payload, "type") != typ {
+	if err != nil || r.Family != s.family() || str(r.Payload, "type") != typ {
 		return ErrNotFound
 	}
 	return s.Records.Delete(ctx, a, id)

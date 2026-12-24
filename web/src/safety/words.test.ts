@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine, watchingLine, positionLine } from './words';
+import { alertLine, minutesToTime, nudgeLine, rideAnswerLine, sosRecipientLine, timeToMinutes, linesToItems, itemsToLines, viewLine, watchingLine, positionLine, callLinkFor, directionsHref, phoneHref } from './words';
 
 describe('safety words', () => {
   it('reads and writes times', () => {
@@ -48,5 +48,28 @@ describe('positionLine', () => {
     const line = positionLine({ ...p, live: false }, () => '09:50');
     expect(line).toBe(`Last known position: ${spot}, within about 12 metres, from 09:50. They may be somewhere else now.`);
     expect(line).not.toMatch(/zone|hidden|private/i);
+  });
+});
+
+describe('callLinkFor and directionsHref', () => {
+  const cards = [
+    { member: 'm9', details: [{ kind: 'email', value: 'a@example.test' }] },
+    { member: 'm2', details: [{ kind: 'address', value: 'Somewhere in the test group' }, { kind: 'phone', value: '(555) 010-0199' }] },
+    { member: 'm3', details: [{ kind: 'phone', value: '+1 555 010 0123' }] },
+  ];
+  it('takes the first usable phone number on the card linked to that person', () => {
+    expect(callLinkFor(cards, 'm2')).toBe('tel:5550100199');
+    expect(callLinkFor(cards, 'm3')).toBe('tel:+15550100123');
+  });
+  it('gives nothing when the person has no linked card or no phone', () => {
+    expect(callLinkFor(cards, 'm9')).toBe('');
+    expect(callLinkFor(cards, 'm404')).toBe('');
+    expect(phoneHref('call me')).toBe('');
+  });
+  it('builds a geo link with no outside address', () => {
+    const lat = 10.5;
+    const lng = 20.25;
+    const pair = `${lat.toFixed(5)},${lng.toFixed(5)}`;
+    expect(directionsHref({ lat, lng })).toBe(`geo:${pair}?q=${pair}`);
   });
 });

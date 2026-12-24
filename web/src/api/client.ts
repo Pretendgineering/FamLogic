@@ -711,8 +711,8 @@ export class Api {
   deleteAlbum = (groupId: string, albumId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}`);
   albumPhotos = (groupId: string, albumId: string) => this.call<{ photos: AlbumPhoto[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`);
   addAlbumPhoto = (groupId: string, albumId: string, fileId: string, caption: string, changeId: string) => this.call<AlbumPhoto>('POST', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`, { fileId, caption, changeId });
-  screenPin = (groupId: string) => this.call<{ set: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`);
-  setScreenPin = (groupId: string, pin: string) => this.call<{ set: boolean }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`, { pin });
+  screenPin = (groupId: string) => this.call<{ set: boolean; style?: 'digits' | 'pictures' }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`);
+  setScreenPin = (groupId: string, pin: string, style: 'digits' | 'pictures' = 'digits') => this.call<{ set: boolean; style?: 'digits' | 'pictures' }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`, { pin, style });
   clearScreenPin = (groupId: string) => this.call<{ set: boolean }>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`);
   immichSources = (groupId: string) => this.call<{ sources: ImmichSource[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources`);
   addImmichSource = (groupId: string, name: string, link: string) => this.call<ImmichSource>('POST', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources`, { name, link });
@@ -915,18 +915,20 @@ export class Api {
   deleteLedgerBudget = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/budgets/${encodeURIComponent(id)}`);
   ledgerBudgetReport = (groupId: string, id: string, day?: string) =>
     this.call<LedgerBudgetReport>('GET', `${this.ledgerPath(groupId)}/budgets/${encodeURIComponent(id)}/report${day ? `?day=${encodeURIComponent(day)}` : ''}`);
-  ledgerBills = (groupId: string) => this.call<{ bills: LedgerBill[] }>('GET', `${this.ledgerPath(groupId)}/bills`);
-  ledgerBillOccurrences = (groupId: string, from?: string, to?: string) =>
-    this.call<{ occurrences: LedgerBillOccurrence[] }>('GET', `${this.ledgerPath(groupId)}/bills/occurrences${from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : ''}`);
-  saveLedgerBill = (groupId: string, id: string | null, body: LedgerBillRequest) =>
-    this.call<LedgerBill>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/bills${id ? `/${encodeURIComponent(id)}` : ''}`, body);
-  deleteLedgerBill = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/bills/${encodeURIComponent(id)}`);
-  payLedgerBill = (groupId: string, id: string, body: LedgerBillPaymentRequest) =>
-    this.call<LedgerBillOccurrence>('POST', `${this.ledgerPath(groupId)}/bills/${encodeURIComponent(id)}/payments`, body);
-  deleteLedgerBillPayment = (groupId: string, id: string, paymentId: string) =>
-    this.call<void>('DELETE', `${this.ledgerPath(groupId)}/bills/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`);
-  markLedgerBill = (groupId: string, id: string, date: string, body: LedgerBillMarkRequest) =>
-    this.call<LedgerBillOccurrence>('PUT', `${this.ledgerPath(groupId)}/bills/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(date)}`, body);
+  // The family's shared bills use the same calls as the personal ledger's bills, at their own address.
+  private billsPath = (groupId: string, shared: boolean) => (shared ? `/v1/groups/${encodeURIComponent(groupId)}/household-bills` : `${this.ledgerPath(groupId)}/bills`);
+  ledgerBills = (groupId: string, shared = false) => this.call<{ bills: LedgerBill[] }>('GET', this.billsPath(groupId, shared));
+  ledgerBillOccurrences = (groupId: string, from?: string, to?: string, shared = false) =>
+    this.call<{ occurrences: LedgerBillOccurrence[] }>('GET', `${this.billsPath(groupId, shared)}/occurrences${from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : ''}`);
+  saveLedgerBill = (groupId: string, id: string | null, body: LedgerBillRequest, shared = false) =>
+    this.call<LedgerBill>(id ? 'PUT' : 'POST', `${this.billsPath(groupId, shared)}${id ? `/${encodeURIComponent(id)}` : ''}`, body);
+  deleteLedgerBill = (groupId: string, id: string, shared = false) => this.call<void>('DELETE', `${this.billsPath(groupId, shared)}/${encodeURIComponent(id)}`);
+  payLedgerBill = (groupId: string, id: string, body: LedgerBillPaymentRequest, shared = false) =>
+    this.call<LedgerBillOccurrence>('POST', `${this.billsPath(groupId, shared)}/${encodeURIComponent(id)}/payments`, body);
+  deleteLedgerBillPayment = (groupId: string, id: string, paymentId: string, shared = false) =>
+    this.call<void>('DELETE', `${this.billsPath(groupId, shared)}/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`);
+  markLedgerBill = (groupId: string, id: string, date: string, body: LedgerBillMarkRequest, shared = false) =>
+    this.call<LedgerBillOccurrence>('PUT', `${this.billsPath(groupId, shared)}/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(date)}`, body);
   ledgerGoals = (groupId: string) => this.call<{ goals: LedgerGoal[] }>('GET', `${this.ledgerPath(groupId)}/goals`);
   saveLedgerGoal = (groupId: string, id: string | null, body: LedgerGoalRequest) =>
     this.call<LedgerGoal>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/goals${id ? `/${encodeURIComponent(id)}` : ''}`, body);

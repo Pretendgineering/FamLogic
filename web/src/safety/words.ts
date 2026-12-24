@@ -77,3 +77,25 @@ export function watchingLine(j: { watching: string; watchers: readonly { name: s
 }
 
 export const journeyStateLine: Record<string, string> = { active: 'On now', arrived: 'Arrived safely', ended: 'Ended', missed: 'Not arrived in time' };
+
+/** A number safe to put in a tel: link: digits and a leading plus only. Empty when nothing usable is left. */
+export function phoneHref(value: string): string {
+  const cleaned = value.trim().replace(/(?!^\+)[^\d]/g, '');
+  return /\d{3,}/.test(cleaned) ? `tel:${cleaned}` : '';
+}
+
+/** The first phone number on a contact card linked to this person, as a tel: link, or empty. */
+export function callLinkFor(contacts: readonly { member: string; details: readonly { kind: string; value: string }[] }[], membershipId: string): string {
+  for (const c of contacts) {
+    if (c.member !== membershipId) continue;
+    for (const d of c.details) {
+      if (d.kind !== 'phone') continue;
+      const href = phoneHref(d.value);
+      if (href !== '') return href;
+    }
+  }
+  return '';
+}
+
+/** Opens the device's own map app at a position; nothing is sent by FamLogic. */
+export const directionsHref = (p: { lat: number; lng: number }): string => `geo:${p.lat.toFixed(5)},${p.lng.toFixed(5)}?q=${p.lat.toFixed(5)},${p.lng.toFixed(5)}`;

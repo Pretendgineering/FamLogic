@@ -1125,6 +1125,12 @@ class ServerRoundTripTest {
         b.chat.edit(gid, sent.id, "Dinner at seven")
         assertEquals(true, b.chat.messages(gid, channel.id).first { it.id == sent.id }.edited)
         assertEquals("Dinner at six", b.chat.versions(gid, sent.id).single().text)
+        b.chat.pin(gid, sent.id, false, null)
+        val pin = b.chat.pins(gid, channel.id).single { it.message.id == sent.id }
+        assertEquals(false, pin.shared)
+        b.chat.unpin(gid, pin.id)
+        assertEquals(true, b.chat.pins(gid, channel.id).none { it.id == pin.id })
+        assertEquals(true, b.chat.blocks(gid).isEmpty())
         b.chat.delete(gid, sent.id, true)
         assertEquals(true, b.chat.messages(gid, channel.id).first { it.id == sent.id }.deleted)
         assertEquals(true, b.chat.supervision(gid) != null)

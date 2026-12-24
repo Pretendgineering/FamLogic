@@ -92,8 +92,7 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
     }
     val viewer = model.viewer
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
-        FamText("Calendar", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
-        FamText(groupName, style = FamTextStyle.Hint, color = Fam.colors.muted)
+        org.famlogic.core.ui.FamPageHead("Calendar", groupName)
         FamTabs(calendarViews, state.view.id, { id -> model.chooseView(CalView.of(id)) })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamButton("Previous", { model.move(-1) }, kind = ButtonKind.Secondary)
@@ -105,10 +104,10 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
         if (state.calendars.isNotEmpty() || state.hasBirthdays) Layers(state, model)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             if (state.addable) {
-                FamButton("Add event", {
+                org.famlogic.core.ui.FamCornerAdd("Add event") {
                     val day = if (state.view == CalView.Month || state.view == CalView.Agenda) today() else state.anchor
                     model.edit(EventTarget(null, day))
-                })
+                }
             }
             if (may("calendar", "create_personal")) FamButton(if (state.addingCalendar) "Cancel" else "New calendar", { model.showNewCalendar(!state.addingCalendar) }, kind = ButtonKind.Secondary)
             FamButton("Connect other calendars", model::openConnect, kind = ButtonKind.Secondary)

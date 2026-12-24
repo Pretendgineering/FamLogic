@@ -33,8 +33,7 @@ fun BoardScreen(model: BoardModel, onBack: () -> Unit, polls: org.famlogic.core.
     val s by model.state.collectAsState()
     val c = Fam.colors
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
-        FamText("Bulletin Board", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
-        FamButton("Back to Home", onBack, kind = ButtonKind.Secondary)
+        org.famlogic.core.ui.FamPageHead("Bulletin Board", onBack = onBack, backLabel = "Back to Home")
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         if (!s.loaded) { FamText("Loading", color = c.muted); return@Column }
         if (s.boards.isEmpty()) {

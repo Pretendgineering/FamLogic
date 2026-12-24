@@ -20,6 +20,7 @@ const server = createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/`;
 const failures = [];
+let lastIdentify = null;
 let identified = false;
 const me = () => ({ identified: true, firstName: 'Robin', expiresAt: new Date(Date.now() + 20000).toISOString(), tasks: [{ id: 't2', title: 'Return library books', priority: 'normal', due: '2026-12-24' }] });
 const check = (ok, msg) => { if (!ok) failures.push(msg); };
@@ -62,8 +63,9 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/display/photos/blob_a/file') return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64') });
   if (u.pathname === '/v1/display/timeline') return json({ id: 'tl1', ownerId: '', name: 'School day', zone: 'UTC', audience: 'group', rev: 1, canEdit: false, blocks: [{ start: 0, end: 360, label: 'Sleep', emoji: 'Z', color: '#1d3557' }, { start: 360, end: 1320, label: 'Day', emoji: 'D', color: '#ffd166' }, { start: 1320, end: 0, label: 'Night', emoji: 'N', color: '#1d3557' }] });
   if (u.pathname === '/v1/display/feed/posts') return json({ posts: [{ id: 'fp1', revision: 1, author: '', authorName: 'Robin', text: 'Pizza on Friday', pinned: false, posted: new Date().toISOString(), canRemove: false, comments: 0, reactions: [] }], canPost: false, canInteract: false });
-  if (u.pathname === '/v1/display/people') return json({ people: [{ membershipId: 'm_robin', firstName: 'Robin' }] });
+  if (u.pathname === '/v1/display/people') return json({ people: [{ membershipId: 'm_robin', firstName: 'Robin' }, { membershipId: 'm_sam', firstName: 'Sam', style: 'pictures' }] });
   if (u.pathname === '/v1/display/identify' && req.method() === 'POST') {
+    lastIdentify = req.postDataJSON();
     if (req.postDataJSON().pin !== '2580') return json({ error: 'that did not work' }, 401);
     identified = true;
     return json(me());
@@ -132,6 +134,17 @@ check(!sent.some((x) => /\/v1\/groups\//.test(x)), 'identifying uses only screen
 await page.click('button:has-text("Done")');
 await page.waitForSelector('button:has-text("Who is here?")');
 check(await page.locator('text=Return library books').count() === 0, 'nothing of theirs stays on the screen');
+await page.click('button:has-text("Who is here?")');
+await page.click('.names button:has-text("Sam")');
+await page.waitForSelector('text=Sam, press your pictures');
+check(await page.locator('.pad').count() === 0, 'a picture PIN shows pictures and no number pad');
+check(await page.locator('.pictures button').count() === 8, 'eight pictures to press');
+for (const n of ['Sun', 'Star', 'Heart', 'Fish']) await page.click(`.pictures button[aria-label="${n}"]`);
+check((await page.locator('.dots').getAttribute('aria-label')) === '4 pictures entered', 'the dots say how many pictures were pressed');
+await page.click('button:text-is("OK")');
+await page.waitForSelector('text=That did not work');
+check(lastIdentify && lastIdentify.membershipId === 'm_sam' && lastIdentify.pin === '1346', 'pictures are sent as the digits they stand for: ' + JSON.stringify(lastIdentify));
+await page.click('button:text-is("Cancel")');
 await page.keyboard.press('Enter');
 check(await page.locator('text=, paused').count() === 0, 'enter resumes');
 locked = true;

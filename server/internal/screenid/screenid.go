@@ -64,6 +64,8 @@ func (s *Service) now() time.Time {
 type Person struct {
 	MembershipID string
 	FirstName    string
+	// Style is the keypad this person uses: "digits" or "pictures".
+	Style string
 }
 
 // Identity is who is at a screen right now.
@@ -95,20 +97,71 @@ func (s *Service) SetPIN(ctx context.Context, membershipID, pin string) error {
 	if !validPIN(pin) || weak[pin] {
 		return fmt.Errorf("%w, and not an obvious one such as 1234", ErrBad)
 	}
+	return s.setPIN(ctx, membershipID, pin, StyleDigits)
+}
+
+func (s *Service) setPIN(ctx context.Context, membershipID, pin, style string) error {
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return err
 	}
-	_, err := s.DB.ExecContext(ctx, `INSERT INTO member_pins (membership_id, salt, hash, updated_at, failures, locked_until)
-		VALUES (?, ?, ?, ?, 0, NULL)
-		ON CONFLICT (membership_id) DO UPDATE SET salt = excluded.salt, hash = excluded.hash, updated_at = excluded.updated_at, failures = 0, locked_until = NULL`,
-		membershipID, salt, hash(pin, salt), s.now().Format(time.RFC3339))
+	_, err := s.DB.ExecContext(ctx, `INSERT INTO member_pins (membership_id, salt, hash, updated_at, failures, locked_until, style)
+		VALUES (?, ?, ?, ?, 0, NULL, ?)
+		ON CONFLICT (membership_id) DO UPDATE SET salt = excluded.salt, hash = excluded.hash, updated_at = excluded.updated_at, failures = 0, locked_until = NULL, style = excluded.style`,
+		membershipID, salt, hash(pin, salt), s.now().Format(time.RFC3339), style)
 	if err != nil {
 		return err
 	}
 	// A new PIN ends any identification made with the old one.
 	_, err = s.DB.ExecContext(ctx, `DELETE FROM display_identities WHERE membership_id = ?`, membershipID)
 	return err
+}
+
+// Picture PINs: a picture PIN is 4 to 6 pictures out of 8, each standing for one of the digits 1 to 8,
+// and is kept exactly like a digit PIN. It is for people who cannot read numbers yet.
+const (
+	StyleDigits   = "digits"
+	StylePictures = "pictures"
+)
+
+// ErrBadPictures is a picture PIN that cannot be used.
+var ErrBadPictures = errors.New("a picture PIN is 4 to 6 pictures, and not all the same one")
+
+func validPictures(pin string) bool {
+	if len(pin) < 4 || len(pin) > 6 {
+		return false
+	}
+	same := true
+	for _, c := range pin {
+		if c < '1' || c > '8' {
+			return false
+		}
+		if byte(c) != pin[0] {
+			same = false
+		}
+	}
+	return !same
+}
+
+// SetPicturePIN sets or replaces a member's PIN as pictures. pin is the digits 1 to 8 the pictures stand for.
+func (s *Service) SetPicturePIN(ctx context.Context, membershipID, pin string) error {
+	if !validPictures(pin) {
+		return ErrBadPictures
+	}
+	if err := s.setPIN(ctx, membershipID, pin, StylePictures); err != nil {
+		return err
+	}
+	return nil
+}
+
+// PINStyle says which keypad a member's PIN uses; empty when they have none.
+func (s *Service) PINStyle(ctx context.Context, membershipID string) (string, error) {
+	var st string
+	err := s.DB.QueryRowContext(ctx, `SELECT style FROM member_pins WHERE membership_id = ?`, membershipID).Scan(&st)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", nil
+	}
+	return st, err
 }
 
 // ClearPIN removes a member's PIN and ends any identification as them at once.
@@ -129,7 +182,7 @@ func (s *Service) HasPIN(ctx context.Context, membershipID string) (bool, error)
 
 // People lists the group's active members who have set a PIN, by first name.
 func (s *Service) People(ctx context.Context, groupID string) ([]Person, error) {
-	rows, err := s.DB.QueryContext(ctx, `SELECT m.id, m.display_name FROM memberships m JOIN member_pins p ON p.membership_id = m.id
+	rows, err := s.DB.QueryContext(ctx, `SELECT m.id, m.display_name, p.style FROM memberships m JOIN member_pins p ON p.membership_id = m.id
 		WHERE m.group_id = ? AND m.removed_at IS NULL ORDER BY m.display_name, m.id`, groupID)
 	if err != nil {
 		return nil, err
@@ -139,7 +192,7 @@ func (s *Service) People(ctx context.Context, groupID string) ([]Person, error) 
 	for rows.Next() {
 		var p Person
 		var name string
-		if err := rows.Scan(&p.MembershipID, &name); err != nil {
+		if err := rows.Scan(&p.MembershipID, &name, &p.Style); err != nil {
 			return nil, err
 		}
 		p.FirstName = first(name)

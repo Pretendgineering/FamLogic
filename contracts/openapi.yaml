@@ -22737,6 +22737,375 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHouseholdBills
+      summary: The family's bills
+      description: "The family's shared bills, for the people the Family bills area reaches. Each carries the terms that apply from each day, so earlier months keep the amount and schedule they had."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The bills.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createHouseholdBill
+      summary: "The family's bills - Add a bill"
+      description: "Adds a bill: something owed on a schedule. FamLogic tracks it and never pays it. A retry with the same change id adds it once."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBillRequest'
+      responses:
+        '201':
+          description: The new bill.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBill'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group. Needs the add permission of the Family bills area.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills/occurrences:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHouseholdBillOccurrences
+      summary: "The family's bills - Due dates with where each stands"
+      description: "Every due date of my open bills from one day to another, at most 400 days apart (by default 90 days back and 60 ahead). Each has its expected amount, what has been paid, what is left, its status (upcoming, due_soon, due_today, grace, overdue, partial, scheduled, paid, skipped, disputed) and up to three suggested transactions whose amount is exactly what is left. Autopay and a scheduled payment never count as paid."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: from, in: query, schema: {type: string}, description: "First day, such as 2026-12-01."}
+        - {name: to, in: query, schema: {type: string}, description: "Last day, inclusive."}
+      responses:
+        '200':
+          description: The due dates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillOccurrenceList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills/{billId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: billId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateHouseholdBill
+      summary: "The family's bills - Change a bill"
+      description: "Changes a bill. A new amount, schedule or first due date applies from effectiveFrom (today when left out) and earlier due dates keep what they had. The currency stays."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBillRequest'
+      responses:
+        '200':
+          description: The bill.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBill'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group. Needs the add permission of the Family bills area.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHouseholdBill
+      summary: "The family's bills - Delete a bill"
+      description: "Moves the bill with its payments and notes to the recycle bin. Only the person who added it, or a Group Admin, may. A family bill is noted by hand: it never links or adds an expense in anyone's ledger."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills/{billId}/payments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: billId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addHouseholdBillPayment
+      summary: "The family's bills - Record a payment toward a due date"
+      description: "Notes that money was paid toward one due date, in full or in part: against an existing expense (transactionId), with a new ledger entry added from it (newEntry), or by hand with neither. It never pays anything. It cannot be more than what is left, and one transaction pays one bill once."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBillPaymentRequest'
+      responses:
+        '201':
+          description: The due date as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillOccurrence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group. Needs the add permission of the Family bills area.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills/{billId}/payments/{paymentId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: billId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteHouseholdBillPayment
+      summary: "The family's bills - Take a payment back"
+      description: "Removes a payment, as a correction. A transaction it pointed to stays in the ledger."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The due date as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillOccurrence'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group. Needs the add permission of the Family bills area.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills/{billId}/occurrences/{date}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: billId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: markHouseholdBillOccurrence
+      summary: "The family's bills - Skip, dispute or schedule a due date, or set its amount"
+      description: "Sets what is known about one due date besides its payments: skipped, disputed or scheduled (a scheduled payment is not a paid one), and the amount when it is not the bill's. Both empty clears them."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBillMarkRequest'
+      responses:
+        '200':
+          description: The due date as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillOccurrence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group. Needs the add permission of the Family bills area.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/health/care/{memberId}/medicines/{medicineId}/doses:
     parameters:
       - name: groupId
@@ -37479,17 +37848,20 @@ components:
       required: [set]
       properties:
         set: {type: boolean}
+        style: {type: string, enum: [digits, pictures], description: 'Which keypad the PIN uses at a screen. Left out when none is set.'}
     SetScreenPinRequest:
       type: object
       required: [pin]
       properties:
-        pin: {type: string, minLength: 4, maxLength: 8, description: Digits only.}
+        pin: {type: string, minLength: 4, maxLength: 8, description: 'Digits only. For style pictures, the digits 1 to 8 that the pictures stand for (4 to 6).'}
+        style: {type: string, enum: [digits, pictures], description: Defaults to digits.}
     ScreenPerson:
       type: object
       required: [membershipId, firstName]
       properties:
         membershipId: {type: string}
         firstName: {type: string}
+        style: {type: string, enum: [digits, pictures], description: 'The keypad this person uses. Left out means digits.'}
     ScreenPeopleList:
       type: object
       required: [people]
