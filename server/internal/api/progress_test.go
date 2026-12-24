@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,7 +56,7 @@ func TestProgressTrackerAPI(t *testing.T) {
 	now := func() time.Time { return clock }
 	pr := &progress.Service{DB: db, Allow: allow, Clock: now}
 	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Progress: pr})
-	_, _ = svc.Login(ctx, "Jules", pw, "phone", "web")
+	jtok, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
 	rt1, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
 	g := "/v1/groups/" + cedar.GroupID + "/progress"
@@ -97,5 +98,29 @@ func TestProgressTrackerAPI(t *testing.T) {
 	}
 	if rec := do(h, "DELETE", g+"/"+tr.Id, ct.Token, nil); rec.Code != 204 {
 		t.Fatalf("archive: %d", rec.Code)
+	}
+	// A goal shared with a chosen person, with milestones: only they and the maker see it.
+	var goal Tracker
+	rec = do(h, "POST", g, rt1.Token, map[string]any{"name": "Camp savings", "unit": "$", "kind": "count", "target": 200,
+		"sharedWith": []map[string]any{{"member": mem["Casey"], "canAdd": true}}, "milestones": []map[string]any{{"label": "Halfway", "at": 100}}})
+	read(rec.Body.Bytes(), &goal)
+	if rec.Code != 201 || goal.SharedWith == nil || len(*goal.SharedWith) != 1 || goal.Milestones == nil || len(*goal.Milestones) != 1 {
+		t.Fatalf("a shared goal: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g, ct.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Camp savings") {
+		t.Fatalf("the person it is shared with does not see it: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g, jtok.Token, nil); strings.Contains(rec.Body.String(), "Camp savings") {
+		t.Fatalf("a Group Admin who is not named sees it: %s", rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/"+goal.Id+"/entries", ct.Token, map[string]any{"value": 120}); rec.Code != 200 {
+		t.Fatalf("the person it is shared with adds: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g, ct.Token, map[string]any{"name": "Mine", "kind": "count", "sharedWith": []map[string]any{{"member": mem["Robin"], "canAdd": false}}}); rec.Code != 403 {
+		t.Fatalf("a child shared a goal: %d", rec.Code)
+	}
+	// A change that does not mention the new fields keeps them.
+	if rec := do(h, "PUT", g+"/"+goal.Id, rt1.Token, map[string]any{"name": "Camp fund", "kind": "count", "target": 250}); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Halfway") || !strings.Contains(rec.Body.String(), mem["Casey"]) {
+		t.Fatalf("an update lost the goal's settings: %d %s", rec.Code, rec.Body.String())
 	}
 }

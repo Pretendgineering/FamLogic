@@ -2182,6 +2182,144 @@ func (e KudosStatus) Valid() bool {
 	}
 }
 
+// Defines values for LedgerAccountKind.
+const (
+	LedgerAccountKindCash     LedgerAccountKind = "cash"
+	LedgerAccountKindChecking LedgerAccountKind = "checking"
+	LedgerAccountKindCredit   LedgerAccountKind = "credit"
+	LedgerAccountKindLoan     LedgerAccountKind = "loan"
+	LedgerAccountKindMortgage LedgerAccountKind = "mortgage"
+	LedgerAccountKindOther    LedgerAccountKind = "other"
+	LedgerAccountKindSavings  LedgerAccountKind = "savings"
+)
+
+// Valid indicates whether the value is a known member of the LedgerAccountKind enum.
+func (e LedgerAccountKind) Valid() bool {
+	switch e {
+	case LedgerAccountKindCash:
+		return true
+	case LedgerAccountKindChecking:
+		return true
+	case LedgerAccountKindCredit:
+		return true
+	case LedgerAccountKindLoan:
+		return true
+	case LedgerAccountKindMortgage:
+		return true
+	case LedgerAccountKindOther:
+		return true
+	case LedgerAccountKindSavings:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerAccountRequestKind.
+const (
+	LedgerAccountRequestKindCash     LedgerAccountRequestKind = "cash"
+	LedgerAccountRequestKindChecking LedgerAccountRequestKind = "checking"
+	LedgerAccountRequestKindCredit   LedgerAccountRequestKind = "credit"
+	LedgerAccountRequestKindLoan     LedgerAccountRequestKind = "loan"
+	LedgerAccountRequestKindMortgage LedgerAccountRequestKind = "mortgage"
+	LedgerAccountRequestKindOther    LedgerAccountRequestKind = "other"
+	LedgerAccountRequestKindSavings  LedgerAccountRequestKind = "savings"
+)
+
+// Valid indicates whether the value is a known member of the LedgerAccountRequestKind enum.
+func (e LedgerAccountRequestKind) Valid() bool {
+	switch e {
+	case LedgerAccountRequestKindCash:
+		return true
+	case LedgerAccountRequestKindChecking:
+		return true
+	case LedgerAccountRequestKindCredit:
+		return true
+	case LedgerAccountRequestKindLoan:
+		return true
+	case LedgerAccountRequestKindMortgage:
+		return true
+	case LedgerAccountRequestKindOther:
+		return true
+	case LedgerAccountRequestKindSavings:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerCategoryFlow.
+const (
+	LedgerCategoryFlowExpense LedgerCategoryFlow = "expense"
+	LedgerCategoryFlowIncome  LedgerCategoryFlow = "income"
+)
+
+// Valid indicates whether the value is a known member of the LedgerCategoryFlow enum.
+func (e LedgerCategoryFlow) Valid() bool {
+	switch e {
+	case LedgerCategoryFlowExpense:
+		return true
+	case LedgerCategoryFlowIncome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerCategoryRequestFlow.
+const (
+	LedgerCategoryRequestFlowExpense LedgerCategoryRequestFlow = "expense"
+	LedgerCategoryRequestFlowIncome  LedgerCategoryRequestFlow = "income"
+)
+
+// Valid indicates whether the value is a known member of the LedgerCategoryRequestFlow enum.
+func (e LedgerCategoryRequestFlow) Valid() bool {
+	switch e {
+	case LedgerCategoryRequestFlowExpense:
+		return true
+	case LedgerCategoryRequestFlowIncome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerTransactionStatus.
+const (
+	LedgerTransactionStatusCleared LedgerTransactionStatus = "cleared"
+	LedgerTransactionStatusPending LedgerTransactionStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the LedgerTransactionStatus enum.
+func (e LedgerTransactionStatus) Valid() bool {
+	switch e {
+	case LedgerTransactionStatusCleared:
+		return true
+	case LedgerTransactionStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerTransactionRequestStatus.
+const (
+	LedgerTransactionRequestStatusCleared LedgerTransactionRequestStatus = "cleared"
+	LedgerTransactionRequestStatusPending LedgerTransactionRequestStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the LedgerTransactionRequestStatus enum.
+func (e LedgerTransactionRequestStatus) Valid() bool {
+	switch e {
+	case LedgerTransactionRequestStatusCleared:
+		return true
+	case LedgerTransactionRequestStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LocationHistoryPointPrecision.
 const (
 	LocationHistoryPointPrecisionApproximate LocationHistoryPointPrecision = "approximate"
@@ -4030,6 +4168,24 @@ func (e TrackerAudience) Valid() bool {
 	}
 }
 
+// Defines values for TrackerContribute.
+const (
+	TrackerContributeEditors TrackerContribute = "editors"
+	TrackerContributeMembers TrackerContribute = "members"
+)
+
+// Valid indicates whether the value is a known member of the TrackerContribute enum.
+func (e TrackerContribute) Valid() bool {
+	switch e {
+	case TrackerContributeEditors:
+		return true
+	case TrackerContributeMembers:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrackerDirection.
 const (
 	TrackerDirectionDown TrackerDirection = "down"
@@ -4060,6 +4216,24 @@ func (e TrackerKind) Valid() bool {
 	case TrackerKindCount:
 		return true
 	case TrackerKindLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerRequestContribute.
+const (
+	TrackerRequestContributeEditors TrackerRequestContribute = "editors"
+	TrackerRequestContributeMembers TrackerRequestContribute = "members"
+)
+
+// Valid indicates whether the value is a known member of the TrackerRequestContribute enum.
+func (e TrackerRequestContribute) Valid() bool {
+	switch e {
+	case TrackerRequestContributeEditors:
+		return true
+	case TrackerRequestContributeMembers:
 		return true
 	default:
 		return false
@@ -8495,6 +8669,168 @@ type LauncherWindow struct {
 	Start int `json:"start"`
 }
 
+// LedgerAccount defines model for LedgerAccount.
+type LedgerAccount struct {
+	Archived bool `json:"archived"`
+
+	// Balance Opening balance plus every transaction, in minor units.
+	Balance int64 `json:"balance"`
+
+	// Cleared The same without pending transactions.
+	Cleared int64 `json:"cleared"`
+	Count   int   `json:"count"`
+
+	// Currency Three-letter code; every amount in the account is in whole minor units of it.
+	Currency string            `json:"currency"`
+	Id       string            `json:"id"`
+	Kind     LedgerAccountKind `json:"kind"`
+	Name     string            `json:"name"`
+	Opening  int64             `json:"opening"`
+}
+
+// LedgerAccountKind defines model for LedgerAccount.Kind.
+type LedgerAccountKind string
+
+// LedgerAccountList defines model for LedgerAccountList.
+type LedgerAccountList struct {
+	Accounts   []LedgerAccount       `json:"accounts"`
+	Currencies []LedgerCurrency      `json:"currencies"`
+	Totals     []LedgerCurrencyTotal `json:"totals"`
+}
+
+// LedgerAccountRequest defines model for LedgerAccountRequest.
+type LedgerAccountRequest struct {
+	ChangeId string                   `json:"changeId"`
+	Currency string                   `json:"currency"`
+	Kind     LedgerAccountRequestKind `json:"kind"`
+	Name     string                   `json:"name"`
+	Opening  *int64                   `json:"opening,omitempty"`
+}
+
+// LedgerAccountRequestKind defines model for LedgerAccountRequest.Kind.
+type LedgerAccountRequestKind string
+
+// LedgerAccountUpdate defines model for LedgerAccountUpdate.
+type LedgerAccountUpdate struct {
+	Archived *bool  `json:"archived,omitempty"`
+	ChangeId string `json:"changeId"`
+	Name     string `json:"name"`
+}
+
+// LedgerCategory defines model for LedgerCategory.
+type LedgerCategory struct {
+	Archived bool               `json:"archived"`
+	Flow     LedgerCategoryFlow `json:"flow"`
+	Id       string             `json:"id"`
+	Name     string             `json:"name"`
+	ParentId *string            `json:"parentId,omitempty"`
+}
+
+// LedgerCategoryFlow defines model for LedgerCategory.Flow.
+type LedgerCategoryFlow string
+
+// LedgerCategoryList defines model for LedgerCategoryList.
+type LedgerCategoryList struct {
+	Categories []LedgerCategory `json:"categories"`
+}
+
+// LedgerCategoryRequest defines model for LedgerCategoryRequest.
+type LedgerCategoryRequest struct {
+	ChangeId string                    `json:"changeId"`
+	Flow     LedgerCategoryRequestFlow `json:"flow"`
+	Name     string                    `json:"name"`
+	ParentId *string                   `json:"parentId,omitempty"`
+}
+
+// LedgerCategoryRequestFlow defines model for LedgerCategoryRequest.Flow.
+type LedgerCategoryRequestFlow string
+
+// LedgerCategoryUpdate defines model for LedgerCategoryUpdate.
+type LedgerCategoryUpdate struct {
+	Archived *bool  `json:"archived,omitempty"`
+	ChangeId string `json:"changeId"`
+	Name     string `json:"name"`
+}
+
+// LedgerCurrency defines model for LedgerCurrency.
+type LedgerCurrency struct {
+	Code string `json:"code"`
+
+	// Digits Digits after the decimal point; 2 for cents.
+	Digits int `json:"digits"`
+}
+
+// LedgerCurrencyTotal defines model for LedgerCurrencyTotal.
+type LedgerCurrencyTotal struct {
+	Balance  int64  `json:"balance"`
+	Cleared  int64  `json:"cleared"`
+	Currency string `json:"currency"`
+}
+
+// LedgerSplit defines model for LedgerSplit.
+type LedgerSplit struct {
+	Amount     int64  `json:"amount"`
+	CategoryId string `json:"categoryId"`
+}
+
+// LedgerTransaction defines model for LedgerTransaction.
+type LedgerTransaction struct {
+	AccountId string `json:"accountId"`
+
+	// Amount Signed minor units: money in is positive.
+	Amount     int64                   `json:"amount"`
+	CategoryId *string                 `json:"categoryId,omitempty"`
+	Currency   string                  `json:"currency"`
+	Date       string                  `json:"date"`
+	Id         string                  `json:"id"`
+	Note       *string                 `json:"note,omitempty"`
+	Payee      *string                 `json:"payee,omitempty"`
+	Splits     *[]LedgerSplit          `json:"splits,omitempty"`
+	Status     LedgerTransactionStatus `json:"status"`
+
+	// TransferId Set on both sides of a transfer.
+	TransferId *string `json:"transferId,omitempty"`
+}
+
+// LedgerTransactionStatus defines model for LedgerTransaction.Status.
+type LedgerTransactionStatus string
+
+// LedgerTransactionList defines model for LedgerTransactionList.
+type LedgerTransactionList struct {
+	Transactions []LedgerTransaction `json:"transactions"`
+}
+
+// LedgerTransactionRequest defines model for LedgerTransactionRequest.
+type LedgerTransactionRequest struct {
+	// AccountId Needed to add; ignored when changing.
+	AccountId  *string `json:"accountId,omitempty"`
+	Amount     int64   `json:"amount"`
+	CategoryId *string `json:"categoryId,omitempty"`
+	ChangeId   string  `json:"changeId"`
+	Date       string  `json:"date"`
+	Note       *string `json:"note,omitempty"`
+	Payee      *string `json:"payee,omitempty"`
+
+	// SplitEvenly Category ids to share the amount across; the parts add up exactly.
+	SplitEvenly *[]string                       `json:"splitEvenly,omitempty"`
+	Splits      *[]LedgerSplit                  `json:"splits,omitempty"`
+	Status      *LedgerTransactionRequestStatus `json:"status,omitempty"`
+}
+
+// LedgerTransactionRequestStatus defines model for LedgerTransactionRequest.Status.
+type LedgerTransactionRequestStatus string
+
+// LedgerTransferRequest defines model for LedgerTransferRequest.
+type LedgerTransferRequest struct {
+	// Amount Above zero, in the minor units of the shared currency.
+	Amount        int64   `json:"amount"`
+	ChangeId      string  `json:"changeId"`
+	Date          string  `json:"date"`
+	FromAccountId string  `json:"fromAccountId"`
+	Note          *string `json:"note,omitempty"`
+	ToAccountId   string  `json:"toAccountId"`
+}
+
 // LinkMaintenanceDocumentRequest defines model for LinkMaintenanceDocumentRequest.
 type LinkMaintenanceDocumentRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -11647,21 +11983,34 @@ type TotpStatus struct {
 
 // Tracker defines model for Tracker.
 type Tracker struct {
-	Audience  TrackerAudience  `json:"audience"`
-	CanAdd    bool             `json:"canAdd"`
-	CanEdit   bool             `json:"canEdit"`
-	Current   float64          `json:"current"`
-	Deadline  *string          `json:"deadline,omitempty"`
-	Direction TrackerDirection `json:"direction"`
-	Entries   []TrackerEntry   `json:"entries"`
+	Audience TrackerAudience `json:"audience"`
+
+	// Breakdown Whether each person's own total is shown. Off unless the maker turns it on.
+	Breakdown *bool `json:"breakdown,omitempty"`
+	CanAdd    bool  `json:"canAdd"`
+	CanEdit   bool  `json:"canEdit"`
+
+	// Contribute Who may add to a group goal: only those who may edit it, or every member who can see it.
+	Contribute *TrackerContribute `json:"contribute,omitempty"`
+
+	// Contributions Each person's own total on a count goal, only with the breakdown on, in member order and never ranked.
+	Contributions *[]TrackerContribution `json:"contributions,omitempty"`
+	Current       float64                `json:"current"`
+	Deadline      *string                `json:"deadline,omitempty"`
+	Direction     TrackerDirection       `json:"direction"`
+	Entries       []TrackerEntry         `json:"entries"`
 
 	// Fraction From 0 to 1 when there is a target.
-	Fraction *float64    `json:"fraction,omitempty"`
-	Id       string      `json:"id"`
-	Kind     TrackerKind `json:"kind"`
-	Name     string      `json:"name"`
-	OwnerId  string      `json:"ownerId"`
-	Reached  bool        `json:"reached"`
+	Fraction   *float64               `json:"fraction,omitempty"`
+	Id         string                 `json:"id"`
+	Kind       TrackerKind            `json:"kind"`
+	Milestones *[]TrackerMilestoneRow `json:"milestones,omitempty"`
+	Name       string                 `json:"name"`
+	OwnerId    string                 `json:"ownerId"`
+	Reached    bool                   `json:"reached"`
+
+	// SharedWith The people a private goal is shared with, in member order.
+	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
 
 	// Streak Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss.
 	Streak int      `json:"streak"`
@@ -11672,11 +12021,20 @@ type Tracker struct {
 // TrackerAudience defines model for Tracker.Audience.
 type TrackerAudience string
 
+// TrackerContribute Who may add to a group goal: only those who may edit it, or every member who can see it.
+type TrackerContribute string
+
 // TrackerDirection defines model for Tracker.Direction.
 type TrackerDirection string
 
 // TrackerKind defines model for Tracker.Kind.
 type TrackerKind string
+
+// TrackerContribution defines model for TrackerContribution.
+type TrackerContribution struct {
+	Member string  `json:"member"`
+	Total  float64 `json:"total"`
+}
 
 // TrackerEntry defines model for TrackerEntry.
 type TrackerEntry struct {
@@ -11699,22 +12057,55 @@ type TrackerList struct {
 	Trackers []Tracker `json:"trackers"`
 }
 
+// TrackerMilestone defines model for TrackerMilestone.
+type TrackerMilestone struct {
+	At    float64 `json:"at"`
+	Label string  `json:"label"`
+}
+
+// TrackerMilestoneRow defines model for TrackerMilestoneRow.
+type TrackerMilestoneRow struct {
+	At      float64 `json:"at"`
+	Label   string  `json:"label"`
+	Reached bool    `json:"reached"`
+}
+
 // TrackerRequest defines model for TrackerRequest.
 type TrackerRequest struct {
-	Deadline  *string                  `json:"deadline,omitempty"`
-	Direction *TrackerRequestDirection `json:"direction,omitempty"`
-	Kind      TrackerRequestKind       `json:"kind"`
-	Name      string                   `json:"name"`
-	Shared    *bool                    `json:"shared,omitempty"`
-	Target    *float64                 `json:"target,omitempty"`
-	Unit      *string                  `json:"unit,omitempty"`
+	// Breakdown Show each person's own total on a count goal. Leaving it out keeps what is there.
+	Breakdown *bool `json:"breakdown,omitempty"`
+
+	// Contribute members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+	Contribute *TrackerRequestContribute `json:"contribute,omitempty"`
+	Deadline   *string                   `json:"deadline,omitempty"`
+	Direction  *TrackerRequestDirection  `json:"direction,omitempty"`
+	Kind       TrackerRequestKind        `json:"kind"`
+
+	// Milestones Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them.
+	Milestones *[]TrackerMilestone `json:"milestones,omitempty"`
+	Name       string              `json:"name"`
+	Shared     *bool               `json:"shared,omitempty"`
+
+	// SharedWith Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it.
+	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
+	Target     *float64        `json:"target,omitempty"`
+	Unit       *string         `json:"unit,omitempty"`
 }
+
+// TrackerRequestContribute members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+type TrackerRequestContribute string
 
 // TrackerRequestDirection defines model for TrackerRequest.Direction.
 type TrackerRequestDirection string
 
 // TrackerRequestKind defines model for TrackerRequest.Kind.
 type TrackerRequestKind string
+
+// TrackerShare defines model for TrackerShare.
+type TrackerShare struct {
+	CanAdd bool   `json:"canAdd"`
+	Member string `json:"member"`
+}
 
 // Trip defines model for Trip.
 type Trip struct {
@@ -12208,6 +12599,18 @@ type RevokeLauncherAccessParams struct {
 // ListLauncherRequestsParams defines parameters for ListLauncherRequests.
 type ListLauncherRequestsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
+// ListLedgerTransactionsParams defines parameters for ListLedgerTransactions.
+type ListLedgerTransactionsParams struct {
+	AccountId *string `form:"accountId,omitempty" json:"accountId,omitempty"`
+
+	// From First day, such as 2026-12-01.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last day, inclusive.
+	To    *string `form:"to,omitempty" json:"to,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeleteLocationHistoryParams defines parameters for DeleteLocationHistory.
@@ -12760,6 +13163,27 @@ type AskLauncherJSONRequestBody = AskLauncherRequest
 
 // AnswerLauncherRequestJSONRequestBody defines body for AnswerLauncherRequest for application/json ContentType.
 type AnswerLauncherRequestJSONRequestBody = AnswerLauncherRequest
+
+// CreateLedgerAccountJSONRequestBody defines body for CreateLedgerAccount for application/json ContentType.
+type CreateLedgerAccountJSONRequestBody = LedgerAccountRequest
+
+// UpdateLedgerAccountJSONRequestBody defines body for UpdateLedgerAccount for application/json ContentType.
+type UpdateLedgerAccountJSONRequestBody = LedgerAccountUpdate
+
+// CreateLedgerCategoryJSONRequestBody defines body for CreateLedgerCategory for application/json ContentType.
+type CreateLedgerCategoryJSONRequestBody = LedgerCategoryRequest
+
+// UpdateLedgerCategoryJSONRequestBody defines body for UpdateLedgerCategory for application/json ContentType.
+type UpdateLedgerCategoryJSONRequestBody = LedgerCategoryUpdate
+
+// AddLedgerTransactionJSONRequestBody defines body for AddLedgerTransaction for application/json ContentType.
+type AddLedgerTransactionJSONRequestBody = LedgerTransactionRequest
+
+// UpdateLedgerTransactionJSONRequestBody defines body for UpdateLedgerTransaction for application/json ContentType.
+type UpdateLedgerTransactionJSONRequestBody = LedgerTransactionRequest
+
+// AddLedgerTransferJSONRequestBody defines body for AddLedgerTransfer for application/json ContentType.
+type AddLedgerTransferJSONRequestBody = LedgerTransferRequest
 
 // PauseLocationSharingJSONRequestBody defines body for PauseLocationSharing for application/json ContentType.
 type PauseLocationSharingJSONRequestBody = LocationPause

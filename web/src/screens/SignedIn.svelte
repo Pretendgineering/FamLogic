@@ -37,6 +37,7 @@
   import Profiles from '../profiles/Profiles.svelte';
   import Maintenance from '../maintenance/Maintenance.svelte';
   import Trips from '../trips/Trips.svelte';
+  import Ledger from '../ledger/Ledger.svelte';
   import Contacts from '../profiles/Contacts.svelte';
   import Vault from '../profiles/Vault.svelte';
   import Appearance from './Appearance.svelte';
@@ -306,6 +307,7 @@
       {:else if openFeature === 'profiles'}<Profiles {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'contacts'}<Contacts {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'trips'}<Trips {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'ledger'}<Ledger {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'maintenance'}<Maintenance {api} group={active} refresh={changesSeen} linkedAsset={linkedAsset(active.groupId)} />
       {:else if openFeature === 'displays'}<Displays {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'cameras'}<Cameras {api} group={active} refresh={changesSeen} />

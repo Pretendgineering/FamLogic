@@ -80,7 +80,7 @@ describe('scheduled words', () => {
   });
 });
 
-import { canEditNow, windowLabel } from './words';
+import { windowLabel } from './words';
 describe('window words', () => {
   it('reads minutes as words and honours a group window', () => {
     expect(windowLabel(30)).toBe('30 minutes');

@@ -61,6 +61,41 @@ type Tracker struct {
 	Reached  bool     `json:"reached"`
 	Streak   int      `json:"streak"`
 	Entries  []Entry  `json:"entries"`
+	// Shared goals (S26 task 2, Proposed). SharedWith names the people a private goal is shared with,
+	// Contribute says who may add to a group goal ("editors" or "members"), Milestones are the labelled
+	// values along the way, and Contributions is each person's own total, only when the maker turned the
+	// breakdown on. Contributions are listed in a fixed order by member, never ranked.
+	SharedWith    []Share        `json:"sharedWith,omitempty"`
+	Contribute    string         `json:"contribute,omitempty"`
+	Breakdown     bool           `json:"breakdown,omitempty"`
+	Milestones    []MilestoneRow `json:"milestones,omitempty"`
+	Contributions []Contribution `json:"contributions,omitempty"`
+	mine          *Share         // the viewer's own share of a private goal, when it is shared with them
+}
+
+// Share is a person a goal is shared with and whether they may add to it.
+type Share struct {
+	Member string `json:"member"`
+	CanAdd bool   `json:"canAdd"`
+}
+
+// Milestone is a labelled value along the way.
+type Milestone struct {
+	Label string  `json:"label"`
+	At    float64 `json:"at"`
+}
+
+// MilestoneRow is a milestone with whether the total has got there.
+type MilestoneRow struct {
+	Label   string  `json:"label"`
+	At      float64 `json:"at"`
+	Reached bool    `json:"reached"`
+}
+
+// Contribution is one person's own total on a count goal.
+type Contribution struct {
+	Member string  `json:"member"`
+	Total  float64 `json:"total"`
 }
 
 // Entry is one dated value.
@@ -81,6 +116,14 @@ type Input struct {
 	Direction string
 	Deadline  string
 	Shared    bool
+	// Shared goals. With shares a private goal with named people; Contribute is "editors" (the default)
+	// or "members" for a group goal anyone who can see it may add to; Breakdown turns on each person's total.
+	// On an update, a nil With or Milestones, an empty Contribute or a nil Breakdown leaves what is there; an empty
+	// list clears it. That keeps an older client that does not know these fields from wiping them.
+	With       []Share
+	Contribute string
+	Breakdown  *bool
+	Milestones []Milestone
 }
 
 // Service runs the tracker.
@@ -156,8 +199,41 @@ func (in *Input) check() error {
 	if in.Deadline != "" && !validDay(in.Deadline) {
 		return fmt.Errorf("%w: the deadline is a date", ErrBad)
 	}
+	if in.Contribute == "" {
+		in.Contribute = "editors"
+	}
+	if in.Contribute != "editors" && in.Contribute != "members" {
+		return fmt.Errorf("%w: contributions come from the editors or the members", ErrBad)
+	}
+	if in.Contribute == "members" && !in.Shared {
+		return fmt.Errorf("%w: only a group goal can take contributions from every member", ErrBad)
+	}
+	if len(in.With) > 0 && in.Shared {
+		return fmt.Errorf("%w: a group goal is already shared with everyone", ErrBad)
+	}
+	if len(in.With) > maxShares {
+		return fmt.Errorf("%w: a goal is shared with up to %d people", ErrBad, maxShares)
+	}
+	if in.Breakdown != nil && *in.Breakdown && in.Kind != KindCount {
+		return fmt.Errorf("%w: a breakdown adds up a count", ErrBad)
+	}
+	if len(in.Milestones) > maxMilestones {
+		return fmt.Errorf("%w: a goal has up to %d milestones", ErrBad, maxMilestones)
+	}
+	for i := range in.Milestones {
+		m := &in.Milestones[i]
+		m.Label = strings.TrimSpace(m.Label)
+		if m.Label == "" || len(m.Label) > 60 || math.IsNaN(m.At) || math.IsInf(m.At, 0) || m.At < 0 || m.At > 1e9 {
+			return fmt.Errorf("%w: a milestone has a label of up to 60 characters and a value from 0 up", ErrBad)
+		}
+	}
 	return nil
 }
+
+const (
+	maxShares     = 20
+	maxMilestones = 10
+)
 
 // Create makes a tracker. A private one needs create_personal; a group one create_shared.
 func (s *Service) Create(ctx context.Context, a records.Actor, in Input) (Tracker, error) {
@@ -178,23 +254,90 @@ func (s *Service) Create(ctx context.Context, a records.Actor, in Input) (Tracke
 	if err := in.check(); err != nil {
 		return Tracker{}, err
 	}
+	if len(in.With) > 0 {
+		if ok, err := s.may(ctx, a, "create_shared"); err != nil {
+			return Tracker{}, err
+		} else if !ok {
+			return Tracker{}, ErrNotAllowed
+		}
+		if err := s.checkShares(ctx, a, me, in.With); err != nil {
+			return Tracker{}, err
+		}
+	}
 	id := ids.New("pt", s.now())
 	var target any
 	if in.Target != nil {
 		target = *in.Target
 	}
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO progress_trackers (id, group_id, owner_id, name, unit, kind, target, direction, deadline, audience, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, a.GroupID, me, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, aud, s.now().UTC().Format(time.RFC3339)); err != nil {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Tracker{}, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO progress_trackers (id, group_id, owner_id, name, unit, kind, target, direction, deadline, audience, created_at, contribute, breakdown) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, a.GroupID, me, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, aud, s.now().UTC().Format(time.RFC3339), in.Contribute, b2i(in.Breakdown != nil && *in.Breakdown)); err != nil {
+		return Tracker{}, err
+	}
+	if err := s.writeGoal(ctx, tx, id, in); err != nil {
+		return Tracker{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return Tracker{}, err
 	}
 	return s.Get(ctx, a, id)
 }
 
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// checkShares makes sure everyone a goal is shared with is an active member of the group other than its maker.
+func (s *Service) checkShares(ctx context.Context, a records.Actor, me string, with []Share) error {
+	seen := map[string]bool{}
+	for _, w := range with {
+		if w.Member == "" || w.Member == me || seen[w.Member] {
+			return fmt.Errorf("%w: share a goal with each other person once", ErrBad)
+		}
+		seen[w.Member] = true
+		var x int
+		if err := s.DB.QueryRowContext(ctx, `SELECT 1 FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, w.Member, a.GroupID).Scan(&x); err != nil {
+			return fmt.Errorf("%w: that person is not in this group", ErrBad)
+		}
+	}
+	return nil
+}
+
+// writeGoal replaces a goal's shares and milestones.
+func (s *Service) writeGoal(ctx context.Context, tx *sql.Tx, id string, in Input) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM progress_goal_members WHERE tracker_id = ?`, id); err != nil {
+		return err
+	}
+	for _, w := range in.With {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO progress_goal_members (tracker_id, member_id, can_add) VALUES (?, ?, ?)`, id, w.Member, b2i(w.CanAdd)); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM progress_milestones WHERE tracker_id = ?`, id); err != nil {
+		return err
+	}
+	for i, m := range in.Milestones {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO progress_milestones (id, tracker_id, label, at, position) VALUES (?, ?, ?, ?, ?)`, ids.New("pm", s.now()), id, m.Label, m.At, i); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) load(ctx context.Context, a records.Actor, me, id string) (Tracker, error) {
 	var t Tracker
 	var target sql.NullFloat64
-	err := s.DB.QueryRowContext(ctx, `SELECT id, owner_id, name, unit, kind, target, direction, deadline, audience FROM progress_trackers WHERE id = ? AND group_id = ? AND archived_at IS NULL`, id, a.GroupID).
-		Scan(&t.ID, &t.OwnerID, &t.Name, &t.Unit, &t.Kind, &target, &t.Direction, &t.Deadline, &t.Audience)
+	var breakdown int
+	err := s.DB.QueryRowContext(ctx, `SELECT id, owner_id, name, unit, kind, target, direction, deadline, audience, contribute, breakdown FROM progress_trackers WHERE id = ? AND group_id = ? AND archived_at IS NULL`, id, a.GroupID).
+		Scan(&t.ID, &t.OwnerID, &t.Name, &t.Unit, &t.Kind, &target, &t.Direction, &t.Deadline, &t.Audience, &t.Contribute, &breakdown)
+	t.Breakdown = breakdown == 1
 	if errors.Is(err, sql.ErrNoRows) {
 		return Tracker{}, ErrNotFound
 	}
@@ -202,7 +345,13 @@ func (s *Service) load(ctx context.Context, a records.Actor, me, id string) (Tra
 		return Tracker{}, err
 	}
 	if t.Audience == "private" && t.OwnerID != me {
-		return Tracker{}, ErrNotFound // a private tracker does not exist for anyone else
+		// A private goal exists only for its maker and the people it was shared with, never for a Group Admin as such.
+		var add int
+		err := s.DB.QueryRowContext(ctx, `SELECT can_add FROM progress_goal_members WHERE tracker_id = ? AND member_id = ?`, id, me).Scan(&add)
+		if err != nil {
+			return Tracker{}, ErrNotFound
+		}
+		t.mine = &Share{Member: me, CanAdd: add == 1}
 	}
 	if target.Valid {
 		v := target.Float64
@@ -242,8 +391,15 @@ func (s *Service) fill(ctx context.Context, a records.Actor, me string, t *Track
 	if !view {
 		return ErrNotFound
 	}
+	if err := s.fillGoal(ctx, me, t); err != nil {
+		return err
+	}
 	if t.Audience == "private" {
-		t.CanAdd, t.CanEdit = true, true
+		if t.OwnerID == me {
+			t.CanAdd, t.CanEdit = true, true
+		} else if t.mine != nil {
+			t.CanAdd = t.mine.CanAdd
+		}
 		return nil
 	}
 	cs, err := s.may(ctx, a, "create_shared")
@@ -251,6 +407,66 @@ func (s *Service) fill(ctx context.Context, a records.Actor, me string, t *Track
 		return err
 	}
 	t.CanAdd, t.CanEdit = cs || t.OwnerID == me, cs || t.OwnerID == me
+	if t.Contribute == "members" {
+		t.CanAdd = true
+	}
+	return nil
+}
+
+// fillGoal adds what a shared goal shows: who it is shared with, its milestones and, when the maker allows
+// it, each person's own total. When a goal takes contributions from several people and the maker has not turned
+// the breakdown on, other people's entries do not say who made them.
+func (s *Service) fillGoal(ctx context.Context, me string, t *Tracker) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT member_id, can_add FROM progress_goal_members WHERE tracker_id = ? ORDER BY member_id`, t.ID)
+	if err != nil {
+		return err
+	}
+	for rows.Next() {
+		var sh Share
+		var add int
+		if err := rows.Scan(&sh.Member, &add); err != nil {
+			rows.Close()
+			return err
+		}
+		sh.CanAdd = add == 1
+		t.SharedWith = append(t.SharedWith, sh)
+	}
+	rows.Close()
+	ms, err := s.DB.QueryContext(ctx, `SELECT label, at FROM progress_milestones WHERE tracker_id = ? ORDER BY position`, t.ID)
+	if err != nil {
+		return err
+	}
+	for ms.Next() {
+		var m MilestoneRow
+		if err := ms.Scan(&m.Label, &m.At); err != nil {
+			ms.Close()
+			return err
+		}
+		m.Reached = t.Current >= m.At
+		if t.Kind == KindLevel && t.Direction == Down {
+			m.Reached = len(t.Entries) > 0 && t.Current <= m.At
+		}
+		t.Milestones = append(t.Milestones, m)
+	}
+	ms.Close()
+	if t.Breakdown && t.Kind == KindCount {
+		tot := map[string]float64{}
+		for _, e := range t.Entries {
+			tot[e.By] += e.Value
+		}
+		for m, v := range tot {
+			t.Contributions = append(t.Contributions, Contribution{Member: m, Total: v})
+		}
+		sort.Slice(t.Contributions, func(i, j int) bool { return t.Contributions[i].Member < t.Contributions[j].Member })
+	}
+	several := len(t.SharedWith) > 0 || t.Contribute == "members"
+	if several && !t.Breakdown && t.OwnerID != me {
+		for i := range t.Entries {
+			if t.Entries[i].By != me {
+				t.Entries[i].By = ""
+			}
+		}
+	}
 	return nil
 }
 
@@ -362,7 +578,7 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Tracker, error) 
 	} else if !ok {
 		return nil, ErrNotAllowed
 	}
-	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM progress_trackers WHERE group_id = ? AND archived_at IS NULL AND (audience = 'group' OR owner_id = ?) ORDER BY created_at`, a.GroupID, me)
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM progress_trackers WHERE group_id = ? AND archived_at IS NULL AND (audience = 'group' OR owner_id = ? OR id IN (SELECT tracker_id FROM progress_goal_members WHERE member_id = ?)) ORDER BY created_at`, a.GroupID, me, me)
 	if err != nil {
 		return nil, err
 	}
@@ -391,8 +607,9 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Tracker, error) 
 	return out, nil
 }
 
-// canAdd says whether the actor may add entries to a tracker they can already see.
-func (s *Service) editable(ctx context.Context, a records.Actor, id string) (string, Tracker, error) {
+// editable returns a tracker the actor can add entries to; edit makes it the right to change the goal itself,
+// which a person a goal is shared with, or a member who may only contribute, does not have.
+func (s *Service) editable(ctx context.Context, a records.Actor, id string, edit bool) (string, Tracker, error) {
 	me, err := s.gate(ctx, a)
 	if err != nil {
 		return "", Tracker{}, err
@@ -404,7 +621,7 @@ func (s *Service) editable(ctx context.Context, a records.Actor, id string) (str
 	if err := s.fill(ctx, a, me, &t); err != nil {
 		return "", Tracker{}, err
 	}
-	if !t.CanAdd {
+	if (edit && !t.CanEdit) || (!edit && !t.CanAdd) {
 		return "", Tracker{}, ErrNotAllowed
 	}
 	return me, t, nil
@@ -412,19 +629,55 @@ func (s *Service) editable(ctx context.Context, a records.Actor, id string) (str
 
 // Update changes a tracker's words and target. Needs the right to edit it.
 func (s *Service) Update(ctx context.Context, a records.Actor, id string, in Input) (Tracker, error) {
-	_, t, err := s.editable(ctx, a, id)
+	me, t, err := s.editable(ctx, a, id, true)
 	if err != nil {
 		return Tracker{}, err
 	}
 	in.Shared = t.Audience == "group"
+	keepWith, keepMilestones := in.With == nil, in.Milestones == nil
+	if keepWith {
+		in.With = append([]Share(nil), t.SharedWith...)
+	}
+	if keepMilestones {
+		for _, m := range t.Milestones {
+			in.Milestones = append(in.Milestones, Milestone{Label: m.Label, At: m.At})
+		}
+	}
+	if in.Contribute == "" {
+		in.Contribute = t.Contribute
+	}
+	if in.Breakdown == nil {
+		in.Breakdown = &t.Breakdown
+	}
 	if err := in.check(); err != nil {
 		return Tracker{}, err
+	}
+	if len(in.With) > 0 && !keepWith {
+		if ok, err := s.may(ctx, a, "create_shared"); err != nil {
+			return Tracker{}, err
+		} else if !ok {
+			return Tracker{}, ErrNotAllowed
+		}
+		if err := s.checkShares(ctx, a, me, in.With); err != nil {
+			return Tracker{}, err
+		}
 	}
 	var target any
 	if in.Target != nil {
 		target = *in.Target
 	}
-	if _, err := s.DB.ExecContext(ctx, `UPDATE progress_trackers SET name = ?, unit = ?, kind = ?, target = ?, direction = ?, deadline = ? WHERE id = ?`, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, id); err != nil {
+	tx, err := s.DB.BeginTx(ctx, nil)
+	if err != nil {
+		return Tracker{}, err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE progress_trackers SET name = ?, unit = ?, kind = ?, target = ?, direction = ?, deadline = ?, contribute = ?, breakdown = ? WHERE id = ?`, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, in.Contribute, b2i(*in.Breakdown), id); err != nil {
+		return Tracker{}, err
+	}
+	if err := s.writeGoal(ctx, tx, id, in); err != nil {
+		return Tracker{}, err
+	}
+	if err := tx.Commit(); err != nil {
 		return Tracker{}, err
 	}
 	return s.Get(ctx, a, id)
@@ -432,7 +685,7 @@ func (s *Service) Update(ctx context.Context, a records.Actor, id string, in Inp
 
 // Archive stops showing a tracker without losing its entries.
 func (s *Service) Archive(ctx context.Context, a records.Actor, id string) error {
-	if _, _, err := s.editable(ctx, a, id); err != nil {
+	if _, _, err := s.editable(ctx, a, id, true); err != nil {
 		return err
 	}
 	_, err := s.DB.ExecContext(ctx, `UPDATE progress_trackers SET archived_at = ? WHERE id = ?`, s.now().UTC().Format(time.RFC3339), id)
@@ -441,7 +694,7 @@ func (s *Service) Archive(ctx context.Context, a records.Actor, id string) error
 
 // AddEntry records a value for a day (today when empty). A day never in the future.
 func (s *Service) AddEntry(ctx context.Context, a records.Actor, id, day string, value float64, note string) (Tracker, error) {
-	me, t, err := s.editable(ctx, a, id)
+	me, t, err := s.editable(ctx, a, id, false)
 	if err != nil {
 		return Tracker{}, err
 	}
@@ -463,12 +716,20 @@ func (s *Service) AddEntry(ctx context.Context, a records.Actor, id, day string,
 	return s.Get(ctx, a, id)
 }
 
-// RemoveEntry deletes an entry from a tracker the actor can edit.
+// RemoveEntry deletes an entry. The maker and anyone who may edit the goal can remove any entry; a person who
+// only contributes can remove their own.
 func (s *Service) RemoveEntry(ctx context.Context, a records.Actor, id, entryID string) (Tracker, error) {
-	if _, _, err := s.editable(ctx, a, id); err != nil {
+	me, t, err := s.editable(ctx, a, id, false)
+	if err != nil {
 		return Tracker{}, err
 	}
-	res, err := s.DB.ExecContext(ctx, `DELETE FROM progress_entries WHERE id = ? AND tracker_id = ?`, entryID, id)
+	q := `DELETE FROM progress_entries WHERE id = ? AND tracker_id = ?`
+	args := []any{entryID, id}
+	if !t.CanEdit {
+		q += ` AND by_member = ?`
+		args = append(args, me)
+	}
+	res, err := s.DB.ExecContext(ctx, q, args...)
 	if err != nil {
 		return Tracker{}, err
 	}
