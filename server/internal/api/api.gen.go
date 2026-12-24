@@ -2743,6 +2743,177 @@ func (e LedgerReportLineFlow) Valid() bool {
 	}
 }
 
+// Defines values for LedgerSubscriptionCycle.
+const (
+	LedgerSubscriptionCycleMonthly   LedgerSubscriptionCycle = "monthly"
+	LedgerSubscriptionCycleQuarterly LedgerSubscriptionCycle = "quarterly"
+	LedgerSubscriptionCycleWeekly    LedgerSubscriptionCycle = "weekly"
+	LedgerSubscriptionCycleYearly    LedgerSubscriptionCycle = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the LedgerSubscriptionCycle enum.
+func (e LedgerSubscriptionCycle) Valid() bool {
+	switch e {
+	case LedgerSubscriptionCycleMonthly:
+		return true
+	case LedgerSubscriptionCycleQuarterly:
+		return true
+	case LedgerSubscriptionCycleWeekly:
+		return true
+	case LedgerSubscriptionCycleYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerSubscriptionFlags.
+const (
+	CancelSoon      LedgerSubscriptionFlags = "cancel_soon"
+	PossibleOverlap LedgerSubscriptionFlags = "possible_overlap"
+	RenewsSoon      LedgerSubscriptionFlags = "renews_soon"
+	ReviewDue       LedgerSubscriptionFlags = "review_due"
+	TrialEnding     LedgerSubscriptionFlags = "trial_ending"
+)
+
+// Valid indicates whether the value is a known member of the LedgerSubscriptionFlags enum.
+func (e LedgerSubscriptionFlags) Valid() bool {
+	switch e {
+	case CancelSoon:
+		return true
+	case PossibleOverlap:
+		return true
+	case RenewsSoon:
+		return true
+	case ReviewDue:
+		return true
+	case TrialEnding:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerSubscriptionReview.
+const (
+	LedgerSubscriptionReviewMonthly   LedgerSubscriptionReview = "monthly"
+	LedgerSubscriptionReviewNone      LedgerSubscriptionReview = "none"
+	LedgerSubscriptionReviewQuarterly LedgerSubscriptionReview = "quarterly"
+	LedgerSubscriptionReviewYearly    LedgerSubscriptionReview = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the LedgerSubscriptionReview enum.
+func (e LedgerSubscriptionReview) Valid() bool {
+	switch e {
+	case LedgerSubscriptionReviewMonthly:
+		return true
+	case LedgerSubscriptionReviewNone:
+		return true
+	case LedgerSubscriptionReviewQuarterly:
+		return true
+	case LedgerSubscriptionReviewYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerSubscriptionState.
+const (
+	LedgerSubscriptionStateCancelled    LedgerSubscriptionState = "cancelled"
+	LedgerSubscriptionStateKeep         LedgerSubscriptionState = "keep"
+	LedgerSubscriptionStatePlanToCancel LedgerSubscriptionState = "plan_to_cancel"
+	LedgerSubscriptionStateReviewLater  LedgerSubscriptionState = "review_later"
+)
+
+// Valid indicates whether the value is a known member of the LedgerSubscriptionState enum.
+func (e LedgerSubscriptionState) Valid() bool {
+	switch e {
+	case LedgerSubscriptionStateCancelled:
+		return true
+	case LedgerSubscriptionStateKeep:
+		return true
+	case LedgerSubscriptionStatePlanToCancel:
+		return true
+	case LedgerSubscriptionStateReviewLater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerSubscriptionRequestCycle.
+const (
+	LedgerSubscriptionRequestCycleMonthly   LedgerSubscriptionRequestCycle = "monthly"
+	LedgerSubscriptionRequestCycleQuarterly LedgerSubscriptionRequestCycle = "quarterly"
+	LedgerSubscriptionRequestCycleWeekly    LedgerSubscriptionRequestCycle = "weekly"
+	LedgerSubscriptionRequestCycleYearly    LedgerSubscriptionRequestCycle = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the LedgerSubscriptionRequestCycle enum.
+func (e LedgerSubscriptionRequestCycle) Valid() bool {
+	switch e {
+	case LedgerSubscriptionRequestCycleMonthly:
+		return true
+	case LedgerSubscriptionRequestCycleQuarterly:
+		return true
+	case LedgerSubscriptionRequestCycleWeekly:
+		return true
+	case LedgerSubscriptionRequestCycleYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerSubscriptionRequestReview.
+const (
+	LedgerSubscriptionRequestReviewMonthly   LedgerSubscriptionRequestReview = "monthly"
+	LedgerSubscriptionRequestReviewNone      LedgerSubscriptionRequestReview = "none"
+	LedgerSubscriptionRequestReviewQuarterly LedgerSubscriptionRequestReview = "quarterly"
+	LedgerSubscriptionRequestReviewYearly    LedgerSubscriptionRequestReview = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the LedgerSubscriptionRequestReview enum.
+func (e LedgerSubscriptionRequestReview) Valid() bool {
+	switch e {
+	case LedgerSubscriptionRequestReviewMonthly:
+		return true
+	case LedgerSubscriptionRequestReviewNone:
+		return true
+	case LedgerSubscriptionRequestReviewQuarterly:
+		return true
+	case LedgerSubscriptionRequestReviewYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerSubscriptionRequestState.
+const (
+	LedgerSubscriptionRequestStateCancelled    LedgerSubscriptionRequestState = "cancelled"
+	LedgerSubscriptionRequestStateKeep         LedgerSubscriptionRequestState = "keep"
+	LedgerSubscriptionRequestStatePlanToCancel LedgerSubscriptionRequestState = "plan_to_cancel"
+	LedgerSubscriptionRequestStateReviewLater  LedgerSubscriptionRequestState = "review_later"
+)
+
+// Valid indicates whether the value is a known member of the LedgerSubscriptionRequestState enum.
+func (e LedgerSubscriptionRequestState) Valid() bool {
+	switch e {
+	case LedgerSubscriptionRequestStateCancelled:
+		return true
+	case LedgerSubscriptionRequestStateKeep:
+		return true
+	case LedgerSubscriptionRequestStatePlanToCancel:
+		return true
+	case LedgerSubscriptionRequestStateReviewLater:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LedgerTransactionStatus.
 const (
 	LedgerTransactionStatusCleared LedgerTransactionStatus = "cleared"
@@ -10103,6 +10274,15 @@ type LedgerPreviewRow struct {
 // LedgerPreviewRowStatus defines model for LedgerPreviewRow.Status.
 type LedgerPreviewRowStatus string
 
+// LedgerPricePoint defines model for LedgerPricePoint.
+type LedgerPricePoint struct {
+	// Amount The price of one cycle in minor units.
+	Amount int64 `json:"amount"`
+
+	// From The day this price starts.
+	From string `json:"from"`
+}
+
 // LedgerReportLine defines model for LedgerReportLine.
 type LedgerReportLine struct {
 	// Actual Money spent for an expense line, received for an income one.
@@ -10128,6 +10308,109 @@ type LedgerReportLineFlow string
 type LedgerSplit struct {
 	Amount     int64  `json:"amount"`
 	CategoryId string `json:"categoryId"`
+}
+
+// LedgerSubscription defines model for LedgerSubscription.
+type LedgerSubscription struct {
+	// Amount The price of one cycle in minor units.
+	Amount int64 `json:"amount"`
+
+	// Annual The exact cost of a year.
+	Annual      int64   `json:"annual"`
+	CancelBy    *string `json:"cancelBy,omitempty"`
+	CancelNotes *string `json:"cancelNotes,omitempty"`
+
+	// CancelUrl https only.
+	CancelUrl *string                   `json:"cancelUrl,omitempty"`
+	Currency  string                    `json:"currency"`
+	Cycle     LedgerSubscriptionCycle   `json:"cycle"`
+	Flags     []LedgerSubscriptionFlags `json:"flags"`
+	Id        string                    `json:"id"`
+
+	// Kind A label such as Music or Video; two running subscriptions of one kind in one currency are flagged as a possible overlap.
+	Kind         *string `json:"kind,omitempty"`
+	LastReviewed *string `json:"lastReviewed,omitempty"`
+
+	// Monthly The yearly cost divided by twelve, rounded to the nearest minor unit. For comparing only.
+	Monthly int64  `json:"monthly"`
+	Name    string `json:"name"`
+
+	// NextRenewal The first renewal on or after today.
+	NextRenewal string             `json:"nextRenewal"`
+	Notes       *string            `json:"notes,omitempty"`
+	Prices      []LedgerPricePoint `json:"prices"`
+	Provider    *string            `json:"provider,omitempty"`
+
+	// Renews A renewal date as entered; later ones are counted forward from it.
+	Renews    string                   `json:"renews"`
+	Review    LedgerSubscriptionReview `json:"review"`
+	State     LedgerSubscriptionState  `json:"state"`
+	TrialEnds *string                  `json:"trialEnds,omitempty"`
+}
+
+// LedgerSubscriptionCycle defines model for LedgerSubscription.Cycle.
+type LedgerSubscriptionCycle string
+
+// LedgerSubscriptionFlags defines model for LedgerSubscription.Flags.
+type LedgerSubscriptionFlags string
+
+// LedgerSubscriptionReview defines model for LedgerSubscription.Review.
+type LedgerSubscriptionReview string
+
+// LedgerSubscriptionState defines model for LedgerSubscription.State.
+type LedgerSubscriptionState string
+
+// LedgerSubscriptionList defines model for LedgerSubscriptionList.
+type LedgerSubscriptionList struct {
+	Subscriptions []LedgerSubscription      `json:"subscriptions"`
+	Totals        []LedgerSubscriptionTotal `json:"totals"`
+}
+
+// LedgerSubscriptionRequest defines model for LedgerSubscriptionRequest.
+type LedgerSubscriptionRequest struct {
+	Amount      int64   `json:"amount"`
+	CancelBy    *string `json:"cancelBy,omitempty"`
+	CancelNotes *string `json:"cancelNotes,omitempty"`
+	CancelUrl   *string `json:"cancelUrl,omitempty"`
+	ChangeId    string  `json:"changeId"`
+
+	// Currency Needed to add one; ignored when changing.
+	Currency *string                        `json:"currency,omitempty"`
+	Cycle    LedgerSubscriptionRequestCycle `json:"cycle"`
+
+	// EffectiveFrom When changing: the day a new price starts.
+	EffectiveFrom *string                          `json:"effectiveFrom,omitempty"`
+	Kind          *string                          `json:"kind,omitempty"`
+	Name          string                           `json:"name"`
+	Notes         *string                          `json:"notes,omitempty"`
+	Provider      *string                          `json:"provider,omitempty"`
+	Renews        string                           `json:"renews"`
+	Review        *LedgerSubscriptionRequestReview `json:"review,omitempty"`
+
+	// Reviewed I looked it over today.
+	Reviewed  *bool                           `json:"reviewed,omitempty"`
+	State     *LedgerSubscriptionRequestState `json:"state,omitempty"`
+	TrialEnds *string                         `json:"trialEnds,omitempty"`
+}
+
+// LedgerSubscriptionRequestCycle defines model for LedgerSubscriptionRequest.Cycle.
+type LedgerSubscriptionRequestCycle string
+
+// LedgerSubscriptionRequestReview defines model for LedgerSubscriptionRequest.Review.
+type LedgerSubscriptionRequestReview string
+
+// LedgerSubscriptionRequestState defines model for LedgerSubscriptionRequest.State.
+type LedgerSubscriptionRequestState string
+
+// LedgerSubscriptionTotal defines model for LedgerSubscriptionTotal.
+type LedgerSubscriptionTotal struct {
+	Annual   int64  `json:"annual"`
+	Count    int    `json:"count"`
+	Currency string `json:"currency"`
+	Monthly  int64  `json:"monthly"`
+
+	// Savings The yearly cost of those marked Plan to cancel.
+	Savings int64 `json:"savings"`
 }
 
 // LedgerTransaction defines model for LedgerTransaction.
@@ -14715,6 +14998,12 @@ type SaveHomeTemplateJSONRequestBody = SaveHomeTemplateRequest
 // CreateHouseholdBillJSONRequestBody defines body for CreateHouseholdBill for application/json ContentType.
 type CreateHouseholdBillJSONRequestBody = LedgerBillRequest
 
+// CreateHouseholdSubscriptionJSONRequestBody defines body for CreateHouseholdSubscription for application/json ContentType.
+type CreateHouseholdSubscriptionJSONRequestBody = LedgerSubscriptionRequest
+
+// UpdateHouseholdSubscriptionJSONRequestBody defines body for UpdateHouseholdSubscription for application/json ContentType.
+type UpdateHouseholdSubscriptionJSONRequestBody = LedgerSubscriptionRequest
+
 // UpdateHouseholdBillJSONRequestBody defines body for UpdateHouseholdBill for application/json ContentType.
 type UpdateHouseholdBillJSONRequestBody = LedgerBillRequest
 
@@ -14813,6 +15102,12 @@ type ImportLedgerRowsJSONRequestBody = LedgerImportRequest
 
 // PreviewLedgerImportJSONRequestBody defines body for PreviewLedgerImport for application/json ContentType.
 type PreviewLedgerImportJSONRequestBody = LedgerImportPreviewRequest
+
+// CreateLedgerSubscriptionJSONRequestBody defines body for CreateLedgerSubscription for application/json ContentType.
+type CreateLedgerSubscriptionJSONRequestBody = LedgerSubscriptionRequest
+
+// UpdateLedgerSubscriptionJSONRequestBody defines body for UpdateLedgerSubscription for application/json ContentType.
+type UpdateLedgerSubscriptionJSONRequestBody = LedgerSubscriptionRequest
 
 // AddLedgerTransactionJSONRequestBody defines body for AddLedgerTransaction for application/json ContentType.
 type AddLedgerTransactionJSONRequestBody = LedgerTransactionRequest
