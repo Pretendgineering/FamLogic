@@ -186,7 +186,7 @@
 
 <svelte:window onkeydown={key} onpointerdown={touch} />
 
-<div class="screen" style:font-size="{profile?.textScale ?? 100}%" data-testid="screen">
+<div class="screen" style:font-size="{(profile?.textScale ?? 100) * 1.25}%" style:--foot={screen?.viewer.identify ? '64px' : '0px'} style:--who-bottom={profile?.timeline.enabled && profile.timeline.edge === 'bottom' ? 'calc(var(--s3) + 76px)' : 'var(--s3)'} data-testid="screen">
   {#if !token}
     <div class="pair">
       <h1>Pair this screen</h1>
@@ -281,7 +281,7 @@
 
 <style>
   :global(body) { margin: 0; }
-  .screen { --font-card: 5em; --font-hint: 1.6em; position: fixed; inset: 0; background: var(--c-bg); color: var(--c-text); overflow: hidden; }
+  .screen { --foot: 0px; --who-bottom: var(--s3); --font-title: 40px; --font-card: 30px; --font-body: 22px; --font-hint: 19px; position: fixed; inset: 0; background: var(--c-bg); color: var(--c-text); overflow: hidden; }
   .pair, .neutral { height: 100%; display: grid; place-content: center; justify-items: center; gap: var(--s3); text-align: center; padding: var(--s4); }
   h1 { margin: 0; font-size: 3em; }
   .code { font-size: 6em; font-weight: 700; letter-spacing: 0.08em; margin: 0; font-variant-numeric: tabular-nums; }
@@ -290,10 +290,10 @@
   .frame { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr; grid-template-rows: 1fr; }
   .frame[data-edge='bottom'] { grid-template-rows: 1fr auto; }
   .frame[data-edge='top'] { grid-template-rows: auto 1fr; }
-  .stage { display: grid; gap: var(--s2); padding: var(--s3); min-height: 0; min-width: 0; }
+  .stage { display: grid; gap: var(--s2); padding: var(--s3); padding-bottom: calc(var(--s3) + var(--foot, 0px)); min-height: 0; min-width: 0; }
   .frame[data-edge='top'] .stage { grid-row: 2; }
   .frame[data-edge='top'] .barwrap { grid-row: 1; }
-  .tile { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s3); min-width: 0; min-height: 0; overflow: hidden; }
+  .tile { background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-tile); box-shadow: var(--shadow); padding: var(--s3); min-width: 0; min-height: 0; overflow: hidden; }
   .tile h2 { margin: 0; font-size: 2em; }
   .tile p { margin: var(--s1) 0 0; color: var(--c-muted); }
   .barwrap { position: relative; margin: 0 var(--s3) var(--s2); padding-top: 1.4em; }
@@ -308,10 +308,10 @@
   .frame[data-size='large'] .bar { height: 1.4em; }
   .fill { position: absolute; inset: 0 auto 0 0; background: var(--c-accent, var(--c-text)); }
   .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-line); }
-  .announce { position: absolute; left: var(--s3); right: var(--s3); top: var(--s3); display: grid; gap: var(--s1); background: var(--c-surface); border: 3px solid var(--c-text); border-radius: var(--r-tile); padding: var(--s3); font-size: 1.6em; box-shadow: 0 0.2em 1em rgba(0, 0, 0, 0.3); overflow-wrap: anywhere; }
+  .announce { z-index: 6; position: absolute; left: var(--s3); right: var(--s3); top: var(--s3); display: grid; gap: var(--s1); background: var(--c-surface); border: 3px solid var(--c-text); border-radius: var(--r-tile); padding: var(--s3); font-size: 1.6em; box-shadow: var(--shadow-lg); overflow-wrap: anywhere; }
   .announce[data-urgent='true'] { border-width: 6px; }
   .announce small { color: var(--c-muted); font-size: 0.6em; }
-  .where { position: absolute; right: var(--s3); top: var(--s2); margin: 0; color: var(--c-muted); font-size: 0.9em; }
+  .where { position: absolute; left: var(--s3); bottom: var(--who-bottom, var(--s3)); margin: 0; color: var(--c-muted); font-size: 0.7em; }
   .dim { position: absolute; inset: 0; background: #000; opacity: 0.6; pointer-events: none; }
   .off { position: absolute; inset: 0; background: #000; }
   .note { position: absolute; left: var(--s3); bottom: var(--s3); margin: 0; color: var(--c-muted); }

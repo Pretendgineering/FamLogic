@@ -193,7 +193,7 @@
         <label class="f" for="mt-notes">Notes</label>
         <textarea id="mt-notes" rows="3" bind:value={notes} disabled={!canRun || current.state === 'ended'} onblur={saveNotes}></textarea>
       {/if}
-      <h4>Jobs</h4>
+      <h4 class="section-label">Jobs</h4>
       {#if item.jobs.length === 0}
         <p class="hint">No jobs for this topic.</p>
       {:else}
@@ -226,7 +226,7 @@
       </div>
     {/if}
     {#if current.state !== 'planned' && ((current.stars?.length ?? 0) > 0 || canRun)}
-      <h4>Stars</h4>
+      <h4 class="section-label">Stars</h4>
       {#if (current.stars?.length ?? 0) > 0}
         <ul>
           {#each current.stars ?? [] as g (g.member)}<li>{nameOf(g.member)}: {g.amount} {g.amount === 1 ? 'star' : 'stars'} for {g.reason}</li>{/each}
@@ -245,10 +245,10 @@
         <Button variant="secondary" disabled={busy || !starWho || !starWhy.trim()} onclick={giveStars}>Give stars</Button>
       {/if}
     {/if}
-    <h4>Votes</h4>
+    <h4 class="section-label">Votes</h4>
     {#key current.id}<Polls {api} {group} hostId={current.id} {members} />{/key}
     {#if current.state === 'ended'}
-      <h4>Minutes</h4>
+      <h4 class="section-label">Minutes</h4>
       <p class="minutes">{current.minutes || 'No minutes were written.'}</p>
     {:else if canRun && current.state === 'running'}
       <label class="f" for="mt-min">Minutes</label>
@@ -332,8 +332,8 @@
   .hint { margin: 0 0 var(--s2); color: var(--c-muted); font-size: var(--font-hint); }
   .row { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0 var(--s3); }
   .meetings { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s2); }
-  .asset { font: inherit; width: 100%; text-align: left; min-height: var(--control-min); border: 1px solid var(--c-line); border-radius: var(--r-tile); background: var(--c-surface); color: var(--c-text); padding: var(--s2) var(--s3); }
-  textarea, select { font: inherit; width: 100%; box-sizing: border-box; padding: var(--s2) var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); }
+  .asset { font: inherit; width: 100%; text-align: left; min-height: var(--control-min); border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: var(--s2) var(--s3); }
+  textarea, select { font: inherit; width: 100%; box-sizing: border-box; }
   .f { display: block; font-weight: 600; margin: var(--s2) 0 var(--s1); }
   .minutes { white-space: pre-wrap; overflow-wrap: anywhere; }
   .check { display: flex; gap: var(--s2); align-items: center; }

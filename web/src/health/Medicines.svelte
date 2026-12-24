@@ -49,7 +49,12 @@
       loaded = true;
     }
   }
-  onMount(() => void load());
+  let people = $state<{ membershipId: string; displayName: string }[]>([]);
+  const giver = (id: string) => people.find((m) => m.membershipId === id)?.displayName ?? 'a carer';
+  onMount(() => {
+    void load();
+    api.members(group.groupId).then((r) => (people = r.members)).catch(() => {});
+  });
   $effect(() => {
     void refresh;
     void load();
@@ -250,7 +255,7 @@
       <ul class="plain">
         {#each viewed as d (d.id)}
           <li class="card">
-            <div class="head"><strong>{d.outcome === 'taken' ? 'Taken' : 'Skipped'}</strong><span class="quiet">{when(d.at)}</span></div>
+            <div class="head"><strong>{d.outcome === 'taken' ? 'Taken' : 'Skipped'}</strong><span class="quiet">{when(d.at)}{d.by ? `, recorded by ${giver(d.by)}` : ''}</span></div>
             {#if d.note}<p class="note">{d.note}</p>{/if}
             <div class="acts"><Button variant="secondary" disabled={busy === 'x' + d.id} onclick={() => void takeBack(d)}>Take back this dose</Button></div>
           </li>
@@ -266,7 +271,7 @@
 <style>
   .meds { display: grid; gap: var(--s3); min-width: 0; margin-top: var(--s3); }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
-  .card { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+  .card { border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
@@ -274,5 +279,5 @@
   .who { border: 2px solid var(--c-line); border-radius: var(--r-field); margin: 0 0 var(--s3); padding: var(--s2); display: grid; gap: var(--s2); min-width: 0; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s2); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
-  input:not([type='checkbox']), select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  input:not([type='checkbox']), select { font: inherit; width: 100%; box-sizing: border-box; }
 </style>

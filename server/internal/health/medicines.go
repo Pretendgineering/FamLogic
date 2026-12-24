@@ -62,6 +62,8 @@ type Dose struct {
 	At         string
 	Outcome    string
 	Note       string
+	// By is the carer who gave it and recorded it. Empty when the person recorded it themselves.
+	By string
 }
 
 // DoseInput records a dose. An empty At means now.
@@ -231,6 +233,11 @@ func (s *Service) dosesOf(ctx context.Context, a Actor, medicine string) ([]Dose
 			out = append(out, doseOf(r))
 		}
 	}
+	given, err := s.carerDosesOf(ctx, a.GroupID, me, medicine)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, given...)
 	sort.SliceStable(out, func(i, j int) bool { return out[i].At > out[j].At })
 	return out, nil
 }
@@ -345,6 +352,21 @@ func spanWords(mins int) string {
 func (s *Service) RemoveDose(ctx context.Context, a Actor, id string) error {
 	if err := s.may(ctx, a, "delete_own"); err != nil {
 		return err
+	}
+	if strings.HasPrefix(id, "hcd_") {
+		// A dose a carer gave is part of the person's history, so the person can take it back.
+		me, err := s.Records.MembershipOf(ctx, a)
+		if err != nil {
+			return ErrNotFound
+		}
+		res, err := s.DB.ExecContext(ctx, `DELETE FROM health_care_doses WHERE id = ? AND group_id = ? AND subject_id = ?`, id, a.GroupID, me)
+		if err != nil {
+			return err
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			return ErrNotFound
+		}
+		return nil
 	}
 	if _, _, err := s.mineOf(ctx, a, id, typeDose); err != nil {
 		return err

@@ -46,6 +46,8 @@ type CareGrant struct {
 	// Mine says the viewer is the person the records belong to. CanEnd says the viewer may end it now.
 	Mine   bool
 	CanEnd bool
+	// LogDoses says the carer may record that a dose was given. Only meaningful with the medicines section.
+	LogDoses bool
 }
 
 // CareInput names a carer.
@@ -54,6 +56,7 @@ type CareInput struct {
 	Carer    string   // the membership id of the carer
 	Sections []string // empty means every section
 	EndsOn   string   // a day, or empty for no end date
+	LogDoses bool     // the carer may record doses; needs the medicines section
 }
 
 func (s *Service) audit(ctx context.Context, a Actor, action, target, detail string) {
@@ -118,6 +121,15 @@ func (s *Service) NameCarer(ctx context.Context, a Actor, in CareInput) (CareGra
 	if err != nil {
 		return CareGrant{}, err
 	}
+	if in.LogDoses {
+		has := false
+		for _, x := range sections {
+			has = has || x == SectionMedicines
+		}
+		if !has {
+			return CareGrant{}, fmt.Errorf("%w: recording doses needs the medicines section", ErrBad)
+		}
+	}
 	if in.EndsOn != "" {
 		d, err := time.Parse("2006-01-02", in.EndsOn)
 		if err != nil || d.Before(s.now().UTC().Truncate(24*time.Hour)) {
@@ -166,8 +178,8 @@ func (s *Service) NameCarer(ctx context.Context, a Actor, in CareInput) (CareGra
 	sj, _ := json.Marshal(sections)
 	id := ids.New("hc", s.now())
 	now := s.now().UTC().Format(time.RFC3339)
-	if _, err := s.DB.ExecContext(ctx, `INSERT INTO health_care_grants (id, group_id, subject_id, carer_id, sections, ends_on, named_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, a.GroupID, subject, in.Carer, string(sj), in.EndsOn, me, now); err != nil {
+	if _, err := s.DB.ExecContext(ctx, `INSERT INTO health_care_grants (id, group_id, subject_id, carer_id, sections, ends_on, named_by, created_at, can_log_doses) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, a.GroupID, subject, in.Carer, string(sj), in.EndsOn, me, now, b2i(in.LogDoses)); err != nil {
 		return CareGrant{}, err
 	}
 	s.audit(ctx, a, "health.care.named", id, "sections: "+strings.Join(sections, ","))
@@ -184,7 +196,7 @@ func (s *Service) NameCarer(ctx context.Context, a Actor, in CareInput) (CareGra
 }
 
 func (s *Service) grants(ctx context.Context, group, me, where string, args ...any) ([]CareGrant, error) {
-	q := `SELECT id, subject_id, carer_id, sections, ends_on, named_by, created_at FROM health_care_grants WHERE group_id = ? AND ended_at IS NULL AND (ends_on = '' OR ends_on >= ?) ` + where + ` ORDER BY created_at, id`
+	q := `SELECT id, subject_id, carer_id, sections, ends_on, named_by, created_at, can_log_doses FROM health_care_grants WHERE group_id = ? AND ended_at IS NULL AND (ends_on = '' OR ends_on >= ?) ` + where + ` ORDER BY created_at, id`
 	all := append([]any{group, s.now().UTC().Format("2006-01-02")}, args...)
 	rows, err := s.DB.QueryContext(ctx, q, all...)
 	if err != nil {
@@ -195,11 +207,13 @@ func (s *Service) grants(ctx context.Context, group, me, where string, args ...a
 	for rows.Next() {
 		var g CareGrant
 		var sj string
-		if err := rows.Scan(&g.ID, &g.SubjectID, &g.CarerID, &sj, &g.EndsOn, &g.NamedBy, &g.CreatedAt); err != nil {
+		var logd int
+		if err := rows.Scan(&g.ID, &g.SubjectID, &g.CarerID, &sj, &g.EndsOn, &g.NamedBy, &g.CreatedAt, &logd); err != nil {
 			return nil, err
 		}
 		_ = json.Unmarshal([]byte(sj), &g.Sections)
 		g.Mine = g.SubjectID == me
+		g.LogDoses = logd == 1
 		out = append(out, g)
 	}
 	return out, rows.Err()
@@ -301,6 +315,15 @@ type CareRecords struct {
 	Medicines  []Medicine
 	Conditions []Condition
 	Sections   []string // the sections the grant lets the carer read
+	Doses      []Dose   // the history of the medicines the carer reads, the person's own and those a carer gave
+	CanLog     bool     // the carer may record a dose
+}
+
+func b2i(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // ReadFor reads the sections of a person's records that the actor's grant allows. It never changes anything.
@@ -342,6 +365,25 @@ func (s *Service) ReadFor(ctx context.Context, a Actor, subject string) (CareRec
 			if has[SectionConditions] {
 				out.Conditions = append(out.Conditions, conditionOf(r))
 			}
+		}
+	}
+	if has[SectionMedicines] {
+		for _, m := range out.Medicines {
+			own := []Dose{}
+			for _, r := range recs {
+				if r.OwnerID == subject && str(r.Payload, "type") == typeDose && str(r.Payload, "medicine") == m.ID {
+					own = append(own, doseOf(r))
+				}
+			}
+			given, err := s.carerDosesOf(ctx, a.GroupID, subject, m.ID)
+			if err != nil {
+				return out, err
+			}
+			out.Doses = append(out.Doses, append(own, given...)...)
+		}
+		sort.SliceStable(out.Doses, func(i, j int) bool { return out.Doses[i].At > out.Doses[j].At })
+		if ok, err := s.canLog(ctx, a, subject); err == nil {
+			out.CanLog = ok
 		}
 	}
 	sort.SliceStable(out.Entries, func(i, j int) bool { return out.Entries[i].At > out.Entries[j].At })

@@ -260,8 +260,9 @@
     text-align: left;
     background: var(--c-surface);
     color: var(--c-text);
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-tile);
+    border: 1px solid var(--c-line);
+    box-shadow: var(--shadow);
+    border-radius: var(--r-field);
     padding: var(--s2) var(--s3);
     cursor: pointer;
   }
@@ -272,11 +273,6 @@
   input[type='search'], input[type='file'] {
     font: inherit;
     min-height: var(--control-min);
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-field);
-    background: var(--c-surface);
-    color: var(--c-text);
-    padding: var(--s1) var(--s2);
   }
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .check input { width: 1.25rem; height: 1.25rem; }

@@ -244,7 +244,7 @@
     </div>
     {#each days as day (day)}
       <div class="day">
-        <h3 class="dayname">{dayLabel(day)}</h3>
+        <h3 class="dayname section-label">{dayLabel(day)}</h3>
         {#each slots as slot (slot)}
           <div class={over === `${day}|${slot}` ? 'cell hot' : 'cell'} data-cell data-day={day} data-slot={slot}>
             <span class="slot">{slot}</span>
@@ -268,7 +268,7 @@
     {/each}
     {#if chores.length > 0}
       <div class="cooks">
-        <h3 class="dayname">Cooks</h3>
+        <h3 class="dayname section-label">Cooks</h3>
         <label class="f">Take turns using the rotation of
           <select bind:value={cookChore} onchange={() => void linkCooks()}>
             <option value="">No rotation, choose cooks by hand</option>
@@ -282,7 +282,7 @@
         {#if cooksSaid}<p class="quiet" role="status">{cooksSaid}</p>{/if}
       </div>
     {/if}
-    <h3 class="dayname">Shopping preview for the week</h3>
+    <h3 class="dayname section-label">Shopping preview for the week</h3>
     {#if preview.length === 0}
       <p class="quiet">Nothing to buy yet. Plan a meal with a recipe to see what it needs.</p>
     {:else}
@@ -386,13 +386,13 @@
 
 <style>
   .changes { margin: 0; padding-left: var(--s4, 1.25rem); }
-  .left { display: grid; gap: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2); margin: 0; }
+  .left { display: grid; gap: var(--s2); border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2); margin: 0; }
   .left legend { padding: 0 var(--s1); }
   .meals { display: grid; gap: var(--s3); min-width: 0; }
   .nav { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
   .day { display: grid; gap: var(--s1); min-width: 0; }
-  .dayname { margin: 0; font-size: 1rem; }
-  .cell { display: grid; gap: var(--s1); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2); min-width: 0; }
+  .dayname { margin: 0; }
+  .cell { display: grid; gap: var(--s1); border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2); min-width: 0; }
   .cell.hot { border-color: var(--c-text); border-width: 3px; }
   .slot { color: var(--c-muted); font-size: var(--font-hint); }
   .chips { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; min-width: 0; }
@@ -405,5 +405,5 @@
   .check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
-  input, select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  input, select { font: inherit; width: 100%; box-sizing: border-box; }
 </style>

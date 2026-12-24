@@ -33,6 +33,7 @@ import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
+import org.famlogic.feature.home.TileHead
 
 /**
  * What the Launcher gives Home so the Apps and Folder tiles can work. Only the Launcher app provides it; the
@@ -60,7 +61,7 @@ fun AppsTile(item: TileItem, tiles: LauncherTiles) {
             .semantics { role = Role.Button; contentDescription = "Apps, $openCount open" },
         verticalArrangement = Arrangement.spacedBy(Fam.space(2)),
     ) {
-        FamText("Apps", style = FamTextStyle.Card, weight = FontWeight.Bold)
+        TileHead("apps", "Apps")
         if (item.w >= 2 && item.h == 1) FamText("$openCount open", style = FamTextStyle.Hint, color = Fam.colors.muted)
         if (item.h >= 2) {
             val favs = Drawer.favourites(s.apps, prefs) { tiles.model.gate(it) }.filter { !it.locked }.take(4)
@@ -85,7 +86,7 @@ fun FolderTileView(item: TileItem, tiles: LauncherTiles, empty: String) {
             .semantics { role = Role.Button; contentDescription = "$name folder, ${entries.size} apps" },
         verticalArrangement = Arrangement.spacedBy(Fam.space(2)),
     ) {
-        FamText(name, style = FamTextStyle.Card, weight = FontWeight.Bold)
+        TileHead("folder", name)
         if (entries.isEmpty()) FamText(empty, style = FamTextStyle.Hint, color = Fam.colors.muted)
         else if (item.h < 2) FamText("${entries.size} apps", style = FamTextStyle.Hint, color = Fam.colors.muted)
         else entries.take(4).forEach { FamText(it.app.label, style = FamTextStyle.Hint) }

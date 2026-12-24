@@ -57,7 +57,7 @@ Every surface takes its colour from the theme's tokens, never a fixed value (exc
 - **Space:** 4 unit grid. 8 inside a group, 12 between cards and rows, 16 phone margins, 24 on wide pages.
 - **Boxes are clearly separate:** each card, panel or row group has its own surface or divider; things that belong together share a grid.
 - **Dividers:** `line`, 1px, between items only, never above the first or below the last.
-- **List rows:** at least the control minimum tall; avatar or icon left; main text, then a muted second line; actions at the right, wrapping under the text on a phone.
+- **List rows:** use the `row-card` class (a small raised card; `row-card selected` for the chosen one). At least the control minimum tall; avatar or icon left; main text, then a muted second line; actions at the right, wrapping under the text on a phone.
 
 ## 5. Icons
 

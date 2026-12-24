@@ -118,7 +118,7 @@
 </script>
 
 <section class="care">
-  <h4>Care</h4>
+  <h4 class="section-label">Care</h4>
   {#if pet.memorial}
     <p class="hint">This is a memorial profile. Care has stopped and the history is kept.</p>
   {:else}
@@ -188,9 +188,9 @@
 <style>
   .f { display: block; font-weight: 600; margin: var(--s2) 0 var(--s1); }
   .check { display: flex; gap: var(--s2); align-items: center; margin: var(--s2) 0; }
-  textarea, select { font: inherit; width: 100%; box-sizing: border-box; padding: var(--s2) var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); }
+  textarea, select { font: inherit; width: 100%; box-sizing: border-box; }
   .care { border-top: 1px solid var(--c-line); padding: var(--s3) 0; }
-  h4 { margin: 0 0 var(--s2); font-size: var(--font-body); }
+  h4 { margin: 0 0 var(--s2); }
   .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .btns { margin-top: var(--s2); display: flex; flex-wrap: wrap; gap: var(--s2); }
   .act { display: flex; gap: var(--s2); margin-top: var(--s2); }
