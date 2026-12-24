@@ -61,7 +61,6 @@ import org.famlogic.feature.launcher.ChooseDevice
 import org.famlogic.feature.launcher.HomeAppStep
 import org.famlogic.feature.launcher.LocalThisDevice
 import org.famlogic.feature.launcher.SetUpDevice
-import org.famlogic.feature.launcher.SharedScreenStep
 import org.famlogic.feature.launcher.ThisDevice
 import org.famlogic.core.launcher.DeviceKind
 import org.famlogic.core.launcher.DeviceSetup
@@ -198,11 +197,6 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
-    private fun openScreenPage() {
-        val base = vm.settings.serverUrl ?: return
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("$base/#/screen"))) }
-    }
-
     @Composable
     private fun LauncherRoot() {
         val shell by vm.shell.state.collectAsState()
@@ -265,11 +259,14 @@ class LauncherActivity : ComponentActivity() {
                         })
                         SetupStep.ChooseChildDevice -> ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(),
                             onSkip = { skipped = true; kindStore.setKind(DeviceKind.Personal); kind = DeviceKind.Personal },
-                            onBack = { kindStore.clear(); kind = null; homeAsked = false })
-                        SetupStep.SharedScreen -> SharedScreenStep(vm.settings.serverUrl.orEmpty(),
-                            onOpen = { openScreenPage() }, onBack = { kindStore.clear(); kind = null; homeAsked = false })
+                            onBack = { kindStore.clear(); kind = null; homeAsked = false },
+                            defaultName = android.os.Build.MODEL ?: "Tablet")
+                        // The screen page needs the server's address. Until it is known the usual first page asks for it.
+                        SetupStep.SharedScreen ->
+                            if (vm.settings.serverUrl.isNullOrEmpty()) ShellRoot(vm.shell)
+                            else ScreenHost(vm.settings.serverUrl!!, onChangeDevice = { kindStore.clear(); kind = null; homeAsked = false })
                         else -> HomeAppStep(onChoose = { kindStore.setHomeAsked(); homeAsked = true; chooseHomeApp() },
-                            onLater = { kindStore.setHomeAsked(); homeAsked = true })
+                            onLater = { kindStore.setHomeAsked(); homeAsked = true }, step = if (kind == DeviceKind.Kids) 4 else 3, of = if (kind == DeviceKind.Kids) 4 else 3)
                     }
                     else -> CompositionLocalProvider(LocalLauncherTiles provides tiles, LocalThisDevice provides thisDevice) { ShellRoot(vm.shell) }
                 }

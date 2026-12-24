@@ -124,8 +124,10 @@ class TvActivity : Activity() {
         field.requestFocus()
     }
 
-    /** Puts a card in the middle of the screen, at most 1100 wide, with room round it. */
+    /** Puts a card in the middle of the screen, at most 1100 wide, inside the usual TV safe margins (5% of each side). */
     private fun centred(card: View) {
+        val m = resources.displayMetrics
+        root.setPadding((m.widthPixels * 0.05f).toInt(), (m.heightPixels * 0.05f).toInt(), (m.widthPixels * 0.05f).toInt(), (m.heightPixels * 0.05f).toInt())
         val width = minOf((resources.displayMetrics.widthPixels * 0.8f).toInt(), (1100 * resources.displayMetrics.density).toInt())
         root.addView(card, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     }
@@ -148,6 +150,7 @@ class TvActivity : Activity() {
     private fun showScreen(base: String) {
         clearWeb()
         root.removeAllViews()
+        root.setPadding(0, 0, 0, 0)
         WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
         val view = WebView(this).apply {
             setBackgroundColor(Color.BLACK)
