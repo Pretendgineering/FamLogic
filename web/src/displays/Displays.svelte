@@ -549,6 +549,7 @@
 {/if}
 
 <style>
+  legend { padding: 0 var(--s1); color: var(--c-muted); font-size: var(--font-hint); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
   .displays { display: grid; gap: var(--s3); min-width: 0; }
   h2 { margin: 0; font-size: var(--font-title); }
   h3 { margin: var(--s2) 0 0; font-size: var(--font-body); }

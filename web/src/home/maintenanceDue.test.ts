@@ -9,8 +9,8 @@ describe('maintenance due tile', () => {
     expect(sortDue(rows).map((r) => r.title)).toEqual(['late', 'soon', 'sooner', 'later']);
   });
   it('says when and how much', () => {
-    expect(dueText(row({ dueOn: '2027-01-05' }))).toBe('due 2027-01-05');
-    expect(dueText(row({ overdue: true, dueOn: '2026-12-01' }))).toBe('overdue, was due 2026-12-01');
+    expect(dueText(row({ dueOn: '2027-01-05' }), 'en-GB')).toMatch(/^due Tue,? 5 Jan,? 2027$/);
+    expect(dueText(row({ overdue: true, dueOn: '2026-12-01' }), 'en-GB')).toMatch(/^overdue, was due Tue,? 1 Dec(,? 2026)?$/);
     expect(dueText(row({ remaining: 480, unit: 'km' }))).toBe('480 km left');
     expect(dueText(row({ remaining: -120.4, unit: 'km', overdue: true }))).toBe('overdue by 120 km');
   });
