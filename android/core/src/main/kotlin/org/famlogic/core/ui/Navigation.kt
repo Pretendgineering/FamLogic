@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
@@ -56,15 +57,20 @@ fun FamIcon(paths: List<String>, modifier: Modifier = Modifier, size: Dp = 24.dp
 
 data class NavItem(val id: String, val label: String, val icon: List<String>)
 
-/** A tab row with an icon above each label; in Easy Viewing two per row so a label is never squeezed. */
+/** Tabs: a pill track in the quiet fill with the chosen tab raised on the surface. They switch views of one thing; in Easy Viewing two per row so a label is never squeezed. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FamTabs(items: List<NavItem>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    val c = Fam.colors
     val easy = Fam.sizes.controlMin >= 56.dp
     FlowRow(
-        modifier.fillMaxWidth().semantics { contentDescription = "Tabs" },
-        horizontalArrangement = Arrangement.spacedBy(Fam.space(2)),
-        verticalArrangement = Arrangement.spacedBy(Fam.space(2)),
+        modifier
+            .fillMaxWidth()
+            .background(c.surface2, RoundedCornerShape(Fam.radius("button")))
+            .padding(Fam.space(1))
+            .semantics { contentDescription = "Tabs" },
+        horizontalArrangement = Arrangement.spacedBy(Fam.space(1)),
+        verticalArrangement = Arrangement.spacedBy(Fam.space(1)),
         maxItemsInEachRow = if (easy) 2 else items.size,
     ) {
         for (it in items) Tab(it, it.id == selected, { onSelect(it.id) }, Modifier.weight(1f))
@@ -74,20 +80,17 @@ fun FamTabs(items: List<NavItem>, selected: String, onSelect: (String) -> Unit, 
 @Composable
 private fun Tab(item: NavItem, isSelected: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val c = Fam.colors
-    val shape = RoundedCornerShape(Fam.radius("field"))
-    Column(
+    val shape = RoundedCornerShape(Fam.radius("button"))
+    Box(
         modifier
             .defaultMinSize(minHeight = Fam.sizes.controlMin)
-            .background(if (isSelected) c.accentSoft else c.surface, shape)
-            .border(2.dp, if (isSelected) c.accent else c.line, shape)
+            .then(if (isSelected) Modifier.shadow(2.dp, shape, clip = false).background(c.surface, shape) else Modifier)
             .semantics { selected = isSelected }
             .clickable(role = Role.Tab, onClick = onClick, interactionSource = remember { MutableInteractionSource() }, indication = null)
-            .padding(horizontal = Fam.space(1), vertical = Fam.space(2)),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(Fam.space(1)),
+            .padding(horizontal = Fam.space(2), vertical = Fam.space(2)),
+        contentAlignment = Alignment.Center,
     ) {
-        FamIcon(item.icon, color = if (isSelected) c.accent else c.muted)
-        FamText(item.label, style = FamTextStyle.Hint, color = if (isSelected) c.text else c.muted, weight = if (isSelected) FontWeight.Bold else null)
+        FamText(item.label, color = if (isSelected) c.text else c.muted, weight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 

@@ -218,3 +218,11 @@ func (s *Service) Confirm(ctx context.Context, deviceID string, idList []string)
 	}
 	return n, nil
 }
+
+// Pending counts the alerts waiting for a device that have not run out. It does not recheck permission; the
+// list does that when the device reads it, so the number is only a prompt to look.
+func (s *Service) Pending(ctx context.Context, deviceID string) (int, error) {
+	var n int
+	err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbox WHERE device_id = ? AND state = 'pending' AND expires_at > ?`, deviceID, stamp(s.now())).Scan(&n)
+	return n, err
+}

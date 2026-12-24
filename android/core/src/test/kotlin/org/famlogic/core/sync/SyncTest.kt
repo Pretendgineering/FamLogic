@@ -54,6 +54,15 @@ class LiveStreamTest {
         assertTrue(LiveState.Live in states)
     }
 
+    @Test fun tellsHowManyAlertsAreWaitingFromNoticeEvents() = runTest {
+        val notices = mutableListOf<Int>()
+        val script = ArrayDeque(listOf(Conn(200, listOf("event: notice\ndata: {\"pending\":3}\n\nevent: notice\ndata: bad\n\nevent: notice\ndata: {\"pending\":0}\n\n")), Conn(401)))
+        val s = LiveStream({ "tok" }, { _ -> script.removeFirst() }, this, {}, {}, {}, { notices += it })
+        s.start(); advanceUntilIdle()
+        assertEquals(listOf(3, 0), notices)
+        assertEquals(3, parseNotice("{\"pending\":3}")); assertNull(parseNotice("{}")); assertNull(parseNotice("nope"))
+    }
+
     @Test fun anUnreachableServerKeepsTryingAndNeverGivesUpUntilStopped() = runTest {
         var tries = 0
         val waits = mutableListOf<Long>()

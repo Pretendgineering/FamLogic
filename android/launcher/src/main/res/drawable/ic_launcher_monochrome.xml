@@ -5,7 +5,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path android:pathData="M47.84 37.72L60.16 28.04M70.72 56.46L83.04 46.78M67.2 79.96L79.52 70.28M24.96 56.46L37.28 46.78M28.48 79.96L40.8 70.28" android:strokeColor="#FF000000" android:strokeWidth="1.41" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M37.28 46.78L60.16 28.04L83.04 46.78M40.8 43.88L40.8 70.28L79.52 70.28L79.52 43.88" android:strokeColor="#FF000000" android:strokeWidth="1.94" android:strokeLineCap="round" android:strokeLineJoin="round" />
-    <path android:pathData="M24.96 56.46L47.84 37.72L70.72 56.46M28.48 53.56L28.48 79.96L67.2 79.96L67.2 53.56" android:strokeColor="#FF000000" android:strokeWidth="3.7" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M49 35L59 27M37 65L47 57M61 65L71 57M65 49L75 41M33 49L43 41" android:strokeColor="#FF000000" android:strokeAlpha="0.6" android:strokeWidth="1.4" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M43 41L59 27L75 41M47 38V57H71V38" android:strokeColor="#FF000000" android:strokeAlpha="0.7" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M33 49L49 35L65 49M37 46V65H61V46" android:strokeColor="#FF000000" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    <path android:pathData="M39.5 70h7a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1 -1.5 1.5h-7a1.5 1.5 0 0 1 -1.5 -1.5v-7a1.5 1.5 0 0 1 1.5 -1.5z" android:fillColor="#FF000000" />
+    <path android:pathData="M50.5 70h7a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1 -1.5 1.5h-7a1.5 1.5 0 0 1 -1.5 -1.5v-7a1.5 1.5 0 0 1 1.5 -1.5z" android:fillColor="#FF000000" android:fillAlpha="0.8" />
+    <path android:pathData="M61.5 70h7a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1 -1.5 1.5h-7a1.5 1.5 0 0 1 -1.5 -1.5v-7a1.5 1.5 0 0 1 1.5 -1.5z" android:fillColor="#FF000000" android:fillAlpha="0.6" />
 </vector>
