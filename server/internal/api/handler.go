@@ -127,6 +127,8 @@ type Deps struct {
 	Progress ProgressService
 	// Health serves each person's own health entries. Nil leaves it off.
 	Health HealthService
+	// Ledger serves Budget's personal ledger. Nil leaves it off.
+	Ledger LedgerService
 	// Export serves Export My Data. Nil leaves it off.
 	Export ExportService
 	// DayProfiles serves the kinds of day and their assignments. Nil leaves them off.
@@ -321,6 +323,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Health != nil && d.Groups != nil {
 			healthRoutes(mux, d.Identity, d.Groups, d.Health)
+		}
+		if d.Ledger != nil && d.Groups != nil {
+			ledgerRoutes(mux, d.Identity, d.Groups, d.Ledger)
 		}
 		if d.PlaceReminders != nil && d.Groups != nil {
 			placeReminderRoutes(mux, d.Identity, d.Groups, d.PlaceReminders)

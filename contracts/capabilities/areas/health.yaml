@@ -4,7 +4,7 @@
 # friend keeps their own record.
 id: health
 label: "Health"
-order: 190
+order: 200
 actions: [view, create_personal, edit_own, delete_own, restore, manage_area]
 grants:
   adult: [view, create_personal, edit_own, delete_own, restore]

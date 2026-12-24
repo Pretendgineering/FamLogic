@@ -122,6 +122,12 @@ export type Tracker = components['schemas']['Tracker'];
 export type HealthEntry = components['schemas']['HealthEntry'];
 export type AddHealthEntryRequest = components['schemas']['AddHealthEntryRequest'];
 export type EditHealthEntryRequest = components['schemas']['EditHealthEntryRequest'];
+export type LedgerAccount = components['schemas']['LedgerAccount'];
+export type LedgerAccountList = components['schemas']['LedgerAccountList'];
+export type LedgerCategory = components['schemas']['LedgerCategory'];
+export type LedgerTransaction = components['schemas']['LedgerTransaction'];
+export type LedgerSplit = components['schemas']['LedgerSplit'];
+export type LedgerTransactionRequest = components['schemas']['LedgerTransactionRequest'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
 export type Place = components['schemas']['Place'];
 export type MapServices = components['schemas']['MapServices'];
@@ -834,6 +840,25 @@ export class Api {
   editHealthEntry = (groupId: string, id: string, body: EditHealthEntryRequest) => this.call<HealthEntry>('PATCH', `${this.healthPath(groupId)}/${encodeURIComponent(id)}`, body);
   deleteHealthEntry = (groupId: string, id: string) => this.call<void>('DELETE', `${this.healthPath(groupId)}/${encodeURIComponent(id)}`);
   private progressPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/progress`;
+  private ledgerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/ledger`;
+  ledgerAccounts = (groupId: string) => this.call<LedgerAccountList>('GET', `${this.ledgerPath(groupId)}/accounts`);
+  createLedgerAccount = (groupId: string, body: { name: string; kind: LedgerAccount['kind']; currency: string; opening?: number; changeId: string }) =>
+    this.call<LedgerAccount>('POST', `${this.ledgerPath(groupId)}/accounts`, body);
+  updateLedgerAccount = (groupId: string, id: string, body: { name: string; archived?: boolean; changeId: string }) =>
+    this.call<LedgerAccount>('PUT', `${this.ledgerPath(groupId)}/accounts/${encodeURIComponent(id)}`, body);
+  ledgerCategories = (groupId: string) => this.call<{ categories: LedgerCategory[] }>('GET', `${this.ledgerPath(groupId)}/categories`);
+  createLedgerCategory = (groupId: string, body: { name: string; flow: LedgerCategory['flow']; parentId?: string; changeId: string }) =>
+    this.call<LedgerCategory>('POST', `${this.ledgerPath(groupId)}/categories`, body);
+  updateLedgerCategory = (groupId: string, id: string, body: { name: string; archived?: boolean; changeId: string }) =>
+    this.call<LedgerCategory>('PUT', `${this.ledgerPath(groupId)}/categories/${encodeURIComponent(id)}`, body);
+  ledgerTransactions = (groupId: string, accountId?: string) =>
+    this.call<{ transactions: LedgerTransaction[] }>('GET', `${this.ledgerPath(groupId)}/transactions${accountId ? `?accountId=${encodeURIComponent(accountId)}` : ''}`);
+  addLedgerTransaction = (groupId: string, body: LedgerTransactionRequest) => this.call<LedgerTransaction>('POST', `${this.ledgerPath(groupId)}/transactions`, body);
+  updateLedgerTransaction = (groupId: string, id: string, body: LedgerTransactionRequest) =>
+    this.call<LedgerTransaction>('PUT', `${this.ledgerPath(groupId)}/transactions/${encodeURIComponent(id)}`, body);
+  deleteLedgerTransaction = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/transactions/${encodeURIComponent(id)}`);
+  addLedgerTransfer = (groupId: string, body: { fromAccountId: string; toAccountId: string; date: string; amount: number; note?: string; changeId: string }) =>
+    this.call<{ transactions: LedgerTransaction[] }>('POST', `${this.ledgerPath(groupId)}/transfers`, body);
   trackers = (groupId: string) => this.call<{ trackers: Tracker[] }>('GET', this.progressPath(groupId));
   saveTracker = (groupId: string, id: string | null, body: TrackerRequest) =>
     id ? this.call<Tracker>('PUT', `${this.progressPath(groupId)}/${encodeURIComponent(id)}`, body) : this.call<Tracker>('POST', this.progressPath(groupId), body);

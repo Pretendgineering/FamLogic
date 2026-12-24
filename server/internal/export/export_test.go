@@ -18,6 +18,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/meetings"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
+	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
@@ -337,5 +338,30 @@ func TestMeetingsComeOutAsMarkdownAndSwitchedOffIsNotAnError(t *testing.T) {
 		if strings.HasPrefix(n, "meetings/") {
 			t.Errorf("%s from a tool that is off", n)
 		}
+	}
+}
+
+type fakeRecipes struct{}
+
+func (fakeRecipes) List(context.Context, records.Actor) ([]recipes.Recipe, error) {
+	two := 2.0
+	return []recipes.Recipe{{ID: "r1", OwnerID: "mem_sam", Title: "Pancakes", Servings: 4, Body: recipes.Body{
+		Ingredients: []recipes.Ingredient{{Name: "Flour", Quantity: &two, Unit: "cups"}, {Name: "Salt", ToTaste: true}},
+		Steps:       []string{"Mix.", "Fry."}, Notes: "Good cold too.", Source: "Gran"}}}, nil
+}
+
+func TestRecipesComeOutAsMarkdown(t *testing.T) {
+	s := svc()
+	s.Recipes = fakeRecipes{}
+	files := build(t, s, Request{Modules: []string{ModRecipes}})
+	md := string(files["recipes/Pancakes.md"])
+	for _, want := range []string{"# Pancakes", "Servings: 4", "- 2 cups Flour", "- Salt, to taste", "1. Mix.", "2. Fry.", "Good cold too.", "Source: Gran"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("recipe file lacks %q:\n%s", want, md)
+		}
+	}
+	p, err := s.Preview(context.Background(), records.Actor{}, Request{Modules: []string{ModRecipes}})
+	if err != nil || p.Included[0].Count != 1 {
+		t.Fatalf("preview: %+v %v", p, err)
 	}
 }

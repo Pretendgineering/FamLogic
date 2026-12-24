@@ -64,6 +64,21 @@ const (
 	tmpDir      = ".tmp"
 )
 
+// selfManaged lists the purposes whose files belong to something that is not a row in records (a chat message, a
+// scheduled message). The module that owns them destroys them itself, so Sweep must never treat them as orphans, and
+// AttachTo only accepts these. A new kind of owner that is not a record has to be added here on purpose, with a line
+// in the sweep test; it cannot be attached by accident and then lost to the daily purge.
+var selfManaged = []string{PurposeChat}
+
+func isSelfManaged(purpose string) bool {
+	for _, p := range selfManaged {
+		if p == purpose {
+			return true
+		}
+	}
+	return false
+}
+
 var purposePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,40}$`)
 
 // idPattern is what an id made here looks like; anything else never reaches the disk.
@@ -440,6 +455,9 @@ func (s *Service) AttachTo(ctx context.Context, a records.Actor, id, ownerID str
 	if b.State != "pending" {
 		return ErrNotPending
 	}
+	if !isSelfManaged(b.Purpose) {
+		return fmt.Errorf("%w: a file of purpose %q belongs to a record, not to something else", ErrBad, b.Purpose)
+	}
 	res, err := s.DB.ExecContext(ctx, `UPDATE blobs SET state = 'attached', record_id = ?, attached_at = ? WHERE id = ? AND state = 'pending'`, ownerID, stamp(s.now()), id)
 	if err != nil {
 		return err
@@ -524,9 +542,15 @@ func (s *Service) destroy(ctx context.Context, id string) error {
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	n := 0
 	cutoff := stamp(s.now().Add(-PendingFor))
+	args := []any{cutoff}
+	marks := make([]string, len(selfManaged))
+	for i, p := range selfManaged {
+		marks[i] = "?"
+		args = append(args, p)
+	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM blobs WHERE state = 'pending' AND created_at < ?
 		UNION SELECT b.id FROM blobs b WHERE b.state <> 'deleted' AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.id = b.group_id)
-		UNION SELECT b.id FROM blobs b WHERE b.state = 'attached' AND b.record_id IS NOT NULL AND b.purpose <> 'chat' AND NOT EXISTS (SELECT 1 FROM records r WHERE r.id = b.record_id)`, cutoff)
+		UNION SELECT b.id FROM blobs b WHERE b.state = 'attached' AND b.record_id IS NOT NULL AND b.purpose NOT IN (`+strings.Join(marks, ",")+`) AND NOT EXISTS (SELECT 1 FROM records r WHERE r.id = b.record_id)`, args...)
 	if err != nil {
 		return 0, err
 	}
