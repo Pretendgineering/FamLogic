@@ -40,8 +40,7 @@ fun SnoozePanel(s: SnoozeState, model: TasksModel, zone: java.time.ZoneId = java
         if (s.editing) {
             FamText("Shown in my list", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
             for (sc in SnoozeShortcuts.ALL) {
-                FamCheckbox(sc.id in s.picked, { model.togglePicked(sc.id) }, sc.label)
-                FamText(sc.label)
+                org.famlogic.core.ui.FamCheckLine(sc.id in s.picked, { model.togglePicked(sc.id) }, sc.label, text = sc.label)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 FamButton("Save my list", model::saveShortcuts)
