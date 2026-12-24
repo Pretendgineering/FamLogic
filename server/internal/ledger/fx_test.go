@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"database/sql"
 	"path/filepath"
 	"testing"
 	"time"
@@ -15,6 +16,7 @@ import (
 )
 
 type fx struct {
+	db                      *sql.DB
 	rs                      *records.Service
 	l                       *Service
 	g                       *groups.Service
@@ -51,7 +53,7 @@ func newFx(t *testing.T) (*fx, context.Context) {
 		}
 	}
 	cat, _ := policy.Load()
-	f := &fx{now: &now, g: groups.NewService(db, clock), p: policy.NewService(db, cat, clock)}
+	f := &fx{db: db, now: &now, g: groups.NewService(db, clock), p: policy.NewService(db, cat, clock)}
 	ctx := context.Background()
 	cedar, err := f.g.Create(ctx, "acc_jules", "Cedar", "Jules")
 	if err != nil {

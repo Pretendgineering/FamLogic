@@ -3,7 +3,7 @@
   // change from a day on without touching earlier months. Paying records a payment against one due date;
   // it never moves money. Skipped, disputed and scheduled are notes on one due date.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type LedgerAccount, type LedgerBill, type LedgerBillOccurrence } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type LedgerAccount, type LedgerBill, type LedgerBillOccurrence, type Member } from '../api/client';
   import { newChangeId } from '../lib/ids';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -101,6 +101,27 @@
   let fRule = $state('FREQ=MONTHLY');
   let fFrom = $state('');
   let fAutopay = $state(false);
+  let fChore = $state(0);
+  let fWho = $state<string[]>([]);
+  let people = $state<Member[]>([]);
+  const leads = [
+    { days: 0, label: 'No chore' },
+    { days: 1, label: 'The day before' },
+    { days: 3, label: '3 days before' },
+    { days: 7, label: '1 week before' },
+    { days: 14, label: '2 weeks before' },
+  ];
+  async function loadPeople() {
+    if (!shared || people.length) return;
+    try {
+      people = (await api.members(group.groupId)).members.filter((m) => !m.suspended);
+    } catch {
+      people = [];
+    }
+  }
+  function toggleWho(id: string) {
+    fWho = fWho.includes(id) ? fWho.filter((x) => x !== id) : [...fWho, id];
+  }
   let fError = $state('');
   function start(b: 'new' | LedgerBill) {
     form = b;
@@ -113,6 +134,9 @@
       fRule = 'FREQ=MONTHLY';
       fFrom = '';
       fAutopay = false;
+      fChore = 0;
+      fWho = [];
+      void loadPeople();
       return;
     }
     const t = b.terms[b.terms.length - 1];
@@ -125,6 +149,9 @@
     fRule = t?.rule ?? '';
     fFrom = today();
     fAutopay = b.autopay;
+    fChore = b.choreLead ?? 0;
+    fWho = [...(b.choreAssignees ?? [])];
+    void loadPeople();
   }
   async function save() {
     const f = form;
@@ -144,6 +171,8 @@
       start: fStart,
       rule: fRule,
       autopay: fAutopay,
+      choreLead: fChore,
+      choreAssignees: shared && fChore > 0 ? fWho : [],
       effectiveFrom: f === 'new' ? undefined : fFrom || undefined,
       changeId: newChangeId(),
     };
@@ -273,6 +302,22 @@
     {/if}
     <label class="check"><input type="checkbox" bind:checked={fAutopay} /> Paid automatically</label>
     <p class="quiet">Paid automatically is only a note. It never marks anything paid.</p>
+    <label class="f">Make a chore ahead of each due date
+      <select bind:value={fChore}>{#each leads as l (l.days)}<option value={l.days}>{l.label}</option>{/each}</select>
+    </label>
+    {#if fChore > 0}
+      {#if shared}
+        <fieldset class="who">
+          <legend>Who the chore is for</legend>
+          {#each people as m (m.membershipId)}
+            <label class="check"><input type="checkbox" checked={fWho.includes(m.membershipId)} onchange={() => toggleWho(m.membershipId)} /> {m.displayName}</label>
+          {/each}
+        </fieldset>
+        <p class="quiet">Only people who can see the family's bills are given it. Finishing the chore never marks the bill paid.</p>
+      {:else}
+        <p class="quiet">The chore is private to you. Finishing it never marks the bill paid.</p>
+      {/if}
+    {/if}
     {#snippet actions()}
       <Button disabled={!fName.trim() || !fStart || busy === 'save'} onclick={() => void save()}>Save</Button>
       <Button variant="secondary" onclick={() => (form = null)}>Cancel</Button>
@@ -312,4 +357,6 @@
   .status.late { color: var(--c-danger, var(--c-text)); font-weight: 700; }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   select { width: 100%; box-sizing: border-box; }
+  .who { border: 0; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .who legend { padding: 0; margin-bottom: var(--s2); color: var(--c-muted); }
 </style>
