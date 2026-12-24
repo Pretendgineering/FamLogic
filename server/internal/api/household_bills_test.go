@@ -121,6 +121,32 @@ func TestHouseholdBillsAPI(t *testing.T) {
 	if rec := do(h, "DELETE", hb+"/bills/"+b.Id, pt.Token, nil); rec.Code == 204 {
 		t.Fatal("an adult removed a bill someone else added")
 	}
+	// a chore ahead of each due date: family bills may name people, personal bills may not, and the lead is checked
+	ch := bill("Water", "hb4")
+	ch["choreLead"], ch["choreAssignees"] = 3, []string{mp.MembershipID}
+	var cb LedgerBill
+	rec = do(h, "POST", hb+"/bills", jt.Token, ch)
+	_ = json.Unmarshal(rec.Body.Bytes(), &cb)
+	if rec.Code != 201 || cb.ChoreLead == nil || *cb.ChoreLead != 3 || cb.ChoreAssignees == nil || len(*cb.ChoreAssignees) != 1 {
+		t.Fatalf("a family bill with a chore: %d %s", rec.Code, rec.Body)
+	}
+	bad := bill("Gas", "hb5")
+	bad["choreLead"] = 2
+	if rec := do(h, "POST", hb+"/bills", jt.Token, bad); rec.Code != 400 {
+		t.Fatalf("a lead of two days: %d", rec.Code)
+	}
+	own := bill("Own water", "pb2")
+	own["choreLead"], own["choreAssignees"] = 3, []string{mp.MembershipID}
+	if rec := do(h, "POST", pb, jt.Token, own); rec.Code != 400 {
+		t.Fatalf("a personal bill named someone for its chore: %d", rec.Code)
+	}
+	own["choreAssignees"] = []string{}
+	if rec := do(h, "POST", pb, jt.Token, own); rec.Code != 201 || !strings.Contains(rec.Body.String(), `"choreLead":3`) {
+		t.Fatalf("a personal bill with a private chore: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "DELETE", hb+"/bills/"+cb.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("removing the chore bill: %d", rec.Code)
+	}
 	// the personal ledger and the family's bills stay apart, in both directions
 	if rec := do(h, "GET", pb, jt.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Electric") {
 		t.Fatalf("a family bill showed in a personal ledger: %d %s", rec.Code, rec.Body)

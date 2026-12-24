@@ -133,6 +133,8 @@ type Service struct {
 	// DB and Notify serve the daily subscription reminders; without them there are none.
 	DB     *sql.DB
 	Notify Notifier
+	// Tasks makes and closes the chores that bills ask for; without it there are none.
+	Tasks TaskMaker
 }
 
 // family is the record family this service keeps.

@@ -35,7 +35,11 @@ type Notifier interface {
 // ledger and the family's bills) registers its own kind.
 func (s *Service) Register(e *jobs.Engine) {
 	e.Register(s.sweepKind(), func(ctx context.Context, r jobs.Run) error {
-		_, err := s.SweepReminders(ctx, time.Now())
+		now := time.Now()
+		if _, err := s.SweepReminders(ctx, now); err != nil {
+			return err
+		}
+		_, err := s.SweepChores(ctx, now)
 		return err
 	})
 }

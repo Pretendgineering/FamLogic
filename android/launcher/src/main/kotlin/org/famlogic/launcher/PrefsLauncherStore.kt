@@ -41,3 +41,13 @@ class PrefsDrawerStore(context: Context) {
     fun load(): DrawerPrefs = p.getString("prefs", null)?.let { runCatching { adapter.fromJson(it) }.getOrNull() } ?: DrawerPrefs()
     fun save(prefs: DrawerPrefs) { p.edit().putString("prefs", adapter.toJson(prefs)).apply() }
 }
+
+/** What this device is, kept in private preferences so the question is asked once. */
+class PrefsDeviceKindStore(context: Context) : org.famlogic.core.launcher.DeviceKindStore {
+    private val p = context.getSharedPreferences("famlogic.device", Context.MODE_PRIVATE)
+    override fun kind() = org.famlogic.core.launcher.DeviceKind.from(p.getString("kind", null))
+    override fun setKind(k: org.famlogic.core.launcher.DeviceKind) { p.edit().putString("kind", k.id).apply() }
+    override fun homeAsked() = p.getBoolean("homeAsked", false)
+    override fun setHomeAsked() { p.edit().putBoolean("homeAsked", true).apply() }
+    override fun clear() { p.edit().clear().apply() }
+}
