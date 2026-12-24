@@ -171,4 +171,44 @@ func TestLedgerAPI(t *testing.T) {
 	if rec := do(h, "POST", g+"/goals/"+goal.Id+"/contributions", jt.Token, map[string]any{"date": "2026-12-20", "amount": 5, "changeId": "gc2"}); rec.Code != 404 {
 		t.Fatalf("an admin paid into a goal: %d", rec.Code)
 	}
+	// Importing a statement: the preview stores nothing and finds duplicates, the import adds the chosen rows once.
+	var wallet LedgerAccount
+	rec = do(h, "POST", g+"/accounts", mt.Token, map[string]any{"name": "Bank", "kind": "checking", "currency": "USD", "changeId": "ia1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &wallet)
+	csv := "Date,Description,Amount\n2026-12-01,Cafe,-4.50\n2026-12-02,Pay,2000.00\n"
+	var pv LedgerImportPreview
+	rec = do(h, "POST", g+"/imports/preview", mt.Token, map[string]any{"accountId": wallet.Id, "format": "csv", "content": csv})
+	_ = json.Unmarshal(rec.Body.Bytes(), &pv)
+	if rec.Code != 200 || len(pv.Rows) != 2 || pv.Rows[0].Status != "new" || pv.Rows[0].Amount != -450 || pv.Mapping == nil || pv.Headers == nil {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if body := do(h, "GET", g+"/transactions?accountId="+wallet.Id, mt.Token, nil).Body.String(); strings.Contains(body, "Cafe") {
+		t.Fatalf("a preview stored a row: %s", body)
+	}
+	chosen := []map[string]any{{"date": "2026-12-01", "amount": -450, "payee": "Cafe"}, {"date": "2026-12-02", "amount": 200000, "payee": "Pay"}}
+	for i := 0; i < 2; i++ {
+		rec = do(h, "POST", g+"/imports", mt.Token, map[string]any{"accountId": wallet.Id, "rows": chosen, "changeId": "imp1"})
+		if rec.Code != 201 || !strings.Contains(rec.Body.String(), `"added":2`) {
+			t.Fatalf("%d %s", rec.Code, rec.Body)
+		}
+	}
+	rec = do(h, "POST", g+"/imports/preview", mt.Token, map[string]any{"accountId": wallet.Id, "format": "csv", "content": csv})
+	_ = json.Unmarshal(rec.Body.Bytes(), &pv)
+	if pv.Rows[0].Status != "duplicate" || pv.Rows[1].Status != "duplicate" {
+		t.Fatalf("a second import was not found out: %s", rec.Body)
+	}
+	rec = do(h, "POST", g+"/imports/preview", mt.Token, map[string]any{"accountId": wallet.Id, "format": "csv", "content": "Date,Note\n2026-12-01,x\n"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &pv)
+	if rec.Code != 200 || pv.Problem == nil || len(pv.Rows) != 0 || pv.Headers == nil {
+		t.Fatalf("a file that cannot be read yet gives its headers: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/imports/preview", mt.Token, map[string]any{"accountId": wallet.Id, "format": "pdf", "content": "x"}); rec.Code != 400 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/imports/preview", jt.Token, map[string]any{"accountId": wallet.Id, "format": "csv", "content": csv}); rec.Code != 404 {
+		t.Fatalf("an admin previewed into someone's account: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/imports", jt.Token, map[string]any{"accountId": wallet.Id, "rows": chosen, "changeId": "imp2"}); rec.Code != 404 {
+		t.Fatalf("an admin imported into someone's account: %d", rec.Code)
+	}
 }
