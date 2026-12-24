@@ -522,6 +522,59 @@
       "easy": true
     },
     {
+      "id": "budget.bills",
+      "label": "Bills coming up",
+      "module": "ledger",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The next bill due and when",
+        "2x2": "The next bills due, up to four, with their days and amounts",
+        "4x2": "The next bills due, up to four, with their days and amounts"
+      },
+      "empty": "No bills coming up",
+      "denied": "You cannot see your budget in this group",
+      "easy": true
+    },
+    {
+      "id": "budget.month",
+      "label": "This month's bills",
+      "module": "ledger",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "What has been paid of what is expected this month, in one currency",
+        "2x2": "What has been paid of what is expected this month, for each currency"
+      },
+      "empty": "No bills this month",
+      "denied": "You cannot see your budget in this group",
+      "easy": true
+    },
+    {
+      "id": "budget.balances",
+      "label": "Balances",
+      "module": "ledger",
+      "sizes": [
+        "2x1",
+        "2x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "The balance of your accounts in one currency",
+        "2x2": "The balance of your accounts for each currency"
+      },
+      "empty": "No accounts yet",
+      "denied": "You cannot see your budget in this group",
+      "easy": false
+    },
+    {
       "id": "camera.mine",
       "label": "Camera",
       "sizes": [
