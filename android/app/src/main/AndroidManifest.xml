@@ -13,6 +13,9 @@
     <!-- Asked for only when the person turns location sharing on, and only used while the Map screen is open. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Sharing while the app is closed: asked for only when the person turns that on ("Allow all the time"). -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -43,6 +46,10 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keeps one connection to the family's own server so alerts arrive while the app is closed; no other service is contacted." />
         </service>
+        <service
+            android:name=".location.LocationShareService"
+            android:exported="false"
+            android:foregroundServiceType="location" />
         <receiver
             android:name=".alerts.AlertsBootReceiver"
             android:exported="false">
