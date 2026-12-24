@@ -6120,6 +6120,8 @@ type ChatContactSet struct {
 
 // ChatConversation defines model for ChatConversation.
 type ChatConversation struct {
+	// CanRemove True when I started this group conversation and may remove someone from it.
+	CanRemove *bool  `json:"canRemove,omitempty"`
 	CreatedAt string `json:"createdAt"`
 	Id        string `json:"id"`
 

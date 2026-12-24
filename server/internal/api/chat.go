@@ -42,6 +42,7 @@ type ChatService interface {
 	FileKindsList(ctx context.Context, a records.Actor) ([]chat.FileKinds, error)
 	SetFileKinds(ctx context.Context, a records.Actor, who string, images, pdfs bool) error
 	SetVoice(ctx context.Context, a records.Actor, who string, on bool) error
+	RemovePerson(ctx context.Context, a records.Actor, convID, who string) error
 	CreatePoll(ctx context.Context, a records.Actor, convID string, in polls.Input) (chat.Message, polls.Poll, error)
 	SupervisedPolls(ctx context.Context, a records.Actor, convID string) ([]chat.SupervisedPoll, error)
 	AddPeople(ctx context.Context, a records.Actor, convID string, with []string) (chat.Conversation, error)
@@ -76,7 +77,7 @@ func apiChatConversation(c chat.Conversation) ChatConversation {
 	if by == nil {
 		by = []string{}
 	}
-	return ChatConversation{Id: c.ID, Kind: c.Kind, Title: c.Title, Participants: ps, Mine: c.Mine, ViaSupervision: c.ViaSupervision, Supervised: c.Supervised, SupervisedBy: by, CreatedAt: c.CreatedAt, LastAt: c.LastAt, Unread: &c.Unread}
+	return ChatConversation{Id: c.ID, Kind: c.Kind, Title: c.Title, Participants: ps, Mine: c.Mine, ViaSupervision: c.ViaSupervision, Supervised: c.Supervised, SupervisedBy: by, CreatedAt: c.CreatedAt, LastAt: c.LastAt, Unread: &c.Unread, CanRemove: &c.CanRemove}
 }
 
 func apiChatInterval(i chat.Interval) ChatInterval {
@@ -203,6 +204,13 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		writeJSON(w, http.StatusOK, apiChatConversation(c))
+	})
+	route("DELETE "+base+"/conversations/{conversationId}/people/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.RemovePerson(r.Context(), a, r.PathValue("conversationId"), r.PathValue("membershipId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("POST "+base+"/conversations/{conversationId}/leave", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := cs.Leave(r.Context(), a, r.PathValue("conversationId")); err != nil {

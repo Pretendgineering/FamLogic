@@ -176,7 +176,8 @@ type Conversation struct {
 	SupervisedBy   []string
 	CreatedAt      string
 	LastAt         string
-	Unread         int // messages from others, readable by me, after I last read
+	Unread         int  // messages from others, readable by me, after I last read
+	CanRemove      bool // I started this group conversation and may remove someone from it
 }
 
 // Person is a name and a membership id.
@@ -463,6 +464,12 @@ func (s *Service) List(ctx context.Context, a records.Actor) ([]Conversation, er
 		if ok {
 			if v.Unread, err = s.Unread(ctx, a, c, me); err != nil {
 				return nil, err
+			}
+			if v.Kind == KindMulti && v.Mine && len(v.Participants) > 2 {
+				var starter string
+				if err := s.DB.QueryRowContext(ctx, `SELECT created_by FROM chat_conversations WHERE id = ?`, c.ID).Scan(&starter); err == nil && starter == me.id && s.stillIn(ctx, c, me) {
+					v.CanRemove = true
+				}
 			}
 			out = append(out, v)
 		}

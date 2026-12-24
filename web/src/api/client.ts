@@ -991,6 +991,7 @@ export class Api {
   cancelScheduledChat = (groupId: string, id: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`);
   sendHeldChat = (groupId: string, id: string) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}/send`);
   addChatPeople = (groupId: string, conversationId: string, withIds: string[]) => this.call<ChatConversation>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/people`, { with: withIds });
+  removeChatPerson = (groupId: string, conversationId: string, membershipId: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/people/${encodeURIComponent(membershipId)}`);
   leaveChat = (groupId: string, conversationId: string) => this.call<void>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/leave`);
   chatSettings = (groupId: string) => this.call<{ editMinutes: number; deleteMinutes: number }>('GET', `${this.chatPath(groupId)}/settings`);
   setChatSettings = (groupId: string, editMinutes: number, deleteMinutes: number) => this.call<{ editMinutes: number; deleteMinutes: number }>('PUT', `${this.chatPath(groupId)}/settings`, { editMinutes, deleteMinutes });
