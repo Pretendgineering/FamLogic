@@ -996,8 +996,8 @@ class ServerRoundTripTest {
         // A tile's own settings are kept and read back: a boolean, a choice, a note's text and a data source.
         val withSettings = HomeGrid(Surface.Phone.columns, Surface.Phone.pageRows, listOf(
             TileItem("c", "clock", 2, 1, 0, 0, mapOf("hour24" to true)),
-            TileItem("e", "calendar", 2, 2, 2, 0, mapOf("days" to "30", "source" to mapOf("mode" to "all"))),
-            TileItem("n", "note", 2, 1, 0, 1, mapOf("text" to "Bins on Tuesday")),
+            TileItem("e", "calendar", 2, 2, 0, 1, mapOf("days" to "30", "source" to mapOf("mode" to "all"))),
+            TileItem("n", "note", 2, 1, 0, 3, mapOf("text" to "Bins on Tuesday")),
         ))
         val v3 = b.saveHome(gid, Surface.Phone, UiMode.Standard, v2, withSettings.withPageName(0, "Mornings").withPageName(1, "Evenings"))
         assertEquals(listOf("Mornings", "Evenings"), b.home(gid, Surface.Phone, UiMode.Standard)!!.grid.pageNames)

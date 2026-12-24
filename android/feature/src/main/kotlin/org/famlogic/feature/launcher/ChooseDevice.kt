@@ -25,19 +25,20 @@ import org.famlogic.core.ui.FamText
  * here once. Until a device is picked, nothing is restricted. Choosing "none of these" keeps this device unmanaged.
  */
 @Composable
-fun ChooseDevice(model: LauncherModel, groupId: String, apps: List<AppInfo>, onSkip: () -> Unit, modifier: Modifier = Modifier) {
+fun ChooseDevice(model: LauncherModel, groupId: String, apps: List<AppInfo>, onSkip: () -> Unit, modifier: Modifier = Modifier, onBack: (() -> Unit)? = null) {
     val s by model.state.collectAsState()
     LaunchedEffect(groupId) { model.chooseFrom(groupId) }
     Column(modifier.verticalScroll(rememberScrollState()).padding(Fam.space(4))) {
-        FamCard(title = "Which device is this?") {
-            FamText("A grown-up added this device to FamLogic. Pick it so its rules apply here.")
+        FamCard(title = "Which tablet is this?") {
+            FamText("A grown-up adds a child's tablet under Screen time, on their own phone or the web. Pick this tablet from the list so its rules apply here.")
             if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
             val mine = s.choices
-            if (mine.isEmpty()) FamText("No devices are waiting for you yet.", color = Fam.colors.muted)
+            if (mine.isEmpty()) FamText("This tablet is not in the list yet. Ask a grown-up to add it under Screen time, then come back to this page.", color = Fam.colors.muted)
             mine.forEach { d: DeviceInfo ->
                 FamButton("${d.name}${if (d.managed) "" else " (no rules)"}", { model.choose(d, apps) })
             }
             FamButton("None of these. Use this device without rules.", onSkip, kind = ButtonKind.Secondary)
+            onBack?.let { FamButton("Back to what this device is", it, kind = ButtonKind.Secondary) }
         }
     }
 }
