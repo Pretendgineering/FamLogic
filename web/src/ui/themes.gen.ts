@@ -27,3 +27,31 @@ export const childThemeLabels: Record<string, string> = {
   contrast: "High contrast",
   hannah: "Sea glass",
 };
+export const themeNotes: Record<string, string> = {
+  dracula: "Soft dusky purples with gentle pink.",
+  forest: "Deep round-door green with a brass knob.",
+  ocean: "Cool, calm, perfectly sensible blues.",
+  paper: "Cream, wood and a deep red.",
+  noir: "Grays, with color only where it is needed.",
+  orange: "Dark gray and a very familiar orange.",
+  chill: "Near-black and a streaming-night red.",
+  nightshift: "Warm amber on deep brown, easy on the eyes late.",
+  gamer: "Black with magenta and cyan.",
+  couch: "Dusty rose and olive on cream.",
+  contrast: "Black and white with strong accents, for bright rooms and easier reading.",
+  hannah: "Sea glass, between blue and green, with gold.",
+};
+export const themeSwatches: Record<string, [string, string, string]> = {
+  dracula: ["#f8f7fb", "#6f5aa8", "#a34f82"],
+  forest: ["#f4f7f5", "#1a4a2a", "#8a6a1f"],
+  ocean: ["#f4f7f9", "#1f5f8b", "#2d7a6a"],
+  paper: ["#f9f0e6", "#8e2a2a", "#7a6230"],
+  noir: ["#ffffff", "#1f1f1f", "#4d4d4d"],
+  orange: ["#fcf8f2", "#9f5200", "#1b1b1b"],
+  chill: ["#fbf3f3", "#b20710", "#3a3a3a"],
+  nightshift: ["#fbf0e0", "#925200", "#9a4a22"],
+  gamer: ["#fbf2fa", "#b5009a", "#007c8c"],
+  couch: ["#fbf1ea", "#974f62", "#687436"],
+  contrast: ["#ffffff", "#4b0096", "#005a73"],
+  hannah: ["#f4f9fa", "#25727b", "#8c6d23"],
+};

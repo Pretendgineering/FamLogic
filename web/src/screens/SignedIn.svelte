@@ -418,9 +418,9 @@
     .frame { display: flex; align-items: flex-start; }
     .content { flex: 1 1 0; padding: var(--s5) var(--s5) var(--s5) var(--s2); }
   }
-  .measure { max-width: 46rem; }
+  .measure { max-width: 64rem; }
   .back { display: inline-flex; align-items: center; min-height: var(--control-min); color: var(--c-text); text-decoration: underline; }
-  .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); }
   .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s3) var(--s4); background: var(--c-surface-2); border-radius: var(--r-field); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }
   .fhead { margin: var(--s4) 0 var(--s2); font-family: inherit; font-size: var(--font-hint); color: var(--c-muted); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
   .feature:hover { background: var(--c-accent-soft); }
