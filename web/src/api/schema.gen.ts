@@ -14966,7 +14966,7 @@ export interface components {
         };
         ChecklistTemplateLink: {
             /** @enum {string} */
-            kind: "event_series" | "event_calendar" | "event_category";
+            kind: "event_series" | "event_calendar" | "event_category" | "arrival_place";
             value: string;
         };
         ChecklistTemplate: {
