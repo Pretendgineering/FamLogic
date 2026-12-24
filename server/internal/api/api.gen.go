@@ -2437,6 +2437,27 @@ func (e KudosStatus) Valid() bool {
 	}
 }
 
+// Defines values for LauncherAppRulePlace.
+const (
+	LauncherAppRulePlaceDrawer LauncherAppRulePlace = "drawer"
+	LauncherAppRulePlaceHidden LauncherAppRulePlace = "hidden"
+	LauncherAppRulePlaceHome   LauncherAppRulePlace = "home"
+)
+
+// Valid indicates whether the value is a known member of the LauncherAppRulePlace enum.
+func (e LauncherAppRulePlace) Valid() bool {
+	switch e {
+	case LauncherAppRulePlaceDrawer:
+		return true
+	case LauncherAppRulePlaceHidden:
+		return true
+	case LauncherAppRulePlaceHome:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LedgerAccountKind.
 const (
 	LedgerAccountKindCash     LedgerAccountKind = "cash"
@@ -9379,8 +9400,14 @@ type LauncherAppRule struct {
 	Conditions   *LauncherConditions `json:"conditions,omitempty"`
 	DailyMinutes *int                `json:"dailyMinutes,omitempty"`
 	Label        *string             `json:"label,omitempty"`
-	Windows      *[]LauncherWindow   `json:"windows,omitempty"`
+
+	// Place Where the app sits on the device, set by a grown-up: Home, the app list (the usual) or hidden from it. How it is shown, never whether it may be opened.
+	Place   *LauncherAppRulePlace `json:"place,omitempty"`
+	Windows *[]LauncherWindow     `json:"windows,omitempty"`
 }
+
+// LauncherAppRulePlace Where the app sits on the device, set by a grown-up: Home, the app list (the usual) or hidden from it. How it is shown, never whether it may be opened.
+type LauncherAppRulePlace string
 
 // LauncherBedtime defines model for LauncherBedtime.
 type LauncherBedtime struct {
