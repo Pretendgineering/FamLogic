@@ -256,10 +256,11 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val homeItems = (home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items.orEmpty()
         val wantsCountdown = homeItems.any { it.tile == "countdown" }
         val wantsMeeting = homeItems.any { it.tile == "next_meeting" }
+        val wantsWhere = homeItems.any { it.tile == "map" || it.tile == "locations" }
         val noteRefs = homeItems.filter { it.tile == "note" }.mapNotNull { (it.settings["notice"] as? String)?.takeIf { v -> org.famlogic.core.home.TileRules.splitNotice(v) != null } }.toSet()
         val wantsRecent = homeItems.any { it.tile == "search" }
         val wantsPicks = homeItems.any { it.tile == "note" }
-        LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, noteRefs, wantsRecent, wantsPicks, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, noteRefs, wantsRecent, wantsPicks) }
+        LaunchedEffect(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, noteRefs, wantsRecent, wantsPicks, wantsWhere, LocalChangesSeen.current) { model.tileData.refresh(active.groupId, active.membershipId, lookAhead, wantsCountdown, wantsMeeting, noteRefs, wantsRecent, wantsPicks, where = wantsWhere) }
         val tiles by model.tileData.state.collectAsState()
         val wantsPictures = homeItems.any { it.tile == "picture_frame" }
         LaunchedEffect(active.groupId, wantsPictures, LocalChangesSeen.current) { if (wantsPictures) model.pictures.load(active.groupId) }

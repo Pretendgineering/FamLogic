@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
@@ -135,6 +136,42 @@ fun EventsTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) 
             FamText(o.title, weight = FontWeight.Bold, maxLines = 1)
             Quiet(TileRules.whenText(o, now.toLocalDate(), now.zone))
         }
+    }
+}
+
+@Composable
+fun TodayTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    val clock = LocalNow.current
+    val now = clock()
+    Loaded(data.events, "Could not load today.", empty, { TileRules.onToday(it, now.toLocalDate(), now.zone).isEmpty() }) { list ->
+        val rows = TileRules.onToday(list, now.toLocalDate(), now.zone)
+        val room = TileRules.listRows(item.w, item.h)
+        for (o in rows.take(room)) Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            Box(Modifier.widthIn(min = 72.dp)) { Quiet(TileRules.todayTime(o, now.zone)) }
+            FamText(o.title, weight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+        }
+        if (rows.size > room) Quiet("${rows.size - room} more")
+    }
+}
+
+@Composable
+fun LocationsTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    Loaded(data.where, "Could not load locations.", empty, { it.people.isEmpty() }) { w ->
+        val room = TileRules.listRows(item.w, item.h)
+        for (p in w.people.take(room)) Column {
+            FamText(p.name, weight = FontWeight.Bold, maxLines = 1)
+            Quiet((p.where.ifEmpty { p.fresh }) + if (item.w >= 4 && p.where.isNotEmpty()) " · ${p.fresh}" else "")
+        }
+        if (w.people.size > room) Quiet("${w.people.size - room} more")
+    }
+}
+
+@Composable
+fun MapTile(item: TileItem, data: TileData, empty: String) = TileFrame(item) {
+    Loaded(data.where, "Could not load the map.", empty, { it.people.isEmpty() && it.places.isEmpty() }) { w ->
+        FamText("${w.sharing}", style = FamTextStyle.Card)
+        Quiet(if (w.sharing == 1) "person sharing with you" else "people sharing with you")
+        if (item.w >= 4 && w.places.isNotEmpty()) Quiet(w.places.take(4).joinToString(", "))
     }
 }
 

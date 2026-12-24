@@ -33,6 +33,12 @@ import org.famlogic.core.session.ShellProblem
 /** One tile's data: nothing yet, loaded, or failed (the tile then says so and Home carries on). */
 data class TileLoad<T>(val loaded: Boolean = false, val failed: Boolean = false, val value: T)
 
+/** One person sharing a position with me, in words only: who, where, and how fresh. */
+data class WherePerson(val name: String, val where: String, val fresh: String)
+
+/** What the Map and Locations tiles show: how many are sharing now, the saved place names, and each person in words. Never a coordinate on its own. */
+data class WhereNow(val sharing: Int, val places: List<String>, val people: List<WherePerson>)
+
 /** The next family meeting and who chairs it (their name, blank when no one does). [meeting] is null when none is planned. */
 data class NextMeetingNow(val meeting: org.famlogic.core.api.models.Meeting?, val chair: String)
 
@@ -54,6 +60,7 @@ data class TileData(
     val wake: TileLoad<List<WakeState>> = TileLoad(value = emptyList()),
     /** Events up to a year ahead, for the Countdown tile. */
     val countdown: TileLoad<List<CalendarOccurrence>> = TileLoad(value = emptyList()),
+    val where: TileLoad<WhereNow> = TileLoad(value = WhereNow(0, emptyList(), emptyList())),
     val nextMeeting: TileLoad<NextMeetingNow> = TileLoad(value = NextMeetingNow(null, "")),
     /** Board notes by "boardId/noticeId", read through the viewer's own access on each load; null when gone or refused. Never kept beyond this load. */
     val notes: Map<String, NoteNow?> = emptyMap(),
@@ -157,6 +164,17 @@ object TileRules {
         return "$day, " + at.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
     }
 
+    /** What is on today, in time order; all-day events lead. */
+    fun onToday(all: List<CalendarOccurrence>, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()) =
+        all.filter { it.start.atZoneSameInstant(zone).toLocalDate() == today }.sortedWith(compareBy({ !it.allDay }, { it.start }))
+
+    /** The clock time of an event today, or "All day". */
+    fun todayTime(o: CalendarOccurrence, zone: ZoneId = ZoneId.systemDefault(), locale: Locale = Locale.getDefault()) =
+        if (o.allDay) "All day" else o.start.atZoneSameInstant(zone).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale))
+
+    /** How many rows the Locations and Today tiles show. */
+    fun listRows(w: Int, h: Int) = if (h < 2) 1 else if (w >= 4) 6 else 4
+
     /** How many events a tile of this size shows. */
     fun eventRows(w: Int, h: Int) = if (h < 2) 1 else if (w >= 4) 5 else 3
 
@@ -226,6 +244,7 @@ class TileDataModel(
     private val meetings: () -> org.famlogic.core.meetings.MeetingsBackend? = { null },
     private val board: () -> org.famlogic.core.board.BoardBackend? = { null },
     private val search: () -> org.famlogic.core.search.SearchBackend? = { null },
+    private val map: () -> org.famlogic.core.map.MapBackend? = { null },
     private val allowBadges: suspend (String) -> Boolean = { false },
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit,
@@ -248,7 +267,7 @@ class TileDataModel(
     }
 
     /** Read every tile's data for this group again. [days] is the Upcoming events look-ahead. */
-    fun refresh(groupId: String, membershipId: String, days: Long = 14, countdown: Boolean = false, nextMeeting: Boolean = false, notices: Set<String> = emptySet(), recent: Boolean = false, pickNotes: Boolean = false) {
+    fun refresh(groupId: String, membershipId: String, days: Long = 14, countdown: Boolean = false, nextMeeting: Boolean = false, notices: Set<String> = emptySet(), recent: Boolean = false, pickNotes: Boolean = false, where: Boolean = false) {
         scope.launch {
             val notes = if (notices.isEmpty()) emptyMap() else readNotes(groupId, notices)
             val picks = if (pickNotes) readPicks(groupId) else emptyList()
@@ -266,11 +285,22 @@ class TileDataModel(
                 maintenance = load { maintenance()?.due(groupId)?.let { TileRules.sortDue(it) } }.orFailed(_state.value.maintenance),
                 wake = load { wake()?.states(groupId) }.orFailed(_state.value.wake),
                 countdown = if (countdown) load { calendar()?.occurrences(groupId, now(), now().plusDays(366)) }.orFailed(_state.value.countdown) else _state.value.countdown,
+                where = if (where) load { map()?.let { m -> readWhere(m, groupId) } }.orFailed(_state.value.where) else _state.value.where,
                 nextMeeting = if (nextMeeting) load { meetings()?.let { m -> m.next(groupId).let { mt -> NextMeetingNow(mt, mt?.chair?.takeIf { it.isNotEmpty() }?.let { id -> runCatching { m.members(groupId)[id] }.getOrNull().orEmpty() }.orEmpty()) } } }.orFailed(_state.value.nextMeeting) else _state.value.nextMeeting,
                 notes = notes, notePicks = picks, recentSearches = searches,
                 badges = allowed, waiting = waiting,
             )
         }
+    }
+
+    /** The server decides who is shown and how closely; this only words what it returned. */
+    private suspend fun readWhere(m: org.famlogic.core.map.MapBackend, groupId: String): WhereNow {
+        val people = m.people(groupId)
+        val places = runCatching { m.places(groupId) }.getOrDefault(emptyList())
+        val names = runCatching { m.members(groupId).associate { it.membershipId to it.displayName } }.getOrDefault(emptyMap())
+        val shown = people.map { WherePerson(names[it.membershipId] ?: "Someone", org.famlogic.core.map.MapWords.whereLine(it, places), org.famlogic.core.map.MapWords.stateLine(it)) }
+        val sharing = people.count { it.state == org.famlogic.core.api.models.LocationPerson.State.live || it.state == org.famlogic.core.api.models.LocationPerson.State.recent }
+        return WhereNow(sharing, places.map { it.name }, shown)
     }
 
     /** Each note is read from its board now; a board that refuses or a note that is gone reads as null, never as a stale copy. */
