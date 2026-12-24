@@ -13646,6 +13646,8 @@ export interface components {
             category?: string;
             /** @description The record the alert is about. Left out unless the preview level is full. */
             recordRef?: string;
+            /** @description For a chat alert, how many messages in that conversation are still unread when the device asks. Left out when the category is hidden and for every other kind of alert. */
+            count?: number;
         };
         NotificationList: {
             items: components["schemas"]["NotificationItem"][];
@@ -18167,6 +18169,8 @@ export interface components {
             identifySeconds?: number;
             /** @description The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify. */
             identifyComplete?: boolean;
+            /** @description Only these members are offered at this screen, such as the children of a kids tablet. Left out or empty means everyone who has a PIN. Needs identify. */
+            identifyPeople?: string[];
         };
         Display: {
             id: string;

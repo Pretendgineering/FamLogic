@@ -55,6 +55,25 @@ class AlertWordsTest {
     }
 }
 
+class ChatAlertWordsTest {
+    private fun chat(id: String, conv: String?, count: Int?, group: String = "g1") = Alert(id, group, "normal", "t", "chat", conv, count)
+
+    @Test fun oneNotificationPerConversationThatSaysHowManyAreUnread() {
+        assertEquals(AlertWords.notificationId(chat("n1", "conv_1", 1)), AlertWords.notificationId(chat("n2", "conv_1", 4)))
+        assertNotEquals(AlertWords.notificationId(chat("n1", "conv_1", 1)), AlertWords.notificationId(chat("n1", "conv_2", 1)))
+        assertNotEquals(AlertWords.notificationId(chat("n1", "conv_1", 1)), AlertWords.notificationId(chat("n1", "conv_1", 1, group = "g2")))
+        assertEquals("You have a new message.", AlertWords.body(chat("n1", "conv_1", 1)))
+        assertEquals("You have a new message.", AlertWords.body(chat("n1", "conv_1", null)))
+        assertEquals("You have 4 new messages.", AlertWords.body(chat("n2", "conv_1", 4)))
+    }
+
+    @Test fun otherAlertsKeepTheirOwnNotification() {
+        val a = Alert("n1", "g1", "normal", "t", "tasks", "task_1")
+        val b = Alert("n2", "g1", "normal", "t", "tasks", "task_1")
+        assertNotEquals(AlertWords.notificationId(a), AlertWords.notificationId(b))
+    }
+}
+
 class AlertPumpTest {
     private class Fake(var queue: MutableList<Alert>, val settles: Boolean = true) : AlertsBackend {
         val confirmed = mutableListOf<String>()

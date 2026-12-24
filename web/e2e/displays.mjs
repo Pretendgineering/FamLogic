@@ -60,6 +60,7 @@ await page.route('**/v1/**', (route) => {
     notices.push({ id: 'sn' + notices.length, kind: b.kind, text: b.text, displayIds: b.displayIds ?? [], sentBy: 'Robin', endsAt: new Date(Date.now() + b.minutes * 60000).toISOString() });
     return json(notices.at(-1), 201);
   }
+  if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin' }, { membershipId: 'm2', displayName: 'Casey' }] });
   if (u.pathname === '/v1/groups/g1/displays' && req.method() === 'GET') return json({ displays: screens });
   if (u.pathname === '/v1/groups/g1/displays' && req.method() === 'POST') {
     const b = req.postDataJSON();
@@ -166,8 +167,12 @@ await page.locator('dialog label:has-text("Photos") input').check();
 await page.locator('dialog label:has-text("Holiday") input').check();
 await page.locator('dialog label:has-text("Grandparents (Immich)") input').check();
 if (shots) await page.screenshot({ path: path.join(shots, 'screen-editor-phone.png') });
+await page.locator('dialog label:has-text("People can enter their own PIN") input').check();
+await page.waitForSelector('dialog >> text=Who is offered here');
+await page.locator('dialog fieldset:has-text("Who is offered here") label:has-text("Casey") input').check();
 await page.click('dialog button:has-text("Save screen")');
 await page.waitForSelector('.displays .card >> text=Kitchen TV');
+check(JSON.stringify(screens[0].viewer.identifyPeople) === '["m2"]', 'a screen can name the only people it offers: ' + JSON.stringify(screens[0].viewer));
 check(JSON.stringify(screens[0].viewer.albums) === '["al1","im_1"]', 'the screen is given the album it was ticked for: ' + JSON.stringify(screens[0].viewer));
 await page.click('button:has-text("Pair a screen to Kitchen TV")');
 await page.fill('dialog input', '0000 0000');

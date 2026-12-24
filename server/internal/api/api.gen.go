@@ -8411,6 +8411,9 @@ type DisplayViewer struct {
 	// IdentifyComplete The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.
 	IdentifyComplete *bool `json:"identifyComplete,omitempty"`
 
+	// IdentifyPeople Only these members are offered at this screen, such as the children of a kids tablet. Left out or empty means everyone who has a PIN. Needs identify.
+	IdentifyPeople *[]string `json:"identifyPeople,omitempty"`
+
 	// IdentifySeconds How long the screen stays identified with nobody touching it. 60 when left out.
 	IdentifySeconds *int `json:"identifySeconds,omitempty"`
 
@@ -11528,7 +11531,10 @@ type NotificationConfirmed struct {
 // NotificationItem defines model for NotificationItem.
 type NotificationItem struct {
 	// Category The area the alert came from. Left out at the hidden preview level.
-	Category  *string                  `json:"category,omitempty"`
+	Category *string `json:"category,omitempty"`
+
+	// Count For a chat alert, how many messages in that conversation are still unread when the device asks. Left out when the category is hidden and for every other kind of alert.
+	Count     *int                     `json:"count,omitempty"`
 	CreatedAt time.Time                `json:"createdAt"`
 	GroupId   string                   `json:"groupId"`
 	Id        string                   `json:"id"`
