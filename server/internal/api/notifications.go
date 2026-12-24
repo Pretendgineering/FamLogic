@@ -27,6 +27,10 @@ func shown(it notify.Item) NotificationItem {
 	case "sender":
 		n.Category = &it.Category
 	}
+	if n.Category != nil && it.Count > 0 {
+		c := it.Count
+		n.Count = &c
+	}
 	return n
 }
 

@@ -27,6 +27,7 @@ const lines = [];
 page.on('console', (m) => lines.push(m.text()));
 const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
 const dayOf = (n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let lots = [{ id: 'pl1', itemId: 'pi1', name: 'Flour', unit: 'g', quantity: 200, bestBefore: '2026-12-01', due: '2026-12-01', dueKind: 'best_before', days: -20 }];
 let items = [{ id: 'pi1', name: 'Flour', unit: 'g', location: 'Cupboard', quantity: 500 }];
 const sends = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
@@ -50,6 +51,23 @@ await page.route('**/v1/**', (route) => {
     return json({ added: sends.length === 1 ? 1 : 0, skipped: sends.length === 1 ? 0 : 1 });
   }
   if (u.pathname === '/v1/groups/g1/pantry' && req.method() === 'GET') return json({ items });
+  if (u.pathname === '/v1/groups/g1/pantry/lots') return json({ lots });
+  if (u.pathname === '/v1/groups/g1/pantry/pi1/lots') {
+    const b = req.postDataJSON();
+    calls.push(`LOT ${b.quantity} ${b.useBy ?? ''} ${b.bestBefore ?? ''}`);
+    const l = { id: 'pl2', itemId: 'pi1', name: 'Flour', unit: 'g', quantity: b.quantity, useBy: b.useBy, bestBefore: b.bestBefore, due: b.useBy ?? b.bestBefore, dueKind: b.useBy ? 'use_by' : 'best_before', days: 30 };
+    lots.push(l);
+    return json(l, 201);
+  }
+  const close = u.pathname.match(/^\/v1\/groups\/g1\/pantry\/lots\/([^/]+)\/close$/);
+  if (close) {
+    const b = req.postDataJSON();
+    calls.push(`CLOSE ${close[1]} ${b.how}`);
+    const i = lots.findIndex((x) => x.id === close[1]);
+    const [l] = lots.splice(i, 1);
+    items[0].quantity -= l.quantity;
+    return json({ lot: l, item: items[0] });
+  }
   if (u.pathname === '/v1/groups/g1/meals/what-can-i-make') {
     return json({ recipes: [
       { recipeId: 'rc1', title: 'Pancakes', servings: 4, total: 2, missing: [], unsure: 0 },
@@ -75,17 +93,34 @@ await page.route('**/v1/**', (route) => {
 await page.goto(base + '#/groups/pantry');
 await page.waitForSelector('.pantry .row >> text=Flour');
 check((await page.locator('.pantry .row').first().textContent()).includes('500 g'), 'the stock list shows 500 g');
+// Use soon: a batch past its date is listed with the date kind named, and nothing is taken off by itself.
+await page.waitForSelector('.pantry h3:has-text("Use soon")');
+const soonText = await page.locator('.pantry .row-card').first().textContent();
+check(soonText.includes('Best before') && soonText.includes('days ago') && soonText.includes('check it yourself'), 'a past batch says so and asks to check it: ' + soonText);
+check((await page.locator('.pantry .row').first().textContent()).includes('500 g'), 'a date passing took nothing off the stock');
+await page.click('.pantry .row-card button:has-text("Thrown away")');
+await page.waitForSelector('.pantry .row >> text=300 g');
+check(calls.includes('CLOSE pl1 discarded'), 'closing a batch sends what happened to it');
+check((await page.locator('.pantry h3:has-text("Use soon")').count()) === 0, 'the use-soon list empties');
+await page.click('.pantry .row');
+await page.fill('dialog[open] label:has-text("How much is in the batch") input', '100');
+await page.fill('dialog[open] label:has-text("Use by") input', '2027-01-15');
+await page.click('dialog[open] button:has-text("Add the batch")');
+await page.waitForSelector('dialog[open] .row-card >> text=Use by');
+check(calls.includes('LOT 100 2027-01-15 '), 'a batch with its use-by day was sent: ' + calls.join('|'));
+await page.click('dialog[open] button:has-text("Close")').catch(() => {});
+await page.keyboard.press('Escape');
 await page.click('.pantry button:has-text("Record a purchase")');
 await page.fill('dialog[open] label:has-text("What") input', 'Flour');
 await page.fill('dialog[open] label:has-text("How much") input', '250');
 await page.fill('dialog[open] label:has-text("Unit") input', 'g');
 await page.click('dialog[open] button:has-text("Add to the pantry")');
-await page.waitForSelector('.pantry .row >> text=750 g');
+await page.waitForSelector('.pantry .row >> text=550 g');
 check(calls.includes('BUY Flour 250'), 'a confirmed purchase was sent');
 await page.click('.pantry .row');
 await page.fill('dialog[open] label:has-text("How much") input', '100');
 await page.click('dialog[open] button:has-text("Save")');
-await page.waitForSelector('.pantry .row >> text=650 g');
+await page.waitForSelector('.pantry .row >> text=450 g');
 check(calls.includes('ADJ used -100'), 'using stock sends a negative change with its reason');
 await page.click('.pantry button:has-text("What can I make")');
 await page.waitForSelector('dialog[open] >> text=You have everything.');

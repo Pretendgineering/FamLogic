@@ -4,10 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/agents"
+	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
@@ -44,8 +47,8 @@ func argString(args map[string]any, k string) string { v, _ := args[k].(string);
 
 // mcpTools are the operations a credential may use over MCP. A tool appears for a credential only when it
 // was given the tool's grant. Adding a route to the HTTP side means adding its tool here, never the reverse.
-func mcpTools(ts TaskService) []mcpTool {
-	return []mcpTool{
+func mcpTools(ts TaskService, cs CalendarService) []mcpTool {
+	tools := []mcpTool{
 		{Name: "list_tasks", Description: "List the tasks, checklists, chores or routines the key's owner may see. Open ones come first.",
 			InputSchema: obj(map[string]any{"tab": map[string]any{"type": "string", "enum": []string{"tasks", "checklists", "chores", "routines"}}}),
 			area:        "tasks", action: "view",
@@ -98,6 +101,53 @@ func mcpTools(ts TaskService) []mcpTool {
 				return apiTask(t, tasks.Waiting{}), nil
 			}},
 	}
+	if cs != nil {
+		tools = append(tools, calendarTools(cs)...)
+	}
+	return tools
+}
+
+// calendarTools are the reads a credential holding calendar Read may make: the same service calls as the HTTP routes.
+func calendarTools(cs CalendarService) []mcpTool {
+	return []mcpTool{
+		{Name: "list_calendars", Description: "List the calendars the key's owner may see.",
+			InputSchema: obj(map[string]any{}),
+			area:        "calendar", action: "view",
+			run: func(ctx context.Context, a records.Actor, args map[string]any) (any, error) {
+				list, err := cs.ListCalendars(ctx, a)
+				if err != nil {
+					return nil, err
+				}
+				out := make([]Calendar, 0, len(list))
+				for _, c := range list {
+					out = append(out, apiCalendar(c))
+				}
+				return map[string]any{"calendars": out}, nil
+			}},
+		{Name: "list_events", Description: "List what is on the calendar between two times, with repeating events spread out. from and to look like 2026-12-25T00:00:00Z.",
+			InputSchema: obj(map[string]any{"from": map[string]any{"type": "string"}, "to": map[string]any{"type": "string"}}, "from", "to"),
+			area:        "calendar", action: "view",
+			run: func(ctx context.Context, a records.Actor, args map[string]any) (any, error) {
+				from, err1 := time.Parse(time.RFC3339, argString(args, "from"))
+				to, err2 := time.Parse(time.RFC3339, argString(args, "to"))
+				if err1 != nil || err2 != nil {
+					return nil, fmt.Errorf("%w: from and to must look like 2026-12-25T00:00:00Z", records.ErrBadInput)
+				}
+				if to.Sub(from) > 400*24*time.Hour {
+					return nil, fmt.Errorf("%w: ask for at most 400 days at a time", records.ErrBadInput)
+				}
+				list, err := cs.Occurrences(ctx, a, from, to)
+				if err != nil {
+					return nil, err
+				}
+				out := make([]CalendarOccurrence, 0, len(list))
+				for _, i := range list {
+					out = append(out, CalendarOccurrence{EventId: i.EventID, CalendarId: i.CalendarID, OccurrenceKey: i.OccurrenceKey, Title: i.Title, Notes: i.Notes,
+						Location: i.Location, Zone: i.Zone, Start: i.Start, End: i.End, AllDay: i.AllDay, Recurring: i.Recurring, Moved: i.Moved})
+				}
+				return map[string]any{"occurrences": out}, nil
+			}},
+	}
 }
 
 func argInt(args map[string]any, k string) int { v, _ := args[k].(float64); return int(v) }
@@ -117,8 +167,8 @@ func rpcResult(w http.ResponseWriter, id json.RawMessage, result any) {
 	writeJSON(w, http.StatusOK, map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-func mcpRoutes(mux *http.ServeMux, gs Groups, ag MCPGroups, ts TaskService) {
-	tools := mcpTools(ts)
+func mcpRoutes(mux *http.ServeMux, gs Groups, ag MCPGroups, ts TaskService, cs CalendarService) {
+	tools := mcpTools(ts, cs)
 	mux.HandleFunc("POST /v1/mcp", func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		token = strings.TrimSpace(token)
@@ -235,8 +285,10 @@ func mcpFailure(err error) string {
 		return "no such task"
 	case isErr(err, tasks.ErrNotAllowed):
 		return "you cannot do that here"
-	case isErr(err, tasks.ErrBad):
+	case isErr(err, tasks.ErrBad), isErr(err, records.ErrBadInput):
 		return err.Error()
+	case isErr(err, calendar.ErrNotAllowed):
+		return "you cannot do that here"
 	default:
 		return "something went wrong"
 	}

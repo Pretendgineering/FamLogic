@@ -207,6 +207,8 @@ export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
 export type MealSuggestion = components['schemas']['MealSuggestion'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
+export type PantryLot = components['schemas']['PantryLot'];
+export type AddPantryLotRequest = components['schemas']['AddPantryLotRequest'];
 export type PantryAdjustment = components['schemas']['PantryAdjustment'];
 export type PantryReason = components['schemas']['AdjustPantryRequest']['reason'];
 export type PurchaseLine = components['schemas']['PurchaseLine'];
@@ -578,6 +580,9 @@ export class Api {
   allowWebhookHost = (host: string) => this.call<{ hosts: string[] }>('POST', '/v1/server/webhook-hosts', { host });
   removeWebhookHost = (host: string) => this.call<{ hosts: string[] }>('DELETE', `/v1/server/webhook-hosts/${encodeURIComponent(host)}`);
   mySettings = (groupId: string) => this.call<{ settings: MySetting[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/me/settings`);
+  pushKey = () => this.call<components['schemas']['PushKey']>('GET', '/v1/push/key');
+  subscribePush = (body: components['schemas']['PushSubscription']) => this.call<void>('PUT', '/v1/push/subscription', body);
+  unsubscribePush = () => this.call<void>('DELETE', '/v1/push/subscription');
   setMySetting = (groupId: string, key: string, value: boolean | string | number) => this.call<MySetting>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`, { value });
   resetMySetting = (groupId: string, key: string) => this.call<MySetting>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/me/settings/${encodeURIComponent(key)}`);
   profileVaccines = (groupId: string, id: string) => this.call<{ vaccines: ProfileVaccine[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/profiles/${encodeURIComponent(id)}/vaccines`);
@@ -983,6 +988,9 @@ export class Api {
   pantry = (groupId: string) => this.call<{ items: PantryItem[] }>('GET', this.pantryPath(groupId));
   addPantryItem = (groupId: string, body: { name: string; unit?: string; location?: string; category?: string }) => this.call<PantryItem>('POST', this.pantryPath(groupId), body);
   adjustPantry = (groupId: string, id: string, body: { delta: number; reason: PantryReason; note?: string }) => this.call<PantryItem>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`, body);
+  pantryLots = (groupId: string) => this.call<{ lots: PantryLot[] }>('GET', `${this.pantryPath(groupId)}/lots`);
+  addPantryLot = (groupId: string, itemId: string, body: AddPantryLotRequest) => this.call<PantryLot>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(itemId)}/lots`, body);
+  closePantryLot = (groupId: string, lotId: string, how: 'used' | 'discarded' | 'donated' | 'frozen') => this.call<{ lot: PantryLot; item: PantryItem }>('POST', `${this.pantryPath(groupId)}/lots/${encodeURIComponent(lotId)}/close`, { how });
   pantryHistory = (groupId: string, id: string) => this.call<{ adjustments: PantryAdjustment[] }>('GET', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`);
   mapServices = (groupId: string) => this.call<MapServices>('GET', `/v1/groups/${encodeURIComponent(groupId)}/map-services`);
   mapSearch = (groupId: string, q: string) => this.call<{ results: MapSearchResult[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/map-search?q=${encodeURIComponent(q)}`);

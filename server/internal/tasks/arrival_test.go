@@ -59,3 +59,49 @@ func TestATaskTiedToAPlaceRemindsOnArrivalWhileOpenAtMostEveryHalfHour(t *testin
 		t.Fatalf("taking it off its place: %+v %v", got, err)
 	}
 }
+
+func TestAChecklistLinkedToAPlaceIsOfferedOnArrivalNotMade(t *testing.T) {
+	f, ctx := newFx(t)
+	log := &noticeLog{}
+	f.t.Notify = log
+	f.t.PlaceKnown = func(_ context.Context, _ records.Actor, p string) bool { return p == "pl_pool" }
+	if _, err := f.t.CreateTemplate(ctx, f.robin, TemplateInput{Name: "Swim kit", Items: []string{"Towel"}, Links: []Link{{Kind: LinkArrival, Value: "pl_hidden"}}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a place the person cannot see cannot be linked: %v", err)
+	}
+	tpl, err := f.t.CreateTemplate(ctx, f.robin, TemplateInput{Name: "Swim kit", Items: []string{"Towel", "Goggles"}, Links: []Link{{Kind: LinkArrival, Value: "pl_pool"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := f.t.List(ctx, f.casey, "checklists")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, _ := f.t.Arrived(ctx, f.group, "acc_casey", "pl_elsewhere"); n != 0 {
+		t.Fatalf("another place says nothing: %d", n)
+	}
+	if n, err := f.t.Arrived(ctx, f.group, "acc_casey", "pl_pool"); err != nil || n != 1 || log.got[len(log.got)-1].RecordRef != tpl.ID {
+		t.Fatalf("arriving offers the checklist: %d %v %+v", n, err, log.got)
+	}
+	after, err := f.t.List(ctx, f.casey, "checklists")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(after) != len(before) {
+		t.Fatalf("nothing is made until the person starts it: %d then %d", len(before), len(after))
+	}
+	*f.now = f.now.Add(10 * time.Minute)
+	if n, _ := f.t.Arrived(ctx, f.group, "acc_casey", "pl_pool"); n != 0 {
+		t.Fatalf("not twice in half an hour: %d", n)
+	}
+	*f.now = f.now.Add(25 * time.Minute)
+	if n, _ := f.t.Arrived(ctx, f.group, "acc_casey", "pl_pool"); n != 1 {
+		t.Fatalf("again after half an hour: %d", n)
+	}
+	if err := f.t.RetireTemplate(ctx, f.robin, tpl.ID); err != nil {
+		t.Fatal(err)
+	}
+	*f.now = f.now.Add(time.Hour)
+	if n, _ := f.t.Arrived(ctx, f.group, "acc_casey", "pl_pool"); n != 0 {
+		t.Fatalf("a retired template is not offered: %d", n)
+	}
+}

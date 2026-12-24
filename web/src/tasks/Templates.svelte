@@ -22,6 +22,8 @@
   let categories = $state('');
   let busy = $state(false);
   let forWho = $state('');
+  let arrivalPlace = $state('');
+  let placeList = $state<{ id: string; name: string }[]>([]);
 
   async function load() {
     try {
@@ -33,7 +35,10 @@
       loading = false;
     }
   }
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    void api.places(groupId).then((l) => (placeList = l.places.map((p) => ({ id: p.id, name: p.name })))).catch(() => (placeList = []));
+  });
 
   function open(t: ChecklistTemplate | 'new') {
     editing = t;
@@ -41,17 +46,22 @@
     name = t === 'new' ? '' : t.name;
     lines = t === 'new' ? '' : t.items.join('\n');
     categories = t === 'new' ? '' : t.links.filter((l) => l.kind === 'event_category').map((l) => l.value).join(', ');
+    arrivalPlace = t === 'new' ? '' : (t.links.find((l) => l.kind === 'arrival_place')?.value ?? '');
   }
   async function save() {
     busy = true;
     error = '';
-    const keep = editing !== 'new' && editing ? editing.links.filter((l) => l.kind !== 'event_category') : [];
+    const keep = editing !== 'new' && editing ? editing.links.filter((l) => l.kind !== 'event_category' && l.kind !== 'arrival_place') : [];
     const cats = categories.split(',').map((c) => c.trim()).filter(Boolean);
     try {
       await api.saveChecklistTemplate(groupId, editing === 'new' || !editing ? null : editing.id, {
         name,
         items: lines.split('\n').map((l) => l.trim()).filter(Boolean),
-        links: [...keep, ...[...new Set(cats)].map((value) => ({ kind: 'event_category' as const, value }))],
+        links: [
+          ...keep,
+          ...[...new Set(cats)].map((value) => ({ kind: 'event_category' as const, value })),
+          ...(arrivalPlace !== '' ? [{ kind: 'arrival_place' as const, value: arrivalPlace }] : []),
+        ],
       });
       editing = null;
       await load();
@@ -114,6 +124,16 @@
     <label class="f">Name <input bind:value={name} maxlength="100" /></label>
     <label class="f">Items, one per line <textarea bind:value={lines} rows="6"></textarea></label>
     <label class="f">Offer it for events in these categories, separated by commas <input bind:value={categories} /></label>
+    {#if placeList.length > 0 || arrivalPlace !== ''}
+      <label class="f">Offer it when someone arrives at
+        <select bind:value={arrivalPlace}>
+          <option value="">No place</option>
+          {#each placeList as pl (pl.id)}<option value={pl.id}>{pl.name}</option>{/each}
+          {#if arrivalPlace !== '' && !placeList.some((p) => p.id === arrivalPlace)}<option value={arrivalPlace}>A place you cannot see</option>{/if}
+        </select>
+      </label>
+      <p class="quiet">Arriving sends a reminder with the offer. Nothing is made until someone starts it.</p>
+    {/if}
     <p class="quiet">Starting a copy never changes the template, and changing the template never changes copies already made.</p>
     {#snippet actions()}
       <Button {busy} disabled={!name.trim() || !lines.trim()} onclick={() => void save()}>Save</Button>
