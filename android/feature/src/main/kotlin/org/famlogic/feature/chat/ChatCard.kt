@@ -10,6 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -28,6 +31,8 @@ import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamChoice
+import org.famlogic.core.chat.ChatFiles
+import androidx.compose.ui.graphics.asImageBitmap
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamSkeleton
 import org.famlogic.core.ui.FamText
@@ -60,6 +65,7 @@ fun ChatCard(model: ChatModel, polls: (() -> org.famlogic.core.polls.PollsModel)
         if (s.blocked.isNotEmpty()) Blocked(model, s)
         if (s.canModerate) Reports(model, s)
         StartConversation(model, s)
+        if (model.admin && s.fileKinds.isNotEmpty()) FileKinds(model, s)
         if (model.admin && s.supervision != null) Supervision(model, s)
     }
 }
@@ -77,9 +83,10 @@ private fun Conversation(model: ChatModel, s: ChatState, cur: org.famlogic.core.
         for (m in s.messages) Message(model, s, cur, m, polls)
         if (!cur.viaSupervision) {
             FamField("Message", s.text, model::editText, singleLine = false)
+            LocalChatDevice.current?.let { Attach(model, s, it) }
             org.famlogic.core.ui.FamDateTimeField("Send later (optional)", s.later, model::editLater)
             if (s.later.isNotEmpty()) FamText(ChatWords.SCHEDULE_EXPLAINER, style = FamTextStyle.Hint, color = c.muted)
-            if (s.later.isEmpty()) FamButton("Send", model::send, busy = s.busy == "send", enabled = s.text.isNotBlank() && s.busy != "send")
+            if (s.later.isEmpty()) FamButton("Send", model::send, busy = s.busy == "send", enabled = (s.text.isNotBlank() || s.files.isNotEmpty()) && s.busy != "send")
             else FamButton("Schedule", model::schedule, busy = s.busy == "schedule", enabled = s.text.isNotBlank() && s.busy != "schedule")
             val pollForm = s.poll
             if (pollForm == null) FamButton("Ask a poll", model::startPoll, kind = ButtonKind.Secondary) else AskPoll(model, s, pollForm)
@@ -128,6 +135,7 @@ private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.m
         }
         FamText(ChatWords.sentAt(m.sentAt), style = FamTextStyle.Hint, color = c.muted)
         if (m.kind == "system" || m.deleted == true) return@Column
+        for (at in m.attachments.orEmpty()) Attachment(model, s, m, at)
         if (m.kind == "poll" && polls != null && !cur.viaSupervision) {
             val pm = androidx.compose.runtime.remember(m.id) { polls() }
             androidx.compose.runtime.LaunchedEffect(m.id, model.group) { pm.open(model.group, m.id, "chat") }
@@ -331,5 +339,85 @@ private fun AskPoll(model: ChatModel, s: ChatState, f: org.famlogic.core.polls.P
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         FamButton("Ask the poll", model::askPoll, enabled = f.canSave, busy = s.busy == "poll")
         FamButton("Cancel", model::cancelPoll, kind = ButtonKind.Secondary)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Attach(model: ChatModel, s: ChatState, device: ChatDevice) {
+    val c = Fam.colors
+    FamButton("Add pictures or PDFs", { device.pickFiles(model::addFiles) }, kind = ButtonKind.Secondary)
+    FamText(ChatFiles.EXPLAINER, style = FamTextStyle.Hint, color = c.muted)
+    if (device.canRecord()) {
+        if (s.recording > 0) {
+            FamText("Recording ${ChatFiles.clock(s.recording)}", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            FamButton("Stop", device::stopRecording)
+        } else if (s.files.none { it.isVoice }) {
+            FamButton("Record a voice message", {
+                model.recordingSeconds(1)
+                device.startRecording(model::recordingSeconds) { f, problem -> if (f != null) model.setVoice(f) else model.recordingProblem(problem) }
+            }, kind = ButtonKind.Secondary)
+            FamText(ChatFiles.VOICE, style = FamTextStyle.Hint, color = c.muted)
+        }
+    }
+    s.files.forEachIndexed { i, f ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            FamText("${f.name} (${ChatFiles.size(f.size.toLong())})", modifier = Modifier.weight(1f, fill = false))
+            FamButton("Remove ${f.name}", { model.removeFile(i) }, kind = ButtonKind.Secondary)
+        }
+        if (f.isVoice) {
+            var playing by androidx.compose.runtime.remember(f) { androidx.compose.runtime.mutableStateOf(false) }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamButton(if (playing) "Stop playing" else "Listen to your recording", { if (playing) { device.stopPlaying(); playing = false } else { playing = true; device.play(f.bytes, f.contentType) { playing = false } } }, kind = ButtonKind.Secondary)
+                FamButton("Discard recording", { device.stopPlaying(); model.discardVoice() }, kind = ButtonKind.Secondary)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Attachment(model: ChatModel, s: ChatState, m: ChatMessage, at: org.famlogic.core.api.models.ChatAttachment) {
+    val c = Fam.colors
+    val device = LocalChatDevice.current
+    val bytes = s.opened[at.id]
+    val who = if (m.mine) "you" else m.sender
+    when {
+        ChatFiles.isVoice(at.contentType) -> {
+            var playing by androidx.compose.runtime.remember(at.id) { androidx.compose.runtime.mutableStateOf(false) }
+            if (device == null) FamText("Voice message (${ChatFiles.size(at.propertySize)})", style = FamTextStyle.Hint, color = c.muted)
+            else FamButton(if (playing) "Stop voice message from $who" else "Play voice message from $who (${ChatFiles.size(at.propertySize)})", {
+                if (playing) { device.stopPlaying(); playing = false }
+                else {
+                    val start = { b: ByteArray -> playing = true; device.play(b, at.contentType) { playing = false } }
+                    if (bytes != null) start(bytes) else model.open(m, at, start)
+                }
+            }, kind = ButtonKind.Secondary, busy = s.busy == "f${at.id}")
+        }
+        ChatFiles.isImage(at.contentType) -> {
+            if (bytes == null) FamButton("Show picture ${at.name} (${ChatFiles.size(at.propertySize)})", { model.open(m, at) }, kind = ButtonKind.Secondary, busy = s.busy == "f${at.id}")
+            else {
+                val bmp = androidx.compose.runtime.remember(at.id, bytes) { runCatching { android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) }.getOrNull() }
+                if (bmp != null) androidx.compose.foundation.Image(bmp.asImageBitmap(), contentDescription = "Picture ${at.name} from $who", modifier = Modifier.fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.FillWidth)
+                else FamText("This picture could not be shown.", style = FamTextStyle.Hint, color = c.muted)
+            }
+        }
+        else -> FamButton("Open ${at.name} (${ChatFiles.size(at.propertySize)})", {
+            if (device == null) return@FamButton
+            if (bytes != null) device.view(at.name, at.contentType, bytes) else model.open(m, at) { device.view(at.name, at.contentType, it) }
+        }, kind = ButtonKind.Secondary, busy = s.busy == "f${at.id}", enabled = device != null)
+    }
+}
+
+@Composable
+private fun FileKinds(model: ChatModel, s: ChatState) {
+    FamCard(title = "Files people may send") {
+        FamText(ChatFiles.KINDS, style = FamTextStyle.Hint, color = Fam.colors.muted)
+        for (k in s.fileKinds) {
+            FamText(k.name, weight = FontWeight.SemiBold)
+            org.famlogic.core.ui.FamCheckLine(k.images, { model.setFileKinds(k, images = it) }, "Pictures for ${k.name}", "Pictures")
+            org.famlogic.core.ui.FamCheckLine(k.pdfs, { model.setFileKinds(k, pdfs = it) }, "PDFs for ${k.name}", "PDFs")
+            org.famlogic.core.ui.FamCheckLine(k.voice != false, { model.setFileKinds(k, voice = it) }, "Voice messages for ${k.name}", "Voice messages")
+        }
     }
 }

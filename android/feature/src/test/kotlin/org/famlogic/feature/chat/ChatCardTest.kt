@@ -87,6 +87,12 @@ internal class FakeChat : ChatBackend {
     override suspend fun addPeople(groupId: String, conversationId: String, with: List<String>): ChatConversation { log += "add $conversationId $with"; return conv("c9") }
     override suspend fun removePerson(groupId: String, conversationId: String, membershipId: String) { log += "remove $conversationId $membershipId" }
     override suspend fun leave(groupId: String, conversationId: String) { log += "leave $conversationId" }
+    override suspend fun sendFiles(groupId: String, conversationId: String, text: String, files: List<org.famlogic.core.chat.PickedFile>) { log += "files $conversationId [$text] ${files.map { it.name }}" }
+    var attachments = mapOf<String, ByteArray>()
+    override suspend fun attachment(groupId: String, messageId: String, fileId: String): ByteArray? { log += "open $fileId"; return attachments[fileId] }
+    var kinds = listOf(org.famlogic.core.api.models.ChatFileKinds("m2", "Birch Cedar", true, true, true))
+    override suspend fun fileKinds(groupId: String) = kinds
+    override suspend fun setFileKinds(groupId: String, membershipId: String, images: Boolean, pdfs: Boolean, voice: Boolean) { log += "kinds $membershipId $images $pdfs $voice" }
     override suspend fun askPoll(groupId: String, conversationId: String, form: org.famlogic.core.polls.PollForm) { log += "poll $conversationId ${form.question} ${form.options.filter { it.isNotBlank() }} multiple=${form.multiple}" }
 }
 

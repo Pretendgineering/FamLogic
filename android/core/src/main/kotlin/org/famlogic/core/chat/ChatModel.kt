@@ -37,6 +37,12 @@ import org.famlogic.core.api.models.Member
 import org.famlogic.core.session.ApiProblem
 import org.famlogic.core.session.ShellProblem
 
+/** A file chosen or recorded on this phone, held only until it is sent. */
+class PickedFile(val name: String, val contentType: String, val bytes: ByteArray) {
+    val isVoice: Boolean get() = contentType.startsWith("audio/")
+    val size: Int get() = bytes.size
+}
+
 /** What the Chat screen needs from the server. The server decides who may read, write, react, report and review. */
 interface ChatBackend {
     suspend fun members(groupId: String): List<Member> = emptyList()
@@ -73,6 +79,13 @@ interface ChatBackend {
     suspend fun removePerson(groupId: String, conversationId: String, membershipId: String) { throw ShellProblem("This cannot be done yet.") }
     suspend fun leave(groupId: String, conversationId: String) { throw ShellProblem("This cannot be done yet.") }
     suspend fun askPoll(groupId: String, conversationId: String, form: org.famlogic.core.polls.PollForm) { throw ShellProblem("This cannot be done yet.") }
+    /** Uploads each file first, then sends them with the words. The server cleans pictures of location and camera details. */
+    suspend fun sendFiles(groupId: String, conversationId: String, text: String, files: List<PickedFile>) { throw ShellProblem("This cannot be done yet.") }
+    /** The bytes of a file on a message, read with the person's sign-in; null when it cannot be opened. */
+    suspend fun attachment(groupId: String, messageId: String, fileId: String): ByteArray? = null
+    /** Which kinds of file each member may send (Group Admins). */
+    suspend fun fileKinds(groupId: String): List<org.famlogic.core.api.models.ChatFileKinds> = emptyList()
+    suspend fun setFileKinds(groupId: String, membershipId: String, images: Boolean, pdfs: Boolean, voice: Boolean) { throw ShellProblem("This cannot be done yet.") }
 }
 
 object NoChatBackend : ChatBackend
@@ -80,6 +93,7 @@ object NoChatBackend : ChatBackend
 class ApiChatBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : ChatBackend {
     private val api = ChatApi(baseUrl, client)
     private val groups = GroupsApi(baseUrl, client)
+    private val files = org.famlogic.core.api.apis.FilesApi(baseUrl, client)
 
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
     override suspend fun conversations(groupId: String) = guarded { api.listChatConversations(groupId).conversations }
@@ -113,6 +127,25 @@ class ApiChatBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultCl
     override suspend fun addPeople(groupId: String, conversationId: String, with: List<String>) = guarded { api.addChatPeople(groupId, conversationId, ChatAddPeople(with)) }
     override suspend fun removePerson(groupId: String, conversationId: String, membershipId: String) { guarded { api.removeChatPerson(groupId, conversationId, membershipId) } }
     override suspend fun leave(groupId: String, conversationId: String) { guarded { api.leaveChatConversation(groupId, conversationId) } }
+    override suspend fun sendFiles(groupId: String, conversationId: String, text: String, files: List<PickedFile>) {
+        guarded {
+            val ids = files.map { f ->
+                val tmp = java.io.File.createTempFile("chat", ".bin")
+                try { tmp.writeBytes(f.bytes); this.files.uploadBlob(groupId, "chat", tmp, f.name).id } finally { tmp.delete() }
+            }
+            api.sendChatMessage(groupId, conversationId, ChatSend(text, ids.ifEmpty { null }))
+        }
+    }
+    override suspend fun attachment(groupId: String, messageId: String, fileId: String): ByteArray? = try {
+        guarded {
+            val f = api.getChatAttachment(groupId, messageId, fileId)
+            try { f.readBytes() } finally { f.delete() }
+        }
+    } catch (e: ShellProblem) { if (e.offline || e.signedOut) throw e else null }
+    override suspend fun fileKinds(groupId: String) = guarded { api.listChatFileKinds(groupId).members }
+    override suspend fun setFileKinds(groupId: String, membershipId: String, images: Boolean, pdfs: Boolean, voice: Boolean) {
+        guarded { api.setChatFileKinds(groupId, membershipId, org.famlogic.core.api.models.ChatFileKindsSet(images, pdfs, voice)) }
+    }
     override suspend fun askPoll(groupId: String, conversationId: String, form: org.famlogic.core.polls.PollForm) {
         guarded {
             api.askChatPoll(groupId, conversationId, org.famlogic.core.api.models.ChatPollNew(
@@ -167,6 +200,14 @@ data class ChatState(
     val scheduled: List<ChatScheduled> = emptyList(),
     /** The scheduled message being changed. */
     val changing: ChatScheduleEdit? = null,
+    /** Files chosen or recorded for the next message; held on this phone only until it is sent. */
+    val files: List<PickedFile> = emptyList(),
+    /** Seconds of a voice message being recorded; 0 when not recording. */
+    val recording: Int = 0,
+    /** Files read from messages in this conversation, by file id; never kept past leaving the screen. */
+    val opened: Map<String, ByteArray> = emptyMap(),
+    /** Which kinds of file each member may send, for Group Admins. */
+    val fileKinds: List<org.famlogic.core.api.models.ChatFileKinds> = emptyList(),
     /** The poll being asked in the open conversation, or null. */
     val poll: org.famlogic.core.polls.PollForm? = null,
     /** Adding people to the open conversation: whether the chooser is open and who is ticked. */
@@ -230,10 +271,11 @@ class ChatModel(
             val sup = b.supervision(g)
             val scheduled = runCatching { b.scheduled(g) }.getOrDefault(emptyList())
             val blocked = runCatching { b.blocks(g) }.getOrDefault(emptyList())
+            val kinds = if (isAdmin) runCatching { b.fileKinds(g) }.getOrDefault(emptyList()) else emptyList()
             val reports = if (moderator) runCatching { b.reports(g) }.getOrDefault(emptyList()) else emptyList()
             _state.update { s ->
                 s.copy(
-                    loaded = true, members = members, conversations = conversations, supervision = sup, scheduled = scheduled, blocked = blocked, canModerate = moderator, reports = reports,
+                    loaded = true, members = members, conversations = conversations, supervision = sup, scheduled = scheduled, blocked = blocked, fileKinds = kinds, canModerate = moderator, reports = reports,
                     openId = s.openId.ifEmpty { conversations.firstOrNull()?.id.orEmpty() },
                 )
             }
@@ -279,7 +321,7 @@ class ChatModel(
     }
 
     fun openConversation(id: String) {
-        _state.update { it.copy(openId = id, messages = emptyList(), action = null, poll = null, adding = false, addIds = emptySet(), note = "") }
+        _state.update { it.copy(openId = id, messages = emptyList(), action = null, poll = null, adding = false, addIds = emptySet(), opened = emptyMap(), note = "") }
         scope.launch { loadMessages() }
     }
 
@@ -287,9 +329,47 @@ class ChatModel(
     fun send() {
         val s = _state.value
         val t = s.text.trim()
-        if (t.isEmpty() || s.openId.isEmpty()) return
-        act("send", "", "Could not send this message.") { b, g -> b.send(g, s.openId, t); _state.update { it.copy(text = "") } }
+        if ((t.isEmpty() && s.files.isEmpty()) || s.openId.isEmpty()) return
+        act("send", "", "Could not send this message.") { b, g ->
+            if (s.files.isEmpty()) b.send(g, s.openId, t) else b.sendFiles(g, s.openId, t, s.files)
+            _state.update { it.copy(text = "", files = emptyList()) }
+        }
     }
+
+    // Pictures, PDFs and voice messages
+
+    /** Adds chosen files, up to five a message. Only pictures, PDFs and voice messages can be sent; the server also checks. */
+    fun addFiles(picked: List<PickedFile>) {
+        val ok = picked.filter { ChatFiles.allowed(it.contentType) }
+        val skipped = picked.size - ok.size
+        _state.update { st ->
+            val all = (st.files.filter { !it.isVoice } + ok).take(ChatFiles.LIMIT)
+            st.copy(files = all, error = if (skipped > 0) ChatFiles.ONLY_THESE else "")
+        }
+    }
+    fun removeFile(i: Int) = _state.update { it.copy(files = it.files.filterIndexed { j, _ -> j != i }) }
+    /** A recorded voice message goes on its own, so it replaces anything chosen. */
+    fun setVoice(f: PickedFile) = _state.update { it.copy(files = listOf(f), recording = 0, error = "") }
+    fun discardVoice() = _state.update { it.copy(files = it.files.filter { f -> !f.isVoice }) }
+    fun recordingSeconds(n: Int) = _state.update { it.copy(recording = n) }
+    fun recordingProblem(text: String) = _state.update { it.copy(recording = 0, error = text) }
+
+    /** Reads one file of a message now, with the person's sign-in. */
+    fun open(m: ChatMessage, at: org.famlogic.core.api.models.ChatAttachment, then: (ByteArray) -> Unit = {}) {
+        val g = groupId ?: return
+        _state.update { it.copy(busy = "f${at.id}", error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val bytes = b.attachment(g, m.id, at.id)
+                if (bytes == null) _state.update { it.copy(busy = "", error = "Could not open the file.") }
+                else { _state.update { it.copy(busy = "", opened = it.opened + (at.id to bytes)) }; then(bytes) }
+            } catch (e: ShellProblem) { fail(e, "Could not open the file.") }
+        }
+    }
+
+    fun setFileKinds(k: org.famlogic.core.api.models.ChatFileKinds, images: Boolean = k.images, pdfs: Boolean = k.pdfs, voice: Boolean = k.voice != false) =
+        act("fk${k.membershipId}", "Saved.", "Could not save this.") { b, g -> b.setFileKinds(g, k.membershipId, images, pdfs, voice) }
 
     // Send later
 
