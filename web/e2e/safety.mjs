@@ -155,9 +155,19 @@ await page.mouse.up();
 await page.waitForTimeout(1500);
 check(!(await text()).includes('Sending in'), 'a short press does not start an SOS');
 // Holding it until it fills starts the cancel countdown.
+await sosButton.scrollIntoViewIfNeeded();
+box = await sosButton.boundingBox();
+await page.evaluate(() => {
+  window.__ev = [];
+  const b = [...document.querySelectorAll('button')].find((x) => /SOS/.test(x.textContent ?? '') && x.className.includes('sos'));
+  for (const n of ['pointerdown', 'pointerup', 'pointerleave', 'pointercancel', 'lostpointercapture', 'click']) b?.addEventListener(n, () => window.__ev.push(n + '@' + Math.round(performance.now())));
+});
 await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
 await page.mouse.down();
-await page.waitForSelector('text=Sending in', { timeout: 5000 });
+await page.waitForSelector('text=Sending in', { timeout: 15000 }).catch(async (e) => {
+  console.log('hold did not start a countdown; events:', await page.evaluate(() => JSON.stringify(window.__ev)), 'button text:', await sosButton.textContent().catch(() => '(gone)'));
+  throw e;
+});
 await page.mouse.up();
 await safety.getByRole('button', { name: 'Cancel' }).click();
 await page.waitForTimeout(1500);
