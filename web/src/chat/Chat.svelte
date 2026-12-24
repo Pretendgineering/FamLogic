@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { addPeopleExplainer, attachmentExplainer, settingsExplainer, windowLabel, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
+  import { repeatChoices, repeatExplainer, repeatLabel, addPeopleExplainer, attachmentExplainer, settingsExplainer, windowLabel, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -42,6 +42,9 @@
   let scheduled = $state<ChatScheduled[]>([]);
   let editingSched = $state('');
   let schedText = $state('');
+  let repeat = $state('');
+  let repeatUntil = $state('');
+  let schedRepeat = $state('');
   let schedWhen = $state('');
   let pinning = $state('');
   let pinDays = $state('');
@@ -171,15 +174,22 @@
     act('schedule', async () => {
       const at = whenToIso(later);
       if (!at) throw new ApiError('Choose the date and time to send it.', 400);
-      await api.scheduleChat(group.groupId, openId, text, at);
+      if (repeat !== '' && picked.length > 0) throw new ApiError('A repeating message cannot carry files. Remove the files or send it once.', 400);
+      const until = repeat !== '' ? whenToIso(repeatUntil) : '';
+      const ids: string[] = [];
+      for (const f of picked) ids.push((await api.uploadBlob(group.groupId, 'chat', f)).id);
+      await api.scheduleChat(group.groupId, openId, text, at, { ...(ids.length > 0 ? { attachmentIds: ids } : {}), ...(repeat !== '' ? { repeat } : {}), ...(until ? { repeatUntil: until } : {}) });
       text = '';
       later = '';
+      repeat = '';
+      repeatUntil = '';
+      picked = [];
     }, 'Scheduled. You can change or cancel it under Scheduled messages.');
   const saveSched = (id: string) =>
     act(`es${id}`, async () => {
       const at = whenToIso(schedWhen);
       if (!at) throw new ApiError('Choose the date and time to send it.', 400);
-      await api.editScheduledChat(group.groupId, id, schedText, at);
+      await api.editScheduledChat(group.groupId, id, schedText, at, schedRepeat !== '' ? { repeat: schedRepeat } : {});
       editingSched = '';
     }, 'Saved.');
   const addPeople = () =>
@@ -356,9 +366,16 @@
           </ul>
         {/if}
         <label class="f">Send later (optional) <input type="datetime-local" bind:value={later} /></label>
-        {#if later}<p class="quiet">{scheduleExplainer}</p>{/if}
+        {#if later}
+          <p class="quiet">{scheduleExplainer}</p>
+          <label class="f">Repeat <select bind:value={repeat}>{#each repeatChoices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select></label>
+          {#if repeat !== ''}
+            <label class="f">Repeat until (optional) <input type="datetime-local" bind:value={repeatUntil} /></label>
+            <p class="quiet">{repeatExplainer}</p>
+          {/if}
+        {/if}
         <div class="acts">
-          {#if later}<Button busy={busy === 'schedule'} disabled={text.trim() === ''} onclick={() => void schedule()}>Schedule</Button>{/if}
+          {#if later}<Button busy={busy === 'schedule'} disabled={text.trim() === '' && picked.length === 0} onclick={() => void schedule()}>Schedule</Button>{/if}
         </div>
         <div class="acts"><Button busy={busy === 'send'} disabled={text.trim() === '' && picked.length === 0} onclick={() => void send()}>Send</Button></div>
       {/if}
@@ -421,11 +438,16 @@
           {#if editingSched === x.id}
             <label class="f">Message <textarea rows="2" maxlength="4000" bind:value={schedText}></textarea></label>
             <label class="f">Send at <input type="datetime-local" bind:value={schedWhen} /></label>
+            {#if !x.files || x.files.length === 0}
+              <label class="f">Repeat <select bind:value={schedRepeat}>{#each repeatChoices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select></label>
+            {/if}
             <div class="acts"><Button busy={busy === `es${x.id}`} onclick={() => void saveSched(x.id)}>Save</Button><Button variant="secondary" onclick={() => (editingSched = '')}>Cancel editing</Button></div>
           {:else}
             <span>{x.text}</span>
+            {#if x.repeat}<span class="quiet">{repeatLabel(x.repeat)}{x.repeatUntil ? `, until ${sentAt(x.repeatUntil)}` : ''}</span>{/if}
+            {#if x.files && x.files.length > 0}<span class="quiet">With {x.files.map((f) => f.name).join(', ')}</span>{/if}
             <div class="acts">
-              {#if x.state !== 'failed'}<Button variant="secondary" onclick={() => { editingSched = x.id; schedText = x.text; schedWhen = isoToLocal(x.sendAt); }}>Change</Button>{/if}
+              {#if x.state !== 'failed'}<Button variant="secondary" onclick={() => { editingSched = x.id; schedText = x.text; schedWhen = isoToLocal(x.sendAt); schedRepeat = x.repeat ?? ''; }}>Change</Button>{/if}
               {#if x.state === 'held'}<Button busy={busy === `sh${x.id}`} onclick={() => void act(`sh${x.id}`, () => api.sendHeldChat(group.groupId, x.id), 'Sent.')}>Send now</Button>{/if}
               <Button variant="secondary" busy={busy === `cs${x.id}`} onclick={() => void act(`cs${x.id}`, () => api.cancelScheduledChat(group.groupId, x.id), 'Cancelled. Nothing was sent.')}>Cancel this message</Button>
             </div>

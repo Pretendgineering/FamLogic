@@ -17206,6 +17206,12 @@ export interface components {
             sendAt: string;
             /** @description Needed when scheduling, ignored when changing. */
             conversationId?: string;
+            /** @description Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files. */
+            attachmentIds?: string[];
+            /** @description daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months. */
+            repeat?: string;
+            /** @description RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out. */
+            repeatUntil?: string;
         };
         ChatScheduled: {
             id: string;
@@ -17216,6 +17222,11 @@ export interface components {
             state: string;
             /** @description Why it is held or failed, in plain words. */
             reason?: string;
+            /** @description daily, weekly or monthly when it repeats. */
+            repeat?: string;
+            repeatUntil?: string;
+            /** @description Files that will go with it. */
+            files?: components["schemas"]["ChatAttachment"][];
         };
         ChatScheduledList: {
             scheduled: components["schemas"]["ChatScheduled"][];

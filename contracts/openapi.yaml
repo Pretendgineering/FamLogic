@@ -38304,6 +38304,9 @@ components:
         text: {type: string}
         sendAt: {type: string, description: "RFC 3339."}
         conversationId: {type: string, description: "Needed when scheduling, ignored when changing."}
+        attachmentIds: {type: array, items: {type: string}, description: "Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files."}
+        repeat: {type: string, description: "daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months."}
+        repeatUntil: {type: string, description: "RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out."}
     ChatScheduled:
       type: object
       required: [id, conversationId, text, sendAt, state]
@@ -38314,6 +38317,9 @@ components:
         sendAt: {type: string}
         state: {type: string, description: "pending, held (waiting for the sender to look at it) or failed."}
         reason: {type: string, description: "Why it is held or failed, in plain words."}
+        repeat: {type: string, description: "daily, weekly or monthly when it repeats."}
+        repeatUntil: {type: string}
+        files: {type: array, items: {$ref: '#/components/schemas/ChatAttachment'}, description: "Files that will go with it."}
     ChatScheduledList:
       type: object
       required: [scheduled]

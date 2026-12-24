@@ -5996,8 +5996,17 @@ type ChatReviewRead struct {
 
 // ChatScheduleNew defines model for ChatScheduleNew.
 type ChatScheduleNew struct {
+	// AttachmentIds Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files.
+	AttachmentIds *[]string `json:"attachmentIds,omitempty"`
+
 	// ConversationId Needed when scheduling, ignored when changing.
 	ConversationId *string `json:"conversationId,omitempty"`
+
+	// Repeat daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months.
+	Repeat *string `json:"repeat,omitempty"`
+
+	// RepeatUntil RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out.
+	RepeatUntil *string `json:"repeatUntil,omitempty"`
 
 	// SendAt RFC 3339.
 	SendAt string `json:"sendAt"`
@@ -6007,11 +6016,18 @@ type ChatScheduleNew struct {
 // ChatScheduled defines model for ChatScheduled.
 type ChatScheduled struct {
 	ConversationId string `json:"conversationId"`
-	Id             string `json:"id"`
+
+	// Files Files that will go with it.
+	Files *[]ChatAttachment `json:"files,omitempty"`
+	Id    string            `json:"id"`
 
 	// Reason Why it is held or failed, in plain words.
 	Reason *string `json:"reason,omitempty"`
-	SendAt string  `json:"sendAt"`
+
+	// Repeat daily, weekly or monthly when it repeats.
+	Repeat      *string `json:"repeat,omitempty"`
+	RepeatUntil *string `json:"repeatUntil,omitempty"`
+	SendAt      string  `json:"sendAt"`
 
 	// State pending, held (waiting for the sender to look at it) or failed.
 	State string `json:"state"`

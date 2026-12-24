@@ -468,6 +468,19 @@ func (s *Service) AttachTo(ctx context.Context, a records.Actor, id, ownerID str
 	return nil
 }
 
+// MoveAttached hands a file that belongs to one owner (such as a scheduled chat message) to another (the message
+// it became), without anyone being able to open it in between. It does nothing for a file owned by someone else.
+func (s *Service) MoveAttached(ctx context.Context, groupID, fromOwner, toOwner, id string) error {
+	res, err := s.DB.ExecContext(ctx, `UPDATE blobs SET record_id = ? WHERE id = ? AND group_id = ? AND record_id = ? AND state = 'attached'`, toOwner, id, groupID, fromOwner)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
+	}
+	return nil
+}
+
 // Forget deletes a file: its key is cleared first (so it can never be read
 // again), then the bytes are removed. A person can forget their own pending
 // upload; a module forgets the files of a record it has removed with
