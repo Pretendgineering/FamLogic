@@ -90,14 +90,16 @@ type Task struct {
 	// Reminders are minutes before the due time; OnlyKinds and ExceptKinds optionally hold a reminder back from someone whose kind of day does not fit (Proposed).
 	Reminders              []int
 	OnlyKinds, ExceptKinds []string
-	Owner                  string
-	Private                bool
-	Audience               policy.Audience
-	CompletedAt            string
-	CompletedBy            string
-	History                []Entry
-	CreatedAt              time.Time
-	UpdatedAt              time.Time
+	// PlaceID ties the task to a saved place: arriving there while it is open reminds its people (Proposed).
+	PlaceID     string
+	Owner       string
+	Private     bool
+	Audience    policy.Audience
+	CompletedAt string
+	CompletedBy string
+	History     []Entry
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
 }
 
 // Service stores and changes tasks.
@@ -111,6 +113,8 @@ type Service struct {
 	Kind   func(ctx context.Context, group, subject, date string) (kind, setBy string, err error)
 	// Zone is a person's home time zone (an IANA name); nil or empty means UTC. It decides which day a due time falls on for that person.
 	Zone func(ctx context.Context, group, member string) string
+	// PlaceKnown says whether a person may see a saved place, so a task is only tied to one they can. Nil accepts none.
+	PlaceKnown func(ctx context.Context, a records.Actor, place string) bool
 	// Events hears that a task was made or finished, by id and kind only; nil turns it off.
 	Events interface {
 		Emit(ctx context.Context, groupID, kind, recordID string)
@@ -162,6 +166,7 @@ type CreateInput struct {
 	Recurrence             *Recurrence
 	Reminders              []int
 	OnlyKinds, ExceptKinds []string
+	PlaceID                string
 	// Audience is nil for a private task when nobody is assigned. Anything shared
 	// is named here, or follows from assigning people.
 	Audience *policy.Audience
@@ -228,6 +233,9 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Task, er
 	if err := in.check(); err != nil {
 		return Task{}, err
 	}
+	if err := s.checkPlace(ctx, a, in.PlaceID); err != nil {
+		return Task{}, err
+	}
 	if in.ChangeID == "" {
 		return Task{}, fmt.Errorf("%w: missing change id", ErrBad)
 	}
@@ -277,7 +285,7 @@ func (s *Service) Create(ctx context.Context, a Actor, in CreateInput) (Task, er
 	payload := map[string]any{
 		"title": strings.TrimSpace(in.Title), "notes": in.Notes, "priority": pri, "status": StatusOpen,
 		"start": in.Start, "due": in.Due, "assignees": toAny(assignees), "prerequisites": []any{},
-		"reminders": intsAny(in.Reminders), "onlyKinds": toAny(in.OnlyKinds), "exceptKinds": toAny(in.ExceptKinds),
+		"reminders": intsAny(in.Reminders), "onlyKinds": toAny(in.OnlyKinds), "exceptKinds": toAny(in.ExceptKinds), "placeId": in.PlaceID,
 		"history": []any{entry(s.now(), me, "created")},
 	}
 	var items []any

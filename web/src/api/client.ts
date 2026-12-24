@@ -145,6 +145,9 @@ export type LedgerGoal = components['schemas']['LedgerGoal'];
 export type LedgerContribution = components['schemas']['LedgerContribution'];
 export type LedgerBudgetRequest = components['schemas']['LedgerBudgetRequest'];
 export type LedgerGoalRequest = components['schemas']['LedgerGoalRequest'];
+export type LedgerImportPreview = components['schemas']['LedgerImportPreview'];
+export type LedgerPreviewRow = components['schemas']['LedgerPreviewRow'];
+export type LedgerCsvMapping = components['schemas']['LedgerCsvMapping'];
 export type LedgerSplit = components['schemas']['LedgerSplit'];
 export type LedgerTransactionRequest = components['schemas']['LedgerTransactionRequest'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
@@ -906,6 +909,10 @@ export class Api {
   deleteLedgerGoal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/goals/${encodeURIComponent(id)}`);
   addLedgerContribution = (groupId: string, goalId: string, body: { date: string; amount: number; note?: string; changeId: string }) =>
     this.call<LedgerGoal>('POST', `${this.ledgerPath(groupId)}/goals/${encodeURIComponent(goalId)}/contributions`, body);
+  previewLedgerImport = (groupId: string, body: { accountId: string; format: 'csv' | 'ofx' | 'qfx'; content: string; mapping?: LedgerCsvMapping }) =>
+    this.call<LedgerImportPreview>('POST', `${this.ledgerPath(groupId)}/imports/preview`, body);
+  importLedgerRows = (groupId: string, body: { accountId: string; rows: { date: string; amount: number; payee?: string; note?: string; fitid?: string }[]; changeId: string }) =>
+    this.call<{ added: number }>('POST', `${this.ledgerPath(groupId)}/imports`, body);
   addLedgerTransfer = (groupId: string, body: { fromAccountId: string; toAccountId: string; date: string; amount: number; note?: string; changeId: string }) =>
     this.call<{ transactions: LedgerTransaction[] }>('POST', `${this.ledgerPath(groupId)}/transfers`, body);
   trackers = (groupId: string) => this.call<{ trackers: Tracker[] }>('GET', this.progressPath(groupId));

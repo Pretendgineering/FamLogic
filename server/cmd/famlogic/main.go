@@ -399,8 +399,15 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return err
 	}}
 	fenceSvc.OnArrive = func(ctx context.Context, group, account, place string) error {
-		_, err := snoozeSvc.Arrived(ctx, group, account, place)
+		if _, err := snoozeSvc.Arrived(ctx, group, account, place); err != nil {
+			return err
+		}
+		_, err := taskSvc.Arrived(ctx, group, account, place)
 		return err
+	}
+	taskSvc.PlaceKnown = func(ctx context.Context, a records.Actor, place string) bool {
+		_, err := placeSvc.Get(ctx, a, place)
+		return err == nil
 	}
 	boardSvc.Notify = outbox
 	boardSvc.Events = calendarSvc // a notice linked to an event expires with it

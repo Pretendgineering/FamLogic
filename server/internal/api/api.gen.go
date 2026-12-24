@@ -2578,6 +2578,87 @@ func (e LedgerCategoryRequestFlow) Valid() bool {
 	}
 }
 
+// Defines values for LedgerCsvMappingDateOrder.
+const (
+	Dmy LedgerCsvMappingDateOrder = "dmy"
+	Iso LedgerCsvMappingDateOrder = "iso"
+	Mdy LedgerCsvMappingDateOrder = "mdy"
+)
+
+// Valid indicates whether the value is a known member of the LedgerCsvMappingDateOrder enum.
+func (e LedgerCsvMappingDateOrder) Valid() bool {
+	switch e {
+	case Dmy:
+		return true
+	case Iso:
+		return true
+	case Mdy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerCsvMappingDecimal.
+const (
+	Dot   LedgerCsvMappingDecimal = "."
+	Empty LedgerCsvMappingDecimal = ","
+)
+
+// Valid indicates whether the value is a known member of the LedgerCsvMappingDecimal enum.
+func (e LedgerCsvMappingDecimal) Valid() bool {
+	switch e {
+	case Dot:
+		return true
+	case Empty:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerImportPreviewRequestFormat.
+const (
+	LedgerImportPreviewRequestFormatCsv LedgerImportPreviewRequestFormat = "csv"
+	LedgerImportPreviewRequestFormatOfx LedgerImportPreviewRequestFormat = "ofx"
+	LedgerImportPreviewRequestFormatQfx LedgerImportPreviewRequestFormat = "qfx"
+)
+
+// Valid indicates whether the value is a known member of the LedgerImportPreviewRequestFormat enum.
+func (e LedgerImportPreviewRequestFormat) Valid() bool {
+	switch e {
+	case LedgerImportPreviewRequestFormatCsv:
+		return true
+	case LedgerImportPreviewRequestFormatOfx:
+		return true
+	case LedgerImportPreviewRequestFormatQfx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerPreviewRowStatus.
+const (
+	Duplicate LedgerPreviewRowStatus = "duplicate"
+	New       LedgerPreviewRowStatus = "new"
+	Possible  LedgerPreviewRowStatus = "possible"
+)
+
+// Valid indicates whether the value is a known member of the LedgerPreviewRowStatus enum.
+func (e LedgerPreviewRowStatus) Valid() bool {
+	switch e {
+	case Duplicate:
+		return true
+	case New:
+		return true
+	case Possible:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LedgerReportLineFlow.
 const (
 	LedgerReportLineFlowExpense LedgerReportLineFlow = "expense"
@@ -4848,19 +4929,19 @@ func (e ListHomeOffersParamsBox) Valid() bool {
 
 // Defines values for ExportLocationHistoryParamsFormat.
 const (
-	Csv ExportLocationHistoryParamsFormat = "csv"
-	Gpx ExportLocationHistoryParamsFormat = "gpx"
-	Kml ExportLocationHistoryParamsFormat = "kml"
+	ExportLocationHistoryParamsFormatCsv ExportLocationHistoryParamsFormat = "csv"
+	ExportLocationHistoryParamsFormatGpx ExportLocationHistoryParamsFormat = "gpx"
+	ExportLocationHistoryParamsFormatKml ExportLocationHistoryParamsFormat = "kml"
 )
 
 // Valid indicates whether the value is a known member of the ExportLocationHistoryParamsFormat enum.
 func (e ExportLocationHistoryParamsFormat) Valid() bool {
 	switch e {
-	case Csv:
+	case ExportLocationHistoryParamsFormatCsv:
 		return true
-	case Gpx:
+	case ExportLocationHistoryParamsFormatGpx:
 		return true
-	case Kml:
+	case ExportLocationHistoryParamsFormatKml:
 		return true
 	default:
 		return false
@@ -7362,8 +7443,11 @@ type CreateTaskRequest struct {
 	Notes       *string   `json:"notes,omitempty"`
 
 	// OnlyKinds Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
-	OnlyKinds *[]string                  `json:"onlyKinds,omitempty"`
-	Priority  *CreateTaskRequestPriority `json:"priority,omitempty"`
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
+
+	// PlaceId Optional. A saved place the person can see. Arriving there while the task is open reminds the people it is assigned to, at most once every half hour.
+	PlaceId  *string                    `json:"placeId,omitempty"`
+	Priority *CreateTaskRequestPriority `json:"priority,omitempty"`
 
 	// Reminders Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
 	Reminders *[]int      `json:"reminders,omitempty"`
@@ -8030,8 +8114,11 @@ type EditTaskRequest struct {
 	Notes       *string          `json:"notes,omitempty"`
 
 	// OnlyKinds Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
-	OnlyKinds *[]string                `json:"onlyKinds,omitempty"`
-	Priority  *EditTaskRequestPriority `json:"priority,omitempty"`
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
+
+	// PlaceId Replaces the place. An empty string takes the task off its place.
+	PlaceId  *string                  `json:"placeId,omitempty"`
+	Priority *EditTaskRequestPriority `json:"priority,omitempty"`
 
 	// Reminders Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
 	Reminders *[]int      `json:"reminders,omitempty"`
@@ -9522,6 +9609,30 @@ type LedgerContributionRequest struct {
 	Note     *string `json:"note,omitempty"`
 }
 
+// LedgerCsvMapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+type LedgerCsvMapping struct {
+	Amount int `json:"amount"`
+	Credit int `json:"credit"`
+	Date   int `json:"date"`
+
+	// DateOrder Needed when the dates are slashed and the file does not show which comes first.
+	DateOrder *LedgerCsvMappingDateOrder `json:"dateOrder,omitempty"`
+	Debit     int                        `json:"debit"`
+
+	// Decimal Left out to work it out from each number.
+	Decimal   *LedgerCsvMappingDecimal `json:"decimal,omitempty"`
+	Delimiter *string                  `json:"delimiter,omitempty"`
+	HasHeader bool                     `json:"hasHeader"`
+	Note      int                      `json:"note"`
+	Payee     int                      `json:"payee"`
+}
+
+// LedgerCsvMappingDateOrder Needed when the dates are slashed and the file does not show which comes first.
+type LedgerCsvMappingDateOrder string
+
+// LedgerCsvMappingDecimal Left out to work it out from each number.
+type LedgerCsvMappingDecimal string
+
 // LedgerCurrency defines model for LedgerCurrency.
 type LedgerCurrency struct {
 	Code string `json:"code"`
@@ -9578,6 +9689,77 @@ type LedgerGoalRequest struct {
 	Name     string  `json:"name"`
 	Target   int64   `json:"target"`
 }
+
+// LedgerImportChosenRow defines model for LedgerImportChosenRow.
+type LedgerImportChosenRow struct {
+	Amount     int64   `json:"amount"`
+	CategoryId *string `json:"categoryId,omitempty"`
+	Date       string  `json:"date"`
+	Fitid      *string `json:"fitid,omitempty"`
+	Note       *string `json:"note,omitempty"`
+	Payee      *string `json:"payee,omitempty"`
+}
+
+// LedgerImportPreview defines model for LedgerImportPreview.
+type LedgerImportPreview struct {
+	Currency string    `json:"currency"`
+	Format   string    `json:"format"`
+	Headers  *[]string `json:"headers,omitempty"`
+
+	// Mapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+	Mapping *LedgerCsvMapping `json:"mapping,omitempty"`
+
+	// Problem Set, with no rows, when a CSV file could not be read yet: the headers and mapping are returned so the person can choose the columns, the date order or the number style.
+	Problem *string            `json:"problem,omitempty"`
+	Rows    []LedgerPreviewRow `json:"rows"`
+
+	// Warnings Lines that were left out and why; they never repeat what the file said.
+	Warnings []string `json:"warnings"`
+}
+
+// LedgerImportPreviewRequest defines model for LedgerImportPreviewRequest.
+type LedgerImportPreviewRequest struct {
+	AccountId string `json:"accountId"`
+
+	// Content The text of the file, at most 1 MB.
+	Content string                           `json:"content"`
+	Format  LedgerImportPreviewRequestFormat `json:"format"`
+
+	// Mapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+	Mapping *LedgerCsvMapping `json:"mapping,omitempty"`
+}
+
+// LedgerImportPreviewRequestFormat defines model for LedgerImportPreviewRequest.Format.
+type LedgerImportPreviewRequestFormat string
+
+// LedgerImportRequest defines model for LedgerImportRequest.
+type LedgerImportRequest struct {
+	AccountId string                  `json:"accountId"`
+	ChangeId  string                  `json:"changeId"`
+	Rows      []LedgerImportChosenRow `json:"rows"`
+}
+
+// LedgerImportResult defines model for LedgerImportResult.
+type LedgerImportResult struct {
+	Added int `json:"added"`
+}
+
+// LedgerPreviewRow defines model for LedgerPreviewRow.
+type LedgerPreviewRow struct {
+	Amount int64   `json:"amount"`
+	Date   string  `json:"date"`
+	Fitid  *string `json:"fitid,omitempty"`
+	Index  int     `json:"index"`
+
+	// MatchId The transaction already in the account that this row matched.
+	MatchId *string                `json:"matchId,omitempty"`
+	Note    *string                `json:"note,omitempty"`
+	Payee   *string                `json:"payee,omitempty"`
+	Status  LedgerPreviewRowStatus `json:"status"`
+}
+
+// LedgerPreviewRowStatus defines model for LedgerPreviewRow.Status.
+type LedgerPreviewRowStatus string
 
 // LedgerReportLine defines model for LedgerReportLine.
 type LedgerReportLine struct {
@@ -12545,8 +12727,11 @@ type Task struct {
 	Notes string   `json:"notes"`
 
 	// OnlyKinds Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
-	OnlyKinds     *[]string    `json:"onlyKinds,omitempty"`
-	Owner         string       `json:"owner"`
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
+	Owner     string    `json:"owner"`
+
+	// PlaceId Optional. A saved place this task is tied to. When someone it is assigned to (or its owner) arrives there while the task is still open, they are reminded, at most once every half hour.
+	PlaceId       *string      `json:"placeId,omitempty"`
 	Prerequisites []string     `json:"prerequisites"`
 	Priority      TaskPriority `json:"priority"`
 	Private       bool         `json:"private"`
@@ -14137,6 +14322,12 @@ type UpdateLedgerGoalJSONRequestBody = LedgerGoalRequest
 
 // AddLedgerContributionJSONRequestBody defines body for AddLedgerContribution for application/json ContentType.
 type AddLedgerContributionJSONRequestBody = LedgerContributionRequest
+
+// ImportLedgerRowsJSONRequestBody defines body for ImportLedgerRows for application/json ContentType.
+type ImportLedgerRowsJSONRequestBody = LedgerImportRequest
+
+// PreviewLedgerImportJSONRequestBody defines body for PreviewLedgerImport for application/json ContentType.
+type PreviewLedgerImportJSONRequestBody = LedgerImportPreviewRequest
 
 // AddLedgerTransactionJSONRequestBody defines body for AddLedgerTransaction for application/json ContentType.
 type AddLedgerTransactionJSONRequestBody = LedgerTransactionRequest
