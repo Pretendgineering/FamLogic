@@ -19365,6 +19365,60 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/use-soon:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listMealsUsingFoodDueSoon
+      summary: Recipes that use food in the pantry that is due soon
+      description: Recipes I may see with an ingredient matching food due within the given days or already past its date, the ones using the most first. Worked out on the server with no outside service. Nothing is planned or changed, and a date passing removes nothing. Needs view on meals and on pantry.
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: within
+          in: query
+          required: false
+          description: Days ahead, 7 if left out, at most 30
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MealUseSoonList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meals/suggestions:
     parameters:
       - name: groupId
@@ -41302,6 +41356,18 @@ components:
         recipeId: {type: string}
         times: {type: integer, description: "How often it was planned in the last six months"}
         lastPlanned: {type: string, description: "The most recent day it was planned, such as 2026-12-21"}
+    MealUseSoon:
+      type: object
+      required: [recipeId, title, uses]
+      properties:
+        recipeId: {type: string}
+        title: {type: string}
+        uses: {type: array, items: {type: string}, description: "The food due soon that this recipe uses"}
+    MealUseSoonList:
+      type: object
+      required: [recipes]
+      properties:
+        recipes: {type: array, items: {$ref: '#/components/schemas/MealUseSoon'}}
     MealSuggestions:
       type: object
       required: [suggestions]

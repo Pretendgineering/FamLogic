@@ -1,0 +1,1 @@
+| 2026-12-24 | The Meal Planner suggests recipes that use food due soon: whole-word name match against pantry batches due within 7 days or past their date, the ones using the most first. A suggestion only; nothing is planned or removed, and dietary warnings are unchanged. Proposed: the coordinator's pick, not Taylor's | [S22 task 21](status/S22-meals.md) |

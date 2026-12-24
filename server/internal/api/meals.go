@@ -166,6 +166,34 @@ func mealRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MealService) {
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
+	route("GET "+base+"/use-soon", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		us, ok := ms.(interface {
+			UseSoon(ctx context.Context, a records.Actor, within int) ([]meals.UseSoon, error)
+		})
+		if !ok {
+			writeError(w, http.StatusNotFound, "not found")
+			return
+		}
+		within := 7
+		if v := r.URL.Query().Get("within"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 30 {
+				writeError(w, http.StatusBadRequest, "within is a number of days, 1 to 30")
+				return
+			}
+			within = n
+		}
+		list, err := us.UseSoon(r.Context(), a, within)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := MealUseSoonList{Recipes: make([]MealUseSoon, 0, len(list))}
+		for _, x := range list {
+			out.Recipes = append(out.Recipes, MealUseSoon{RecipeId: x.RecipeID, Title: x.Title, Uses: x.Uses})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
 	route("GET "+base+"/suggestions", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		sg, ok := ms.(interface {
 			Suggestions(ctx context.Context, a records.Actor, day string, avoidDays, limit int) ([]meals.Suggestion, error)

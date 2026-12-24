@@ -7511,6 +7511,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meals/use-soon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Recipes that use food in the pantry that is due soon
+         * @description Recipes I may see with an ingredient matching food due within the given days or already past its date, the ones using the most first. Worked out on the server with no outside service. Nothing is planned or changed, and a date passing removes nothing. Needs view on meals and on pantry.
+         */
+        get: operations["listMealsUsingFoodDueSoon"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meals/suggestions": {
         parameters: {
             query?: never;
@@ -17323,6 +17345,15 @@ export interface components {
             times: number;
             /** @description The most recent day it was planned, such as 2026-12-21 */
             lastPlanned: string;
+        };
+        MealUseSoon: {
+            recipeId: string;
+            title: string;
+            /** @description The food due soon that this recipe uses */
+            uses: string[];
+        };
+        MealUseSoonList: {
+            recipes: components["schemas"]["MealUseSoon"][];
         };
         MealSuggestions: {
             suggestions: components["schemas"]["MealSuggestion"][];
@@ -43957,6 +43988,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MealShoppingPreview"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMealsUsingFoodDueSoon: {
+        parameters: {
+            query?: {
+                /** @description Days ahead, 7 if left out, at most 30 */
+                within?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MealUseSoonList"];
                 };
             };
             /** @description Not valid. */

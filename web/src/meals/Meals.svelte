@@ -2,7 +2,7 @@
   // The meal plan: a week of slots. A meal moves by pressing, holding and
   // dragging it to another day or slot, or with Alt and the arrow keys.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Meal, type MealPreviewLine, type MealSuggestion, type Member, type Recipe, type Task } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Meal, type MealPreviewLine, type MealSuggestion, type MealUseSoon, type Member, type Recipe, type Task } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -105,12 +105,15 @@
   const mealsIn = (day: string, slot: string) => list.filter((m) => m.day === day && m.slot === slot);
 
   let ideas = $state<MealSuggestion[]>([]);
+  let useSoon = $state<MealUseSoon[]>([]);
   function startPlan(day: string, slot: string) {
     planning = { day, slot };
     recipeId = '';
     text = '';
     servings = '4';
     ideas = [];
+    useSoon = [];
+    api.mealsUsingFoodDueSoon(group.groupId).then((r) => { if (planning?.day === day) useSoon = r.recipes; }).catch(() => {});
     // Ideas from past weeks are a convenience: a failure just leaves the list empty.
     api.mealSuggestions(group.groupId, day).then((r) => { if (planning?.day === day) ideas = r.suggestions; }).catch(() => {});
   }
@@ -341,6 +344,14 @@
 
 {#if planning}
   <Dialog open={true} title="Plan {planning.slot} on {dayLabel(planning.day)}" onclose={() => (planning = null)}>
+    {#if useSoon.length}
+      <div class="chips" role="group" aria-label="Meals that use food due soon">
+        <span class="quiet">Uses food due soon</span>
+        {#each useSoon as u (u.recipeId)}
+          <button type="button" class="idea" onclick={() => (recipeId = u.recipeId)}>{u.title} (uses {u.uses.join(', ')})</button>
+        {/each}
+      </div>
+    {/if}
     {#if ideas.length}
       <div class="chips" role="group" aria-label="Meals you have had before">
         <span class="quiet">Had before</span>

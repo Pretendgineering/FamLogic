@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/ids"
@@ -211,4 +212,26 @@ func (s *Service) CloseLot(ctx context.Context, a records.Actor, id, how string)
 		}
 	}
 	return l, cur, nil
+}
+
+// DueSoon names the food in open batches due within the given days or already past their date,
+// lower-cased and without repeats. It changes nothing. Needs view.
+func (s *Service) DueSoon(ctx context.Context, a records.Actor, within int) ([]string, error) {
+	if within <= 0 {
+		within = 7
+	}
+	ls, err := s.Lots(ctx, a, within)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, l := range ls {
+		n := strings.ToLower(strings.TrimSpace(l.Name))
+		if n != "" && !seen[n] {
+			seen[n] = true
+			out = append(out, n)
+		}
+	}
+	return out, nil
 }
