@@ -330,6 +330,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	hookSvc := &webhooks.Service{DB: db, Seal: keyring, Gate: hookGate{agentSvc, taskSvc}}
 	taskSvc.Events = hookSvc
 	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc, DB: db}
+	exportSvc.Trips = tripSvc
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	taskSvc.Zone, calendarSvc.Zone = placeSvc.HomeZone, placeSvc.HomeZone

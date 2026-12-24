@@ -1842,6 +1842,7 @@ const (
 	ExportRequestModulesMeetings  ExportRequestModules = "meetings"
 	ExportRequestModulesRecipes   ExportRequestModules = "recipes"
 	ExportRequestModulesTasks     ExportRequestModules = "tasks"
+	ExportRequestModulesTrips     ExportRequestModules = "trips"
 )
 
 // Valid indicates whether the value is a known member of the ExportRequestModules enum.
@@ -1858,6 +1859,8 @@ func (e ExportRequestModules) Valid() bool {
 	case ExportRequestModulesRecipes:
 		return true
 	case ExportRequestModulesTasks:
+		return true
+	case ExportRequestModulesTrips:
 		return true
 	default:
 		return false

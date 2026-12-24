@@ -33,6 +33,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"github.com/pretendgineering/famlogic/server/internal/trips"
 )
 
 // ErrBad is returned for a request that names no module, an unknown one or a bad date.
@@ -46,6 +47,7 @@ const (
 	ModAlbums    = "albums"
 	ModMeetings  = "meetings"
 	ModRecipes   = "recipes"
+	ModTrips     = "trips"
 )
 
 type moduleInfo struct{ id, label, formats string }
@@ -57,6 +59,7 @@ var modules = []moduleInfo{
 	{ModAlbums, "Photo albums", "the original pictures, with a captions list"},
 	{ModMeetings, "Family meetings: topics, notes, jobs and minutes", "Markdown"},
 	{ModRecipes, "Recipes", "Markdown"},
+	{ModTrips, "Trips: itinerary and the bookings you may read", "Markdown"},
 }
 
 // Tasks is what the export reads from the task service.
@@ -92,6 +95,14 @@ type Recipes interface {
 	List(ctx context.Context, a records.Actor) ([]recipes.Recipe, error)
 }
 
+// Trips is what the export reads from trip planning. Each call answers only what the person may read, so a
+// booking they may not see (its confirmation number) is never in the export.
+type Trips interface {
+	Trips(ctx context.Context, a records.Actor) ([]trips.Trip, error)
+	Itinerary(ctx context.Context, a records.Actor, tripID string) ([]trips.Stop, error)
+	Bookings(ctx context.Context, a records.Actor, tripID string) ([]trips.Booking, error)
+}
+
 // Files is what the export reads from the file store. It opens a file only if the person may read it.
 type Files interface {
 	Info(ctx context.Context, a records.Actor, id string) (blobs.Blob, error)
@@ -107,6 +118,7 @@ type Service struct {
 	Files     Files
 	Meetings  Meetings
 	Recipes   Recipes
+	Trips     Trips
 	// Member answers the actor's membership id in their group, so records written by others are marked shared.
 	Member func(ctx context.Context, a records.Actor) (string, error)
 	Now    func() time.Time
@@ -154,6 +166,8 @@ func (s *Service) available(id string) bool {
 		return s.Meetings != nil
 	case ModRecipes:
 		return s.Recipes != nil
+	case ModTrips:
+		return s.Trips != nil
 	}
 	return false
 }
@@ -270,6 +284,12 @@ func (s *Service) Preview(ctx context.Context, a records.Actor, r Request) (Prev
 				return Preview{}, err
 			}
 			l.Count = len(rs)
+		case ModTrips:
+			ts, err := s.Trips.Trips(ctx, a)
+			if err != nil && !errors.Is(err, trips.ErrNotAllowed) {
+				return Preview{}, err
+			}
+			l.Count = len(ts)
 		}
 		p.Included = append(p.Included, l)
 	}
@@ -533,6 +553,37 @@ func (s *Service) write(ctx context.Context, a records.Actor, r Request, w io.Wr
 		}
 	}
 
+	if want[ModTrips] {
+		ts, err := s.Trips.Trips(ctx, a)
+		if err != nil && !errors.Is(err, trips.ErrNotAllowed) {
+			return err
+		}
+		counts[ModTrips] = len(ts)
+		used := map[string]int{}
+		for _, t := range ts {
+			stops, err := s.Trips.Itinerary(ctx, a, t.ID)
+			if err != nil && !errors.Is(err, trips.ErrNotAllowed) {
+				return err
+			}
+			books, err := s.Trips.Bookings(ctx, a, t.ID)
+			if err != nil && !errors.Is(err, trips.ErrNotAllowed) {
+				return err
+			}
+			name := safe(strings.TrimSpace(t.Start + " " + t.Name))
+			used[name]++
+			if used[name] > 1 {
+				name = fmt.Sprintf("%s (%d)", name, used[name])
+			}
+			note := ""
+			if t.Owner != mine {
+				note = "shared with you"
+			}
+			if err := b.add("trips/"+name+".md", note, []byte(tripMarkdown(t, stops, books))); err != nil {
+				return err
+			}
+		}
+	}
+
 	made := b.now.Format(time.RFC3339)
 	mods := make([]string, 0, len(want))
 	for _, m := range modules {
@@ -724,6 +775,69 @@ func recipeMarkdown(r recipes.Recipe) string {
 	}
 	if r.Source != "" {
 		fmt.Fprintf(&b, "\nSource: %s\n", r.Source)
+	}
+	return b.String()
+}
+
+func tripMarkdown(t trips.Trip, stops []trips.Stop, books []trips.Booking) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\n", t.Name)
+	if t.Destination != "" {
+		fmt.Fprintf(&b, "Destination: %s\n\n", t.Destination)
+	}
+	if t.Start != "" {
+		fmt.Fprintf(&b, "Dates: %s to %s\n\n", t.Start, t.End)
+	}
+	if len(t.Guests) > 0 {
+		fmt.Fprintf(&b, "Guests: %s\n\n", strings.Join(t.Guests, ", "))
+	}
+	if t.Notes != "" {
+		fmt.Fprintf(&b, "%s\n\n", t.Notes)
+	}
+	if len(stops) > 0 {
+		b.WriteString("## Itinerary\n\n")
+		day := "\x00"
+		for _, st := range stops {
+			if st.Day != day {
+				day = st.Day
+				h := st.Day
+				if h == "" {
+					h = "Not yet scheduled"
+				}
+				fmt.Fprintf(&b, "### %s\n\n", h)
+			}
+			line := st.Title
+			if st.Start != "" {
+				line = st.Start + " " + line
+			}
+			if st.Place != "" {
+				line += ", " + st.Place
+			}
+			fmt.Fprintf(&b, "- %s\n", line)
+			if st.Notes != "" {
+				fmt.Fprintf(&b, "  %s\n", st.Notes)
+			}
+		}
+		b.WriteString("\n")
+	}
+	if len(books) > 0 {
+		b.WriteString("## Bookings\n\n")
+		for _, bk := range books {
+			line := bk.Title
+			if bk.Provider != "" {
+				line += " with " + bk.Provider
+			}
+			if bk.Reference != "" {
+				line += ", reference " + bk.Reference
+			}
+			if bk.Expires != "" {
+				line += ", runs out " + bk.Expires
+			}
+			fmt.Fprintf(&b, "- %s\n", line)
+			if bk.Notes != "" {
+				fmt.Fprintf(&b, "  %s\n", bk.Notes)
+			}
+		}
 	}
 	return b.String()
 }
