@@ -1,6 +1,8 @@
 package org.famlogic.feature.launcher
 
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -25,17 +27,24 @@ class SetUpScreensTest {
     @get:Rule val rule = createComposeRule()
     private val dir get() = File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots").apply { mkdirs() }
 
-    private fun show(name: String, content: @Composable () -> Unit) {
-        rule.setContent { FamTheme(UiPrefs(), systemDark = false) { content() } }
-        rule.waitForIdle()
-        rule.onRoot().captureRoboImage(File(dir, "$name.png").path)
-    }
-
+    /** A rule can set its content once, so one screen switches between the steps and each is drawn in turn. */
     private fun steps(device: String) {
-        show("$device-setup-1-device") { SetUpDevice(onChoose = {}) }
-        show("$device-setup-2-home-app") { HomeAppStep(onChoose = {}, onLater = {}) }
-        show("$device-setup-3-shared-screen") { SharedScreenStep("https://famlogic.home", onOpen = {}, onBack = {}) }
-        show("$device-setup-4-this-device") { ThisDeviceCard(ThisDevice(DeviceKind.Kids, false, {}, {})) }
+        var step by mutableIntStateOf(0)
+        rule.setContent {
+            FamTheme(UiPrefs(), systemDark = false) {
+                when (step) {
+                    0 -> SetUpDevice(onChoose = {})
+                    1 -> HomeAppStep(onChoose = {}, onLater = {})
+                    2 -> SharedScreenStep("https://famlogic.home", onOpen = {}, onBack = {})
+                    else -> ThisDeviceCard(ThisDevice(DeviceKind.Kids, false, {}, {}))
+                }
+            }
+        }
+        for ((i, name) in listOf("device", "home-app", "shared-screen", "this-device").withIndex()) {
+            step = i
+            rule.waitForIdle()
+            rule.onRoot().captureRoboImage(File(dir, "$device-setup-${i + 1}-$name.png").path)
+        }
     }
 
     @Test @Config(sdk = [35], qualifiers = "w390dp-h1800dp-xxhdpi")
