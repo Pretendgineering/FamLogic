@@ -11371,6 +11371,84 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/boards/{boardId}/notices/taken-down:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: boardId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listTakenDownBoardNotices
+      summary: Notices taken down in the last 30 days
+      description: Newest first, at most 100, of the notices I may put back (my own, or anyone's for a Group Admin). A notice stays here for 30 days after it was taken down.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The notices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BoardNoticeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/notices/{noticeId}/restore:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: noticeId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: putBackBoardNotice
+      summary: Put a taken-down notice back
+      description: Puts a notice that was taken down in the last 30 days back on its board. Only its author, or a Group Admin, may.
+      tags: [board]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Put back.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, too long ago, or it is not mine to put back.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/notices/{noticeId}/acknowledge:
     parameters:
       - name: groupId
@@ -37606,6 +37684,9 @@ components:
           description: Ask people to acknowledge the notice.
         changeId:
           type: string
+        notify:
+          type: boolean
+          description: "Tell the other people who can read the board that there is a new notice. The usual is yes; left out means yes."
     CalendarShareRule:
       type: object
       required: [member]

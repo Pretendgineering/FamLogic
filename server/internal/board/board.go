@@ -145,7 +145,10 @@ type NoticeInput struct {
 	Event       string
 	EventAt     string
 	EventOffset int
-	ChangeID    string
+	// Notify tells the other people who can read the board that there is a new notice. The caller sets it:
+	// the usual is yes, unless the poster says not to.
+	Notify   bool
+	ChangeID string
 }
 
 func str(m map[string]any, k string) string { v, _ := m[k].(string); return v }
@@ -339,7 +342,61 @@ func (s *Service) CreateNotice(ctx context.Context, a Actor, in NoticeInput) (No
 	}
 	n := noticeOf(res.Record)
 	n.CanRemove = true // the author may always remove their own notice
+	if in.Notify {
+		s.tellAboutNew(ctx, a, n)
+	}
 	return n, nil
+}
+
+// TakenDownFor is how long a removed notice can still be put back.
+const TakenDownFor = 30 * 24 * time.Hour
+
+// TakenDown lists the notices of a board that were taken down in the last 30 days and that this member may
+// put back: their own, or anyone's for a Group Admin. Newest first.
+func (s *Service) TakenDown(ctx context.Context, a Actor, boardID string) ([]Notice, error) {
+	if _, _, err := s.board(ctx, a, boardID); err != nil {
+		return nil, err
+	}
+	bin, err := s.Records.RecycleBin(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	cutoff := s.now().Add(-TakenDownFor)
+	out := []Notice{}
+	for _, d := range bin {
+		if d.Family != Family || d.DeletedAt.Before(cutoff) {
+			continue
+		}
+		r, err := s.Records.GetDeleted(ctx, a, d.ID)
+		if err != nil || str(r.Payload, "kind") != kindNotice || str(r.Payload, "board") != boardID {
+			continue
+		}
+		n := noticeOf(r)
+		n.CanRemove = true
+		out = append(out, n)
+		if len(out) == 100 {
+			break
+		}
+	}
+	return out, nil
+}
+
+// PutBack takes a notice that was taken down within the last 30 days back onto its board.
+func (s *Service) PutBack(ctx context.Context, a Actor, id string) error {
+	r, err := s.Records.GetDeleted(ctx, a, id)
+	if err != nil || r.Family != Family || str(r.Payload, "kind") != kindNotice {
+		return ErrNotFound
+	}
+	bin, err := s.Records.RecycleBin(ctx, a)
+	if err != nil {
+		return err
+	}
+	for _, d := range bin {
+		if d.ID == id && !d.DeletedAt.Before(s.now().Add(-TakenDownFor)) {
+			return s.Records.Restore(ctx, a, id)
+		}
+	}
+	return ErrNotFound
 }
 
 // Notices lists a board's notices this member may read: pinned first, then by

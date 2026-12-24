@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { addDays, addMonths, byDay, daysOf, monthGrid, range, weekDays, weekStart } from './dates';
+import { addDays, addMonths, byDay, daysOf, listDays, monthGrid, moveAnchor, range, weekDays, weekStart, workWeekDays } from './dates';
 
 describe('calendar dates', () => {
   it('adds days and months as calendar dates', () => {
@@ -36,5 +36,19 @@ describe('calendar dates', () => {
       { ...base, eventId: 'c', start: '2026-12-24T08:00:00Z', end: '2026-12-24T08:30:00Z', allDay: false },
     ]);
     expect(m.get('2026-12-24')!.map((o) => o.eventId)).toEqual(['a', 'c', 'b']);
+  });
+
+  it('shows the work week as Monday to Friday whichever day the week starts on', () => {
+    expect(workWeekDays('2026-12-23')).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25']);
+    expect(workWeekDays('2026-12-27')).toEqual(['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25']); // a Sunday
+    expect(range('workweek', '2026-12-23', 0)).toEqual({ first: '2026-12-21', after: '2026-12-26' });
+    expect(moveAnchor('workweek', '2026-12-23', 1)).toBe('2026-12-30');
+  });
+
+  it('shows three days from the one in front of you and moves three at a time', () => {
+    expect(listDays('threeday', '2026-12-30', 1)).toEqual(['2026-12-30', '2026-12-31', '2027-01-01']);
+    expect(range('threeday', '2026-12-30', 1)).toEqual({ first: '2026-12-30', after: '2027-01-02' });
+    expect(moveAnchor('threeday', '2026-12-30', 1)).toBe('2027-01-02');
+    expect(moveAnchor('threeday', '2026-12-30', -1)).toBe('2026-12-27');
   });
 });

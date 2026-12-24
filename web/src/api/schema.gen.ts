@@ -4451,6 +4451,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/boards/{boardId}/notices/taken-down": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                boardId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Notices taken down in the last 30 days
+         * @description Newest first, at most 100, of the notices I may put back (my own, or anyone's for a Group Admin). A notice stays here for 30 days after it was taken down.
+         */
+        get: operations["listTakenDownBoardNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/notices/{noticeId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a taken-down notice back
+         * @description Puts a notice that was taken down in the last 30 days back on its board. Only its author, or a Group Admin, may.
+         */
+        post: operations["putBackBoardNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/notices/{noticeId}/acknowledge": {
         parameters: {
             query?: never;
@@ -15483,6 +15529,8 @@ export interface components {
             /** @description Ask people to acknowledge the notice. */
             required?: boolean;
             changeId: string;
+            /** @description Tell the other people who can read the board that there is a new notice. The usual is yes; left out means yes. */
+            notify?: boolean;
         };
         CalendarShareRule: {
             /** @description A membership id, or "*" for everyone the calendar reaches. A person's own rule replaces the "*" rule. */
@@ -32837,6 +32885,95 @@ export interface operations {
                 };
             };
             /** @description No such group, board or notice, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listTakenDownBoardNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                boardId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The notices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardNoticeList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    putBackBoardNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Put back. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, too long ago, or it is not mine to put back. */
             404: {
                 headers: {
                     [name: string]: unknown;
