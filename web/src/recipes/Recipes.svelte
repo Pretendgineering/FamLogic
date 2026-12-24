@@ -9,6 +9,7 @@
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import TwoPane from '../ui/TwoPane.svelte';
   import Cooking from './Cooking.svelte';
   import { line, parseQuantity, stepsFrom } from './words';
 
@@ -21,6 +22,7 @@
   let busy = $state('');
   let openId = $state('');
   let cooking = $state<Recipe | null>(null);
+  const current = $derived(list.find((x) => x.id === openId) ?? null);
   let servingsFor = $state<Record<string, number>>({});
   let scaled = $state<Record<string, RecipeIngredient[]>>({});
   let making = $state(false);
@@ -126,41 +128,46 @@
     {#if list.length === 0}
       <EmptyState what="No recipes yet. Save the ones the family cooks again and again." />
     {:else}
-      <ul class="list">
-        {#each list as r (r.id)}
-          <li class="card">
-            <div class="head">
-              <div class="grow">
-                <div class="title">{r.title}</div>
-                <div class="meta"><span>Serves {r.servings}</span><span>{r.audience === 'group' ? 'Shown to the group' : 'Private'}</span><span>Version {r.rev}</span></div>
+      <TwoPane showDetail={!!current} empty="Pick a recipe on the left." list={rows} detail={pane} />
+        {#snippet rows()}
+          <ul class="list">
+            {#each list as r (r.id)}
+              <li class="card">
+                <button type="button" class={["head", { selected: openId === r.id }]} aria-label={`Open ${r.title}`} onclick={() => toggle(r)}>
+                  <span class="title">{r.title}</span>
+                  <span class="meta"><span>Serves {r.servings}</span><span>{r.audience === 'group' ? 'Shown to the group' : 'Private'}</span></span>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/snippet}
+        {#snippet pane()}
+          {#each current ? [current] : [] as r (r.id)}
+            <div class="body">
+              <h3 class="rtitle">{r.title}</h3>
+              <p class="quiet">Version {r.rev}</p>
+              <label class="f">Servings
+                <input type="number" min="1" max="200" value={servingsFor[r.id] ?? r.servings} onchange={(e) => void show(r, Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value))))} />
+              </label>
+              <h3 class="sub section-label">Ingredients</h3>
+              <ul class="plain">{#each scaled[r.id] ?? r.ingredients as g, i (i)}<li>{line(g)}</li>{/each}</ul>
+              {#if (servingsFor[r.id] ?? r.servings) !== r.servings}<p class="quiet">This is a preview. The saved recipe still serves {r.servings}.</p>{/if}
+              <h3 class="sub section-label">Steps</h3>
+              <ol class="plain">{#each r.steps as st, i (i)}<li>{st}</li>{/each}</ol>
+              <div class="acts">
+                <Button onclick={() => (cooking = r)}>Cook {r.title}</Button>
+                <Button variant="secondary" onclick={() => window.print()}>Print {r.title}</Button>
+                <span class="back"><Button variant="secondary" onclick={() => (openId = '')}>All recipes</Button></span>
               </div>
-              <Button variant="secondary" onclick={() => toggle(r)}>{openId === r.id ? `Close ${r.title}` : `Open ${r.title}`}</Button>
-            </div>
-            {#if openId === r.id}
-              <div class="body">
-                <label class="f">Servings
-                  <input type="number" min="1" max="200" value={servingsFor[r.id] ?? r.servings} onchange={(e) => void show(r, Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value) || r.servings)))} />
-                </label>
-                <h3 class="sub section-label">Ingredients</h3>
-                <ul class="plain">{#each scaled[r.id] ?? r.ingredients as g, i (i)}<li>{line(g)}</li>{/each}</ul>
-                {#if (servingsFor[r.id] ?? r.servings) !== r.servings}<p class="quiet">This is a preview. The saved recipe still serves {r.servings}.</p>{/if}
-                <h3 class="sub section-label">Steps</h3>
-                <ol class="plain">{#each r.steps as st, i (i)}<li>{st}</li>{/each}</ol>
+              {#if r.canEdit}
                 <div class="acts">
-                  <Button onclick={() => (cooking = r)}>Cook {r.title}</Button>
-                  <Button variant="secondary" onclick={() => window.print()}>Print {r.title}</Button>
+                  <Button variant="secondary" onclick={() => startEdit(r)}>Edit {r.title}</Button>
+                  <Button variant="secondary" busy={busy === 'r' + r.id} onclick={() => act('r' + r.id, () => api.retireRecipe(group.groupId, r.id))}>Retire {r.title}</Button>
                 </div>
-                {#if r.canEdit}
-                  <div class="acts">
-                    <Button variant="secondary" onclick={() => startEdit(r)}>Edit {r.title}</Button>
-                    <Button variant="secondary" busy={busy === 'r' + r.id} onclick={() => act('r' + r.id, () => api.retireRecipe(group.groupId, r.id))}>Retire {r.title}</Button>
-                  </div>
-                {/if}
-              </div>
-            {/if}
-          </li>
-        {/each}
-      </ul>
+              {/if}
+            </div>
+          {/each}
+        {/snippet}
     {/if}
   </section>
 </Card>
@@ -231,9 +238,14 @@
   .recipes { display: grid; gap: var(--s3); min-width: 0; }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); min-width: 0; }
   .list > li { min-width: 0; }
-  .card { min-width: 0; display: grid; gap: var(--s2); background: var(--c-surface); border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2) var(--s3); }
-  .head { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
-  .grow { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+  .card { min-width: 0; }
+  .head {
+    font: inherit; width: 100%; display: grid; gap: var(--s1); text-align: left; cursor: pointer;
+    min-height: var(--control-min); padding: var(--s2) var(--s3); color: var(--c-text);
+    background: var(--c-surface); border: 1px solid var(--c-line); box-shadow: var(--shadow); border-radius: var(--r-field);
+  }
+  .head.selected { background: var(--c-accent-soft); }
+  .rtitle { margin: 0; font-size: var(--font-card); }
   .title { font-weight: 600; }
   .meta { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); color: var(--c-muted); font-size: var(--font-hint); }
   .body { display: grid; gap: var(--s2); min-width: 0; }
