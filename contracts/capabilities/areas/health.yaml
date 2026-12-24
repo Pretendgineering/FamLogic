@@ -1,14 +1,14 @@
 # Health (S29, spec 06AS). Private by default: a person keeps and reads their own records, and nothing here lets
 # anyone read another person's. Being a Group Admin or a parent grants no access to anyone's records; caregiver
-# grants arrive in a later task. Preset values are Proposed (coordinator's pick, not the owner's): everyone but a
+# grants (care_for, end_care, S29 task 5) are named people only. Preset values are Proposed (coordinator's pick, not the owner's): everyone but a
 # friend keeps their own record.
 id: health
 label: "Health"
 order: 200
-actions: [view, create_personal, edit_own, delete_own, restore, manage_area]
+actions: [view, create_personal, edit_own, delete_own, restore, manage_area, care_for, end_care]
 grants:
-  adult: [view, create_personal, edit_own, delete_own, restore]
-  teenager: [view, create_personal, edit_own, delete_own, restore]
-  older_child: [view, create_personal, edit_own, delete_own, restore]
+  adult: [view, create_personal, edit_own, delete_own, restore, care_for, end_care]
+  teenager: [view, create_personal, edit_own, delete_own, restore, end_care]
+  older_child: [view, create_personal, edit_own, delete_own, restore, end_care]
   younger_child: [view, create_personal, edit_own, delete_own, restore]
-  grandparent: [view, create_personal, edit_own, delete_own, restore]
+  grandparent: [view, create_personal, edit_own, delete_own, restore, end_care]

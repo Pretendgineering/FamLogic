@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -51,7 +52,10 @@ func (f *fakeID) Current(_ context.Context, _, _ string, touch bool) (screenid.I
 }
 func (f *fakeID) Clear(context.Context, string) error { f.who = nil; f.cleared++; return nil }
 
-type fakeMine struct{ asked tasks.Actor }
+type fakeMine struct {
+	asked tasks.Actor
+	done  []string
+}
 
 func (f *fakeMine) List(_ context.Context, a tasks.Actor, _ string) ([]tasks.Task, error) {
 	f.asked = a
@@ -61,6 +65,54 @@ func (f *fakeMine) List(_ context.Context, a tasks.Actor, _ string) ([]tasks.Tas
 		{ID: "t3", Title: "Someone else's", Status: "open", Assignees: []string{"m_pat"}},
 		{ID: "t4", Title: "Done", Status: "done", Assignees: []string{"m_robin"}},
 	}, nil
+}
+
+func (f *fakeMine) Get(ctx context.Context, a tasks.Actor, id string) (tasks.Task, error) {
+	all, _ := f.List(ctx, a, "tasks")
+	for _, t := range all {
+		if t.ID == id {
+			t.Revision = 3
+			return t, nil
+		}
+	}
+	return tasks.Task{}, tasks.ErrNotFound
+}
+func (f *fakeMine) Complete(_ context.Context, a tasks.Actor, id string, base int, _ string) (tasks.Task, error) {
+	f.asked = a
+	f.done = append(f.done, fmt.Sprintf("%s@%d", id, base))
+	return tasks.Task{ID: id}, nil
+}
+
+func TestScreenCompletesOnlyThePersonsOwnOpenTasksWhereAllowed(t *testing.T) {
+	sc := displays.Screen{GroupID: "grp1", Display: displays.Screened{ID: "ds1"}}
+	sc.Viewer.Identify = true
+	fi, fm := &fakeID{}, &fakeMine{}
+	mux := http.NewServeMux()
+	screenIdentityRoutes(mux, fi, fm, func(w http.ResponseWriter, r *http.Request) (displays.Screen, bool) { return sc, true })
+	post := func(id string) int {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("POST", "/v1/display/me/tasks/"+id+"/complete", nil))
+		return rec.Code
+	}
+	if c := post("t2"); c != 404 {
+		t.Fatalf("off until the screen allows it: %d", c)
+	}
+	sc.Viewer.IdentifyComplete = true
+	if c := post("t2"); c != 401 {
+		t.Fatalf("nobody identified: %d", c)
+	}
+	fi.who = &screenid.Identity{MembershipID: "m_robin", FirstName: "Robin", AccountID: "acc_robin"}
+	for _, id := range []string{"t3", "t4", "nope"} {
+		if c := post(id); c != 404 {
+			t.Fatalf("someone else's, done or unknown task %s: %d", id, c)
+		}
+	}
+	if len(fm.done) != 0 {
+		t.Fatalf("nothing completed yet: %v", fm.done)
+	}
+	if c := post("t2"); c != 200 || len(fm.done) != 1 || fm.done[0] != "t2@3" || fm.asked.AccountID != "acc_robin" || fi.touched == 0 {
+		t.Fatalf("own open task done as that person: %d %v %+v touched %d", c, fm.done, fm.asked, fi.touched)
+	}
 }
 
 func TestScreenIdentificationRoutes(t *testing.T) {

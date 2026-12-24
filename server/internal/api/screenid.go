@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"sort"
 	"time"
@@ -83,6 +84,12 @@ func screenPinRoutes(mux *http.ServeMux, id Identity, gs Groups, pins ScreenPins
 // myDayLister is the part of the task service a screen uses for the person at it.
 type myDayLister interface {
 	List(ctx context.Context, a tasks.Actor, tab string) ([]tasks.Task, error)
+}
+
+// screenCompleter is the part of Tasks that marks a task done as a person.
+type screenCompleter interface {
+	Get(ctx context.Context, a tasks.Actor, id string) (tasks.Task, error)
+	Complete(ctx context.Context, a tasks.Actor, id string, base int, changeID string) (tasks.Task, error)
 }
 
 // screenIdentityRoutes lets a paired screen identify the person at it and show their
@@ -194,6 +201,52 @@ func screenIdentityRoutes(mux *http.ServeMux, si screenIdentity, tk myDayLister,
 		}
 		answer(w, r, sc, who, http.StatusOK)
 	})
+	if done, ok := tk.(screenCompleter); ok {
+		// The person at the screen marks one of their own open tasks done, as themselves and
+		// with their own permissions. It runs only where an admin allowed it for this screen,
+		// and only for someone identified now; touching the screen extends the time.
+		mux.HandleFunc("POST /v1/display/me/tasks/{taskId}/complete", func(w http.ResponseWriter, r *http.Request) {
+			sc, ok := allowed(w, r)
+			if !ok {
+				return
+			}
+			if !sc.Viewer.IdentifyComplete {
+				writeError(w, http.StatusNotFound, "this screen does not do that")
+				return
+			}
+			who, here, err := si.Current(r.Context(), sc.GroupID, sc.Display.ID, true)
+			if err != nil {
+				writeError(w, http.StatusInternalServerError, "something went wrong")
+				return
+			}
+			if !here {
+				writeError(w, http.StatusUnauthorized, "nobody is identified at this screen")
+				return
+			}
+			a := tasks.Actor{AccountID: who.AccountID, GroupID: sc.GroupID}
+			t, err := done.Get(r.Context(), a, r.PathValue("taskId"))
+			mine := false
+			for _, m := range t.Assignees {
+				mine = mine || m == who.MembershipID
+			}
+			if err != nil || t.Status != "open" || !mine {
+				writeError(w, http.StatusNotFound, "that is not one of your open tasks")
+				return
+			}
+			if _, err := done.Complete(r.Context(), a, t.ID, t.Revision, fmt.Sprintf("screen-%s-%d", t.ID, t.Revision)); err != nil {
+				switch {
+				case errors.Is(err, tasks.ErrBlocked):
+					writeError(w, http.StatusConflict, "this task is waiting on others")
+				case errors.Is(err, tasks.ErrNotAllowed), errors.Is(err, tasks.ErrNotFound):
+					writeError(w, http.StatusNotFound, "that is not one of your open tasks")
+				default:
+					writeError(w, http.StatusInternalServerError, "something went wrong")
+				}
+				return
+			}
+			answer(w, r, sc, who, http.StatusOK)
+		})
+	}
 	mux.HandleFunc("DELETE /v1/display/identify", func(w http.ResponseWriter, r *http.Request) {
 		sc, ok := allowed(w, r)
 		if !ok {

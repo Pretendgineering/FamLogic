@@ -6,7 +6,7 @@
   import { ApiError } from '../api/client';
   import type { ScreenApi, ScreenIdentity } from './screenApi';
 
-  let { api, onopen }: { api: ScreenApi; onopen?: (open: boolean) => void } = $props();
+  let { api, onopen, canComplete = false }: { api: ScreenApi; onopen?: (open: boolean) => void; canComplete?: boolean } = $props();
 
   type Mode = 'closed' | 'people' | 'pin' | 'day';
   let mode = $state<Mode>('closed');
@@ -109,6 +109,19 @@
     }
   }
 
+  async function finish(id: string) {
+    busy = true;
+    try {
+      me = await api.completeScreenTask(id);
+      error = '';
+      void touched();
+    } catch (e) {
+      error = e instanceof ApiError && e.status === 409 ? 'That one is waiting on something else.' : e instanceof ApiError && e.status === 401 ? 'Time is up. Enter your PIN again.' : 'Cannot reach the server. Check the connection and try again.';
+    } finally {
+      busy = false;
+    }
+  }
+
   async function leave() {
     try {
       await api.leaveScreen();
@@ -155,10 +168,11 @@
         {:else}
           <ul>
             {#each me.tasks as t (t.id)}
-              <li><span>{t.title}</span>{#if t.due}<small>{t.due}</small>{/if}</li>
+              <li><span>{t.title}</span>{#if t.due}<small>{t.due}</small>{/if}{#if canComplete}<button type="button" disabled={busy} aria-label={`Mark ${t.title} done`} onclick={() => void finish(t.id)}>Done</button>{/if}</li>
             {/each}
           </ul>
         {/if}
+        {#if error}<p role="alert">{error}</p>{/if}
         <p class="quiet" aria-live="off">Back to the shared view in {left} seconds, or touch the screen to stay.</p>
         <button type="button" onclick={() => void leave()}>Done</button>
       {/if}

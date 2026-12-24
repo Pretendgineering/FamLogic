@@ -114,3 +114,52 @@ func TestCreateInDir(t *testing.T) {
 		t.Fatalf("%q %v", p, err)
 	}
 }
+
+// A new install makes its first backup at start while the monthly check first looks at the folder. The
+// check must never meet the archive half written: it reads as "cannot read this backup: wrong key".
+func TestAHalfWrittenBackupIsNeverListedAndAFinishedOneChecks(t *testing.T) {
+	db, _ := fresh(t)
+	key, _ := crypto.NewKey()
+	dir := filepath.Join(t.TempDir(), "backups")
+	seen := -1
+	duringWrite = func(d string) {
+		files, _ := List(d)
+		seen = len(files)
+	}
+	defer func() { duringWrite = nil }()
+	p, err := CreateInDir(context.Background(), db, key, dir, time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC), Sources{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if seen != 0 {
+		t.Fatalf("%d backups were listed while one was still being written", seen)
+	}
+	files, _ := List(dir)
+	if len(files) != 1 || files[0] != p {
+		t.Fatalf("after: %v", files)
+	}
+	f, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if err := Verify(context.Background(), f, key); err != nil {
+		t.Fatalf("a finished backup made with this key must verify: %v", err)
+	}
+	// What a stopped server left behind is cleared once it is old, and only then.
+	old := filepath.Join(dir, unfinishedPrefix+"famlogic-old.flbk")
+	fresh := filepath.Join(dir, unfinishedPrefix+"famlogic-new.flbk")
+	for _, n := range []string{old, fresh} {
+		if err := os.WriteFile(n, []byte("x"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.Chtimes(old, time.Now().Add(-3*time.Hour), time.Now().Add(-3*time.Hour))
+	sweepUnfinished(dir, time.Now())
+	if _, err := os.Stat(old); err == nil {
+		t.Error("an old unfinished file was kept")
+	}
+	if _, err := os.Stat(fresh); err != nil {
+		t.Error("a recent unfinished file was removed")
+	}
+}

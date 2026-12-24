@@ -8310,6 +8310,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/health/care": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who may read health records, and whose I may read
+         * @description The care grants I am part of. Those over my own records, those that make me a carer, and, for a Group Admin, those over people who cannot end access themselves. Each says whether I may end it.
+         */
+        get: operations["listHealthCare"];
+        put?: never;
+        /**
+         * Let a carer read chosen sections of health records
+         * @description A person names their own carers when their preset lets them end access. For a person whose preset does not, a Group Admin names them. The carer must be someone who may care for health records. Naming is never automatic.
+         */
+        post: operations["nameHealthCarer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a carer's access at once
+         * @description The person the records belong to may when their preset lets them. The carer may step down. A Group Admin may for a person who cannot end access themselves.
+         */
+        delete: operations["endHealthCare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{memberId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the sections of someone's health records that I was given
+         * @description Read only. A carer sees only the sections the grant names, and each read is on the audit log. Without a grant the answer is not found.
+         */
+        get: operations["readHealthCareRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -9414,6 +9486,28 @@ export interface paths {
         get: operations["getScreenIdentity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/me/tasks/{taskId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of my own open tasks done from this screen
+         * @description Only for the person identified at this screen, only on a screen an admin allowed it for, and only for an open task assigned to that person that they may complete on their own device. It is done as that person, with their own permissions, and answers with the screen's identity as it now stands.
+         */
+        post: operations["completeScreenTask"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12919,6 +13013,41 @@ export interface components {
             endedOn: string;
         };
         HealthConditionList: {
+            conditions: components["schemas"]["HealthCondition"][];
+        };
+        HealthCareGrant: {
+            id: string;
+            /** @description The membership the records belong to. */
+            subject: string;
+            /** @description The membership that may read them. */
+            carer: string;
+            sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            /** @description A day, when the access ends by itself. Left out when it lasts until it is ended. */
+            endsOn?: string;
+            namedBy: string;
+            createdAt: string;
+            /** @description The records are mine. */
+            mine: boolean;
+            /** @description I may end this access now. */
+            canEnd: boolean;
+        };
+        HealthCareList: {
+            grants: components["schemas"]["HealthCareGrant"][];
+        };
+        NameHealthCarerRequest: {
+            /** @description The membership that may read. */
+            carer: string;
+            /** @description The membership the records belong to. Leave out for my own. */
+            subject?: string;
+            /** @description Leave out for every section. */
+            sections?: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            /** @description A day, when the access ends by itself. */
+            endsOn?: string;
+        };
+        HealthCareRecords: {
+            sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            entries: components["schemas"]["HealthEntry"][];
+            medicines: components["schemas"]["HealthMedicine"][];
             conditions: components["schemas"]["HealthCondition"][];
         };
         AddHealthConditionRequest: {
@@ -16670,6 +16799,8 @@ export interface components {
             identify?: boolean;
             /** @description How long the screen stays identified with nobody touching it. 60 when left out. */
             identifySeconds?: number;
+            /** @description The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify. */
+            identifyComplete?: boolean;
         };
         Display: {
             id: string;
@@ -45508,6 +45639,197 @@ export interface operations {
             };
         };
     };
+    listHealthCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    nameHealthCarer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameHealthCarerRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareGrant"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    endHealthCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readHealthCareRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareRecords"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listTrackers: {
         parameters: {
             query?: never;
@@ -48942,6 +49264,55 @@ export interface operations {
             };
             /** @description This screen does not identify people. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    completeScreenTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenIdentity"];
+                };
+            };
+            /** @description This screen is not paired, or nobody is identified at it. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not do that, or that is not one of the person's open tasks. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The task is waiting on something else. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

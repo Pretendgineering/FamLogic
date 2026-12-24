@@ -5,9 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
-	"slices"
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/albums"
@@ -90,6 +90,10 @@ func apiDisplayViewer(v displays.Viewer) DisplayViewer {
 	if v.Identify {
 		id := true
 		out.Identify = &id
+	}
+	if v.IdentifyComplete {
+		c := true
+		out.IdentifyComplete = &c
 	}
 	if v.IdentifySeconds > 0 {
 		n := v.IdentifySeconds
@@ -177,6 +181,9 @@ func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService
 		}
 		if in.Viewer.Identify != nil {
 			x.Viewer.Identify = *in.Viewer.Identify
+		}
+		if in.Viewer.IdentifyComplete != nil {
+			x.Viewer.IdentifyComplete = *in.Viewer.IdentifyComplete
 		}
 		if in.Viewer.IdentifySeconds != nil {
 			x.Viewer.IdentifySeconds = *in.Viewer.IdentifySeconds

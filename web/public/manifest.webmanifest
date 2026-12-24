@@ -1,0 +1,28 @@
+{
+  "name": "FamLogic",
+  "short_name": "FamLogic",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#5e4e9a",
+  "theme_color": "#5e4e9a",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

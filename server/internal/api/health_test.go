@@ -198,3 +198,90 @@ func TestHealthEntriesAPI(t *testing.T) {
 		t.Fatalf("delete: %d", rec.Code)
 	}
 }
+
+func TestHealthCareGrantsAPI(t *testing.T) {
+	dir := t.TempDir()
+	db, err := testdb.Open(filepath.Join(dir, "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ms, _ := migrate.Embedded()
+	if _, err := migrate.Up(db, ms, dir, time.Now); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	svc, _ := identity.NewService(db, identity.Params{Memory: 8, Time: 1, Threads: 1}, nil)
+	jules, _ := svc.CreateAccount(ctx, "Jules", pw)
+	robin, _ := svc.CreateAccount(ctx, "Robin", pw)
+	casey, _ := svc.CreateAccount(ctx, "Casey", pw)
+	gs := groups.NewService(db, time.Now)
+	cedar, _ := gs.Create(ctx, jules.ID, "Cedar", "Jules")
+	cat, _ := policy.Load()
+	ps := policy.NewService(db, cat, time.Now)
+	mem := map[string]string{"Jules": cedar.MembershipID}
+	for _, who := range []struct{ id, name, preset string }{{robin.ID, "Robin", "adult"}, {casey.ID, "Casey", "younger_child"}} {
+		inv, _ := gs.Invite(ctx, jules.ID, cedar.GroupID)
+		m, err := gs.Accept(ctx, who.id, inv.Token, who.name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		mem[who.name] = m.MembershipID
+		if err := ps.SetPreset(ctx, jules.ID, cedar.GroupID, m.MembershipID, who.preset); err != nil {
+			t.Fatal(err)
+		}
+	}
+	allow := func(ctx context.Context, acc, grp, area, action string) (bool, error) {
+		d, err := ps.Check(ctx, acc, grp, area, action)
+		return d.Allowed, err
+	}
+	master, _ := crypto.NewKey()
+	kr, _ := crypto.NewKeyring(ctx, db, master, nil, time.Now)
+	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
+	hs := &health.Service{Records: rs, Allow: allow, DB: db}
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Health: hs})
+	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
+	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
+	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
+	g := "/v1/groups/" + cedar.GroupID + "/health"
+	if rec := do(h, "POST", g+"/medicines", ct.Token, map[string]any{"name": "Cedar syrup", "dose": "5 ml", "changeId": "m1"}); rec.Code != 201 {
+		t.Fatalf("the child keeps a medicine: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g+"/care/"+mem["Casey"]+"/records", rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("a parent reads without being named: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/care", ct.Token, map[string]any{"carer": mem["Robin"]}); rec.Code != 403 {
+		t.Fatalf("a younger child named a carer: %d", rec.Code)
+	}
+	rec := do(h, "POST", g+"/care", jt.Token, map[string]any{"subject": mem["Casey"], "carer": mem["Robin"], "sections": []string{"medicines"}})
+	var gr HealthCareGrant
+	_ = json.Unmarshal(rec.Body.Bytes(), &gr)
+	if rec.Code != 201 || gr.Id == "" || len(gr.Sections) != 1 || gr.CanEnd != true {
+		t.Fatalf("name a carer: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "GET", g+"/care/"+mem["Casey"]+"/records", rt.Token, nil)
+	var rr HealthCareRecords
+	_ = json.Unmarshal(rec.Body.Bytes(), &rr)
+	if rec.Code != 200 || len(rr.Medicines) != 1 || rr.Medicines[0].Name != "Cedar syrup" || len(rr.Entries) != 0 {
+		t.Fatalf("a carer reads: %d %s", rec.Code, rec.Body.String())
+	}
+	// Reading is read-only and the Group Admin as such still reads nothing.
+	if rec := do(h, "GET", g+"/care/"+mem["Casey"]+"/records", jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("a Group Admin who is not the carer reads: %d", rec.Code)
+	}
+	rec = do(h, "GET", g+"/care", ct.Token, nil)
+	var l HealthCareList
+	_ = json.Unmarshal(rec.Body.Bytes(), &l)
+	if rec.Code != 200 || len(l.Grants) != 1 || !l.Grants[0].Mine || l.Grants[0].CanEnd {
+		t.Fatalf("the child sees who may read and cannot end it: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", g+"/care/"+gr.Id, ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("a younger child ended access: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/care/"+gr.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("the Group Admin ends it: %d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/care/"+mem["Casey"]+"/records", rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("read after it ended: %d", rec.Code)
+	}
+}

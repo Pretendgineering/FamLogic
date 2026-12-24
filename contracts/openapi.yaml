@@ -22068,6 +22068,161 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthCare
+      summary: Who may read health records, and whose I may read
+      description: The care grants I am part of. Those over my own records, those that make me a carer, and, for a Group Admin, those over people who cannot end access themselves. Each says whether I may end it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCareList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: nameHealthCarer
+      summary: Let a carer read chosen sections of health records
+      description: A person names their own carers when their preset lets them end access. For a person whose preset does not, a Group Admin names them. The carer must be someone who may care for health records. Naming is never automatic.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameHealthCarerRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCareGrant'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{grantId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: grantId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: endHealthCare
+      summary: End a carer's access at once
+      description: The person the records belong to may when their preset lets them. The carer may step down. A Group Admin may for a person who cannot end access themselves.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{memberId}/records:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: readHealthCareRecords
+      summary: Read the sections of someone's health records that I was given
+      description: Read only. A carer sees only the sections the grant names, and each read is on the audit log. Without a grant the answer is not found.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCareRecords'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/progress:
     parameters:
       - name: groupId
@@ -24805,6 +24960,48 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: This screen does not identify people.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/me/tasks/{taskId}/complete:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: completeScreenTask
+      summary: Mark one of my own open tasks done from this screen
+      description: >-
+        Only for the person identified at this screen, only on a screen an admin allowed it for, and only
+        for an open task assigned to that person that they may complete on their own device. It is done as
+        that person, with their own permissions, and answers with the screen's identity as it now stands.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenIdentity'
+        '401':
+          description: This screen is not paired, or nobody is identified at it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not do that, or that is not one of the person's open tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The task is waiting on something else.
           content:
             application/json:
               schema:
@@ -32957,6 +33154,55 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HealthCondition'
+    HealthCareGrant:
+      type: object
+      required: [id, subject, carer, sections, namedBy, createdAt, mine, canEnd]
+      properties:
+        id: {type: string}
+        subject: {type: string, description: "The membership the records belong to."}
+        carer: {type: string, description: "The membership that may read them."}
+        sections:
+          type: array
+          items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
+        endsOn: {type: string, description: "A day, when the access ends by itself. Left out when it lasts until it is ended."}
+        namedBy: {type: string}
+        createdAt: {type: string}
+        mine: {type: boolean, description: "The records are mine."}
+        canEnd: {type: boolean, description: "I may end this access now."}
+    HealthCareList:
+      type: object
+      required: [grants]
+      properties:
+        grants:
+          type: array
+          items: {$ref: '#/components/schemas/HealthCareGrant'}
+    NameHealthCarerRequest:
+      type: object
+      required: [carer]
+      properties:
+        carer: {type: string, description: "The membership that may read."}
+        subject: {type: string, description: "The membership the records belong to. Leave out for my own."}
+        sections:
+          type: array
+          description: "Leave out for every section."
+          items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
+        endsOn: {type: string, description: "A day, when the access ends by itself."}
+    HealthCareRecords:
+      type: object
+      required: [sections, entries, medicines, conditions]
+      properties:
+        sections:
+          type: array
+          items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/HealthEntry'}
+        medicines:
+          type: array
+          items: {$ref: '#/components/schemas/HealthMedicine'}
+        conditions:
+          type: array
+          items: {$ref: '#/components/schemas/HealthCondition'}
     AddHealthConditionRequest:
       type: object
       required: [kind, name, changeId]
@@ -38751,6 +38997,7 @@ components:
         albums: {type: array, items: {type: string}, description: 'Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed.'}
         identify: {type: boolean, description: 'People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.'}
         identifySeconds: {type: integer, minimum: 15, maximum: 300, description: 'How long the screen stays identified with nobody touching it. 60 when left out.'}
+        identifyComplete: {type: boolean, description: 'The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.'}
     Display:
       type: object
       required: [id, name, room, viewer, canEdit, paired]
