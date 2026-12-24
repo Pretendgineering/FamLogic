@@ -42,6 +42,8 @@ interface ShellBackend {
     val tools: org.famlogic.core.tools.ToolsBackend get() = org.famlogic.core.tools.NoToolsBackend
     val timelines: org.famlogic.core.timelines.TimelinesBackend get() = org.famlogic.core.timelines.NoTimelinesBackend
     val sync: org.famlogic.core.sync.SyncBackend get() = org.famlogic.core.sync.NoSyncBackend
+    /** This device's alerts from the family's own server, for showing as system notifications. */
+    val alerts: org.famlogic.core.alerts.AlertsBackend get() = org.famlogic.core.alerts.NoAlertsBackend
     val dietary: org.famlogic.core.dietary.DietaryBackend get() = org.famlogic.core.dietary.NoDietaryBackend
     /** Whether action badges may show for this group (false when the person has muted it). */
     suspend fun homeBadges(groupId: String): Boolean = false
@@ -158,6 +160,7 @@ class ApiBackend(
     override val cameras = org.famlogic.core.cameras.ApiCamerasBackend(baseUrl, client)
     override val vetVisits = org.famlogic.core.vet.ApiVetVisitBackend(baseUrl, client)
     override val sync = org.famlogic.core.sync.ApiSyncBackend(baseUrl, client)
+    override val alerts = org.famlogic.core.alerts.ApiAlertsBackend(baseUrl, client)
     override val wake = org.famlogic.core.wake.ApiWakeBackend(baseUrl, client)
     override val quickAdd = org.famlogic.core.quickadd.ApiQuickAddBackend(baseUrl, client)
     override val dayProfiles = org.famlogic.core.dayprofiles.ApiDayProfilesBackend(baseUrl, client)
