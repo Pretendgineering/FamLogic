@@ -79,4 +79,18 @@ func TestRemovingAChildFromAConversationDoesNotEndSupervisionOfIt(t *testing.T) 
 	if !found {
 		t.Fatal("the guardian lost what was written while the child was in")
 	}
+	// But nothing sent after the child was removed: supervision follows the child, who is no longer there.
+	f.tick(1)
+	if _, err := f.c.Send(ctx, f.pat, g.ID, "after the child left"); err != nil {
+		t.Fatal(err)
+	}
+	ms, err = f.c.Messages(ctx, f.jules, g.ID, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, m := range ms {
+		if m.Text == "after the child left" {
+			t.Fatal("the guardian reads messages sent after the supervised child was removed")
+		}
+	}
 }
