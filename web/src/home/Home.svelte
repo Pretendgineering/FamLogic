@@ -742,10 +742,12 @@
     height: 1px;
     pointer-events: none;
   }
+  /* The buttons keep a full-size touch target, but the row only takes the room the dots need: the target overlaps the space around it. */
   .pages {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s1);
+    margin-block: calc((var(--control-min) - 0.7rem) / -2);
   }
   .pagebtn {
     font: inherit;

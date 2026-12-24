@@ -2,6 +2,7 @@
   import { onMount } from 'svelte';
   import { Api, ApiError, type GroupMembership, type GroupPreset, type Profile, type InvitationStatus, type Member } from '../api/client';
   import { joinLink } from '../lib/join';
+  import { badgeFill, badgeInk } from '../home/people';
   import Card from '../ui/Card.svelte';
   import Button from '../ui/Button.svelte';
   import Banner from '../ui/Banner.svelte';
@@ -21,17 +22,8 @@
   let profiles = $state<Profile[]>([]);
   let open = $state('');
 
-  const palette = ['#8e24aa', '#d81bd8', '#26c6da', '#ef6c00', '#2e7d32', '#1565c0', '#c62828', '#6d4c41'];
-  const colorOf = (m: Member, i: number): string => {
-    const p = profiles.find((x) => x.member === m.membershipId);
-    return p && /^#[0-9a-fA-F]{6}$/.test(p.color) ? p.color : palette[i % palette.length];
-  };
-  // White on a light badge would not read, so the letter goes dark when the colour is light.
-  const inkOf = (hex: string): string => {
-    const n = parseInt(hex.slice(1), 16);
-    const l = 0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255);
-    return l > 150 ? '#1b1b1b' : '#ffffff';
-  };
+  const colorOf = (m: Member, i: number): string => badgeFill(profiles.find((x) => x.member === m.membershipId)?.color ?? '', i);
+  const inkOf = badgeInk;
   const letter = (m: Member): string => Array.from(m.displayName.trim())[0]?.toUpperCase() || '?';
 
   const sections = [
