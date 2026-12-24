@@ -386,3 +386,44 @@ func parseStoredRules(raw string) (*PageRules, error) {
 	}
 	return &r, nil
 }
+
+// Saved is one of a member's saved Homes, with the screen size and mode it is for.
+type Saved struct {
+	Surface string `json:"surface"`
+	Mode    string `json:"mode"`
+	Layout  Layout `json:"layout"`
+}
+
+// Saved lists every Home the member has saved, for their own export.
+func (s *Service) Saved(ctx context.Context, membershipID string) ([]Saved, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT surface, mode FROM home_layouts WHERE membership_id = ? ORDER BY surface, mode`, membershipID)
+	if err != nil {
+		return nil, err
+	}
+	var keys []Key
+	for rows.Next() {
+		k := Key{MembershipID: membershipID}
+		if err := rows.Scan(&k.Surface, &k.Mode); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		keys = append(keys, k)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return nil, err
+	}
+	rows.Close()
+	out := []Saved{}
+	for _, k := range keys {
+		l, err := s.Get(ctx, k)
+		if errors.Is(err, ErrNone) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, Saved{Surface: k.Surface, Mode: k.Mode, Layout: l})
+	}
+	return out, nil
+}

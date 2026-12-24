@@ -28,10 +28,12 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/meetings"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/trips"
 )
@@ -48,6 +50,7 @@ const (
 	ModMeetings  = "meetings"
 	ModRecipes   = "recipes"
 	ModTrips     = "trips"
+	ModPrefs     = "preferences"
 )
 
 type moduleInfo struct{ id, label, formats string }
@@ -60,6 +63,7 @@ var modules = []moduleInfo{
 	{ModMeetings, "Family meetings: topics, notes, jobs and minutes", "Markdown"},
 	{ModRecipes, "Recipes", "Markdown"},
 	{ModTrips, "Trips: itinerary and the bookings you may read", "Markdown"},
+	{ModPrefs, "Your preferences and saved Home layouts", "JSON"},
 }
 
 // Tasks is what the export reads from the task service.
@@ -103,6 +107,13 @@ type Trips interface {
 	Bookings(ctx context.Context, a records.Actor, tripID string) ([]trips.Booking, error)
 }
 
+// Preferences is what the export reads for a person's own choices and saved Homes. It is asked for the
+// person's own membership only; a Group Admin's locks and the defaults are not theirs and stay out.
+type Preferences interface {
+	Mine(ctx context.Context, groupID, membershipID string) ([]settings.Entry, error)
+	Saved(ctx context.Context, membershipID string) ([]homelayout.Saved, error)
+}
+
 // Files is what the export reads from the file store. It opens a file only if the person may read it.
 type Files interface {
 	Info(ctx context.Context, a records.Actor, id string) (blobs.Blob, error)
@@ -119,6 +130,7 @@ type Service struct {
 	Meetings  Meetings
 	Recipes   Recipes
 	Trips     Trips
+	Prefs     Preferences
 	// Member answers the actor's membership id in their group, so records written by others are marked shared.
 	Member func(ctx context.Context, a records.Actor) (string, error)
 	Now    func() time.Time
@@ -168,6 +180,8 @@ func (s *Service) available(id string) bool {
 		return s.Recipes != nil
 	case ModTrips:
 		return s.Trips != nil
+	case ModPrefs:
+		return s.Prefs != nil && s.Member != nil
 	}
 	return false
 }
@@ -290,6 +304,20 @@ func (s *Service) Preview(ctx context.Context, a records.Actor, r Request) (Prev
 				return Preview{}, err
 			}
 			l.Count = len(ts)
+		case ModPrefs:
+			me, err := s.Member(ctx, a)
+			if err != nil {
+				return Preview{}, err
+			}
+			ch, err := s.Prefs.Mine(ctx, a.GroupID, me)
+			if err != nil {
+				return Preview{}, err
+			}
+			hs, err := s.Prefs.Saved(ctx, me)
+			if err != nil {
+				return Preview{}, err
+			}
+			l.Count = len(ch) + len(hs)
 		}
 		p.Included = append(p.Included, l)
 	}
@@ -579,6 +607,28 @@ func (s *Service) write(ctx context.Context, a records.Actor, r Request, w io.Wr
 				note = "shared with you"
 			}
 			if err := b.add("trips/"+name+".md", note, []byte(tripMarkdown(t, stops, books))); err != nil {
+				return err
+			}
+		}
+	}
+
+	if want[ModPrefs] {
+		ch, err := s.Prefs.Mine(ctx, a.GroupID, mine)
+		if err != nil {
+			return err
+		}
+		hs, err := s.Prefs.Saved(ctx, mine)
+		if err != nil {
+			return err
+		}
+		counts[ModPrefs] = len(ch) + len(hs)
+		data, _ := json.MarshalIndent(map[string]any{"settings": ch}, "", "  ")
+		if err := b.add("preferences/settings.json", "", data); err != nil {
+			return err
+		}
+		for _, h := range hs {
+			data, _ := json.MarshalIndent(h.Layout, "", "  ")
+			if err := b.add("preferences/home-"+h.Surface+"-"+h.Mode+".json", "", data); err != nil {
 				return err
 			}
 		}

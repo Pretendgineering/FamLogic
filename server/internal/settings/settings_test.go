@@ -95,3 +95,29 @@ func TestLockWinsAndMemberChoiceSurvives(t *testing.T) {
 		t.Fatalf("member choice kept: %+v", r)
 	}
 }
+
+func TestMineListsOnlyThePersonsOwnChoices(t *testing.T) {
+	s, ctx := svc(t), context.Background()
+	if got, err := s.Mine(ctx, "g", "m"); err != nil || len(got) != 0 {
+		t.Fatalf("nothing chosen yet: %v %v", got, err)
+	}
+	if err := s.Set(ctx, "notice.preview", "g", "m", "a", "sender"); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.Mine(ctx, "g", "m")
+	if err != nil || len(got) != 1 || got[0].Key != "notice.preview" || got[0].Value != "sender" {
+		t.Fatalf("own choice: %+v %v", got, err)
+	}
+	// A Group Admin's lock replaces the value and is not the person's choice.
+	if err := s.Lock(ctx, "notice.preview", "g", "admin", "hidden"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Mine(ctx, "g", "m"); len(got) != 0 {
+		t.Fatalf("a lock is not their choice: %+v", got)
+	}
+	// Someone else's choice never shows.
+	_ = s.Unlock(ctx, "notice.preview", "g")
+	if got, _ := s.Mine(ctx, "g", "other"); len(got) != 0 {
+		t.Fatalf("another person: %+v", got)
+	}
+}

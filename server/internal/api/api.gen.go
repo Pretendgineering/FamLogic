@@ -1836,13 +1836,14 @@ func (e EditTripStopRequestKind) Valid() bool {
 
 // Defines values for ExportRequestModules.
 const (
-	ExportRequestModulesAlbums    ExportRequestModules = "albums"
-	ExportRequestModulesCalendars ExportRequestModules = "calendars"
-	ExportRequestModulesContacts  ExportRequestModules = "contacts"
-	ExportRequestModulesMeetings  ExportRequestModules = "meetings"
-	ExportRequestModulesRecipes   ExportRequestModules = "recipes"
-	ExportRequestModulesTasks     ExportRequestModules = "tasks"
-	ExportRequestModulesTrips     ExportRequestModules = "trips"
+	ExportRequestModulesAlbums      ExportRequestModules = "albums"
+	ExportRequestModulesCalendars   ExportRequestModules = "calendars"
+	ExportRequestModulesContacts    ExportRequestModules = "contacts"
+	ExportRequestModulesMeetings    ExportRequestModules = "meetings"
+	ExportRequestModulesPreferences ExportRequestModules = "preferences"
+	ExportRequestModulesRecipes     ExportRequestModules = "recipes"
+	ExportRequestModulesTasks       ExportRequestModules = "tasks"
+	ExportRequestModulesTrips       ExportRequestModules = "trips"
 )
 
 // Valid indicates whether the value is a known member of the ExportRequestModules enum.
@@ -1855,6 +1856,8 @@ func (e ExportRequestModules) Valid() bool {
 	case ExportRequestModulesContacts:
 		return true
 	case ExportRequestModulesMeetings:
+		return true
+	case ExportRequestModulesPreferences:
 		return true
 	case ExportRequestModulesRecipes:
 		return true
