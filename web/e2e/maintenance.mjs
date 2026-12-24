@@ -170,6 +170,7 @@ if (shots) await box.screenshot({ path: path.join(shots, 'maintenance-documents-
 assets = [car, house];
 await box.locator('button:has-text("All assets")').click();
 // Moving an asset to a home keeps it where it is in every other respect.
+await page.getByRole('tab', { name: 'Vehicles' }).click();
 await box.locator('button:has-text("Cedar wagon")').click();
 await box.locator('button:has-text("Change")').first().click();
 await dlg.getByLabel('Which home').selectOption('a2');
@@ -183,12 +184,14 @@ await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 check(calls.includes('edit a1 home=undefined name=undefined archived=true'), `calls: ${calls}`);
 await box.locator('button:has-text("Archived (1)")').click();
 await box.locator('li:has-text("Cedar wagon") button:has-text("Bring back")').click();
+await page.getByRole('tab', { name: 'Vehicles' }).click();
 await box.locator('button:has-text("Cedar wagon")').first().waitFor();
 check(calls.includes('edit a1 home=undefined name=undefined archived=false'), `calls: ${calls}`);
 await box.locator('button:has-text("All documents")').click();
 await box.locator('li:has-text("Owner manual")').filter({ hasText: 'Cedar wagon, Cedar house' }).waitFor();
 check(calls.includes('library '), `calls: ${calls}`);
 await box.locator('button:has-text("Close")').last().click();
+await page.getByRole('tab', { name: 'Home care' }).click();
 await box.locator('button:has-text("Cedar house")').click();
 await box.locator('h4:text("What the home has")').waitFor();
 await box.locator('label:has-text("Gutters") input').check();

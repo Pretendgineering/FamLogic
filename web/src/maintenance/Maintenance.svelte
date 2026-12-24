@@ -2,13 +2,15 @@
   // Maintenance: everything the group looks after, with what is due and what was done.
   import { onMount, untrack } from 'svelte';
   import { allowed } from '../chores/stars';
-  import { Api, ApiError, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type BinDay, type Calendar, type FuelLog, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail, type PermissionEntry } from '../api/client';
+  import { Api, ApiError, type MaintenanceDueItem, type GroupMembership, type HomeFeatureList, type MaintenanceDocument, type BinDay, type Calendar, type FuelLog, type VehicleCard, type VehicleCardField, type MaintenanceRenewal, type MaintenanceAsset, type MaintenanceAssetDetail, type PermissionEntry } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import Tabs from '../ui/Tabs.svelte';
   import TwoPane from '../ui/TwoPane.svelte';
+  import { dueText } from '../home/maintenanceDue';
   import Field from '../ui/Field.svelte';
   import Season from '../ui/Season.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
@@ -21,7 +23,18 @@
   type Kind = 'home' | 'vehicle' | 'appliance' | 'other';
   const kindLabel: Record<Kind, string> = { home: 'Home', vehicle: 'Vehicle', appliance: 'Appliance', other: 'Other' };
 
+  // The page's tabs: what is coming up, then what the family looks after by kind.
+  let tab = $state('due');
+  const tabs = [
+    { id: 'due', label: 'Coming up' },
+    { id: 'home', label: 'Home care' },
+    { id: 'vehicle', label: 'Vehicles' },
+    { id: 'other', label: 'Other things' },
+  ];
+  let due = $state<MaintenanceDueItem[]>([]);
+  const kindOf = (k: Kind) => (k === 'home' ? 'home' : k === 'vehicle' ? 'vehicle' : 'other');
   let assets = $state<MaintenanceAsset[]>([]);
+  const shownAssets = $derived(assets.filter((a) => kindOf(a.kind) === tab));
   let archived = $state<MaintenanceAsset[]>([]);
   let showArchived = $state(false);
   // Adding needs the group's Maintenance rule. Until it is known the buttons show; the server decides either way.
@@ -106,6 +119,7 @@
       const all = (await api.maintenanceAssets(group.groupId)).assets;
       assets = all.filter((a) => !a.archived);
       archived = all.filter((a) => a.archived);
+      due = (await api.maintenanceDue(group.groupId).catch(() => ({ items: [] }))).items;
       if (detail) {
         detail = await api.maintenanceAsset(group.groupId, detail.asset.id);
         renewals = (await api.maintenanceRenewals(group.groupId, detail.asset.id)).renewals;
@@ -347,16 +361,31 @@
   {:else if assets.length === 0 && !detail}
     <EmptyState what={canAdd ? 'Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.' : 'Nothing here yet.'} add={canAdd ? addAssetButton : undefined} />
   {:else}
+    <Tabs {tabs} bind:selected={tab} onselect={() => (detail = null)} />
     <TwoPane showDetail={!!detail} empty="Pick an asset on the left." list={assetList} detail={assetPane} />
   {/if}
 </Card>
 
 {#snippet assetList()}
+  {#if tab === 'due'}
+    {#if due.length === 0}
+      <p class="hint">Nothing is due. Jobs show here when they are close.</p>
+    {:else}
+      <ul class="assets">
+        {#each due as d (d.assetId + d.title)}
+          <li><button type="button" class="asset" onclick={() => { const a = assets.find((x) => x.id === d.assetId); if (a) void openAsset(a); }}><strong>{d.title}</strong> <span class="hint">{d.assetName} · {dueText(d)}</span></button></li>
+        {/each}
+      </ul>
+    {/if}
+  {:else}
     <ul class="assets">
-      {#each assets as a (a.id)}
+      {#each shownAssets as a (a.id)}
         <li><button type="button" class={["asset", { selected: detail?.asset.id === a.id }]} onclick={() => void openAsset(a)}><strong>{a.name}</strong> <span class="hint">{kindLabel[a.kind]}{a.parent && homeName(a.parent) ? ` · at ${homeName(a.parent)}` : ''}{a.location ? ` · ${a.location}` : ''}</span></button></li>
+      {:else}
+        <li class="hint">Nothing here yet.</li>
       {/each}
     </ul>
+  {/if}
     {#if canAdd}<Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>{/if}
     <Button variant="secondary" onclick={() => void showLibrary()}>All documents</Button>
     {#if archived.length > 0}
