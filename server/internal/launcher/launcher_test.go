@@ -98,6 +98,7 @@ func TestBadPoliciesAreRefused(t *testing.T) {
 			p.Apps = []AppRule{{App: "a", Access: "allowed", Windows: []Window{{Days: []int{9}, Start: 1, End: 2}}}}
 		},
 		"bedtime": func(p *Policy) { p.Bedtime = Bedtime{Enabled: true, Start: 100, End: 100} },
+		"place":   func(p *Policy) { p.Apps = []AppRule{{App: "a", Access: "allowed", Place: "attic"}} },
 	}
 	for name, mut := range cases {
 		p := DefaultPolicy()
@@ -275,5 +276,35 @@ func TestAnUnmanagedDeviceHasNoRestrictions(t *testing.T) {
 	ev, err := f.c.Evaluate(ctx, f.robin, d.ID, []string{"games"}, nil)
 	if err != nil || !ev.Decisions[0].Allowed || ev.Global.Bedtime {
 		t.Fatalf("a personal device is never restricted: %+v %v", ev, err)
+	}
+}
+
+func TestAGrownUpPlacesAppsAndThePlaceReachesTheDevice(t *testing.T) {
+	f, ctx := newFx(t)
+	d, _ := f.c.SaveDevice(ctx, f.robin, device(f, "Casey tablet", true, f.caseyMem))
+	p := DefaultPolicy()
+	p.Apps = []AppRule{
+		{App: "reader", Access: "allowed", Place: PlaceHome},
+		{App: "games", Access: "blocked", Place: PlaceHidden},
+		{App: "video", Access: "allowed", Place: PlaceDrawer},
+		{App: "music", Access: "allowed"},
+	}
+	if _, err := f.c.SavePolicy(ctx, f.robin, d.ID, 0, p); err != nil {
+		t.Fatal(err)
+	}
+	ev, err := f.c.Evaluate(ctx, f.casey, d.ID, []string{"reader", "games"}, Usage{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	places := map[string]string{}
+	for _, r := range ev.Policy.Policy.Apps {
+		places[r.App] = r.Place
+	}
+	if places["reader"] != PlaceHome || places["games"] != PlaceHidden || places["video"] != PlaceDrawer || places["music"] != "" {
+		t.Fatalf("the device gets each app's place: %+v", places)
+	}
+	// Where an app sits never changes whether it may be opened.
+	if !ev.Decisions[0].Allowed {
+		t.Fatalf("an app on Home stays allowed: %+v", ev.Decisions[0])
 	}
 }

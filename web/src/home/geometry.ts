@@ -10,7 +10,9 @@ export function surfaceFor(width: number): Surface {
 }
 
 export function gridFor(s: Surface): { columns: number; pageRows: number } {
-  return { phone: { columns: 4, pageRows: 6 }, tablet: { columns: 6, pageRows: 5 }, desktop: { columns: 8, pageRows: 4 } }[s];
+  // A starter's tiles are two columns wide, so a phone shows one tile per row and a tablet or
+  // desktop two across. Saved layouts keep the grid they were saved with.
+  return { phone: { columns: 2, pageRows: 8 }, tablet: { columns: 4, pageRows: 6 }, desktop: { columns: 4, pageRows: 6 } }[s];
 }
 
 /** The cell a dragged tile's top-left corner should land on, given where it was grabbed. */

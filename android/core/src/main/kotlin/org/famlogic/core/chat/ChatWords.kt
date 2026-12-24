@@ -10,6 +10,9 @@ object ChatWords {
     const val SEALED =
         "Messages are sealed on the server, so the stored copy is unreadable without its key, but they are not end-to-end encrypted. A Server Admin who has been given elevated access can read private conversations, and every such read is recorded in the audit log."
 
+    const val ADD_PEOPLE = "They see only messages sent from now on, none from before, and a notice tells everyone who joined. Adding someone to a one-to-one chat starts a separate group conversation and leaves the original private."
+    const val REMOVE_PEOPLE = "You started this conversation, so you can remove someone. A notice tells everyone. They see nothing sent after that. Chat Supervision of a child is not changed by it."
+
     const val DELETED = "This message was deleted."
     const val DELETE_FOR_EVERYONE =
         "Everyone in the conversation will see that a message was deleted. The deleted text is kept for 30 days in case it is reported, then removed for good. Nobody can read it in that time, because review of reported messages is still being built."
@@ -61,4 +64,21 @@ object ChatWords {
     private fun age(m: ChatMessage, now: Instant) = now.toEpochMilli() - runCatching { Instant.parse(m.sentAt).toEpochMilli() }.getOrDefault(0L)
     fun canEditNow(m: ChatMessage, now: Instant) = m.mine && m.kind == "message" && m.deleted != true && age(m, now) <= EDIT_WINDOW_MS
     fun canDeleteForEveryoneNow(m: ChatMessage, now: Instant) = m.mine && m.kind == "message" && m.deleted != true && age(m, now) <= DELETE_WINDOW_MS
+}
+
+/** The kinds of file Chat takes, the same as the web. */
+object ChatFiles {
+    const val LIMIT = 5
+    const val MAX_VOICE_SECONDS = 300
+    const val EXPLAINER = "Pictures and PDFs, up to 5 a message. Pictures are cleaned of their location, time and camera details before anyone else can see them."
+    const val VOICE = "Press Record, speak, then Stop. You can listen to it before you send it. A voice message is sent on its own, up to 5 minutes. It is kept sealed on the server like any message, and FamLogic does not turn it into text."
+    const val ONLY_THESE = "Only pictures, PDFs and voice messages can be sent in Chat."
+    const val KINDS = "Choose which kinds of file each person may send. This only narrows what Chat accepts; words are never limited."
+
+    private val types = setOf("image/jpeg", "image/png", "image/gif", "image/webp", "application/pdf")
+    fun allowed(contentType: String) = contentType in types || contentType.startsWith("audio/")
+    fun isImage(contentType: String) = contentType.startsWith("image/")
+    fun isVoice(contentType: String) = contentType.startsWith("audio/")
+    fun size(bytes: Long) = if (bytes < 1024) "$bytes B" else if (bytes < 1024 * 1024) "${(bytes + 512) / 1024} KB" else "${"%.1f".format(bytes / 1048576.0)} MB"
+    fun clock(seconds: Int) = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }

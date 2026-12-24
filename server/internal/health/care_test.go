@@ -258,3 +258,99 @@ func TestACarerAllowedToLogDosesRecordsThemInThePersonsHistory(t *testing.T) {
 		t.Fatalf("audit: %v", au.actions)
 	}
 }
+
+func TestACarerReadsAndAddsVisitNotesAndEpisodesOnlyWhenTheGrantSaysSo(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, err := f.h.AddAppointment(ctx, f.casey, AppointmentInput{Title: "Dentist", On: "2027-02-03", ChangeID: cid()}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.h.AddIllness(ctx, f.casey, IllnessInput{Title: "Chicken pox", Started: "2026-11-01", ChangeID: cid()}); err != nil {
+		t.Fatal(err)
+	}
+	// A grant that existed before (neither switch) reads and adds neither, whatever sections it holds.
+	g, err := f.h.NameCarer(ctx, f.jules, CareInput{Subject: f.caseyMem, Carer: f.robinMem})
+	if err != nil || g.ReadEpisodes || g.AddEpisodes {
+		t.Fatalf("a plain grant: %+v %v", g, err)
+	}
+	got, err := f.h.ReadFor(ctx, f.robin, f.caseyMem)
+	if err != nil || got.ReadEpisodes || len(got.Appointments) != 0 || len(got.Illnesses) != 0 {
+		t.Fatalf("a plain grant read visit notes: %+v %v", got, err)
+	}
+	if _, err := f.h.CareAddIllness(ctx, f.robin, f.caseyMem, IllnessInput{Title: "Cold", Started: "2026-12-20", ChangeID: "n0"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a plain grant added an episode: %v", err)
+	}
+	if err := f.h.EndCare(ctx, f.jules, g.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Adding needs reading.
+	if _, err := f.h.NameCarer(ctx, f.jules, CareInput{Subject: f.caseyMem, Carer: f.robinMem, AddEpisodes: true}); !errors.Is(err, ErrBad) {
+		t.Fatalf("add without read: %v", err)
+	}
+	// Reading only.
+	g, err = f.h.NameCarer(ctx, f.jules, CareInput{Subject: f.caseyMem, Carer: f.robinMem, ReadEpisodes: true})
+	if err != nil || !g.ReadEpisodes || g.AddEpisodes {
+		t.Fatalf("a reading grant: %+v %v", g, err)
+	}
+	got, err = f.h.ReadFor(ctx, f.robin, f.caseyMem)
+	if err != nil || !got.ReadEpisodes || got.CanAddEpisodes || len(got.Appointments) != 1 || len(got.Illnesses) != 1 {
+		t.Fatalf("a reading carer: %+v %v", got, err)
+	}
+	if _, err := f.h.CareAddIllness(ctx, f.robin, f.caseyMem, IllnessInput{Title: "Cold", Started: "2026-12-20", ChangeID: "n1"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a reading carer added an episode: %v", err)
+	}
+	if err := f.h.EndCare(ctx, f.jules, g.ID); err != nil {
+		t.Fatal(err)
+	}
+	// Reading and adding.
+	if _, err = f.h.NameCarer(ctx, f.jules, CareInput{Subject: f.caseyMem, Carer: f.robinMem, ReadEpisodes: true, AddEpisodes: true}); err != nil {
+		t.Fatal(err)
+	}
+	il, err := f.h.CareAddIllness(ctx, f.robin, f.caseyMem, IllnessInput{Title: "Cold", Started: "2026-12-20", Log: []IllnessLine{{On: "2026-12-21", Text: "fever"}}, ChangeID: "n2"})
+	if err != nil || il.By != f.robinMem || il.Title != "Cold" {
+		t.Fatalf("the carer's episode: %+v %v", il, err)
+	}
+	if again, err := f.h.CareAddIllness(ctx, f.robin, f.caseyMem, IllnessInput{Title: "Cold", Started: "2026-12-20", ChangeID: "n2"}); err != nil || again.ID != il.ID {
+		t.Fatalf("a replay made a second episode: %+v %v", again, err)
+	}
+	ap, err := f.h.CareAddAppointment(ctx, f.robin, f.caseyMem, AppointmentInput{Title: "Check-up", On: "2027-01-10", Questions: []string{"Growth?"}, ChangeID: "n3"})
+	if err != nil || ap.By != f.robinMem {
+		t.Fatalf("the carer's visit note: %+v %v", ap, err)
+	}
+	if _, err := f.h.CareAddIllness(ctx, f.robin, f.caseyMem, IllnessInput{Title: "", Started: "2026-12-20", ChangeID: "n4"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("an unnamed episode: %v", err)
+	}
+	// The person's own lists carry what the carer added, marked with who added it.
+	mine, err := f.h.ListIllnesses(ctx, f.casey)
+	if err != nil || len(mine) != 2 || mine[0].By != f.robinMem {
+		t.Fatalf("the person's episodes: %+v %v", mine, err)
+	}
+	aps, err := f.h.ListAppointments(ctx, f.casey)
+	if err != nil || len(aps) != 2 {
+		t.Fatalf("the person's visit notes: %+v %v", aps, err)
+	}
+	got, err = f.h.ReadFor(ctx, f.robin, f.caseyMem)
+	if err != nil || !got.CanAddEpisodes || len(got.Illnesses) != 2 || len(got.Appointments) != 2 {
+		t.Fatalf("the carer reads both: %+v %v", got, err)
+	}
+	// A carer cannot change or remove what the person wrote; the person can take back what a carer added.
+	for _, x := range got.Illnesses {
+		if x.By == "" {
+			if err := f.h.CareRemoveIllness(ctx, f.robin, x.ID); !errors.Is(err, ErrNotFound) {
+				t.Fatalf("a carer removed the person's own episode: %v", err)
+			}
+		}
+	}
+	if err := f.h.RemoveIllness(ctx, f.casey, il.ID); err != nil {
+		t.Fatalf("the person takes back a carer's episode: %v", err)
+	}
+	if err := f.h.CareRemoveAppointment(ctx, f.robin, ap.ID); err != nil {
+		t.Fatalf("the carer takes back their own visit note: %v", err)
+	}
+	// A Group Admin who is not named reads and adds nothing.
+	if _, err := f.h.CareAddIllness(ctx, f.jules, f.caseyMem, IllnessInput{Title: "Cold", Started: "2026-12-20", ChangeID: "n5"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a Group Admin added an episode: %v", err)
+	}
+	if _, err := f.h.ReadFor(ctx, f.jules, f.caseyMem); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a Group Admin read: %v", err)
+	}
+}

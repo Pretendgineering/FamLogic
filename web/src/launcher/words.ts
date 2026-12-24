@@ -33,8 +33,17 @@ export function conditionWords(r: LauncherAppRule): string {
   return 'Opens when ' + items.map(part).join(r.conditions?.mode === 'any' ? ', or when ' : ', and when ');
 }
 
+/** Where a grown-up can put an app on the device. Empty is the usual place, the app list. */
+export const placeWords: Record<string, string> = {
+  '': 'In the app list',
+  home: 'On Home',
+  hidden: 'Hidden from the list',
+};
+
 export function ruleWords(r: LauncherAppRule): string {
   const bits = [accessWords[r.access] ?? r.access];
+  if (r.place === 'home') bits.push('on Home');
+  if (r.place === 'hidden') bits.push('hidden from the list');
   if (r.dailyMinutes) bits.push(`${r.dailyMinutes} minutes a day`);
   if (r.windows && r.windows.length > 0) bits.push('only ' + r.windows.map((x) => `${daysWords(x.days).toLowerCase()} ${hhmm(x.start)} to ${hhmm(x.end)}`).join(' and '));
   const c = conditionWords(r);
@@ -64,7 +73,7 @@ export function draftOf(p: LauncherPolicy): LauncherPolicy {
 /** Drop blank rows and numbers of zero before saving. */
 export function tidy(p: LauncherPolicy): LauncherPolicy {
   const c = draftOf(p);
-  c.apps = c.apps.filter((a) => a.app.trim() !== '').map((a) => ({ ...a, app: a.app.trim(), label: a.label?.trim() || undefined, dailyMinutes: a.dailyMinutes || undefined, windows: a.windows?.length ? a.windows : undefined, conditions: a.conditions && a.conditions.items.length > 0 ? a.conditions : undefined }));
+  c.apps = c.apps.filter((a) => a.app.trim() !== '').map((a) => ({ ...a, app: a.app.trim(), label: a.label?.trim() || undefined, place: a.place === 'home' || a.place === 'hidden' ? a.place : undefined, dailyMinutes: a.dailyMinutes || undefined, windows: a.windows?.length ? a.windows : undefined, conditions: a.conditions && a.conditions.items.length > 0 ? a.conditions : undefined }));
   c.essentials = (c.essentials ?? []).map((x) => x.trim()).filter(Boolean);
   c.school.allowApps = (c.school.allowApps ?? []).map((x) => x.trim()).filter(Boolean);
   return c;
