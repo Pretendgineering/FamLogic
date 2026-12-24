@@ -1,0 +1,1 @@
+| 2026-12-24 | Visit notes and illness episodes are private to their maker and never shared with a carer or put on the calendar; the person chooses which episodes to print (Proposed; the coordinator asked for them, Taylor has not seen the choice) | [S29 task 7](status/S29-health.md) |
