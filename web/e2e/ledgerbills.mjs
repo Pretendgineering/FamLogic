@@ -27,7 +27,7 @@ const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1280, height: 900 }]]) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, timezoneId: 'UTC' });
   const page = await ctx.newPage();
-  const st = { paid: [], marks: [], saved: [], removed: [] };
+  const st = { paid: [], marks: [], saved: [], removed: [], familyHits: [] };
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const u = new URL(route.request().url());
@@ -38,7 +38,13 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
     if (u.pathname === '/v1/unread') return json({ counts: {} });
     if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
-    if (u.pathname.endsWith('/permissions')) return json({ entries: [{ area: 'ledger', action: 'view', allowed: true }] });
+    if (u.pathname.endsWith('/permissions')) return json({ entries: [{ area: 'ledger', action: 'view', allowed: true }, { area: 'householdbills', action: 'view', allowed: true }, { area: 'householdbills', action: 'create_shared', allowed: true }] });
+    if (u.pathname.startsWith('/v1/groups/g1/household-bills')) {
+      st.familyHits.push(m + ' ' + u.pathname.replace('/v1/groups/g1/household-bills', ''));
+      if (u.pathname.endsWith('/occurrences')) return json({ occurrences: [{ billId: 'h1', name: 'Rent', payee: 'Landlord', currency: 'USD', date: '2026-12-28', expected: 120000, variable: false, paid: 0, outstanding: 120000, status: 'upcoming', overdue: false, autopay: false, payments: [] }] });
+      if (m === 'GET') return json({ bills: [{ id: 'h1', name: 'Rent', payee: 'Landlord', currency: 'USD', autopay: false, graceDays: 0, dueSoonDays: 3, archived: false, terms: [{ from: '2026-01-01', start: '2026-12-28', rule: 'FREQ=MONTHLY', amount: 120000, variable: false }] }] });
+      return json({}, 201);
+    }
     const p = u.pathname.replace('/v1/groups/g1/ledger', '');
     if (p === '/accounts') return json({ accounts: [{ id: 'a1', name: 'Bank', kind: 'checking', currency: 'USD', opening: 0, archived: false, balance: 0, cleared: 0, count: 0 }], totals: [], currencies: [{ code: 'USD', digits: 2 }] });
     if (p === '/categories') return json({ categories: [] });
@@ -89,6 +95,18 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Add a bill' }).waitFor();
   check(st.saved.length === 1 && st.saved[0].name === 'Water' && st.saved[0].amount === 4550 && st.saved[0].rule === 'FREQ=MONTHLY', `${label}: the new bill was not sent right: ${JSON.stringify(st.saved)}`);
+  // The family's bills: their own tab, their own address, a note about sharing, no expense option.
+  await page.getByRole('tab', { name: "The family's" }).click();
+  await page.getByText('Rent').first().waitFor();
+  check(await page.getByText(/Shared with the grown-ups/).count() === 1, `${label}: the family's tab does not say who it is shared with`);
+  check(await page.getByText(/Only you can see this ledger/).count() === 0, `${label}: the personal-ledger line shows on the family's bills`);
+  check(st.familyHits.some((h) => h === 'GET ') && st.familyHits.some((h) => h.includes('occurrences')), `${label}: the family's bills were not read from their own address: ${JSON.stringify(st.familyHits)}`);
+  await page.getByRole('button', { name: 'Pay Rent' }).click();
+  check(await page.getByText('Also add it as an expense').count() === 0, `${label}: a family bill offered to add an expense`);
+  if (shots) await page.screenshot({ path: path.join(shots, `${label}-family-bills.png`), fullPage: true });
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await page.getByRole('tab', { name: 'Mine' }).click();
+  await page.getByText('Overdue').waitFor();
   await ctx.close();
 }
 await browser.close();

@@ -12,7 +12,7 @@
   import Field from '../ui/Field.svelte';
   import { editableMinor, formatMinor, parseMinor } from './money';
 
-  let { api, group, accounts, currencies, refresh = 0 }: { api: Api; group: GroupMembership; accounts: LedgerAccount[]; currencies: { code: string; digits: number }[]; refresh?: number } = $props();
+  let { api, group, accounts, currencies, refresh = 0, shared = false, canAdd = true }: { api: Api; group: GroupMembership; accounts: LedgerAccount[]; currencies: { code: string; digits: number }[]; refresh?: number; shared?: boolean; canAdd?: boolean } = $props();
 
   let bills = $state<LedgerBill[]>([]);
   let occurrences = $state<LedgerBillOccurrence[]>([]);
@@ -42,7 +42,7 @@
       const d = new Date();
       const from = new Date(d.getFullYear(), d.getMonth() - 1, 1);
       const to = new Date(d.getFullYear(), d.getMonth() + 3, 1);
-      const [b, o] = await Promise.all([api.ledgerBills(group.groupId), api.ledgerBillOccurrences(group.groupId, dayKey(from), dayKey(to))]);
+      const [b, o] = await Promise.all([api.ledgerBills(group.groupId, shared), api.ledgerBillOccurrences(group.groupId, dayKey(from), dayKey(to), shared)]);
       bills = b.bills;
       occurrences = o.occurrences;
       error = '';
@@ -147,7 +147,7 @@
       effectiveFrom: f === 'new' ? undefined : fFrom || undefined,
       changeId: newChangeId(),
     };
-    if (await act('save', () => api.saveLedgerBill(group.groupId, f === 'new' ? null : f.id, body))) form = null;
+    if (await act('save', () => api.saveLedgerBill(group.groupId, f === 'new' ? null : f.id, body, shared))) form = null;
   }
 
   // Pay toward one due date.
@@ -165,7 +165,7 @@
     pAccount = '';
     pError = '';
   }
-  const payAccounts = $derived(paying ? accounts.filter((a) => !a.archived && a.currency === paying!.currency) : []);
+  const payAccounts = $derived(paying && !shared ? accounts.filter((a) => !a.archived && a.currency === paying!.currency) : []);
   async function pay() {
     const o = paying;
     if (!o) return;
@@ -176,18 +176,19 @@
       return;
     }
     const body = { occurrence: o.date, amount: v, date: pDate || today(), note: pNote.trim() || undefined, newEntry: pAccount ? { accountId: pAccount } : undefined, changeId: newChangeId() };
-    if (await act('pay', () => api.payLedgerBill(group.groupId, o.billId, body))) paying = null;
+    if (await act('pay', () => api.payLedgerBill(group.groupId, o.billId, body, shared))) paying = null;
   }
   const mark = (o: LedgerBillOccurrence, state: 'skipped' | 'disputed' | 'scheduled' | undefined) =>
-    act('m' + o.billId + o.date, () => api.markLedgerBill(group.groupId, o.billId, o.date, { state, changeId: newChangeId() }));
+    act('m' + o.billId + o.date, () => api.markLedgerBill(group.groupId, o.billId, o.date, { state, changeId: newChangeId() }, shared));
   // A match is an expense that is exactly what was expected; linking one counts it as the payment.
   const useMatch = (o: LedgerBillOccurrence, txId: string) =>
-    act('x' + o.billId + o.date, () => api.payLedgerBill(group.groupId, o.billId, { occurrence: o.date, amount: o.outstanding > 0 ? o.outstanding : o.expected, date: today(), transactionId: txId, changeId: newChangeId() }));
+    act('x' + o.billId + o.date, () => api.payLedgerBill(group.groupId, o.billId, { occurrence: o.date, amount: o.outstanding > 0 ? o.outstanding : o.expected, date: today(), transactionId: txId, changeId: newChangeId() }, shared));
 </script>
 
 <section class="bills" aria-label="Bills">
   {#if error}<Banner kind="error">{error}</Banner>{/if}
-  <div class="acts"><Button onclick={() => start('new')}>Add a bill</Button></div>
+  {#if shared}<p class="quiet">Shared with the grown-ups. A payment here is only a note: it never links to anyone's own accounts.</p>{/if}
+  {#if canAdd}<div class="acts"><Button onclick={() => start('new')}>Add a bill</Button></div>{/if}
   {#if monthTotals.length}
     <ul class="plain totals" aria-label="This month">
       {#each monthTotals as [code, t] (code)}
@@ -196,7 +197,7 @@
     </ul>
   {/if}
   {#if loaded && bills.length === 0}
-    <EmptyState what="No bills yet. Add one to see what is due and when." />
+    <EmptyState what={shared ? 'No family bills yet.' : 'No bills yet. Add one to see what is due and when.'} />
   {:else}
     {#if open.length}
       <p class="section-label">Due and coming up</p>
@@ -206,7 +207,7 @@
             <div class="head"><strong>{o.name}</strong><span class={['status', o.overdue && 'late']}>{statusWords[o.status] ?? o.status}</span></div>
             <p class="quiet">{dayWords(o.date)}{o.payee ? `, ${o.payee}` : ''}: {o.variable && o.expected === 0 ? 'amount changes' : money(o.expected, o.currency)}{o.paid > 0 ? `, ${money(o.paid, o.currency)} paid, ${money(o.outstanding, o.currency)} left` : ''}{o.autopay ? ', paid automatically' : ''}</p>
             {#each o.payments as p (p.id)}
-              <p class="quiet">Paid {money(p.amount, o.currency)} on {dayWords(p.date)}{p.note ? `: ${p.note}` : ''} <Button variant="link" disabled={busy === 'dp' + p.id} onclick={() => void act('dp' + p.id, () => api.deleteLedgerBillPayment(group.groupId, o.billId, p.id))}>Remove payment of {money(p.amount, o.currency)}</Button></p>
+              <p class="quiet">Paid {money(p.amount, o.currency)} on {dayWords(p.date)}{p.note ? `: ${p.note}` : ''} <Button variant="link" disabled={busy === 'dp' + p.id} onclick={() => void act('dp' + p.id, () => api.deleteLedgerBillPayment(group.groupId, o.billId, p.id, shared))}>Remove payment of {money(p.amount, o.currency)}</Button></p>
             {/each}
             <div class="acts">
               <Button variant="tonal" onclick={() => startPay(o)}>Pay {o.name}</Button>
@@ -234,15 +235,15 @@
       </ul>
     {/if}
     {#if bills.length}
-      <p class="section-label">Your bills</p>
-      <ul class="plain" aria-label="Your bills">
+      <p class="section-label">{shared ? "The family's bills" : "Your bills"}</p>
+      <ul class="plain" aria-label={shared ? "The family's bills" : "Your bills"}>
         {#each bills as b (b.id)}
           <li class="card">
             <div class="head"><strong>{b.name}</strong><span class="quiet">{b.currency}</span></div>
             <p class="quiet">{repeats.find((r) => r.rule === (b.terms[b.terms.length - 1]?.rule ?? ''))?.label ?? 'Own schedule'}, {b.terms[b.terms.length - 1]?.variable ? 'amount changes' : money(b.terms[b.terms.length - 1]?.amount ?? 0, b.currency)}</p>
             <div class="acts">
               <Button variant="link" onclick={() => start(b)}>Change {b.name}</Button>
-              <Button variant="link" disabled={busy === 'del' + b.id} onclick={() => void act('del' + b.id, () => api.deleteLedgerBill(group.groupId, b.id))}>Delete {b.name}</Button>
+              <Button variant="link" disabled={busy === 'del' + b.id} onclick={() => void act('del' + b.id, () => api.deleteLedgerBill(group.groupId, b.id, shared))}>Delete {b.name}</Button>
             </div>
           </li>
         {/each}
@@ -285,12 +286,14 @@
     <Field label="Amount in {paying.currency}" bind:value={pAmount} error={pError} />
     <Field label="Paid on" type="date" bind:value={pDate} />
     <Field label="Note" bind:value={pNote} />
-    <label class="f">Also add it as an expense
-      <select bind:value={pAccount}>
-        <option value="">No, only note the payment</option>
-        {#each payAccounts as a (a.id)}<option value={a.id}>In {a.name}</option>{/each}
-      </select>
-    </label>
+    {#if !shared}
+      <label class="f">Also add it as an expense
+        <select bind:value={pAccount}>
+          <option value="">No, only note the payment</option>
+          {#each payAccounts as a (a.id)}<option value={a.id}>In {a.name}</option>{/each}
+        </select>
+      </label>
+    {/if}
     {#snippet actions()}
       <Button disabled={!pAmount.trim() || busy === 'pay'} onclick={() => void pay()}>Save</Button>
       <Button variant="secondary" onclick={() => (paying = null)}>Cancel</Button>
