@@ -406,7 +406,6 @@
 
 <section class="home" aria-label="Home">
   <div class="bar">
-    <h2>Home</h2>
     {#if managed}
       <span class="quiet">Managed by a group admin</span>
     {:else if choosing}
@@ -684,8 +683,9 @@
     /* A long name or an unbroken web address wraps inside the tile instead of running out of it. */
     overflow-wrap: anywhere;
     background: var(--c-surface);
-    border: 1px solid var(--c-line);
+    border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent);
     border-radius: var(--r-tile);
+    box-shadow: var(--shadow);
     padding: var(--s3);
   }
   .arranging .face {

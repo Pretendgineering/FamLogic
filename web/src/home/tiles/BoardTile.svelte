@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // The most important notices across the boards this person can read.
   // Tapping it opens the Bulletin Board.
   import { onMount, untrack } from 'svelte';
@@ -41,7 +42,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-board" href={readOnly ? undefined : "#/board"} aria-label={readOnly ? undefined : "Open the Bulletin Board"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="board" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -56,7 +57,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-board { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .notice { display: grid; gap: 2px; }
   .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }

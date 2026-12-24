@@ -157,8 +157,8 @@
 </script>
 
 <section class="feed" aria-label="Family Feed">
+  <h2 class="sr">Family Feed</h2>
   <div class="top">
-    <h2>Family Feed</h2>
     <a href="#/home">Back to Home</a>
   </div>
   {#if error}<Banner kind="error">{error}</Banner>{/if}

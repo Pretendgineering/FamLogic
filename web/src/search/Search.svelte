@@ -110,7 +110,7 @@
 </script>
 
 <section class="search" aria-label="Search">
-  <h2>Search</h2>
+  <h2 class="sr">Search</h2>
   <form onsubmit={(e) => { e.preventDefault(); void run(); }}>
     <label>Look for
       <input type="search" bind:value={text} oninput={typed} list="search-suggest" maxlength="200" autocomplete="off" />

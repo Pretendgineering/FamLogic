@@ -189,8 +189,8 @@
 </script>
 
 <section class="board" aria-label="Bulletin Board">
+  <h2 class="sr">Bulletin Board</h2>
   <div class="top">
-    <h2>Bulletin Board</h2>
     <a href="#/home">Back to Home</a>
   </div>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
