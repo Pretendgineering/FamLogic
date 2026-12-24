@@ -289,7 +289,7 @@ func Handler(d Deps) http.Handler {
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks, d.AgentAuth)
 			if d.MCP != nil {
-				mcpRoutes(mux, d.Groups, d.MCP, d.Tasks)
+				mcpRoutes(mux, d.Groups, d.MCP, d.Tasks, d.Calendar)
 			}
 			if tt, ok := d.Tasks.(TemplateService); ok {
 				templateRoutes(mux, d.Identity, d.Groups, tt)
@@ -448,7 +448,7 @@ func Handler(d Deps) http.Handler {
 			}
 		}
 		if d.Calendar != nil && d.Groups != nil {
-			calendarRoutes(mux, d.Identity, d.Groups, d.Calendar)
+			calendarRoutes(mux, d.Identity, d.Groups, d.Calendar, d.AgentAuth)
 		}
 		if d.Unread != nil && d.Groups != nil {
 			unreadRoutes(mux, d.Identity, d.Groups, d.Unread)
