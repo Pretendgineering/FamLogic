@@ -26695,6 +26695,70 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
 
+  /v1/groups/{groupId}/location/history/export:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: exportLocationHistory
+      summary: Download my own history as GPX, KML or CSV
+      description: "Only the caller's own history, at full precision, for up to 93 days, of what the keep period still holds. Someone else's history is never exported, even with the history grant."
+      tags: [map]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: from
+          in: query
+          required: true
+          description: First day as 2026-12-01, in UTC.
+          schema:
+            type: string
+        - name: to
+          in: query
+          required: true
+          description: Last day as 2026-12-22, in UTC.
+          schema:
+            type: string
+        - name: format
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [gpx, kml, csv]
+      responses:
+        '200':
+          description: The file.
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/gpx+xml:
+              schema:
+                type: string
+            application/vnd.google-earth.kml+xml:
+              schema:
+                type: string
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/location/history:
     parameters:
       - name: groupId

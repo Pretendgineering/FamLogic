@@ -4762,6 +4762,27 @@ func (e ListHomeOffersParamsBox) Valid() bool {
 	}
 }
 
+// Defines values for ExportLocationHistoryParamsFormat.
+const (
+	Csv ExportLocationHistoryParamsFormat = "csv"
+	Gpx ExportLocationHistoryParamsFormat = "gpx"
+	Kml ExportLocationHistoryParamsFormat = "kml"
+)
+
+// Valid indicates whether the value is a known member of the ExportLocationHistoryParamsFormat enum.
+func (e ExportLocationHistoryParamsFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case Gpx:
+		return true
+	case Kml:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PreviewPrivacyZonesParamsPrecision.
 const (
 	PreviewPrivacyZonesParamsPrecisionApproximate PreviewPrivacyZonesParamsPrecision = "approximate"
@@ -13337,6 +13358,19 @@ type GetLocationHistoryParams struct {
 	// Day A day as 2026-12-22, in UTC.
 	Day string `form:"day" json:"day"`
 }
+
+// ExportLocationHistoryParams defines parameters for ExportLocationHistory.
+type ExportLocationHistoryParams struct {
+	// From First day as 2026-12-01, in UTC.
+	From string `form:"from" json:"from"`
+
+	// To Last day as 2026-12-22, in UTC.
+	To     string                            `form:"to" json:"to"`
+	Format ExportLocationHistoryParamsFormat `form:"format" json:"format"`
+}
+
+// ExportLocationHistoryParamsFormat defines parameters for ExportLocationHistory.
+type ExportLocationHistoryParamsFormat string
 
 // ListMaintenanceDocumentsParams defines parameters for ListMaintenanceDocuments.
 type ListMaintenanceDocumentsParams struct {
