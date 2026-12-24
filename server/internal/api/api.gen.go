@@ -7902,6 +7902,26 @@ type DisplayList struct {
 	Displays []Display `json:"displays"`
 }
 
+// DisplayNotice defines model for DisplayNotice.
+type DisplayNotice struct {
+	// DisplayIds Empty means every shared screen in the group.
+	DisplayIds []string  `json:"displayIds"`
+	EndsAt     time.Time `json:"endsAt"`
+	Id         string    `json:"id"`
+
+	// Kind message or quiet.
+	Kind string `json:"kind"`
+
+	// SentBy First name of the person who sent it.
+	SentBy *string `json:"sentBy,omitempty"`
+	Text   *string `json:"text,omitempty"`
+}
+
+// DisplayNoticeList defines model for DisplayNoticeList.
+type DisplayNoticeList struct {
+	Notices []DisplayNotice `json:"notices"`
+}
+
 // DisplayPage defines model for DisplayPage.
 type DisplayPage struct {
 	Columns  int        `json:"columns"`
@@ -12621,6 +12641,23 @@ type ScreenIdentity struct {
 	Tasks []MyDayTask `json:"tasks"`
 }
 
+// ScreenNotice defines model for ScreenNotice.
+type ScreenNotice struct {
+	EndsAt time.Time `json:"endsAt"`
+	Id     string    `json:"id"`
+
+	// Kind message or quiet.
+	Kind string `json:"kind"`
+
+	// Text The message; left out for quiet time.
+	Text *string `json:"text,omitempty"`
+}
+
+// ScreenNoticeList defines model for ScreenNoticeList.
+type ScreenNoticeList struct {
+	Notices []ScreenNotice `json:"notices"`
+}
+
 // ScreenPeopleList defines model for ScreenPeopleList.
 type ScreenPeopleList struct {
 	People []ScreenPerson `json:"people"`
@@ -12685,6 +12722,19 @@ type SearchResult struct {
 // SearchSuggestions defines model for SearchSuggestions.
 type SearchSuggestions struct {
 	Suggestions []string `json:"suggestions"`
+}
+
+// SendDisplayNoticeRequest defines model for SendDisplayNoticeRequest.
+type SendDisplayNoticeRequest struct {
+	// DisplayIds Leave out or empty for every shared screen.
+	DisplayIds *[]string `json:"displayIds,omitempty"`
+
+	// Kind message or quiet.
+	Kind    string `json:"kind"`
+	Minutes int    `json:"minutes"`
+
+	// Text Needed for a message.
+	Text *string `json:"text,omitempty"`
 }
 
 // SendPollRequest defines model for SendPollRequest.
@@ -14469,6 +14519,9 @@ type CreateDietaryTagJSONRequestBody = CreateDietaryTagRequest
 
 // UpdateDietaryTagJSONRequestBody defines body for UpdateDietaryTag for application/json ContentType.
 type UpdateDietaryTagJSONRequestBody = UpdateDietaryTagRequest
+
+// SendDisplayNoticeJSONRequestBody defines body for SendDisplayNotice for application/json ContentType.
+type SendDisplayNoticeJSONRequestBody = SendDisplayNoticeRequest
 
 // CreateDisplayProfileJSONRequestBody defines body for CreateDisplayProfile for application/json ContentType.
 type CreateDisplayProfileJSONRequestBody = SaveDisplayProfileRequest

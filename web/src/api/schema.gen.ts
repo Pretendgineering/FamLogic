@@ -9892,6 +9892,75 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/display-notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Messages and quiet time on now
+         * @description Needs view on display.
+         */
+        get: operations["listDisplayNotices"];
+        put?: never;
+        /**
+         * Send a message or start quiet time on shared screens
+         * @description Needs edit_shared on display. A message shows on every shared screen in the group, or the ones named, for a few minutes; quiet time puts them on their quiet clock. Either can be cancelled.
+         */
+        post: operations["sendDisplayNotice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/display-notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a message or quiet time now
+         * @description Needs edit_shared on display.
+         */
+        delete: operations["cancelDisplayNotice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Messages and quiet time for this screen
+         * @description Called with the screen's own token. Lists what is on now for this screen or for every screen in its group, with no names and nothing about who sent it.
+         */
+        get: operations["getScreenNotices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/display/albums": {
         parameters: {
             query?: never;
@@ -17135,6 +17204,42 @@ export interface components {
             nightEnd: number;
             /** @description dim, clock or off. */
             nightMode: string;
+        };
+        ScreenNotice: {
+            id: string;
+            /** @description message or quiet. */
+            kind: string;
+            /** @description The message; left out for quiet time. */
+            text?: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        ScreenNoticeList: {
+            notices: components["schemas"]["ScreenNotice"][];
+        };
+        DisplayNotice: {
+            id: string;
+            /** @description message or quiet. */
+            kind: string;
+            text?: string;
+            /** @description Empty means every shared screen in the group. */
+            displayIds: string[];
+            /** @description First name of the person who sent it. */
+            sentBy?: string;
+            /** Format: date-time */
+            endsAt: string;
+        };
+        DisplayNoticeList: {
+            notices: components["schemas"]["DisplayNotice"][];
+        };
+        SendDisplayNoticeRequest: {
+            /** @description message or quiet. */
+            kind: string;
+            /** @description Needed for a message. */
+            text?: string;
+            minutes: number;
+            /** @description Leave out or empty for every shared screen. */
+            displayIds?: string[];
         };
         /** @description Light or dark on this screen. By day is light between two times and dark outside them (Proposed: hours the household chooses; real sunrise and sunset need a home place for the whole group). */
         DisplayAppearance: {
@@ -50784,6 +50889,194 @@ export interface operations {
             };
             /** @description The camera could not be reached. */
             502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDisplayNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayNoticeList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sendDisplayNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendDisplayNoticeRequest"];
+            };
+        };
+        responses: {
+            /** @description Sent. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisplayNotice"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    cancelDisplayNotice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                noticeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ended. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getScreenNotices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenNoticeList"];
+                };
+            };
+            /** @description This screen is not paired. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

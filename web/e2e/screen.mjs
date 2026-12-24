@@ -70,6 +70,7 @@ await page.route('**/v1/**', (route) => {
   }
   if (u.pathname === '/v1/display/identify' && req.method() === 'DELETE') { identified = false; return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/display/me') return json(identified ? me() : { identified: false, tasks: [] });
+  if (u.pathname === '/v1/display/notices') return json({ notices: [{ id: 'sn1', kind: 'message', text: 'Dinner in five minutes', endsAt: new Date(Date.now() + 600000).toISOString() }] });
   if (u.pathname === '/v1/display/announcements') return json({ notices: [{ id: 'n9', revision: 1, boardId: 'b1', author: '', title: 'Back door', text: 'The back door is stuck, use the front', priority: 'urgent', pinned: false, posted: new Date().toISOString(), canRemove: false, required: true, acknowledged: false, acknowledgedBy: [] }], canInteract: false });
   if (u.pathname === '/v1/display/screen') {
     if (locked) return json({ error: 'this screen is not paired' }, 401);
@@ -89,6 +90,7 @@ check(await page.locator('.tile').count() === 2, 'the clock and one more tile sh
 await page.waitForSelector('text=Pizza night');
 check(sent.some((x) => x.includes('/v1/display/calendar/occurrences Bearer dsp_abc')), 'the calendar tile reads through the screen route');
 check(!sent.some((x) => /\/v1\/groups\//.test(x)), 'a screen never calls an account route');
+check((await page.getByRole('alert').textContent()).includes('Dinner in five minutes'), 'a message sent to the screen shows in words');
 check(await page.locator('.bar').count() === 1, 'the day bar shows');
 await page.waitForSelector('.bar .block');
 check(await page.locator('.bar .block').count() === 3, 'the Timeline blocks are drawn on the bar');

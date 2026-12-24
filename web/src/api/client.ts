@@ -218,6 +218,8 @@ export type DisplayRule = components['schemas']['DisplayRule'];
 export type DisplayPreview = components['schemas']['DisplayPreview'];
 export type SaveDisplayProfileRequest = components['schemas']['SaveDisplayProfileRequest'];
 export type SharedScreen = components['schemas']['Display'];
+export type DisplayNotice = components['schemas']['DisplayNotice'];
+export type SendDisplayNoticeRequest = components['schemas']['SendDisplayNoticeRequest'];
 export type DisplayPairing = components['schemas']['DisplayPairing'];
 export type DisplayClaim = components['schemas']['DisplayClaim'];
 export type DisplayScreen = components['schemas']['DisplayScreen'];
@@ -1078,6 +1080,9 @@ export class Api {
   retireDisplayProfile = (groupId: string, id: string) => this.call<void>('DELETE', `${this.displayPath(groupId)}/display-profiles/${encodeURIComponent(id)}`);
   previewDisplayProfile = (groupId: string, id: string, displayId?: string) =>
     this.call<DisplayPreview>('GET', `${this.displayPath(groupId)}/display-profiles/${encodeURIComponent(id)}/preview${displayId ? `?displayId=${encodeURIComponent(displayId)}` : ''}`);
+  displayNotices = (groupId: string) => this.call<{ notices: DisplayNotice[] }>('GET', `${this.displayPath(groupId)}/display-notices`);
+  sendDisplayNotice = (groupId: string, body: SendDisplayNoticeRequest) => this.call<DisplayNotice>('POST', `${this.displayPath(groupId)}/display-notices`, body);
+  cancelDisplayNotice = (groupId: string, id: string) => this.call<void>('DELETE', `${this.displayPath(groupId)}/display-notices/${encodeURIComponent(id)}`);
   sharedScreens = (groupId: string) => this.call<{ displays: SharedScreen[] }>('GET', `${this.displayPath(groupId)}/displays`);
   saveSharedScreen = (groupId: string, id: string | null, body: SaveSharedScreenRequest) =>
     id ? this.call<SharedScreen>('PUT', `${this.displayPath(groupId)}/displays/${encodeURIComponent(id)}`, body) : this.call<SharedScreen>('POST', `${this.displayPath(groupId)}/displays`, body);

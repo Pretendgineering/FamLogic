@@ -117,6 +117,28 @@ func apiDisplay(d displays.Display) Display {
 	return Display{Id: d.ID, Name: d.Name, Room: d.Room, ProfileId: optional(d.ProfileID), Viewer: apiDisplayViewer(d.Viewer), CanEdit: d.CanEdit, Paired: d.Paired, LastSeenAt: optionalTime(d.LastSeenAt)}
 }
 
+// screenNotices is the part of the display service that sends messages and quiet time to screens.
+type screenNotices interface {
+	SendMessage(ctx context.Context, a records.Actor, text string, screens []string, minutes int) (displays.Notice, error)
+	StartQuiet(ctx context.Context, a records.Actor, screens []string, minutes int) (displays.Notice, error)
+	CancelNotice(ctx context.Context, a records.Actor, id string) error
+	ActiveNotices(ctx context.Context, a records.Actor) ([]displays.Notice, error)
+	ScreenNotices(ctx context.Context, groupID, displayID string) ([]displays.Notice, error)
+}
+
+func apiDisplayNotice(n displays.Notice) DisplayNotice {
+	out := DisplayNotice{Id: n.ID, Kind: n.Kind, DisplayIds: append([]string{}, n.DisplayIDs...), EndsAt: n.EndsAt}
+	if n.Text != "" {
+		t := n.Text
+		out.Text = &t
+	}
+	if n.SentBy != "" {
+		b := n.SentBy
+		out.SentBy = &b
+	}
+	return out
+}
+
 func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
@@ -211,6 +233,59 @@ func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService
 			x.ProfileID = *in.ProfileId
 		}
 		return x, true
+	}
+
+	if nt, ok := ds.(screenNotices); ok {
+		const nb = "/v1/groups/{groupId}/display-notices"
+		route("GET "+nb, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			list, err := nt.ActiveNotices(r.Context(), a)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := DisplayNoticeList{Notices: make([]DisplayNotice, 0, len(list))}
+			for _, n := range list {
+				out.Notices = append(out.Notices, apiDisplayNotice(n))
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
+		route("POST "+nb, true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in SendDisplayNoticeRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			var screens []string
+			if in.DisplayIds != nil {
+				screens = *in.DisplayIds
+			}
+			var n displays.Notice
+			var err error
+			switch in.Kind {
+			case "message":
+				text := ""
+				if in.Text != nil {
+					text = *in.Text
+				}
+				n, err = nt.SendMessage(r.Context(), a, text, screens, in.Minutes)
+			case "quiet":
+				n, err = nt.StartQuiet(r.Context(), a, screens, in.Minutes)
+			default:
+				writeError(w, http.StatusBadRequest, "send a message or start quiet time")
+				return
+			}
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusCreated, apiDisplayNotice(n))
+		})
+		route("DELETE "+nb+"/{noticeId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			if err := nt.CancelNotice(r.Context(), a, r.PathValue("noticeId")); err != nil {
+				fail(w, err)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
 	}
 
 	pb := "/v1/groups/{groupId}/display-profiles"
@@ -796,6 +871,31 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 			}
 			writeJSON(w, http.StatusOK, out)
 		}))
+	}
+
+	if nt, ok := ds.(screenNotices); ok {
+		// What is on now for this screen: messages and quiet time addressed to it or to every screen.
+		mux.HandleFunc("GET /v1/display/notices", func(w http.ResponseWriter, r *http.Request) {
+			sc, ok := screenOf(w, r)
+			if !ok {
+				return
+			}
+			list, err := nt.ScreenNotices(r.Context(), sc.GroupID, sc.Display.ID)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := ScreenNoticeList{Notices: make([]ScreenNotice, 0, len(list))}
+			for _, n := range list {
+				x := ScreenNotice{Id: n.ID, Kind: n.Kind, EndsAt: n.EndsAt}
+				if n.Text != "" {
+					t := n.Text
+					x.Text = &t
+				}
+				out.Notices = append(out.Notices, x)
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
 	}
 
 	mux.HandleFunc("POST /v1/display-pairing", func(w http.ResponseWriter, r *http.Request) {

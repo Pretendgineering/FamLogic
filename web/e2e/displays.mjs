@@ -32,6 +32,7 @@ await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.str
 const canned = (id) => ({ id, canEdit: true });
 const albums = [];
 let pinSet = false;
+const notices = [];
 const immichSources = [];
 const albumPhotos = [];
 await page.route('**/v1/**', (route) => {
@@ -50,6 +51,12 @@ await page.route('**/v1/**', (route) => {
     const b = req.postDataJSON();
     profiles.push({ ...canned('dp1'), version: 1, ...b });
     return json(profiles.at(-1), 201);
+  }
+  if (u.pathname === '/v1/groups/g1/display-notices' && req.method() === 'GET') return json({ notices });
+  if (u.pathname === '/v1/groups/g1/display-notices' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    notices.push({ id: 'sn' + notices.length, kind: b.kind, text: b.text, displayIds: b.displayIds ?? [], sentBy: 'Robin', endsAt: new Date(Date.now() + b.minutes * 60000).toISOString() });
+    return json(notices.at(-1), 201);
   }
   if (u.pathname === '/v1/groups/g1/displays' && req.method() === 'GET') return json({ displays: screens });
   if (u.pathname === '/v1/groups/g1/displays' && req.method() === 'POST') {
@@ -158,6 +165,12 @@ await page.fill('dialog input', '1234 5678');
 await page.click('dialog button:has-text("Pair screen")');
 await page.waitForSelector('.displays .card >> text=A screen is paired');
 check(await page.locator('button:has-text("Lock and unpair Kitchen TV")').count() === 1, 'a paired screen can be locked');
+await page.fill('input[placeholder="Dinner in five minutes"]', 'Dinner in five');
+await page.click('button:has-text("Send message")');
+await page.waitForSelector('.notices .card >> text=Dinner in five');
+check(notices.length === 1 && notices[0].displayIds.length === 0, 'a message goes to every screen unless one is chosen');
+await page.click('button:has-text("Start quiet time")');
+await page.waitForSelector('.notices .card >> text=Quiet time');
 await page.click('button:has-text("Preview Kitchen as someone not signed in")');
 await page.waitForSelector('dialog .stage');
 check(await page.locator('dialog .pv').count() === 2, 'clock and board show, feed does not');

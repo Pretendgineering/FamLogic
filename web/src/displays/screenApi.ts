@@ -7,6 +7,7 @@ import type { components } from '../api/schema.gen';
 import { Api, ApiError, type Album, type FeedPost, type AlbumPhoto, type Board, type BoardNotice, type CalendarOccurrence, type MaintenanceDueItem, type Meal, type Task, type TaskTab, type Timeline, type Profile, type WakeSchedule, type WakeState } from '../api/client';
 
 export type ScreenIdentity = components['schemas']['ScreenIdentity'];
+export type ScreenNotice = components['schemas']['ScreenNotice'];
 
 export class ScreenApi extends Api {
   override calendarOccurrences = (_groupId: string, from: string, to: string) =>
@@ -47,6 +48,7 @@ export class ScreenApi extends Api {
   displayAnnouncements = () => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', '/v1/display/announcements');
   displayPeople = () => this.call<{ people: { membershipId: string; firstName: string }[] }>('GET', '/v1/display/people');
   identifyAtScreen = (membershipId: string, pin: string) => this.call<ScreenIdentity>('POST', '/v1/display/identify', { membershipId, pin });
+  screenNotices = () => this.call<{ notices: ScreenNotice[] }>('GET', '/v1/display/notices');
   completeScreenTask = (id: string) => this.call<ScreenIdentity>('POST', `/v1/display/me/tasks/${encodeURIComponent(id)}/complete`);
   screenIdentity = (active: boolean) => this.call<ScreenIdentity>('GET', `/v1/display/me${active ? '?active=true' : ''}`);
   leaveScreen = () => this.call<void>('DELETE', '/v1/display/identify');

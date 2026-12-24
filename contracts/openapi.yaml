@@ -25886,6 +25886,154 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/display-notices:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listDisplayNotices
+      summary: Messages and quiet time on now
+      description: Needs view on display.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayNoticeList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: sendDisplayNotice
+      summary: Send a message or start quiet time on shared screens
+      description: >-
+        Needs edit_shared on display. A message shows on every shared screen in the group, or the ones named,
+        for a few minutes; quiet time puts them on their quiet clock. Either can be cancelled.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendDisplayNoticeRequest'
+      responses:
+        '201':
+          description: Sent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DisplayNotice'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/display-notices/{noticeId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: noticeId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: cancelDisplayNotice
+      summary: End a message or quiet time now
+      description: Needs edit_shared on display.
+      tags: [display]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Ended.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/display/notices:
+    get:
+      operationId: getScreenNotices
+      summary: Messages and quiet time for this screen
+      description: >-
+        Called with the screen's own token. Lists what is on now for this screen or for every screen in its group,
+        with no names and nothing about who sent it.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenNoticeList'
+        '401':
+          description: This screen is not paired.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/display/albums:
     get:
       operationId: getDisplayAlbums
@@ -39632,6 +39780,42 @@ components:
         nightStart: {type: integer, minimum: -1, maximum: 1439}
         nightEnd: {type: integer, minimum: -1, maximum: 1439, description: 'Both night times -1 means no night mode.'}
         nightMode: {type: string, description: 'dim, clock or off.'}
+    ScreenNotice:
+      type: object
+      required: [id, kind, endsAt]
+      properties:
+        id: {type: string}
+        kind: {type: string, description: message or quiet.}
+        text: {type: string, description: The message; left out for quiet time.}
+        endsAt: {type: string, format: date-time}
+    ScreenNoticeList:
+      type: object
+      required: [notices]
+      properties:
+        notices: {type: array, items: {$ref: '#/components/schemas/ScreenNotice'}}
+    DisplayNotice:
+      type: object
+      required: [id, kind, endsAt, displayIds]
+      properties:
+        id: {type: string}
+        kind: {type: string, description: message or quiet.}
+        text: {type: string}
+        displayIds: {type: array, items: {type: string}, description: 'Empty means every shared screen in the group.'}
+        sentBy: {type: string, description: First name of the person who sent it.}
+        endsAt: {type: string, format: date-time}
+    DisplayNoticeList:
+      type: object
+      required: [notices]
+      properties:
+        notices: {type: array, items: {$ref: '#/components/schemas/DisplayNotice'}}
+    SendDisplayNoticeRequest:
+      type: object
+      required: [kind, minutes]
+      properties:
+        kind: {type: string, description: message or quiet.}
+        text: {type: string, maxLength: 200, description: Needed for a message.}
+        minutes: {type: integer, minimum: 1, maximum: 120}
+        displayIds: {type: array, items: {type: string}, description: 'Leave out or empty for every shared screen.'}
     DisplayAppearance:
       type: object
       required: [scheme]
