@@ -4,3 +4,4 @@
 | S27 task 19 | 23 December 2026: seasonal service rules (optional yearly range, quiet out of season, due on the first day of the next season), sharing one season package with chores; web range picker on planning and changing a job; API fields optional. Not built: Android. | 
 | S27 status check | 23 December 2026: a correction to earlier rows. Archive and bring back an asset from the web is built (task 18), the document library across all assets is built (tasks 16 and 17), and seasonal service rules are built (task 19). What is left is Android and the items that need a product choice. |
 | S27 layout | 24 December 2026: on wide screens (960px and up) the asset list stays beside the open asset (shared TwoPane); on a phone the asset takes over with All assets as before. Web only. | 
+| S27 tabs | 24 December 2026: Maintenance has tabs Coming up (what is due across the assets), Home care, Vehicles and Other things, over the same list and open asset. Web only. | |

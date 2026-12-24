@@ -242,6 +242,7 @@
       <strong>{dayLabel(days[0])} to {dayLabel(days[6])}</strong>
       <Button variant="secondary" onclick={() => shift(7)}>Later week</Button>
     </div>
+    <div class="week" style="--rows: {slots.length + 1}">
     {#each days as day (day)}
       <div class="day">
         <h3 class="dayname section-label">{dayLabel(day)}</h3>
@@ -260,12 +261,13 @@
                   onkeydown={(e) => keys(e, m)}
                 >{m.title}{m.leftoverOf ? ' (leftovers)' : ''}</button>
               {/each}
-              <Button variant="secondary" onclick={() => startPlan(day, slot)}>Plan {slot} on {dayLabel(day)}</Button>
+              <button type="button" class="add" onclick={() => startPlan(day, slot)}><span class="sr">Plan {slot} on {dayLabel(day)}</span><span aria-hidden="true">+ Add</span></button>
             </div>
           </div>
         {/each}
       </div>
     {/each}
+    </div>
     {#if chores.length > 0}
       <div class="cooks">
         <h3 class="dayname section-label">Cooks</h3>
@@ -390,7 +392,11 @@
   .left legend { padding: 0 var(--s1); }
   .meals { display: grid; gap: var(--s3); min-width: 0; }
   .nav { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
+  .week { display: grid; gap: var(--s3); min-width: 0; }
   .day { display: grid; gap: var(--s1); min-width: 0; }
+  .add { font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 0; border-radius: var(--r-button); background: transparent; color: var(--c-text); cursor: pointer; }
+  .add:hover { background: var(--c-accent-soft); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .dayname { margin: 0; }
   .cell { display: grid; gap: var(--s1); border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2); min-width: 0; }
   .cell.hot { border-color: var(--c-text); border-width: 3px; }
@@ -406,4 +412,11 @@
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   input, select { font: inherit; width: 100%; box-sizing: border-box; }
+  /* From 960px: a column for each day and a row for each meal, the rows lining up across the week. */
+  @media (min-width: 60rem) {
+    .week { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--s2); }
+    .day { grid-row: span var(--rows); grid-template-rows: subgrid; gap: var(--s2); }
+    .cell { background: var(--c-surface-2); box-shadow: none; border-color: transparent; align-content: start; }
+    .chip { width: 100%; text-align: left; overflow-wrap: anywhere; padding: var(--s1) var(--s2); border-width: 1px; }
+  }
 </style>
