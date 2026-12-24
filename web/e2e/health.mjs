@@ -198,6 +198,25 @@ await page.fill('dialog[open] label:has-text("Details") input', 'hives');
 await page.click('dialog[open] button:has-text("Save")');
 await page.waitForSelector('.conds .card >> text=Peanuts');
 check(calls.includes('COND allergy Peanuts'), 'the allergy was sent');
+// Trends: a line for a measurement and bars for water, drawn from what was typed, with a table of the same figures.
+entries = [
+  { id: 'w1', revision: 1, kind: 'measure', metric: 'weight', value: '72.5', unit: 'kg', at: '2026-12-01T08:00:00Z', source: 'manual' },
+  { id: 'w2', revision: 1, kind: 'measure', metric: 'weight', value: '72.10', unit: 'kg', at: '2026-12-08T08:00:00Z', source: 'manual' },
+  { id: 'b1', revision: 1, kind: 'measure', metric: 'blood_pressure', value: '120/80', unit: 'mmHg', at: '2026-12-01T08:00:00Z', source: 'manual' },
+  { id: 'b2', revision: 1, kind: 'measure', metric: 'blood_pressure', value: '118/76', unit: 'mmHg', at: '2026-12-08T08:00:00Z', source: 'manual' },
+];
+await page.click('[role=tab]:has-text("Trends")');
+await page.waitForSelector('.trends figure svg');
+check((await page.locator('.trends select option').allInnerTexts()).sort().join() === 'Blood pressure,Weight', 'the trends offer what has two readings: ' + (await page.locator('.trends select option').allInnerTexts()).join());
+await page.selectOption('.trends select', 'weight');
+check((await page.locator('.trends .readout').textContent()).includes('72.10'), 'the readout shows the figure as typed, not rounded');
+await page.locator('.trends circle').first().focus();
+check((await page.locator('.trends .readout').textContent()).includes('72.5'), 'focusing a point reads its figure');
+await page.click('.trends summary');
+check((await page.locator('.trends table tbody tr').count()) === 2, 'the table lists the same points');
+await page.selectOption('.trends select', 'blood_pressure');
+check((await page.locator('.trends .legend').count()) === 1 && (await page.locator('.trends path.line').count()) === 2, 'two lines and a legend for blood pressure');
+if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/health-trends-phone.png' });
 // Visit notes: private, with questions to ask.
 await page.click('[role=tab]:has-text("Visit notes")');
 await page.waitForSelector('.visits >> text=private to you');

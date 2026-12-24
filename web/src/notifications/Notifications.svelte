@@ -9,6 +9,7 @@
   import Card from '../ui/Card.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import Reminders from '../profiles/Reminders.svelte';
+  import * as browserAlerts from './browserAlerts';
 
   let { api, group }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -62,6 +63,24 @@
   });
   const fmt = (d: Date) => d.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
   const lockLine = $derived(`A Group Admin set this for everyone in ${group.groupName}.`);
+
+  // Alerts while FamLogic is closed are per browser, never per group, and stay off until the person turns them on.
+  let alerts = $state<browserAlerts.BrowserAlerts>('off');
+  let alertsBusy = $state(false);
+  let alertsError = $state('');
+  onMount(() => void browserAlerts.current().then((s) => (alerts = s)));
+  async function toggleAlerts() {
+    alertsBusy = true;
+    alertsError = '';
+    try {
+      alerts = alerts === 'on' ? await browserAlerts.turnOff(api) : await browserAlerts.turnOn(api);
+    } catch (e) {
+      alertsError = e instanceof ApiError ? e.message : browserAlerts.WORDS.failed;
+      alerts = await browserAlerts.current();
+    } finally {
+      alertsBusy = false;
+    }
+  }
 
   async function load() {
     try {
@@ -216,6 +235,20 @@
       {/each}
       {#if locked('notice.preview')}<p class="hint">{lockLine}</p>{/if}
     </div>
+
+    <section aria-label={browserAlerts.WORDS.title}>
+      <h3>{browserAlerts.WORDS.title}</h3>
+      <p class="hint">{browserAlerts.WORDS.about}</p>
+      {#if alerts === 'unsupported' || alerts === 'insecure' || alerts === 'blocked'}
+        <p>{browserAlerts.WORDS[alerts]}</p>
+      {:else}
+        <label class="check">
+          <input type="checkbox" checked={alerts === 'on'} disabled={alertsBusy} onchange={() => void toggleAlerts()} />
+          Show alerts on this browser when FamLogic is closed
+        </label>
+      {/if}
+      {#if alertsError}<Banner kind="error">{alertsError}</Banner>{/if}
+    </section>
 
     <Reminders {api} groupId={group.groupId} />
   {/if}

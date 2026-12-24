@@ -236,7 +236,7 @@ func writeICS(w http.ResponseWriter, body, filename string, private bool) {
 	_, _ = w.Write([]byte(body))
 }
 
-func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarService) {
+func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarService, ag AgentAuth) {
 	resolve := func(w http.ResponseWriter, r *http.Request, p identity.Principal, write bool) (records.Actor, bool) {
 		sum, err := gs.Switch(r.Context(), p.AccountID, r.PathValue("groupId"))
 		if errors.Is(err, groups.ErrNotFound) {
@@ -296,9 +296,20 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 			h(w, r, a)
 		}))
 	}
+	// readRoute is a read an agent credential may also make, when it was given calendar Read. The handler runs as the
+	// credential's maker, so what comes back is what the maker may see and nothing more.
+	readRoute := func(pattern string, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, agentOr(id, ag, "calendar", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, false)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
 	const g = "/v1/groups/{groupId}"
 
-	route("GET "+g+"/calendars", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+	readRoute("GET "+g+"/calendars", func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := cs.ListCalendars(r.Context(), a)
 		if err != nil {
 			fail(w, err)
@@ -365,7 +376,7 @@ func calendarRoutes(mux *http.ServeMux, id Identity, gs Groups, cs CalendarServi
 		w.WriteHeader(http.StatusNoContent)
 	})
 
-	route("GET "+g+"/calendar/occurrences", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+	readRoute("GET "+g+"/calendar/occurrences", func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		from, err1 := time.Parse(time.RFC3339, r.URL.Query().Get("from"))
 		to, err2 := time.Parse(time.RFC3339, r.URL.Query().Get("to"))
 		if err1 != nil || err2 != nil {

@@ -40888,6 +40888,11 @@ components:
         terms:
           type: array
           items: {$ref: '#/components/schemas/LedgerBillTerms'}
+        choreLead: {type: integer, description: "Days before each due date that a chore is made for it: 0 (none), 1, 3, 7 or 14. Completing the chore never marks the bill paid."}
+        choreAssignees:
+          type: array
+          items: {type: string}
+          description: "Membership ids the chore is for (the family's bills only; a personal bill's chore is private to its owner)."
     LedgerBillList:
       type: object
       required: [bills]
@@ -40917,6 +40922,11 @@ components:
         rule: {type: string}
         effectiveFrom: {type: string, description: "When changing: the day the new amount or schedule starts."}
         changeId: {type: string}
+        choreLead: {type: integer, description: "0 (none), 1, 3, 7 or 14 days ahead; left out means none."}
+        choreAssignees:
+          type: array
+          items: {type: string}
+          description: "The family's bills only: who the chore is for. Only people who may see the family's bills are kept."
     LedgerBillPayment:
       type: object
       required: [id, billId, occurrence, date, amount, linked]
