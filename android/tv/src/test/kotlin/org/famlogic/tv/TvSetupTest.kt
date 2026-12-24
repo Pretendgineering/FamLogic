@@ -10,7 +10,7 @@ class TvSetupTest {
     @Test fun setupGoesStraightToPairingWithNoBrowser() {
         assertTrue(TvSetup.STEP_ONE.startsWith("1."))
         assertTrue("code" in TvSetup.STEP_TWO && "Family Display" in TvSetup.STEP_TWO)
-        assertTrue("remote" in TvSetup.REMOTE_HINT)
+        assertTrue("arrows" in TvSetup.REMOTE_HINT && "Menu" in TvSetup.REMOTE_HINT)
     }
 
     @Test fun wordsAreScreenSafe() {
