@@ -134,6 +134,6 @@
   form { display: flex; gap: var(--s1); }
   input { flex: 1; font: inherit; padding: var(--s1); min-width: 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
-  .err { color: var(--c-danger, #b00020); margin: 0; }
+  .err { color: var(--c-danger); margin: 0; }
   .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-accent); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>

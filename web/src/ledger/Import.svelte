@@ -121,7 +121,7 @@
       {#each pv.rows as r (r.index)}
         <li class="row">
           <label class="check">
-            <input type="checkbox" bind:checked={picked[r.index]} />
+            <input class="tick" type="checkbox" bind:checked={picked[r.index]} />
             <span class="what">{r.date} {r.payee ?? 'No payee'}</span>
           </label>
           <span class="amt">{money(r.amount)}</span>
@@ -148,5 +148,5 @@
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s2); min-width: 0; }
   .check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-min); min-width: 0; }
   .check input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
-  select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  select { width: 100%; box-sizing: border-box; }
 </style>

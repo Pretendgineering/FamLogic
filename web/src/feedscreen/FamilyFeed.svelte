@@ -263,27 +263,31 @@
 
 <style>
   .filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s2); }
-  .filter button { min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-badge); background: var(--c-surface); color: var(--c-text); font: inherit; }
-  .filter button[aria-pressed='true'] { border-color: var(--c-accent); }
-  .thanks button { font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-badge); background: var(--c-surface); color: var(--c-text); cursor: pointer; }
+  /* Chips: a pill with a soft outline; a chosen chip is filled softly. */
+  .filter button { min-height: var(--control-min); padding: 0 var(--s4); border: 1px solid var(--c-secondary); border-radius: var(--r-button); background: transparent; color: var(--c-text); font: inherit; cursor: pointer; }
+  .filter button[aria-pressed='true'] { background: var(--c-accent-soft); }
+  .thanks button { font: inherit; font-weight: 600; min-height: var(--control-min); padding: 0 var(--s5); border: 0; border-radius: var(--r-button); background: var(--c-accent-soft); color: var(--c-text); cursor: pointer; }
   .since { display: flex; align-items: center; gap: var(--s2); }
-  .since input { font: inherit; min-height: var(--control-min); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  .since input { min-height: var(--control-min); }
   .window { display: grid; gap: var(--s1); margin-bottom: var(--s2); }
-  .window select { font: inherit; min-height: var(--control-min); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: var(--s2); }
+  .window select { min-height: var(--control-min); }
   .feed { display: grid; gap: var(--s2); max-width: 40rem; }
   .top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); }
   .top a { color: var(--c-accent); }
   h2, h3 { margin: 0; }
-  h3 { font-size: var(--font-hint); color: var(--c-muted); }
+  /* Day headings are small uppercase section labels. */
+  h3 { font-family: inherit; font-size: var(--font-hint); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: var(--c-muted); }
   form { display: grid; gap: var(--s1); }
-  textarea { font: inherit; width: 100%; box-sizing: border-box; padding: var(--s1); }
+  textarea { width: 100%; box-sizing: border-box; }
   .check { display: flex; gap: var(--s1); align-items: center; font-weight: 400; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); }
+  li { display: grid; gap: var(--s1); padding: var(--s3); background: var(--c-surface); border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent); border-radius: var(--r-card); box-shadow: var(--shadow); }
   .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .quiet { color: var(--c-muted); margin: 0; }
   .tabs { display: flex; gap: var(--s1); }
-  .tabs button { font: inherit; padding: var(--s1) var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); background: none; color: inherit; cursor: pointer; }
-  .tabs button[aria-pressed='true'] { background: var(--c-accent); color: var(--c-on-accent, #fff); border-color: var(--c-accent); }
+  /* The three views of the Feed: a pill track, the chosen one raised. */
+  .tabs { display: flex; flex-wrap: wrap; gap: var(--s1); background: var(--c-surface-2); border-radius: calc(var(--control-min) / 2 + var(--s1)); padding: var(--s1); }
+  .tabs button { flex: 1 0 auto; font: inherit; min-height: var(--control-min); padding: 0 var(--s3); border: 0; border-radius: var(--r-button); background: transparent; color: var(--c-muted); cursor: pointer; }
+  .tabs button[aria-pressed='true'] { color: var(--c-text); font-weight: 700; background: var(--c-surface); box-shadow: 0 1px 3px rgb(0 0 0 / 0.15); }
   .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-accent); text-decoration: underline; cursor: pointer; font: inherit; }
 </style>

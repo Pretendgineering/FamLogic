@@ -113,16 +113,16 @@
         {/each}
       </div>
       <label class="n">Extra guests<input type="number" min="0" max="20" bind:value={guests} /></label>
-      {#if occurrence}<label class="c"><input type="checkbox" bind:checked={thisDateOnly} /> Answer for this date only</label>{/if}
+      {#if occurrence}<label class="c check"><input type="checkbox" bind:checked={thisDateOnly} /> Answer for this date only</label>{/if}
     {/if}
     {#if canEdit}
       <p class="sum">{list.length === 0 ? 'Nobody is invited yet.' : summary(list, occurrence)}</p>
       <ul>
         {#each candidates as m (m.membershipId)}
           <li>
-            <label class="c"><input type="checkbox" checked={picked[m.membershipId]?.on ?? false} onchange={(e) => (picked[m.membershipId] = { on: e.currentTarget.checked, required: picked[m.membershipId]?.required ?? false })} /> {m.displayName}</label>
+            <label class="c"><input class="tick" type="checkbox" checked={picked[m.membershipId]?.on ?? false} onchange={(e) => (picked[m.membershipId] = { on: e.currentTarget.checked, required: picked[m.membershipId]?.required ?? false })} /> {m.displayName}</label>
             {#if picked[m.membershipId]?.on}
-              <label class="c"><input type="checkbox" checked={picked[m.membershipId].required} onchange={(e) => (picked[m.membershipId].required = e.currentTarget.checked)} /> Needed</label>
+              <label class="c"><input class="tick" type="checkbox" checked={picked[m.membershipId].required} onchange={(e) => (picked[m.membershipId].required = e.currentTarget.checked)} /> Needed</label>
               {#if inviteOf(m.membershipId)}<span class="quiet">{responseLabel(answerFor(inviteOf(m.membershipId)!, occurrence).response)}</span>{/if}
             {/if}
           </li>

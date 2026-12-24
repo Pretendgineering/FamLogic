@@ -103,7 +103,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
       await page.getByLabel('Robin').check();
       check(state.granted.includes('m1') && state.granted.includes('m2'), `${label}: grants were not sent`);
       // Shared screens are granted one by one, apart from any person.
-      await page.getByText('A shared screen shows this camera only if you tick it here').waitFor();
+      await page.getByText('A shared screen shows this camera only if you switch it on here').waitFor();
       await page.getByLabel('Kitchen, Kitchen').check();
       check(state.screens.length === 1 && state.screens[0] === 'd1', `${label}: the kitchen screen grant was not sent`);
       check(await page.getByLabel('Living room').isChecked() === false, `${label}: the living room screen was ticked`);

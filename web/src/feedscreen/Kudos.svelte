@@ -153,16 +153,16 @@
 </section>
 
 <style>
-  .kudos { display: grid; gap: var(--s2); padding: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); }
+  .kudos { display: grid; gap: var(--s2); padding: var(--s3); background: var(--c-surface); border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent); border-radius: var(--r-card); box-shadow: var(--shadow); }
   h3, h4 { margin: 0; }
   h4 { font-size: var(--font-hint); color: var(--c-muted); }
   form { display: grid; gap: var(--s2); }
   label { display: grid; gap: var(--s1); }
-  select, input[type='text'], textarea { font: inherit; width: 100%; box-sizing: border-box; min-height: var(--control-min); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: var(--s1) var(--s2); }
+  select, input[type='text'], textarea { width: 100%; box-sizing: border-box; }
   .check { display: flex; gap: var(--s1); align-items: center; font-weight: 400; }
   .row { display: flex; flex-wrap: wrap; gap: var(--s2); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); }
+  li { display: grid; gap: var(--s1); padding: var(--s3); background: var(--c-surface-2); border-radius: var(--r-field); }
   .body { margin: 0; overflow-wrap: anywhere; }
   .quiet { color: var(--c-muted); margin: 0; }
   .link { justify-self: start; background: none; border: 0; padding: 0; color: var(--c-accent); text-decoration: underline; cursor: pointer; font: inherit; }
