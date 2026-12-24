@@ -625,8 +625,11 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 	if tl, ok := rd.Timelines.(interface {
 		ScreenTimeline(ctx context.Context, groupID, id string) (timelines.Timeline, error)
 	}); ok {
-		// The day bar is set in the screen's own profile, so this answers with the Timeline
-		// that profile names and nothing else; there is no way to ask for another one.
+		following, _ := rd.Timelines.(interface {
+			ScreenFollowing(ctx context.Context, groupID, screenID string, at time.Time) (string, error)
+		})
+		// The day bar is set in the screen's own profile or by a Timeline given to this screen,
+		// so this answers with one of those and nothing else; there is no way to ask for another one.
 		mux.HandleFunc("GET /v1/display/timeline", func(w http.ResponseWriter, r *http.Request) {
 			sc, ok := screenOf(w, r)
 			if !ok {
@@ -636,7 +639,14 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 				writeError(w, http.StatusNotFound, "this screen has no day bar")
 				return
 			}
-			t, err := tl.ScreenTimeline(r.Context(), sc.GroupID, sc.Profile.Timeline.TimelineID)
+			// A Timeline given to this screen for today wins over the one its profile names.
+			id := sc.Profile.Timeline.TimelineID
+			if following != nil {
+				if got, err := following.ScreenFollowing(r.Context(), sc.GroupID, sc.Display.ID, sc.At); err == nil && got != "" {
+					id = got
+				}
+			}
+			t, err := tl.ScreenTimeline(r.Context(), sc.GroupID, id)
 			if errors.Is(err, timelines.ErrNotFound) {
 				writeError(w, http.StatusNotFound, "this screen has no day bar")
 				return
