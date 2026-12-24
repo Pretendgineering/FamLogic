@@ -1038,6 +1038,15 @@ class ServerRoundTripTest {
         p.adjust(gid, pasta.id, org.famlogic.core.api.models.AdjustPantryRequest(-100.0, org.famlogic.core.api.models.AdjustPantryRequest.Reason.used))
         assertEquals(400.0, p.items(gid).single().quantity, 0.0)
         assertTrue(p.history(gid, pasta.id).size >= 2)
+        // A batch with a date, a reminder, and saying what happened to the batch.
+        p.addLot(gid, pasta.id, org.famlogic.core.api.models.AddPantryLotRequest(quantity = 100.0, bestBefore = "2030-01-05"))
+        val lot = p.lots(gid).single()
+        assertEquals(pasta.id, lot.itemId)
+        assertEquals("2030-01-05", lot.due)
+        p.setReminder(gid, 3)
+        assertEquals(3, p.reminder(gid))
+        p.closeLot(gid, lot.id, org.famlogic.core.api.models.ClosePantryLotRequest.How.discarded)
+        assertTrue(p.lots(gid).isEmpty())
         p.retire(gid, pasta.id)
         assertTrue(p.items(gid).isEmpty())
     }

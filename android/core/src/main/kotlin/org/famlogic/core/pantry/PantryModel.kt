@@ -11,7 +11,11 @@ import org.famlogic.core.api.apis.PantryApi
 import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.AddPantryItemRequest
+import org.famlogic.core.api.models.AddPantryLotRequest
 import org.famlogic.core.api.models.AdjustPantryRequest
+import org.famlogic.core.api.models.ClosePantryLotRequest
+import org.famlogic.core.api.models.PantryLot
+import org.famlogic.core.api.models.PantryReminder
 import org.famlogic.core.api.models.ConfirmPurchaseRequest
 import org.famlogic.core.api.models.PantryAdjustment
 import org.famlogic.core.api.models.PantryItem
@@ -40,6 +44,47 @@ object PantryWords {
 
     /** Used, thrown away, given away and frozen take stock out; a correction is signed by the amount typed. */
     fun delta(reason: AdjustPantryRequest.Reason, q: Double) = if (reason == AdjustPantryRequest.Reason.correction) q else -q
+
+    /** What can be said about a batch that is finished with. */
+    val closings = listOf(
+        ClosePantryLotRequest.How.used to "Used",
+        ClosePantryLotRequest.How.discarded to "Thrown away",
+        ClosePantryLotRequest.How.donated to "Given away",
+        ClosePantryLotRequest.How.frozen to "Frozen",
+    )
+
+    /** A batch is due soon when its date is within a week or already past. A date passing removes nothing. */
+    fun dueSoon(lots: List<PantryLot>) = lots.filter { it.due != null && it.days <= 7 }
+
+    private fun dayWords(d: String, locale: java.util.Locale): String = runCatching {
+        java.time.format.DateTimeFormatter.ofPattern("EEE d MMM", locale).format(java.time.LocalDate.parse(d))
+    }.getOrDefault(d)
+
+    /** "Use by Sat 26 Dec, in 2 days". Empty when the batch has no date. */
+    fun lotWords(l: PantryLot, locale: java.util.Locale = java.util.Locale.getDefault()): String {
+        val due = l.due ?: return ""
+        val label = if (l.dueKind == PantryLot.DueKind.use_by) "Use by" else "Best before"
+        val rel = when {
+            l.days < 0 -> "${-l.days} ${if (l.days == -1) "day" else "days"} ago"
+            l.days == 0 -> "today"
+            else -> "in ${l.days} ${if (l.days == 1) "day" else "days"}"
+        }
+        return "$label ${dayWords(due, locale)}, $rel"
+    }
+
+    /** "Pasta, 500 g. Use by Sat 26 Dec, in 2 days. The date has passed: check it yourself before you use it." Never says a food is safe or unsafe. */
+    fun soonLine(l: PantryLot, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+        RecipeWords.amount(l.quantity) + (if (!l.unit.isNullOrEmpty()) " ${l.unit}" else "") + ". " + lotWords(l, locale) + "." +
+            (if (l.days < 0) " The date has passed: check it yourself before you use it." else "")
+
+    fun batchLine(l: PantryLot, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+        RecipeWords.amount(l.quantity) + (if (!l.unit.isNullOrEmpty()) " ${l.unit}" else "") +
+            (if (l.due != null) ". ${lotWords(l, locale)}" else "") + (if (!l.openedOn.isNullOrEmpty()) ". Opened ${dayWords(l.openedOn!!, locale)}" else "")
+
+    const val DATE_NOTE = "A date is only a note. Nothing is taken off the stock until you say what happened to a batch. FamLogic cannot tell you a food is safe."
+    const val REMIND_NOTE = "One notice a day at most. It says only that some food is due soon."
+    val reminderDays = listOf(0, 1, 2, 3, 5, 7, 14)
+    fun reminderWords(d: Int) = if (d == 0) "Never" else if (d == 1) "Within 1 day" else "Within $d days"
 }
 
 interface PantryBackend {
@@ -49,6 +94,11 @@ interface PantryBackend {
     suspend fun adjust(groupId: String, itemId: String, request: AdjustPantryRequest)
     suspend fun purchase(groupId: String, line: PurchaseLine)
     suspend fun retire(groupId: String, itemId: String)
+    suspend fun lots(groupId: String): List<PantryLot> = emptyList()
+    suspend fun addLot(groupId: String, itemId: String, request: AddPantryLotRequest): Unit = error("no server")
+    suspend fun closeLot(groupId: String, lotId: String, how: ClosePantryLotRequest.How): Unit = error("no server")
+    suspend fun reminder(groupId: String): Int = 0
+    suspend fun setReminder(groupId: String, days: Int): Unit = error("no server")
 }
 
 object NoPantryBackend : PantryBackend {
@@ -68,6 +118,11 @@ class ApiPantryBackend(baseUrl: String, client: Call.Factory = ApiClient.default
     override suspend fun adjust(groupId: String, itemId: String, request: AdjustPantryRequest) { guarded { api.adjustPantryItem(groupId, itemId, request) } }
     override suspend fun purchase(groupId: String, line: PurchaseLine) { guarded { api.confirmPurchase(groupId, ConfirmPurchaseRequest(listOf(line))) } }
     override suspend fun retire(groupId: String, itemId: String) { guarded { api.retirePantryItem(groupId, itemId) } }
+    override suspend fun lots(groupId: String) = guarded { api.listPantryLots(groupId).lots }
+    override suspend fun addLot(groupId: String, itemId: String, request: AddPantryLotRequest) { guarded { api.addPantryLot(groupId, itemId, request) } }
+    override suspend fun closeLot(groupId: String, lotId: String, how: ClosePantryLotRequest.How) { guarded { api.closePantryLot(groupId, lotId, ClosePantryLotRequest(how)) } }
+    override suspend fun reminder(groupId: String) = guarded { api.getPantryReminder(groupId).days }
+    override suspend fun setReminder(groupId: String, days: Int) { guarded { api.setPantryReminder(groupId, PantryReminder(days)) } }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -82,12 +137,14 @@ class ApiPantryBackend(baseUrl: String, client: Call.Factory = ApiClient.default
 sealed interface PantryForm {
     data class Add(val name: String = "", val unit: String = "", val location: String = "") : PantryForm
     data class Buy(val name: String = "", val quantity: String = "", val unit: String = "") : PantryForm
-    data class Open(val item: PantryItem, val reason: AdjustPantryRequest.Reason = AdjustPantryRequest.Reason.used, val change: String = "", val history: List<PantryAdjustment> = emptyList()) : PantryForm
+    data class Open(val item: PantryItem, val reason: AdjustPantryRequest.Reason = AdjustPantryRequest.Reason.used, val change: String = "", val history: List<PantryAdjustment> = emptyList(), val lotQty: String = "", val lotUseBy: String = "", val lotBest: String = "", val lotOpened: String = "") : PantryForm
 }
 
 data class PantryState(
     val loaded: Boolean = false,
     val items: List<PantryItem> = emptyList(),
+    val lots: List<PantryLot> = emptyList(),
+    val remind: Int = 0,
     val form: PantryForm? = null,
     val busy: Boolean = false,
     val error: String = "",
@@ -120,7 +177,11 @@ class PantryModel(
         val b = backend() ?: return
         val g = groupId ?: return
         try {
-            _state.update { it.copy(loaded = true, items = b.items(g), error = "") }
+            val items = b.items(g)
+            // Batches and the reminder are extras: an older server without them still shows the stock.
+            val lots = runCatching { b.lots(g) }.getOrDefault(emptyList())
+            val remind = runCatching { b.reminder(g) }.getOrDefault(0)
+            _state.update { it.copy(loaded = true, items = items, lots = lots, remind = remind, error = "") }
         } catch (e: ShellProblem) {
             _state.update { it.copy(loaded = true) }
             problem(e, "Could not load the pantry.")
@@ -175,6 +236,50 @@ class PantryModel(
                 }
             } catch (e: ShellProblem) { failed = true; problem(e, "That did not work.") }
             _state.update { it.copy(busy = false, form = if (failed) it.form else null) }
+            val keep = _state.value.error.takeIf { failed }
+            load()
+            if (keep != null) _state.update { it.copy(error = keep) }
+        }
+    }
+
+    fun setReminder(days: Int) {
+        val g = groupId ?: return
+        scope.launch {
+            val b = backend() ?: return@launch
+            try { b.setReminder(g, days); _state.update { it.copy(remind = days, error = "") } } catch (e: ShellProblem) { problem(e, "Could not save the reminder.") }
+        }
+    }
+
+    /** Says what happened to a batch; the item's stock follows from it on the server. */
+    fun closeLot(lot: PantryLot, how: ClosePantryLotRequest.How) {
+        val g = groupId ?: return
+        _state.update { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            var failed = false
+            try { b.closeLot(g, lot.id, how) } catch (e: ShellProblem) { failed = true; problem(e, "That did not work.") }
+            _state.update { it.copy(busy = false) }
+            val keep = _state.value.error.takeIf { failed }
+            load()
+            _state.update { s -> val f = s.form; if (f is PantryForm.Open) s.items.firstOrNull { it.id == f.item.id }?.let { i -> s.copy(form = f.copy(item = i)) } ?: s.copy(form = null) else s }
+            if (keep != null) _state.update { it.copy(error = keep) }
+        }
+    }
+
+    fun addLot() {
+        val g = groupId ?: return
+        val f = _state.value.form as? PantryForm.Open ?: return
+        val q = RecipeWords.parseQuantity(f.lotQty)
+        if (q == null || q == RecipeWords.BAD || q <= 0) { _state.update { it.copy(error = "Enter how much is in this batch, such as 1 or 0.5.") }; return }
+        if (f.lotUseBy.isBlank() && f.lotBest.isBlank()) { _state.update { it.copy(error = "Give a use-by day or a best-before day.") }; return }
+        _state.update { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            var failed = false
+            try {
+                b.addLot(g, f.item.id, AddPantryLotRequest(quantity = q, useBy = f.lotUseBy.ifBlank { null }, bestBefore = f.lotBest.ifBlank { null }, openedOn = f.lotOpened.ifBlank { null }))
+            } catch (e: ShellProblem) { failed = true; problem(e, "That did not work.") }
+            _state.update { it.copy(busy = false, form = if (!failed && it.form is PantryForm.Open) (it.form as PantryForm.Open).copy(lotQty = "", lotUseBy = "", lotBest = "", lotOpened = "") else it.form) }
             val keep = _state.value.error.takeIf { failed }
             load()
             if (keep != null) _state.update { it.copy(error = keep) }
