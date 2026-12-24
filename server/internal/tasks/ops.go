@@ -51,6 +51,8 @@ type EditInput struct {
 	Items                  *[]Item
 	Reminders              *[]int
 	OnlyKinds, ExceptKinds *[]string
+	// PlaceID: nil leaves the place alone, an empty string takes the task off it.
+	PlaceID *string
 	// Recurrence: nil leaves it alone; a pointer to nil removes it.
 	Recurrence **Recurrence
 }
@@ -95,6 +97,12 @@ func (s *Service) Edit(ctx context.Context, a Actor, id string, base int, in Edi
 			return Task{}, err
 		}
 		patch["reminders"] = intsAny(*in.Reminders)
+	}
+	if in.PlaceID != nil {
+		if err := s.checkPlace(ctx, a, *in.PlaceID); err != nil {
+			return Task{}, err
+		}
+		patch["placeId"] = *in.PlaceID
 	}
 	if in.OnlyKinds != nil {
 		patch["onlyKinds"] = toAny(*in.OnlyKinds)

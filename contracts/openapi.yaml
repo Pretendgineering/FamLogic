@@ -34671,6 +34671,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TaskEntry'
+        placeId:
+          type: string
+          description: |
+            Optional. A saved place this task is tied to. When someone it is assigned to (or its owner) arrives there while the task is still open, they are reminded, at most once every half hour.
     TaskList:
       type: object
       required: [tasks]
@@ -34886,6 +34890,10 @@ components:
           $ref: '#/components/schemas/TaskAudience'
         changeId:
           type: string
+        placeId:
+          type: string
+          description: |
+            Optional. A saved place the person can see. Arriving there while the task is open reminds the people it is assigned to, at most once every half hour.
     EditTaskRequest:
       type: object
       required: [baseRevision, changeId]
@@ -34936,6 +34944,10 @@ components:
         clearRepeat:
           type: boolean
           description: Take the repeat off. Cannot be sent together with repeat.
+        placeId:
+          type: string
+          description: |
+            Replaces the place. An empty string takes the task off its place.
     TaskChangeRequest:
       type: object
       required: [baseRevision, changeId]

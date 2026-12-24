@@ -7281,8 +7281,11 @@ type CreateTaskRequest struct {
 	Notes       *string   `json:"notes,omitempty"`
 
 	// OnlyKinds Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
-	OnlyKinds *[]string                  `json:"onlyKinds,omitempty"`
-	Priority  *CreateTaskRequestPriority `json:"priority,omitempty"`
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
+
+	// PlaceId Optional. A saved place the person can see. Arriving there while the task is open reminds the people it is assigned to, at most once every half hour.
+	PlaceId  *string                    `json:"placeId,omitempty"`
+	Priority *CreateTaskRequestPriority `json:"priority,omitempty"`
 
 	// Reminders Optional. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
 	Reminders *[]int      `json:"reminders,omitempty"`
@@ -7949,8 +7952,11 @@ type EditTaskRequest struct {
 	Notes       *string          `json:"notes,omitempty"`
 
 	// OnlyKinds Replaces the list. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
-	OnlyKinds *[]string                `json:"onlyKinds,omitempty"`
-	Priority  *EditTaskRequestPriority `json:"priority,omitempty"`
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
+
+	// PlaceId Replaces the place. An empty string takes the task off its place.
+	PlaceId  *string                  `json:"placeId,omitempty"`
+	Priority *EditTaskRequestPriority `json:"priority,omitempty"`
 
 	// Reminders Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner.
 	Reminders *[]int      `json:"reminders,omitempty"`
@@ -12405,8 +12411,11 @@ type Task struct {
 	Notes string   `json:"notes"`
 
 	// OnlyKinds Optional. Reminders reach only people whose kind of day on the due date is one of these. Someone whose kind of day is not known is still reminded.
-	OnlyKinds     *[]string    `json:"onlyKinds,omitempty"`
-	Owner         string       `json:"owner"`
+	OnlyKinds *[]string `json:"onlyKinds,omitempty"`
+	Owner     string    `json:"owner"`
+
+	// PlaceId Optional. A saved place this task is tied to. When someone it is assigned to (or its owner) arrives there while the task is still open, they are reminded, at most once every half hour.
+	PlaceId       *string      `json:"placeId,omitempty"`
 	Prerequisites []string     `json:"prerequisites"`
 	Priority      TaskPriority `json:"priority"`
 	Private       bool         `json:"private"`
