@@ -5413,6 +5413,15 @@ type AddHabitRequest struct {
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
 
+// AddHealthAppointmentRequest defines model for AddHealthAppointmentRequest.
+type AddHealthAppointmentRequest struct {
+	ChangeId  string    `json:"changeId"`
+	Day       *string   `json:"day,omitempty"`
+	Notes     *string   `json:"notes,omitempty"`
+	Questions *[]string `json:"questions,omitempty"`
+	Title     string    `json:"title"`
+}
+
 // AddHealthConditionRequest defines model for AddHealthConditionRequest.
 type AddHealthConditionRequest struct {
 	ChangeId string                        `json:"changeId"`
@@ -5459,6 +5468,15 @@ type AddHealthEntryRequestKind string
 
 // AddHealthEntryRequestSource defines model for AddHealthEntryRequest.Source.
 type AddHealthEntryRequestSource string
+
+// AddHealthIllnessRequest defines model for AddHealthIllnessRequest.
+type AddHealthIllnessRequest struct {
+	ChangeId string               `json:"changeId"`
+	Ended    *string              `json:"ended,omitempty"`
+	Log      *[]HealthIllnessLine `json:"log,omitempty"`
+	Started  string               `json:"started"`
+	Title    string               `json:"title"`
+}
 
 // AddHealthMedicineRequest defines model for AddHealthMedicineRequest.
 type AddHealthMedicineRequest struct {
@@ -7311,8 +7329,11 @@ type Contact struct {
 	Birthday  string          `json:"birthday"`
 	Details   []ContactDetail `json:"details"`
 	Emergency bool            `json:"emergency"`
-	HasNotes  bool            `json:"hasNotes"`
-	Id        string          `json:"id"`
+
+	// Emoji A picture shown when there is no photo. Absent when none is set.
+	Emoji    *string `json:"emoji,omitempty"`
+	HasNotes bool    `json:"hasNotes"`
+	Id       string  `json:"id"`
 
 	// Links Profile ids, such as the pet this vet looks after.
 	Links []string `json:"links"`
@@ -7394,6 +7415,9 @@ type ContactRequest struct {
 	Confirm   *bool            `json:"confirm,omitempty"`
 	Details   *[]ContactDetail `json:"details,omitempty"`
 	Emergency *bool            `json:"emergency,omitempty"`
+
+	// Emoji A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it.
+	Emoji *string `json:"emoji,omitempty"`
 
 	// Links Profile ids, such as the pet this vet looks after.
 	Links *[]string `json:"links,omitempty"`
@@ -8225,6 +8249,9 @@ type DisplayProfile struct {
 	Schedule    []DisplayRule      `json:"schedule"`
 	TextScale   int                `json:"textScale"`
 
+	// Theme The colour theme this screen wears, by the ids in the design tokens. Left out means Default.
+	Theme *string `json:"theme,omitempty"`
+
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`
 	Version  int64              `json:"version"`
@@ -8276,6 +8303,9 @@ type DisplayScreenProfile struct {
 	Rotation    DisplayRotation    `json:"rotation"`
 	Schedule    []DisplayRule      `json:"schedule"`
 	TextScale   int                `json:"textScale"`
+
+	// Theme The colour theme this screen wears, by the ids in the design tokens. Left out means Default.
+	Theme *string `json:"theme,omitempty"`
 
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`
@@ -8389,6 +8419,17 @@ type EditContactRequest struct {
 	Contact      ContactRequest `json:"contact"`
 }
 
+// EditHealthAppointmentRequest defines model for EditHealthAppointmentRequest.
+type EditHealthAppointmentRequest struct {
+	BaseRevision int       `json:"baseRevision"`
+	ChangeId     string    `json:"changeId"`
+	Day          *string   `json:"day,omitempty"`
+	Done         *bool     `json:"done,omitempty"`
+	Notes        *string   `json:"notes,omitempty"`
+	Questions    *[]string `json:"questions,omitempty"`
+	Title        *string   `json:"title,omitempty"`
+}
+
 // EditHealthConditionRequest defines model for EditHealthConditionRequest.
 type EditHealthConditionRequest struct {
 	BaseRevision int     `json:"baseRevision"`
@@ -8416,6 +8457,16 @@ type EditHealthEntryRequest struct {
 
 // EditHealthEntryRequestSource defines model for EditHealthEntryRequest.Source.
 type EditHealthEntryRequestSource string
+
+// EditHealthIllnessRequest defines model for EditHealthIllnessRequest.
+type EditHealthIllnessRequest struct {
+	BaseRevision int                  `json:"baseRevision"`
+	ChangeId     string               `json:"changeId"`
+	Ended        *string              `json:"ended,omitempty"`
+	Log          *[]HealthIllnessLine `json:"log,omitempty"`
+	Started      *string              `json:"started,omitempty"`
+	Title        *string              `json:"title,omitempty"`
+}
 
 // EditHealthMedicineRequest defines model for EditHealthMedicineRequest.
 type EditHealthMedicineRequest struct {
@@ -9041,8 +9092,31 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HealthAppointment defines model for HealthAppointment.
+type HealthAppointment struct {
+	// By The carer who added it. Left out when the person made it.
+	By *string `json:"by,omitempty"`
+
+	// Day The day of the visit, or empty.
+	Day       string   `json:"day"`
+	Done      bool     `json:"done"`
+	Id        string   `json:"id"`
+	Notes     string   `json:"notes"`
+	Questions []string `json:"questions"`
+	Revision  int      `json:"revision"`
+	Title     string   `json:"title"`
+}
+
+// HealthAppointmentList defines model for HealthAppointmentList.
+type HealthAppointmentList struct {
+	Appointments []HealthAppointment `json:"appointments"`
+}
+
 // HealthCareGrant defines model for HealthCareGrant.
 type HealthCareGrant struct {
+	// AddEpisodes The carer may also add visit notes and illness episodes to the person's lists.
+	AddEpisodes *bool `json:"addEpisodes,omitempty"`
+
 	// CanEnd I may end this access now.
 	CanEnd bool `json:"canEnd"`
 
@@ -9058,9 +9132,12 @@ type HealthCareGrant struct {
 	LogDoses *bool `json:"logDoses,omitempty"`
 
 	// Mine The records are mine.
-	Mine     bool                      `json:"mine"`
-	NamedBy  string                    `json:"namedBy"`
-	Sections []HealthCareGrantSections `json:"sections"`
+	Mine    bool   `json:"mine"`
+	NamedBy string `json:"namedBy"`
+
+	// ReadEpisodes The carer may read the person's visit notes and illness episodes.
+	ReadEpisodes *bool                     `json:"readEpisodes,omitempty"`
+	Sections     []HealthCareGrantSections `json:"sections"`
 
 	// Subject The membership the records belong to.
 	Subject string `json:"subject"`
@@ -9076,15 +9153,27 @@ type HealthCareList struct {
 
 // HealthCareRecords defines model for HealthCareRecords.
 type HealthCareRecords struct {
+	// Appointments Visit notes, only when readEpisodes.
+	Appointments *[]HealthAppointment `json:"appointments,omitempty"`
+
+	// CanAddEpisodes I may add visit notes and illness episodes for this person.
+	CanAddEpisodes *bool `json:"canAddEpisodes,omitempty"`
+
 	// CanLog I may record that a dose was given.
 	CanLog     *bool             `json:"canLog,omitempty"`
 	Conditions []HealthCondition `json:"conditions"`
 
 	// Doses The history of the medicines the carer reads, the person's own and those a carer gave, newest first.
-	Doses     *[]HealthDose               `json:"doses,omitempty"`
-	Entries   []HealthEntry               `json:"entries"`
-	Medicines []HealthMedicine            `json:"medicines"`
-	Sections  []HealthCareRecordsSections `json:"sections"`
+	Doses   *[]HealthDose `json:"doses,omitempty"`
+	Entries []HealthEntry `json:"entries"`
+
+	// Illnesses Illness episodes, only when readEpisodes.
+	Illnesses *[]HealthIllness `json:"illnesses,omitempty"`
+	Medicines []HealthMedicine `json:"medicines"`
+
+	// ReadEpisodes A grant lets me read this person's visit notes and illness episodes.
+	ReadEpisodes *bool                       `json:"readEpisodes,omitempty"`
+	Sections     []HealthCareRecordsSections `json:"sections"`
 }
 
 // HealthCareRecordsSections defines model for HealthCareRecords.Sections.
@@ -9177,6 +9266,31 @@ type HealthEntrySource string
 // HealthEntryList defines model for HealthEntryList.
 type HealthEntryList struct {
 	Entries []HealthEntry `json:"entries"`
+}
+
+// HealthIllness defines model for HealthIllness.
+type HealthIllness struct {
+	// By The carer who added it. Left out when the person made it.
+	By *string `json:"by,omitempty"`
+
+	// Ended A day, or empty while it goes on.
+	Ended    string              `json:"ended"`
+	Id       string              `json:"id"`
+	Log      []HealthIllnessLine `json:"log"`
+	Revision int                 `json:"revision"`
+	Started  string              `json:"started"`
+	Title    string              `json:"title"`
+}
+
+// HealthIllnessLine defines model for HealthIllnessLine.
+type HealthIllnessLine struct {
+	Day  string `json:"day"`
+	Text string `json:"text"`
+}
+
+// HealthIllnessList defines model for HealthIllnessList.
+type HealthIllnessList struct {
+	Illnesses []HealthIllness `json:"illnesses"`
 }
 
 // HealthMedicine defines model for HealthMedicine.
@@ -11224,6 +11338,21 @@ type MyDayTask struct {
 	Title    string  `json:"title"`
 }
 
+// MyDevice defines model for MyDevice.
+type MyDevice struct {
+	AddedAt    time.Time `json:"addedAt"`
+	Id         string    `json:"id"`
+	Kind       string    `json:"kind"`
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	Name       string    `json:"name"`
+	ThisDevice bool      `json:"thisDevice"`
+}
+
+// MyDeviceList defines model for MyDeviceList.
+type MyDeviceList struct {
+	Items []MyDevice `json:"items"`
+}
+
 // MySetting defines model for MySetting.
 type MySetting struct {
 	// Allowed The choices, for an enum setting.
@@ -11255,6 +11384,9 @@ type MySettingList struct {
 
 // NameHealthCarerRequest defines model for NameHealthCarerRequest.
 type NameHealthCarerRequest struct {
+	// AddEpisodes Let the carer also add them. Needs readEpisodes.
+	AddEpisodes *bool `json:"addEpisodes,omitempty"`
+
 	// Carer The membership that may read.
 	Carer string `json:"carer"`
 
@@ -11263,6 +11395,9 @@ type NameHealthCarerRequest struct {
 
 	// LogDoses Let the carer record that a dose was given. Needs the medicines section.
 	LogDoses *bool `json:"logDoses,omitempty"`
+
+	// ReadEpisodes Let the carer read visit notes and illness episodes. Off when left out.
+	ReadEpisodes *bool `json:"readEpisodes,omitempty"`
 
 	// Sections Leave out for every section.
 	Sections *[]NameHealthCarerRequestSections `json:"sections,omitempty"`
@@ -12165,23 +12300,26 @@ type RewardRequestList struct {
 
 // Routine defines model for Routine.
 type Routine struct {
-	Carryover    bool          `json:"carryover"`
-	Emoji        *string       `json:"emoji,omitempty"`
-	EndWhenDone  bool          `json:"endWhenDone"`
-	EndsAfterMin int           `json:"endsAfterMin"`
-	Essential    *bool         `json:"essential,omitempty"`
-	ExceptKinds  *[]string     `json:"exceptKinds,omitempty"`
-	Guided       bool          `json:"guided"`
-	Id           string        `json:"id"`
-	Kind         RoutineKind   `json:"kind"`
-	Members      []string      `json:"members"`
-	OnlyKinds    *[]string     `json:"onlyKinds,omitempty"`
-	Retired      bool          `json:"retired"`
-	Rule         *string       `json:"rule,omitempty"`
-	Start        *string       `json:"start,omitempty"`
-	Steps        []RoutineStep `json:"steps"`
-	Title        string        `json:"title"`
-	Zone         *string       `json:"zone,omitempty"`
+	Carryover    bool    `json:"carryover"`
+	Emoji        *string `json:"emoji,omitempty"`
+	EndWhenDone  bool    `json:"endWhenDone"`
+	EndsAfterMin int     `json:"endsAfterMin"`
+
+	// EndsOnLeaving A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored.
+	EndsOnLeaving *string       `json:"endsOnLeaving,omitempty"`
+	Essential     *bool         `json:"essential,omitempty"`
+	ExceptKinds   *[]string     `json:"exceptKinds,omitempty"`
+	Guided        bool          `json:"guided"`
+	Id            string        `json:"id"`
+	Kind          RoutineKind   `json:"kind"`
+	Members       []string      `json:"members"`
+	OnlyKinds     *[]string     `json:"onlyKinds,omitempty"`
+	Retired       bool          `json:"retired"`
+	Rule          *string       `json:"rule,omitempty"`
+	Start         *string       `json:"start,omitempty"`
+	Steps         []RoutineStep `json:"steps"`
+	Title         string        `json:"title"`
+	Zone          *string       `json:"zone,omitempty"`
 }
 
 // RoutineKind defines model for Routine.Kind.
@@ -12224,6 +12362,9 @@ type RoutineInput struct {
 
 	// EndsAfterMin 0 means until the next start or closed by hand.
 	EndsAfterMin *int `json:"endsAfterMin,omitempty"`
+
+	// EndsOnLeaving A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored.
+	EndsOnLeaving *string `json:"endsOnLeaving,omitempty"`
 
 	// Essential Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
 	Essential *bool `json:"essential,omitempty"`
@@ -12706,7 +12847,13 @@ type SafetySosList struct {
 
 // SafetySosRecipient defines model for SafetySosRecipient.
 type SafetySosRecipient struct {
-	AnsweredAt   string `json:"answeredAt"`
+	AnsweredAt string `json:"answeredAt"`
+
+	// Close True once they are within 150 metres.
+	Close *bool `json:"close,omitempty"`
+
+	// DistanceM Only for the person who sent the SOS: rough distance in metres, rounded to 100, while the SOS is active, for 90 minutes after the answer, until within 150 metres.
+	DistanceM    *int   `json:"distanceM,omitempty"`
 	EtaMin       int    `json:"etaMin"`
 	MembershipId string `json:"membershipId"`
 	Name         string `json:"name"`
@@ -12714,6 +12861,9 @@ type SafetySosRecipient struct {
 	// Response Empty until answered, then seen or on_my_way.
 	Response string `json:"response"`
 	SentAt   string `json:"sentAt"`
+
+	// SharingDistance True when this contact chose to show how far away they are.
+	SharingDistance *bool `json:"sharingDistance,omitempty"`
 
 	// State Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
 	State SafetySosRecipientState `json:"state"`
@@ -12737,6 +12887,9 @@ type SafetySosRespondRequest struct {
 	// EtaMin My own estimate in minutes, 1 to 120, for on my way.
 	EtaMin   *int                            `json:"etaMin,omitempty"`
 	Response SafetySosRespondRequestResponse `json:"response"`
+
+	// ShareDistance With on my way: let the person who sent the SOS see roughly how far away I am, for 90 minutes. Off unless true. Needs me to be sharing my position with them.
+	ShareDistance *bool `json:"shareDistance,omitempty"`
 }
 
 // SafetySosRespondRequestResponse defines model for SafetySosRespondRequest.Response.
@@ -12753,6 +12906,9 @@ type SaveDisplayProfileRequest struct {
 	Rotation    DisplayRotation    `json:"rotation"`
 	Schedule    []DisplayRule      `json:"schedule"`
 	TextScale   int                `json:"textScale"`
+
+	// Theme The colour theme this screen wears, by the ids in the design tokens. Left out means Default.
+	Theme *string `json:"theme,omitempty"`
 
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`
@@ -14983,8 +15139,20 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
+// AddHealthAppointmentJSONRequestBody defines body for AddHealthAppointment for application/json ContentType.
+type AddHealthAppointmentJSONRequestBody = AddHealthAppointmentRequest
+
+// EditHealthAppointmentJSONRequestBody defines body for EditHealthAppointment for application/json ContentType.
+type EditHealthAppointmentJSONRequestBody = EditHealthAppointmentRequest
+
 // NameHealthCarerJSONRequestBody defines body for NameHealthCarer for application/json ContentType.
 type NameHealthCarerJSONRequestBody = NameHealthCarerRequest
+
+// AddHealthCareAppointmentJSONRequestBody defines body for AddHealthCareAppointment for application/json ContentType.
+type AddHealthCareAppointmentJSONRequestBody = AddHealthAppointmentRequest
+
+// AddHealthCareIllnessJSONRequestBody defines body for AddHealthCareIllness for application/json ContentType.
+type AddHealthCareIllnessJSONRequestBody = AddHealthIllnessRequest
 
 // AddHealthCareDoseJSONRequestBody defines body for AddHealthCareDose for application/json ContentType.
 type AddHealthCareDoseJSONRequestBody = AddHealthDoseRequest
@@ -15000,6 +15168,12 @@ type AddHealthEntryJSONRequestBody = AddHealthEntryRequest
 
 // EditHealthEntryJSONRequestBody defines body for EditHealthEntry for application/json ContentType.
 type EditHealthEntryJSONRequestBody = EditHealthEntryRequest
+
+// AddHealthIllnessJSONRequestBody defines body for AddHealthIllness for application/json ContentType.
+type AddHealthIllnessJSONRequestBody = AddHealthIllnessRequest
+
+// EditHealthIllnessJSONRequestBody defines body for EditHealthIllness for application/json ContentType.
+type EditHealthIllnessJSONRequestBody = EditHealthIllnessRequest
 
 // AddHealthMedicineJSONRequestBody defines body for AddHealthMedicine for application/json ContentType.
 type AddHealthMedicineJSONRequestBody = AddHealthMedicineRequest

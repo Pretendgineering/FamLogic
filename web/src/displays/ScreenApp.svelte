@@ -168,6 +168,17 @@
       else root.dataset.scheme = own;
     };
   });
+  // The profile may name a colour theme. It is how this screen looks and nothing else, and it is gone when the page is.
+  const themeId = $derived(profile?.theme ?? '');
+  $effect(() => {
+    const root = document.documentElement;
+    const own = root.dataset.theme;
+    if (themeId) root.dataset.theme = themeId;
+    return () => {
+      if (own === undefined) delete root.dataset.theme;
+      else root.dataset.theme = own;
+    };
+  });
   const dim = $derived(nightMode === 'dim' || (idle && !night));
 
   function touch() {
