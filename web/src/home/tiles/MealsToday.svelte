@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // Today's planned meals, in one group or several.
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership, type Meal } from '../../api/client';
@@ -36,7 +37,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-meals" href={readOnly ? undefined : featureHash('meals')} aria-label={readOnly ? undefined : "Open the meal plan"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="meals" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -51,7 +52,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-meals { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .meal { overflow-wrap: anywhere; }
   .slot { color: var(--c-muted); font-size: var(--font-hint); }

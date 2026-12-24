@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, setContext } from 'svelte';
   import { Api, ApiError, type GroupMembership, type Me } from '../api/client';
   import { chooseActive, loadActive, saveActive, usable, whyUnavailable } from '../lib/groups';
   import { Feed } from '../lib/feed';
@@ -20,7 +20,8 @@
   import Search from '../search/Search.svelte';
   import { isSearchHash, isShortcut, queryFromHash, routeFor, type Hit } from '../search/plan';
   import BulletinBoard from '../boardscreen/BulletinBoard.svelte';
-  import { fromHash, toHash, type Section } from '../shell/sections';
+  import { fromHash, type Section } from '../shell/sections';
+  import { currentPlace, placesFor } from '../shell/places';
   import People from '../people/People.svelte';
   import ExportData from '../exports/ExportData.svelte';
   import DayProfiles from '../dayprofiles/DayProfiles.svelte';
@@ -47,7 +48,7 @@
   import ScreenTime from '../launcher/ScreenTime.svelte';
   import { assetFromHash, featureFromHash, featureHash, features, groupedFeatures, visibleFeatures, type FeatureId } from '../shell/features';
 
-  let { api, me, onSignOut }: { api: Api; me: Me; onSignOut: () => void } = $props();
+  let { api, me, onSignOut, demo = false }: { api: Api; me: Me; onSignOut: () => void; demo?: boolean } = $props();
 
   let groups = $state<GroupMembership[]>([]);
   let unread = $state<Record<string, number>>({});
@@ -103,9 +104,6 @@
     if (h.groupId !== activeId) await open(h.groupId);
     location.hash = routeFor(h);
   }
-  function go(s: Section) {
-    location.hash = toHash(s);
-  }
 
   const active = $derived(groups.find((g) => g.groupId === activeId) ?? null);
 
@@ -133,6 +131,23 @@
   const listed = $derived(active ? visibleFeatures({ isGroupAdmin: active.isGroupAdmin, serverAdmin: me.serverAdmin === true, viewable, hasCameras }) : []);
   const openFeature = $derived(feature && listed.some((f) => f.id === feature) ? feature : null);
   const featureLabel = $derived(features.find((f) => f.id === openFeature)?.label ?? '');
+  // The rail and the bar list the places this person may use; the current one is marked.
+  const navPlaces = $derived(placesFor(listed));
+  const currentId = $derived(currentPlace(shown, openFeature, navPlaces));
+  const navBadges = $derived<Record<string, number>>(active && unread[active.groupId] ? { chat: unread[active.groupId] } : {});
+  // The page header: Home is headed by the group's own name, every other page by its own.
+  const heading = $derived.by(() => {
+    if (searchOpen) return { title: 'Search', hint: '' };
+    if (shown === 'home' && boardOpen) return { title: 'Bulletin Board', hint: '' };
+    if (shown === 'home' && feedOpen) return { title: 'Family Feed', hint: '' };
+    if (shown === 'home' && active) return { title: active.groupName, hint: `You are ${active.displayName}` };
+    if (shown === 'calendar') return { title: 'Calendar', hint: '' };
+    if (shown === 'tasks') return { title: 'Tasks', hint: '' };
+    if (openFeature) return { title: featureLabel, hint: features.find((f) => f.id === openFeature)?.hint ?? '' };
+    return { title: 'Groups', hint: active ? `Everything in ${active.groupName}, and your groups` : '' };
+  });
+  setContext('pageTitle', { get title() { return heading.title; } });
+  const railFeature = $derived(openFeature !== null && navPlaces.some((p) => p.feature === openFeature));
 
   function startLive() {
     feed = new Feed(api, localStorage, (_g, c) => (changesSeen += c.length));
@@ -248,31 +263,40 @@
 
 {#if offline}<OfflineBanner {pending} />{/if}
 
-{#if shown === 'home' || !active}
-<Card title="Hello, {me.username}">
-  {#if loading}
-    <Skeleton lines={3} />
-  {:else if active}
-    <p class="current">Viewing <strong>{active.groupName}</strong></p>
-    {#if !offline}
-    <p class="status" aria-live="polite">
-      Live updates: {liveState === 'live' ? 'on' : liveState === 'connecting' ? 'connecting' : 'reconnecting'}
-      {#if changesSeen > 0} · {changesSeen} {changesSeen === 1 ? 'change' : 'changes'} seen{/if}
-    </p>
-    {/if}
-  {:else}
-    {#if groups.length > 0}
-      {#each groups as g (g.groupId)}
-        {#if whyUnavailable(g)}<p><strong>{g.groupName}</strong>: {whyUnavailable(g)}</p>{/if}
-      {/each}
-    {:else}
-      <p class="quiet">You are not in a group yet. Create one below, or ask a group admin for an invitation.</p>
-    {/if}
-  {/if}
-</Card>
+<div class="frame">
+{#if !loading && active}<Nav places={navPlaces} current={currentId} badges={navBadges} />{/if}
+<main class="content">
+{#if demo}
+  <Banner kind="info">Demo: a made-up family. It starts fresh when the server restarts and sends nothing to anyone.</Banner>
 {/if}
-
-{#if !loading}<Nav current={shown} onselect={go} />{/if}
+{#if loading}
+  <Skeleton lines={3} />
+{:else if !active}
+  <header class="head"><h1>FamLogic</h1></header>
+  {#if groups.length > 0}
+    {#each groups as g (g.groupId)}
+      {#if whyUnavailable(g)}<p><strong>{g.groupName}</strong>: {whyUnavailable(g)}</p>{/if}
+    {/each}
+  {:else}
+    <p class="quiet">You are not in a group yet. Create one below, or ask a group admin for an invitation.</p>
+  {/if}
+{:else}
+  <header class="head">
+    <div class="titles">
+      <h1 class:family={shown === 'home' && !feedOpen && !boardOpen && !searchOpen}>{heading.title}</h1>
+      <p class="quiet hint" aria-live="polite">
+        {heading.hint ? heading.hint + ' · ' : ''}{offline ? 'Offline' : 'Live updates ' + (liveState === 'live' ? 'on' : liveState === 'connecting' ? 'connecting' : 'reconnecting')}
+      </p>
+    </div>
+    {#if groups.filter(usable).length > 1}
+      <label class="switch"><span class="sr">Group</span>
+        <select value={active.groupId} onchange={(e) => open((e.currentTarget as HTMLSelectElement).value)}>
+          {#each groups.filter(usable) as g (g.groupId)}<option value={g.groupId}>{g.groupName}</option>{/each}
+        </select>
+      </label>
+    {/if}
+  </header>
+{/if}
 
 {#if !loading && active}
   <!-- Home and the calendar use the full width; lists and forms stay a readable width. -->
@@ -295,7 +319,7 @@
   {:else if shown === 'tasks'}
     {#key active.groupId}<Tasks {api} group={active} refresh={changesSeen} onchanged={() => myTaskChanges++} />{/key}
   {:else if openFeature}
-    <p><a class="back" href="#/groups">Back to Groups</a></p>
+    {#if !railFeature}<p><a class="back" href="#/groups">Back to Groups</a></p>{/if}
     {#key active.groupId}
       {#if openFeature === 'people'}<People {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'tools'}<Tools {api} group={active} refresh={changesSeen} />
@@ -324,9 +348,9 @@
       {/if}
     {/key}
   {:else}
-    <Card title="Open a part of {active.groupName}">
+    <Card>
       {#each groupedFeatures(listed) as h (h.id)}
-        <h3 class="fhead">{h.label}</h3>
+        <h2 class="fhead">{h.label}</h2>
         <ul class="features">
           {#each h.items as f (f.id)}
             <li><a class="feature" href={featureHash(f.id)}><span class="fname">{f.label}</span><span class="fhint">{f.hint}</span></a></li>
@@ -339,7 +363,7 @@
 {/if}
 
 {#if !loading && shown === 'groups' && !openFeature && groups.length > 0}
-  <h3>Your groups</h3>
+  <h2 class="your">Your groups</h2>
   <ul class="groups">
     {#each groups as g (g.groupId)}
       <li class={g.groupId === activeId ? 'active' : ''}>
@@ -379,24 +403,33 @@
     </div>
   {/if}
 {/if}
+</main>
+</div>
 
 <style>
-  .measure { max-width: 40rem; }
+  .frame { display: block; }
+  .content { min-width: 0; padding: var(--s4) var(--s4) 6rem; }
+  .head { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s3); flex-wrap: wrap; margin: 0 0 var(--s4); }
+  .titles { min-width: 0; }
+  .head h1 { margin: 0; font-size: var(--font-title); overflow-wrap: anywhere; }
+  .head h1.family { color: var(--c-secondary); }
+  .hint { margin: var(--s1) 0 0; font-size: var(--font-hint); }
+  .switch select { font: inherit; min-height: var(--control-min); border-radius: var(--r-field); background: var(--c-surface-2); color: var(--c-text); border: 2px solid transparent; padding: 0 var(--s3); }
+  .switch select:focus-visible { border-color: var(--c-accent); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  @media (min-width: 600px) {
+    .frame { display: flex; align-items: flex-start; }
+    .content { flex: 1 1 0; padding: var(--s5) var(--s5) var(--s5) var(--s2); }
+  }
+  .measure { max-width: 46rem; }
   .back { display: inline-flex; align-items: center; min-height: var(--control-min); color: var(--c-text); text-decoration: underline; }
   .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s2) var(--s3); border: 1px solid var(--c-line); border-radius: var(--r-tile); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }
-  .fhead { margin: var(--s3) 0 var(--s2); font-size: var(--font-hint); color: var(--c-muted); font-weight: 600; }
+  .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s3) var(--s4); background: var(--c-surface-2); border-radius: var(--r-field); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }
+  .fhead { margin: var(--s4) 0 var(--s2); font-family: inherit; font-size: var(--font-hint); color: var(--c-muted); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
+  .feature:hover { background: var(--c-accent-soft); }
   .fname { font-weight: 600; }
   .fhint { color: var(--c-muted); font-size: var(--font-hint); }
-  .status {
-    margin: var(--s2) 0 0;
-    font-size: var(--font-hint);
-    color: var(--c-muted);
-  }
-  .current {
-    margin: 0 0 var(--s1);
-  }
-  h3 {
+  .your {
     margin: var(--s5) 0 var(--s3);
     font-size: var(--font-body);
     color: var(--c-muted);

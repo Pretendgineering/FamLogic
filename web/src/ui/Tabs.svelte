@@ -33,10 +33,14 @@
 </div>
 
 <style>
+  /* A pill track; the chosen tab is raised on the surface. */
   .tabs {
     display: flex;
-    gap: var(--s2);
+    gap: var(--s1);
     flex-wrap: wrap;
+    background: var(--c-surface-2);
+    border-radius: calc(var(--control-min) / 2 + var(--s1));
+    padding: var(--s1);
   }
   button {
     flex: 1 0 auto;
@@ -44,10 +48,13 @@
     min-height: var(--control-min);
     padding: 0 var(--s3);
     border: 0;
-    border-bottom: 4px solid transparent;
+    border-radius: var(--r-button);
     background: transparent;
     color: var(--c-muted);
     cursor: pointer;
+  }
+  button:hover:not([aria-selected='true']) {
+    color: var(--c-text);
   }
   svg {
     width: 1.25em;
@@ -63,6 +70,7 @@
   button[aria-selected='true'] {
     color: var(--c-text);
     font-weight: 700;
-    border-bottom-color: var(--c-accent);
+    background: var(--c-surface);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.15);
   }
 </style>

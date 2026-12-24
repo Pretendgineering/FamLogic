@@ -8,7 +8,7 @@
     onclick,
     children,
   }: {
-    variant?: 'primary' | 'secondary' | 'danger';
+    variant?: 'primary' | 'secondary' | 'tonal' | 'link' | 'danger';
     busy?: boolean;
     disabled?: boolean;
     type?: 'button' | 'submit';
@@ -39,27 +39,52 @@
     min-width: var(--control-min);
     padding: 0 var(--s5);
     border-radius: var(--r-button);
-    border: 2px solid var(--c-accent);
+    border: 2px solid transparent;
     cursor: pointer;
-    transition: background var(--feedback-ms);
+    transition: background var(--feedback-ms), box-shadow var(--feedback-ms);
   }
+  /* Main: filled with the action colour. One per area. */
   .primary {
     background: var(--c-accent);
     color: var(--c-on-accent);
   }
+  .primary:hover:not(:disabled) {
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.22);
+  }
+  /* Outlined: a quiet outline, the text colour. */
   .secondary {
     background: transparent;
+    color: var(--c-text);
+    border-color: var(--c-line);
+  }
+  .secondary:hover:not(:disabled) {
+    background: var(--c-surface-2);
+  }
+  /* Tonal: softly filled. */
+  .tonal {
+    background: var(--c-accent-soft);
+    color: var(--c-text);
+  }
+  .tonal:hover:not(:disabled) {
+    background: var(--c-surface-2);
+  }
+  /* Link: quiet text. */
+  .link {
+    background: none;
     color: var(--c-accent);
+    padding: 0 var(--s3);
+    font-weight: 500;
+    text-decoration: underline;
   }
   .danger {
     background: var(--c-danger);
-    border-color: var(--c-danger);
     color: var(--c-on-danger);
   }
   button:disabled {
     opacity: 0.55;
     cursor: default;
     border-style: dashed;
+    border-color: currentColor;
   }
   .icon {
     width: 1.1em;

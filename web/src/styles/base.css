@@ -1,9 +1,14 @@
 /* Global rules built only on the generated tokens. */
 :root {
   color-scheme: light;
+  /* Soft raised surfaces (style guide, Shape, depth and space). */
+  --shadow: 0 1px 2px rgb(35 20 80 / 0.06), 0 4px 14px rgb(35 20 80 / 0.08);
+  --shadow-lg: 0 8px 30px rgb(35 20 80 / 0.18);
+  --serif: 'Liberation Serif', Georgia, 'Times New Roman', serif;
 }
-[data-theme='dark'] {
-  color-scheme: dark;
+[data-scheme='dark'] {
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 4px 16px rgb(0 0 0 / 0.28);
+  --shadow-lg: 0 10px 36px rgb(0 0 0 / 0.5);
 }
 html {
   font-size: var(--font-body);
@@ -33,4 +38,113 @@ h3 {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Section labels inside a page: small, uppercase, quiet. */
+.section-label {
+  font-size: var(--font-hint);
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--c-muted);
+}
+/* Anything on or off is a switch, a pill that is secondary-coloured when on. Ticking
+   things off a list keeps a real checkbox (give it class "tick"). The box itself is a
+   full-size touch target; the pill is drawn inside it. */
+:where(label.check, label.chk, label.opt, label.switch-label) > input[type='checkbox']:not(.tick) {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 56px !important;
+  height: var(--control-min) !important;
+  min-height: 0 !important;
+  margin: 0 var(--s2) 0 0 !important;
+  padding: 0;
+  vertical-align: middle;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+:where(label.check, label.chk, label.opt, label.switch-label) > input[type='checkbox']:not(.tick)::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 46px;
+  height: 28px;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  border: 2px solid var(--c-muted);
+  background: var(--c-surface-2);
+  transition: background var(--feedback-ms), border-color var(--feedback-ms);
+}
+:where(label.check, label.chk, label.opt, label.switch-label) > input[type='checkbox']:not(.tick)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -20px;
+  border-radius: 50%;
+  background: var(--c-muted);
+  transition: transform var(--feedback-ms), background var(--feedback-ms);
+}
+:where(label.check, label.chk, label.opt, label.switch-label) > input[type='checkbox']:not(.tick):checked::before {
+  background: var(--c-secondary);
+  border-color: var(--c-secondary);
+}
+:where(label.check, label.chk, label.opt, label.switch-label) > input[type='checkbox']:not(.tick):checked::after {
+  transform: translateX(18px);
+  background: var(--c-surface);
+}
+:where(label.check, label.chk, label.opt, label.switch-label) > input[type='checkbox']:not(.tick):focus-visible {
+  outline: 3px solid var(--c-accent);
+  outline-offset: -4px;
+  border-radius: 999px;
+}
+:where(label.check, label.chk, label.opt, label.switch-label) > input[type='checkbox']:not(.tick):disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+:where(label.check, label.chk, label.opt, label.switch-label) > input[type='checkbox'].tick,
+input[type='checkbox'].tick {
+  accent-color: var(--c-secondary);
+}
+select {
+  accent-color: var(--c-accent);
+}
+
+/* Fields and text boxes look alike: a soft fill, no outline until focused. Written with
+   :where so a screen's own rule still wins. */
+:where(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']), textarea, select) {
+  font: inherit;
+  color: var(--c-text);
+  background: var(--c-surface-2);
+  border: 2px solid transparent;
+  border-radius: var(--r-field);
+  padding: var(--s2) var(--s3);
+  min-height: var(--control-min);
+  box-sizing: border-box;
+  max-width: 100%;
+}
+:where(textarea) {
+  min-height: calc(var(--control-min) * 2);
+}
+:where(input, textarea, select):focus-visible {
+  outline: none;
+  border-color: var(--c-accent);
+}
+
+/* Said to screen readers, not drawn. */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }

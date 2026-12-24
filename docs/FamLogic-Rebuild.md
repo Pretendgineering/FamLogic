@@ -826,6 +826,8 @@ Support self-designed Home when permitted and an admin-operated Home simulator w
 
 ### Visual contract to build on
 
+**Master style document:** [`docs/Style-Guide.md`](Style-Guide.md) says how the tokens below are used on every surface (voice, colour, type, depth, icons, components, navigation, Home). Its palettes follow the prototype's, as Taylor asked on 24 December 2026.
+
 **Design direction:** retain the prototype's friendly serif titles, straightforward controls, quiet rounded surfaces and small expressive accents. Use the selected theme, including on Bulletin Board. Keep operational labels like Map, Calendar and Tasks; don't expose internal IDs, migration notices or old nicknames as primary labels. Put lengthy explanations in the wiki for Steward to retrieve. Keep a clear warning where an action changes scope, deletes information or notifies others.
 
 | Token or component | Working rule | Pass condition |

@@ -40,10 +40,14 @@
     box-sizing: border-box;
     min-height: var(--control-min);
     padding: 0 var(--s3);
-    border: 2px solid var(--c-line);
+    border: 2px solid transparent;
     border-radius: var(--r-field);
-    background: var(--c-surface);
+    background: var(--c-surface-2);
     color: var(--c-text);
+  }
+  input:focus-visible {
+    outline: none;
+    border-color: var(--c-accent);
   }
   input[aria-invalid='true'] {
     border-color: var(--c-danger);

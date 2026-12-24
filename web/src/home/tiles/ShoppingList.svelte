@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // The group's shopping checklist: its first open lines. Which checklist is a
   // tile setting; with none chosen it is the first one that looks like shopping.
   import { onMount, untrack } from 'svelte';
@@ -38,7 +39,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-shop" href={readOnly ? undefined : "#/tasks"} aria-label={readOnly ? undefined : "Open the shopping list"}>
-  <strong class="tt">{view ? view.title : title}</strong>
+  <TileHead id="shopping" title={view ? view.title : title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -54,7 +55,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-shop { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; }
   ul.wide { grid-template-columns: 1fr 1fr; column-gap: var(--s2); }

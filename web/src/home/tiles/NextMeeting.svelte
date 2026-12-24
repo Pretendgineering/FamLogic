@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // The next family meeting in the chosen groups: when it is and, on a taller
   // tile, who chairs it and its agenda. Tapping it opens Tools, where meetings live.
   import { onMount, untrack } from 'svelte';
@@ -40,7 +41,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-meet" href={readOnly ? undefined : featureHash('tools')} aria-label={readOnly ? undefined : 'Open family meetings'}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="next_meeting" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -58,7 +59,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-meet { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .when { display: grid; gap: 2px; overflow-wrap: anywhere; }
   .item { overflow-wrap: anywhere; }

@@ -127,11 +127,13 @@
   <main>
     <Guest api={guestApi} secret={guestToken} />
   </main>
+{:else if view.kind === 'signed-in' && !joinToken && !careSecret}
+  <SignedIn {api} me={view.me} onSignOut={signOut} {demo} />
 {:else}
-<main class={view.kind === 'signed-in' && !joinToken && !careSecret ? 'wide' : undefined}>
+<main>
   <header>
     <h1>{appName}</h1>
-    {#if view.kind !== 'signed-in'}<Appearance />{/if}
+    <Appearance />
   </header>
 
   {#if demo}
@@ -171,8 +173,8 @@
     <RecoveryKit {api} groupId={view.groupId} onDone={kitSaved} />
   {:else if view.kind === 'login'}
     <Login {api} {device} onDone={signedIn} />
-  {:else}
-    <SignedIn {api} me={view.me} onSignOut={signOut} />
+  {:else if view.kind === 'signed-in'}
+    <SignedIn {api} me={view.me} onSignOut={signOut} {demo} />
   {/if}
 </main>
 {/if}
@@ -188,18 +190,9 @@
       padding-bottom: 6rem; /* room for the bottom bar */
     }
   }
-  /* Signed in, the page uses a tablet's or a desktop's width, as Android does; setup and sign-in stay narrow. */
-  @media (min-width: 600px) {
-    main.wide {
-      max-width: 56rem;
-    }
-  }
   @media (min-width: 960px) {
     main {
       max-width: 40rem;
-    }
-    main.wide {
-      max-width: 72rem;
     }
   }
   header {

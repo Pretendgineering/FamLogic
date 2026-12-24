@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // The people in the group as badges, and by name on a bigger tile. Each group
   // is read through its own permissions. Tapping opens the people list.
   import { onMount, untrack } from 'svelte';
@@ -35,7 +36,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-people" href={readOnly ? undefined : featureHash('people')} aria-label={readOnly ? undefined : "Open the people list"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="family_members" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -53,7 +54,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-people { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--s1); }
   ul.named { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); }

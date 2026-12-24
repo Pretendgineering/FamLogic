@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // Days (or sleeps) until the next events on the calendars this person can see, and the trips they can read when that is switched on.
   // It only counts; it never starts a timer. Tapping it opens the calendar.
   import { onMount, untrack } from 'svelte';
@@ -44,7 +45,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-count" href={readOnly ? undefined : '#/calendar'} aria-label={readOnly ? undefined : 'Open the calendar'}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="countdown" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -59,7 +60,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-count { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); overflow-wrap: anywhere; }
   .n { white-space: nowrap; font-size: var(--font-card); }
