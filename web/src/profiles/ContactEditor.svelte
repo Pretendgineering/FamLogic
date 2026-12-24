@@ -187,11 +187,6 @@
     font: inherit;
     min-height: var(--control-min);
     box-sizing: border-box;
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-field);
-    background: var(--c-surface);
-    color: var(--c-text);
-    padding: 0 var(--s2);
   }
   textarea { padding: var(--s2); width: 100%; }
   .f input { width: 100%; }

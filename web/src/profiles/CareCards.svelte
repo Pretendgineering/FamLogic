@@ -113,7 +113,7 @@
 </script>
 
 <section class="cc">
-  <h4>Care Cards</h4>
+  <h4 class="section-label">Care Cards</h4>
   <p class="hint">Give a sitter or relative a link to only the details you choose. It expires and can be stopped at any time.</p>
   {#if error && !making}<Banner kind="error">{error}</Banner>{/if}
   {#if cards.length > 0}
@@ -188,7 +188,7 @@
       <p class="hint">This is exactly what {preview.card.recipient} sees. {cardStatus(preview.card, now)}.</p>
     {/if}
     <CareCardBody view={preview.view} />
-    <h4>Opened</h4>
+    <h4 class="section-label">Opened</h4>
     {#if preview.log.length === 0}<p class="hint">Not opened yet.</p>{:else}
       <ul class="log">{#each preview.log as at, i (i)}<li>{when(at)}</li>{/each}</ul>
     {/if}
@@ -201,7 +201,7 @@
 
 <style>
   .cc { border-top: 1px solid var(--c-line); padding: var(--s3) 0; }
-  h4 { margin: 0; font-size: var(--font-body); }
+  h4 { margin: 0; }
   .hint { margin: var(--s1) 0; color: var(--c-muted); font-size: var(--font-hint); }
   ul { list-style: none; margin: var(--s2) 0; padding: 0; display: grid; gap: var(--s2); }
   .log { gap: var(--s1); }
@@ -213,8 +213,9 @@
     text-align: left;
     background: var(--c-surface);
     color: var(--c-text);
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-tile);
+    border: 1px solid var(--c-line);
+    box-shadow: var(--shadow);
+    border-radius: var(--r-field);
     padding: var(--s2) var(--s3);
     cursor: pointer;
   }
@@ -226,13 +227,8 @@
     min-height: var(--control-min);
     width: 100%;
     box-sizing: border-box;
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-field);
-    background: var(--c-surface);
-    color: var(--c-text);
-    padding: 0 var(--s2);
   }
-  fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); }
+  fieldset { border: 0; background: var(--c-surface-2); border-radius: var(--r-field); padding: var(--s2) var(--s3); margin: 0; min-width: 0; }
   .check { display: flex; align-items: flex-start; gap: var(--s2); min-height: var(--control-min); align-items: center; }
   .check input { width: 1.25rem; height: 1.25rem; flex: none; }
 </style>

@@ -134,7 +134,7 @@
 
 <section class="care" aria-label="Who can read health records">
   {#if error && !open}<Banner kind="error">{error}</Banner>{/if}
-  <h3>Who can read my records</h3>
+  <h3 class="section-label">Who can read my records</h3>
   {#each whoReads(mineGrants, named) as line (line)}<p class="line">{line}</p>{/each}
   {#if loaded && mineGrants.length}
     <ul class="plain">
@@ -153,7 +153,7 @@
   <div class="acts"><Button onclick={start}>Name a carer</Button></div>
 
   {#if others.length}
-    <h3>Carers I look after for others</h3>
+    <h3 class="section-label">Carers I look after for others</h3>
     <ul class="plain">
       {#each others as g (g.id)}
         <li class="card">
@@ -164,9 +164,9 @@
     </ul>
   {/if}
 
-  <h3>People I care for</h3>
+  <h3 class="section-label">People I care for</h3>
   {#if loaded && iCare.length === 0}
-    <EmptyState what="No one has named you as a carer. When someone does, you can read the sections they chose here." />
+    <EmptyState what="No one has named you as a carer." />
   {:else}
     <ul class="plain">
       {#each iCare as g (g.id)}
@@ -236,11 +236,11 @@
   <Dialog open={true} title={`${reading.who}'s records`} onclose={() => (reading = null)}>
     <p class="quiet">Read only. You see {sectionWords(reading.data.sections)}. Each time you read these is written to the audit log.</p>
     {#if reading.data.entries.length}
-      <h4>Measurements, water and sleep</h4>
+      <h4 class="section-label">Measurements, water and sleep</h4>
       <ul class="plain">{#each reading.data.entries as e (e.id)}<li class="card"><strong>{headline(e)}</strong><span class="quiet">{when(e.at)}</span></li>{/each}</ul>
     {/if}
     {#if reading.data.medicines.length}
-      <h4>Medicines</h4>
+      <h4 class="section-label">Medicines</h4>
       {#if warning}<Banner kind="warn">{warning} The dose is kept.</Banner>{/if}
       <ul class="plain">
         {#each reading.data.medicines as m (m.id)}
@@ -255,7 +255,7 @@
       </ul>
     {/if}
     {#if reading.data.conditions.length}
-      <h4>Allergies and conditions</h4>
+      <h4 class="section-label">Allergies and conditions</h4>
       <ul class="plain">{#each reading.data.conditions as c (c.id)}<li class="card"><strong>{c.name}</strong><span class="quiet">{c.kind === 'allergy' ? 'Allergy' : 'Condition'}</span>{#if c.detail}<span>{c.detail}</span>{/if}</li>{/each}</ul>
     {/if}
     {#if !reading.data.entries.length && !reading.data.medicines.length && !reading.data.conditions.length}
@@ -270,12 +270,12 @@
   h3, h4 { margin: 0; }
   .line { margin: 0; }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
-  .card { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+  .card { border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; border: 0; padding: 0; }
   .check { display: flex; gap: var(--s2); align-items: center; min-height: var(--control-min); }
   .link { background: none; border: 0; color: inherit; text-decoration: underline; text-align: left; padding: 0; font: inherit; min-height: var(--control-min); }
-  input:not([type='checkbox']), select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  input:not([type='checkbox']), select { font: inherit; width: 100%; box-sizing: border-box; }
 </style>

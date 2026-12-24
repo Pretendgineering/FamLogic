@@ -417,7 +417,7 @@
         <Button variant="secondary" onclick={() => (confirmRemove = true)}>Remove trip</Button>
       </div>
       <div class="day" data-testid="packing">
-        <h3 class="dayname">Packing lists</h3>
+        <h3 class="dayname section-label">Packing lists</h3>
         {#each packing as p (p.id)}<p class="quiet">{p.title}. Find it under Tasks, then Checklists.</p>{:else}<p class="quiet">No packing lists yet.</p>{/each}
         {#if templates.length}
           <label class="f">Start from a template
@@ -438,7 +438,7 @@
         {/if}
       </div>
       <div class="day" data-testid="calendar">
-        <h3 class="dayname">Calendar</h3>
+        <h3 class="dayname section-label">Calendar</h3>
         {#if open.calendar}
           <p class="quiet">On the calendar as one entry from the first day to the last. It shows only the name and the dates.</p>
           <Button variant="secondary" onclick={() => void offCalendar()}>Take off the calendar</Button>
@@ -456,12 +456,12 @@
         {/if}
       </div>
       <div class="day" data-testid="votes">
-        <h3 class="dayname">Votes</h3>
+        <h3 class="dayname section-label">Votes</h3>
         <p class="quiet">Ask the {open.audience.kind === 'everyone' ? 'group' : 'travelers'} to choose, for example where to go. Only the people who can see the trip can see or answer a vote.</p>
         <Polls {api} {group} hostId={open.id} {members} />
       </div>
       <div class="day" data-testid="bookings">
-        <h3 class="dayname">Bookings</h3>
+        <h3 class="dayname section-label">Bookings</h3>
         <p class="quiet">Confirmation numbers are sealed. Only {mine ? 'you' : named(open.owner)}, the person who added each one and the people picked below can see them, even when the trip is shared with everyone.</p>
         {#each bookings as b (b.id)}
           <button type="button" class="stop" onclick={() => startBooking(b)}>
@@ -488,7 +488,7 @@
       </div>
       {#each shown as g (g.day)}
         <div class={over === `day|${g.day}` ? 'day over' : 'day'} data-day={g.day}>
-          <h3 class="dayname">{fmt(g.day)}</h3>
+          <h3 class="dayname section-label">{fmt(g.day)}</h3>
           {#each g.stops as s (s.id)}
             <button
               type="button"
@@ -673,15 +673,15 @@
   .quiet { color: var(--c-muted); margin: 0; font-size: var(--font-hint); overflow-wrap: anywhere; }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
   .tripbtn { display: grid; gap: var(--s1); width: 100%; text-align: left; font: inherit; min-height: var(--control-min); padding: var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-tile); background: var(--c-surface); color: var(--c-text); cursor: pointer; overflow-wrap: anywhere; }
-  .day { display: grid; gap: var(--s2); padding: var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-tile); min-width: 0; }
+  .day { display: grid; gap: var(--s2); padding: var(--s3); border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); min-width: 0; }
   .day.over { border-color: var(--c-accent); }
-  .dayname { margin: 0; font-size: var(--font-card); }
+  .dayname { margin: 0; }
   .stop { display: grid; gap: var(--s1); width: 100%; text-align: left; font: inherit; min-height: var(--control-min); padding: var(--s2) var(--s3); border: 2px solid var(--c-text); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); touch-action: pan-y; user-select: none; cursor: grab; overflow-wrap: anywhere; }
   .stop.over { border-color: var(--c-accent); }
   .stop.lifted { opacity: 0.7; cursor: grabbing; }
   .kind { color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); }
-  .f textarea, .f select { font: inherit; padding: var(--s2); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); min-width: 0; }
+  .f textarea, .f select { font: inherit; min-width: 0; }
   .who { border: 2px solid var(--c-line); border-radius: var(--r-field); padding: var(--s3); display: grid; gap: var(--s2); }
   .check { display: flex; gap: var(--s2); align-items: center; min-height: var(--control-min); }
 </style>

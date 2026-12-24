@@ -41,7 +41,7 @@
 
 {#if items.length > 0}
   <section class="reminders" aria-label="Reminders">
-    <h3 class="sub">Reminders</h3>
+    <h3 class="sub section-label">Reminders</h3>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#each items as s (s.key)}
       <label class="check">
@@ -57,7 +57,7 @@
 
 <style>
   .reminders { margin-top: var(--s4); display: grid; gap: var(--s1); }
-  .sub { margin: 0; font-size: var(--font-card); }
+  .sub { margin: 0; }
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .check input { width: 1.25rem; height: 1.25rem; min-height: 0; }
   .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }

@@ -135,7 +135,7 @@
     {#each open.sections as s (s.id)}
       <section class="sec">
         <div class="sechead">
-          <h4>{sectionTitle(s)}</h4>
+          <h4 class="section-label">{sectionTitle(s)}</h4>
           <button type="button" class="link" onclick={() => (editingSection = { section: s, kind: s.kind })}>Change<span class="sr"> {sectionTitle(s)}</span></button>
         </div>
         <p class="hint">
@@ -191,7 +191,7 @@
       {/each}
     </ul>
     {#if pets.length > 0}
-      <h3 class="sub">Pets</h3>
+      <h3 class="sub section-label">Pets</h3>
       <ul class="people" aria-label="Pets">
         {#each pets as p (p.id)}
           <li>
@@ -239,7 +239,7 @@
 <style>
   h3 { margin: 0; font-size: var(--font-card); }
   h3 .tag { margin-left: var(--s2); font-size: var(--font-hint); }
-  h4 { margin: 0; font-size: var(--font-body); }
+  h4 { margin: 0; }
   .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .head { display: flex; gap: var(--s3); align-items: center; margin-bottom: var(--s3); }
   .who { min-width: 0; }
@@ -254,12 +254,13 @@
     text-align: left;
     background: var(--c-surface);
     color: var(--c-text);
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-tile);
+    border: 1px solid var(--c-line);
+    box-shadow: var(--shadow);
+    border-radius: var(--r-field);
     padding: var(--s2) var(--s3);
     cursor: pointer;
   }
-  .sub { margin: var(--s3) 0 var(--s2); font-size: var(--font-body); color: var(--c-muted); }
+  .sub { margin: var(--s3) 0 var(--s2); }
   .name { font-weight: 700; overflow-wrap: anywhere; }
   .tag {
     font-size: var(--font-hint);

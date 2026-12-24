@@ -115,14 +115,9 @@
     font: inherit;
     width: 100%;
     box-sizing: border-box;
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-field);
-    background: var(--c-surface);
-    color: var(--c-text);
-    padding: var(--s2);
     min-height: var(--control-min);
   }
-  fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
+  fieldset { border: 0; background: var(--c-surface-2); border-radius: var(--r-field); padding: var(--s2) var(--s3); margin: 0; min-width: 0; display: grid; gap: var(--s1); }
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .check input { width: 1.25rem; height: 1.25rem; flex: none; }
   .people { margin-left: var(--s4); }
