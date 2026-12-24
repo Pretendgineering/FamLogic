@@ -553,6 +553,18 @@
         "supervised",
         "manage_area"
       ]
+    },
+    {
+      "id": "health",
+      "label": "Health",
+      "actions": [
+        "view",
+        "create_personal",
+        "edit_own",
+        "delete_own",
+        "restore",
+        "manage_area"
+      ]
     }
   ],
   "presets": [
@@ -803,6 +815,13 @@
           "interact",
           "message_anyone",
           "supervise"
+        ],
+        "health": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
         ]
       }
     },
@@ -959,6 +978,13 @@
           "view",
           "interact",
           "message_anyone"
+        ],
+        "health": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
         ]
       }
     },
@@ -1084,6 +1110,13 @@
         "chat": [
           "view",
           "interact"
+        ],
+        "health": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
         ]
       }
     },
@@ -1181,6 +1214,13 @@
           "view",
           "interact",
           "supervised"
+        ],
+        "health": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
         ]
       }
     },
@@ -1309,6 +1349,13 @@
           "view",
           "interact",
           "message_anyone"
+        ],
+        "health": [
+          "view",
+          "create_personal",
+          "edit_own",
+          "delete_own",
+          "restore"
         ]
       }
     },

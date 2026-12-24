@@ -3,6 +3,8 @@ package records
 import (
 	"errors"
 	"testing"
+
+	"github.com/pretendgineering/famlogic/server/internal/policy"
 )
 
 func TestDeleteAndRestore(t *testing.T) {
@@ -133,5 +135,34 @@ func TestChangeFeedShowsOnlyWhatTheReaderMaySee(t *testing.T) {
 	// Someone who is not a member is refused.
 	if _, _, err := f.s.Changes(ctx, Actor{"acc_stranger", f.group}, 0, 10); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("stranger: %v", err)
+	}
+}
+
+// A sealed record with an audience of its own (a health entry) is not listed in a Group Admin's bin just because it
+// was deleted, while the person who made it still sees it there and a shared one is still listed.
+func TestASealedRecordDoesNotShowInAnAdminsBinUnlessTheyMayReadIt(t *testing.T) {
+	f, ctx := newFx(t)
+	res, err := f.s.Create(ctx, f.robin, CreateInput{Family: "calendar", Class: ClassSensitive, Audience: policy.Audience{Kind: policy.AudiencePrivate}, Payload: map[string]any{"type": "entry"}, ChangeID: "d3"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Delete(ctx, f.robin, res.Record.ID); err != nil {
+		t.Fatal(err)
+	}
+	if bin, _ := f.s.RecycleBin(ctx, f.jules); len(bin) != 0 {
+		t.Fatalf("a Group Admin sees a sealed record in the bin: %+v", bin)
+	}
+	if bin, _ := f.s.RecycleBin(ctx, f.robin); len(bin) != 1 {
+		t.Fatalf("the maker no longer sees it: %+v", bin)
+	}
+	shared, err := f.s.Create(ctx, f.robin, CreateInput{Family: "chores", Class: ClassShared, Audience: everyone(), Payload: map[string]any{"title": "Trash"}, ChangeID: "d4"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.s.Delete(ctx, f.robin, shared.Record.ID); err != nil {
+		t.Fatal(err)
+	}
+	if bin, _ := f.s.RecycleBin(ctx, f.jules); len(bin) != 1 || bin[0].ID != shared.Record.ID {
+		t.Fatalf("a shared record the admin can read is still listed: %+v", bin)
 	}
 }

@@ -119,6 +119,9 @@ export type Tool = components['schemas']['Tool'];
 export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
 export type Tracker = components['schemas']['Tracker'];
+export type HealthEntry = components['schemas']['HealthEntry'];
+export type AddHealthEntryRequest = components['schemas']['AddHealthEntryRequest'];
+export type EditHealthEntryRequest = components['schemas']['EditHealthEntryRequest'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
 export type Place = components['schemas']['Place'];
 export type MapServices = components['schemas']['MapServices'];
@@ -821,6 +824,15 @@ export class Api {
   mealCookChore = (groupId: string) => this.call<{ choreId: string }>('GET', `${this.mealPath(groupId)}/cooks`);
   setMealCookChore = (groupId: string, choreId: string) => this.call<{ choreId: string }>('PUT', `${this.mealPath(groupId)}/cooks`, { choreId });
   fillMealCooks = (groupId: string, from: string, days: number) => this.call<{ set: number }>('POST', `${this.mealPath(groupId)}/cooks/fill`, { from, days });
+  private healthPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/entries`;
+  healthEntries = (groupId: string, q: { kind?: string; metric?: string; since?: string; until?: string; limit?: number } = {}) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') p.set(k, String(v));
+    return this.call<{ entries: HealthEntry[] }>('GET', `${this.healthPath(groupId)}${p.size ? `?${p}` : ''}`);
+  };
+  addHealthEntry = (groupId: string, body: AddHealthEntryRequest) => this.call<HealthEntry>('POST', this.healthPath(groupId), body);
+  editHealthEntry = (groupId: string, id: string, body: EditHealthEntryRequest) => this.call<HealthEntry>('PATCH', `${this.healthPath(groupId)}/${encodeURIComponent(id)}`, body);
+  deleteHealthEntry = (groupId: string, id: string) => this.call<void>('DELETE', `${this.healthPath(groupId)}/${encodeURIComponent(id)}`);
   private progressPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/progress`;
   trackers = (groupId: string) => this.call<{ trackers: Tracker[] }>('GET', this.progressPath(groupId));
   saveTracker = (groupId: string, id: string | null, body: TrackerRequest) =>

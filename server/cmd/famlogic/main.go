@@ -43,6 +43,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/fences"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/health"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/immich"
@@ -351,6 +352,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	safetySvc.Zones = zoneInside{zoneSvc}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
+	healthSvc := &health.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At, Zone: placeSvc.HomeZone}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -517,6 +519,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Meals:        mealSvc,
 			Trips:        tripSvc,
 			Progress:     progressSvc,
+			Health:       healthSvc,
 			Export:       exportSvc,
 			DayProfiles:  dayProfileSvc,
 			Places:       placeSvc,

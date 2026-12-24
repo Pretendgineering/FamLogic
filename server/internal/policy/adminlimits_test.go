@@ -68,6 +68,7 @@ var relationProtected = map[string]string{
 	"agents":       "a credential belongs to the person who made it; only they can list, pause, revoke or renew it",
 	"webhooks":     "a webhook belongs to its credential's maker, and each delivery rechecks who may see the record",
 	"maintenance":  "costs follow their own grant and an asset follows its audience; the vault mirror takes only what everyone may read",
+	"health":       "a health entry is its maker's alone; no grant, role or Group Admin status lets anyone else read it",
 	"meetings":     "a meeting follows its audience; the vault mirror takes minutes of what everyone may read",
 }
 
@@ -130,6 +131,7 @@ func TestTheTestsNamedAsProofOfAnAdminLimitStillExist(t *testing.T) {
 		"TestOwnerOnlyAndTest",
 		"TestMirrorsOnlySharedTasks",
 		"TestAGoalSharedWithChosenPeopleIsNotTheGroupsAndNotAnAdminsAsSuch",
+		"TestAGroupAdminWhoIsNotTheMakerReadsNoHealthEntry",
 	} {
 		if !strings.Contains(src.String(), "func "+name+"(") {
 			t.Errorf("the proof test %s no longer exists", name)
