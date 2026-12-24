@@ -25,6 +25,24 @@ func (e AddHabitRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for AddHealthDoseRequestOutcome.
+const (
+	AddHealthDoseRequestOutcomeSkipped AddHealthDoseRequestOutcome = "skipped"
+	AddHealthDoseRequestOutcomeTaken   AddHealthDoseRequestOutcome = "taken"
+)
+
+// Valid indicates whether the value is a known member of the AddHealthDoseRequestOutcome enum.
+func (e AddHealthDoseRequestOutcome) Valid() bool {
+	switch e {
+	case AddHealthDoseRequestOutcomeSkipped:
+		return true
+	case AddHealthDoseRequestOutcomeTaken:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddHealthEntryRequestKind.
 const (
 	AddHealthEntryRequestKindMeasure AddHealthEntryRequestKind = "measure"
@@ -2035,6 +2053,24 @@ const (
 func (e HealthStatus) Valid() bool {
 	switch e {
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthDoseOutcome.
+const (
+	HealthDoseOutcomeSkipped HealthDoseOutcome = "skipped"
+	HealthDoseOutcomeTaken   HealthDoseOutcome = "taken"
+)
+
+// Valid indicates whether the value is a known member of the HealthDoseOutcome enum.
+func (e HealthDoseOutcome) Valid() bool {
+	switch e {
+	case HealthDoseOutcomeSkipped:
+		return true
+	case HealthDoseOutcomeTaken:
 		return true
 	default:
 		return false
@@ -4741,6 +4777,18 @@ type AddHabitRequest struct {
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
 
+// AddHealthDoseRequest defines model for AddHealthDoseRequest.
+type AddHealthDoseRequest struct {
+	// At Left out means now.
+	At       *string                      `json:"at,omitempty"`
+	ChangeId string                       `json:"changeId"`
+	Note     *string                      `json:"note,omitempty"`
+	Outcome  *AddHealthDoseRequestOutcome `json:"outcome,omitempty"`
+}
+
+// AddHealthDoseRequestOutcome defines model for AddHealthDoseRequest.Outcome.
+type AddHealthDoseRequestOutcome string
+
 // AddHealthEntryRequest defines model for AddHealthEntryRequest.
 type AddHealthEntryRequest struct {
 	// At Left out means now.
@@ -4762,6 +4810,17 @@ type AddHealthEntryRequestKind string
 
 // AddHealthEntryRequestSource defines model for AddHealthEntryRequest.Source.
 type AddHealthEntryRequestSource string
+
+// AddHealthMedicineRequest defines model for AddHealthMedicineRequest.
+type AddHealthMedicineRequest struct {
+	ChangeId      string  `json:"changeId"`
+	Dose          *string `json:"dose,omitempty"`
+	MinGapMinutes *int    `json:"minGapMinutes,omitempty"`
+	Name          string  `json:"name"`
+	Note          *string `json:"note,omitempty"`
+	RefillOn      *string `json:"refillOn,omitempty"`
+	StoppedOn     *string `json:"stoppedOn,omitempty"`
+}
 
 // AddImmichSourceRequest defines model for AddImmichSourceRequest.
 type AddImmichSourceRequest struct {
@@ -7597,6 +7656,18 @@ type EditHealthEntryRequest struct {
 // EditHealthEntryRequestSource defines model for EditHealthEntryRequest.Source.
 type EditHealthEntryRequestSource string
 
+// EditHealthMedicineRequest defines model for EditHealthMedicineRequest.
+type EditHealthMedicineRequest struct {
+	BaseRevision  int     `json:"baseRevision"`
+	ChangeId      string  `json:"changeId"`
+	Dose          *string `json:"dose,omitempty"`
+	MinGapMinutes *int    `json:"minGapMinutes,omitempty"`
+	Name          *string `json:"name,omitempty"`
+	Note          *string `json:"note,omitempty"`
+	RefillOn      *string `json:"refillOn,omitempty"`
+	StoppedOn     *string `json:"stoppedOn,omitempty"`
+}
+
 // EditMaintenanceAssetRequest defines model for EditMaintenanceAssetRequest.
 type EditMaintenanceAssetRequest struct {
 	AddMeters    *[]MaintenanceMeterInput `json:"addMeters,omitempty"`
@@ -8206,6 +8277,32 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HealthDose defines model for HealthDose.
+type HealthDose struct {
+	// At RFC 3339.
+	At         string            `json:"at"`
+	Id         string            `json:"id"`
+	MedicineId string            `json:"medicineId"`
+	Note       *string           `json:"note,omitempty"`
+	Outcome    HealthDoseOutcome `json:"outcome"`
+}
+
+// HealthDoseOutcome defines model for HealthDose.Outcome.
+type HealthDoseOutcome string
+
+// HealthDoseAdded defines model for HealthDoseAdded.
+type HealthDoseAdded struct {
+	Dose HealthDose `json:"dose"`
+
+	// Warning Present when another dose taken is nearer than the time between doses the person set. The dose is kept either way.
+	Warning *string `json:"warning,omitempty"`
+}
+
+// HealthDoseList defines model for HealthDoseList.
+type HealthDoseList struct {
+	Doses []HealthDose `json:"doses"`
+}
+
 // HealthEntry defines model for HealthEntry.
 type HealthEntry struct {
 	// At When it was taken, RFC 3339. For sleep, when it ended.
@@ -8240,6 +8337,30 @@ type HealthEntrySource string
 // HealthEntryList defines model for HealthEntryList.
 type HealthEntryList struct {
 	Entries []HealthEntry `json:"entries"`
+}
+
+// HealthMedicine defines model for HealthMedicine.
+type HealthMedicine struct {
+	// Dose Exactly as typed, for example 5 ml.
+	Dose string `json:"dose"`
+	Id   string `json:"id"`
+
+	// MinGapMinutes The time between doses the person set, in minutes. 0 means none was set.
+	MinGapMinutes int    `json:"minGapMinutes"`
+	Name          string `json:"name"`
+	Note          string `json:"note"`
+
+	// RefillOn A day, or empty.
+	RefillOn string `json:"refillOn"`
+	Revision int    `json:"revision"`
+
+	// StoppedOn A day, or empty.
+	StoppedOn string `json:"stoppedOn"`
+}
+
+// HealthMedicineList defines model for HealthMedicineList.
+type HealthMedicineList struct {
+	Medicines []HealthMedicine `json:"medicines"`
 }
 
 // HomeBadges defines model for HomeBadges.
@@ -13323,6 +13444,15 @@ type AddHealthEntryJSONRequestBody = AddHealthEntryRequest
 
 // EditHealthEntryJSONRequestBody defines body for EditHealthEntry for application/json ContentType.
 type EditHealthEntryJSONRequestBody = EditHealthEntryRequest
+
+// AddHealthMedicineJSONRequestBody defines body for AddHealthMedicine for application/json ContentType.
+type AddHealthMedicineJSONRequestBody = AddHealthMedicineRequest
+
+// EditHealthMedicineJSONRequestBody defines body for EditHealthMedicine for application/json ContentType.
+type EditHealthMedicineJSONRequestBody = EditHealthMedicineRequest
+
+// AddHealthDoseJSONRequestBody defines body for AddHealthDose for application/json ContentType.
+type AddHealthDoseJSONRequestBody = AddHealthDoseRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest

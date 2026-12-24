@@ -119,4 +119,55 @@ func TestHealthEntriesAPI(t *testing.T) {
 	if rec := do(h, "GET", g, rt1.Token, nil); !strings.Contains(rec.Body.String(), `"entries":[]`) {
 		t.Fatalf("after remove: %s", rec.Body.String())
 	}
+	// Medicines and doses: kept as typed, the maker's alone, a close repeat warns and is still kept.
+	m := g[:len(g)-len("/entries")] + "/medicines"
+	var med HealthMedicine
+	rec = do(h, "POST", m, rt1.Token, map[string]any{"name": "Ibuprofen", "dose": "5 ml", "minGapMinutes": 240, "changeId": "m1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &med)
+	if rec.Code != 201 || med.Dose != "5 ml" || med.MinGapMinutes != 240 {
+		t.Fatalf("add a medicine: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", m, rt1.Token, map[string]any{"name": "X", "minGapMinutes": -1, "changeId": "m2"}); rec.Code != 400 {
+		t.Fatalf("a negative gap: %d", rec.Code)
+	}
+	for name, tok := range map[string]string{"admin": jt.Token, "child": ct.Token} {
+		rec := do(h, "GET", m, tok, nil)
+		if rec.Code != 200 || strings.Contains(rec.Body.String(), "Ibuprofen") {
+			t.Fatalf("%s sees someone else's medicine: %d %s", name, rec.Code, rec.Body.String())
+		}
+		if rec := do(h, "GET", m+"/"+med.Id+"/doses", tok, nil); rec.Code != 404 {
+			t.Fatalf("%s lists the doses: %d", name, rec.Code)
+		}
+		if rec := do(h, "POST", m+"/"+med.Id+"/doses", tok, map[string]any{"changeId": "d-" + name}); rec.Code != 404 {
+			t.Fatalf("%s logs a dose: %d", name, rec.Code)
+		}
+	}
+	var added HealthDoseAdded
+	rec = do(h, "POST", m+"/"+med.Id+"/doses", rt1.Token, map[string]any{"changeId": "d1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &added)
+	if rec.Code != 201 || added.Warning != nil || added.Dose.Outcome != "taken" {
+		t.Fatalf("a first dose: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "POST", m+"/"+med.Id+"/doses", rt1.Token, map[string]any{"changeId": "d2"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &added)
+	if rec.Code != 201 || added.Warning == nil || !strings.Contains(*added.Warning, "4 hours") {
+		t.Fatalf("a repeat dose warns and is kept: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "GET", m+"/"+med.Id+"/doses", rt1.Token, nil)
+	var dl HealthDoseList
+	_ = json.Unmarshal(rec.Body.Bytes(), &dl)
+	if rec.Code != 200 || len(dl.Doses) != 2 {
+		t.Fatalf("both doses are kept: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", g[:len(g)-len("/entries")]+"/doses/"+dl.Doses[0].Id, rt1.Token, nil); rec.Code != 204 {
+		t.Fatalf("take back a dose: %d", rec.Code)
+	}
+	rec = do(h, "PATCH", m+"/"+med.Id, rt1.Token, map[string]any{"baseRevision": med.Revision, "minGapMinutes": 0, "changeId": "m3"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &med)
+	if rec.Code != 200 || med.MinGapMinutes != 0 {
+		t.Fatalf("clear the gap: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", m+"/"+med.Id, rt1.Token, nil); rec.Code != 204 {
+		t.Fatalf("delete a medicine: %d", rec.Code)
+	}
 }
