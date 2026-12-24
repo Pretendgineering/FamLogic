@@ -8914,6 +8914,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/bills/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Look ahead at what is coming due
+         * @description A look ahead over what is already recorded: bills still to pay, subscriptions about to renew (never cancelled ones), the cash accounts today (checking, savings and cash), how each account runs if its bills are paid on their days, and what falls in each pay period. It guesses no income and moves no money. A past-due bill counts as due today; a bill with no amount yet is estimated from its last six settled due dates and marked as an estimate. Every currency stands alone. The family's bills have no accounts, so they show what falls due only.
+         */
+        get: operations["getLedgerForecast"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/ledger/bills/{billId}": {
         parameters: {
             query?: never;
@@ -9158,6 +9180,28 @@ export interface paths {
          * @description Every due date of my open bills from one day to another, at most 400 days apart (by default 90 days back and 60 ahead). Each has its expected amount, what has been paid, what is left, its status (upcoming, due_soon, due_today, grace, overdue, partial, scheduled, paid, skipped, disputed) and up to three suggested transactions whose amount is exactly what is left. Autopay and a scheduled payment never count as paid.
          */
         get: operations["listHouseholdBillOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/household-bills/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The family's bills - Look ahead at what is coming due
+         * @description A look ahead over what is already recorded: bills still to pay, subscriptions about to renew (never cancelled ones), the cash accounts today (checking, savings and cash), how each account runs if its bills are paid on their days, and what falls in each pay period. It guesses no income and moves no money. A past-due bill counts as due today; a bill with no amount yet is estimated from its last six settled due dates and marked as an estimate. Every currency stands alone. The family's bills have no accounts, so they show what falls due only.
+         */
+        get: operations["getHouseholdForecast"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17942,6 +17986,81 @@ export interface components {
             payments: components["schemas"]["LedgerBillPayment"][];
             /** @description Ids of unlinked expenses that are exactly what is left or what was expected. */
             matches?: string[];
+        };
+        LedgerForecastItem: {
+            /** @description The day it falls due; a past-due bill shows today. */
+            date: string;
+            /** @enum {string} */
+            kind: "bill" | "subscription";
+            name: string;
+            currency: string;
+            /**
+             * Format: int64
+             * @description Minor units still to pay.
+             */
+            amount: number;
+            /** @description True when the bill has no amount yet and this is the average of its last settled due dates. */
+            estimated: boolean;
+            overdue: boolean;
+            accountId?: string;
+            billId?: string;
+            subscriptionId?: string;
+        };
+        LedgerForecastAccount: {
+            id: string;
+            name: string;
+            currency: string;
+            /**
+             * Format: int64
+             * @description Balance today.
+             */
+            balance: number;
+            /**
+             * Format: int64
+             * @description The lowest balance if its bills are paid on their days; income is not guessed.
+             */
+            lowest: number;
+            lowestOn: string;
+            /** Format: int64 */
+            ending: number;
+            /** @description True when the lowest balance is below zero. */
+            short: boolean;
+        };
+        LedgerForecastCurrency: {
+            currency: string;
+            /** Format: int64 */
+            obligations: number;
+            /**
+             * Format: int64
+             * @description How much of the obligations is an estimate.
+             */
+            estimated: number;
+            /** @description False when there are no cash accounts in this currency to compare with. */
+            known: boolean;
+            /** Format: int64 */
+            available: number;
+            /** Format: int64 */
+            left: number;
+            /** @description True when what falls due is more than the cash on hand. */
+            short: boolean;
+        };
+        LedgerForecastWindow: {
+            currency: string;
+            start: string;
+            end: string;
+            /** Format: int64 */
+            obligations: number;
+            count: number;
+        };
+        LedgerForecast: {
+            from: string;
+            to: string;
+            /** @enum {string} */
+            period: "week" | "fortnight" | "month";
+            items: components["schemas"]["LedgerForecastItem"][];
+            currencies: components["schemas"]["LedgerForecastCurrency"][];
+            accounts: components["schemas"]["LedgerForecastAccount"][];
+            periods: components["schemas"]["LedgerForecastWindow"][];
         };
         LedgerBillOccurrenceList: {
             occurrences: components["schemas"]["LedgerBillOccurrence"][];
@@ -49228,6 +49347,60 @@ export interface operations {
             };
         };
     };
+    getLedgerForecast: {
+        parameters: {
+            query?: {
+                /** @description How many days ahead. Default 60. */
+                days?: number;
+                /** @description The pay period to group by. Default month. */
+                period?: "week" | "fortnight" | "month";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forecast. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerForecast"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     updateLedgerBill: {
         parameters: {
             query?: never;
@@ -50071,6 +50244,60 @@ export interface operations {
                 };
             };
             /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHouseholdForecast: {
+        parameters: {
+            query?: {
+                /** @description How many days ahead. Default 60. */
+                days?: number;
+                /** @description The pay period to group by. Default month. */
+                period?: "week" | "fortnight" | "month";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The forecast. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerForecast"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
             404: {
                 headers: {
                     [name: string]: unknown;

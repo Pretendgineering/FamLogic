@@ -47,6 +47,7 @@ type LedgerService interface {
 	UpdateSubscription(ctx context.Context, a records.Actor, id string, in ledger.SubscriptionInput) (ledger.SubscriptionView, error)
 	DeleteSubscription(ctx context.Context, a records.Actor, id string) error
 	BillOccurrences(ctx context.Context, a records.Actor, from, to string) ([]ledger.BillOccurrence, error)
+	Forecast(ctx context.Context, a records.Actor, days int, period string) (ledger.Forecast, error)
 	AddPayment(ctx context.Context, a records.Actor, billID string, in ledger.PaymentInput) (ledger.BillOccurrence, error)
 	DeletePayment(ctx context.Context, a records.Actor, billID, paymentID string) (ledger.BillOccurrence, error)
 	MarkOccurrence(ctx context.Context, a records.Actor, billID, occ string, in ledger.MarkInput) (ledger.BillOccurrence, error)
@@ -690,6 +691,23 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			}
 			writeJSON(w, http.StatusOK, out)
 		})
+		route("GET "+bills+"/forecast", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			days := 0
+			if v := r.URL.Query().Get("days"); v != "" {
+				n, err := strconv.Atoi(v)
+				if err != nil {
+					writeError(w, http.StatusBadRequest, "days is a number")
+					return
+				}
+				days = n
+			}
+			f, err := ls.Forecast(r.Context(), a, days, r.URL.Query().Get("period"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, apiForecast(f))
+		})
 		route("PUT "+bills+"/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			var in LedgerBillRequest
 			if !decode(w, r, &in) {
@@ -814,4 +832,27 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 		hb := "/v1/groups/{groupId}/household-bills"
 		billRoutes(hb, hb, hs)
 	}
+}
+
+func apiForecast(f ledger.Forecast) LedgerForecast {
+	out := LedgerForecast{From: f.From, To: f.To, Period: LedgerForecastPeriod(f.Period),
+		Items: make([]LedgerForecastItem, 0, len(f.Items)), Currencies: make([]LedgerForecastCurrency, 0, len(f.Currencies)),
+		Accounts: make([]LedgerForecastAccount, 0, len(f.Accounts)), Periods: make([]LedgerForecastWindow, 0, len(f.Periods))}
+	for _, it := range f.Items {
+		out.Items = append(out.Items, LedgerForecastItem{Date: it.Date, Kind: LedgerForecastItemKind(it.Kind), Name: it.Name, Currency: it.Currency,
+			Amount: it.Amount, Estimated: it.Estimated, Overdue: it.Overdue, AccountId: optional(it.AccountID), BillId: optional(it.BillID),
+			SubscriptionId: optional(it.SubscriptionID)})
+	}
+	for _, c := range f.Currencies {
+		out.Currencies = append(out.Currencies, LedgerForecastCurrency{Currency: c.Currency, Obligations: c.Obligations, Estimated: c.Estimated,
+			Known: c.Known, Available: c.Available, Left: c.Left, Short: c.Short})
+	}
+	for _, a := range f.Accounts {
+		out.Accounts = append(out.Accounts, LedgerForecastAccount{Id: a.ID, Name: a.Name, Currency: a.Currency, Balance: a.Balance,
+			Lowest: a.Lowest, LowestOn: a.LowestOn, Ending: a.Ending, Short: a.Short})
+	}
+	for _, p := range f.Periods {
+		out.Periods = append(out.Periods, LedgerForecastWindow{Currency: p.Currency, Start: p.Start, End: p.End, Obligations: p.Obligations, Count: p.Count})
+	}
+	return out
 }

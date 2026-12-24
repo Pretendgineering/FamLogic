@@ -2731,6 +2731,45 @@ func (e LedgerCsvMappingDecimal) Valid() bool {
 	}
 }
 
+// Defines values for LedgerForecastPeriod.
+const (
+	LedgerForecastPeriodFortnight LedgerForecastPeriod = "fortnight"
+	LedgerForecastPeriodMonth     LedgerForecastPeriod = "month"
+	LedgerForecastPeriodWeek      LedgerForecastPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the LedgerForecastPeriod enum.
+func (e LedgerForecastPeriod) Valid() bool {
+	switch e {
+	case LedgerForecastPeriodFortnight:
+		return true
+	case LedgerForecastPeriodMonth:
+		return true
+	case LedgerForecastPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerForecastItemKind.
+const (
+	Bill         LedgerForecastItemKind = "bill"
+	Subscription LedgerForecastItemKind = "subscription"
+)
+
+// Valid indicates whether the value is a known member of the LedgerForecastItemKind enum.
+func (e LedgerForecastItemKind) Valid() bool {
+	switch e {
+	case Bill:
+		return true
+	case Subscription:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LedgerImportPreviewRequestFormat.
 const (
 	LedgerImportPreviewRequestFormatCsv LedgerImportPreviewRequestFormat = "csv"
@@ -5299,6 +5338,48 @@ func (e ListHomeOffersParamsBox) Valid() bool {
 	case In:
 		return true
 	case Out:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetHouseholdForecastParamsPeriod.
+const (
+	GetHouseholdForecastParamsPeriodFortnight GetHouseholdForecastParamsPeriod = "fortnight"
+	GetHouseholdForecastParamsPeriodMonth     GetHouseholdForecastParamsPeriod = "month"
+	GetHouseholdForecastParamsPeriodWeek      GetHouseholdForecastParamsPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the GetHouseholdForecastParamsPeriod enum.
+func (e GetHouseholdForecastParamsPeriod) Valid() bool {
+	switch e {
+	case GetHouseholdForecastParamsPeriodFortnight:
+		return true
+	case GetHouseholdForecastParamsPeriodMonth:
+		return true
+	case GetHouseholdForecastParamsPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetLedgerForecastParamsPeriod.
+const (
+	GetLedgerForecastParamsPeriodFortnight GetLedgerForecastParamsPeriod = "fortnight"
+	GetLedgerForecastParamsPeriodMonth     GetLedgerForecastParamsPeriod = "month"
+	GetLedgerForecastParamsPeriodWeek      GetLedgerForecastParamsPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the GetLedgerForecastParamsPeriod enum.
+func (e GetLedgerForecastParamsPeriod) Valid() bool {
+	switch e {
+	case GetLedgerForecastParamsPeriodFortnight:
+		return true
+	case GetLedgerForecastParamsPeriodMonth:
+		return true
+	case GetLedgerForecastParamsPeriodWeek:
 		return true
 	default:
 		return false
@@ -10434,6 +10515,86 @@ type LedgerFlows struct {
 	Income  int64 `json:"income"`
 }
 
+// LedgerForecast defines model for LedgerForecast.
+type LedgerForecast struct {
+	Accounts   []LedgerForecastAccount  `json:"accounts"`
+	Currencies []LedgerForecastCurrency `json:"currencies"`
+	From       string                   `json:"from"`
+	Items      []LedgerForecastItem     `json:"items"`
+	Period     LedgerForecastPeriod     `json:"period"`
+	Periods    []LedgerForecastWindow   `json:"periods"`
+	To         string                   `json:"to"`
+}
+
+// LedgerForecastPeriod defines model for LedgerForecast.Period.
+type LedgerForecastPeriod string
+
+// LedgerForecastAccount defines model for LedgerForecastAccount.
+type LedgerForecastAccount struct {
+	// Balance Balance today.
+	Balance  int64  `json:"balance"`
+	Currency string `json:"currency"`
+	Ending   int64  `json:"ending"`
+	Id       string `json:"id"`
+
+	// Lowest The lowest balance if its bills are paid on their days; income is not guessed.
+	Lowest   int64  `json:"lowest"`
+	LowestOn string `json:"lowestOn"`
+	Name     string `json:"name"`
+
+	// Short True when the lowest balance is below zero.
+	Short bool `json:"short"`
+}
+
+// LedgerForecastCurrency defines model for LedgerForecastCurrency.
+type LedgerForecastCurrency struct {
+	Available int64  `json:"available"`
+	Currency  string `json:"currency"`
+
+	// Estimated How much of the obligations is an estimate.
+	Estimated int64 `json:"estimated"`
+
+	// Known False when there are no cash accounts in this currency to compare with.
+	Known       bool  `json:"known"`
+	Left        int64 `json:"left"`
+	Obligations int64 `json:"obligations"`
+
+	// Short True when what falls due is more than the cash on hand.
+	Short bool `json:"short"`
+}
+
+// LedgerForecastItem defines model for LedgerForecastItem.
+type LedgerForecastItem struct {
+	AccountId *string `json:"accountId,omitempty"`
+
+	// Amount Minor units still to pay.
+	Amount   int64   `json:"amount"`
+	BillId   *string `json:"billId,omitempty"`
+	Currency string  `json:"currency"`
+
+	// Date The day it falls due; a past-due bill shows today.
+	Date string `json:"date"`
+
+	// Estimated True when the bill has no amount yet and this is the average of its last settled due dates.
+	Estimated      bool                   `json:"estimated"`
+	Kind           LedgerForecastItemKind `json:"kind"`
+	Name           string                 `json:"name"`
+	Overdue        bool                   `json:"overdue"`
+	SubscriptionId *string                `json:"subscriptionId,omitempty"`
+}
+
+// LedgerForecastItemKind defines model for LedgerForecastItem.Kind.
+type LedgerForecastItemKind string
+
+// LedgerForecastWindow defines model for LedgerForecastWindow.
+type LedgerForecastWindow struct {
+	Count       int    `json:"count"`
+	Currency    string `json:"currency"`
+	End         string `json:"end"`
+	Obligations int64  `json:"obligations"`
+	Start       string `json:"start"`
+}
+
 // LedgerGoal defines model for LedgerGoal.
 type LedgerGoal struct {
 	Archived bool    `json:"archived"`
@@ -14809,6 +14970,18 @@ type ListHomeOffersParams struct {
 // ListHomeOffersParamsBox defines parameters for ListHomeOffers.
 type ListHomeOffersParamsBox string
 
+// GetHouseholdForecastParams defines parameters for GetHouseholdForecast.
+type GetHouseholdForecastParams struct {
+	// Days How many days ahead. Default 60.
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+
+	// Period The pay period to group by. Default month.
+	Period *GetHouseholdForecastParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetHouseholdForecastParamsPeriod defines parameters for GetHouseholdForecast.
+type GetHouseholdForecastParamsPeriod string
+
 // ListHouseholdBillOccurrencesParams defines parameters for ListHouseholdBillOccurrences.
 type ListHouseholdBillOccurrencesParams struct {
 	// From First day, such as 2026-12-01.
@@ -14832,6 +15005,18 @@ type RevokeLauncherAccessParams struct {
 type ListLauncherRequestsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
 }
+
+// GetLedgerForecastParams defines parameters for GetLedgerForecast.
+type GetLedgerForecastParams struct {
+	// Days How many days ahead. Default 60.
+	Days *int `form:"days,omitempty" json:"days,omitempty"`
+
+	// Period The pay period to group by. Default month.
+	Period *GetLedgerForecastParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetLedgerForecastParamsPeriod defines parameters for GetLedgerForecast.
+type GetLedgerForecastParamsPeriod string
 
 // ListLedgerBillOccurrencesParams defines parameters for ListLedgerBillOccurrences.
 type ListLedgerBillOccurrencesParams struct {

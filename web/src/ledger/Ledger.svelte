@@ -14,6 +14,7 @@
   import { allowed } from '../chores/stars';
   import Bills from './Bills.svelte';
   import Subscriptions from './Subscriptions.svelte';
+  import Forecast from './Forecast.svelte';
   import Budgets from './Budgets.svelte';
   import Goals from './Goals.svelte';
   import Import from './Import.svelte';
@@ -46,6 +47,7 @@
     { id: 'budgets', label: 'Budgets' },
     { id: 'bills', label: 'Bills' },
     { id: 'subscriptions', label: 'Subscriptions' },
+    { id: 'forecast', label: 'Forecast' },
     { id: 'goals', label: 'Goals' },
   ];
 
@@ -262,21 +264,25 @@
 </script>
 
 <section class="ledger" aria-label="Budget">
-  {#if !((view === 'bills' || view === 'subscriptions') && billView === 'family' && familyView)}
+  {#if !((view === 'bills' || view === 'subscriptions' || view === 'forecast') && billView === 'family' && familyView)}
     <p class="quiet">Only you can see this ledger. Nobody else can see it, or that it exists, whatever their role.</p>
   {/if}
   <Tabs tabs={views} bind:selected={view} />
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if view === 'budgets'}
     <Budgets {api} {group} {categories} currencies={data.currencies} {refresh} />
-  {:else if view === 'bills' || view === 'subscriptions'}
+  {:else if view === 'bills' || view === 'subscriptions' || view === 'forecast'}
     {#if familyView}<Tabs tabs={billViews} bind:selected={billView} />{/if}
     {#if billView === 'family' && familyView}
-      {#if view === 'bills'}
+      {#if view === 'forecast'}
+        {#key 'family-forecast'}<Forecast {api} {group} currencies={data.currencies} {refresh} shared />{/key}
+      {:else if view === 'bills'}
         {#key 'family-bills'}<Bills {api} {group} accounts={[]} currencies={data.currencies} {refresh} shared canAdd={familyAdd} />{/key}
       {:else}
         {#key 'family-subs'}<Subscriptions {api} {group} currencies={data.currencies} {refresh} shared canAdd={familyAdd} />{/key}
       {/if}
+    {:else if view === 'forecast'}
+      {#key 'mine-forecast'}<Forecast {api} {group} currencies={data.currencies} {refresh} />{/key}
     {:else if view === 'bills'}
       {#key 'mine-bills'}<Bills {api} {group} accounts={data.accounts} currencies={data.currencies} {refresh} />{/key}
     {:else}

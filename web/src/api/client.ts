@@ -154,6 +154,7 @@ export type LedgerSubscriptionTotal = components['schemas']['LedgerSubscriptionT
 export type LedgerSubscriptionRequest = components['schemas']['LedgerSubscriptionRequest'];
 export type LedgerBillRequest = components['schemas']['LedgerBillRequest'];
 export type LedgerBillOccurrence = components['schemas']['LedgerBillOccurrence'];
+export type LedgerForecast = components['schemas']['LedgerForecast'];
 export type LedgerBillPaymentRequest = components['schemas']['LedgerBillPaymentRequest'];
 export type LedgerBillMarkRequest = components['schemas']['LedgerBillMarkRequest'];
 export type LedgerImportPreview = components['schemas']['LedgerImportPreview'];
@@ -949,6 +950,8 @@ export class Api {
   // The family's shared bills use the same calls as the personal ledger's bills, at their own address.
   private billsPath = (groupId: string, shared: boolean) => (shared ? `/v1/groups/${encodeURIComponent(groupId)}/household-bills` : `${this.ledgerPath(groupId)}/bills`);
   ledgerBills = (groupId: string, shared = false) => this.call<{ bills: LedgerBill[] }>('GET', this.billsPath(groupId, shared));
+  ledgerForecast = (groupId: string, days: number, period: string, shared = false) =>
+    this.call<LedgerForecast>('GET', `${this.billsPath(groupId, shared)}/forecast?days=${days}&period=${encodeURIComponent(period)}`);
   ledgerBillOccurrences = (groupId: string, from?: string, to?: string, shared = false) =>
     this.call<{ occurrences: LedgerBillOccurrence[] }>('GET', `${this.billsPath(groupId, shared)}/occurrences${from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : ''}`);
   saveLedgerBill = (groupId: string, id: string | null, body: LedgerBillRequest, shared = false) =>
