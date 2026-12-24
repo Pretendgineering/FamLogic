@@ -115,9 +115,9 @@
           <p class="quiet">{money(g.saved, g.currency)} of {money(g.target, g.currency)}{g.deadline ? `, by ${g.deadline}` : ''}</p>
           {#if planWords(g)}<p class="quiet">{planWords(g)}</p>{/if}
           <div class="acts">
-            {#if !g.archived}<Button onclick={() => { putting = g; pDir = 'in'; pAmount = pNote = pError = ''; }}>Put toward {g.name}</Button>{/if}
-            <Button variant="secondary" onclick={() => start(g)}>Change {g.name}</Button>
-            <Button variant="secondary" disabled={busy === 'del' + g.id} onclick={() => void act('del' + g.id, () => api.deleteLedgerGoal(group.groupId, g.id))}>Delete {g.name}</Button>
+            {#if !g.archived}<Button variant="tonal" onclick={() => { putting = g; pDir = 'in'; pAmount = pNote = pError = ''; }}>Put toward {g.name}</Button>{/if}
+            <Button variant="link" onclick={() => start(g)}>Change {g.name}</Button>
+            <Button variant="link" disabled={busy === 'del' + g.id} onclick={() => void act('del' + g.id, () => api.deleteLedgerGoal(group.groupId, g.id))}>Delete {g.name}</Button>
           </div>
         </li>
       {/each}
@@ -163,12 +163,12 @@
 <style>
   .goals { display: grid; gap: var(--s3); min-width: 0; }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
-  .card { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+  .card { background: var(--c-surface); border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent); border-radius: var(--r-card); box-shadow: var(--shadow); padding: var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .bar { height: 12px; border: 2px solid var(--c-line); border-radius: var(--r-field); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--c-accent); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
-  select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  select { width: 100%; box-sizing: border-box; }
 </style>

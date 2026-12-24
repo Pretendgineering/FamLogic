@@ -258,7 +258,7 @@
     <ul class="layers" aria-label="Calendars">
       {#each calendars as c (c.id)}
         <li>
-          <label>
+          <label class="check">
             <input type="checkbox" checked={!hidden.includes(c.id)} onchange={() => toggleLayer(c.id)} />
             <span class="dot" style:background={`var(--ev-${c.color})`} aria-hidden="true"></span>
             {c.name}{#if c.private}<span class="quiet"> (only me)</span>{/if}{#if c.source === 'ics'}<span class="quiet"> (outside)</span>{/if}
@@ -270,7 +270,7 @@
       {/each}
       {#if occurrences.some((o) => o.calendarId === DAYS) || hidden.includes(DAYS)}
         <li>
-          <label>
+          <label class="check">
             <input type="checkbox" checked={!hidden.includes(DAYS)} onchange={() => toggleLayer(DAYS)} />
             <span class="dot" style:background={colorVar(DAYS)} aria-hidden="true"></span>
             Days off and changes
@@ -279,7 +279,7 @@
       {/if}
       {#if occurrences.some((o) => o.derived && o.calendarId !== DAYS) || hidden.includes(BIRTHDAYS)}
         <li>
-          <label>
+          <label class="check">
             <input type="checkbox" checked={!hidden.includes(BIRTHDAYS)} onchange={() => toggleLayer(BIRTHDAYS)} />
             <span class="dot" style:background={colorVar(BIRTHDAYS)} aria-hidden="true"></span>
             Birthdays

@@ -128,7 +128,7 @@
   {:else}
     <div class="acts" role="group" aria-label="Choose a budget">
       {#each budgets as b (b.id)}
-        <Button variant={b.id === selected ? 'primary' : 'secondary'} onclick={() => void pick(b.id)}>{b.name}</Button>
+        <Button variant={b.id === selected ? 'tonal' : 'secondary'} onclick={() => void pick(b.id)}>{b.name}</Button>
       {/each}
     </div>
     {#if current && report}
@@ -159,8 +159,8 @@
         <p class="quiet">Not in any line: {money(report.unassigned.expense, report.currency)} spent and {money(report.unassigned.income, report.currency)} received.</p>
       {/if}
       <div class="acts">
-        <Button variant="secondary" onclick={() => start(current)}>Change {current.name}</Button>
-        <Button variant="secondary" disabled={busy === 'del'} onclick={() => void act('del', () => api.deleteLedgerBudget(group.groupId, current.id))}>Delete {current.name}</Button>
+        <Button variant="link" onclick={() => start(current)}>Change {current.name}</Button>
+        <Button variant="link" disabled={busy === 'del'} onclick={() => void act('del', () => api.deleteLedgerBudget(group.groupId, current.id))}>Delete {current.name}</Button>
       </div>
     {/if}
   {/if}
@@ -211,7 +211,7 @@
 <style>
   .budgets { display: grid; gap: var(--s3); min-width: 0; }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
-  .card { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+  .card { background: var(--c-surface); border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent); border-radius: var(--r-card); box-shadow: var(--shadow); padding: var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
@@ -223,5 +223,5 @@
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   .check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-min); margin-bottom: var(--s2); }
   .check input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
-  select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  select { width: 100%; box-sizing: border-box; }
 </style>

@@ -295,17 +295,17 @@
         <fieldset class="rem">
           <legend>Remind</legend>
           {#each [...reminderChoices.map((c) => c.minutes), ...reminders.filter((m) => !reminderChoices.some((c) => c.minutes === m))].sort((a, b) => a - b) as m (m)}
-            <label><input type="checkbox" checked={reminders.includes(m)} onchange={(e) => (reminders = toggleReminder(reminders, m, e.currentTarget.checked))} /> {reminderLabel(m)}</label>
+            <label><input class="tick" type="checkbox" checked={reminders.includes(m)} onchange={(e) => (reminders = toggleReminder(reminders, m, e.currentTarget.checked))} /> {reminderLabel(m)}</label>
           {/each}
           <p class="hint">Goes to you and to invited people who have not said no, within five minutes of the time.</p>
           {#if reminders.length && dayKinds.length > 0}
             <p class="hint">Only remind people on these kinds of day (none ticked means every day):</p>
             {#each dayKinds as k (k.id)}
-              <label><input type="checkbox" checked={onlyKinds.includes(k.id)} onchange={() => (onlyKinds = flip(onlyKinds, k.id))} /> {k.name}</label>
+              <label><input class="tick" type="checkbox" checked={onlyKinds.includes(k.id)} onchange={() => (onlyKinds = flip(onlyKinds, k.id))} /> {k.name}</label>
             {/each}
             <p class="hint">Do not remind people on these kinds of day:</p>
             {#each dayKinds as k (k.id)}
-              <label><input type="checkbox" checked={exceptKinds.includes(k.id)} onchange={() => (exceptKinds = flip(exceptKinds, k.id))} /> {k.name}</label>
+              <label><input class="tick" type="checkbox" checked={exceptKinds.includes(k.id)} onchange={() => (exceptKinds = flip(exceptKinds, k.id))} /> {k.name}</label>
             {/each}
             <p class="hint">Someone whose kind of day is not known is still reminded.</p>
           {/if}

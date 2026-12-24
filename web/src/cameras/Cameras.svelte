@@ -290,7 +290,7 @@
           <legend>Tell me about</legend>
           {#each kindsToShow(prefs.labels) as k (k)}
             <label class="check">
-              <input type="checkbox" checked={prefs.labels.includes(k)} onchange={(e) => void savePrefs({ enabled: true, labels: toggleKind(prefs?.labels ?? [], k, (e.currentTarget as HTMLInputElement).checked) })} />
+              <input class="tick" type="checkbox" checked={prefs.labels.includes(k)} onchange={(e) => void savePrefs({ enabled: true, labels: toggleKind(prefs?.labels ?? [], k, (e.currentTarget as HTMLInputElement).checked) })} />
               <span>{kindLabel(k)}</span>
             </label>
           {/each}
@@ -341,7 +341,7 @@
 
 <Dialog open={viewing !== null} title={viewing ? `Who can view ${viewing.name}` : ''} onclose={() => (viewing = null)}>
   {#if grantError}<Banner kind="error">{grantError}</Banner>{/if}
-  <p class="hint">Being in the group, or being an admin, does not let anyone see a camera. Tick each person who may.</p>
+  <p class="hint">Being in the group, or being an admin, does not let anyone see a camera. Switch on each person who may.</p>
   <ul class="people">
     {#each members as m (m.membershipId)}
       <li>
@@ -354,7 +354,7 @@
   </ul>
   {#if screens.length}
     <h3>Shared screens</h3>
-    <p class="hint">A shared screen shows this camera only if you tick it here, whoever is at the screen.</p>
+    <p class="hint">A shared screen shows this camera only if you switch it on here, whoever is at the screen.</p>
     <ul class="people">
       {#each screens as d (d.id)}
         <li>
@@ -390,9 +390,10 @@
   .hint { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .note { margin: var(--s1) 0 0; }
   .cams, .people { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s3); }
-  .cam { border: 2px solid var(--c-line); border-radius: var(--r-tile); background: var(--c-surface); padding: var(--s3); display: grid; gap: var(--s2); }
+  /* A camera sits inside the card, so it is the quieter inner surface. */
+  .cam { border-radius: var(--r-field); background: var(--c-surface-2); padding: var(--s3); display: grid; gap: var(--s2); }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
-  .tag { font-size: var(--font-hint); color: var(--c-muted); border: 1px solid var(--c-line); border-radius: var(--r-badge); padding: 0 var(--s2); }
+  .tag { font-size: var(--font-hint); color: var(--c-muted); border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent); border-radius: var(--r-badge); padding: 0 var(--s2); }
   .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin: var(--s1) 0; }
   img { display: block; max-width: 100%; height: auto; border-radius: var(--r-field); background: var(--c-line); }
   form { display: grid; gap: var(--s2); }
@@ -400,5 +401,4 @@
   .kinds { border: 0; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s1); }
   .kinds legend { padding: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
-  .check input { width: 1.25rem; height: 1.25rem; }
 </style>

@@ -276,9 +276,9 @@
           <p class="amount">{money(a.balance, a.currency)}</p>
           {#if a.cleared !== a.balance}<p class="quiet">{money(a.cleared, a.currency)} cleared</p>{/if}
           <div class="acts">
-            <Button variant={a.id === selected ? 'primary' : 'secondary'} onclick={() => void choose(a.id)}>Show {a.name}</Button>
-            <Button variant="secondary" onclick={() => startAccount(a)}>Rename {a.name}</Button>
-            <Button variant="secondary" disabled={busy === 'arch' + a.id} onclick={() => void setArchived(a, !a.archived)}>{a.archived ? 'Bring back' : 'Archive'} {a.name}</Button>
+            <Button variant={a.id === selected ? 'tonal' : 'secondary'} onclick={() => void choose(a.id)}>Show {a.name}</Button>
+            <Button variant="link" onclick={() => startAccount(a)}>Rename {a.name}</Button>
+            <Button variant="link" disabled={busy === 'arch' + a.id} onclick={() => void setArchived(a, !a.archived)}>{a.archived ? 'Bring back' : 'Archive'} {a.name}</Button>
           </div>
         </li>
       {/each}
@@ -312,8 +312,8 @@
                 </ul>
               {/if}
               <div class="acts">
-                {#if !t.transferId}<Button variant="secondary" onclick={() => startTxn(t)}>Change this transaction</Button>{/if}
-                <Button variant="secondary" disabled={busy === 'del' + t.id} onclick={() => void removeTxn(t)}>Delete this {t.transferId ? 'transfer' : 'transaction'}</Button>
+                {#if !t.transferId}<Button variant="link" onclick={() => startTxn(t)}>Change this transaction</Button>{/if}
+                <Button variant="link" disabled={busy === 'del' + t.id} onclick={() => void removeTxn(t)}>Delete this {t.transferId ? 'transfer' : 'transaction'}</Button>
               </div>
             </li>
           {/each}
@@ -428,7 +428,7 @@
       {#each categories as c (c.id)}
         <li class="row">
           <span class:sub={!!c.parentId}>{catLabel(c)}<span class="quiet">, {c.flow === 'income' ? 'income' : 'expense'}{c.archived ? ', archived' : ''}</span></span>
-          <Button variant="secondary" disabled={busy === 'c' + c.id} onclick={() => void setCatArchived(c, !c.archived)}>{c.archived ? 'Bring back' : 'Archive'} {c.name}</Button>
+          <Button variant="link" disabled={busy === 'c' + c.id} onclick={() => void setCatArchived(c, !c.archived)}>{c.archived ? 'Bring back' : 'Archive'} {c.name}</Button>
         </li>
       {/each}
     </ul>
@@ -456,8 +456,8 @@
   .ledger { display: grid; gap: var(--s3); min-width: 0; }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
   .totals li { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
-  .card { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
-  .card.on { border: 2px solid var(--c-accent); }
+  .card { background: var(--c-surface); border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent); border-radius: var(--r-card); box-shadow: var(--shadow); padding: var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+  .card.on { box-shadow: 0 0 0 2px var(--c-accent), var(--shadow); }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
@@ -471,5 +471,5 @@
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   .check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-min); margin-bottom: var(--s2); }
   .check input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
-  select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  select { width: 100%; box-sizing: border-box; }
 </style>

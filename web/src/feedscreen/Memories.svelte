@@ -79,10 +79,10 @@
 {/if}
 
 <style>
-  .memories { display: grid; gap: var(--s2); padding: var(--s2); border: 2px solid var(--c-line); border-radius: var(--r-tile); background: var(--c-surface); }
+  .memories { display: grid; gap: var(--s2); padding: var(--s3); background: var(--c-surface); border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent); border-radius: var(--r-card); box-shadow: var(--shadow); }
   h3 { margin: 0; font-size: var(--font-hint); color: var(--c-muted); }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  li { display: grid; gap: var(--s1); padding: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); }
+  li { display: grid; gap: var(--s1); padding: var(--s3); background: var(--c-surface-2); border-radius: var(--r-field); }
   .body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
   .quiet { color: var(--c-muted); margin: 0; font-size: var(--font-hint); }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); }

@@ -61,7 +61,7 @@
   <fieldset class="rides">
     <legend>Who is driving</legend>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
-    {#if occurrence}<label class="c"><input type="checkbox" bind:checked={thisDateOnly} /> This date only</label>{/if}
+    {#if occurrence}<label class="c check"><input type="checkbox" bind:checked={thisDateOnly} /> This date only</label>{/if}
     {#each view as { l, r, p } (l.id)}
       <div class="leg">
         <strong>{l.label}</strong>
