@@ -78,10 +78,41 @@
     loaded = true;
   }
   onMount(() => void load());
-  onDestroy(() => clearInterval(timer));
+  onDestroy(() => {
+    clearInterval(timer);
+    clearInterval(holdTimer);
+  });
 
-  // The cancel countdown is the phone's or browser's own: nothing is sent until it reaches zero, and Cancel
-  // sends nothing at all. There is no hold gesture to manage.
+  // Two deliberate steps, as the style guide and spec 06I ask: the button is held (never tapped) to start,
+  // then a short cancel countdown runs, and nothing is sent until it reaches zero. Someone using a keyboard or
+  // a screen reader, or who cannot hold a button down, presses Enter or Space instead, which starts the same
+  // countdown with its Cancel button.
+  const HOLD_MS = 1200;
+  let held = $state(0);
+  let holdTimer: ReturnType<typeof setInterval> | undefined;
+  let holdStart = 0;
+  function holdBegin(e: PointerEvent) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    holdStart = Date.now();
+    held = 1;
+    clearInterval(holdTimer);
+    holdTimer = setInterval(() => {
+      held = Math.min(100, Math.round(((Date.now() - holdStart) / HOLD_MS) * 100));
+      if (held >= 100) {
+        clearInterval(holdTimer);
+        held = 0;
+        beginSos();
+      }
+    }, 50);
+  }
+  function holdEnd() {
+    clearInterval(holdTimer);
+    held = 0;
+  }
+  // A mouse or touch click has a position; Enter, Space and a screen reader's activate do not (detail is 0).
+  function sosClick(e: MouseEvent) {
+    if (e.detail === 0) beginSos();
+  }
   function beginSos() {
     counting = 5;
     clearInterval(timer);
@@ -176,7 +207,10 @@
         <div class="acts"><Button variant="secondary" onclick={cancelSos}>Cancel</Button></div>
       {:else}
         <label class="check"><input type="checkbox" bind:checked={sosPractice} /> Practice SOS: send nothing</label>
-        <div class="acts"><button class="sos" type="button" onclick={beginSos}>SOS</button></div>
+        <div class="acts">
+          <button class="sos" type="button" style:--held="{held}%" onpointerdown={holdBegin} onpointerup={holdEnd} onpointerleave={holdEnd} onpointercancel={holdEnd} oncontextmenu={(e) => e.preventDefault()} onclick={sosClick} aria-describedby="sos-how">{held > 0 ? 'Keep holding' : 'Hold for SOS'}</button>
+        </div>
+        <p id="sos-how" class="quiet">Press and hold the button until it fills. With a keyboard or a screen reader, press Enter or Space. Either way you get a few seconds to cancel.</p>
       {/if}
       {#if contacts.length === 0}<p class="quiet">Nobody is chosen under Who I tell, so an SOS would reach nobody.</p>{/if}
       <ul class="plain">
@@ -399,6 +433,6 @@
   fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; }
   .acts { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: end; }
   .count { font-weight: bold; }
-  .sos { min-height: 64px; min-width: 64px; padding: var(--s3) var(--s5); font: inherit; font-weight: bold; font-size: var(--font-card); border: 0; border-radius: var(--r-field); background: var(--c-sos); color: var(--c-on-sos); cursor: pointer; }
+  .sos { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background-image: linear-gradient(to right, rgb(0 0 0 / 0.28) var(--held, 0%), transparent var(--held, 0%)); min-height: 64px; min-width: 64px; padding: var(--s3) var(--s5); font: inherit; font-weight: bold; font-size: var(--font-card); border: 0; border-radius: var(--r-field); background: var(--c-sos); color: var(--c-on-sos); cursor: pointer; }
   .sos:focus-visible { outline: 3px solid var(--c-text); outline-offset: 2px; }
 </style>
