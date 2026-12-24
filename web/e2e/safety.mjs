@@ -171,6 +171,8 @@ await safety.getByRole('button', { name: 'Mark this journey as arrived' }).click
 await page.waitForSelector('text=Marked as arrived.');
 check(calls.includes('ARRIVED'), 'a manual safe arrival was sent');
 await tab('People');
+await safety.getByRole('group', { name: 'Who may read it' }).getByLabel('Casey').waitFor();
+await safety.getByText('Who has read it').waitFor();
 await safety.getByLabel('Allergies, one per line').fill('Peanuts\nBee stings');
 await safety.getByLabel('Let my phone show this card').check();
 await safety.getByRole('group', { name: 'Who may read it' }).getByLabel('Casey').check();
