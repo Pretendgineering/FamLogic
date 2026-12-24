@@ -1,6 +1,6 @@
 <script lang="ts">
-  // The reminders a person gets about profiles: out-of-date sizes and vaccinations
-  // that are due. These are the person's own choices; a Group Admin can fix one for
+  // The reminders a person gets about profiles and their own health: out-of-date sizes, vaccinations
+  // that are due and medicine refills. These are the person's own choices; a Group Admin can fix one for
   // the group, and then it shows as set for everyone.
   import { onMount } from 'svelte';
   import { Api, ApiError, type MySetting } from '../api/client';
@@ -8,7 +8,7 @@
 
   let { api, groupId }: { api: Api; groupId: string } = $props();
 
-  const keys = ['profiles.size_reminders', 'profiles.vaccine_reminders'];
+  const keys = ['profiles.size_reminders', 'profiles.vaccine_reminders', 'health.refill_reminders'];
   let items = $state<MySetting[]>([]);
   let error = $state('');
   let busy = $state(false);

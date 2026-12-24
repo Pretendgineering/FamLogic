@@ -405,6 +405,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "board reminders: %s", err)
 	}
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
+	healthSvc.DB, healthSvc.Notify, healthSvc.Settings = db, outbox, outbox.Settings
+	healthSvc.Register(jobEngine) // refill reminders; before the loop starts
 	dayProfileSvc.Notify = outbox
 	dayProfileSvc.Register(jobEngine) // handover reminders; before the loop starts
 	profileSvc.Register(jobEngine)    // size reminders; before the loop starts
@@ -416,6 +418,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	if err := profileSvc.EnsureVaccineSource(ctx, jobEngine); err != nil {
 		return fail(1, "vaccine reminders: %s", err)
+	}
+	if err := healthSvc.EnsureRefillSource(ctx, jobEngine); err != nil {
+		return fail(1, "refill reminders: %s", err)
 	}
 	tripSvc.Notify = outbox
 	tripSvc.Register(jobEngine) // pre-trip reminders; before the loop starts
