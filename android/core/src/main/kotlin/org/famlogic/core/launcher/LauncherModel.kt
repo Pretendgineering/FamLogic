@@ -97,6 +97,7 @@ class ApiLauncherBackend(baseUrl: String, client: Call.Factory = ApiClient.defau
                         r.app, r.label.orEmpty(), r.access,
                         r.windows.orEmpty().map { Window(it.days, it.start, it.end) }, r.dailyMinutes ?: 0,
                         r.conditions?.let { c -> Conditions(c.mode, c.items.map { Condition(it.kind, it.label.orEmpty(), it.state.orEmpty(), it.respKind.orEmpty(), it.respId.orEmpty()) }) },
+                        r.place?.value.orEmpty(),
                     )
                 },
                 e.policy.policy.bedtime.let { Bedtime(it.enabled, it.start, it.end, it.windDownMinutes) },
