@@ -170,4 +170,31 @@ func TestHealthEntriesAPI(t *testing.T) {
 	if rec := do(h, "DELETE", m+"/"+med.Id, rt1.Token, nil); rec.Code != 204 {
 		t.Fatalf("delete a medicine: %d", rec.Code)
 	}
+	// Conditions and allergies: private, never shown to anyone else.
+	cd := g[:len(g)-len("/entries")] + "/conditions"
+	var cond HealthCondition
+	rec = do(h, "POST", cd, rt1.Token, map[string]any{"kind": "allergy", "name": "Peanuts", "detail": "hives", "changeId": "c1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &cond)
+	if rec.Code != 201 || cond.Name != "Peanuts" || cond.Kind != "allergy" {
+		t.Fatalf("add an allergy: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", cd, rt1.Token, map[string]any{"kind": "allergy", "name": " ", "changeId": "c2"}); rec.Code != 400 {
+		t.Fatalf("no name: %d", rec.Code)
+	}
+	for name, tok := range map[string]string{"admin": jt.Token, "child": ct.Token} {
+		if rec := do(h, "GET", cd, tok, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Peanuts") {
+			t.Fatalf("%s sees someone else's allergy: %d %s", name, rec.Code, rec.Body.String())
+		}
+		if rec := do(h, "PATCH", cd+"/"+cond.Id, tok, map[string]any{"baseRevision": cond.Revision, "name": "x", "changeId": "cx-" + name}); rec.Code != 404 {
+			t.Fatalf("%s edits it: %d", name, rec.Code)
+		}
+	}
+	rec = do(h, "PATCH", cd+"/"+cond.Id, rt1.Token, map[string]any{"baseRevision": cond.Revision, "endedOn": "2026-12-01", "changeId": "c3"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &cond)
+	if rec.Code != 200 || cond.EndedOn != "2026-12-01" {
+		t.Fatalf("edit: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", cd+"/"+cond.Id, rt1.Token, nil); rec.Code != 204 {
+		t.Fatalf("delete: %d", rec.Code)
+	}
 }
