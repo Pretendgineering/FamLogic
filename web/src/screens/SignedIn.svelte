@@ -35,12 +35,11 @@
   import Pantry from '../pantry/Pantry.svelte';
   import Recipes from '../recipes/Recipes.svelte';
   import Meals from '../meals/Meals.svelte';
-  import Profiles from '../profiles/Profiles.svelte';
   import Maintenance from '../maintenance/Maintenance.svelte';
   import Trips from '../trips/Trips.svelte';
   import Health from '../health/Health.svelte';
   import Ledger from '../ledger/Ledger.svelte';
-  import Contacts from '../profiles/Contacts.svelte';
+  import ProfileBook from '../profiles/ProfileBook.svelte';
   import Vault from '../profiles/Vault.svelte';
   import Appearance from './Appearance.svelte';
   import Displays from '../displays/Displays.svelte';
@@ -329,8 +328,8 @@
       {:else if openFeature === 'safety'}<SafetyScreen {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'pantry'}<Pantry {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'recipes'}<Recipes {api} group={active} refresh={changesSeen} />
-      {:else if openFeature === 'profiles'}<Profiles {api} group={active} refresh={changesSeen} />
-      {:else if openFeature === 'contacts'}<Contacts {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'profiles'}<ProfileBook {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'contacts'}<ProfileBook {api} group={active} refresh={changesSeen} start="contacts" />
       {:else if openFeature === 'health'}<Health {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'trips'}<Trips {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'ledger'}<Ledger {api} group={active} refresh={changesSeen} />

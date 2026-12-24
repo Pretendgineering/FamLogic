@@ -9,11 +9,12 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import TwoPane from '../ui/TwoPane.svelte';
   import ContactEditor from './ContactEditor.svelte';
   import Avatar from './Avatar.svelte';
   import { newChangeId } from '../lib/ids';
 
-  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+  let { api, group, refresh = 0, onloaded }: { api: Api; group: GroupMembership; refresh?: number; onloaded?: (count: number) => void } = $props();
 
   let list = $state<Contact[]>([]);
   let cards = $state<Profile[]>([]);
@@ -31,6 +32,7 @@
   async function load() {
     try {
       list = (await api.contacts(group.groupId)).contacts;
+      onloaded?.(list.length);
       if (open) open = list.find((c) => c.id === open?.id) ?? null;
       error = '';
     } catch (e) {
@@ -141,8 +143,39 @@
 <Card title="Contacts">
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if loading}
-    <Skeleton lines={3} />
-  {:else if open}
+    <Skeleton lines={3} />  {:else if list.length === 0}
+    <EmptyState what="No contacts yet. Add the vet, the plumber, the neighbour, or bring them in from a phone contacts file.">
+      {#snippet add()}
+        <Button onclick={() => (editing = 'new')}>New contact</Button>
+        <Button variant="secondary" onclick={() => (importing = true)}>Import vCard</Button>
+      {/snippet}
+    </EmptyState>
+  {:else}
+    <TwoPane showDetail={!!open} empty="Pick a contact on the left.">
+      {#snippet list()}
+    <label class="f">Find a contact
+      <input type="search" bind:value={query} maxlength="100" />
+    </label>
+    <ul class="people" aria-label="Contacts">
+      {#each shown as c (c.id)}
+        <li>
+          <button type="button" class={["person", { selected: open?.id === c.id }]} onclick={() => (open = c)}>
+            <Avatar {api} groupId={group.groupId} profile={{ photo: c.photo ?? '', color: '', emoji: '', name: c.name, preferredName: c.nickname }} size={2.25} />
+            <span class="name">{c.name}</span>
+            {#if c.relationship}<span class="hint">{c.relationship}</span>{/if}
+            {#if c.emergency}<span class="tag">Emergency</span>{/if}
+            {#if !c.shared}<span class="tag">Only you</span>{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+    <div class="row">
+      <Button onclick={() => (editing = 'new')}>New contact</Button>
+      <Button variant="secondary" onclick={() => (importing = true)}>Import vCard</Button>
+    </div>
+      {/snippet}
+      {#snippet detail()}
+        {#if open}
     <h3>{c.name}{#if c.emergency} <span class="tag">Emergency</span>{/if}{#if !c.shared} <span class="tag">Only you</span>{/if}</h3>
     <p class="hint">{[c.relationship, c.organization].filter(Boolean).join(' · ')}</p>
     <dl>
@@ -168,36 +201,11 @@
       <Button variant="secondary" onclick={() => void share(c)}>{c.shared ? 'Make personal' : 'Share with the group'}</Button>
       <Button variant="secondary" onclick={() => void save(c, false)}>Save as vCard</Button>
       {#if c.notes}<Button variant="secondary" onclick={() => void save(c, true)}>Save with my notes</Button>{/if}
-      <Button variant="secondary" onclick={() => (open = null)}>All contacts</Button>
+      <span class="back"><Button variant="secondary" onclick={() => (open = null)}>All contacts</Button></span>
     </div>
-  {:else if list.length === 0}
-    <EmptyState what="No contacts yet. Add the vet, the plumber, the neighbour, or bring them in from a phone contacts file.">
-      {#snippet add()}
-        <Button onclick={() => (editing = 'new')}>New contact</Button>
-        <Button variant="secondary" onclick={() => (importing = true)}>Import vCard</Button>
+        {/if}
       {/snippet}
-    </EmptyState>
-  {:else}
-    <label class="f">Find a contact
-      <input type="search" bind:value={query} maxlength="100" />
-    </label>
-    <ul class="people" aria-label="Contacts">
-      {#each shown as c (c.id)}
-        <li>
-          <button type="button" class="person" onclick={() => (open = c)}>
-            <Avatar {api} groupId={group.groupId} profile={{ photo: c.photo ?? '', color: '', emoji: '', name: c.name, preferredName: c.nickname }} size={2.25} />
-            <span class="name">{c.name}</span>
-            {#if c.relationship}<span class="hint">{c.relationship}</span>{/if}
-            {#if c.emergency}<span class="tag">Emergency</span>{/if}
-            {#if !c.shared}<span class="tag">Only you</span>{/if}
-          </button>
-        </li>
-      {/each}
-    </ul>
-    <div class="row">
-      <Button onclick={() => (editing = 'new')}>New contact</Button>
-      <Button variant="secondary" onclick={() => (importing = true)}>Import vCard</Button>
-    </div>
+    </TwoPane>
   {/if}
 </Card>
 
@@ -266,6 +274,7 @@
     padding: var(--s2) var(--s3);
     cursor: pointer;
   }
+  .person.selected { background: var(--c-accent-soft); }
   .name { font-weight: 700; overflow-wrap: anywhere; }
   .tag { font-size: var(--font-hint); color: var(--c-muted); border: 1px solid var(--c-line); border-radius: var(--r-badge); padding: 0 var(--s2); }
   .row { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0 var(--s3); }
