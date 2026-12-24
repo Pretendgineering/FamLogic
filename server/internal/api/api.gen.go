@@ -11531,7 +11531,10 @@ type NotificationConfirmed struct {
 // NotificationItem defines model for NotificationItem.
 type NotificationItem struct {
 	// Category The area the alert came from. Left out at the hidden preview level.
-	Category  *string                  `json:"category,omitempty"`
+	Category *string `json:"category,omitempty"`
+
+	// Count For a chat alert, how many messages in that conversation are still unread when the device asks. Left out when the category is hidden and for every other kind of alert.
+	Count     *int                     `json:"count,omitempty"`
 	CreatedAt time.Time                `json:"createdAt"`
 	GroupId   string                   `json:"groupId"`
 	Id        string                   `json:"id"`
