@@ -76,10 +76,10 @@ fun SosHoldButton(onHeld: () -> Unit, enabled: Boolean = true, modifier: Modifie
             },
         contentAlignment = Alignment.Center,
     ) {
-        Box(Modifier.matchParentSizeFill(fill).background(c.danger))
+        Box(Modifier.matchParentSizeFill(fill).background(c.sos))
         FamText(
             if (pressed) "Keep holding" else "Hold for SOS",
-            color = if (fill > 0.5f) c.onDanger else c.danger,
+            color = if (fill > 0.5f) c.onSos else c.sos,
             weight = FontWeight.Bold,
         )
     }
