@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -83,6 +84,10 @@ internal class FakeChat : ChatBackend {
     override suspend fun pins(groupId: String, conversationId: String) = pins
     override suspend fun pin(groupId: String, messageId: String, shared: Boolean, expiresAt: String?) { log += "pin $messageId $shared $expiresAt" }
     override suspend fun unpin(groupId: String, pinId: String) { log += "unpin $pinId" }
+    override suspend fun addPeople(groupId: String, conversationId: String, with: List<String>): ChatConversation { log += "add $conversationId $with"; return conv("c9") }
+    override suspend fun removePerson(groupId: String, conversationId: String, membershipId: String) { log += "remove $conversationId $membershipId" }
+    override suspend fun leave(groupId: String, conversationId: String) { log += "leave $conversationId" }
+    override suspend fun askPoll(groupId: String, conversationId: String, form: org.famlogic.core.polls.PollForm) { log += "poll $conversationId ${form.question} ${form.options.filter { it.isNotBlank() }} multiple=${form.multiple}" }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -143,6 +148,55 @@ class ChatCardTest {
         assertEquals("pin a true 2026-12-26T10:10:00Z", b.log.last())
         m.askPin(b.messages.first()); m.pinDays("400"); m.pin(b.messages.first(), false); rule.waitForIdle()
         rule.onNodeWithText("Choose up to 365 days, or leave it empty for no end.").assertExists()
+    }
+
+    @Test fun peopleCanBeAddedToAConversationAndTheOpenOneMovesToTheNewOne() {
+        val b = FakeChat()
+        b.conversations = listOf(conv("c2"))
+        val m = show(b)
+        rule.onNodeWithText("Add people").performClick(); rule.waitForIdle()
+        rule.onNodeWithText(ChatWords.ADD_PEOPLE).assertExists()
+        rule.onAllNodesWithContentDescription("Cleo Lake").onFirst().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Add").performClick(); rule.waitForIdle()
+        assertEquals("add c2 [m3]", b.log.last())
+        assertEquals("c9", m.state.value.openId)
+    }
+
+    @Test fun theOneWhoStartedAConversationCanRemoveSomeoneOrLeave() {
+        val b = FakeChat()
+        b.conversations = listOf(conv("c2", "multi", "Trip planning").copy(canRemove = true))
+        show(b)
+        rule.onNodeWithText(ChatWords.REMOVE_PEOPLE).assertExists()
+        rule.onNodeWithText("Remove Birch Cedar").performClick(); rule.waitForIdle()
+        assertEquals("remove c2 m2", b.log.last())
+        rule.onNodeWithText("Leave conversation").performClick(); rule.waitForIdle()
+        assertEquals("leave c2", b.log.last())
+    }
+
+    @Test fun aPollCanBeAskedWithTwoOptionsAndAPollMessageShowsItsVotes() {
+        val b = FakeChat()
+        b.messages = b.messages + ChatMessage("pm", "m2", "Birch Cedar", "poll", "", "2026-12-23T10:05:00Z", false)
+        val fake = org.famlogic.feature.polls.FakePolls()
+        val m = ChatModel({ b }, CoroutineScope(Dispatchers.Unconfined), clock = { Instant.parse("2026-12-23T10:10:00Z") })
+        m.open("g1", "m1", false, false)
+        rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChatCard(m, polls = { org.famlogic.core.polls.PollsModel({ fake }, CoroutineScope(Dispatchers.Unconfined)) }) } } }
+        rule.waitForIdle()
+        rule.onNodeWithText("What for dinner?").assertExists()
+        rule.onNodeWithText("Ask a poll").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Ask the poll").assertIsNotEnabled()
+        rule.onNodeWithContentDescription("Question").performTextInput("Lunch?")
+        rule.onNodeWithContentDescription("Option 1").performTextInput("Pizza")
+        rule.onNodeWithContentDescription("Option 2").performTextInput("Soup")
+        rule.onNodeWithText("Ask the poll").performClick(); rule.waitForIdle()
+        assertEquals("poll c1 Lunch? [Pizza, Soup] multiple=false", b.log.last())
+        rule.onNodeWithText("Ask the poll").assertDoesNotExist()
+    }
+
+    @Test fun aChannelOffersNeitherAddingNorLeaving() {
+        val b = FakeChat()
+        show(b)
+        rule.onNodeWithText("Add people").assertDoesNotExist()
+        rule.onNodeWithText("Leave conversation").assertDoesNotExist()
     }
 
     @Test fun theScreenSaysHowMessagesAreKeptAndOpensTheFirstConversationAsRead() {

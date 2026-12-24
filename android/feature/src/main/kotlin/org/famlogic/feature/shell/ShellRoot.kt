@@ -207,7 +207,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
             if (active == null) NoGroupYet() else {
                 val mayModerate = state.permitted?.contains("chat.moderate") == true
                 LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
-                org.famlogic.feature.chat.ChatCard(model.chat)
+                org.famlogic.feature.chat.ChatCard(model.chat, model::newPollsModel)
             }
         }
         Section.Groups -> GroupsSection(state, model, me.username, systemDark)
@@ -441,7 +441,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         GroupFeature.Chat -> {
             val mayModerate = state.permitted?.contains("chat.moderate") == true
             LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
-            org.famlogic.feature.chat.ChatCard(model.chat)
+            org.famlogic.feature.chat.ChatCard(model.chat, model::newPollsModel)
         }
         GroupFeature.Trips -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.trips.open(active.groupId, active.membershipId) }

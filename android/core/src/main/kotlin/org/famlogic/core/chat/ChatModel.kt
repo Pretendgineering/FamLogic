@@ -14,6 +14,7 @@ import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.ChatContactSet
 import org.famlogic.core.api.models.ChatConversation
+import org.famlogic.core.api.models.ChatAddPeople
 import org.famlogic.core.api.models.ChatBlockSet
 import org.famlogic.core.api.models.ChatEdit
 import org.famlogic.core.api.models.ChatPerson
@@ -67,6 +68,11 @@ interface ChatBackend {
     suspend fun pins(groupId: String, conversationId: String): List<ChatPin> = emptyList()
     suspend fun pin(groupId: String, messageId: String, shared: Boolean, expiresAt: String?) { throw ShellProblem("This cannot be done yet.") }
     suspend fun unpin(groupId: String, pinId: String) { throw ShellProblem("This cannot be done yet.") }
+    /** Adding to a one-to-one chat starts a separate group conversation; the one it returns is the one to open. */
+    suspend fun addPeople(groupId: String, conversationId: String, with: List<String>): ChatConversation = throw ShellProblem("This cannot be done yet.")
+    suspend fun removePerson(groupId: String, conversationId: String, membershipId: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun leave(groupId: String, conversationId: String) { throw ShellProblem("This cannot be done yet.") }
+    suspend fun askPoll(groupId: String, conversationId: String, form: org.famlogic.core.polls.PollForm) { throw ShellProblem("This cannot be done yet.") }
 }
 
 object NoChatBackend : ChatBackend
@@ -104,6 +110,19 @@ class ApiChatBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultCl
     override suspend fun pins(groupId: String, conversationId: String) = guarded { api.listChatPins(groupId, conversationId).pins }
     override suspend fun pin(groupId: String, messageId: String, shared: Boolean, expiresAt: String?) { guarded { api.pinChatMessage(groupId, ChatPinNew(messageId = messageId, shared = shared, expiresAt = expiresAt)) } }
     override suspend fun unpin(groupId: String, pinId: String) { guarded { api.unpinChatMessage(groupId, pinId) } }
+    override suspend fun addPeople(groupId: String, conversationId: String, with: List<String>) = guarded { api.addChatPeople(groupId, conversationId, ChatAddPeople(with)) }
+    override suspend fun removePerson(groupId: String, conversationId: String, membershipId: String) { guarded { api.removeChatPerson(groupId, conversationId, membershipId) } }
+    override suspend fun leave(groupId: String, conversationId: String) { guarded { api.leaveChatConversation(groupId, conversationId) } }
+    override suspend fun askPoll(groupId: String, conversationId: String, form: org.famlogic.core.polls.PollForm) {
+        guarded {
+            api.askChatPoll(groupId, conversationId, org.famlogic.core.api.models.ChatPollNew(
+                question = form.question.trim(), options = form.options.map { it.trim() }.filter { it.isNotEmpty() }, changeId = org.famlogic.core.tasks.newChangeId(),
+                multiple = form.multiple, anonymous = form.anonymous, allowAdd = form.allowAdd,
+                results = org.famlogic.core.api.models.ChatPollNew.Results.entries.first { it.value == form.results.value },
+                closes = form.closes.takeIf { it.isNotBlank() }?.let { org.famlogic.core.tasks.TaskTime.toServer(it) }?.takeIf { it.isNotEmpty() }?.let { java.time.OffsetDateTime.parse(it) },
+            ))
+        }
+    }
 
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
@@ -148,6 +167,11 @@ data class ChatState(
     val scheduled: List<ChatScheduled> = emptyList(),
     /** The scheduled message being changed. */
     val changing: ChatScheduleEdit? = null,
+    /** The poll being asked in the open conversation, or null. */
+    val poll: org.famlogic.core.polls.PollForm? = null,
+    /** Adding people to the open conversation: whether the chooser is open and who is ticked. */
+    val adding: Boolean = false,
+    val addIds: Set<String> = emptySet(),
     /** People I have blocked, from my own list. */
     val blocked: List<ChatPerson> = emptyList(),
     /** Pins in the open conversation: mine and the ones for everyone. */
@@ -178,6 +202,7 @@ class ChatModel(
     private var moderator = false
 
     val myId: String get() = me
+    val group: String get() = groupId.orEmpty()
     val now: Instant get() = clock()
 
     /** [mayModerate] is the person's Chat rule for reviewing reports; the server still decides. */
@@ -254,7 +279,7 @@ class ChatModel(
     }
 
     fun openConversation(id: String) {
-        _state.update { it.copy(openId = id, messages = emptyList(), action = null, note = "") }
+        _state.update { it.copy(openId = id, messages = emptyList(), action = null, poll = null, adding = false, addIds = emptySet(), note = "") }
         scope.launch { loadMessages() }
     }
 
@@ -300,6 +325,39 @@ class ChatModel(
     }
     fun cancelScheduled(x: ChatScheduled) = act("cs${x.id}", "Cancelled. Nothing was sent.", "Could not cancel this message.") { b, g -> b.cancelScheduled(g, x.id) }
     fun sendScheduledNow(x: ChatScheduled) = act("sh${x.id}", "Sent.", "Could not send this message.") { b, g -> b.sendScheduledNow(g, x.id) }
+
+    // Asking a poll
+
+    fun startPoll() = _state.update { it.copy(poll = org.famlogic.core.polls.PollForm()) }
+    fun editPoll(f: org.famlogic.core.polls.PollForm) = _state.update { it.copy(poll = f) }
+    fun cancelPoll() = _state.update { it.copy(poll = null) }
+    fun askPoll() {
+        val s = _state.value
+        val f = s.poll ?: return
+        if (!f.canSave || s.openId.isEmpty()) return
+        act("poll", "Poll asked. Only the people in this conversation now can see it.", "Could not ask this poll.") { b, g -> b.askPoll(g, s.openId, f); _state.update { it.copy(poll = null) } }
+    }
+
+    // People in the open conversation
+
+    fun toggleAdding() = _state.update { it.copy(adding = !it.adding, addIds = emptySet()) }
+    fun toggleAdd(id: String, on: Boolean) = _state.update { it.copy(addIds = if (on) it.addIds + id else it.addIds - id) }
+    fun addPeople() {
+        val s = _state.value
+        if (s.addIds.isEmpty() || s.openId.isEmpty()) return
+        act("add", "Added. A notice tells everyone who joined.", "Could not add these people.") { b, g ->
+            val c = b.addPeople(g, s.openId, s.addIds.toList())
+            _state.update { it.copy(openId = c.id, adding = false, addIds = emptySet()) }
+        }
+    }
+    fun removePerson(p: org.famlogic.core.api.models.ChatPerson) {
+        val id = _state.value.openId
+        act("rm${p.membershipId}", "${p.name} was removed. A notice tells everyone.", "Could not remove ${p.name}.") { b, g -> b.removePerson(g, id, p.membershipId) }
+    }
+    fun leave() {
+        val id = _state.value.openId
+        act("leave", "You left the conversation.", "Could not leave this conversation.") { b, g -> b.leave(g, id); _state.update { it.copy(openId = "", messages = emptyList(), pins = emptyList()) } }
+    }
 
     fun toggleWith(id: String, on: Boolean) = _state.update { it.copy(withIds = if (on) it.withIds + id else it.withIds - id) }
     fun editTitle(v: String) = _state.update { it.copy(title = v.take(60)) }

@@ -38,7 +38,7 @@ import org.famlogic.core.ui.FamTextStyle
  * reads through supervision cannot write. Says plainly that messages are sealed on the server but not end-to-end encrypted.
  */
 @Composable
-fun ChatCard(model: ChatModel) {
+fun ChatCard(model: ChatModel, polls: (() -> org.famlogic.core.polls.PollsModel)? = null) {
     val s by model.state.collectAsState()
     val c = Fam.colors
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
@@ -55,7 +55,7 @@ fun ChatCard(model: ChatModel) {
             }
         }
         val cur = s.current
-        if (cur != null) Conversation(model, s, cur)
+        if (cur != null) Conversation(model, s, cur, polls)
         if (s.scheduled.isNotEmpty()) Scheduled(model, s)
         if (s.blocked.isNotEmpty()) Blocked(model, s)
         if (s.canModerate) Reports(model, s)
@@ -66,20 +66,23 @@ fun ChatCard(model: ChatModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Conversation(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation) {
+private fun Conversation(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation, polls: (() -> org.famlogic.core.polls.PollsModel)?) {
     val c = Fam.colors
     FamCard(title = ChatWords.name(cur, model.myId)) {
         val line = ChatWords.supervisedLine(cur)
         if (line.isNotEmpty()) FamBanner(BannerKind.Info, line)
         if (s.messages.isEmpty()) FamText("No messages you can read yet.", style = FamTextStyle.Hint, color = c.muted)
+        if (cur.kind != "channel" && !cur.viaSupervision) People(model, s, cur)
         if (s.pins.isNotEmpty()) Pinned(model, s)
-        for (m in s.messages) Message(model, s, cur, m)
+        for (m in s.messages) Message(model, s, cur, m, polls)
         if (!cur.viaSupervision) {
             FamField("Message", s.text, model::editText, singleLine = false)
             org.famlogic.core.ui.FamDateTimeField("Send later (optional)", s.later, model::editLater)
             if (s.later.isNotEmpty()) FamText(ChatWords.SCHEDULE_EXPLAINER, style = FamTextStyle.Hint, color = c.muted)
             if (s.later.isEmpty()) FamButton("Send", model::send, busy = s.busy == "send", enabled = s.text.isNotBlank() && s.busy != "send")
             else FamButton("Schedule", model::schedule, busy = s.busy == "schedule", enabled = s.text.isNotBlank() && s.busy != "schedule")
+            val pollForm = s.poll
+            if (pollForm == null) FamButton("Ask a poll", model::startPoll, kind = ButtonKind.Secondary) else AskPoll(model, s, pollForm)
         }
     }
 }
@@ -115,7 +118,7 @@ private fun Scheduled(model: ChatModel, s: ChatState) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation, m: ChatMessage) {
+private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation, m: ChatMessage, polls: (() -> org.famlogic.core.polls.PollsModel)?) {
     val c = Fam.colors
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
         when {
@@ -125,6 +128,11 @@ private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.m
         }
         FamText(ChatWords.sentAt(m.sentAt), style = FamTextStyle.Hint, color = c.muted)
         if (m.kind == "system" || m.deleted == true) return@Column
+        if (m.kind == "poll" && polls != null && !cur.viaSupervision) {
+            val pm = androidx.compose.runtime.remember(m.id) { polls() }
+            androidx.compose.runtime.LaunchedEffect(m.id, model.group) { pm.open(model.group, m.id, "chat") }
+            org.famlogic.feature.polls.PollsBlock(pm, s.members.associate { it.membershipId to it.displayName })
+        }
         val reactions = m.reactions.orEmpty()
         if (reactions.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(1)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
             for (r in reactions) FamButton(
@@ -271,5 +279,57 @@ private fun Blocked(model: ChatModel, s: ChatState) {
             FamText(p.name)
             FamButton("Unblock", { model.unblock(p) }, kind = ButtonKind.Secondary, busy = s.busy == "ub${p.membershipId}", modifier = Modifier.semantics { contentDescription = "Unblock ${p.name}" })
         }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun People(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation) {
+    val c = Fam.colors
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamButton("Add people", model::toggleAdding, kind = ButtonKind.Secondary)
+        if (cur.kind == "multi") FamButton("Leave conversation", model::leave, kind = ButtonKind.Secondary, busy = s.busy == "leave")
+    }
+    if (cur.canRemove == true) {
+        FamText(ChatWords.REMOVE_PEOPLE, style = FamTextStyle.Hint, color = c.muted)
+        for (p in cur.participants.filter { it.membershipId != model.myId }) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            FamText(p.name)
+            FamButton("Remove ${p.name}", { model.removePerson(p) }, kind = ButtonKind.Secondary, busy = s.busy == "rm${p.membershipId}")
+        }
+    }
+    if (s.adding) {
+        FamText("Add to this conversation", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+        FamText(ChatWords.ADD_PEOPLE, style = FamTextStyle.Hint, color = c.muted)
+        for (m in s.members.filter { it.membershipId != model.myId && cur.participants.none { p -> p.membershipId == it.membershipId } }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                org.famlogic.core.ui.FamCheckbox(m.membershipId in s.addIds, { model.toggleAdd(m.membershipId, it) }, m.displayName)
+                FamText(m.displayName)
+            }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            FamButton("Add", model::addPeople, busy = s.busy == "add", enabled = s.addIds.isNotEmpty())
+            FamButton("Cancel", model::toggleAdding, kind = ButtonKind.Secondary)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AskPoll(model: ChatModel, s: ChatState, f: org.famlogic.core.polls.PollForm) {
+    FamText("Ask a poll", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+    FamText("Only the people in this conversation now can see it.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+    FamField("Question", f.question, { model.editPoll(f.copy(question = it.take(200))) })
+    f.options.forEachIndexed { i, o -> FamField("Option ${i + 1}", o, { v -> model.editPoll(f.copy(options = f.options.mapIndexed { j, x -> if (j == i) v.take(100) else x })) }) }
+    if (f.options.size < 20) FamButton("Add an option", { model.editPoll(f.copy(options = f.options + "")) }, kind = ButtonKind.Secondary)
+    org.famlogic.core.ui.FamCheckLine(f.multiple, { model.editPoll(f.copy(multiple = it)) }, "People can choose more than one")
+    org.famlogic.core.ui.FamCheckLine(f.anonymous, { model.editPoll(f.copy(anonymous = it)) }, "Nobody sees who voted for what")
+    org.famlogic.core.ui.FamCheckLine(f.allowAdd, { model.editPoll(f.copy(allowAdd = it)) }, "People can add options")
+    FamText("Show results", weight = FontWeight.SemiBold)
+    org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        for (r in org.famlogic.core.polls.ShowResults.entries) FamChoice(r.label, f.results == r, { model.editPoll(f.copy(results = r)) })
+    }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamButton("Ask the poll", model::askPoll, enabled = f.canSave, busy = s.busy == "poll")
+        FamButton("Cancel", model::cancelPoll, kind = ButtonKind.Secondary)
     }
 }

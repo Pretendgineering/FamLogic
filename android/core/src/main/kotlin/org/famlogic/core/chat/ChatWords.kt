@@ -10,6 +10,9 @@ object ChatWords {
     const val SEALED =
         "Messages are sealed on the server, so the stored copy is unreadable without its key, but they are not end-to-end encrypted. A Server Admin who has been given elevated access can read private conversations, and every such read is recorded in the audit log."
 
+    const val ADD_PEOPLE = "They see only messages sent from now on, none from before, and a notice tells everyone who joined. Adding someone to a one-to-one chat starts a separate group conversation and leaves the original private."
+    const val REMOVE_PEOPLE = "You started this conversation, so you can remove someone. A notice tells everyone. They see nothing sent after that. Chat Supervision of a child is not changed by it."
+
     const val DELETED = "This message was deleted."
     const val DELETE_FOR_EVERYONE =
         "Everyone in the conversation will see that a message was deleted. The deleted text is kept for 30 days in case it is reported, then removed for good. Nobody can read it in that time, because review of reported messages is still being built."
