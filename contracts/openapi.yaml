@@ -28756,6 +28756,102 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/people:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addChatPeople
+      summary: Add people to a conversation
+      description: "A group conversation takes them in with no earlier history and a permanent notice says so. Adding to a one-to-one chat makes a separate group conversation and leaves the original private. The family channel and anyone who left cannot be added this way."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatAddPeople'
+      responses:
+        '200':
+          description: The conversation they joined, or the new group conversation.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatConversation'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/leave:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: leaveChatConversation
+      summary: Leave a group conversation
+      description: "A permanent notice says so. A one-to-one chat and the family channel cannot be left."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Left.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/contacts:
     parameters:
       - name: groupId
@@ -36011,6 +36107,47 @@ components:
         entries:
           type: array
           items: {$ref: '#/components/schemas/TrackerEntry'}
+        sharedWith:
+          type: array
+          description: "The people a private goal is shared with, in member order."
+          items: {$ref: '#/components/schemas/TrackerShare'}
+        contribute:
+          type: string
+          enum: [editors, members]
+          description: "Who may add to a group goal: only those who may edit it, or every member who can see it."
+        breakdown: {type: boolean, description: "Whether each person's own total is shown. Off unless the maker turns it on."}
+        milestones:
+          type: array
+          items: {$ref: '#/components/schemas/TrackerMilestoneRow'}
+        contributions:
+          type: array
+          description: "Each person's own total on a count goal, only with the breakdown on, in member order and never ranked."
+          items: {$ref: '#/components/schemas/TrackerContribution'}
+    TrackerShare:
+      type: object
+      required: [member, canAdd]
+      properties:
+        member: {type: string}
+        canAdd: {type: boolean}
+    TrackerMilestone:
+      type: object
+      required: [label, at]
+      properties:
+        label: {type: string}
+        at: {type: number, format: double}
+    TrackerMilestoneRow:
+      type: object
+      required: [label, at, reached]
+      properties:
+        label: {type: string}
+        at: {type: number, format: double}
+        reached: {type: boolean}
+    TrackerContribution:
+      type: object
+      required: [member, total]
+      properties:
+        member: {type: string}
+        total: {type: number, format: double}
     TrackerList:
       type: object
       required: [trackers]
@@ -36172,6 +36309,19 @@ components:
         direction: {type: string, enum: [up, down]}
         deadline: {type: string}
         shared: {type: boolean}
+        sharedWith:
+          type: array
+          description: "Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it."
+          items: {$ref: '#/components/schemas/TrackerShare'}
+        contribute:
+          type: string
+          enum: [editors, members]
+          description: "members lets every member who can see a group goal add to it. Leaving it out keeps what is there."
+        breakdown: {type: boolean, description: "Show each person's own total on a count goal. Leaving it out keeps what is there."}
+        milestones:
+          type: array
+          description: "Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them."
+          items: {$ref: '#/components/schemas/TrackerMilestone'}
     TrackerEntryRequest:
       type: object
       required: [value]
@@ -37790,6 +37940,11 @@ components:
       properties:
         title: {type: string}
         with: {type: array, items: {type: string}, description: "Membership ids, one for a direct conversation or several for a private one."}
+    ChatAddPeople:
+      type: object
+      required: [with]
+      properties:
+        with: {type: array, items: {type: string}, description: "Membership ids to add."}
     ChatSend:
       type: object
       required: [text]

@@ -2,13 +2,13 @@
   // The Progress Tracker: a number over time. A count adds up toward a target; a level is
   // compared with one. A streak is only ever shown as good news.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Tracker } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Member, type Tracker } from '../api/client';
   import { parseQuantity } from '../recipes/words';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
-  import { chartPoints, percent, series, standing, streakWords } from './words';
+  import { breakdownRows, chartPoints, milestoneWords, percent, series, standing, streakWords, whoSees } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -26,6 +26,14 @@
   let target = $state('');
   let deadline = $state('');
   let shared = $state(false);
+  // Shared goals: who it is for, who may add, whether each person's total shows, and milestones.
+  let members = $state<Member[]>([]);
+  let who = $state<'me' | 'chosen' | 'group'>('me');
+  let picked = $state<Record<string, 'view' | 'add'>>({});
+  let contribute = $state<'editors' | 'members'>('editors');
+  let breakdown = $state(false);
+  let marks = $state<{ label: string; at: string }[]>([]);
+  const named = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
   let adding = $state<Tracker | null>(null);
   let value = $state('');
   let note = $state('');
@@ -40,7 +48,10 @@
       loaded = true;
     }
   }
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    api.members(group.groupId).then((r) => (members = r.members)).catch(() => {});
+  });
   $effect(() => {
     void refresh;
     void load();
@@ -71,6 +82,17 @@
     target = t?.target === undefined ? '' : String(t.target);
     deadline = t?.deadline ?? '';
     shared = t ? t.audience === 'group' : false;
+    who = t ? (t.audience === 'group' ? 'group' : (t.sharedWith ?? []).length ? 'chosen' : 'me') : 'me';
+    picked = Object.fromEntries((t?.sharedWith ?? []).map((s) => [s.member, s.canAdd ? 'add' : 'view'])) as Record<string, 'view' | 'add'>;
+    contribute = t?.contribute ?? 'editors';
+    breakdown = t?.breakdown ?? false;
+    marks = (t?.milestones ?? []).map((m) => ({ label: m.label, at: String(m.at) }));
+  }
+  function pick(id: string, to: '' | 'view' | 'add') {
+    const next = { ...picked };
+    if (to === '') delete next[id];
+    else next[id] = to;
+    picked = next;
   }
   async function save() {
     const n = parseQuantity(target);
@@ -78,7 +100,19 @@
       error = 'The target is a number, such as 100 or 7.5.';
       return;
     }
-    const body = { name: name.trim(), unit: unit.trim() || undefined, kind, direction: kind === 'count' ? 'up' : direction, target: n, deadline: deadline || undefined, shared } as const;
+    const milestones: { label: string; at: number }[] = [];
+    for (const m of marks.filter((x) => x.label.trim() || x.at.trim())) {
+      const v = parseQuantity(m.at);
+      if (!m.label.trim() || v === undefined || v === -1) {
+        error = 'Each milestone needs a name and a number.';
+        return;
+      }
+      milestones.push({ label: m.label.trim(), at: v });
+    }
+    const isGroup = editing ? editing.audience === 'group' : who === 'group';
+    const sharedWith = isGroup ? undefined : who === 'chosen' ? Object.entries(picked).map(([member, how]) => ({ member, canAdd: how === 'add' })) : [];
+    const body = { name: name.trim(), unit: unit.trim() || undefined, kind, direction: kind === 'count' ? 'up' : direction, target: n, deadline: deadline || undefined, shared: isGroup,
+      sharedWith, contribute: isGroup ? contribute : undefined, breakdown: kind === 'count' ? breakdown : false, milestones } as const;
     const e = editing;
     if (await act('save', () => api.saveTracker(group.groupId, e?.id ?? null, body as never))) making = false;
   }
@@ -105,13 +139,23 @@
     <ul class="plain">
       {#each list as t (t.id)}
         <li class="card">
-          <div class="head"><strong>{t.name}</strong><span class="quiet">{t.audience === 'group' ? 'Shared with the group' : 'Only you'}</span></div>
+          <div class="head"><strong>{t.name}</strong><span class="quiet">{whoSees(t, named, group.membershipId)}</span></div>
           <p class="quiet">{standing(t)}{t.reached ? ', goal reached' : ''}</p>
           {#if t.fraction !== undefined}
             <div class="bar" role="progressbar" aria-label="{t.name} progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent(t)}><span style:width="{percent(t)}%"></span></div>
           {/if}
           {#if series(t).length > 1}
             <svg class="chart" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="{t.name} over time"><polyline points={chartPoints(series(t), 100, 22)} fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" /></svg>
+          {/if}
+          {#if t.milestones?.length}
+            <ul class="marks" aria-label="Milestones of {t.name}">
+              {#each t.milestones as m (m.label + m.at)}<li class={m.reached ? "done" : ""}>{milestoneWords(m, t.unit)}</li>{/each}
+            </ul>
+          {/if}
+          {#if t.contributions?.length}
+            <ul class="marks" aria-label="Added by">
+              {#each breakdownRows(t, named) as r (r.who)}<li>{r.who}: {r.total}{t.unit ? ` ${t.unit}` : ''}</li>{/each}
+            </ul>
           {/if}
           {#if streakWords(t.streak)}<p class="quiet">{streakWords(t.streak)}</p>{/if}
           <div class="acts">
@@ -148,8 +192,52 @@
     <label class="f">Target, if there is one <input bind:value={target} inputmode="decimal" /></label>
     <label class="f">By when, if there is a date <input type="date" bind:value={deadline} /></label>
     {#if !editing}
-      <label class="check"><input type="checkbox" bind:checked={shared} /> Share with the whole group</label>
+      <label class="f">Who can see it
+        <select bind:value={who}>
+          <option value="me">Only me</option>
+          <option value="chosen">The people I choose</option>
+          <option value="group">The whole group</option>
+        </select>
+      </label>
     {/if}
+    {#if (editing ? editing.audience !== 'group' : who === 'chosen') && (editing || who === 'chosen')}
+      <fieldset class="who">
+        <legend>The people it is shared with</legend>
+        {#each members.filter((m) => m.membershipId !== group.membershipId && !m.suspended) as m (m.membershipId)}
+          <label class="f inline">{m.displayName}
+            <select value={picked[m.membershipId] ?? ''} onchange={(e) => pick(m.membershipId, e.currentTarget.value as '' | 'view' | 'add')}>
+              <option value="">Not shared</option>
+              <option value="view">Can see it</option>
+              <option value="add">Can see it and add to it</option>
+            </select>
+          </label>
+        {/each}
+        <p class="quiet">Only you and the people you choose can see it. A Group Admin who is not chosen cannot.</p>
+      </fieldset>
+    {/if}
+    {#if editing ? editing.audience === 'group' : who === 'group'}
+      <label class="f">Who can add to it
+        <select bind:value={contribute}>
+          <option value="editors">Only people who can change it</option>
+          <option value="members">Every member who can see it</option>
+        </select>
+      </label>
+    {/if}
+    {#if kind === 'count'}
+      <label class="check"><input type="checkbox" bind:checked={breakdown} /> Show what each person has added</label>
+      <p class="quiet">Off by default. When it is on, each person's total is shown in name order, never as a ranking. When it is off, other people's additions do not say who made them.</p>
+    {/if}
+    <fieldset class="who">
+      <legend>Milestones along the way</legend>
+      {#each marks as m, i (i)}
+        <div class="mark">
+          <label class="f">Name <input bind:value={m.label} maxlength="60" /></label>
+          <label class="f">At <input bind:value={m.at} inputmode="decimal" /></label>
+          <Button variant="secondary" onclick={() => (marks = marks.filter((_, j) => j !== i))}>Remove milestone</Button>
+        </div>
+      {/each}
+      {#if marks.length < 10}<Button variant="secondary" onclick={() => (marks = [...marks, { label: '', at: '' }])}>Add a milestone</Button>{/if}
+    </fieldset>
     {#snippet actions()}
       <Button disabled={!name.trim() || busy === 'save'} onclick={() => void save()}>Save</Button>
       <Button variant="secondary" onclick={() => (making = false)}>Cancel</Button>
@@ -177,6 +265,11 @@
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .bar { height: 12px; border: 2px solid var(--c-line); border-radius: var(--r-field); overflow: hidden; }
   .bar span { display: block; height: 100%; background: var(--c-accent); }
+  .marks { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s1); color: var(--c-muted); font-size: var(--font-hint); }
+  .marks .done { color: var(--c-text); }
+  .who { border: 2px solid var(--c-line); border-radius: var(--r-field); margin: 0 0 var(--s3); padding: var(--s2); display: grid; gap: var(--s2); min-width: 0; }
+  .mark { display: grid; gap: var(--s1); }
+  .inline { grid-template-columns: 1fr; }
   .chart { width: 100%; height: 48px; color: var(--c-accent); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   .check { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }

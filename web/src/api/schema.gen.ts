@@ -11023,6 +11023,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add people to a conversation
+         * @description A group conversation takes them in with no earlier history and a permanent notice says so. Adding to a one-to-one chat makes a separate group conversation and leaves the original private. The family channel and anyone who left cannot be added this way.
+         */
+        post: operations["addChatPeople"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave a group conversation
+         * @description A permanent notice says so. A one-to-one chat and the family channel cannot be left.
+         */
+        post: operations["leaveChatConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chat/contacts": {
         parameters: {
             query?: never;
@@ -15333,6 +15379,38 @@ export interface components {
             /** @description Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss. */
             streak: number;
             entries: components["schemas"]["TrackerEntry"][];
+            /** @description The people a private goal is shared with, in member order. */
+            sharedWith?: components["schemas"]["TrackerShare"][];
+            /**
+             * @description Who may add to a group goal: only those who may edit it, or every member who can see it.
+             * @enum {string}
+             */
+            contribute?: "editors" | "members";
+            /** @description Whether each person's own total is shown. Off unless the maker turns it on. */
+            breakdown?: boolean;
+            milestones?: components["schemas"]["TrackerMilestoneRow"][];
+            /** @description Each person's own total on a count goal, only with the breakdown on, in member order and never ranked. */
+            contributions?: components["schemas"]["TrackerContribution"][];
+        };
+        TrackerShare: {
+            member: string;
+            canAdd: boolean;
+        };
+        TrackerMilestone: {
+            label: string;
+            /** Format: double */
+            at: number;
+        };
+        TrackerMilestoneRow: {
+            label: string;
+            /** Format: double */
+            at: number;
+            reached: boolean;
+        };
+        TrackerContribution: {
+            member: string;
+            /** Format: double */
+            total: number;
         };
         TrackerList: {
             trackers: components["schemas"]["Tracker"][];
@@ -15479,6 +15557,17 @@ export interface components {
             direction?: "up" | "down";
             deadline?: string;
             shared?: boolean;
+            /** @description Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it. */
+            sharedWith?: components["schemas"]["TrackerShare"][];
+            /**
+             * @description members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+             * @enum {string}
+             */
+            contribute?: "editors" | "members";
+            /** @description Show each person's own total on a count goal. Leaving it out keeps what is there. */
+            breakdown?: boolean;
+            /** @description Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them. */
+            milestones?: components["schemas"]["TrackerMilestone"][];
         };
         TrackerEntryRequest: {
             day?: string;
@@ -16896,6 +16985,10 @@ export interface components {
         ChatStart: {
             title?: string;
             /** @description Membership ids, one for a direct conversation or several for a private one. */
+            with: string[];
+        };
+        ChatAddPeople: {
+            /** @description Membership ids to add. */
             with: string[];
         };
         ChatSend: {
@@ -52796,6 +52889,117 @@ export interface operations {
             };
             /** @description Not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addChatPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatAddPeople"];
+            };
+        };
+        responses: {
+            /** @description The conversation they joined, or the new group conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatConversation"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    leaveChatConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

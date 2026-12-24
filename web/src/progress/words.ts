@@ -35,3 +35,21 @@ export function series(t: Tracker): number[] {
   let sum = 0;
   return t.entries.map((e) => (sum += e.value));
 }
+
+/** Who can see a goal, in plain words: "Only you", "Only you and Robin", "Shared with the group" or "Shared with you by Jules". */
+export function whoSees(t: Tracker, name: (id: string) => string, me: string): string {
+  if (t.audience === 'group') return 'Shared with the group';
+  const others = (t.sharedWith ?? []).map((s) => s.member).filter((m) => m !== me);
+  if (t.ownerId !== me) return `Shared with you by ${name(t.ownerId)}`;
+  return others.length === 0 ? 'Only you' : `Only you and ${others.map(name).join(', ')}`;
+}
+
+/** Each person's own total, by name and never ranked by amount. */
+export function breakdownRows(t: Tracker, name: (id: string) => string): { who: string; total: string }[] {
+  return (t.contributions ?? []).map((c) => ({ who: name(c.member), total: amount(c.total) })).sort((a, b) => a.who.localeCompare(b.who));
+}
+
+/** "Halfway at 100 min, reached" or "Tents at 150 min". */
+export function milestoneWords(m: { label: string; at: number; reached: boolean }, unit: string): string {
+  return `${m.label} at ${amount(m.at)}${unit ? ` ${unit}` : ''}${m.reached ? ', reached' : ''}`;
+}

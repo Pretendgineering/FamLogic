@@ -56,7 +56,7 @@ var relationProtected = map[string]string{
 	"privacyzones": "a zone belongs to its owner alone",
 	"thereabouts":  "location audiences and viewers chosen by the person, battery and history likewise",
 	"places":       "a personal place is its owner's",
-	"progress":     "a private tracker is its owner's",
+	"progress":     "a private tracker is its owner's, and a goal shared with chosen people is theirs; a Group Admin who is not one of them reads nothing",
 	"ledger":       "a personal ledger is sealed and its owner's alone; the grants only say who may keep one",
 	"trips":        "a trip is visible to its maker and the travelers they pick; bookings stay private",
 	"profiles":     "sensitive sections and a gift list's subject are never shown to the subject or admins",
@@ -131,6 +131,7 @@ func TestTheTestsNamedAsProofOfAnAdminLimitStillExist(t *testing.T) {
 		"TestKudosAndStars",
 		"TestOwnerOnlyAndTest",
 		"TestMirrorsOnlySharedTasks",
+		"TestAGoalSharedWithChosenPeopleIsNotTheGroupsAndNotAnAdminsAsSuch",
 	} {
 		if !strings.Contains(src.String(), "func "+name+"(") {
 			t.Errorf("the proof test %s no longer exists", name)
