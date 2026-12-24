@@ -1,0 +1,7 @@
+# Routes that are deliberately in only one of the contract and the server.
+# One per line: METHOD /path, then " # " and the reason. Both directions are checked by
+# TestContractAndServerRoutesAgree (server/cmd/famlogic/routes_test.go).
+#
+# In the contract but not served:
+#
+# Served but not in the contract:
