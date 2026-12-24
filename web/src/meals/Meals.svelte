@@ -129,6 +129,35 @@
     await act('plan', () => api.planMeal(group.groupId, body));
   }
 
+  async function useSwap(insteadOf: string, use: string) {
+    const m = detail;
+    if (!m) return;
+    busy = 'swap';
+    try {
+      detail = await api.setMealSwap(group.groupId, m.id, insteadOf, use);
+      error = '';
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not record the swap.';
+    } finally {
+      busy = '';
+    }
+  }
+  async function clearSwap(insteadOf: string) {
+    const m = detail;
+    if (!m) return;
+    busy = 'swap';
+    try {
+      detail = await api.clearMealSwap(group.groupId, m.id, insteadOf);
+      error = '';
+      await load();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not take the swap off.';
+    } finally {
+      busy = '';
+    }
+  }
+
   function open(m: Meal) {
     detail = m;
     detailServings = String(m.servings);
@@ -290,7 +319,7 @@
     {:else}
       <ul class="plain">
         {#each preview as l, i (i)}
-          <li>{l.toTaste ? `${l.name}, to taste` : [l.quantity !== undefined ? amount(l.quantity) : '', l.unit ?? '', l.name].filter(Boolean).join(' ')}<span class="quiet"> for {l.meals.join(', ')}</span></li>
+          <li>{l.toTaste ? `${l.name}, to taste` : [l.quantity !== undefined ? amount(l.quantity) : '', l.unit ?? '', l.name].filter(Boolean).join(' ')}<span class="quiet"> for {l.meals.join(', ')}{l.swappedFor ? `, instead of ${l.swappedFor}` : ''}</span></li>
         {/each}
       </ul>
       {#if checklists.length > 0}
@@ -373,7 +402,18 @@
         <p class="quiet">Leftovers add nothing to the shopping list.</p>
       </fieldset>
     {/if}
-    {#if detail}<Dietary {api} {group} ingredients={(recipes.find((r) => r.id === detail?.recipeId)?.ingredients ?? []).map((g) => g.name)} />{/if}
+    {#if detail?.swaps?.length}
+      <section class="swapped" aria-label="Swaps on this meal">
+        <h4 class="section-label">Swapped for this meal only</h4>
+        <ul class="plain">
+          {#each detail.swaps as v (v.insteadOf)}
+            <li>{v.use} instead of {v.insteadOf}. <Button variant="secondary" onclick={() => void clearSwap(v.insteadOf)}>Use {v.insteadOf} again</Button></li>
+          {/each}
+        </ul>
+        <p class="quiet">The recipe is unchanged, and the food tag check above still looks at the recipe's own ingredients. A swap does not make a meal safe: check the labels.</p>
+      </section>
+    {/if}
+    {#if detail}<Dietary {api} {group} onuse={(from, to) => void useSwap(from, to)} ingredients={(recipes.find((r) => r.id === detail?.recipeId)?.ingredients ?? []).map((g) => g.name)} />{/if}
     {#if detail}<Polls {api} {group} hostId={detail.id} hostKind="meal" {members} />{/if}
     {#snippet actions()}
       <Button onclick={() => void saveDetail()}>Save</Button>

@@ -19,6 +19,8 @@ data class Alert(
     val createdAt: String,
     val category: String? = null,
     val recordRef: String? = null,
+    /** For a chat alert: how many messages in the conversation are unread. Null when the server did not say. */
+    val count: Int? = null,
 ) {
     val urgent: Boolean get() = priority == "urgent"
 
@@ -49,7 +51,7 @@ class ApiAlertsBackend(baseUrl: String, client: Call.Factory = ApiClient.default
 
     override suspend fun waiting(limit: Int): List<Alert> = try {
         api.listNotifications(limit).items.map {
-            Alert(it.id, it.groupId, it.priority.value, it.createdAt.toString(), it.category, it.recordRef)
+            Alert(it.id, it.groupId, it.priority.value, it.createdAt.toString(), it.category, it.recordRef, it.count)
         }
     } catch (e: ClientException) {
         throw problem(e)

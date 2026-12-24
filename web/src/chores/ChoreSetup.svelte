@@ -28,6 +28,11 @@
   let dueHours = $state('24');
   let stars = $state('0');
   let approval = $state(false);
+  let placeId = $state('');
+  let placeList = $state<{ id: string; name: string }[]>([]);
+  $effect(() => {
+    void api.places(group.groupId).then((l) => (placeList = l.places.map((p) => ({ id: p.id, name: p.name })))).catch(() => (placeList = []));
+  });
   let essential = $state(false);
   let onlyKinds = $state<string[]>([]);
   let exceptKinds = $state<string[]>([]);
@@ -54,7 +59,7 @@
     busy = true;
     try {
       const rule = repeats.find((r) => r.id === repeat)!.rule;
-      const task = await api.createTask(group.groupId, { title: title.trim(), repeat: { rule }, audience: { kind: 'everyone' }, changeId: newChangeId() });
+      const task = await api.createTask(group.groupId, { title: title.trim(), repeat: { rule }, audience: { kind: 'everyone' }, changeId: newChangeId(), ...(placeId !== '' ? { placeId } : {}) });
       const body: ChoreSettings = {
         mode: mode as ChoreSettings['mode'],
         members: needsPeople(mode) ? who : [],
@@ -103,6 +108,14 @@
   <label class="f">Hours to get it done
     <input type="number" min="1" max="720" bind:value={dueHours} />
   </label>
+  {#if placeList.length > 0}
+    <label class="f">Remind whoever's turn it is when they arrive at
+      <select bind:value={placeId}>
+        <option value="">No place</option>
+        {#each placeList as pl (pl.id)}<option value={pl.id}>{pl.name}</option>{/each}
+      </select>
+    </label>
+  {/if}
   <label class="f">Stars for doing it
     <input type="number" min="0" max="1000" bind:value={stars} />
   </label>

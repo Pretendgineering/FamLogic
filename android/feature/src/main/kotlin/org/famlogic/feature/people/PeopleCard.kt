@@ -4,6 +4,15 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.stateDescription
+import org.famlogic.core.people.PeopleWords
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -53,8 +62,12 @@ fun PeopleCard(group: GroupMembership, model: PeopleModel, onShare: (String) -> 
 fun PeopleContent(group: GroupMembership, s: PeopleState, model: PeopleModel, onShare: (String) -> Unit, onCopy: (String) -> Unit) {
     FamCard(title = "People in ${group.groupName}") {
         if (s.loading) FamSkeleton(lines = 3)
-        Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
-            for (m in s.members) MemberRow(m, group, s, model)
+        for ((sec, list) in PeopleWords.grouped(s.members)) {
+            FamText(sec.title, style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+            FamText(sec.note, style = FamTextStyle.Hint, color = Fam.colors.muted)
+            Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                for (m in list) MemberRow(m, s.members.indexOf(m), group, s, model)
+            }
         }
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         if (group.isGroupAdmin) Invite(s, model, onShare, onCopy)
@@ -63,37 +76,55 @@ fun PeopleContent(group: GroupMembership, s: PeopleState, model: PeopleModel, on
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MemberRow(m: Member, group: GroupMembership, s: PeopleState, model: PeopleModel) {
+private fun MemberRow(m: Member, index: Int, group: GroupMembership, s: PeopleState, model: PeopleModel) {
     val c = Fam.colors
     val shape = RoundedCornerShape(Fam.radius("tile"))
     val waiting = m.awaitingApproval == true
+    val open = s.open == m.membershipId || waiting
+    val role = if (m.isGroupAdmin) "Group admin" else s.roleLabel(m.preset).takeIf { m.preset != null }.orEmpty()
+    val color = PeopleWords.colorOf(s.colors[m.membershipId], index)
+    val ink = if (PeopleWords.lightInk(color)) androidx.compose.ui.graphics.Color(0xFF1B1B1B) else androidx.compose.ui.graphics.Color.White
     Column(
         Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.line, shape).padding(Fam.space(3)),
         verticalArrangement = Arrangement.spacedBy(Fam.space(2)),
     ) {
-        FamText(m.displayName, weight = FontWeight.Bold)
-        val tags = buildList {
-            if (m.isGroupAdmin) add("Group admin")
-            if (waiting) add("Waiting for approval") else if (m.suspended) add("Suspended")
-            if (group.isGroupAdmin && !m.isGroupAdmin && !waiting && m.preset != null) add(s.roleLabel(m.preset))
-        }
-        if (tags.isNotEmpty()) FamText(tags.joinToString("  \u00B7  "), style = FamTextStyle.Hint, color = c.muted)
-        if (waiting && group.isGroupAdmin) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-                FamButton("Approve", { model.approve(m) }, busy = s.busy)
-                FamButton("Decline", { model.decline(m) }, kind = ButtonKind.Secondary, enabled = !s.busy)
+        Row(
+            Modifier.fillMaxWidth().defaultMinSize(minHeight = maxOf(Fam.sizes.controlMin, 48.dp))
+                .semantics(mergeDescendants = true) { contentDescription = m.displayName + if (role.isNotEmpty()) ", $role" else ""; stateDescription = if (open) "Open" else "Closed" }
+                .clickable(role = Role.Button, onClickLabel = if (open) "Close ${m.displayName}" else "Open ${m.displayName}") { model.toggle(m.membershipId) },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2)),
+        ) {
+            Box(Modifier.size(40.dp).background(androidx.compose.ui.graphics.Color(android.graphics.Color.parseColor(color)), CircleShape), contentAlignment = Alignment.Center) {
+                FamText(PeopleWords.letter(m.displayName), weight = FontWeight.Bold, color = ink)
             }
+            FamText(m.displayName, weight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            if (role.isNotEmpty()) FamText(role, style = FamTextStyle.Hint, color = c.secondary, modifier = Modifier.background(c.accentSoft, CircleShape).padding(horizontal = Fam.space(2), vertical = Fam.space(1)))
+            FamText(if (open) "\u25B4" else "\u25BE", color = c.muted)
         }
-        if (group.isGroupAdmin && !m.isGroupAdmin && !waiting && m.preset != null && s.presets.isNotEmpty()) {
-            FamButton(
-                if (s.choosingFor == m.membershipId) "Close role choices" else "Change role",
-                { model.chooseRoleFor(m.membershipId) }, kind = ButtonKind.Secondary,
-                modifier = Modifier.semantics { contentDescription = "Change role of ${m.displayName}" },
-            )
-            if (s.choosingFor == m.membershipId) {
+        if (open) {
+            if (waiting) FamText("Waiting for approval", style = FamTextStyle.Hint, color = c.muted)
+            else if (m.suspended) FamText("Suspended", style = FamTextStyle.Hint, color = c.muted)
+            if (m.isGroupAdmin) FamText("Group admins can invite people and set roles.", style = FamTextStyle.Hint, color = c.muted)
+            m.awayUntil?.let { FamText("Away until $it", style = FamTextStyle.Hint, color = c.muted) }
+            if (waiting && group.isGroupAdmin) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-                    for (p in s.presets) FamButton(p.label, { model.setRole(m, p.id) }, kind = if (p.id == m.preset) ButtonKind.Primary else ButtonKind.Secondary, enabled = !s.busy)
+                    FamButton("Approve", { model.approve(m) }, busy = s.busy)
+                    FamButton("Decline", { model.decline(m) }, kind = ButtonKind.Secondary, enabled = !s.busy)
                 }
+            }
+            if (group.isGroupAdmin && !m.isGroupAdmin && !waiting && m.preset != null && s.presets.isNotEmpty()) {
+                FamButton(
+                    if (s.choosingFor == m.membershipId) "Close role choices" else "Change role",
+                    { model.chooseRoleFor(m.membershipId) }, kind = ButtonKind.Secondary,
+                    modifier = Modifier.semantics { contentDescription = "Change role of ${m.displayName}" },
+                )
+                if (s.choosingFor == m.membershipId) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                        for (p in s.presets) FamButton(p.label, { model.setRole(m, p.id) }, kind = if (p.id == m.preset) ButtonKind.Primary else ButtonKind.Secondary, enabled = !s.busy)
+                    }
+                }
+            } else if (!m.isGroupAdmin && !m.suspended && !waiting && m.awayUntil == null) {
+                FamText("Only a Group admin changes a role.", style = FamTextStyle.Hint, color = c.muted)
             }
         }
     }

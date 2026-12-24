@@ -41,10 +41,12 @@ type Notice struct {
 // Allow answers whether an account holds an action in a group's area.
 type Allow func(ctx context.Context, accountID, groupID, area, action string) (bool, error)
 
-// Item is a row ready to deliver.
+// Item is a row ready to deliver. Count is only set for a chat alert: how many messages in that conversation
+// the person has not read when the device asks, so one notification can say "3 new messages".
 type Item struct {
 	ID, GroupID, Category, RecordRef, Preview, Priority string
 	CreatedAt                                           time.Time
+	Count                                               int
 }
 
 // PreviewOf is the preview level a row is shown at. An urgent SOS is always shown as one, whatever the person's
@@ -57,6 +59,14 @@ func PreviewOf(category, priority, preview string) string {
 	return preview
 }
 
+// Chat alerts come in bursts, so they are gathered: while one is still waiting for a device, the next message in
+// the same conversation joins it; once a person has more than BurstAfter unread, further messages stay quiet for
+// BurstQuiet after the last alert. Urgent and important notices are never gathered or held.
+const (
+	BurstAfter = 5
+	BurstQuiet = 10 * time.Minute
+)
+
 // Service is the outbox.
 type Service struct {
 	DB       *sql.DB
@@ -66,6 +76,9 @@ type Service struct {
 	// Away says whether a member is away on the date of a time. Nil means nobody is. Someone who is away
 	// is not alerted for anything but an urgent notice (an SOS); the rest is only counted.
 	Away func(ctx context.Context, group, member string, at time.Time) bool
+	// ChatUnread says how many messages in a chat conversation (the notice's record) a person has not read. Nil means
+	// chat alerts are neither gathered nor dropped once read. It carries no message text.
+	ChatUnread func(ctx context.Context, group, account, conversation string) (int, error)
 }
 
 func (s *Service) now() time.Time {
@@ -118,7 +131,33 @@ func (s *Service) Enqueue(ctx context.Context, n Notice) (int, error) {
 	if err := rows.Err(); err != nil {
 		return 0, err
 	}
+	gather := n.Category == "chat" && n.Priority == Normal && s.ChatUnread != nil
+	unread := 0
+	if gather {
+		u, err := s.ChatUnread(ctx, n.GroupID, n.AccountID, n.RecordRef)
+		if err != nil {
+			gather = false
+		}
+		unread = u
+	}
 	for _, d := range devs {
+		if gather {
+			var waiting, recent int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbox WHERE device_id = ? AND group_id = ? AND category = 'chat' AND record_ref = ? AND state = 'pending'`, d, n.GroupID, n.RecordRef).Scan(&waiting); err != nil {
+				return 0, err
+			}
+			if waiting > 0 {
+				continue // joins the alert still waiting; its count is read when the device asks
+			}
+			if unread > BurstAfter {
+				if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM outbox WHERE device_id = ? AND group_id = ? AND category = 'chat' AND record_ref = ? AND created_at > ?`, d, n.GroupID, n.RecordRef, stamp(now.Add(-BurstQuiet))).Scan(&recent); err != nil {
+					return 0, err
+				}
+				if recent > 0 {
+					continue // a burst: quiet until the pause
+				}
+			}
+		}
 		if _, err := tx.ExecContext(ctx, `INSERT INTO outbox (id, group_id, account_id, device_id, category, record_ref, preview, priority, created_at, expires_at, state)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
 			ids.New("ntf", now), n.GroupID, n.AccountID, d, n.Category, n.RecordRef, n.Preview, n.Priority, stamp(now), stamp(now.Add(Lifetime))); err != nil {
@@ -201,6 +240,14 @@ func (s *Service) Next(ctx context.Context, deviceID string, limit int) ([]Item,
 			}
 			if !ok {
 				reason = "no longer allowed to see this"
+			}
+		}
+		if reason == "" && c.Category == "chat" && c.Priority == Normal && s.ChatUnread != nil {
+			if n, err := s.ChatUnread(ctx, c.GroupID, c.account, c.RecordRef); err == nil {
+				if n == 0 {
+					reason = "already read"
+				}
+				c.Count = n
 			}
 		}
 		if reason != "" {

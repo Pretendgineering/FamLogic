@@ -1,7 +1,7 @@
 <script lang="ts">
   // Tasks, Checklists, Chores and Routines: four views of the same records.
   import { onMount, untrack } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type Task, type TaskTab } from '../api/client';
+  import { Api, ApiError, type AisleGrouping, type GroupMembership, type Member, type ShopStore, type Task, type TaskTab } from '../api/client';
   import { newChangeId } from '../lib/ids';
   import { commandToTaskChange, lostConnection, offlineChanges, overlayTasks, KIND_TASK_COMPLETE, KIND_TASK_ITEM, type TaskChange } from '../lib/offlineChanges';
   import type { Command } from '../lib/outbox';
@@ -10,6 +10,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import Tabs from '../ui/Tabs.svelte';
+  import AisleItems from './AisleItems.svelte';
   import ConvertDialog from './ConvertDialog.svelte';
   import Snooze from '../snooze/Snooze.svelte';
   import TaskEditor from './TaskEditor.svelte';
@@ -53,11 +54,46 @@
   const waitingIds = $derived(new Set(waiting.map((w) => w.taskId)));
   const dismissRejected = (key: string) => offlineChanges.dismiss(key);
 
+  // Stores and each checklist's aisle grouping. Both are optional: a group with no stores, or someone
+  // who may not see them, gets the plain list.
+  let shopStores = $state<ShopStore[]>([]);
+  let aisles = $state<Record<string, AisleGrouping>>({});
+  async function loadAisles() {
+    try {
+      shopStores = (await api.shopStores(group.groupId)).stores;
+    } catch {
+      shopStores = [];
+    }
+    if (shopStores.length === 0) {
+      aisles = {};
+      return;
+    }
+    const next: Record<string, AisleGrouping> = {};
+    await Promise.all(
+      all.filter((t) => t.kind === 'checklist' && t.items.length > 0).map(async (t) => {
+        try {
+          next[t.id] = await api.checklistAisles(group.groupId, t.id);
+        } catch {
+          /* shown plain */
+        }
+      }),
+    );
+    aisles = next;
+  }
+  async function linkStore(t: Task, storeId: string) {
+    try {
+      aisles = { ...aisles, [t.id]: await api.linkChecklistStore(group.groupId, t.id, storeId) };
+    } catch (e) {
+      error = e instanceof ApiError && e.status === 403 ? 'You may not change which store a list is for.' : 'Could not change the store.';
+    }
+  }
+
   async function load() {
     try {
       const lists = await Promise.all(tabs.map((t) => api.tasks(group.groupId, t.id)));
       all = lists.flatMap((l) => l.tasks);
       error = '';
+      void loadAisles();
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load tasks.';
     } finally {
@@ -232,15 +268,20 @@
             </div>
             {#if t.waiting.blocked && t.status !== 'done'}<div class="waiting">Waiting on {blockedBy(t)}</div>{/if}
             {#if waitingIds.has(t.id)}<div class="waiting">Waiting to send</div>{/if}
+            {#snippet row(it: Task['items'][number])}
+              <li>
+                <label class="item"><input type="checkbox" checked={it.done} onchange={(e) => void tick(t, it.id, (e.currentTarget as HTMLInputElement).checked)} /> <span class={it.done ? 'struck' : ''}>{it.text}</span></label>
+                {#if it.done && it.by}<span class="by">{who.get(it.by) ?? 'Someone'}{it.via ? `, through ${it.via}` : ''}</span>{/if}
+              </li>
+            {/snippet}
             {#if t.items.length}
-              <ul class="items">
-                {#each t.items as it (it.id)}
-                  <li>
-                    <label class="item"><input type="checkbox" checked={it.done} onchange={(e) => void tick(t, it.id, (e.currentTarget as HTMLInputElement).checked)} /> <span class={it.done ? 'struck' : ''}>{it.text}</span></label>
-                    {#if it.done && it.by}<span class="by">{who.get(it.by) ?? 'Someone'}{it.via ? `, through ${it.via}` : ''}</span>{/if}
-                  </li>
-                {/each}
-              </ul>
+              {#if t.kind === 'checklist' && shopStores.length > 0}
+                <AisleItems task={t} stores={shopStores} grouping={aisles[t.id]} onlink={(id) => void linkStore(t, id)} {row} />
+              {:else}
+                <ul class="items">
+                  {#each t.items as it (it.id)}{@render row(it)}{/each}
+                </ul>
+              {/if}
             {/if}
           </div>
           {#if t.status !== 'done' && tab === 'tasks'}

@@ -88,3 +88,67 @@ func TestShortagesCombineWhatIsOnHandAndFlagUncertainUnits(t *testing.T) {
 		t.Fatalf("eggs: %+v", e)
 	}
 }
+
+func TestBatchesCarryDatesAndAClosedBatchAdjustsStockOnPurpose(t *testing.T) {
+	f, ctx := newFx(t)
+	milk, _ := f.c.AddItem(ctx, f.robin, "Milk", "l", "Fridge", "Dairy")
+	rice, _ := f.c.AddItem(ctx, f.robin, "Rice", "kg", "Cupboard", "")
+	if _, err := f.c.Adjust(ctx, f.robin, milk.ID, 3, "purchase", ""); err != nil {
+		t.Fatal(err)
+	}
+	// A batch needs a quantity and one of the two dates; the two dates are kept apart.
+	if _, err := f.c.AddLot(ctx, f.robin, milk.ID, LotInput{Quantity: 1}); !errors.Is(err, ErrBad) {
+		t.Fatalf("no date: %v", err)
+	}
+	if _, err := f.c.AddLot(ctx, f.robin, milk.ID, LotInput{Quantity: 1, UseBy: "next week"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a bad day: %v", err)
+	}
+	if _, err := f.c.AddLot(ctx, f.casey, milk.ID, LotInput{Quantity: 1, UseBy: "2026-12-22"}); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a child adds: %v", err)
+	}
+	soon, err := f.c.AddLot(ctx, f.robin, milk.ID, LotInput{Quantity: 1, UseBy: "2026-12-22", BestBefore: "2026-12-30"})
+	if err != nil || soon.Due != "2026-12-22" || soon.DueKind != "use_by" || soon.Days != 2 {
+		t.Fatalf("a batch: %+v %v", soon, err)
+	}
+	if _, err := f.c.AddLot(ctx, f.robin, milk.ID, LotInput{Quantity: 2, BestBefore: "2027-01-20"}); err != nil {
+		t.Fatal(err)
+	}
+	past, err := f.c.AddLot(ctx, f.robin, rice.ID, LotInput{Quantity: 5, BestBefore: "2026-12-10"})
+	if err != nil || past.Days >= 0 || past.DueKind != "best_before" {
+		t.Fatalf("a past batch: %+v %v", past, err)
+	}
+	// A day passing removes nothing.
+	if got, _ := f.c.Items(ctx, f.robin); len(got) != 2 || (got[0].Quantity+got[1].Quantity) != 3 {
+		t.Fatalf("stock moved by itself: %+v", got)
+	}
+	// Use soon lists what is due in a week, including what is already past, soonest first; a child may read.
+	list, err := f.c.Lots(ctx, f.casey, 7)
+	if err != nil || len(list) != 2 || list[0].Name != "Rice" || list[1].Name != "Milk" {
+		t.Fatalf("use soon: %+v %v", list, err)
+	}
+	if all, _ := f.c.Lots(ctx, f.robin, 0); len(all) != 3 {
+		t.Fatalf("all batches: %d", len(all))
+	}
+	// Closing is deliberate and adjusts stock with its reason; only what is left can come off.
+	if _, _, err := f.c.CloseLot(ctx, f.robin, soon.ID, "expired"); !errors.Is(err, ErrBad) {
+		t.Fatalf("a reason from the list: %v", err)
+	}
+	_, got, err := f.c.CloseLot(ctx, f.robin, soon.ID, "discarded")
+	if err != nil || got.Quantity != 2 {
+		t.Fatalf("closed as discarded: %+v %v", got, err)
+	}
+	if _, _, err := f.c.CloseLot(ctx, f.robin, soon.ID, "used"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a closed batch closes again: %v", err)
+	}
+	h, _ := f.c.History(ctx, f.robin, milk.ID)
+	if h[0].Reason != "discarded" || h[0].Delta != -1 {
+		t.Fatalf("the adjustment says why: %+v", h[0])
+	}
+	// Stock that is already gone is not taken twice: the batch closes and nothing goes negative.
+	if _, err := f.c.Adjust(ctx, f.robin, rice.ID, 2, "purchase", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, got, err := f.c.CloseLot(ctx, f.robin, past.ID, "used"); err != nil || got.Quantity != 0 {
+		t.Fatalf("closing more than is left: %+v %v", got, err)
+	}
+}

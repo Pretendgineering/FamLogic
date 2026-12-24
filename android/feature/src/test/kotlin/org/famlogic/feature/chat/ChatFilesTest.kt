@@ -60,8 +60,12 @@ class ChatFilesTest {
         m.open("g1", "m1", admin, false)
         rule.setContent { FamTheme(UiPrefs()) { CompositionLocalProvider(LocalChatDevice provides d) { Column(Modifier.padding(16.dp)) { ChatCard(m) } } } }
         rule.waitForIdle()
+        m.state.value.conversations.firstOrNull()?.let { m.openConversation(it.id) }
+        rule.waitForIdle()
         return m
     }
+
+    private fun more() { rule.onNodeWithContentDescription("More options").performClick(); rule.waitForIdle() }
 
     private fun file(n: String, t: String) = PickedFile(n, t, ByteArray(1500))
 
@@ -69,6 +73,7 @@ class ChatFilesTest {
         val b = FakeChat(); val d = FakeDevice()
         d.chosen = listOf(file("dinner.jpg", "image/jpeg"), file("menu.pdf", "application/pdf"), file("run.exe", "application/octet-stream"))
         val m = show(b, d)
+        more()
         rule.onNodeWithText(ChatFiles.EXPLAINER).assertExists()
         rule.onNodeWithText("Add pictures or PDFs").performClick(); rule.waitForIdle()
         assertEquals(listOf("dinner.jpg", "menu.pdf"), m.state.value.files.map { it.name })
@@ -88,6 +93,7 @@ class ChatFilesTest {
     @Test fun aVoiceMessageIsRecordedHeardAgainAndSentOnItsOwn() {
         val b = FakeChat(); val d = FakeDevice()
         val m = show(b, d)
+        more()
         rule.onNodeWithText(ChatFiles.VOICE).assertExists()
         rule.onNodeWithText("Record a voice message").performClick(); rule.waitForIdle()
         assertEquals(1, m.state.value.recording)
@@ -110,7 +116,7 @@ class ChatFilesTest {
         rule.onNodeWithText("Discard recording").performClick(); rule.waitForIdle()
         assertTrue(m.state.value.files.isEmpty())
         d.micAllowed = false
-        rule.onNodeWithText("Record a voice message").performClick(); rule.waitForIdle()
+        more(); rule.onNodeWithText("Record a voice message").performClick(); rule.waitForIdle()
         rule.onNodeWithText("FamLogic needs the microphone to record. Allow it in the phone's settings for this app.").assertExists()
         assertEquals(0, m.state.value.recording)
     }
@@ -139,12 +145,14 @@ class ChatFilesTest {
 
     @Test fun withoutAPhoneForItTheScreenOnlyShowsWords() {
         show(FakeChat(), null)
+        more()
         assertTrue(runCatching { rule.onNodeWithText("Add pictures or PDFs").assertExists() }.isFailure)
     }
 
     @Test fun aGroupAdminChoosesWhichKindsOfFileEachPersonMaySend() {
         val b = FakeChat()
-        show(b, FakeDevice(), admin = true)
+        val m = show(b, FakeDevice(), admin = true)
+        m.showPage(org.famlogic.core.chat.ChatPage.Settings); rule.waitForIdle()
         rule.onNodeWithText(ChatFiles.KINDS).assertExists()
         rule.onNodeWithContentDescription("Voice messages for Birch Cedar").performClick(); rule.waitForIdle()
         assertEquals("kinds m2 true true false", b.log.last())
