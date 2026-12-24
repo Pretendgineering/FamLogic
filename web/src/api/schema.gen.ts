@@ -7776,6 +7776,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/pantry/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Batches with their dates, soonest first
+         * @description Open batches only. A use-by day and a best-before day are kept apart. Use within to keep only those due in that many days or already past. A day passing never removes stock. Needs view on pantry.
+         */
+        get: operations["listPantryLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/pantry/{itemId}/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a batch of an item with its dates
+         * @description Adds no stock; record the purchase separately. Needs a quantity and a use-by or best-before day. Needs edit_shared.
+         */
+        post: operations["addPantryLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/pantry/lots/{lotId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                lotId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a batch on purpose
+         * @description Used, discarded, donated or frozen. Stock goes down by the batch's quantity, or by what is left if that is less, with the same reason. Needs edit_shared.
+         */
+        post: operations["closePantryLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/pantry/{itemId}/adjustments": {
         parameters: {
             query?: never;
@@ -17098,6 +17166,54 @@ export interface components {
             category?: string;
             /** Format: double */
             quantity: number;
+        };
+        PantryLot: {
+            id: string;
+            itemId: string;
+            /** @description The item's name. */
+            name: string;
+            unit?: string;
+            /** Format: double */
+            quantity: number;
+            /** @description A day. A use-by day, kept apart from best before. */
+            useBy?: string;
+            /** @description A day. */
+            bestBefore?: string;
+            boughtOn?: string;
+            openedOn?: string;
+            note?: string;
+            /** @description The earlier of the two days. Left out when there is none. */
+            due?: string;
+            /**
+             * @description Which of the two the due day is.
+             * @enum {string}
+             */
+            dueKind?: "use_by" | "best_before";
+            /** @description Days from today to the due day; below zero is past. */
+            days: number;
+        };
+        PantryLotList: {
+            lots: components["schemas"]["PantryLot"][];
+        };
+        AddPantryLotRequest: {
+            /**
+             * Format: double
+             * @description More than zero.
+             */
+            quantity: number;
+            useBy?: string;
+            bestBefore?: string;
+            boughtOn?: string;
+            openedOn?: string;
+            note?: string;
+        };
+        ClosePantryLotRequest: {
+            /** @enum {string} */
+            how: "used" | "discarded" | "donated" | "frozen";
+        };
+        PantryLotClosed: {
+            lot: components["schemas"]["PantryLot"];
+            item: components["schemas"]["PantryItem"];
         };
         PantryList: {
             items: components["schemas"]["PantryItem"][];
@@ -44442,6 +44558,192 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPantryLots: {
+        parameters: {
+            query?: {
+                within?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantryLotList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addPantryLot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPantryLotRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantryLot"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    closePantryLot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                lotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosePantryLotRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantryLotClosed"];
+                };
             };
             /** @description Not valid. */
             400: {
