@@ -859,6 +859,27 @@ func (e CameraFrigateStatus) Valid() bool {
 	}
 }
 
+// Defines values for ChatPollNewResults.
+const (
+	ChatPollNewResultsAfterClose ChatPollNewResults = "after_close"
+	ChatPollNewResultsAfterVote  ChatPollNewResults = "after_vote"
+	ChatPollNewResultsAlways     ChatPollNewResults = "always"
+)
+
+// Valid indicates whether the value is a known member of the ChatPollNewResults enum.
+func (e ChatPollNewResults) Valid() bool {
+	switch e {
+	case ChatPollNewResultsAfterClose:
+		return true
+	case ChatPollNewResultsAfterVote:
+		return true
+	case ChatPollNewResultsAlways:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChecklistTemplateLinkKind.
 const (
 	EventCalendar ChecklistTemplateLinkKind = "event_calendar"
@@ -6237,6 +6258,27 @@ type ChatPinNew struct {
 	Shared bool `json:"shared"`
 }
 
+// ChatPollMade defines model for ChatPollMade.
+type ChatPollMade struct {
+	Message ChatMessage `json:"message"`
+	Poll    Poll        `json:"poll"`
+}
+
+// ChatPollNew defines model for ChatPollNew.
+type ChatPollNew struct {
+	AllowAdd  *bool               `json:"allowAdd,omitempty"`
+	Anonymous *bool               `json:"anonymous,omitempty"`
+	ChangeId  string              `json:"changeId"`
+	Closes    *time.Time          `json:"closes,omitempty"`
+	Multiple  *bool               `json:"multiple,omitempty"`
+	Options   []string            `json:"options"`
+	Question  string              `json:"question"`
+	Results   *ChatPollNewResults `json:"results,omitempty"`
+}
+
+// ChatPollNewResults defines model for ChatPollNew.Results.
+type ChatPollNewResults string
+
 // ChatReact defines model for ChatReact.
 type ChatReact struct {
 	// Active true to add my reaction, false to take it back.
@@ -6379,6 +6421,18 @@ type ChatStart struct {
 
 	// With Membership ids, one for a direct conversation or several for a private one.
 	With []string `json:"with"`
+}
+
+// ChatSupervisedPoll defines model for ChatSupervisedPoll.
+type ChatSupervisedPoll struct {
+	MessageId string `json:"messageId"`
+	Poll      Poll   `json:"poll"`
+	SentAt    string `json:"sentAt"`
+}
+
+// ChatSupervisedPollList defines model for ChatSupervisedPollList.
+type ChatSupervisedPollList struct {
+	Polls []ChatSupervisedPoll `json:"polls"`
 }
 
 // ChatSupervision defines model for ChatSupervision.
@@ -13560,6 +13614,9 @@ type SendChatMessageJSONRequestBody = ChatSend
 
 // AddChatPeopleJSONRequestBody defines body for AddChatPeople for application/json ContentType.
 type AddChatPeopleJSONRequestBody = ChatAddPeople
+
+// AskChatPollJSONRequestBody defines body for AskChatPoll for application/json ContentType.
+type AskChatPollJSONRequestBody = ChatPollNew
 
 // SetChatFileKindsJSONRequestBody defines body for SetChatFileKinds for application/json ContentType.
 type SetChatFileKindsJSONRequestBody = ChatFileKindsSet

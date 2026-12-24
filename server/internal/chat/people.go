@@ -146,6 +146,8 @@ func (s *Service) Leave(ctx context.Context, a records.Actor, convID string) err
 	if _, err := s.DB.ExecContext(ctx, `UPDATE chat_participants SET left_at = ? WHERE conversation_id = ? AND membership_id = ?`, now, c.ID, me.id); err != nil {
 		return err
 	}
-	_, err = s.put(ctx, a.GroupID, c.ID, "", MsgSystem, me.name+" left. They see no messages sent from now on.")
-	return err
+	if _, err = s.put(ctx, a.GroupID, c.ID, "", MsgSystem, me.name+" left. They see no messages sent from now on."); err != nil {
+		return err
+	}
+	return s.leavePolls(ctx, a.GroupID, c.ID, me.id)
 }

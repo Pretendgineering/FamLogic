@@ -12,7 +12,7 @@
   import Field from '../ui/Field.svelte';
   import { hiddenText, nextChoices, percent, sentText, votersText, whenText, winnerOf } from './polls';
 
-  let { api, group, hostId, hostKind = '', members = [] }: { api: Api; group: { groupId: string }; hostId: string; hostKind?: string; members?: Member[] } = $props();
+  let { api, group, hostId, hostKind = '', members = [], canAsk = true }: { api: Api; group: { groupId: string }; hostId: string; hostKind?: string; members?: Member[]; canAsk?: boolean } = $props();
 
   let list = $state<Poll[]>([]);
   let canMake = $state(false);
@@ -152,7 +152,7 @@
 
 <section class="polls" aria-label="Polls">
   {#if error}<Banner kind="error">{error}</Banner>{/if}
-  {#if loaded && list.length === 0 && !canMake}
+  {#if loaded && list.length === 0 && (!canMake || !canAsk)}
     <!-- nothing to show, and nothing to offer -->
   {:else if loaded}
     {#each list as p (p.id)}
@@ -189,7 +189,7 @@
         {#if p.canClose && !p.closed}<div class="row"><Button variant="secondary" busy={busy === p.id} onclick={() => close(p)}>Close poll</Button></div>{/if}
       </article>
     {/each}
-    {#if canMake}<div class="row"><Button variant="secondary" onclick={() => (making = true)}>Make a poll</Button></div>{/if}
+    {#if canMake && canAsk}<div class="row"><Button variant="secondary" onclick={() => (making = true)}>Make a poll</Button></div>{/if}
   {/if}
 </section>
 

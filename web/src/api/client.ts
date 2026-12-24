@@ -983,6 +983,8 @@ export class Api {
   chatPins = (groupId: string, conversationId: string) => this.call<{ pins: ChatPin[] }>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/pins`);
   pinChat = (groupId: string, messageId: string, shared: boolean, expiresAt?: string) => this.call<{ id: string }>('POST', `${this.chatPath(groupId)}/pins`, expiresAt ? { messageId, shared, expiresAt } : { messageId, shared });
   unpinChat = (groupId: string, pinId: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/pins/${encodeURIComponent(pinId)}`);
+  askChatPoll = (groupId: string, conversationId: string, body: components['schemas']['ChatPollNew']) => this.call<components['schemas']['ChatPollMade']>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/polls`, body);
+  supervisedChatPolls = (groupId: string, conversationId: string) => this.call<components['schemas']['ChatSupervisedPollList']>('GET', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/polls`);
   chatScheduled = (groupId: string) => this.call<{ scheduled: ChatScheduled[] }>('GET', `${this.chatPath(groupId)}/scheduled`);
   scheduleChat = (groupId: string, conversationId: string, text: string, sendAt: string, more: { attachmentIds?: string[]; repeat?: string; repeatUntil?: string } = {}) => this.call<ChatScheduled>('POST', `${this.chatPath(groupId)}/scheduled`, { conversationId, text, sendAt, ...more });
   editScheduledChat = (groupId: string, id: string, text: string, sendAt: string, more: { repeat?: string; repeatUntil?: string } = {}) => this.call<ChatScheduled>('PUT', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`, { text, sendAt, ...more });

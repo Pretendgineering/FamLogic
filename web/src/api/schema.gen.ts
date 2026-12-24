@@ -11419,6 +11419,33 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Polls a guardian may read in a supervised conversation
+         * @description Only for a guardian reading through Chat Supervision: the polls made while supervision was on, read-only, and an anonymous poll stays anonymous. The reading is put on the audit log. People in the conversation use the shared polls routes instead.
+         */
+        get: operations["listSupervisedChatPolls"];
+        put?: never;
+        /**
+         * Ask a poll in a conversation
+         * @description The poll is a message in the conversation and a poll on the shared polls service. Only the people in the conversation now can see and vote on it; people who join later do not see it. Voting, adding an option and closing use the shared polls routes with host kind chat and the message id.
+         */
+        post: operations["askChatPoll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chat/settings": {
         parameters: {
             query?: never;
@@ -17827,6 +17854,30 @@ export interface components {
         };
         ChatPinList: {
             pins: components["schemas"]["ChatPin"][];
+        };
+        ChatPollNew: {
+            question: string;
+            options: string[];
+            multiple?: boolean;
+            anonymous?: boolean;
+            /** @enum {string} */
+            results?: "always" | "after_vote" | "after_close";
+            allowAdd?: boolean;
+            /** Format: date-time */
+            closes?: string;
+            changeId: string;
+        };
+        ChatPollMade: {
+            message: components["schemas"]["ChatMessage"];
+            poll: components["schemas"]["Poll"];
+        };
+        ChatSupervisedPoll: {
+            messageId: string;
+            sentAt: string;
+            poll: components["schemas"]["Poll"];
+        };
+        ChatSupervisedPollList: {
+            polls: components["schemas"]["ChatSupervisedPoll"][];
         };
         ChatScheduleNew: {
             text: string;
@@ -55239,6 +55290,110 @@ export interface operations {
             };
             /** @description Not signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSupervisedChatPolls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The polls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSupervisedPollList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    askChatPoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatPollNew"];
+            };
+        };
+        responses: {
+            /** @description Asked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPollMade"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

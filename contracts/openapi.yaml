@@ -30023,6 +30023,88 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/polls:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: askChatPoll
+      summary: Ask a poll in a conversation
+      description: "The poll is a message in the conversation and a poll on the shared polls service. Only the people in the conversation now can see and vote on it; people who join later do not see it. Voting, adding an option and closing use the shared polls routes with host kind chat and the message id."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatPollNew'
+      responses:
+        '201':
+          description: Asked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatPollMade'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    get:
+      operationId: listSupervisedChatPolls
+      summary: Polls a guardian may read in a supervised conversation
+      description: "Only for a guardian reading through Chat Supervision: the polls made while supervision was on, read-only, and an anonymous poll stays anonymous. The reading is put on the audit log. People in the conversation use the shared polls routes instead."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The polls.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSupervisedPollList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/settings:
     parameters:
       - name: groupId
@@ -39896,6 +39978,40 @@ components:
       required: [pins]
       properties:
         pins: {type: array, items: {$ref: '#/components/schemas/ChatPin'}}
+    ChatPollNew:
+      type: object
+      required: [question, options, changeId]
+      properties:
+        question: {type: string, minLength: 1, maxLength: 200}
+        options:
+          type: array
+          minItems: 2
+          maxItems: 20
+          items: {type: string, minLength: 1, maxLength: 100}
+        multiple: {type: boolean}
+        anonymous: {type: boolean}
+        results: {type: string, enum: [always, after_vote, after_close]}
+        allowAdd: {type: boolean}
+        closes: {type: string, format: date-time}
+        changeId: {type: string}
+    ChatPollMade:
+      type: object
+      required: [message, poll]
+      properties:
+        message: {$ref: '#/components/schemas/ChatMessage'}
+        poll: {$ref: '#/components/schemas/Poll'}
+    ChatSupervisedPoll:
+      type: object
+      required: [messageId, sentAt, poll]
+      properties:
+        messageId: {type: string}
+        sentAt: {type: string}
+        poll: {$ref: '#/components/schemas/Poll'}
+    ChatSupervisedPollList:
+      type: object
+      required: [polls]
+      properties:
+        polls: {type: array, items: {$ref: '#/components/schemas/ChatSupervisedPoll'}}
     ChatScheduleNew:
       type: object
       required: [text, sendAt]

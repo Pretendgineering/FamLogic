@@ -36,6 +36,8 @@ const (
 
 	MsgMessage = "message"
 	MsgSystem  = "system"
+	// MsgPoll is a message that carries a poll; its text is the question.
+	MsgPoll = "poll"
 
 	MaxBody      = 4000
 	MaxTitle     = 60
@@ -68,6 +70,8 @@ type Service struct {
 	Audit interface {
 		RecordLater(ctx context.Context, e audit.Entry)
 	}
+	// Polls is the shared polls service; nil turns polls in Chat off.
+	Polls PollService
 
 	seen sync.Map // actor + conversation -> when a supervised read was last recorded
 }
@@ -634,6 +638,11 @@ func (s *Service) Send(ctx context.Context, a records.Actor, convID, text string
 }
 
 func (s *Service) send(ctx context.Context, a records.Actor, convID, text string, hasFiles bool) (Message, error) {
+	return s.sendKind(ctx, a, convID, text, hasFiles, MsgMessage)
+}
+
+// sendKind is send for a message of the given kind: an ordinary message, or the message that carries a poll.
+func (s *Service) sendKind(ctx context.Context, a records.Actor, convID, text string, hasFiles bool, kind string) (Message, error) {
 	if err := s.need(ctx, a, "interact"); err != nil {
 		return Message{}, err
 	}
@@ -676,7 +685,7 @@ func (s *Service) send(ctx context.Context, a records.Actor, convID, text string
 			}
 		}
 	}
-	id, err := s.put(ctx, a.GroupID, c.ID, me.id, MsgMessage, text)
+	id, err := s.put(ctx, a.GroupID, c.ID, me.id, kind, text)
 	if err != nil {
 		return Message{}, err
 	}
@@ -693,7 +702,7 @@ func (s *Service) send(ctx context.Context, a records.Actor, convID, text string
 			}
 		}
 	}
-	return Message{ID: id, SenderID: me.id, Sender: me.name, Kind: MsgMessage, Text: text, SentAt: stamp(s.now()), Mine: true}, nil
+	return Message{ID: id, SenderID: me.id, Sender: me.name, Kind: kind, Text: text, SentAt: stamp(s.now()), Mine: true}, nil
 }
 
 // Messages reads a conversation newest first, only what the actor may read: a participant's own window, plus
@@ -730,6 +739,10 @@ func (s *Service) Messages(ctx context.Context, a records.Actor, convID string, 
 	if limit > MaxLimit {
 		limit = MaxLimit
 	}
+	pollIDs, err := s.pollMessages(ctx, c.ID)
+	if err != nil {
+		return nil, err
+	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT m.id, m.sender, COALESCE(x.display_name, ''), m.kind, m.sent_at, m.sealed, m.edited_at, m.deleted_at FROM chat_messages m LEFT JOIN memberships x ON x.id = m.sender
 		WHERE m.conversation_id = ? AND NOT EXISTS (SELECT 1 FROM chat_hidden h WHERE h.message_id = m.id AND h.membership_id = ?) ORDER BY m.sent_at DESC, m.id DESC`, c.ID, me.id)
 	if err != nil {
@@ -752,6 +765,9 @@ func (s *Service) Messages(ctx context.Context, a records.Actor, convID string, 
 			continue
 		}
 		m.Mine, m.Edited, m.Deleted = m.SenderID == me.id, m.EditedAt != "", deleted != ""
+		if m.Kind == MsgMessage && pollIDs[m.ID] {
+			m.Kind = MsgPoll
+		}
 		if !m.Deleted {
 			if m.Text, err = s.open(ctx, a.GroupID, sealed, aad(m.ID)); err != nil {
 				return nil, err

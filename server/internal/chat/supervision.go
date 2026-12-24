@@ -94,7 +94,7 @@ func (s *Service) SetSupervision(ctx context.Context, a records.Actor, who strin
 		if _, err := s.DB.ExecContext(ctx, `INSERT INTO chat_supervision (id, group_id, supervised, guardian, start_at) VALUES (?, ?, ?, ?, ?)`, id, a.GroupID, who, guardian.id, now); err != nil {
 			return Interval{}, err
 		}
-		if err := s.notice(ctx, a.GroupID, "Chat Supervision is on for "+sm.name+". "+guardian.name+" can read messages sent from now on, not earlier ones.", sm); err != nil {
+		if err := s.notice(ctx, a.GroupID, "Chat Supervision is on for "+sm.name+". "+guardian.name+" can read messages and polls sent from now on, not earlier ones.", sm); err != nil {
 			return Interval{}, err
 		}
 	case hasOpen:
@@ -102,7 +102,7 @@ func (s *Service) SetSupervision(ctx context.Context, a records.Actor, who strin
 		if _, err := s.DB.ExecContext(ctx, `UPDATE chat_supervision SET end_at = ? WHERE id = ?`, now, id); err != nil {
 			return Interval{}, err
 		}
-		if err := s.notice(ctx, a.GroupID, "Chat Supervision is off for "+sm.name+". "+guardian.name+" cannot read messages sent from now on.", sm); err != nil {
+		if err := s.notice(ctx, a.GroupID, "Chat Supervision is off for "+sm.name+". "+guardian.name+" cannot read messages or polls sent from now on.", sm); err != nil {
 			return Interval{}, err
 		}
 	default:

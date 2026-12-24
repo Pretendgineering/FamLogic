@@ -16,7 +16,7 @@ export function conversationName(c: Pick<ChatConversation, 'kind' | 'title' | 'p
 export function supervisedLine(c: Pick<ChatConversation, 'supervised' | 'supervisedBy' | 'viaSupervision'>): string {
   if (c.viaSupervision) return `You can read this only through Chat Supervision. You cannot write in it.`;
   if (!c.supervised) return '';
-  return `Chat Supervision is on here. ${c.supervisedBy.join(' and ')} can read messages sent while it is on.`;
+  return `Chat Supervision is on here. ${c.supervisedBy.join(' and ')} can read messages and polls sent while it is on.`;
 }
 
 /** The time a message was sent, for a line of text. */
