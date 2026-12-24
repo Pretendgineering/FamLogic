@@ -373,6 +373,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	calendarSvc.Routines = routineSvc
 	calendarSvc.Days = calendarDays{dayProfileSvc}
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc, Kind: dayProfileSvc.KindOn, Zone: placeSvc.HomeZone}
+	choreSvc.Done, choreSvc.Undone = progressSvc.ChoreDone, progressSvc.ChoreUndone
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	kudosSvc := &kudos.Service{DB: db, Allow: recordsSvc.Allow, Stars: kudosStars{rewardSvc}, Feed: kudosFeed{feedSvc}}

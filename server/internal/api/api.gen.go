@@ -12719,6 +12719,9 @@ type Tracker struct {
 	CanAdd    bool  `json:"canAdd"`
 	CanEdit   bool  `json:"canEdit"`
 
+	// Chore The chore this count follows: each completion by its owner adds one for the day, and undoing the completion takes it away. Left out when it is filled by hand.
+	Chore *string `json:"chore,omitempty"`
+
 	// Contribute Who may add to a group goal: only those who may edit it, or every member who can see it.
 	Contribute *TrackerContribute `json:"contribute,omitempty"`
 
@@ -12806,6 +12809,9 @@ type TrackerMilestoneRow struct {
 type TrackerRequest struct {
 	// Breakdown Show each person's own total on a count goal. Leaving it out keeps what is there.
 	Breakdown *bool `json:"breakdown,omitempty"`
+
+	// Chore Follow one of the group's chores (counts only, not together with a routine). Leaving it out keeps what is there; an empty string stops following.
+	Chore *string `json:"chore,omitempty"`
 
 	// Contribute members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
 	Contribute *TrackerRequestContribute `json:"contribute,omitempty"`

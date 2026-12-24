@@ -72,7 +72,9 @@ type Tracker struct {
 	Contributions []Contribution `json:"contributions,omitempty"`
 	// Routine is the routine this count follows (S26 task 6, Proposed): each finished run adds one for the day.
 	Routine string `json:"routine,omitempty"`
-	mine    *Share // the viewer's own share of a private goal, when it is shared with them
+	// Chore is the chore this count follows: each completion by the owner adds one, and undoing it takes it away.
+	Chore string `json:"chore,omitempty"`
+	mine  *Share // the viewer's own share of a private goal, when it is shared with them
 }
 
 // Share is a person a goal is shared with and whether they may add to it.
@@ -128,6 +130,8 @@ type Input struct {
 	Milestones []Milestone
 	// Routine links a count to one of the maker's routines. On an update, nil keeps it and an empty string unlinks.
 	Routine *string
+	// Chore links a count to one of the group's chores, the same way. A tracker follows a routine or a chore, not both.
+	Chore *string
 }
 
 // Service runs the tracker.
@@ -206,6 +210,9 @@ func (in *Input) check() error {
 	if in.Routine != nil && *in.Routine != "" && in.Kind != KindCount {
 		return fmt.Errorf("%w: only a count can follow a routine", ErrBad)
 	}
+	if in.Chore != nil && *in.Chore != "" && (in.Kind != KindCount || (in.Routine != nil && *in.Routine != "")) {
+		return fmt.Errorf("%w: only a count can follow a chore, and not a routine as well", ErrBad)
+	}
 	if in.Contribute == "" {
 		in.Contribute = "editors"
 	}
@@ -278,6 +285,13 @@ func (s *Service) Create(ctx context.Context, a records.Actor, in Input) (Tracke
 	if err := s.checkRoutine(ctx, a.GroupID, routine); err != nil {
 		return Tracker{}, err
 	}
+	chore := ""
+	if in.Chore != nil {
+		chore = *in.Chore
+	}
+	if err := s.checkChore(ctx, a.GroupID, chore); err != nil {
+		return Tracker{}, err
+	}
 	id := ids.New("pt", s.now())
 	var target any
 	if in.Target != nil {
@@ -288,8 +302,8 @@ func (s *Service) Create(ctx context.Context, a records.Actor, in Input) (Tracke
 		return Tracker{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO progress_trackers (id, group_id, owner_id, name, unit, kind, target, direction, deadline, audience, created_at, contribute, breakdown, routine_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, a.GroupID, me, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, aud, s.now().UTC().Format(time.RFC3339), in.Contribute, b2i(in.Breakdown != nil && *in.Breakdown), routine); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO progress_trackers (id, group_id, owner_id, name, unit, kind, target, direction, deadline, audience, created_at, contribute, breakdown, routine_id, chore_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, a.GroupID, me, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, aud, s.now().UTC().Format(time.RFC3339), in.Contribute, b2i(in.Breakdown != nil && *in.Breakdown), routine, chore); err != nil {
 		return Tracker{}, err
 	}
 	if err := s.writeGoal(ctx, tx, id, in); err != nil {
@@ -349,8 +363,8 @@ func (s *Service) load(ctx context.Context, a records.Actor, me, id string) (Tra
 	var t Tracker
 	var target sql.NullFloat64
 	var breakdown int
-	err := s.DB.QueryRowContext(ctx, `SELECT id, owner_id, name, unit, kind, target, direction, deadline, audience, contribute, breakdown, routine_id FROM progress_trackers WHERE id = ? AND group_id = ? AND archived_at IS NULL`, id, a.GroupID).
-		Scan(&t.ID, &t.OwnerID, &t.Name, &t.Unit, &t.Kind, &target, &t.Direction, &t.Deadline, &t.Audience, &t.Contribute, &breakdown, &t.Routine)
+	err := s.DB.QueryRowContext(ctx, `SELECT id, owner_id, name, unit, kind, target, direction, deadline, audience, contribute, breakdown, routine_id, chore_id FROM progress_trackers WHERE id = ? AND group_id = ? AND archived_at IS NULL`, id, a.GroupID).
+		Scan(&t.ID, &t.OwnerID, &t.Name, &t.Unit, &t.Kind, &target, &t.Direction, &t.Deadline, &t.Audience, &t.Contribute, &breakdown, &t.Routine, &t.Chore)
 	t.Breakdown = breakdown == 1
 	if errors.Is(err, sql.ErrNoRows) {
 		return Tracker{}, ErrNotFound
@@ -666,7 +680,13 @@ func (s *Service) Update(ctx context.Context, a records.Actor, id string, in Inp
 	if in.Routine == nil {
 		in.Routine = &t.Routine
 	}
+	if in.Chore == nil {
+		in.Chore = &t.Chore
+	}
 	if err := s.checkRoutine(ctx, a.GroupID, *in.Routine); err != nil {
+		return Tracker{}, err
+	}
+	if err := s.checkChore(ctx, a.GroupID, *in.Chore); err != nil {
 		return Tracker{}, err
 	}
 	if err := in.check(); err != nil {
@@ -691,7 +711,7 @@ func (s *Service) Update(ctx context.Context, a records.Actor, id string, in Inp
 		return Tracker{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE progress_trackers SET name = ?, unit = ?, kind = ?, target = ?, direction = ?, deadline = ?, contribute = ?, breakdown = ?, routine_id = ? WHERE id = ?`, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, in.Contribute, b2i(*in.Breakdown), *in.Routine, id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE progress_trackers SET name = ?, unit = ?, kind = ?, target = ?, direction = ?, deadline = ?, contribute = ?, breakdown = ?, routine_id = ?, chore_id = ? WHERE id = ?`, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, in.Contribute, b2i(*in.Breakdown), *in.Routine, *in.Chore, id); err != nil {
 		return Tracker{}, err
 	}
 	if err := s.writeGoal(ctx, tx, id, in); err != nil {
@@ -815,4 +835,55 @@ func (s *Service) RoutineDone(ctx context.Context, group, member, routineID, run
 		}
 	}
 	return nil
+}
+
+// checkChore says a linked chore exists in the group. Empty means no link.
+func (s *Service) checkChore(ctx context.Context, group, chore string) error {
+	if chore == "" {
+		return nil
+	}
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM chore_settings WHERE chore_id = ? AND group_id = ? AND retired_at IS NULL`, chore, group).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: choose a chore of this group", ErrBad)
+	}
+	return nil
+}
+
+// ChoreDone adds one for the day to each of the person's count trackers that follow the chore. The completion
+// id keeps it to one however often it is replayed.
+func (s *Service) ChoreDone(ctx context.Context, group, member, choreID, completionID string, at time.Time) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM progress_trackers WHERE group_id = ? AND owner_id = ? AND chore_id = ? AND kind = 'count' AND archived_at IS NULL`, group, member, choreID)
+	if err != nil {
+		return err
+	}
+	var tids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		tids = append(tids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	day := s.today(ctx, group, member)
+	for _, id := range tids {
+		if _, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO progress_entries (id, tracker_id, day, value, note, by_member, at) VALUES (?, ?, ?, 1, 'Chore done', ?, ?)`,
+			"pe-chore-"+completionID+"-"+member+"-"+id, id, day, member, at.UTC().Format(time.RFC3339)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ChoreUndone takes back what a completion added: undoing a chore is a correction, not a penalty.
+func (s *Service) ChoreUndone(ctx context.Context, completionID string) error {
+	_, err := s.DB.ExecContext(ctx, `DELETE FROM progress_entries WHERE id LIKE ? ESCAPE '\'`, "pe-chore-"+strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(completionID)+"-%")
+	return err
 }
