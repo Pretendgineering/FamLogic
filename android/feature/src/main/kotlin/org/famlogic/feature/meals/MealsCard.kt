@@ -196,7 +196,16 @@ private fun DetailForm(model: MealsModel, s: MealsState, polls: org.famlogic.cor
     FamText("Cook", weight = FontWeight.SemiBold)
     FamChoice("Nobody yet", d.cookId.isEmpty(), { model.editDetail { it.copy(cookId = "") } })
     for (k in s.cooks) FamChoice(k.name, d.cookId == k.id, { model.editDetail { it.copy(cookId = k.id) } })
-    if (dietary != null) org.famlogic.feature.dietary.MealCheck(dietary, model.groupId.orEmpty(), m.id, s.recipes.firstOrNull { it.id == m.recipeId }?.ingredients.orEmpty())
+    val swaps = m.swaps.orEmpty()
+    if (swaps.isNotEmpty()) {
+        FamText("Swapped for this meal only", weight = FontWeight.SemiBold, modifier = androidx.compose.ui.Modifier.semantics { heading() })
+        for (v in swaps) {
+            FamText(MealWords.swapLine(v))
+            FamButton("Use ${v.insteadOf} again", { model.clearSwap(v.insteadOf) }, kind = ButtonKind.Secondary, enabled = !s.busy)
+        }
+        FamText(MealWords.SWAP_NOTE, style = FamTextStyle.Hint, color = Fam.colors.muted)
+    }
+    if (dietary != null) org.famlogic.feature.dietary.MealCheck(dietary, model.groupId.orEmpty(), m.id, s.recipes.firstOrNull { it.id == m.recipeId }?.ingredients.orEmpty(), onUse = model::useSwap)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         FamButton("Save", model::saveDetail)
         if (m.newerRev != null) FamButton("Use the newest recipe version", model::useLatestRecipe, kind = ButtonKind.Secondary)

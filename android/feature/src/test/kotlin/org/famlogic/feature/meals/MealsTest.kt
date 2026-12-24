@@ -53,6 +53,18 @@ class FakeMeals : MealsBackend by NoMealsBackend {
         return all[i]
     }
     override suspend fun remove(groupId: String, mealId: String) { log += "remove $mealId"; all.removeAll { it.id == mealId } }
+    override suspend fun setSwap(groupId: String, mealId: String, insteadOf: String, use: String): Meal {
+        log += "swap $mealId $insteadOf>$use"
+        val i = all.indexOfFirst { it.id == mealId }
+        all[i] = all[i].copy(swaps = (all[i].swaps.orEmpty().filter { it.insteadOf != insteadOf }) + org.famlogic.core.api.models.MealSwap(insteadOf, use))
+        return all[i]
+    }
+    override suspend fun clearSwap(groupId: String, mealId: String, insteadOf: String): Meal {
+        log += "unswap $mealId $insteadOf"
+        val i = all.indexOfFirst { it.id == mealId }
+        all[i] = all[i].copy(swaps = all[i].swaps.orEmpty().filter { it.insteadOf != insteadOf })
+        return all[i]
+    }
     override suspend fun recipes(groupId: String) = listOf(MealRecipe("rc1", "Pasta"))
     override suspend fun ideas(groupId: String, day: LocalDate) = listOf(MealIdea("Pasta", "rc1", 3), MealIdea("Soup", null, 1))
     override suspend fun cooks(groupId: String) = listOf(MealCook("m-g1", "Mira Cedar"), MealCook("m-g2", "Joss Cedar"))
@@ -160,5 +172,24 @@ class MealsTest {
         assertEquals(LocalDate.of(2026, 12, 28), m.state.value.start)
         m.shift(-2)
         assertEquals(LocalDate.of(2026, 12, 14), m.state.value.start)
+    }
+
+    @Test fun aSwapOnOneMealIsShownAndCanBeTakenOff() {
+        val b = FakeMeals()
+        b.all[0] = b.all[0].copy(swaps = listOf(org.famlogic.core.api.models.MealSwap("peanut butter", "sunflower seed butter")))
+        val m = model(b)
+        rule.setContent { FamTheme(UiPrefs()) { MealsCard(m) } }
+        rule.onNodeWithText("Pasta night").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Swapped for this meal only").assertExists()
+        rule.onNodeWithText("sunflower seed butter instead of peanut butter.").assertExists()
+        rule.onNodeWithText(MealWords.SWAP_NOTE).assertExists()
+        rule.onNodeWithText("Use peanut butter again").performClick(); rule.waitForIdle()
+        assertEquals("unswap ml1 peanut butter", b.log.last())
+        rule.onNodeWithText("Swapped for this meal only").assertDoesNotExist()
+    }
+
+    @Test fun theShoppingLineSaysWhatItWasBoughtInsteadOf() {
+        val l = MealPreviewLine("Sunflower seed butter", listOf("Pasta night"), 1.0, "jar", null, "peanut butter")
+        assertEquals("1 jar Sunflower seed butter for Pasta night, instead of peanut butter", MealWords.shoppingLine(l))
     }
 }

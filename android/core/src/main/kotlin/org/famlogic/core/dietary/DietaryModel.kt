@@ -13,7 +13,9 @@ import org.famlogic.core.api.infrastructure.ApiClient
 import org.famlogic.core.api.infrastructure.ClientException
 import org.famlogic.core.api.models.CreateDietaryTagRequest
 import org.famlogic.core.api.models.DietaryCheckRequest
+import org.famlogic.core.api.models.AddDietarySwapRequest
 import org.famlogic.core.api.models.DietaryCheckResult
+import org.famlogic.core.api.models.DietarySwap
 import org.famlogic.core.api.models.DietaryTag
 import org.famlogic.core.session.ApiProblem
 import org.famlogic.core.session.ShellProblem
@@ -30,6 +32,10 @@ interface DietaryBackend {
     suspend fun remove(groupId: String, tagId: String)
     /** Checks ingredient names against the tags of everyone with a person card here. Never says a meal is safe. */
     suspend fun check(groupId: String, ingredients: List<String>): DietaryChecked
+    /** The group's own list of what to use instead. Starts empty. A swap shows beside a flagged ingredient and never clears it. */
+    suspend fun swaps(groupId: String): Pair<List<DietarySwap>, String> = emptyList<DietarySwap>() to ""
+    suspend fun addSwap(groupId: String, insteadOf: String, use: String, note: String): Unit = error("no server")
+    suspend fun removeSwap(groupId: String, swapId: String): Unit = error("no server")
 }
 
 object NoDietaryBackend : DietaryBackend {
@@ -67,6 +73,10 @@ class ApiDietaryBackend(baseUrl: String, client: Call.Factory = ApiClient.defaul
     } catch (e: NotAllowed) {
         throw ShellProblem("Not checked: you do not have access to food tags here.")
     }
+
+    override suspend fun swaps(groupId: String) = guarded { api.listDietarySwaps(groupId).let { it.swaps to it.note } }
+    override suspend fun addSwap(groupId: String, insteadOf: String, use: String, note: String) { guarded { api.addDietarySwap(groupId, AddDietarySwapRequest(insteadOf, use, note.ifBlank { null })) } }
+    override suspend fun removeSwap(groupId: String, swapId: String) { guarded { api.deleteDietarySwap(groupId, swapId) } }
 
     private class NotAllowed : Exception()
 
@@ -112,6 +122,10 @@ object DietaryWords {
         "required" -> "Must avoid"; "strong" -> "Strongly prefers to avoid"; "ordinary" -> "Prefers to avoid"; else -> level
     }
 
+    const val SWAPS_NOTE = "Your group's own list of what to use instead. It starts empty. A swap shows beside a flagged ingredient and never clears it."
+    fun swapLine(w: DietarySwap) = "Instead of ${w.insteadOf}, use ${w.use}" + (if (w.note.isNotEmpty()) ". ${w.note}" else "")
+    fun fromYourList(w: DietarySwap) = "From your list: use ${w.use}" + (if (w.note.isNotEmpty()) ". ${w.note.trimEnd('.')}" else "") + "."
+
     fun checkedFor(n: Int) = "Checked for $n ${if (n == 1) "person" else "people"} with a card."
 }
 
@@ -130,6 +144,17 @@ data class FoodState(
     val error: String = "",
 )
 
+data class SwapsState(
+    val open: Boolean = false,
+    val swaps: List<DietarySwap> = emptyList(),
+    val note: String = "",
+    val insteadOf: String = "",
+    val use: String = "",
+    val extra: String = "",
+    val busy: Boolean = false,
+    val error: String = "",
+)
+
 data class MealCheckState(val result: DietaryChecked? = null, val said: String = "", val busy: Boolean = false)
 
 class DietaryModel(
@@ -141,6 +166,8 @@ class DietaryModel(
     val food: StateFlow<FoodState> = _food
     private val _check = MutableStateFlow(MealCheckState())
     val check: StateFlow<MealCheckState> = _check
+    private val _swaps = MutableStateFlow(SwapsState())
+    val swaps: StateFlow<SwapsState> = _swaps
     private var groupId: String? = null
     private var person: String? = null
     private var mine = false
@@ -216,4 +243,48 @@ class DietaryModel(
     }
 
     fun clearCheck() { _check.value = MealCheckState() }
+
+    // The group's food swap list.
+    private suspend fun loadSwaps(g: String) {
+        val b = backend() ?: return
+        try {
+            val (list, note) = b.swaps(g)
+            _swaps.update { it.copy(swaps = list, note = note, error = "") }
+        } catch (e: ShellProblem) {
+            if (e.signedOut) onSignedOut()
+            _swaps.update { it.copy(error = "Could not load the swap list.") }
+        } catch (e: Exception) {
+            _swaps.update { it.copy(error = "You do not have access to the swap list here.") }
+        }
+    }
+
+    fun openSwaps(groupId: String) { _swaps.update { it.copy(open = true, error = "") }; scope.launch { loadSwaps(groupId) } }
+    fun closeSwaps() = _swaps.update { it.copy(open = false) }
+    fun editSwap(insteadOf: String? = null, use: String? = null, extra: String? = null) =
+        _swaps.update { it.copy(insteadOf = insteadOf ?: it.insteadOf, use = use ?: it.use, extra = extra ?: it.extra) }
+
+    fun addSwap(groupId: String) {
+        val s = _swaps.value
+        if (s.insteadOf.isBlank() || s.use.isBlank()) return
+        swapAct(groupId, "Could not add the swap.") { b -> b.addSwap(groupId, s.insteadOf.trim(), s.use.trim(), s.extra.trim()); _swaps.update { it.copy(insteadOf = "", use = "", extra = "") } }
+    }
+
+    fun removeSwap(groupId: String, w: DietarySwap) = swapAct(groupId, "Could not remove the swap.") { b -> b.removeSwap(groupId, w.id) }
+
+    private fun swapAct(g: String, fallback: String, call: suspend (DietaryBackend) -> Unit) {
+        _swaps.update { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                call(b)
+                loadSwaps(g)
+            } catch (e: ShellProblem) {
+                if (e.signedOut) onSignedOut()
+                _swaps.update { it.copy(error = fallback) }
+            } catch (e: Exception) {
+                _swaps.update { it.copy(error = "You may not change the swap list.") }
+            }
+            _swaps.update { it.copy(busy = false) }
+        }
+    }
 }

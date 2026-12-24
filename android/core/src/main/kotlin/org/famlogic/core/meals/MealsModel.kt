@@ -48,8 +48,11 @@ object MealWords {
     fun shoppingLine(l: MealPreviewLine): String {
         val what = if (l.toTaste == true) "${l.name}, to taste"
         else listOf(if (l.quantity != null) RecipeWords.amount(l.quantity) else "", l.unit ?: "", l.name).filter { it.isNotEmpty() }.joinToString(" ")
-        return "$what for ${l.meals.joinToString(", ")}"
+        return "$what for ${l.meals.joinToString(", ")}" + (if (!l.swappedFor.isNullOrEmpty()) ", instead of ${l.swappedFor}" else "")
     }
+
+    fun swapLine(v: org.famlogic.core.api.models.MealSwap) = "${v.use} instead of ${v.insteadOf}."
+    const val SWAP_NOTE = "The recipe is unchanged, and the food tag check above still looks at the recipe's own ingredients. A swap does not make a meal safe: check the labels."
 }
 
 data class MealRecipe(val id: String, val title: String, val ingredients: List<String> = emptyList())
@@ -64,6 +67,8 @@ interface MealsBackend {
     suspend fun remove(groupId: String, mealId: String)
     suspend fun recipes(groupId: String): List<MealRecipe>
     suspend fun cooks(groupId: String): List<MealCook>
+    suspend fun setSwap(groupId: String, mealId: String, insteadOf: String, use: String): Meal = error("no server")
+    suspend fun clearSwap(groupId: String, mealId: String, insteadOf: String): Meal = error("no server")
     /** Meals had before, for a day; never fails the screen. */
     suspend fun ideas(groupId: String, day: LocalDate): List<MealIdea> = emptyList()
 }
@@ -92,6 +97,8 @@ class ApiMealsBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultC
     override suspend fun change(groupId: String, mealId: String, request: ChangeMealRequest) = guarded { api.changeMeal(groupId, mealId, request) }
     override suspend fun remove(groupId: String, mealId: String) = guarded { api.removeMeal(groupId, mealId) }
     override suspend fun recipes(groupId: String) = guarded { recipesApi.listRecipes(groupId).recipes.map { r -> MealRecipe(r.id, r.title, r.ingredients.map { it.name }) } }
+    override suspend fun setSwap(groupId: String, mealId: String, insteadOf: String, use: String) = guarded { api.setMealSwap(groupId, mealId, org.famlogic.core.api.models.SetMealSwapRequest(insteadOf, use)) }
+    override suspend fun clearSwap(groupId: String, mealId: String, insteadOf: String) = guarded { api.clearMealSwap(groupId, mealId, insteadOf) }
     override suspend fun ideas(groupId: String, day: LocalDate) = guarded { api.suggestMeals(groupId, day.toString()).suggestions.map { MealIdea(it.title, it.recipeId, it.times) } }
     override suspend fun cooks(groupId: String) = guarded { groups.listMembers(groupId).members.filter { !it.suspended }.map { MealCook(it.membershipId, it.displayName) } }
 
@@ -230,6 +237,25 @@ class MealsModel(
         val cook = if (d.cookId != d.meal.cookId.orEmpty()) d.cookId else null
         if (servings == null && cook == null) return
         act("That did not work.") { b, g -> b.change(g, d.meal.id, ChangeMealRequest(servings = servings, cookId = cook)) }
+    }
+
+    /** Uses something else for one ingredient of this meal only. The recipe is not changed and the food tag check still looks at the recipe's own ingredients. */
+    fun useSwap(insteadOf: String, use: String) = swap("Could not record the swap.") { b, g, id -> b.setSwap(g, id, insteadOf, use) }
+    fun clearSwap(insteadOf: String) = swap("Could not take the swap off.") { b, g, id -> b.clearSwap(g, id, insteadOf) }
+
+    private fun swap(fallback: String, call: suspend (MealsBackend, String, String) -> Meal) {
+        val g = groupId ?: return
+        val d = _state.value.detail ?: return
+        _state.update { it.copy(busy = true, error = "") }
+        scope.launch {
+            val b = backend() ?: return@launch
+            try {
+                val m = call(b, g, d.meal.id)
+                _state.update { s -> s.copy(detail = s.detail?.takeIf { it.meal.id == m.id }?.copy(meal = m) ?: s.detail) }
+                load()
+            } catch (e: ShellProblem) { problem(e, fallback) }
+            _state.update { it.copy(busy = false) }
+        }
     }
 
     fun useLatestRecipe() {
