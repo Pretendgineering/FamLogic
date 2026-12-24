@@ -45,7 +45,7 @@ private const val TITLE_ROWS = 1
 @Composable
 private fun TileFrame(item: TileItem, body: @Composable () -> Unit) {
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
-        FamText(TileCatalog.find(item.tile)?.label ?: "", style = FamTextStyle.Hint, color = Fam.colors.muted, weight = FontWeight.Bold, maxLines = TITLE_ROWS)
+        TileHead(item.tile, TileCatalog.find(item.tile)?.label ?: "")
         body()
     }
 }
@@ -163,7 +163,7 @@ fun ChecklistsTile(item: TileItem, data: TileData, empty: String) = TileFrame(it
 fun ShoppingTile(item: TileItem, data: TileData, empty: String) {
     val view = TileRules.shoppingList(data.checklists.value, (item.settings["list"] as? String).orEmpty())
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
-        FamText(view?.title ?: (TileCatalog.find(item.tile)?.label ?: ""), style = FamTextStyle.Hint, color = Fam.colors.muted, weight = FontWeight.Bold, maxLines = TITLE_ROWS)
+        TileHead(item.tile, view?.title ?: (TileCatalog.find(item.tile)?.label ?: ""))
         val load = data.checklists
         when {
             !load.loaded -> Quiet("Loading")

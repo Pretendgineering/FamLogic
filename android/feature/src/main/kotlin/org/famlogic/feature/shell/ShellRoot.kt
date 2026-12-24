@@ -213,11 +213,15 @@ private fun NoGroupYet() = FamText("You are not in a usable group yet. Open Grou
 
 @Composable
 private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, username: String, active: GroupMembership?) {
-    FamCard(title = "Hello, $username") {
-        when {
-            state.groupsLoading && state.groups.isEmpty() -> FamSkeleton(lines = 2)
-            active != null -> FamText("Viewing ${active.groupName}", weight = androidx.compose.ui.text.font.FontWeight.Bold)
-            else -> FamText("You are not in a usable group yet. Open Groups to create one, or ask a group admin for an invitation.", color = Fam.colors.muted)
+    // The page header: the group's name in the serif and the second colour, a muted line under it. No card, as on the web.
+    when {
+        state.groupsLoading && state.groups.isEmpty() -> FamSkeleton(lines = 2)
+        active != null -> Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+            FamText(active.groupName, style = FamTextStyle.Title, color = Fam.colors.secondary, modifier = Modifier.semantics { heading() })
+            FamText("Hello, $username", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        }
+        else -> FamCard(title = "Hello, $username") {
+            FamText("You are not in a usable group yet. Open Groups to create one, or ask a group admin for an invitation.", color = Fam.colors.muted)
         }
     }
     val mine by model.tasks.mine.collectAsState()

@@ -540,7 +540,30 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
                 FamText(HomeEditor.labelOf(item.tile), style = FamTextStyle.Hint, weight = FontWeight.Bold)
                 FamButton("Remove", onRemove, kind = ButtonKind.Secondary)
             }
-        } else when (item.tile) {
+        } else TileBody(item, group, unread, mine, feed, onOpenFeed, board, onOpenBoard)
+    }
+}
+
+@Composable
+private fun TileBody(item: TileItem, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, board: BoardState, onOpenBoard: () -> Unit) =
+    TileContent(item, group, unread, mine, feed, onOpenFeed, board, onOpenBoard)
+
+/** A tile's header: its icon in a small round chip, then its name in the serif, as on the web. */
+@Composable
+internal fun TileHead(id: String, title: String) {
+    val c = Fam.colors
+    Row(Modifier.padding(bottom = Fam.space(2)), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        Box(Modifier.size(28.dp).background(c.accentSoft, androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
+            org.famlogic.core.ui.FamIcon(listOf(TileIcons.path(id)), size = 16.dp, color = c.secondary)
+        }
+        FamText(title, style = FamTextStyle.Head, maxLines = 1, modifier = Modifier.semantics { heading() })
+    }
+}
+
+@Composable
+private fun TileContent(item: TileItem, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, board: BoardState, onOpenBoard: () -> Unit) {
+    run {
+        when (item.tile) {
             "clock" -> ClockTile(item)
             "group.summary" -> GroupTile(item, group, unread)
             "tasks.mine" -> MineTile(item, mine, TileCatalog.find(item.tile)?.empty ?: "")
@@ -589,7 +612,7 @@ private fun ClockTile(item: TileItem) {
     val t = now.value
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         val hour24 = item.settings["hour24"] == true
-        FamText(t.format(if (hour24) DateTimeFormatter.ofPattern("HH:mm") else DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), style = FamTextStyle.Card)
+        FamText(t.format(if (hour24) DateTimeFormatter.ofPattern("HH:mm") else DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)), style = if (item.w >= 2) FamTextStyle.Card else FamTextStyle.Body, weight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1, softWrap = false)
         if (item.w >= 2) FamText(t.format(DateTimeFormatter.ofPattern("MMMM d")), style = FamTextStyle.Hint, color = Fam.colors.muted)
         if (item.w >= 2 && item.h >= 2) FamText(t.format(DateTimeFormatter.ofPattern("EEEE")), style = FamTextStyle.Hint, color = Fam.colors.muted)
     }
