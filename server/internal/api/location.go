@@ -22,6 +22,7 @@ type LocationService interface {
 	Visits(ctx context.Context, a records.Actor, person, day string) ([]thereabouts.Visit, error)
 	History(ctx context.Context, a records.Actor, person, day string) ([]thereabouts.Point, error)
 	DeleteHistory(ctx context.Context, a records.Actor, from string) error
+	Export(ctx context.Context, a records.Actor, from, to, format string) ([]byte, string, string, error)
 }
 
 func apiLocationSettings(s thereabouts.Settings) LocationSettings {
@@ -162,6 +163,19 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 			out.Visits = append(out.Visits, LocationVisit{Id: v.ID, PlaceId: v.PlaceID, PlaceName: v.PlaceName, Icon: v.Icon, ArrivedAt: v.ArrivedAt, LeftAt: v.LeftAt, Minutes: v.Minutes})
 		}
 		writeJSON(w, http.StatusOK, out)
+	})
+	route("GET "+base+"/history/export", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		q := r.URL.Query()
+		body, ct, name, err := ls.Export(r.Context(), a, q.Get("from"), q.Get("to"), q.Get("format"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		w.Header().Set("Content-Type", ct)
+		w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(body)
 	})
 	route("DELETE "+base+"/history", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := ls.DeleteHistory(r.Context(), a, r.URL.Query().Get("from")); err != nil {

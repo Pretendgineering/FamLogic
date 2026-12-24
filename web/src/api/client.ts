@@ -1020,6 +1020,16 @@ export class Api {
   previewPrivacyZones = (groupId: string, lat: number, lng: number, precision: string) => this.call<{ text: string }>('GET', `${this.zonePath(groupId)}/preview?lat=${lat}&lng=${lng}&precision=${encodeURIComponent(precision)}`);
   locationHistory = (groupId: string, person: string, day: string) => this.call<{ points: { at: string; lat: number; lng: number; accuracyM: number; precision: 'exact' | 'approximate' | 'city' }[] }>('GET', `${this.locationPath(groupId)}/history?person=${encodeURIComponent(person)}&day=${encodeURIComponent(day)}`);
   locationVisits = (groupId: string, person: string, day: string) => this.call<{ visits: { id: string; placeId: string; placeName: string; icon: string; arrivedAt: string; leftAt: string; minutes: number }[] }>('GET', `${this.locationPath(groupId)}/history/visits?person=${encodeURIComponent(person)}&day=${encodeURIComponent(day)}`);
+  async exportLocationHistory(groupId: string, from: string, to: string, format: 'gpx' | 'kml' | 'csv'): Promise<Blob> {
+    const t = this.token();
+    const res = await this.fetcher(`${this.locationPath(groupId)}/history/export?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&format=${format}`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });
+    if (!res.ok) {
+      let msg = 'Could not make the file.';
+      try { msg = ((await res.json()) as { error?: string }).error ?? msg; } catch { /* keep the plain words */ }
+      throw new ApiError(msg, res.status);
+    }
+    return res.blob();
+  }
   deleteLocationHistory = (groupId: string, from = '') => this.call<void>('DELETE', `${this.locationPath(groupId)}/history${from ? `?from=${encodeURIComponent(from)}` : ''}`);
   locationPeople = (groupId: string) => this.call<{ people: LocationPerson[] }>('GET', `${this.locationPath(groupId)}/people`);
   locationViewers = (groupId: string) => this.call<{ viewers: LocationViewer[] }>('GET', `${this.locationPath(groupId)}/viewers`);
