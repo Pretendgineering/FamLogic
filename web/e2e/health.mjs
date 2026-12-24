@@ -84,7 +84,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/health/care' && req.method() === 'POST') {
     const b = req.postDataJSON();
     calls.push(`CARE ${b.carer} ${(b.sections ?? []).join('+')}`);
-    care.push({ id: 'hc1', subject: 'm1', carer: b.carer, sections: b.sections, endsOn: b.endsOn, namedBy: 'm1', createdAt: '2026-12-24T00:00:00Z', mine: true, canEnd: true });
+    calls.push(`LOGDOSES ${b.logDoses === true}`);
+    care.push({ id: 'hc1', subject: 'm1', carer: b.carer, sections: b.sections, endsOn: b.endsOn, logDoses: b.logDoses, namedBy: 'm1', createdAt: '2026-12-24T00:00:00Z', mine: true, canEnd: true });
     return json(care[0], 201);
   }
   if (u.pathname === '/v1/groups/g1/health/care/hc1' && req.method() === 'DELETE') {
@@ -186,10 +187,13 @@ await page.waitForSelector('.care >> text=Only you can read your health records'
 await page.click('.care button:has-text("Name a carer")');
 await page.selectOption('dialog[open] label:has-text("Carer") select', 'm2');
 await page.uncheck('dialog[open] label:has-text("measurements") input');
+await page.check('dialog[open] label:has-text("record that a dose was given") input');
 await page.click('dialog[open] button:has-text("Let them read")');
 await page.waitForSelector('.care >> text=Jules can read your');
 check(calls.includes('CARE m2 water+sleep+medicines+conditions'), 'the carer and the chosen sections were sent: ' + calls.filter((c) => c.startsWith('CARE')).join('|'));
 check(!(await page.locator('.care').textContent()).includes('Only you can read'), 'it stops saying only you');
+check(calls.includes('LOGDOSES true'), 'allowing doses was sent');
+check((await page.locator('.care').textContent()).includes('can record doses'), 'the screen says the carer can record doses');
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 await page.click('.care button:has-text("End access for Jules")');
 await page.waitForSelector('.care >> text=Only you can read your health records');
