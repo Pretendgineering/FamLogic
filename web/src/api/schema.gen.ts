@@ -15336,14 +15336,29 @@ export interface components {
         };
         ScreenPinStatus: {
             set: boolean;
+            /**
+             * @description Which keypad the PIN uses at a screen. Left out when none is set.
+             * @enum {string}
+             */
+            style?: "digits" | "pictures";
         };
         SetScreenPinRequest: {
-            /** @description Digits only. */
+            /** @description Digits only. For style pictures, the digits 1 to 8 that the pictures stand for (4 to 6). */
             pin: string;
+            /**
+             * @description Defaults to digits.
+             * @enum {string}
+             */
+            style?: "digits" | "pictures";
         };
         ScreenPerson: {
             membershipId: string;
             firstName: string;
+            /**
+             * @description The keypad this person uses. Left out means digits.
+             * @enum {string}
+             */
+            style?: "digits" | "pictures";
         };
         ScreenPeopleList: {
             people: components["schemas"]["ScreenPerson"][];

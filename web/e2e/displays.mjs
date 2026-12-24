@@ -32,6 +32,8 @@ await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.str
 const canned = (id) => ({ id, canEdit: true });
 const albums = [];
 let pinSet = false;
+let pinSent = null;
+let pinStyle = 'digits';
 const notices = [];
 const immichSources = [];
 const albumPhotos = [];
@@ -83,9 +85,9 @@ await page.route('**/v1/**', (route) => {
     return json(albums[0], 201);
   }
   if (u.pathname === '/v1/groups/g1/shared-screen-pin') {
-    if (req.method() === 'PUT') pinSet = true;
+    if (req.method() === 'PUT') { pinSet = true; pinSent = req.postDataJSON(); pinStyle = pinSent.style; }
     if (req.method() === 'DELETE') pinSet = false;
-    return json({ set: pinSet });
+    return json(pinSet ? { set: true, style: pinStyle } : { set: false });
   }
   if (u.pathname === '/v1/groups/g1/immich-sources' && req.method() === 'GET') return json({ sources: immichSources });
   if (u.pathname === '/v1/groups/g1/immich-sources' && req.method() === 'POST') {
@@ -126,6 +128,14 @@ await page.fill('input[type="password"]', '2580');
 await page.click('button:has-text("Set my PIN")');
 await page.waitForSelector('text=You have a PIN');
 check(await page.locator('input[type="password"]').inputValue() === '', 'the PIN is not kept in the box');
+check(pinSent.style === 'digits', 'a number PIN says it is numbers');
+await page.locator('label:has-text("Pictures, for someone")').click();
+check(await page.locator('.pictures button').count() === 8, 'eight pictures to choose from');
+for (const n of ['Sun', 'Star', 'Heart', 'Fish']) await page.click(`.pictures button[aria-label="${n}"]`);
+await page.waitForSelector('text=So far: Sun, Star, Heart, Fish.');
+await page.click('button:has-text("Change my PIN")');
+await page.waitForSelector('text=You have a picture PIN');
+check(pinSent.pin === '1346' && pinSent.style === 'pictures', 'pictures are saved as the digits they stand for: ' + JSON.stringify(pinSent));
 await page.fill('input[maxlength="80"] >> nth=0', 'Holiday');
 await page.click('button:has-text("Make an album")');
 await page.waitForSelector('.albums .card >> text=Holiday');

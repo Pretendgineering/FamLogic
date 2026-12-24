@@ -704,8 +704,8 @@ export class Api {
   deleteAlbum = (groupId: string, albumId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}`);
   albumPhotos = (groupId: string, albumId: string) => this.call<{ photos: AlbumPhoto[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`);
   addAlbumPhoto = (groupId: string, albumId: string, fileId: string, caption: string, changeId: string) => this.call<AlbumPhoto>('POST', `/v1/groups/${encodeURIComponent(groupId)}/albums/${encodeURIComponent(albumId)}/photos`, { fileId, caption, changeId });
-  screenPin = (groupId: string) => this.call<{ set: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`);
-  setScreenPin = (groupId: string, pin: string) => this.call<{ set: boolean }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`, { pin });
+  screenPin = (groupId: string) => this.call<{ set: boolean; style?: 'digits' | 'pictures' }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`);
+  setScreenPin = (groupId: string, pin: string, style: 'digits' | 'pictures' = 'digits') => this.call<{ set: boolean; style?: 'digits' | 'pictures' }>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`, { pin, style });
   clearScreenPin = (groupId: string) => this.call<{ set: boolean }>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/shared-screen-pin`);
   immichSources = (groupId: string) => this.call<{ sources: ImmichSource[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources`);
   addImmichSource = (groupId: string, name: string, link: string) => this.call<ImmichSource>('POST', `/v1/groups/${encodeURIComponent(groupId)}/immich-sources`, { name, link });

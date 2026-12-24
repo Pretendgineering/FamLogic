@@ -178,3 +178,43 @@ func TestAMemberWhoLeavesIsNoLongerAtTheScreen(t *testing.T) {
 		t.Fatal("identity crossed groups")
 	}
 }
+
+func TestPicturePINsWorkLikeDigitPINsAndKeepTheirKeypad(t *testing.T) {
+	e := setup(t)
+	for _, bad := range []string{"", "123", "1111", "1239", "1230", "1234567", "12a4"} {
+		if err := e.s.SetPicturePIN(e.ctx, e.jules, bad); !errors.Is(err, ErrBadPictures) {
+			t.Fatalf("accepted pictures %q: %v", bad, err)
+		}
+	}
+	if st, _ := e.s.PINStyle(e.ctx, e.jules); st != "" {
+		t.Fatalf("a style with no PIN: %q", st)
+	}
+	// An obvious run of pictures is fine for a child; only all-the-same is refused.
+	if err := e.s.SetPicturePIN(e.ctx, e.jules, "1234"); err != nil {
+		t.Fatal(err)
+	}
+	p, _ := e.s.People(e.ctx, e.group)
+	if len(p) != 1 || p[0].Style != StylePictures {
+		t.Fatalf("the screen should offer the picture keypad: %+v", p)
+	}
+	if _, err := e.s.Identify(e.ctx, e.group, "ds1", e.jules, "1243", time.Minute); !errors.Is(err, ErrWrong) {
+		t.Fatalf("wrong pictures: %v", err)
+	}
+	if id, err := e.s.Identify(e.ctx, e.group, "ds1", e.jules, "1234", time.Minute); err != nil || id.FirstName != "Jules" {
+		t.Fatalf("right pictures: %+v %v", id, err)
+	}
+	// Wrong tries lock it the same way as a digit PIN.
+	for i := 0; i < MaxWrong; i++ {
+		e.s.Identify(e.ctx, e.group, "ds1", e.jules, "5678", time.Minute)
+	}
+	if _, err := e.s.Identify(e.ctx, e.group, "ds1", e.jules, "1234", time.Minute); !errors.Is(err, ErrLocked) {
+		t.Fatalf("picture PINs lock after wrong tries: %v", err)
+	}
+	// Setting a digit PIN again goes back to the number keypad.
+	if err := e.s.SetPIN(e.ctx, e.jules, "2580"); err != nil {
+		t.Fatal(err)
+	}
+	if st, _ := e.s.PINStyle(e.ctx, e.jules); st != StyleDigits {
+		t.Fatalf("style %q", st)
+	}
+}

@@ -37401,17 +37401,20 @@ components:
       required: [set]
       properties:
         set: {type: boolean}
+        style: {type: string, enum: [digits, pictures], description: 'Which keypad the PIN uses at a screen. Left out when none is set.'}
     SetScreenPinRequest:
       type: object
       required: [pin]
       properties:
-        pin: {type: string, minLength: 4, maxLength: 8, description: Digits only.}
+        pin: {type: string, minLength: 4, maxLength: 8, description: 'Digits only. For style pictures, the digits 1 to 8 that the pictures stand for (4 to 6).'}
+        style: {type: string, enum: [digits, pictures], description: Defaults to digits.}
     ScreenPerson:
       type: object
       required: [membershipId, firstName]
       properties:
         membershipId: {type: string}
         firstName: {type: string}
+        style: {type: string, enum: [digits, pictures], description: 'The keypad this person uses. Left out means digits.'}
     ScreenPeopleList:
       type: object
       required: [people]
