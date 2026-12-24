@@ -187,7 +187,7 @@
 
     <h3>Sharing with me</h3>
     {#if loaded && people.length === 0}
-      <EmptyState what="people sharing with you yet" />
+      <EmptyState what="Nobody is sharing with you yet." />
     {:else}
       <ul class="plain">
         {#each people as p (p.membershipId)}
@@ -253,7 +253,7 @@
 
     <h3>Places</h3>
     {#if loaded && places.length === 0}
-      <EmptyState what="saved places yet" />
+      <EmptyState what="No saved places yet." />
     {:else}
       <ul class="plain">
         {#each places as pl (pl.id)}

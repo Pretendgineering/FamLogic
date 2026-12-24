@@ -8310,6 +8310,224 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/health/care": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who may read health records, and whose I may read
+         * @description The care grants I am part of. Those over my own records, those that make me a carer, and, for a Group Admin, those over people who cannot end access themselves. Each says whether I may end it.
+         */
+        get: operations["listHealthCare"];
+        put?: never;
+        /**
+         * Let a carer read chosen sections of health records
+         * @description A person names their own carers when their preset lets them end access. For a person whose preset does not, a Group Admin names them. The carer must be someone who may care for health records. Naming is never automatic.
+         */
+        post: operations["nameHealthCarer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a carer's access at once
+         * @description The person the records belong to may when their preset lets them. The carer may step down. A Group Admin may for a person who cannot end access themselves.
+         */
+        delete: operations["endHealthCare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{memberId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the sections of someone's health records that I was given
+         * @description Read only. A carer sees only the sections the grant names, and each read is on the audit log. Without a grant the answer is not found.
+         */
+        get: operations["readHealthCareRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My bills
+         * @description My bills, open ones first. Each carries the terms that apply from each day, so earlier months keep the amount and schedule they had.
+         */
+        get: operations["listLedgerBills"];
+        put?: never;
+        /**
+         * Add a bill
+         * @description Adds a bill: something owed on a schedule. FamLogic tracks it and never pays it. A retry with the same change id adds it once.
+         */
+        post: operations["createLedgerBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Due dates with where each stands
+         * @description Every due date of my open bills from one day to another, at most 400 days apart (by default 90 days back and 60 ahead). Each has its expected amount, what has been paid, what is left, its status (upcoming, due_soon, due_today, grace, overdue, partial, scheduled, paid, skipped, disputed) and up to three suggested transactions whose amount is exactly what is left. Autopay and a scheduled payment never count as paid.
+         */
+        get: operations["listLedgerBillOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/{billId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a bill
+         * @description Changes a bill. A new amount, schedule or first due date applies from effectiveFrom (today when left out) and earlier due dates keep what they had. The currency stays.
+         */
+        put: operations["updateLedgerBill"];
+        post?: never;
+        /**
+         * Delete a bill
+         * @description Moves the bill with its payments and notes to my recycle bin. Transactions stay.
+         */
+        delete: operations["deleteLedgerBill"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/{billId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a payment toward a due date
+         * @description Notes that money was paid toward one due date, in full or in part: against an existing expense (transactionId), with a new ledger entry added from it (newEntry), or by hand with neither. It never pays anything. It cannot be more than what is left, and one transaction pays one bill once.
+         */
+        post: operations["addLedgerBillPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/{billId}/payments/{paymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a payment back
+         * @description Removes a payment, as a correction. A transaction it pointed to stays in the ledger.
+         */
+        delete: operations["deleteLedgerBillPayment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/{billId}/occurrences/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Skip, dispute or schedule a due date, or set its amount
+         * @description Sets what is known about one due date besides its payments: skipped, disputed or scheduled (a scheduled payment is not a paid one), and the amount when it is not the bill's. Both empty clears them.
+         */
+        put: operations["markLedgerBillOccurrence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -9414,6 +9632,28 @@ export interface paths {
         get: operations["getScreenIdentity"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/display/me/tasks/{taskId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of my own open tasks done from this screen
+         * @description Only for the person identified at this screen, only on a screen an admin allowed it for, and only for an open task assigned to that person that they may complete on their own device. It is done as that person, with their own permissions, and answers with the screen's identity as it now stands.
+         */
+        post: operations["completeScreenTask"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12921,6 +13161,41 @@ export interface components {
         HealthConditionList: {
             conditions: components["schemas"]["HealthCondition"][];
         };
+        HealthCareGrant: {
+            id: string;
+            /** @description The membership the records belong to. */
+            subject: string;
+            /** @description The membership that may read them. */
+            carer: string;
+            sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            /** @description A day, when the access ends by itself. Left out when it lasts until it is ended. */
+            endsOn?: string;
+            namedBy: string;
+            createdAt: string;
+            /** @description The records are mine. */
+            mine: boolean;
+            /** @description I may end this access now. */
+            canEnd: boolean;
+        };
+        HealthCareList: {
+            grants: components["schemas"]["HealthCareGrant"][];
+        };
+        NameHealthCarerRequest: {
+            /** @description The membership that may read. */
+            carer: string;
+            /** @description The membership the records belong to. Leave out for my own. */
+            subject?: string;
+            /** @description Leave out for every section. */
+            sections?: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            /** @description A day, when the access ends by itself. */
+            endsOn?: string;
+        };
+        HealthCareRecords: {
+            sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            entries: components["schemas"]["HealthEntry"][];
+            medicines: components["schemas"]["HealthMedicine"][];
+            conditions: components["schemas"]["HealthCondition"][];
+        };
         AddHealthConditionRequest: {
             /** @enum {string} */
             kind: "condition" | "allergy";
@@ -16336,6 +16611,133 @@ export interface components {
         LedgerImportResult: {
             added: number;
         };
+        LedgerBillTerms: {
+            /** @description The first day these terms apply. */
+            from: string;
+            /** @description A due date the schedule counts from. */
+            start: string;
+            /** @description A repeat rule such as FREQ=MONTHLY. Left out for a single due date. */
+            rule?: string;
+            /**
+             * Format: int64
+             * @description Expected amount in minor units; 0 when it varies.
+             */
+            amount: number;
+            variable: boolean;
+        };
+        LedgerBill: {
+            id: string;
+            name: string;
+            payee?: string;
+            currency: string;
+            /** @description The account it is usually paid from. */
+            accountId?: string;
+            categoryId?: string;
+            reference?: string;
+            /** @description A link to pay or see the bill; https only. */
+            portalUrl?: string;
+            notes?: string;
+            /** @description A note that it is paid automatically. It never marks anything paid. */
+            autopay: boolean;
+            graceDays: number;
+            dueSoonDays: number;
+            archived: boolean;
+            terms: components["schemas"]["LedgerBillTerms"][];
+        };
+        LedgerBillList: {
+            bills: components["schemas"]["LedgerBill"][];
+        };
+        LedgerBillRequest: {
+            name: string;
+            payee?: string;
+            /** @description Needed to make a bill; ignored when changing. */
+            currency?: string;
+            accountId?: string;
+            categoryId?: string;
+            reference?: string;
+            portalUrl?: string;
+            notes?: string;
+            autopay?: boolean;
+            graceDays?: number;
+            dueSoonDays?: number;
+            archived?: boolean;
+            /**
+             * Format: int64
+             * @description Expected amount in minor units; 0 only with variable.
+             */
+            amount: number;
+            variable?: boolean;
+            start: string;
+            rule?: string;
+            /** @description When changing: the day the new amount or schedule starts. */
+            effectiveFrom?: string;
+            changeId: string;
+        };
+        LedgerBillPayment: {
+            id: string;
+            billId: string;
+            occurrence: string;
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            transactionId?: string;
+            /** @description False when the transaction it pointed to has been deleted; the payment still counts. */
+            linked: boolean;
+            note?: string;
+        };
+        LedgerBillOccurrence: {
+            billId: string;
+            name: string;
+            payee?: string;
+            currency: string;
+            date: string;
+            /** Format: int64 */
+            expected: number;
+            variable: boolean;
+            /** Format: int64 */
+            paid: number;
+            /** Format: int64 */
+            outstanding: number;
+            /** @enum {string} */
+            status: "upcoming" | "due_soon" | "due_today" | "grace" | "overdue" | "partial" | "scheduled" | "paid" | "skipped" | "disputed";
+            overdue: boolean;
+            autopay: boolean;
+            mark?: string;
+            payments: components["schemas"]["LedgerBillPayment"][];
+            /** @description Ids of unlinked expenses that are exactly what is left or what was expected. */
+            matches?: string[];
+        };
+        LedgerBillOccurrenceList: {
+            occurrences: components["schemas"]["LedgerBillOccurrence"][];
+        };
+        LedgerBillNewEntry: {
+            accountId: string;
+            categoryId?: string;
+        };
+        LedgerBillPaymentRequest: {
+            /** @description The due date being paid toward. */
+            occurrence: string;
+            /** Format: int64 */
+            amount: number;
+            date: string;
+            transactionId?: string;
+            newEntry?: components["schemas"]["LedgerBillNewEntry"];
+            note?: string;
+            changeId: string;
+        };
+        LedgerBillMarkRequest: {
+            /**
+             * @description Left out to clear.
+             * @enum {string}
+             */
+            state?: "skipped" | "disputed" | "scheduled";
+            /**
+             * Format: int64
+             * @description The amount for this due date when it is not the bill's.
+             */
+            expected?: number;
+            changeId: string;
+        };
         LedgerAccount: {
             id: string;
             name: string;
@@ -16670,6 +17072,8 @@ export interface components {
             identify?: boolean;
             /** @description How long the screen stays identified with nobody touching it. 60 when left out. */
             identifySeconds?: number;
+            /** @description The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify. */
+            identifyComplete?: boolean;
         };
         Display: {
             id: string;
@@ -17834,6 +18238,8 @@ export interface components {
             practice?: boolean;
             /** @description Let the people who acknowledge watching see where I am while the journey is active. */
             shareLocation?: boolean;
+            /** @description Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers. */
+            destinationPlaceId?: string;
         };
         SafeJourneyExtend: {
             minutes: number;
@@ -17867,6 +18273,8 @@ export interface components {
             watchers: components["schemas"]["SafeJourneyWatcher"][];
             shareLocation?: boolean;
             position?: components["schemas"]["SafetyPosition"];
+            /** @description True on my own journey when arriving at its place ends it by itself. */
+            detectsArrival?: boolean;
         };
         SafeJourneyList: {
             journeys: components["schemas"]["SafeJourney"][];
@@ -45504,6 +45912,642 @@ export interface operations {
             };
         };
     };
+    listHealthCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    nameHealthCarer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameHealthCarerRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareGrant"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    endHealthCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readHealthCareRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareRecords"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerBills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bills. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBillRequest"];
+            };
+        };
+        responses: {
+            /** @description The new bill. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBill"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerBillOccurrences: {
+        parameters: {
+            query?: {
+                /** @description First day, such as 2026-12-01. */
+                from?: string;
+                /** @description Last day, inclusive. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due dates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillOccurrenceList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBillRequest"];
+            };
+        };
+        responses: {
+            /** @description The bill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBill"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addLedgerBillPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBillPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description The due date as it now stands. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillOccurrence"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerBillPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due date as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillOccurrence"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    markLedgerBillOccurrence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBillMarkRequest"];
+            };
+        };
+        responses: {
+            /** @description The due date as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillOccurrence"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listTrackers: {
         parameters: {
             query?: never;
@@ -48938,6 +49982,55 @@ export interface operations {
             };
             /** @description This screen does not identify people. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    completeScreenTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenIdentity"];
+                };
+            };
+            /** @description This screen is not paired, or nobody is identified at it. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not do that, or that is not one of the person's open tasks. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The task is waiting on something else. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

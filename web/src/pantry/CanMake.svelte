@@ -41,7 +41,7 @@
   <label class="f">Servings, if different from each recipe <input inputmode="numeric" bind:value={servings} onchange={() => void load()} /></label>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if loaded && list.length === 0}
-    <EmptyState what="recipes yet" />
+    <EmptyState what="No recipes yet." />
   {:else}
     <ul class="plain">
       {#each list as c (c.recipeId)}

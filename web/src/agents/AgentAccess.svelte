@@ -119,7 +119,7 @@
 
 <Card title="AI and API access in {group.groupName}">
   {#if error}<Banner kind="error">{error}</Banner>{/if}
-  <p class="hint">A credential lets a script or an agent act as you in {group.groupName}, and never as more than you. It starts with only what you choose, expires on a date you set and stops the moment you pause or revoke it. Nothing exists until you make one. Using a credential is still being built.</p>
+  <p class="hint">A credential lets a script or an agent act as you in {group.groupName}, and never as more than you. It starts with only what you choose, expires on a date you set and stops the moment you pause or revoke it. Nothing exists until you make one.</p>
   {#if loading}
     <Skeleton lines={3} />
   {:else}

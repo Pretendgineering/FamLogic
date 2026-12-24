@@ -274,7 +274,7 @@
       {/if}
     </div>
   {/if}
-  {#if token && screen?.viewer.identify && profile}<WhoIsHere {api} />{/if}
+  {#if token && screen?.viewer.identify && profile}<WhoIsHere {api} canComplete={screen.viewer.identifyComplete === true} />{/if}
   {#if dim && profile && nightMode !== 'off'}<div class="dim" aria-hidden="true"></div>{/if}
   {#if message && token}<p class="note" role="status">{message}</p>{/if}
 </div>

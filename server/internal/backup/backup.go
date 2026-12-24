@@ -130,12 +130,20 @@ func CreateInDir(ctx context.Context, db *sql.DB, key crypto.Key, dir string, no
 	// The name carries milliseconds so two backups in the same second (the
 	// daily one at start and a manual one) do not meet. If a name is still
 	// taken, the time moves on by a millisecond; a backup is never overwritten.
-	var path string
+	// The archive is written under a name List does not match and renamed when whole, so the
+	// monthly check, the console and a restore never meet a backup that is still being written
+	// (a new install makes its first backup at start, just as the check first looks).
+	sweepUnfinished(dir, now)
+	var path, tmp string
 	var f *os.File
 	for i := 0; ; i++ {
 		path = filepath.Join(dir, filePrefix+now.UTC().Add(time.Duration(i)*time.Millisecond).Format("20060102T150405.000Z")+fileSuffix)
+		tmp = filepath.Join(dir, unfinishedPrefix+filepath.Base(path))
+		if _, err := os.Stat(path); err == nil {
+			continue
+		}
 		var err error
-		f, err = os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		f, err = os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 		if err == nil {
 			break
 		}
@@ -143,16 +151,45 @@ func CreateInDir(ctx context.Context, db *sql.DB, key crypto.Key, dir string, no
 			return "", err
 		}
 	}
+	if duringWrite != nil {
+		duringWrite(dir)
+	}
 	if err := Create(ctx, db, key, f, src); err != nil {
 		f.Close()
-		os.Remove(path)
+		os.Remove(tmp)
 		return "", err
 	}
 	if err := f.Close(); err != nil {
-		os.Remove(path)
+		os.Remove(tmp)
+		return "", err
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		os.Remove(tmp)
 		return "", err
 	}
 	return path, nil
+}
+
+// unfinishedPrefix names an archive that is still being written; List does not match it.
+const unfinishedPrefix = ".writing-"
+
+// duringWrite is set only by tests, to look at the folder while an archive is half made.
+var duringWrite func(dir string)
+
+// sweepUnfinished removes what a stopped server left half written, once it is over an hour old.
+func sweepUnfinished(dir string, now time.Time) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasPrefix(e.Name(), unfinishedPrefix) {
+			continue
+		}
+		if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > time.Hour {
+			os.Remove(filepath.Join(dir, e.Name()))
+		}
+	}
 }
 
 var sqliteMagic = []byte("SQLite format 3\x00")

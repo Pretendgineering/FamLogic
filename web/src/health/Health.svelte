@@ -1,11 +1,13 @@
 <script lang="ts">
   // Health: a person's own records. Only the person who kept a record can read it; no role,
-  // grant or Group Admin status changes that, and the server decides.
+  // Group Admin status changes that, and the server decides. A person may name carers, who read chosen
+  // sections and nothing more; the Who can read tab says exactly who can read what.
   import type { Api, GroupMembership } from '../api/client';
   import Tabs from '../ui/Tabs.svelte';
   import Entries from './Entries.svelte';
   import Conditions from './Conditions.svelte';
   import Medicines from './Medicines.svelte';
+  import Care from './Care.svelte';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
   let tab = $state('log');
@@ -16,11 +18,14 @@
     { id: 'log', label: 'Measurements, water and sleep' },
     { id: 'medicines', label: 'Medicines' },
     { id: 'conditions', label: 'Allergies and conditions' },
+    { id: 'care', label: 'Who can read' },
   ]}
   bind:selected={tab}
 />
 {#if tab === 'medicines'}
   <Medicines {api} {group} {refresh} />
+{:else if tab === 'care'}
+  <Care {api} {group} {refresh} />
 {:else if tab === 'conditions'}
   <Conditions {api} {group} {refresh} />
 {:else}

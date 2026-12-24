@@ -2101,6 +2101,60 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HealthCareGrantSections.
+const (
+	HealthCareGrantSectionsConditions HealthCareGrantSections = "conditions"
+	HealthCareGrantSectionsMeasure    HealthCareGrantSections = "measure"
+	HealthCareGrantSectionsMedicines  HealthCareGrantSections = "medicines"
+	HealthCareGrantSectionsSleep      HealthCareGrantSections = "sleep"
+	HealthCareGrantSectionsWater      HealthCareGrantSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the HealthCareGrantSections enum.
+func (e HealthCareGrantSections) Valid() bool {
+	switch e {
+	case HealthCareGrantSectionsConditions:
+		return true
+	case HealthCareGrantSectionsMeasure:
+		return true
+	case HealthCareGrantSectionsMedicines:
+		return true
+	case HealthCareGrantSectionsSleep:
+		return true
+	case HealthCareGrantSectionsWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthCareRecordsSections.
+const (
+	HealthCareRecordsSectionsConditions HealthCareRecordsSections = "conditions"
+	HealthCareRecordsSectionsMeasure    HealthCareRecordsSections = "measure"
+	HealthCareRecordsSectionsMedicines  HealthCareRecordsSections = "medicines"
+	HealthCareRecordsSectionsSleep      HealthCareRecordsSections = "sleep"
+	HealthCareRecordsSectionsWater      HealthCareRecordsSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the HealthCareRecordsSections enum.
+func (e HealthCareRecordsSections) Valid() bool {
+	switch e {
+	case HealthCareRecordsSectionsConditions:
+		return true
+	case HealthCareRecordsSectionsMeasure:
+		return true
+	case HealthCareRecordsSectionsMedicines:
+		return true
+	case HealthCareRecordsSectionsSleep:
+		return true
+	case HealthCareRecordsSectionsWater:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthConditionKind.
 const (
 	HealthConditionKindAllergy   HealthConditionKind = "allergy"
@@ -2440,6 +2494,69 @@ func (e LedgerAccountRequestKind) Valid() bool {
 	case LedgerAccountRequestKindOther:
 		return true
 	case LedgerAccountRequestKindSavings:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerBillMarkRequestState.
+const (
+	LedgerBillMarkRequestStateDisputed  LedgerBillMarkRequestState = "disputed"
+	LedgerBillMarkRequestStateScheduled LedgerBillMarkRequestState = "scheduled"
+	LedgerBillMarkRequestStateSkipped   LedgerBillMarkRequestState = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the LedgerBillMarkRequestState enum.
+func (e LedgerBillMarkRequestState) Valid() bool {
+	switch e {
+	case LedgerBillMarkRequestStateDisputed:
+		return true
+	case LedgerBillMarkRequestStateScheduled:
+		return true
+	case LedgerBillMarkRequestStateSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerBillOccurrenceStatus.
+const (
+	LedgerBillOccurrenceStatusDisputed  LedgerBillOccurrenceStatus = "disputed"
+	LedgerBillOccurrenceStatusDueSoon   LedgerBillOccurrenceStatus = "due_soon"
+	LedgerBillOccurrenceStatusDueToday  LedgerBillOccurrenceStatus = "due_today"
+	LedgerBillOccurrenceStatusGrace     LedgerBillOccurrenceStatus = "grace"
+	LedgerBillOccurrenceStatusOverdue   LedgerBillOccurrenceStatus = "overdue"
+	LedgerBillOccurrenceStatusPaid      LedgerBillOccurrenceStatus = "paid"
+	LedgerBillOccurrenceStatusPartial   LedgerBillOccurrenceStatus = "partial"
+	LedgerBillOccurrenceStatusScheduled LedgerBillOccurrenceStatus = "scheduled"
+	LedgerBillOccurrenceStatusSkipped   LedgerBillOccurrenceStatus = "skipped"
+	LedgerBillOccurrenceStatusUpcoming  LedgerBillOccurrenceStatus = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the LedgerBillOccurrenceStatus enum.
+func (e LedgerBillOccurrenceStatus) Valid() bool {
+	switch e {
+	case LedgerBillOccurrenceStatusDisputed:
+		return true
+	case LedgerBillOccurrenceStatusDueSoon:
+		return true
+	case LedgerBillOccurrenceStatusDueToday:
+		return true
+	case LedgerBillOccurrenceStatusGrace:
+		return true
+	case LedgerBillOccurrenceStatusOverdue:
+		return true
+	case LedgerBillOccurrenceStatusPaid:
+		return true
+	case LedgerBillOccurrenceStatusPartial:
+		return true
+	case LedgerBillOccurrenceStatusScheduled:
+		return true
+	case LedgerBillOccurrenceStatusSkipped:
+		return true
+	case LedgerBillOccurrenceStatusUpcoming:
 		return true
 	default:
 		return false
@@ -3154,6 +3271,33 @@ func (e MySettingType) Valid() bool {
 	case List:
 		return true
 	case String:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameHealthCarerRequestSections.
+const (
+	NameHealthCarerRequestSectionsConditions NameHealthCarerRequestSections = "conditions"
+	NameHealthCarerRequestSectionsMeasure    NameHealthCarerRequestSections = "measure"
+	NameHealthCarerRequestSectionsMedicines  NameHealthCarerRequestSections = "medicines"
+	NameHealthCarerRequestSectionsSleep      NameHealthCarerRequestSections = "sleep"
+	NameHealthCarerRequestSectionsWater      NameHealthCarerRequestSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the NameHealthCarerRequestSections enum.
+func (e NameHealthCarerRequestSections) Valid() bool {
+	switch e {
+	case NameHealthCarerRequestSectionsConditions:
+		return true
+	case NameHealthCarerRequestSectionsMeasure:
+		return true
+	case NameHealthCarerRequestSectionsMedicines:
+		return true
+	case NameHealthCarerRequestSectionsSleep:
+		return true
+	case NameHealthCarerRequestSectionsWater:
 		return true
 	default:
 		return false
@@ -7860,6 +8004,9 @@ type DisplayViewer struct {
 	// Identify People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.
 	Identify *bool `json:"identify,omitempty"`
 
+	// IdentifyComplete The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.
+	IdentifyComplete *bool `json:"identifyComplete,omitempty"`
+
 	// IdentifySeconds How long the screen stays identified with nobody touching it. 60 when left out.
 	IdentifySeconds *int `json:"identifySeconds,omitempty"`
 
@@ -8584,6 +8731,47 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HealthCareGrant defines model for HealthCareGrant.
+type HealthCareGrant struct {
+	// CanEnd I may end this access now.
+	CanEnd bool `json:"canEnd"`
+
+	// Carer The membership that may read them.
+	Carer     string `json:"carer"`
+	CreatedAt string `json:"createdAt"`
+
+	// EndsOn A day, when the access ends by itself. Left out when it lasts until it is ended.
+	EndsOn *string `json:"endsOn,omitempty"`
+	Id     string  `json:"id"`
+
+	// Mine The records are mine.
+	Mine     bool                      `json:"mine"`
+	NamedBy  string                    `json:"namedBy"`
+	Sections []HealthCareGrantSections `json:"sections"`
+
+	// Subject The membership the records belong to.
+	Subject string `json:"subject"`
+}
+
+// HealthCareGrantSections defines model for HealthCareGrant.Sections.
+type HealthCareGrantSections string
+
+// HealthCareList defines model for HealthCareList.
+type HealthCareList struct {
+	Grants []HealthCareGrant `json:"grants"`
+}
+
+// HealthCareRecords defines model for HealthCareRecords.
+type HealthCareRecords struct {
+	Conditions []HealthCondition           `json:"conditions"`
+	Entries    []HealthEntry               `json:"entries"`
+	Medicines  []HealthMedicine            `json:"medicines"`
+	Sections   []HealthCareRecordsSections `json:"sections"`
+}
+
+// HealthCareRecordsSections defines model for HealthCareRecords.Sections.
+type HealthCareRecordsSections string
 
 // HealthCondition defines model for HealthCondition.
 type HealthCondition struct {
@@ -9367,6 +9555,154 @@ type LedgerAccountUpdate struct {
 	Archived *bool  `json:"archived,omitempty"`
 	ChangeId string `json:"changeId"`
 	Name     string `json:"name"`
+}
+
+// LedgerBill defines model for LedgerBill.
+type LedgerBill struct {
+	// AccountId The account it is usually paid from.
+	AccountId *string `json:"accountId,omitempty"`
+	Archived  bool    `json:"archived"`
+
+	// Autopay A note that it is paid automatically. It never marks anything paid.
+	Autopay     bool    `json:"autopay"`
+	CategoryId  *string `json:"categoryId,omitempty"`
+	Currency    string  `json:"currency"`
+	DueSoonDays int     `json:"dueSoonDays"`
+	GraceDays   int     `json:"graceDays"`
+	Id          string  `json:"id"`
+	Name        string  `json:"name"`
+	Notes       *string `json:"notes,omitempty"`
+	Payee       *string `json:"payee,omitempty"`
+
+	// PortalUrl A link to pay or see the bill; https only.
+	PortalUrl *string           `json:"portalUrl,omitempty"`
+	Reference *string           `json:"reference,omitempty"`
+	Terms     []LedgerBillTerms `json:"terms"`
+}
+
+// LedgerBillList defines model for LedgerBillList.
+type LedgerBillList struct {
+	Bills []LedgerBill `json:"bills"`
+}
+
+// LedgerBillMarkRequest defines model for LedgerBillMarkRequest.
+type LedgerBillMarkRequest struct {
+	ChangeId string `json:"changeId"`
+
+	// Expected The amount for this due date when it is not the bill's.
+	Expected *int64 `json:"expected,omitempty"`
+
+	// State Left out to clear.
+	State *LedgerBillMarkRequestState `json:"state,omitempty"`
+}
+
+// LedgerBillMarkRequestState Left out to clear.
+type LedgerBillMarkRequestState string
+
+// LedgerBillNewEntry defines model for LedgerBillNewEntry.
+type LedgerBillNewEntry struct {
+	AccountId  string  `json:"accountId"`
+	CategoryId *string `json:"categoryId,omitempty"`
+}
+
+// LedgerBillOccurrence defines model for LedgerBillOccurrence.
+type LedgerBillOccurrence struct {
+	Autopay  bool    `json:"autopay"`
+	BillId   string  `json:"billId"`
+	Currency string  `json:"currency"`
+	Date     string  `json:"date"`
+	Expected int64   `json:"expected"`
+	Mark     *string `json:"mark,omitempty"`
+
+	// Matches Ids of unlinked expenses that are exactly what is left or what was expected.
+	Matches     *[]string                  `json:"matches,omitempty"`
+	Name        string                     `json:"name"`
+	Outstanding int64                      `json:"outstanding"`
+	Overdue     bool                       `json:"overdue"`
+	Paid        int64                      `json:"paid"`
+	Payee       *string                    `json:"payee,omitempty"`
+	Payments    []LedgerBillPayment        `json:"payments"`
+	Status      LedgerBillOccurrenceStatus `json:"status"`
+	Variable    bool                       `json:"variable"`
+}
+
+// LedgerBillOccurrenceStatus defines model for LedgerBillOccurrence.Status.
+type LedgerBillOccurrenceStatus string
+
+// LedgerBillOccurrenceList defines model for LedgerBillOccurrenceList.
+type LedgerBillOccurrenceList struct {
+	Occurrences []LedgerBillOccurrence `json:"occurrences"`
+}
+
+// LedgerBillPayment defines model for LedgerBillPayment.
+type LedgerBillPayment struct {
+	Amount int64  `json:"amount"`
+	BillId string `json:"billId"`
+	Date   string `json:"date"`
+	Id     string `json:"id"`
+
+	// Linked False when the transaction it pointed to has been deleted; the payment still counts.
+	Linked        bool    `json:"linked"`
+	Note          *string `json:"note,omitempty"`
+	Occurrence    string  `json:"occurrence"`
+	TransactionId *string `json:"transactionId,omitempty"`
+}
+
+// LedgerBillPaymentRequest defines model for LedgerBillPaymentRequest.
+type LedgerBillPaymentRequest struct {
+	Amount   int64               `json:"amount"`
+	ChangeId string              `json:"changeId"`
+	Date     string              `json:"date"`
+	NewEntry *LedgerBillNewEntry `json:"newEntry,omitempty"`
+	Note     *string             `json:"note,omitempty"`
+
+	// Occurrence The due date being paid toward.
+	Occurrence    string  `json:"occurrence"`
+	TransactionId *string `json:"transactionId,omitempty"`
+}
+
+// LedgerBillRequest defines model for LedgerBillRequest.
+type LedgerBillRequest struct {
+	AccountId *string `json:"accountId,omitempty"`
+
+	// Amount Expected amount in minor units; 0 only with variable.
+	Amount     int64   `json:"amount"`
+	Archived   *bool   `json:"archived,omitempty"`
+	Autopay    *bool   `json:"autopay,omitempty"`
+	CategoryId *string `json:"categoryId,omitempty"`
+	ChangeId   string  `json:"changeId"`
+
+	// Currency Needed to make a bill; ignored when changing.
+	Currency    *string `json:"currency,omitempty"`
+	DueSoonDays *int    `json:"dueSoonDays,omitempty"`
+
+	// EffectiveFrom When changing: the day the new amount or schedule starts.
+	EffectiveFrom *string `json:"effectiveFrom,omitempty"`
+	GraceDays     *int    `json:"graceDays,omitempty"`
+	Name          string  `json:"name"`
+	Notes         *string `json:"notes,omitempty"`
+	Payee         *string `json:"payee,omitempty"`
+	PortalUrl     *string `json:"portalUrl,omitempty"`
+	Reference     *string `json:"reference,omitempty"`
+	Rule          *string `json:"rule,omitempty"`
+	Start         string  `json:"start"`
+	Variable      *bool   `json:"variable,omitempty"`
+}
+
+// LedgerBillTerms defines model for LedgerBillTerms.
+type LedgerBillTerms struct {
+	// Amount Expected amount in minor units; 0 when it varies.
+	Amount int64 `json:"amount"`
+
+	// From The first day these terms apply.
+	From string `json:"from"`
+
+	// Rule A repeat rule such as FREQ=MONTHLY. Left out for a single due date.
+	Rule *string `json:"rule,omitempty"`
+
+	// Start A due date the schedule counts from.
+	Start    string `json:"start"`
+	Variable bool   `json:"variable"`
 }
 
 // LedgerBudget defines model for LedgerBudget.
@@ -10479,6 +10815,24 @@ type MySettingList struct {
 	Settings []MySetting `json:"settings"`
 }
 
+// NameHealthCarerRequest defines model for NameHealthCarerRequest.
+type NameHealthCarerRequest struct {
+	// Carer The membership that may read.
+	Carer string `json:"carer"`
+
+	// EndsOn A day, when the access ends by itself.
+	EndsOn *string `json:"endsOn,omitempty"`
+
+	// Sections Leave out for every section.
+	Sections *[]NameHealthCarerRequestSections `json:"sections,omitempty"`
+
+	// Subject The membership the records belong to. Leave out for my own.
+	Subject *string `json:"subject,omitempty"`
+}
+
+// NameHealthCarerRequestSections defines model for NameHealthCarerRequest.Sections.
+type NameHealthCarerRequestSections string
+
 // NextMeeting defines model for NextMeeting.
 type NextMeeting struct {
 	Meeting *Meeting `json:"meeting,omitempty"`
@@ -11518,19 +11872,22 @@ type RoutineStepDurationKind string
 
 // SafeJourney defines model for SafeJourney.
 type SafeJourney struct {
-	CheckInEveryMin int             `json:"checkInEveryMin"`
-	ClosedAt        string          `json:"closedAt"`
-	Destination     string          `json:"destination"`
-	ExpiresAt       string          `json:"expiresAt"`
-	Extensions      int             `json:"extensions"`
-	GraceMin        int             `json:"graceMin"`
-	Id              string          `json:"id"`
-	Mine            bool            `json:"mine"`
-	NextCheckInAt   string          `json:"nextCheckInAt"`
-	Position        *SafetyPosition `json:"position,omitempty"`
-	Practice        bool            `json:"practice"`
-	ShareLocation   *bool           `json:"shareLocation,omitempty"`
-	StartedAt       string          `json:"startedAt"`
+	CheckInEveryMin int    `json:"checkInEveryMin"`
+	ClosedAt        string `json:"closedAt"`
+	Destination     string `json:"destination"`
+
+	// DetectsArrival True on my own journey when arriving at its place ends it by itself.
+	DetectsArrival *bool           `json:"detectsArrival,omitempty"`
+	ExpiresAt      string          `json:"expiresAt"`
+	Extensions     int             `json:"extensions"`
+	GraceMin       int             `json:"graceMin"`
+	Id             string          `json:"id"`
+	Mine           bool            `json:"mine"`
+	NextCheckInAt  string          `json:"nextCheckInAt"`
+	Position       *SafetyPosition `json:"position,omitempty"`
+	Practice       bool            `json:"practice"`
+	ShareLocation  *bool           `json:"shareLocation,omitempty"`
+	StartedAt      string          `json:"startedAt"`
 
 	// State active, arrived, ended or missed.
 	State     string               `json:"state"`
@@ -11554,7 +11911,10 @@ type SafeJourneyInput struct {
 
 	// Destination A label of up to 80 characters; never coordinates.
 	Destination *string `json:"destination,omitempty"`
-	DurationMin int     `json:"durationMin"`
+
+	// DestinationPlaceId Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers.
+	DestinationPlaceId *string `json:"destinationPlaceId,omitempty"`
+	DurationMin        int     `json:"durationMin"`
 
 	// GraceMin 0 for the default of 10, up to 60.
 	GraceMin *int  `json:"graceMin,omitempty"`
@@ -13539,6 +13899,15 @@ type ListLauncherRequestsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
 }
 
+// ListLedgerBillOccurrencesParams defines parameters for ListLedgerBillOccurrences.
+type ListLedgerBillOccurrencesParams struct {
+	// From First day, such as 2026-12-01.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last day, inclusive.
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // GetLedgerBudgetReportParams defines parameters for GetLedgerBudgetReport.
 type GetLedgerBudgetReportParams struct {
 	// Day Any day in the period, such as 2026-12-24.
@@ -14075,6 +14444,9 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
+// NameHealthCarerJSONRequestBody defines body for NameHealthCarer for application/json ContentType.
+type NameHealthCarerJSONRequestBody = NameHealthCarerRequest
+
 // AddHealthConditionJSONRequestBody defines body for AddHealthCondition for application/json ContentType.
 type AddHealthConditionJSONRequestBody = AddHealthConditionRequest
 
@@ -14158,6 +14530,18 @@ type CreateLedgerAccountJSONRequestBody = LedgerAccountRequest
 
 // UpdateLedgerAccountJSONRequestBody defines body for UpdateLedgerAccount for application/json ContentType.
 type UpdateLedgerAccountJSONRequestBody = LedgerAccountUpdate
+
+// CreateLedgerBillJSONRequestBody defines body for CreateLedgerBill for application/json ContentType.
+type CreateLedgerBillJSONRequestBody = LedgerBillRequest
+
+// UpdateLedgerBillJSONRequestBody defines body for UpdateLedgerBill for application/json ContentType.
+type UpdateLedgerBillJSONRequestBody = LedgerBillRequest
+
+// MarkLedgerBillOccurrenceJSONRequestBody defines body for MarkLedgerBillOccurrence for application/json ContentType.
+type MarkLedgerBillOccurrenceJSONRequestBody = LedgerBillMarkRequest
+
+// AddLedgerBillPaymentJSONRequestBody defines body for AddLedgerBillPayment for application/json ContentType.
+type AddLedgerBillPaymentJSONRequestBody = LedgerBillPaymentRequest
 
 // CreateLedgerBudgetJSONRequestBody defines body for CreateLedgerBudget for application/json ContentType.
 type CreateLedgerBudgetJSONRequestBody = LedgerBudgetRequest

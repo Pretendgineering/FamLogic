@@ -13,6 +13,8 @@
 
     <application
         android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="FamLogic Launcher"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <!-- A Home screen the person chooses in Android's own settings; nothing here replaces it without their choice. -->
