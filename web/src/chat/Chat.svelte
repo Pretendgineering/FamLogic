@@ -317,9 +317,10 @@
   const supervisedNow = (id: string) => (sup?.mine ?? []).some((i) => i.supervised.membershipId === id && i.endAt === '');
 </script>
 
+<div class="two">
+  <div class="side">
 <Card title="Chat">
   <div class="stack">
-    <p class="quiet">{sealedStatement}</p>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#if note}<Banner kind="info">{note}</Banner>{/if}
     {#if reportNote}<Banner kind="info">{reportNote}</Banner>{/if}
@@ -337,9 +338,24 @@
         {/each}
       </ul>
     </nav>
+    <p class="quiet">{sealedStatement}</p>
   </div>
 </Card>
 
+<Card title="Start a conversation">
+  <div class="stack">
+    <fieldset>
+      <legend>Who to talk with</legend>
+      {#each others as m (m.membershipId)}
+        <label class="check"><input type="checkbox" checked={withIds.includes(m.membershipId)} onchange={(e) => (withIds = e.currentTarget.checked ? [...withIds, m.membershipId] : withIds.filter((x) => x !== m.membershipId))} /> {m.displayName}</label>
+      {/each}
+    </fieldset>
+    {#if withIds.length > 1}<label class="f">Name for the conversation <input bind:value={title} maxlength="60" /></label>{/if}
+    <div class="acts"><Button busy={busy === 'start'} onclick={() => void start()}>Start</Button></div>
+  </div>
+</Card>
+  </div>
+  <div class="main">
 {#if current}
   <Card title={conversationName(current, group.membershipId)}>
     <div class="stack">
@@ -533,51 +549,6 @@
   </Card>
 {/if}
 
-{#if canModerate}
-  <Card title="Reported messages">
-    <div class="stack">
-      <p class="quiet">Only people a Group Admin has chosen to review reports see this. Opening a report shows the reported message and nothing else from its conversation, and each time it is opened is recorded for the next reviewer to see.</p>
-      {#if reports.length === 0}<p class="quiet">Nothing has been reported.</p>{/if}
-      <ul class="plain">
-        {#each reports as r (r.id)}
-          <li>
-            <strong>{r.reporter}</strong>: {r.reason} <span class="quiet">{reportStateLine(r.state)}, {sentAt(r.createdAt)}</span>
-            {#if r.state === 'open'}<Button variant="secondary" busy={busy === `o${r.id}`} onclick={() => void openReview(r.id)}>Review</Button>{/if}
-          </li>
-        {/each}
-      </ul>
-      {#if review}
-        <div class="stack" role="group" aria-label="Reviewing a report">
-          <p><strong>{review.sender}</strong> wrote, {sentAt(review.sentAt)}:</p>
-          {#if review.held}<p>{review.deleted ? '(deleted) ' : ''}{review.text}</p>{:else}<p class="quiet">The content is no longer held.</p>{/if}
-          {#if review.versions.length > 0}
-            <ul class="plain sub" aria-label="Earlier versions">{#each review.versions as v (v.replacedAt)}<li>{v.text} <span class="quiet">replaced {sentAt(v.replacedAt)}</span></li>{/each}</ul>
-          {/if}
-          <p class="quiet">Opened by: {review.reads.map((x) => `${x.reviewer} ${sentAt(x.at)}`).join(', ')}</p>
-          <div class="acts">
-            <Button variant="secondary" busy={busy === `x${review.report.id}`} onclick={() => void resolve(review!.report.id, false)}>Dismiss report</Button>
-            <Button busy={busy === `x${review.report.id}`} onclick={() => void resolve(review!.report.id, true)}>Remove for everyone</Button>
-            <Button variant="secondary" onclick={() => (review = null)}>Close</Button>
-          </div>
-        </div>
-      {/if}
-    </div>
-  </Card>
-{/if}
-
-<Card title="Start a conversation">
-  <div class="stack">
-    <fieldset>
-      <legend>Who to talk with</legend>
-      {#each others as m (m.membershipId)}
-        <label class="check"><input type="checkbox" checked={withIds.includes(m.membershipId)} onchange={(e) => (withIds = e.currentTarget.checked ? [...withIds, m.membershipId] : withIds.filter((x) => x !== m.membershipId))} /> {m.displayName}</label>
-      {/each}
-    </fieldset>
-    {#if withIds.length > 1}<label class="f">Name for the conversation <input bind:value={title} maxlength="60" /></label>{/if}
-    <div class="acts"><Button busy={busy === 'start'} onclick={() => void start()}>Start</Button></div>
-  </div>
-</Card>
-
 {#if current?.viaSupervision && supervisedPolls.length > 0}
   <Card title="Polls in this conversation">
     <p class="quiet">Polls asked while supervision was on. You can read them, not vote. Who voted in an anonymous poll is never shown.</p>
@@ -623,6 +594,41 @@
     </ul>
   </Card>
 {/if}
+  </div>
+</div>
+
+{#if canModerate}
+  <Card title="Reported messages">
+    <div class="stack">
+      <p class="quiet">Only people a Group Admin has chosen to review reports see this. Opening a report shows the reported message and nothing else from its conversation, and each time it is opened is recorded for the next reviewer to see.</p>
+      {#if reports.length === 0}<p class="quiet">Nothing has been reported.</p>{/if}
+      <ul class="plain">
+        {#each reports as r (r.id)}
+          <li>
+            <strong>{r.reporter}</strong>: {r.reason} <span class="quiet">{reportStateLine(r.state)}, {sentAt(r.createdAt)}</span>
+            {#if r.state === 'open'}<Button variant="secondary" busy={busy === `o${r.id}`} onclick={() => void openReview(r.id)}>Review</Button>{/if}
+          </li>
+        {/each}
+      </ul>
+      {#if review}
+        <div class="stack" role="group" aria-label="Reviewing a report">
+          <p><strong>{review.sender}</strong> wrote, {sentAt(review.sentAt)}:</p>
+          {#if review.held}<p>{review.deleted ? '(deleted) ' : ''}{review.text}</p>{:else}<p class="quiet">The content is no longer held.</p>{/if}
+          {#if review.versions.length > 0}
+            <ul class="plain sub" aria-label="Earlier versions">{#each review.versions as v (v.replacedAt)}<li>{v.text} <span class="quiet">replaced {sentAt(v.replacedAt)}</span></li>{/each}</ul>
+          {/if}
+          <p class="quiet">Opened by: {review.reads.map((x) => `${x.reviewer} ${sentAt(x.at)}`).join(', ')}</p>
+          <div class="acts">
+            <Button variant="secondary" busy={busy === `x${review.report.id}`} onclick={() => void resolve(review!.report.id, false)}>Dismiss report</Button>
+            <Button busy={busy === `x${review.report.id}`} onclick={() => void resolve(review!.report.id, true)}>Remove for everyone</Button>
+            <Button variant="secondary" onclick={() => (review = null)}>Close</Button>
+          </div>
+        </div>
+      {/if}
+    </div>
+  </Card>
+{/if}
+
 
 {#if blocked.length > 0}
   <Card title="People you blocked">
@@ -688,6 +694,11 @@
 <QuickAdd {api} groupId={group.groupId} open={makeOpen} initial={makeText} title="Make a task or event" onclose={() => (makeOpen = false)} onsaved={(t) => { makeOpen = false; note = t; }} />
 
 <style>
+  .two { display: grid; gap: var(--s3); align-items: start; }
+  .side, .main { min-width: 0; }
+  @media (min-width: 900px) {
+    .two { grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr); }
+  }
   .f { display: grid; gap: var(--s1); min-width: 0; }
   .f textarea, .f input, .f select { min-width: 0; font: inherit; min-height: var(--control-min); }
   fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; }
