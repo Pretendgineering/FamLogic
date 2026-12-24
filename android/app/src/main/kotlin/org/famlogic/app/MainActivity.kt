@@ -64,7 +64,7 @@ class MainActivity : ComponentActivity() {
         org.famlogic.app.alerts.AlertsController.resume(this)
         org.famlogic.app.location.LocationShareController.resume(this)
         setContent {
-            androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.notices.LocalDeviceAlerts provides deviceAlerts, org.famlogic.feature.notices.LocalDeviceLocation provides deviceLocation) {
+            androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.notices.LocalDeviceAlerts provides deviceAlerts, org.famlogic.feature.notices.LocalDeviceLocation provides deviceLocation, org.famlogic.feature.chat.LocalChatDevice provides chatDevice) {
                 ShellRoot(vm.model)
             }
         }
@@ -74,6 +74,32 @@ class MainActivity : ComponentActivity() {
     private val permissionAsk = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         permissionDone?.invoke(ok)
         permissionDone = null
+    }
+
+    private var filesDone: ((List<android.net.Uri>) -> Unit)? = null
+    private val filesAsk = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { uris ->
+        filesDone?.invoke(uris)
+        filesDone = null
+    }
+    private var micDone: ((Boolean) -> Unit)? = null
+    private val micAsk = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        micDone?.invoke(ok)
+        micDone = null
+    }
+
+    /** Chat's file chooser, microphone and speaker. */
+    private val chatDevice by lazy {
+        org.famlogic.app.chat.AppChatDevice(
+            this,
+            chooseFiles = { done -> filesDone = done; filesAsk.launch("*/*") },
+            askMicrophone = { done -> micDone = done; micAsk.launch(android.Manifest.permission.RECORD_AUDIO) },
+        )
+    }
+
+    override fun onPause() {
+        super.onPause()
+        chatDevice.stopRecording()
+        chatDevice.stopPlaying()
     }
 
     private var locationDone: ((Boolean) -> Unit)? = null
