@@ -31,7 +31,7 @@ fun SetUpDevice(onChoose: (DeviceKind) -> Unit, modifier: Modifier = Modifier) {
             FamCard {
                 FamText(k.title, style = FamTextStyle.Card)
                 FamText(k.words, style = FamTextStyle.Hint, color = Fam.colors.muted)
-                FamButton("Use as ${k.title.lowercase()}", { onChoose(k) })
+                FamButton(k.button, { onChoose(k) })
             }
         }
     }

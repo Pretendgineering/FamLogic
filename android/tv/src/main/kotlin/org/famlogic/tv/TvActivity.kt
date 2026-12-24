@@ -113,12 +113,12 @@ class TvActivity : Activity() {
         val card = TvLook.card(
             this,
             TvLook.title(this, TvSetup.TITLE),
-            TvLook.line(this, TvSetup.STEP_ONE, muted = true).apply { setPadding(0, 16, 0, 8) },
-            TvLook.line(this, TvSetup.STEP_TWO, muted = true).apply { setPadding(0, 0, 0, 24) },
+            TvLook.line(this, TvSetup.STEP_ONE, muted = true).apply { setPadding(0, 8, 0, 4) },
+            TvLook.line(this, TvSetup.STEP_TWO, muted = true).apply { setPadding(0, 0, 0, 16) },
             field.also { it.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) },
-            TvLook.line(this, error ?: "", problem = true).apply { setPadding(0, 16, 0, 0) },
+            *(if (error.isNullOrEmpty()) emptyArray() else arrayOf(TvLook.line(this, error, problem = true).apply { setPadding(0, 16, 0, 16) })),
             TvLook.button(this, TvSetup.CONNECT, main = true) { connect(field.text.toString()) },
-            TvLook.line(this, TvSetup.REMOTE_HINT, muted = true).apply { setPadding(0, 24, 0, 0) },
+            TvLook.line(this, TvSetup.REMOTE_HINT, muted = true).apply { setPadding(0, 16, 0, 0) },
         )
         centred(card)
         field.requestFocus()

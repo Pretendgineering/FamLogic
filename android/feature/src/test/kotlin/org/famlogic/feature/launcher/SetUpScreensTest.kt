@@ -57,7 +57,7 @@ class SetUpScreensTest {
     fun choosingAKindReportsIt() {
         var got: DeviceKind? = null
         rule.setContent { FamTheme(UiPrefs(), systemDark = false) { SetUpDevice(onChoose = { got = it }) } }
-        rule.onNodeWithText("Use as a child's tablet").performClick()
+        rule.onNodeWithText("This is a child's tablet").performClick()
         assertEquals(DeviceKind.Kids, got)
     }
 }

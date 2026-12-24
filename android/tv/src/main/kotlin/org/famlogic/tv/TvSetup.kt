@@ -7,8 +7,8 @@ package org.famlogic.tv
  */
 object TvSetup {
     const val TITLE = "Set up this TV"
-    const val STEP_ONE = "1. Type the address of your FamLogic server, for example famlogic.home."
-    const val STEP_TWO = "2. The TV then shows a code. A grown-up enters it under Family Display on the web."
+    const val STEP_ONE = "1. Type your FamLogic server address."
+    const val STEP_TWO = "2. The TV shows a code. A grown-up enters it under Family Display on the web."
     const val CONNECT = "Connect"
-    const val REMOTE_HINT = "Use the arrows and OK on the remote. Menu changes the server later."
+    const val REMOTE_HINT = "Use the arrows and OK. Menu changes the server later."
 }
