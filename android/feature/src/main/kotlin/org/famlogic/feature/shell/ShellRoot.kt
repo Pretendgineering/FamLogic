@@ -346,6 +346,8 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
         return
     }
     FamText("Groups", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
+    // On a device set up by the launcher, what the device is and the Home app come first, not buried in a part.
+    org.famlogic.feature.launcher.LocalThisDevice.current?.let { org.famlogic.feature.launcher.ThisDeviceCard(it) }
     if (state.groups.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
             for (g in state.groups) GroupRow(g, g.groupId == state.activeGroupId, state.unread[g.groupId] ?: 0) { model.choose(g.groupId) }
@@ -505,10 +507,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, active.isGroupAdmin, LocalChangesSeen.current) { model.vault.open(active.groupId, active.isGroupAdmin) }
             org.famlogic.feature.vault.VaultCard(model.vault)
         }
-        GroupFeature.Appearance -> {
-            AppearanceCard(state.prefs, systemDark, model::setPrefs)
-            org.famlogic.feature.launcher.LocalThisDevice.current?.let { org.famlogic.feature.launcher.ThisDeviceCard(it) }
-        }
+        GroupFeature.Appearance -> AppearanceCard(state.prefs, systemDark, model::setPrefs)
     }
     if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)

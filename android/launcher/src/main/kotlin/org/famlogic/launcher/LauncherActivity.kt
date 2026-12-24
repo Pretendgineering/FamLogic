@@ -255,7 +255,10 @@ class LauncherActivity : ComponentActivity() {
                     }
                     car.active && !famlogic -> CarHome(vm.car, accountName = main?.me?.username ?: "this account", onOpen = ::openCar, onFamLogic = { famlogic = true })
                     l.global.bedtime || l.global.windDown -> CalmPage(if (l.global.bedtime) "It is bedtime." else "Bedtime is soon.") { apps = false }
-                    main != null && shell.activeGroupId != null && step != SetupStep.Done -> when (step) {
+                    // The device question comes first, before the server address and sign-in. Picking a child's device and
+                    // the Home app need a signed-in group, so those two wait for it.
+                    step == SetupStep.Kind || step == SetupStep.SharedScreen ||
+                        (main != null && shell.activeGroupId != null && step != SetupStep.Done) -> when (step) {
                         SetupStep.Kind -> SetUpDevice(onChoose = { k ->
                             kindStore.setKind(k); kind = k
                             if (k == DeviceKind.Easy) vm.settings.save(vm.settings.load().copy(mode = UiMode.Easy))

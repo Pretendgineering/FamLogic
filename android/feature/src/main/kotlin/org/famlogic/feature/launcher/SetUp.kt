@@ -20,13 +20,13 @@ import org.famlogic.core.ui.FamTextStyle
 
 /**
  * The first thing after signing in on a device: what is it? One question, one tap, and the answer can be changed
- * later from Settings, under Appearance, "This device". Nothing is saved on the server and nothing is restricted by it.
+ * later from the top of Groups, "This device". Nothing is saved on the server and nothing is restricted by it.
  */
 @Composable
 fun SetUpDevice(onChoose: (DeviceKind) -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.verticalScroll(rememberScrollState()).padding(Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         FamText("Set up this device", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
-        FamText("What is this device? You can change this later in Settings.", color = Fam.colors.muted)
+        FamText("What is this device? You can change this later at the top of Groups.", color = Fam.colors.muted)
         DeviceKind.entries.forEach { k ->
             FamCard {
                 FamText(k.title, style = FamTextStyle.Card)
@@ -43,7 +43,7 @@ fun HomeAppStep(onChoose: () -> Unit, onLater: () -> Unit, modifier: Modifier = 
     Column(modifier.verticalScroll(rememberScrollState()).padding(Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         FamCard(title = "Make FamLogic your Home app") {
             FamText("Then the Home button on this device opens FamLogic. Android asks you to confirm, and you can pick another Home app at any time.")
-            FamText("To change it later, open Settings, then Appearance, then This device.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            FamText("To change it later, open Groups, the first page in Settings, and look for This device at the top.", style = FamTextStyle.Hint, color = Fam.colors.muted)
             FamButton("Choose the Home app", onChoose)
             FamButton("Not now", onLater, kind = ButtonKind.Secondary)
         }
@@ -74,7 +74,7 @@ class ThisDevice(
 /** Set by the launcher only; the phone app has no Home screen of its own to set up, so it shows nothing there. */
 val LocalThisDevice = staticCompositionLocalOf<ThisDevice?> { null }
 
-/** Settings, under Appearance: what this device is, and the two ways back. */
+/** At the top of Groups: what this device is, and the two ways back. */
 @Composable
 fun ThisDeviceCard(d: ThisDevice) {
     FamCard(title = "This device") {
