@@ -1,6 +1,12 @@
 package org.famlogic.core.alerts
 
 import kotlinx.coroutines.test.runTest
+import org.famlogic.core.api.models.SafetyPosition
+import org.famlogic.core.api.models.SafetySos
+import org.famlogic.core.api.models.SafetySosRecipient
+import org.famlogic.core.api.models.SafetySosRespondRequest
+import org.famlogic.core.safety.SafetyBackend
+import org.famlogic.core.session.ShellProblem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -101,5 +107,102 @@ class AlertPumpTest {
         var shown = 0
         try { AlertPump({ broken }, { shown++ }).drain(); throw AssertionError("expected a failure") } catch (_: java.io.IOException) {}
         assertEquals("shown before it was confirmed", 1, shown)
+    }
+}
+
+class SosPageTest {
+    private fun sos(state: SafetySos.State = SafetySos.State.active, response: String = "", practice: Boolean = false, position: SafetyPosition? = null, subject: String = "Sam") =
+        SafetySos(
+            id = "sos_1", subject = subject, subjectId = "m_1", note = "At the bus stop.", practice = practice, state = state,
+            at = "2026-12-24T10:00:00Z", lastSentAt = "2026-12-24T10:00:00Z", resolvedAt = "",
+            recipients = listOf(SafetySosRecipient("m_2", "Robin", SafetySosRecipient.State.sent, "2026-12-24T10:00:00Z", response, if (response == "on_my_way") 10 else 0, "")),
+            position = position,
+        )
+
+    private class Fake(var sos: List<SafetySos>) : SafetyBackend {
+        val answers = mutableListOf<Pair<SafetySosRespondRequest.Response, Int>>()
+        var fail: Exception? = null
+        override suspend fun sos(groupId: String): List<SafetySos> { fail?.let { throw it }; return sos }
+        override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int): SafetySos {
+            fail?.let { throw it }
+            answers += response to etaMin
+            sos = sos.map { it.copy(recipients = it.recipients.map { r -> r.copy(response = response.value, etaMin = etaMin) }) }
+            return sos.first()
+        }
+    }
+
+    @Test fun anActiveSosRingsUntilIAnswer() = runTest {
+        val f = Fake(listOf(sos()))
+        val page = SosPage({ f }, "grp_1", "sos_1")
+        val v = page.load()
+        assertTrue(v.ringing)
+        assertEquals("Sam needs help.", v.headline)
+        assertEquals("At the bus stop.", v.note)
+        val after = page.seen()
+        assertFalse(after.ringing)
+        assertEquals("Robin: Sent, has seen it", after.answer)
+        assertEquals(listOf(SafetySosRespondRequest.Response.seen to 0), f.answers)
+    }
+
+    @Test fun onMyWaySendsMyOwnEstimateWithinTheServersRange() = runTest {
+        val f = Fake(listOf(sos()))
+        val page = SosPage({ f }, "grp_1", "sos_1")
+        page.load()
+        val v = page.onMyWay(20)
+        assertEquals("Robin: Sent, on the way, about 20 minutes", v.answer)
+        page.onMyWay(500)
+        assertEquals(120, f.answers.last().second)
+        page.onMyWay(0)
+        assertEquals(1, f.answers.last().second)
+    }
+
+    @Test fun anEndedOrPracticeSosNeverRings() = runTest {
+        assertFalse(SosPage({ Fake(listOf(sos(state = SafetySos.State.resolved))) }, "g", "sos_1").load().ringing)
+        assertTrue(SosPage({ Fake(listOf(sos(state = SafetySos.State.resolved))) }, "g", "sos_1").load().ended)
+        assertFalse(SosPage({ Fake(listOf(sos(practice = true))) }, "g", "sos_1").load().ringing)
+    }
+
+    @Test fun anSosAnsweredOnAnotherDeviceStopsRinging() = runTest {
+        assertFalse(SosPage({ Fake(listOf(sos(response = "seen"))) }, "g", "sos_1").load().ringing)
+    }
+
+    @Test fun anSosThatIsGoneSaysSoAndStops() = runTest {
+        val v = SosPage({ Fake(emptyList()) }, "g", "sos_1").load()
+        assertTrue(v.missing)
+        assertFalse(v.ringing)
+        assertEquals(SosWords.NOT_FOUND, v.message)
+    }
+
+    @Test fun directionsNeedAPositionAndAnActiveRealSos() = runTest {
+        val p = SafetyPosition(51.5, -0.1, 20.0, "2026-12-24T10:00:00Z", true)
+        assertTrue(SosPage({ Fake(listOf(sos(position = p))) }, "g", "sos_1").load().canDirections)
+        assertFalse(SosPage({ Fake(listOf(sos())) }, "g", "sos_1").load().canDirections)
+        assertFalse(SosPage({ Fake(listOf(sos(state = SafetySos.State.resolved, position = p))) }, "g", "sos_1").load().canDirections)
+    }
+
+    @Test fun aLostConnectionKeepsWhatWasShownAndSaysSo() = runTest {
+        val f = Fake(listOf(sos()))
+        val page = SosPage({ f }, "g", "sos_1")
+        page.load()
+        f.fail = ShellProblem("Cannot reach the server. Check the connection and try again.", offline = true)
+        val v = page.seen()
+        assertTrue(v.ringing)
+        assertTrue(v.failed)
+        assertEquals("Cannot reach the server. Check the connection and try again.", v.message)
+        assertFalse(SosPage({ f }, "g", "sos_1").load().ringing)
+        assertTrue(SosPage({ f }, "g", "sos_1").load().failed)
+    }
+
+    @Test fun onlyAnUrgentSosAlertGetsTheSosChannelAndNeverNamesAPlace() {
+        val a = Alert("n1", "g", "urgent", "t", "sos", "sos_1")
+        assertTrue(a.isSos)
+        assertEquals(AlertChannel.Sos, AlertChannel.of(a))
+        assertEquals("SOS", AlertWords.title(a))
+        assertEquals(SosWords.LOCK_SCREEN_BODY, AlertWords.body(a))
+        assertFalse(Alert("n2", "g", "urgent", "t").isSos)
+        assertEquals(AlertChannel.Urgent, AlertChannel.of(Alert("n2", "g", "urgent", "t")))
+        assertFalse(Alert("n3", "g", "important", "t", "sos", "sos_1").isSos)
+        for (t in listOf(SosWords.EMERGENCY, SosWords.ENDED, SosWords.NOT_FOUND, SosWords.PRACTICE, SosWords.LOCK_SCREEN_BODY, SosWords.UNKNOWN_HEADLINE))
+            assertTrue(t, t.first().isUpperCase() && t.endsWith("."))
     }
 }

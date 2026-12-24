@@ -2,13 +2,14 @@ package org.famlogic.core.alerts
 
 /** The three notification channels. Urgent safety alerts get the highest importance the system offers. */
 enum class AlertChannel(val id: String, val label: String, val about: String, val importance: Int) {
+    Sos("alerts_sos", "SOS", "Someone you watch over needs help. It rings over the lock screen until you answer, and it comes through quiet hours and muting.", 4),
     Urgent("alerts_urgent", "Urgent alerts", "Safety alerts that must reach you. They come through quiet hours and muting.", 4),
     Important("alerts_important", "Important alerts", "Things that need you soon.", 3),
     Normal("alerts_normal", "Other alerts", "Everything else you chose to be alerted about.", 3),
     ;
 
     companion object {
-        fun of(a: Alert) = when (a.priority) {
+        fun of(a: Alert) = if (a.isSos) Sos else when (a.priority) {
             "urgent" -> Urgent
             "important" -> Important
             else -> Normal
@@ -24,11 +25,12 @@ object AlertWords {
     const val TITLE = "FamLogic"
     const val URGENT_TITLE = "Urgent"
 
-    fun title(a: Alert) = if (a.urgent) URGENT_TITLE else TITLE
+    fun title(a: Alert) = if (a.isSos) SosWords.LOCK_SCREEN_TITLE else if (a.urgent) URGENT_TITLE else TITLE
 
     fun body(a: Alert): String {
         val c = a.category ?: return "You have a new alert."
         return when (c) {
+            "sos" -> SosWords.LOCK_SCREEN_BODY
             "safety" -> "A safety alert needs you."
             "chat" -> "You have a new message."
             "calendar" -> "Something changed on the calendar."
