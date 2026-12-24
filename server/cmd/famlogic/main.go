@@ -451,6 +451,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		_, err := taskSvc.Arrived(ctx, group, account, place)
 		return err
 	}
+	taskSvc.ChoreFor = choreSvc.OpenFor
 	taskSvc.PlaceKnown = func(ctx context.Context, a records.Actor, place string) bool {
 		_, err := placeSvc.Get(ctx, a, place)
 		return err == nil

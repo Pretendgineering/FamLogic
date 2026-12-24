@@ -45,14 +45,20 @@ func (s *Service) Arrived(ctx context.Context, group, account, place string) (in
 		if t.Status != StatusOpen || t.PlaceID != place {
 			continue
 		}
-		who := t.Assignees
-		if len(who) == 0 {
-			who = []string{t.Owner}
-		}
 		mine := false
-		for _, m := range who {
-			if m == member {
-				mine = true
+		isChore := false
+		if s.ChoreFor != nil {
+			isChore, mine = s.ChoreFor(ctx, group, t.ID, member)
+		}
+		if !isChore {
+			who := t.Assignees
+			if len(who) == 0 {
+				who = []string{t.Owner}
+			}
+			for _, m := range who {
+				if m == member {
+					mine = true
+				}
 			}
 		}
 		if !mine {
