@@ -144,6 +144,22 @@ func TestHouseholdBillsAPI(t *testing.T) {
 	if rec := do(h, "POST", pb, jt.Token, own); rec.Code != 201 || !strings.Contains(rec.Body.String(), `"choreLead":3`) {
 		t.Fatalf("a personal bill with a private chore: %d %s", rec.Code, rec.Body)
 	}
+	// the look ahead: the family's bills show what falls due, a teenager sees nothing, the days are checked
+	var fc LedgerForecast
+	rec = do(h, "GET", hb+"/forecast?days=30&period=week", pt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &fc)
+	if rec.Code != 200 || len(fc.Items) == 0 || fc.Period != "week" || len(fc.Accounts) != 0 {
+		t.Fatalf("the family's forecast: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", hb+"/forecast", mt.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Water") {
+		t.Fatalf("a teenager saw the family's forecast: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", hb+"/forecast?days=3", pt.Token, nil); rec.Code != 400 {
+		t.Fatalf("a window of three days: %d", rec.Code)
+	}
+	if rec := do(h, "GET", hb+"/forecast?days=x", pt.Token, nil); rec.Code != 400 {
+		t.Fatalf("days that is not a number: %d", rec.Code)
+	}
 	if rec := do(h, "DELETE", hb+"/"+cb.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("removing the chore bill: %d", rec.Code)
 	}

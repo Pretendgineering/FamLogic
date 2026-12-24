@@ -22884,6 +22884,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/bills/forecast:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLedgerForecast
+      summary: "Look ahead at what is coming due"
+      description: "A look ahead over what is already recorded: bills still to pay, subscriptions about to renew (never cancelled ones), the cash accounts today (checking, savings and cash), how each account runs if its bills are paid on their days, and what falls in each pay period. It guesses no income and moves no money. A past-due bill counts as due today; a bill with no amount yet is estimated from its last six settled due dates and marked as an estimate. Every currency stands alone. The family's bills have no accounts, so they show what falls due only."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: days, in: query, schema: {type: integer, minimum: 7, maximum: 180}, description: "How many days ahead. Default 60."}
+        - {name: period, in: query, schema: {type: string, enum: [week, fortnight, month]}, description: "The pay period to group by. Default month."}
+      responses:
+        '200':
+          description: The forecast.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerForecast'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/ledger/bills/{billId}:
     parameters:
       - name: groupId
@@ -23561,6 +23603,48 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills/forecast:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getHouseholdForecast
+      summary: "The family's bills - Look ahead at what is coming due"
+      description: "A look ahead over what is already recorded: bills still to pay, subscriptions about to renew (never cancelled ones), the cash accounts today (checking, savings and cash), how each account runs if its bills are paid on their days, and what falls in each pay period. It guesses no income and moves no money. A past-due bill counts as due today; a bill with no amount yet is estimated from its last six settled due dates and marked as an estimate. Every currency stands alone. The family's bills have no accounts, so they show what falls due only."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: days, in: query, schema: {type: integer, minimum: 7, maximum: 180}, description: "How many days ahead. Default 60."}
+        - {name: period, in: query, schema: {type: string, enum: [week, fortnight, month]}, description: "The pay period to group by. Default month."}
+      responses:
+        '200':
+          description: The forecast.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerForecast'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
           content:
             application/json:
               schema:
@@ -40960,6 +41044,71 @@ components:
           type: array
           items: {type: string}
           description: "Ids of unlinked expenses that are exactly what is left or what was expected."
+    LedgerForecastItem:
+      type: object
+      required: [date, kind, name, currency, amount, estimated, overdue]
+      properties:
+        date: {type: string, description: "The day it falls due; a past-due bill shows today."}
+        kind: {type: string, enum: [bill, subscription]}
+        name: {type: string}
+        currency: {type: string}
+        amount: {type: integer, format: int64, description: "Minor units still to pay."}
+        estimated: {type: boolean, description: "True when the bill has no amount yet and this is the average of its last settled due dates."}
+        overdue: {type: boolean}
+        accountId: {type: string}
+        billId: {type: string}
+        subscriptionId: {type: string}
+    LedgerForecastAccount:
+      type: object
+      required: [id, name, currency, balance, lowest, lowestOn, ending, short]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        balance: {type: integer, format: int64, description: "Balance today."}
+        lowest: {type: integer, format: int64, description: "The lowest balance if its bills are paid on their days; income is not guessed."}
+        lowestOn: {type: string}
+        ending: {type: integer, format: int64}
+        short: {type: boolean, description: "True when the lowest balance is below zero."}
+    LedgerForecastCurrency:
+      type: object
+      required: [currency, obligations, estimated, known, available, left, short]
+      properties:
+        currency: {type: string}
+        obligations: {type: integer, format: int64}
+        estimated: {type: integer, format: int64, description: "How much of the obligations is an estimate."}
+        known: {type: boolean, description: "False when there are no cash accounts in this currency to compare with."}
+        available: {type: integer, format: int64}
+        left: {type: integer, format: int64}
+        short: {type: boolean, description: "True when what falls due is more than the cash on hand."}
+    LedgerForecastWindow:
+      type: object
+      required: [currency, start, end, obligations, count]
+      properties:
+        currency: {type: string}
+        start: {type: string}
+        end: {type: string}
+        obligations: {type: integer, format: int64}
+        count: {type: integer}
+    LedgerForecast:
+      type: object
+      required: [from, to, period, items, currencies, accounts, periods]
+      properties:
+        from: {type: string}
+        to: {type: string}
+        period: {type: string, enum: [week, fortnight, month]}
+        items:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerForecastItem'}
+        currencies:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerForecastCurrency'}
+        accounts:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerForecastAccount'}
+        periods:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerForecastWindow'}
     LedgerBillOccurrenceList:
       type: object
       required: [occurrences]
