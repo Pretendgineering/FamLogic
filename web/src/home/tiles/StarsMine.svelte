@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // How many stars I have, in one group or several.
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership } from '../../api/client';
@@ -35,7 +36,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-stars" href={readOnly ? undefined : "#/tasks"} aria-label={readOnly ? undefined : "Open stars"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="rewards" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -51,7 +52,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-stars { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .n { font-weight: 700; font-size: var(--font-card); }
   .from { color: var(--c-muted); font-size: var(--font-hint); }

@@ -37,6 +37,7 @@ import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -108,7 +109,7 @@ private fun Invite(s: PeopleState, model: PeopleModel, onShare: (String) -> Unit
         for (p in s.presets) FamButton(p.label, { model.startRole(p.id) }, kind = if (p.id == s.startRole) ButtonKind.Primary else ButtonKind.Secondary)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        FamCheckbox(s.needsApproval, model::needsApproval, label = "A group admin approves them first")
+        FamSwitch(s.needsApproval, model::needsApproval, label = "A group admin approves them first")
         FamText("A group admin approves them first", modifier = Modifier.weight(1f))
     }
     FamButton("Make an invitation link", model::invite, busy = s.busy)

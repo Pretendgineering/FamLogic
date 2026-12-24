@@ -52,12 +52,13 @@ class SafetyGalleryTest {
     private val scope = CoroutineScope(Dispatchers.Unconfined)
     private val names = mapOf("m-1" to "Ash Cedar", "m-2" to "Birch Cedar", "m-3" to "Cleo Lake", "m1" to "Ash Cedar", "m2" to "Birch Cedar")
 
-    private data class Variant(val id: String, val qualifiers: String, val prefs: UiPrefs, val dark: Boolean)
+    private data class Variant(val id: String, val qualifiers: String, val prefs: UiPrefs, val dark: Boolean, val fontScale: Float = 1f)
     private val variants = listOf(
         Variant("phone", "w390dp-h2400dp-xxhdpi", UiPrefs(), false),
         Variant("easy-phone", "w390dp-h2800dp-xxhdpi", UiPrefs(mode = UiMode.Easy), false),
         Variant("dark-phone", "w390dp-h2400dp-xxhdpi", UiPrefs(), true),
         Variant("tablet", "w800dp-h1600dp-xhdpi", UiPrefs(), false),
+        Variant("large-text", "w390dp-h4200dp-xxhdpi", UiPrefs(), false, fontScale = 2f),
     )
 
     private fun gallery(screen: String, content: @Composable () -> Unit) {
@@ -65,7 +66,10 @@ class SafetyGalleryTest {
         for (v in variants) {
             RuntimeEnvironment.setQualifiers(v.qualifiers)
             captureRoboImage(File(out, "$screen-${v.id}.png").path) {
-                FamTheme(v.prefs, systemDark = v.dark) { Column(Modifier.padding(16.dp)) { content() } }
+                val d = androidx.compose.ui.platform.LocalDensity.current
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(d.density, v.fontScale)) {
+                    FamTheme(v.prefs, systemDark = v.dark) { Column(Modifier.padding(16.dp)) { content() } }
+                }
             }
         }
     }

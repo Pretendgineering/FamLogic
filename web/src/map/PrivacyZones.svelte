@@ -103,7 +103,7 @@
     {#if note}<Banner kind="info">{note}</Banner>{/if}
     <p class="quiet">Inside a private zone, people see less of you than you normally share. Only you can see this list. Where zones overlap, the most private one applies.</p>
     {#if loaded && zones.length === 0}
-      <EmptyState what="private zones yet" />
+      <EmptyState what="No private zones yet." />
     {:else}
       <ul class="plain">
         {#each zones as z (z.id)}

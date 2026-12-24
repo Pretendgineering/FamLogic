@@ -19,7 +19,12 @@ COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ .
 COPY --from=web /web/dist/ internal/webui/dist/
-RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w" -o /out/famlogic ./cmd/famlogic \
+# The release workflow passes the release version, so `famlogic --version`, /v1/ping and the Server page match the image tag.
+# Without it the version in the source is used.
+ARG VERSION=
+RUN LDFLAGS="-s -w"; \
+    if [ -n "$VERSION" ]; then LDFLAGS="$LDFLAGS -X github.com/pretendgineering/famlogic/server/internal/version.Version=$VERSION"; fi; \
+    CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "$LDFLAGS" -o /out/famlogic ./cmd/famlogic \
  && mkdir /out/data /out/keys
 
 FROM gcr.io/distroless/static-debian12:nonroot

@@ -174,7 +174,7 @@
 </script>
 
 <section class="screentime">
-  <h2>Screen time</h2>
+  <h2 class="sr">Screen time</h2>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
 
   {#if requests.length > 0}

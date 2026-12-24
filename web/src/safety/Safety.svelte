@@ -209,7 +209,7 @@
   <Card title="Who I tell">
     <div class="stack">
       {#if others.length === 0}
-        <EmptyState what="other people in this group yet" />
+        <EmptyState what="No other people in this group yet." />
       {:else}
         {#each others as m (m.membershipId)}
           <label class="f">{m.displayName}
@@ -231,7 +231,7 @@
   <Card title="Arrival windows">
     <div class="stack">
       {#if loaded && plans.length === 0}
-        <EmptyState what="arrival windows yet" />
+        <EmptyState what="No arrival windows yet." />
       {:else}
         <ul class="plain">
           {#each plans as p (p.id)}
@@ -288,7 +288,7 @@
         {/each}
       </div>
       {#if loaded && nudges.length === 0}
-        <EmptyState what="nudges for you yet" />
+        <EmptyState what="No nudges for you yet." />
       {:else}
         <ul class="plain">
           {#each nudges as n (n.id)}
@@ -314,7 +314,7 @@
       </fieldset>
       <div class="acts"><Button disabled={rideTo.length === 0} busy={busy === 'ride'} onclick={() => void act('ride', async () => { await api.requestSafetyRide(group.groupId, rideNote.trim(), rideTo); rideNote = ''; rideTo = []; }, 'Asked.')}>Ask for a lift</Button></div>
       {#if loaded && rides.length === 0}
-        <EmptyState what="lift requests yet" />
+        <EmptyState what="No lift requests yet." />
       {:else}
         <ul class="plain">
           {#each rides as r (r.id)}
@@ -346,7 +346,7 @@
   <Card title="Alerts">
     <div class="stack">
       {#if loaded && alerts.length === 0}
-        <EmptyState what="alerts yet" />
+        <EmptyState what="No alerts yet." />
       {:else}
         <ul class="plain">
           {#each alerts as a (a.id)}

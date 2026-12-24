@@ -228,7 +228,7 @@
       {#each items as it, i (i)}
         <li>
           <label class="check">
-            <input type="checkbox" checked={picks.includes(i)} onchange={() => (picks = picks.includes(i) ? picks.filter((x) => x !== i) : [...picks, i])} />
+            <input class="tick" type="checkbox" checked={picks.includes(i)} onchange={() => (picks = picks.includes(i) ? picks.filter((x) => x !== i) : [...picks, i])} />
             <span>{it.contact.name}{#if it.similar.length} <span class="tag">Looks like {it.similar[0].name}</span>{/if}</span>
           </label>
         </li>

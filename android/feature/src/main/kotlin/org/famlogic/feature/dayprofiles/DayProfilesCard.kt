@@ -23,6 +23,7 @@ import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamDateTimeField
 import org.famlogic.core.ui.FamField
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -54,8 +55,7 @@ fun DayProfilesCard(model: DayProfilesModel) {
         if (kinds.canMake) {
             FamField("New kind of day", s.newName, model::newName)
             FamField("Color (such as #3366aa)", s.newColor, model::newColor)
-            FamCheckbox(s.newHandover, model::newHandover, "A change into or out of it is a change of home")
-            FamText("A change into or out of it is a change of home (the people who set this person's days are reminded the day before)")
+            org.famlogic.core.ui.FamCheckLine(s.newHandover, model::newHandover, "A change into or out of it is a change of home", text = "A change into or out of it is a change of home (the people who set this person's days are reminded the day before)")
             FamButton("Add kind of day", model::addKind, enabled = !s.busy && s.newName.isNotBlank())
         }
         if (kinds.profiles.isEmpty()) { Away(model, kinds.canAssign, kinds.me); return@Column }
@@ -88,7 +88,7 @@ fun DayProfilesCard(model: DayProfilesModel) {
         if (mayRemove) {
             FamText("Set a kind of day", weight = FontWeight.SemiBold)
             for (p in kinds.profiles) FamChoice(p.name, s.kindId == p.id, { model.chooseKind(p.id) })
-            FamCheckbox(s.aboveRules, model::above, "Just for these dates, above the usual week")
+            FamSwitch(s.aboveRules, model::above, "Just for these dates, above the usual week")
             if (!s.aboveRules) {
                 FamText("Days of the week (none ticked means every day)", style = FamTextStyle.Hint, color = c.muted)
                 for ((i, n) in DayWords.dayNames.withIndex()) FamCheckbox(i in s.weekdays, { model.toggleDay(i) }, n)

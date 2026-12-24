@@ -59,6 +59,7 @@ import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamSkeleton
 import org.famlogic.core.ui.FamTabs
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 import org.famlogic.core.ui.NavItem
@@ -192,7 +193,7 @@ private fun NewCalendar(state: CalendarState, model: CalendarModel) {
             for (c in palette) Swatch(c.value, c.value == color) { color = c.value }
         }
         if (canShare) Row(verticalAlignment = Alignment.CenterVertically) {
-            FamCheckbox(shared, { shared = it }, label = "Share with everyone in the group")
+            FamSwitch(shared, { shared = it }, label = "Share with everyone in the group")
             FamText("Share with everyone in the group", modifier = Modifier.weight(1f))
         }
         FamText(

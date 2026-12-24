@@ -173,7 +173,7 @@
   <p class="quiet">Only you can see your medicines. FamLogic never suggests a dose or a time between doses; it only keeps what you type.</p>
   <div class="acts"><Button onclick={() => start(null)}>Add a medicine</Button></div>
   {#if loaded && meds.length === 0}
-    <EmptyState what="medicines yet" />
+    <EmptyState what="No medicines yet." />
   {:else}
     <ul class="plain">
       {#each meds as m (m.id)}
@@ -250,7 +250,7 @@
   <Dialog open={true} title="History of {viewing.name}" onclose={() => (viewing = null)}>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#if viewed.length === 0}
-      <EmptyState what="doses yet" />
+      <EmptyState what="No doses yet." />
     {:else}
       <ul class="plain">
         {#each viewed as d (d.id)}

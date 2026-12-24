@@ -49,13 +49,11 @@ fun EmergencyCardBlock(model: EmergencyCardModel, others: List<Member>) {
         FamField("Allergies, one per line", f.allergies, { model.edit(f.copy(allergies = it)) }, singleLine = false)
         FamField("Medications, one per line", f.medications, { model.edit(f.copy(medications = it)) }, singleLine = false)
         FamField("Anything else a helper should know", f.notes, { model.edit(f.copy(notes = it.take(500))) }, singleLine = false)
-        FamCheckbox(f.lockScreen, { model.edit(f.copy(lockScreen = it)) }, "Lock screen")
-        FamText("Let my phone show this card on its lock screen, where it can")
+        org.famlogic.core.ui.FamCheckLine(f.lockScreen, { model.edit(f.copy(lockScreen = it)) }, "Lock screen", text = "Let my phone show this card on its lock screen, where it can")
         FamText("Who may read it", weight = FontWeight.SemiBold)
         if (others.isEmpty()) FamText("Nobody else is in this group yet.", style = FamTextStyle.Hint, color = c.muted)
         for (m in others) {
-            FamCheckbox(m.membershipId in f.viewers, { model.toggleViewer(m.membershipId, it) }, "May read: ${m.displayName}")
-            FamText(m.displayName)
+            org.famlogic.core.ui.FamCheckLine(m.membershipId in f.viewers, { model.toggleViewer(m.membershipId, it) }, "May read: ${m.displayName}", text = m.displayName)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamButton("Save my card", model::save, busy = s.busy == "save", enabled = s.busy.isEmpty())

@@ -127,7 +127,7 @@
       <Button variant="secondary" onclick={() => (making = true)}>What can I make</Button>
     </div>
     {#if loaded && items.length === 0}
-      <EmptyState what="stock yet" />
+      <EmptyState what="No stock yet." />
     {:else}
       <ul class="plain">
         {#each items as i (i.id)}

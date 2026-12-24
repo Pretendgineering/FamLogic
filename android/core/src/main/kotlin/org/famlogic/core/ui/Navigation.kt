@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -108,14 +110,50 @@ fun FamBottomBar(items: List<NavItem>, selected: String, onSelect: (String) -> U
                 Modifier
                     .weight(1f)
                     .defaultMinSize(minHeight = Fam.sizes.controlMin)
-                    .background(if (isSel) c.accentSoft else Color.Transparent, RoundedCornerShape(Fam.radius("field")))
-                                        .semantics { this.selected = isSel; if (isSel) stateDescription = "Current place" }
+                    .semantics { this.selected = isSel; if (isSel) stateDescription = "Current place" }
                     .clickable(role = Role.Tab, onClick = { onSelect(it.id) }, interactionSource = remember { MutableInteractionSource() }, indication = null)
                     .padding(vertical = Fam.space(1)),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                FamIcon(it.icon, color = if (isSel) c.accent else c.muted)
+                PlaceIcon(it, isSel, width = 64.dp)
                 FamText(it.label, style = FamTextStyle.Hint, color = if (isSel) c.text else c.muted, weight = if (isSel) FontWeight.Bold else null)
+            }
+        }
+    }
+}
+
+/** An icon in a pill: the current place has the soft accent behind it; icons are in the second colour. */
+@Composable
+private fun PlaceIcon(item: NavItem, isSelected: Boolean, width: Dp) {
+    val c = Fam.colors
+    Box(
+        Modifier.size(width = width, height = 32.dp).background(if (isSelected) c.accentSoft else Color.Transparent, RoundedCornerShape(999.dp)),
+        contentAlignment = Alignment.Center,
+    ) { FamIcon(item.icon, color = if (isSelected) c.text else c.secondary) }
+}
+
+/** The rail for tablets and wide screens: on the right on Android. One place per item, an icon pill over its label. */
+@Composable
+fun FamRail(items: List<NavItem>, selected: String, onSelect: (String) -> Unit, modifier: Modifier = Modifier) {
+    val c = Fam.colors
+    androidx.compose.foundation.layout.Column(
+        modifier.width(92.dp).fillMaxHeight().padding(vertical = Fam.space(3)).semantics { contentDescription = "Main places" },
+        verticalArrangement = Arrangement.spacedBy(Fam.space(2)),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        for (it in items) {
+            val isSel = it.id == selected
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = Fam.sizes.controlMin)
+                    .semantics { this.selected = isSel; if (isSel) stateDescription = "Current place" }
+                    .clickable(role = Role.Tab, onClick = { onSelect(it.id) }, interactionSource = remember { MutableInteractionSource() }, indication = null)
+                    .padding(vertical = Fam.space(1)),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                PlaceIcon(it, isSel, width = 52.dp)
+                FamText(it.label, style = FamTextStyle.Hint, color = if (isSel) c.text else c.muted, weight = FontWeight.Bold)
             }
         }
     }

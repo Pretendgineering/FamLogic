@@ -83,7 +83,7 @@
   </Banner>
   <div class="acts"><Button onclick={() => start(null)}>Add an allergy or condition</Button></div>
   {#if loaded && items.length === 0}
-    <EmptyState what="allergies or conditions yet" />
+    <EmptyState what="No allergies or conditions yet." />
   {:else}
     <ul class="plain">
       {#each items as c (c.id)}

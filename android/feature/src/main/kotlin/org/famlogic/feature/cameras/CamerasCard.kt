@@ -54,8 +54,7 @@ fun CamerasCard(model: CamerasModel, isGroupAdmin: Boolean) {
             FamText("Being in the group, or being an admin, does not let anyone see a camera. Tick each person who may.", style = FamTextStyle.Hint, color = c.muted)
             if (!v.loaded) FamSkeleton(lines = 2)
             for (m in v.members) {
-                FamCheckbox(m.membershipId in v.granted, { model.setViewer(m.membershipId, it) }, m.displayName)
-                FamText(m.displayName)
+                org.famlogic.core.ui.FamCheckLine(m.membershipId in v.granted, { model.setViewer(m.membershipId, it) }, m.displayName, text = m.displayName)
             }
             FamButton("Done", model::closeViewers)
             return@Column
@@ -104,13 +103,11 @@ private fun MyAlerts(model: CamerasModel, prefs: org.famlogic.core.api.models.Ca
     FamText("My alerts", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
     FamText(CameraWords.ALERTS_ABOUT, style = FamTextStyle.Hint, color = c.muted)
     if (error.isNotEmpty()) FamBanner(BannerKind.Error, error)
-    FamCheckbox(prefs.enabled, { model.setAlerts(it, prefs.labels) }, "Alert me when a camera sees something")
-    FamText("Alert me when a camera sees something")
+    org.famlogic.core.ui.FamCheckLine(prefs.enabled, { model.setAlerts(it, prefs.labels) }, "Alert me when a camera sees something", text = "Alert me when a camera sees something")
     if (prefs.enabled) {
         FamText("Tell me about", weight = FontWeight.SemiBold)
         for (k in CameraWords.kindsToShow(prefs.labels)) {
-            FamCheckbox(k in prefs.labels, { model.setAlerts(true, CameraWords.toggleKind(prefs.labels, k, it)) }, CameraWords.kindLabel(k))
-            FamText(CameraWords.kindLabel(k))
+            org.famlogic.core.ui.FamCheckLine(k in prefs.labels, { model.setAlerts(true, CameraWords.toggleKind(prefs.labels, k, it)) }, CameraWords.kindLabel(k), text = CameraWords.kindLabel(k))
         }
     }
 }

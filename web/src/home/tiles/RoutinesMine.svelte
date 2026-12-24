@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // The routines that are mine, in one group or several. Tapping opens Tasks.
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership, type Routine } from '../../api/client';
@@ -37,7 +38,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-routines" href={readOnly ? undefined : "#/tasks"} aria-label={readOnly ? undefined : "Open routines"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="routines" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -53,7 +54,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-routines { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .row { display: flex; justify-content: space-between; gap: var(--s2); overflow-wrap: anywhere; }
   .from { color: var(--c-muted); font-size: var(--font-hint); white-space: nowrap; }

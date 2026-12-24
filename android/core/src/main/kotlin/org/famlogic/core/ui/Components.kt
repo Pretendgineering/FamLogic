@@ -18,6 +18,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,7 +57,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.TextStyle
 
-enum class ButtonKind { Primary, Secondary, Danger }
+enum class ButtonKind { Primary, Secondary, Danger, Tonal, Link }
 
 /**
  * A dashed edge marks something that cannot be used right now, so the state never rests on colour or fading alone.
@@ -86,6 +90,9 @@ fun FamButton(
         ButtonKind.Primary -> Triple(c.accent, c.onAccent, c.accent)
         ButtonKind.Secondary -> Triple(Color.Transparent, c.accent, c.accent)
         ButtonKind.Danger -> Triple(c.danger, c.onDanger, c.danger)
+        // Tonal: the soft accent fill, no edge. Link: quiet text only.
+        ButtonKind.Tonal -> Triple(c.accentSoft, c.text, Color.Transparent)
+        ButtonKind.Link -> Triple(Color.Transparent, c.accent, Color.Transparent)
     }
     val live = enabled && !busy
     Box(
@@ -93,7 +100,7 @@ fun FamButton(
             .defaultMinSize(minWidth = Fam.sizes.controlMin, minHeight = Fam.sizes.controlMin)
             .alpha(if (live) 1f else 0.55f)
             .background(bg, shape)
-            .edge(2f, edge, 999f, dashed = !live)
+            .then(if (edge == Color.Transparent && live) Modifier else Modifier.edge(2f, if (edge == Color.Transparent) c.line else edge, 999f, dashed = !live))
             .semantics {
                 role = Role.Button
                 if (busy) stateDescription = "Working"
@@ -103,7 +110,7 @@ fun FamButton(
             .padding(horizontal = Fam.space(5), vertical = Fam.space(2)),
         contentAlignment = Alignment.Center,
     ) {
-        FamText(if (busy) "$label…" else label, style = FamTextStyle.Body, color = fg, weight = FontWeight.SemiBold)
+        FamText(if (busy) "$label…" else label, style = FamTextStyle.Body, color = fg, weight = FontWeight.SemiBold, textDecoration = if (kind == ButtonKind.Link) androidx.compose.ui.text.style.TextDecoration.Underline else null)
     }
 }
 
@@ -125,6 +132,7 @@ fun FamField(
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
         FamText(label, weight = FontWeight.SemiBold)
         val shape = RoundedCornerShape(Fam.radius("field"))
+        var focused by remember { mutableStateOf(false) }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -136,6 +144,7 @@ fun FamField(
             keyboardOptions = KeyboardOptions(keyboardType = if (password) KeyboardType.Password else keyboardType),
             modifier = Modifier
                 .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
                 .semantics {
                     contentDescription = label
                     if (error.isNotEmpty()) error(error)
@@ -145,8 +154,8 @@ fun FamField(
                     Modifier
                         .fillMaxWidth()
                         .defaultMinSize(minHeight = s.controlMin)
-                        .background(c.surface, shape)
-                        .edge(2f, if (error.isEmpty()) c.line else c.danger, 12f, dashed = error.isNotEmpty())
+                        .background(c.surface2, shape)
+                        .then(if (error.isNotEmpty()) Modifier.edge(2f, c.danger, 12f, dashed = true) else if (focused) Modifier.edge(2f, c.accent, 12f, dashed = false) else Modifier)
                         .padding(horizontal = Fam.space(3), vertical = if (singleLine) 0.dp else Fam.space(2)),
                     contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart,
                 ) {
@@ -236,6 +245,36 @@ fun FamChoiceRow(
     }
 }
 
+/** A switch with its words beside it, on one line, so the words are as easy to press as the switch. For anything that is on or off. */
+@Composable
+fun FamCheckLine(checked: Boolean, onChange: (Boolean) -> Unit, label: String, text: String = label, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamSwitch(checked, onChange, label)
+        FamText(text, modifier = Modifier.weight(1f))
+    }
+}
+
+/** A pill switch for anything on or off: the second colour when on, with the thumb to the right so it never rests on colour alone. */
+@Composable
+fun FamSwitch(checked: Boolean, onChange: (Boolean) -> Unit, label: String, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val c = Fam.colors
+    Box(
+        modifier
+            .defaultMinSize(Fam.sizes.controlMin + 8.dp, Fam.sizes.controlMin)
+            .semantics { contentDescription = label; stateDescription = if (checked) "On" else "Off"; if (!enabled) disabled() }
+            .clickable(enabled = enabled, role = Role.Switch, onClick = { onChange(!checked) }, interactionSource = remember { MutableInteractionSource() }, indication = null),
+        contentAlignment = Alignment.Center,
+    ) {
+        val track = if (checked) c.secondary else c.surface2
+        val edge = if (checked) c.secondary else c.line
+        val thumb = if (checked) c.surface else c.muted
+        Box(
+            Modifier.size(width = 48.dp, height = 28.dp).alpha(if (enabled) 1f else 0.55f).background(track, RoundedCornerShape(999.dp)).border(1.dp, edge, RoundedCornerShape(999.dp)),
+            contentAlignment = if (checked) Alignment.CenterEnd else Alignment.CenterStart,
+        ) { Box(Modifier.padding(3.dp).size(22.dp).background(thumb, RoundedCornerShape(999.dp))) }
+    }
+}
+
 /** One option in a short list of choices (a View, a Theme), shown as selected with a tick and an accent edge. */
 @Composable
 fun FamChoice(
@@ -247,14 +286,15 @@ fun FamChoice(
     leading: (@Composable () -> Unit)? = null,
 ) {
     val c = Fam.colors
-    val shape = RoundedCornerShape(Fam.radius("tile"))
     val compact = LocalCompactChoices.current && hint == null && leading == null
+    // A chip is a pill with a soft outline in the second colour; a chosen one is filled softly. A row choice keeps the tile shape.
+    val shape = RoundedCornerShape(if (compact) 999.dp else Fam.radius("tile"))
     Row(
         modifier = modifier
             .then(if (compact) Modifier else Modifier.fillMaxWidth())
             .defaultMinSize(minHeight = Fam.sizes.controlMin)
             .background(if (selected) c.accentSoft else c.surface, shape)
-            .edge(2f, if (selected) c.accent else c.line, 22f, dashed = false)
+            .edge(if (compact) 1.5f else 2f, if (selected) (if (compact) c.secondary else c.accent) else (if (compact) c.secondary.copy(alpha = .45f) else c.line), if (compact) 999f else 22f, dashed = false)
             .semantics { this.selected = selected }
             .clickable(role = Role.RadioButton, onClick = onSelect, interactionSource = remember { MutableInteractionSource() }, indication = null)
             .padding(horizontal = Fam.space(4), vertical = Fam.space(3)),

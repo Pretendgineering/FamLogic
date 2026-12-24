@@ -51,13 +51,10 @@ fun SafeJourneyBlock(model: SafeJourneyModel, others: List<Member>, location: or
             FamText("Who to ask to watch", weight = FontWeight.SemiBold)
             if (others.isEmpty()) FamText("Nobody else is in this group yet.", style = FamTextStyle.Hint, color = c.muted)
             for (m in others) {
-                FamCheckbox(m.membershipId in f.watchers, { model.toggleWatcher(m.membershipId, it) }, "Ask to watch: ${m.displayName}")
-                FamText(m.displayName)
+                org.famlogic.core.ui.FamCheckLine(m.membershipId in f.watchers, { model.toggleWatcher(m.membershipId, it) }, "Ask to watch: ${m.displayName}", text = m.displayName)
             }
-            FamCheckbox(f.practice, { model.edit(f.copy(practice = it)) }, "Practice journey")
-            FamText("Practice journey: ask nobody")
-            FamCheckbox(f.share && !f.practice, { model.edit(f.copy(share = it)) }, "Share where I am with the people watching until this ends")
-            FamText("Share where I am with the people watching until this ends")
+            org.famlogic.core.ui.FamCheckLine(f.practice, { model.edit(f.copy(practice = it)) }, "Practice journey", text = "Practice journey: ask nobody")
+            org.famlogic.core.ui.FamCheckLine(f.share && !f.practice, { model.edit(f.copy(share = it)) }, "Share where I am with the people watching until this ends", text = "Share where I am with the people watching until this ends")
             if (f.share && !f.practice && !location.allowed) FamButton("Allow this phone to share where it is", location::ask, kind = ButtonKind.Secondary)
             FamButton("Start a Safe Journey", model::start, busy = s.busy == "start", enabled = model.canStart(f) && s.busy.isEmpty())
         }

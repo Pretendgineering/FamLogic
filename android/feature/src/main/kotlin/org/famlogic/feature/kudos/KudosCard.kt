@@ -24,6 +24,7 @@ import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamField
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -53,7 +54,7 @@ fun KudosCard(model: KudosModel, me: String, names: Map<String, String>, canPost
                 }
                 val who = if (s.to.isNotEmpty()) nameOf(s.to) else "they"
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FamCheckbox(s.private, model::private, "Only $who and I can see this")
+                    FamSwitch(s.private, model::private, "Only $who and I can see this")
                     FamText("Only $who and I can see this")
                 }
                 FamText(KudosWords.visibility(s.private) + " " + KudosWords.STARS_NOTE, style = FamTextStyle.Hint, color = c.muted)

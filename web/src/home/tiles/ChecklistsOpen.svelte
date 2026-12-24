@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // Open checklists across the chosen groups: how many lines are left, and on a
   // taller tile each list with its first lines. Tapping opens Tasks.
   import { onMount, untrack } from 'svelte';
@@ -34,7 +35,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-lists" href={readOnly ? undefined : "#/tasks"} aria-label={readOnly ? undefined : "Open checklists"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="checklists" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -54,7 +55,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-lists { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .big { font-size: var(--font-card); font-weight: 600; }
   .row { display: flex; justify-content: space-between; gap: var(--s2); overflow-wrap: anywhere; }

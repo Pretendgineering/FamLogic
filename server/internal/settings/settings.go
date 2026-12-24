@@ -235,3 +235,29 @@ func (s *Service) Unlock(ctx context.Context, key, groupID string) error {
 	_, err := s.DB.ExecContext(ctx, `DELETE FROM setting_locks WHERE group_id = ? AND key = ?`, groupID, key)
 	return err
 }
+
+// Entry is one choice a member made.
+type Entry struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Value any    `json:"value"`
+}
+
+// Mine lists the membership settings the person chose themselves, for their own export. A Group Admin's lock and
+// a default are not their choice and are left out.
+func (s *Service) Mine(ctx context.Context, groupID, membershipID string) ([]Entry, error) {
+	out := []Entry{}
+	for _, d := range s.Cat.Settings {
+		if d.Scope != "membership" {
+			continue
+		}
+		r, err := s.Get(ctx, d.Key, groupID, membershipID)
+		if err != nil {
+			return nil, err
+		}
+		if r.Source == FromChoice {
+			out = append(out, Entry{Key: d.Key, Label: d.Label, Value: r.Value})
+		}
+	}
+	return out, nil
+}

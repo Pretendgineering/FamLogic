@@ -39,6 +39,10 @@ describe('copy on web and Android', () => {
     expect(offenders(/Cannot reach the server\.["'<`]/)).toEqual([]);
   });
 
+  it('writes every empty line in the web as a sentence: a capital letter and a full stop', () => {
+    expect(offenders(/<EmptyState what="([^A-Z"]|[^"]*[^."]")/)).toEqual([]);
+  });
+
   it('writes failures as "Could not <verb> ..." and not with a contraction', () => {
     expect(offenders(/["'>]\s*(Couldn't|Can't|Won't|Didn't|Wasn't)\b/)).toEqual([]);
   });

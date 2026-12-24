@@ -16,10 +16,12 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/blobs"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/meetings"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/trips"
 )
@@ -397,5 +399,34 @@ func TestTripsComeOutAsMarkdownAndHiddenBookingsStayOut(t *testing.T) {
 	md = string(build(t, s, Request{Modules: []string{ModTrips}})["trips/2026-07-04 Lake week.md"])
 	if strings.Contains(md, "ABC123") || strings.Contains(md, "Bookings") {
 		t.Errorf("a booking the person may not read is in the export:\n%s", md)
+	}
+}
+
+type fakePrefs struct{}
+
+func (fakePrefs) Mine(_ context.Context, g, m string) ([]settings.Entry, error) {
+	if m != "mem_jules" {
+		return nil, nil
+	}
+	return []settings.Entry{{Key: "notice.preview", Label: "Preview", Value: "sender"}}, nil
+}
+
+func (fakePrefs) Saved(_ context.Context, m string) ([]homelayout.Saved, error) {
+	return []homelayout.Saved{{Surface: "phone", Mode: "standard", Layout: homelayout.Layout{Columns: 4, Items: []homelayout.Item{{ID: "a", Tile: "clock", W: 2, H: 1}}}}}, nil
+}
+
+func TestPreferencesAndHomesComeOutAsJSON(t *testing.T) {
+	s := svc()
+	s.Prefs = fakePrefs{}
+	files := build(t, s, Request{Modules: []string{ModPrefs}})
+	if !strings.Contains(string(files["preferences/settings.json"]), `"notice.preview"`) || !strings.Contains(string(files["preferences/settings.json"]), `"sender"`) {
+		t.Errorf("settings: %s", files["preferences/settings.json"])
+	}
+	if !strings.Contains(string(files["preferences/home-phone-standard.json"]), `"tile": "clock"`) {
+		t.Errorf("home: %s", files["preferences/home-phone-standard.json"])
+	}
+	p, err := s.Preview(context.Background(), records.Actor{}, Request{Modules: []string{ModPrefs}})
+	if err != nil || p.Included[0].Count != 2 {
+		t.Fatalf("preview: %+v %v", p, err)
 	}
 }
