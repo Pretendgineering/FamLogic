@@ -108,15 +108,12 @@ class FakeBackend(
     override suspend fun starters(groupId: String) = offer
 }
 
+/** The Family overview starter, laid out for this surface: the same tiles a new Home gets from the server. */
 fun twoPageHome(surface: Surface = Surface.Phone) = SavedHome(
     version = 3, managed = false,
-    grid = HomeGrid(
+    grid = org.famlogic.core.home.HomeEditor.placeStarter(
         surface.columns, surface.pageRows,
-        listOf(
-            TileItem("a", "clock", 2, 2, 0, 0),
-            TileItem("b", "group.summary", 2, 2, 2, 0),
-            TileItem("c", "note", 4, 2, 0, 2),
-            TileItem("d", "clock", 1, 1, 0, 6),
-        ),
+        listOf("map 2x2", "locations 2x2", "today 2x2", "calendar 2x2", "tasks.mine 2x2", "chores 2x2", "checklists 2x2", "meals 2x1", "feed 2x2", "board 2x2", "family_members 2x2", "group.summary 2x1", "weather 2x1")
+            .map { val (t, z) = it.split(" "); org.famlogic.core.session.StarterTile(t, z) },
     ),
 )

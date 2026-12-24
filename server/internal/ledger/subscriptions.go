@@ -236,7 +236,10 @@ func reviewDue(sub Subscription, today time.Time) bool {
 }
 
 func (s *Service) subViews(subs []Subscription) ([]SubscriptionView, []SubscriptionTotal) {
-	today := s.today()
+	return s.subViewsAt(subs, s.today())
+}
+
+func (s *Service) subViewsAt(subs []Subscription, today time.Time) ([]SubscriptionView, []SubscriptionTotal) {
 	kinds := map[string]int{}
 	for _, x := range subs {
 		if x.State != SubCancelled && x.Kind != "" {

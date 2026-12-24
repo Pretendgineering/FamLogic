@@ -35,9 +35,12 @@ class TvActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        root = FrameLayout(this).apply { setBackgroundColor(TvLook.BACKGROUND) }
+        val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        // The TV's own screens wear what the paired screen last wore, so setup and the error page match the day view.
+        TvLook.use(prefs.getString(KEY_THEME, null), prefs.getString(KEY_SCHEME, null))
+        root = FrameLayout(this).apply { setBackgroundColor(TvLook.background) }
         setContentView(root)
-        address = getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SERVER, null)
+        address = prefs.getString(KEY_SERVER, null)
             ?.let { ServerAddress.parse(it, BuildConfig.DEBUG) }
         if (address == null) showSetup(null) else showScreen(address!!)
     }
@@ -66,7 +69,22 @@ class TvActivity : Activity() {
         super.onDestroy()
     }
 
+    // Ask the paired page now and then which theme it wears and keep the answer, so the setup and error
+    // screens look like the day view. It is a read of two words from the page; nothing is sent anywhere.
+    private val ui = android.os.Handler(android.os.Looper.getMainLooper())
+    private val keepLook = object : Runnable {
+        override fun run() {
+            web?.evaluateJavascript(TvLook.ASK_PAGE) { answer ->
+                TvLook.parseLook(answer)?.let { (theme, scheme) ->
+                    getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY_THEME, theme).putString(KEY_SCHEME, scheme).apply()
+                }
+            }
+            if (web != null) ui.postDelayed(this, LOOK_EVERY_MS)
+        }
+    }
+
     private fun clearWeb() {
+        ui.removeCallbacks(keepLook)
         web?.let {
             root.removeView(it)
             it.destroy()
@@ -156,6 +174,7 @@ class TvActivity : Activity() {
         root.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         view.loadUrl(ServerAddress.screenPage(base))
         view.requestFocus()
+        ui.postDelayed(keepLook, LOOK_EVERY_MS)
     }
 
     private fun showFailure(base: String) {
@@ -177,5 +196,8 @@ class TvActivity : Activity() {
     private companion object {
         const val PREFS = "famlogic_tv"
         const val KEY_SERVER = "server"
+        const val KEY_THEME = "look_theme"
+        const val KEY_SCHEME = "look_scheme"
+        const val LOOK_EVERY_MS = 30_000L
     }
 }

@@ -36982,6 +36982,9 @@ components:
         photoRevision:
           type: integer
           description: Goes up with each new photo, so a client fetches it once and keeps it until this changes.
+        emoji:
+          type: string
+          description: A picture shown when there is no photo. Absent when none is set.
     ContactList:
       type: object
       required: [contacts]
@@ -37037,6 +37040,9 @@ components:
           description: Add it although a similar contact is visible.
         changeId:
           type: string
+        emoji:
+          type: string
+          description: A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it.
     EditContactRequest:
       type: object
       required: [baseRevision, contact]
@@ -39807,6 +39813,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoutineStep'
+        endsOnLeaving: {type: string, description: "A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored."}
     Routine:
       type: object
       required: [id, title, kind, members, endsAfterMin, endWhenDone, carryover, guided, retired, steps]
@@ -39835,6 +39842,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoutineStep'
+        endsOnLeaving: {type: string, description: "A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored."}
     RoutineScheduleEntry:
       type: object
       required: [routineId, title, emoji, members, zone, key, start, end]
@@ -41429,6 +41437,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DisplayProfileList:
       type: object
       required: [profiles]
@@ -41448,6 +41457,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DuplicateDisplayProfileRequest:
       type: object
       required: [name]
@@ -41522,6 +41532,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DisplayScreen:
       type: object
       required: [display, viewer, at]
