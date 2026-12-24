@@ -16491,6 +16491,8 @@ export interface components {
             /** @description Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was. */
             exceptKinds?: string[];
             steps: components["schemas"]["RoutineStep"][];
+            /** @description A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored. */
+            endsOnLeaving?: string;
         };
         Routine: {
             id: string;
@@ -16511,6 +16513,8 @@ export interface components {
             exceptKinds?: string[];
             retired: boolean;
             steps: components["schemas"]["RoutineStep"][];
+            /** @description A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored. */
+            endsOnLeaving?: string;
         };
         RoutineScheduleEntry: {
             routineId: string;
