@@ -22,6 +22,7 @@ enum class GroupFeature(val label: String, val hint: String, val area: String? =
     Safety("Safety", "Check in, arrival windows and who to tell", "safety", section = GroupSection.Safety),
     DayProfiles("Day profiles", "School days, sick days, custody days and what each means", "dayprofiles", section = GroupSection.People),
     Profiles("Profiles", "People and pets in the family", "profiles", section = GroupSection.People),
+    Health("Health", "Your own measurements, water and sleep, private to you", "health", section = GroupSection.People),
     Contacts("Contacts", "Shared address book", section = GroupSection.People),
     Maintenance("Maintenance", "Home, vehicles and renewals", "maintenance", section = GroupSection.Household),
     Trips("Trips", "Plan a trip and its itinerary", "trips", section = GroupSection.Household),
