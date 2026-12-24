@@ -28,6 +28,7 @@ import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 import org.famlogic.core.ui.UiMode
@@ -85,7 +86,7 @@ fun ManagedHomeCard(model: ManagedHomeModel) {
             FamButton("Compact", model::compact, kind = ButtonKind.Secondary)
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-            FamCheckbox(s.locked, { model.setLocked(!s.locked) }, label = "Lock this Home so ${s.name} cannot rearrange it")
+            FamSwitch(s.locked, { model.setLocked(!s.locked) }, label = "Lock this Home so ${s.name} cannot rearrange it")
             FamText("Lock this Home so ${s.name} cannot rearrange it", modifier = Modifier.weight(1f))
         }
         FamButton("Save this Home", model::save, busy = s.busy)

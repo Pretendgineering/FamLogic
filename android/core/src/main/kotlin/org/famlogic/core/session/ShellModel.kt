@@ -42,7 +42,7 @@ sealed interface Screen {
 }
 
 /** The three places the bottom bar leads to. Calendar joins them when its screens are built. */
-enum class Section(val label: String) { Home("Home"), Calendar("Calendar"), Tasks("Tasks"), Groups("Groups") }
+enum class Section(val label: String) { Home("Home"), Calendar("Calendar"), Tasks("Tasks"), Chat("Chat"), Groups("Groups") }
 
 data class ShellState(
     val section: Section = Section.Home,

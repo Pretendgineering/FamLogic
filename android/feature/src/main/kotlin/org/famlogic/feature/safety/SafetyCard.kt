@@ -32,6 +32,7 @@ import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -59,7 +60,7 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
             FamButton("Cancel", model::cancelSos, kind = ButtonKind.Secondary)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FamCheckbox(s.sosPractice, model::sosPractice, label = "Practice SOS: send nothing")
+                FamSwitch(s.sosPractice, model::sosPractice, label = "Practice SOS: send nothing")
                 FamText("Practice SOS: send nothing")
             }
             FamButton("SOS", model::beginSos, enabled = s.busy.isEmpty())
@@ -84,7 +85,7 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
         FamText(SafetyWords.NOT_EMERGENCY, style = FamTextStyle.Hint, color = c.muted)
         FamField("A note, if you like", s.checkNote, model::checkNote)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FamCheckbox(s.practice, model::practice, label = "Practice only: send nothing")
+            FamSwitch(s.practice, model::practice, label = "Practice only: send nothing")
             FamText("Practice only: send nothing")
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
@@ -130,7 +131,7 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
         FamField("Extra minutes before anyone is told", s.grace, model::grace)
         FamField("Minutes more before the second group is told, 0 for never", s.escalate, model::escalate)
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FamCheckbox(s.planPractice, model::planPractice, label = "Practice only: send nothing, arrival window")
+            FamSwitch(s.planPractice, model::planPractice, label = "Practice only: send nothing, arrival window")
             FamText("Practice only: send nothing")
         }
         FamButton("Add arrival window", { model.addPlan() }, busy = s.busy == "plan", enabled = s.busy.isEmpty() || s.busy == "plan")

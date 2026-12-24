@@ -29,6 +29,7 @@ import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamField
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 import org.famlogic.feature.people.rememberCopy
@@ -129,7 +130,7 @@ private fun Making(model: CareCardsModel, s: CareCardsState) {
             }
         }
         Row(Modifier.clickable { model.edit(d.copy(allowPrint = !d.allowPrint)) }, verticalAlignment = Alignment.CenterVertically) {
-            FamCheckbox(d.allowPrint, { model.edit(d.copy(allowPrint = it)) }, label = "Allow printing")
+            FamSwitch(d.allowPrint, { model.edit(d.copy(allowPrint = it)) }, label = "Allow printing")
             FamText("Allow printing")
         }
         if (d.allowPrint) FamText("A printed copy cannot be taken back if you stop the card later.", style = FamTextStyle.Hint, color = Fam.colors.muted)

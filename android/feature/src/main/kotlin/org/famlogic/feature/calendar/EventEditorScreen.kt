@@ -37,6 +37,7 @@ import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamDateTimeField
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -77,7 +78,7 @@ fun EventEditor(editor: EventEditorModel, polls: org.famlogic.core.polls.PollsMo
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FamCheckbox(ad, { editor.allDay(it) }, label = "All day", enabled = loaded == null)
+            FamSwitch(ad, { editor.allDay(it) }, label = "All day", enabled = loaded == null)
             FamText("All day", modifier = Modifier.weight(1f))
         }
         FamDateTimeField(if (ad) "First day" else "Starts", s.start, editor::start, dateOnly = ad)
@@ -90,7 +91,7 @@ fun EventEditor(editor: EventEditorModel, polls: org.famlogic.core.polls.PollsMo
             FamText("Remind", weight = FontWeight.SemiBold)
             for (m in reminderOptions(s.reminders)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    FamCheckbox(m in s.reminders, { editor.remind(m, it) }, label = reminderLabel(m))
+                    FamSwitch(m in s.reminders, { editor.remind(m, it) }, label = reminderLabel(m))
                     FamText(reminderLabel(m), modifier = Modifier.weight(1f))
                 }
             }
@@ -98,12 +99,12 @@ fun EventEditor(editor: EventEditorModel, polls: org.famlogic.core.polls.PollsMo
             if (s.reminders.isNotEmpty() && s.dayKinds.isNotEmpty()) {
                 FamText("Only remind people on these kinds of day (none ticked means every day):", style = FamTextStyle.Hint, color = Fam.colors.muted)
                 for ((id, name) in s.dayKinds) Row(verticalAlignment = Alignment.CenterVertically) {
-                    FamCheckbox(id in s.onlyKinds, { editor.onlyKind(id, it) }, label = "Only remind on $name")
+                    FamSwitch(id in s.onlyKinds, { editor.onlyKind(id, it) }, label = "Only remind on $name")
                     FamText(name, modifier = Modifier.weight(1f))
                 }
                 FamText("Do not remind people on these kinds of day:", style = FamTextStyle.Hint, color = Fam.colors.muted)
                 for ((id, name) in s.dayKinds) Row(verticalAlignment = Alignment.CenterVertically) {
-                    FamCheckbox(id in s.exceptKinds, { editor.exceptKind(id, it) }, label = "Do not remind on $name")
+                    FamSwitch(id in s.exceptKinds, { editor.exceptKind(id, it) }, label = "Do not remind on $name")
                     FamText(name, modifier = Modifier.weight(1f))
                 }
                 FamText("Someone whose kind of day is not known is still reminded.", style = FamTextStyle.Hint, color = Fam.colors.muted)
@@ -159,7 +160,7 @@ fun InvitesSection(model: org.famlogic.core.calendar.InvitesModel, hasDate: Bool
             FamButton("+", { model.guests(s.guests + 1) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "More guests" })
         }
         if (hasDate) Row(verticalAlignment = Alignment.CenterVertically) {
-            FamCheckbox(s.thisDateOnly, model::thisDateOnly, label = "Answer for this date only")
+            FamSwitch(s.thisDateOnly, model::thisDateOnly, label = "Answer for this date only")
             FamText("Answer for this date only", modifier = Modifier.weight(1f))
         }
     }
@@ -195,7 +196,7 @@ fun RidesSection(model: org.famlogic.core.calendar.RidesModel, hasDate: Boolean)
     FamText("Who is driving", style = FamTextStyle.Card)
     if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
     if (hasDate) Row(verticalAlignment = Alignment.CenterVertically) {
-        FamCheckbox(s.thisDateOnly, model::thisDateOnly, label = "This date only")
+        FamSwitch(s.thisDateOnly, model::thisDateOnly, label = "This date only")
         FamText("This date only", modifier = Modifier.weight(1f))
     }
     for ((leg, label) in org.famlogic.core.calendar.RideWords.legs) {
@@ -278,7 +279,7 @@ fun ProposalsSection(model: org.famlogic.core.calendar.ProposalsModel) {
     if (model.canEdit) {
         if (model.canChangeEvery) {
             Row(Modifier.clickable { model.everyDate(!s.everyDate) }, verticalAlignment = Alignment.CenterVertically) {
-                org.famlogic.core.ui.FamCheckbox(s.everyDate, model::everyDate, label = "Change the time of every date")
+                org.famlogic.core.ui.FamSwitch(s.everyDate, model::everyDate, label = "Change the time of every date")
                 FamText("Change the time of every date")
             }
         }
