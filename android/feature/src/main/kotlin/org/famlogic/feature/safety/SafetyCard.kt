@@ -63,7 +63,8 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
                 FamSwitch(s.sosPractice, model::sosPractice, label = "Practice SOS: send nothing")
                 FamText("Practice SOS: send nothing")
             }
-            FamButton("SOS", model::beginSos, enabled = s.busy.isEmpty())
+            SosHoldButton(model::beginSos, enabled = s.busy.isEmpty())
+            FamText(SafetyWords.SOS_HOW, style = FamTextStyle.Hint, color = c.muted)
         }
         if (s.contacts.isEmpty()) FamText("Nobody is chosen under Who I tell, so an SOS would reach nobody.", style = FamTextStyle.Hint, color = c.muted)
         for (x in s.sos) {

@@ -172,6 +172,7 @@ object SafetyWords {
         return "${r.name}: $sent, $answer"
     }
 
+    const val SOS_HOW = "Press and hold the button until it fills. With a screen reader or a switch, activate it. Either way you get a few seconds to cancel."
     const val SOS_ABOUT = "Tells everyone you chose, at once, even if they have quiet hours on. It does not contact emergency services. If this device can tell where you are, your latest position from outside your private places goes with it, and it stops when the SOS ends. If you need help right now, call emergency services yourself."
     const val RIDE_ABOUT = "Asks the people you choose for a lift. No position is sent: say where you are in the note. It ends by itself after 90 minutes."
 
