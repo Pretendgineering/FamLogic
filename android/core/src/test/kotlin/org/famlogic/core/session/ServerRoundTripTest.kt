@@ -687,6 +687,7 @@ class ServerRoundTripTest {
         choreDaysRoundTrip(b, gid)
         kudosRoundTrip(b, gid)
         historyRoundTrip(b, gid)
+        healthRoundTrip(b, gid)
         queuedTaskRoundTrip(b, gid)
         choreCompletionRoundTrip(b, gid)
         screenTimeRoundTrip(b, gid, mine)
@@ -1113,6 +1114,23 @@ class ServerRoundTripTest {
         assertEquals(listOf("mon", "tue"), back.rules.single().days)
         assertEquals("06:30", back.rules.single().from)
         assertEquals("08:30", back.rules.single().to)
+    }
+
+    /** Entries keep the figure exactly as typed and come back only to the person who kept them. */
+    private suspend fun healthRoundTrip(b: ApiBackend, gid: String) {
+        val h = b.health
+        val at = java.time.LocalDateTime.now().minusMinutes(5)
+        fun text(t: java.time.LocalDateTime) = org.famlogic.core.calendar.WallTime.format(t, false)
+        h.addEntry(gid, org.famlogic.core.health.EntryForm(value = "81.20", unit = "kg", at = text(at)))
+        h.addEntry(gid, org.famlogic.core.health.EntryForm(kind = org.famlogic.core.api.models.HealthEntry.Kind.sleep, at = text(at), began = text(at.minusHours(8)), quality = 4, nap = false))
+        val kept = h.entries(gid)
+        val weight = kept.first { it.metric == "weight" }
+        assertEquals("81.20", weight.value)
+        assertEquals(true, kept.any { it.kind == org.famlogic.core.api.models.HealthEntry.Kind.sleep && it.quality == 4 })
+        h.editEntry(gid, weight, org.famlogic.core.health.EntryForm(value = "80.9", unit = "kg", at = text(at)))
+        assertEquals("80.9", h.entries(gid).first { it.id == weight.id }.value)
+        kept.forEach { h.deleteEntry(gid, it.id) }
+        assertEquals(true, h.entries(gid).isEmpty())
     }
 
     private suspend fun chatRoundTrip(b: ApiBackend, gid: String) {
