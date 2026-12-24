@@ -433,6 +433,6 @@
   fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; }
   .acts { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: end; }
   .count { font-weight: bold; }
-  .sos { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background-image: linear-gradient(to right, rgb(0 0 0 / 0.28) var(--held, 0%), transparent var(--held, 0%)); min-height: 64px; min-width: 64px; padding: var(--s3) var(--s5); font: inherit; font-weight: bold; font-size: var(--font-card); border: 0; border-radius: var(--r-field); background: var(--c-sos); color: var(--c-on-sos); cursor: pointer; }
+  .sos { --held: 0%; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background-image: linear-gradient(to right, rgb(0 0 0 / 0.28) var(--held), transparent var(--held)); min-height: 64px; min-width: 64px; padding: var(--s3) var(--s5); font: inherit; font-weight: bold; font-size: var(--font-card); border: 0; border-radius: var(--r-field); background: var(--c-sos); color: var(--c-on-sos); cursor: pointer; }
   .sos:focus-visible { outline: 3px solid var(--c-text); outline-offset: 2px; }
 </style>
