@@ -104,12 +104,20 @@ func TestServesHealthAndStopsGracefully(t *testing.T) {
 	go func() { code <- run(ctx, &out, &errOut, nil, e) }()
 
 	base := fmt.Sprintf("http://127.0.0.1:%d", port)
-	deadline := time.Now().Add(10 * time.Second)
+	// A first start applies every migration. That is 0.2 seconds normally but about 5 seconds under the race
+	// detector on a quiet machine, and it grows with each migration, so wait a minute and give up at once if the
+	// server has already stopped (a failed start would otherwise look like a slow one).
+	deadline := time.Now().Add(60 * time.Second)
 	for {
 		resp, err := http.Get(base + "/healthz")
 		if err == nil {
 			resp.Body.Close()
 			break
+		}
+		select {
+		case c := <-code:
+			t.Fatalf("server stopped with exit %d before it answered: %s", c, errOut.String())
+		default:
 		}
 		if time.Now().After(deadline) {
 			t.Fatalf("server never answered: %v", err)
@@ -132,7 +140,7 @@ func TestServesHealthAndStopsGracefully(t *testing.T) {
 		if c != 0 {
 			t.Fatalf("exit %d: %s", c, errOut.String())
 		}
-	case <-time.After(15 * time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("server did not stop")
 	}
 }

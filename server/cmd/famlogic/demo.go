@@ -14,6 +14,8 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/ledger"
+	"github.com/pretendgineering/famlogic/server/internal/maintenance"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/places"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
@@ -21,6 +23,8 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/thereabouts"
+	"github.com/pretendgineering/famlogic/server/internal/tools"
+	"github.com/pretendgineering/famlogic/server/internal/trips"
 )
 
 // Demo mode (spec 12.11, IDEA-344): a made-up family on a throwaway server.
@@ -239,4 +243,78 @@ func seedDemoMore(ctx context.Context, fam *demoFamily, taskSvc *tasks.Service, 
 		skip("notice", err)
 	}
 	return nil
+}
+
+// seedDemoLife gives the demo family a house, two vehicles and an appliance to look after, a
+// summer trip, and a few family bills, so Maintenance, Trips and Budget are not empty. A step that
+// fails is skipped, as in seedDemoMore.
+func seedDemoLife(ctx context.Context, fam *demoFamily, maint *maintenance.Service, tripSvc *trips.Service, ledgerSvc *ledger.Service, toolSvc *tools.Service, now func() time.Time) {
+	rec := records.Actor{AccountID: fam.Account, GroupID: fam.Group}
+	skip := func(what string, err error) {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "demo: skipped %s: %s\n", what, err)
+		}
+	}
+	date := func(n int) string { return now().UTC().AddDate(0, 0, n).Format("2006-01-02") }
+	for i, a := range []struct {
+		kind, name, where string
+		jobs              []struct {
+			title string
+			days  int
+			state string
+			cents int64
+		}
+	}{
+		{"home", "Cedar Street house", "Home", []struct {
+			title string
+			days  int
+			state string
+			cents int64
+		}{{"Replace furnace filter", 9, maintenance.StatePlanned, 0}, {"Clean the gutters", -40, maintenance.StateDone, 12000}, {"Test smoke alarms", 21, maintenance.StatePlanned, 0}}},
+		{"vehicle", "Family minivan", "Garage", []struct {
+			title string
+			days  int
+			state string
+			cents int64
+		}{{"Oil change", 14, maintenance.StatePlanned, 0}, {"Tyre rotation", -60, maintenance.StateDone, 4500}}},
+		{"vehicle", "Pat's bicycle", "Shed", nil},
+		{"appliance", "Dishwasher", "Kitchen", []struct {
+			title string
+			days  int
+			state string
+			cents int64
+		}{{"Clean the filter", 5, maintenance.StatePlanned, 0}}},
+	} {
+		as, err := maint.CreateAsset(ctx, rec, maintenance.AssetInput{Kind: a.kind, Name: a.name, Location: a.where, ChangeID: fmt.Sprintf("demo-asset-%d", i)})
+		skip("asset "+a.name, err)
+		if err != nil {
+			continue
+		}
+		for j, w := range a.jobs {
+			in := maintenance.ServiceInput{Asset: as.ID, Title: w.title, On: date(w.days), State: w.state, ChangeID: fmt.Sprintf("demo-service-%d-%d", i, j)}
+			if w.cents > 0 {
+				in.Cost = &maintenance.CostInput{Cents: w.cents, Currency: "USD", Kind: maintenance.CostActual}
+			}
+			_, err := maint.LogService(ctx, rec, in)
+			skip("service "+w.title, err)
+		}
+	}
+	_, err := tripSvc.Create(ctx, rec, trips.TripInput{Name: "Lake weekend", Destination: "Cedar Lake", Start: date(30), End: date(33), Travelers: []string{fam.Member["Jules"], fam.Member["Sam"], fam.Member["Robin"], fam.Member["Pat"]}, Notes: "Cabin by the water. Bring bikes and board games.", ChangeID: "demo-trip-1"})
+	skip("trip", err)
+	_, err = tripSvc.Create(ctx, rec, trips.TripInput{Name: "Grandma's birthday", Destination: "Lakeside", Start: date(75), End: date(77), Travelers: []string{fam.Member["Jules"], fam.Member["Robin"]}, ChangeID: "demo-trip-2"})
+	skip("second trip", err)
+	skip("budget on", toolSvc.SetEnabled(ctx, rec, ledger.Tool, true))
+	acc, err := ledgerSvc.CreateAccount(ctx, rec, ledger.AccountInput{Name: "Family checking", Kind: "checking", Currency: "USD", Opening: 340000, ChangeID: "demo-account"})
+	skip("account", err)
+	if err != nil {
+		return
+	}
+	for i, b := range []struct {
+		name, payee string
+		cents       int64
+		day         int
+	}{{"Rent", "Cedar Street landlord", 145000, 3}, {"Electricity", "City Power", 11800, 8}, {"Internet", "FibreNet", 6500, 12}, {"Water", "City Water", 4200, 18}} {
+		_, err := ledgerSvc.CreateBill(ctx, rec, ledger.BillInput{Name: b.name, Payee: b.payee, Currency: "USD", AccountID: acc.ID, Amount: b.cents, Start: date(b.day), Rule: "FREQ=MONTHLY", ChangeID: fmt.Sprintf("demo-bill-%d", i)})
+		skip("bill "+b.name, err)
+	}
 }
