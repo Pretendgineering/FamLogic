@@ -66,10 +66,27 @@
       const r = await api.boardNotices(group.groupId, current);
       notices = r.notices;
       canInteract = r.canInteract;
+      try {
+        taken = (await api.boardTakenDown(group.groupId, current)).notices ?? [];
+      } catch {
+        taken = []; // a board with nothing to put back, or no right to
+      }
     } catch (e) {
       // Access taken away: what was on screen goes at once instead of waiting for a reload.
       if (e instanceof ApiError && (e.status === 403 || e.status === 404)) { notices = []; archive = null; canInteract = false; }
       fail(e, 'Could not load the notices.');
+    }
+  }
+  // Notices taken down in the last 30 days that this member may put back.
+  let taken = $state<BoardNotice[]>([]);
+  let notify = $state(true);
+  async function putBack(n: BoardNotice) {
+    error = '';
+    try {
+      await api.putBackBoardNotice(group.groupId, n.id);
+      await loadNotices();
+    } catch (err) {
+      fail(err, 'Could not put that back.');
     }
   }
   // Expired notices are archived, never deleted; they are read here, one board at a time.
@@ -139,6 +156,7 @@
         text: text.trim(),
         priority,
         pinned: pinned || undefined,
+        notify: notify ? undefined : false,
         required: required || undefined,
         expires: !eventId && expires ? new Date(expires).toISOString() : undefined,
         event: eventId || undefined,
@@ -150,6 +168,7 @@
       priority = 'normal';
       pinned = false;
       required = false;
+      notify = true;
       await loadNotices();
     } catch (err) {
       fail(err, 'Could not post that.');
@@ -171,8 +190,9 @@
     try {
       await api.deleteBoardNotice(group.groupId, n.id);
       notices = notices.filter((x) => x.id !== n.id);
+      await loadNotices();
     } catch (err) {
-      fail(err, 'Could not remove that.');
+      fail(err, 'Could not take that down.');
     }
   }
   onMount(() => {
@@ -223,6 +243,7 @@
             <option value="normal">Normal</option>
             <option value="low">Low</option>
           </select>
+          <label class="check"><input type="checkbox" bind:checked={notify} /> Send a notification</label>
           <label class="check"><input type="checkbox" bind:checked={pinned} /> Pin to the top</label>
           <label class="check"><input type="checkbox" bind:checked={required} /> Ask people to acknowledge it</label>
         </div>
@@ -278,10 +299,25 @@
                   <p class="quiet">Nobody has acknowledged this yet</p>
                 {/if}
               {/if}
-              {#if n.canRemove}<button class="link" type="button" onclick={() => removeNotice(n)} aria-label={`Remove notice ${n.title || n.text.slice(0, 30)}`}>Remove</button>{/if}
+              {#if n.canRemove}<button class="link" type="button" onclick={() => removeNotice(n)} aria-label={`Take down notice ${n.title || n.text.slice(0, 30)}`}>Take down</button>{/if}
             </li>
           {/each}
         </ul>
+      {/if}
+      {#if taken.length > 0}
+        <div class="archive">
+          <p class="section-label">Taken down in the last 30 days</p>
+          <ul aria-label="Taken down">
+            {#each taken as n (n.id)}
+              <li>
+                <div class="meta"><strong>{n.title || nameOf(n.author)}</strong></div>
+                <p class="body">{n.text}</p>
+                <div class="meta quiet">{nameOf(n.author)}</div>
+                <div><Button variant="tonal" onclick={() => void putBack(n)}>Put back{n.title ? ` ${n.title}` : ''}</Button></div>
+              </li>
+            {/each}
+          </ul>
+        </div>
       {/if}
       <div class="archive">
         <Button variant="secondary" onclick={() => void toggleArchive()}>{archive ? 'Hide expired notices' : 'Expired notices'}</Button>
