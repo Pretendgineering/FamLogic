@@ -76,6 +76,10 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
                 FamButton("I am OK", { model.endSos(x) }, busy = s.busy == "ok${x.id}")
                 FamButton("Send again", { model.sosAgain(x) }, kind = ButtonKind.Secondary, busy = s.busy == "sos")
             } else if (x.state == SafetySos.State.active) {
+                val links = androidx.compose.ui.platform.LocalUriHandler.current
+                val call = s.phones[x.subjectId]?.let { SafetyWords.phoneHref(it) }.orEmpty()
+                if (call.isNotEmpty()) FamButton("Call ${x.subject}", { runCatching { links.openUri(call) } }, kind = ButtonKind.Secondary)
+                x.position?.let { p -> FamButton("Directions to ${x.subject}", { runCatching { links.openUri(SafetyWords.directionsHref(p)) } }, kind = ButtonKind.Secondary) }
                 FamButton("I have seen it", { model.seeSos(x) }, kind = ButtonKind.Secondary, busy = s.busy == "se${x.id}", modifier = Modifier.semantics { contentDescription = "I have seen it, ${x.subject}" })
                 FamField("Minutes until you get there", s.eta[x.id].orEmpty(), { model.eta(x.id, it) })
                 org.famlogic.core.ui.FamCheckLine(x.id in s.shareDistance, { model.shareDistance(x.id, it) }, "Show ${x.subject} how far away I am", SafetyWords.SHARE_DISTANCE.format(x.subject))

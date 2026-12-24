@@ -78,6 +78,8 @@ internal class FakeSafety : SafetyBackend {
     override suspend fun acknowledge(groupId: String, alertId: String) { log += "ack $alertId" }
     var sosList = emptyList<SafetySos>()
     override suspend fun sos(groupId: String) = sosList
+    var phoneMap = emptyMap<String, String>()
+    override suspend fun phones(groupId: String) = phoneMap
     var sentPosition: org.famlogic.core.api.models.SafetyPositionReport? = null
     val shared = mutableListOf<org.famlogic.core.api.models.SafetyPositionReport>()
     override suspend fun shareSosPosition(groupId: String, sosId: String, report: org.famlogic.core.api.models.SafetyPositionReport): SafetySos { shared += report; return sosList.first() }
@@ -255,6 +257,25 @@ class SafetyTest {
         rule.onNodeWithContentDescription("Show Jonas how far away I am").performScrollTo().performClick(); rule.waitForIdle()
         rule.onNodeWithText("On my way").performScrollTo().performClick(); rule.waitForIdle()
         assertEquals("respond s2 on_my_way 0 distance", b.log.last())
+    }
+
+    @Test fun `an SOS from someone else offers to call them and to open directions to their position`() {
+        val opened = mutableListOf<String>()
+        val handler = object : androidx.compose.ui.platform.UriHandler { override fun openUri(uri: String) { opened += uri } }
+        val pos = org.famlogic.core.api.models.SafetyPosition(12.0, 34.0, 25.0, "2026-12-23T10:00:00Z", true)
+        val b = FakeSafety().apply {
+            sosList = listOf(sosOf("s2", "Jonas", "m-2", "Lost my bag").copy(position = pos))
+            phoneMap = mapOf("m-2" to "(555) 010-2030")
+        }
+        val m = model(b)
+        rule.setContent { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides handler) { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) { SafetyCard(m) } } } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Call Jonas").performScrollTo().performClick()
+        rule.onNodeWithText("Directions to Jonas").performScrollTo().performClick()
+        assertEquals("tel:5550102030", opened[0])
+        org.junit.Assert.assertTrue(opened[1].startsWith("geo:") && opened[1].contains("?q="))
+        assertEquals("", SafetyWords.phoneHref("12"))
+        assertEquals("tel:+15550102030", SafetyWords.phoneHref("+1 (555) 010-2030"))
     }
 
     @Test fun `my own SOS can end or be sent again and a contact answers one`() {

@@ -50,6 +50,8 @@ interface SafetyBackend {
     suspend fun removePlan(groupId: String, planId: String) { error("no server") }
     suspend fun acknowledge(groupId: String, alertId: String) { error("no server") }
     suspend fun sos(groupId: String): List<SafetySos> = emptyList()
+    /** The first phone number on a contact card linked to each person, by membership id; used to call someone who sent an SOS. */
+    suspend fun phones(groupId: String): Map<String, String> = emptyMap()
     suspend fun startSos(groupId: String, note: String, practice: Boolean, position: SafetyPositionReport? = null): SafetySos = error("no server")
     suspend fun shareSosPosition(groupId: String, sosId: String, report: SafetyPositionReport): SafetySos = error("no server")
     suspend fun resolveSos(groupId: String, sosId: String): SafetySos = error("no server")
@@ -78,6 +80,16 @@ class ApiSafetyBackend(baseUrl: String, client: Call.Factory = ApiClient.default
     override suspend fun removePlan(groupId: String, planId: String) { guarded { api.removeSafetyPlan(groupId, planId) } }
     override suspend fun acknowledge(groupId: String, alertId: String) { guarded { api.acknowledgeSafetyAlert(groupId, alertId) } }
     override suspend fun sos(groupId: String) = guarded { api.listSafetySos(groupId).sos }
+    private val profiles = org.famlogic.core.api.apis.ProfilesApi(baseUrl, client)
+    override suspend fun phones(groupId: String): Map<String, String> = guarded {
+        val out = mutableMapOf<String, String>()
+        for (c in profiles.listContacts(groupId).contacts) {
+            if (c.member.isEmpty() || c.member in out) continue
+            val n = c.details.firstOrNull { it.kind == org.famlogic.core.api.models.ContactDetail.Kind.phone && SafetyWords.phoneHref(it.value).isNotEmpty() }?.value ?: continue
+            out[c.member] = n
+        }
+        out
+    }
     override suspend fun startSos(groupId: String, note: String, practice: Boolean, position: SafetyPositionReport?) = guarded { api.startSafetySos(groupId, SafetySosRequest(note.ifEmpty { null }, practice, position?.position, position?.lastKnown)) }
     override suspend fun shareSosPosition(groupId: String, sosId: String, report: SafetyPositionReport) = guarded { api.shareSafetySosPosition(groupId, sosId, report) }
     override suspend fun resolveSos(groupId: String, sosId: String) = guarded { api.resolveSafetySos(groupId, sosId) }
@@ -181,6 +193,15 @@ object SafetyWords {
     }
 
     /** A contact's row: how the notice went, and separately whether and how they answered. */
+    /** A phone number as a tel: link, or empty when it has too few digits to call. */
+    fun phoneHref(value: String): String {
+        val cleaned = value.trim().replace(Regex("(?!^\\+)[^\\d]"), "")
+        return if (Regex("\\d{3,}").containsMatchIn(cleaned)) "tel:$cleaned" else ""
+    }
+
+    /** Opens the phone's own map app at a position; nothing is sent by FamLogic. */
+    fun directionsHref(p: org.famlogic.core.api.models.SafetyPosition): String { val a = "%.5f,%.5f".format(java.util.Locale.ROOT, p.lat, p.lng); return "geo:$a?q=$a" }
+
     fun sosRecipientLine(r: SafetySosRecipient, locale: java.util.Locale = java.util.Locale.getDefault()): String {
         val sent = when (r.state) { SafetySosRecipient.State.simulated -> "Would have been sent"; SafetySosRecipient.State.failed -> "Could not be sent"; else -> "Sent" }
         val answer = when (r.response) { "on_my_way" -> "on the way, about ${minutesWord(r.etaMin)}"; "seen" -> "has seen it"; else -> "no answer yet" }
@@ -223,6 +244,8 @@ data class SafetyState(
     val escalate: String = "0",
     val planPractice: Boolean = false,
     val sos: List<SafetySos> = emptyList(),
+    /** Phone numbers of people who sent an active SOS, by membership id, from their linked contact cards. */
+    val phones: Map<String, String> = emptyMap(),
     val nudges: List<SafetyNudge> = emptyList(),
     val rides: List<SafetyRide> = emptyList(),
     /** Seconds left before an SOS is sent; 0 when no countdown is running. */
@@ -275,7 +298,8 @@ class SafetyModel(
         try {
             val members = b.members(g); val contacts = b.contacts(g); val alerts = b.alerts(g); val plans = b.plans(g)
             val sos = b.sos(g); val nudges = b.nudges(g); val rides = b.rides(g)
-            _state.update { it.copy(loaded = true, members = members, contacts = contacts, alerts = alerts, plans = plans, sos = sos, nudges = nudges, rides = rides, roles = contacts.associate { c -> c.membershipId to c.role.value }) }
+            val phones = if (sos.any { it.state == SafetySos.State.active && it.subjectId != me }) runCatching { b.phones(g) }.getOrDefault(emptyMap()) else emptyMap()
+            _state.update { it.copy(loaded = true, members = members, contacts = contacts, alerts = alerts, plans = plans, sos = sos, phones = phones, nudges = nudges, rides = rides, roles = contacts.associate { c -> c.membershipId to c.role.value }) }
             keepSharing()
         } catch (p: ShellProblem) {
             if (p.signedOut) onSignedOut()
