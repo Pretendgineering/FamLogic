@@ -28,7 +28,7 @@ const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['desktop', { width: 1280, height: 900 }]]) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 2, timezoneId: 'UTC' });
   const page = await ctx.newPage();
-  const st = { asks: [], familyAsks: [] };
+  const st = { asks: [], familyAsks: [], pays: [] };
   await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
   await page.route('**/v1/**', (route) => {
     const u = new URL(route.request().url());
@@ -50,6 +50,8 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
     if (p === '/accounts') return json({ accounts: [{ id: 'a1', name: 'Bank', kind: 'checking', currency: 'USD', opening: 0, archived: false, balance: 100000, cleared: 0, count: 0 }], totals: [], currencies: [{ code: 'USD', digits: 2 }, { code: 'EUR', digits: 2 }] });
     if (p === '/categories') return json({ categories: [] });
     if (p === '/transactions') return json({ transactions: [] });
+    if (p === '/pays' && m === 'GET') return json({ pays: [{ id: 'p1', name: 'Job', currency: 'USD', amount: 250000, start: '2027-01-05', rule: 'FREQ=MONTHLY', accountId: 'a1' }] });
+    if (p === '/pays' && m === 'POST') { st.pays.push(route.request().postDataJSON()); return json({ id: 'p2', name: 'Side work', currency: 'USD', amount: 12000, start: '2027-01-10', rule: 'FREQ=WEEKLY', accountId: 'a1' }, 201); }
     if (p === '/bills/forecast') {
       st.asks.push(u.search);
       const PERIOD = u.searchParams.get('period');
@@ -78,6 +80,14 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   check(await page.getByText('Stays above zero').count() === 1, `${label}: the account state is missing`);
   check(await page.getByRole('list', { name: 'By pay period' }).locator('li').count() === 3, `${label}: pay periods are not one per currency and period`);
   check(!(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)), `${label}: sideways scroll`);
+  check(await page.getByText('Your pay').count() >= 1 && await page.getByText(/2,500\.00 USD/).count() >= 1, `${label}: the pay schedule is not listed`);
+  await page.getByRole('button', { name: 'Add pay you expect' }).click();
+  await page.getByLabel('Name').fill('Side work');
+  await page.getByLabel(/^Amount in/).fill('120.00');
+  await page.getByLabel('Repeats').selectOption('FREQ=WEEKLY');
+  await page.getByRole('button', { name: 'Save' }).click();
+  await page.waitForTimeout(250);
+  check(st.pays.length === 1 && st.pays[0].amount === 12000 && st.pays[0].rule === 'FREQ=WEEKLY' && st.pays[0].currency === 'USD' && st.pays[0].accountId === undefined, `${label}: the pay schedule was not sent right: ${JSON.stringify(st.pays)}`);
   if (shots) await page.screenshot({ path: path.join(shots, `${label}-forecast.png`), fullPage: true });
   await page.getByLabel('Look ahead').selectOption('90');
   await page.getByLabel('Group by').selectOption('week');
@@ -86,6 +96,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   await page.getByRole('tab', { name: "The family's" }).click();
   await page.getByText('Electric').first().waitFor();
   check(st.familyAsks.length > 0 && await page.getByText(/Only you can see this ledger/).count() === 0, `${label}: the family's forecast is not read from its own address`);
+  check(await page.getByText('Your pay').count() === 0 && await page.getByText('Add pay you expect').count() === 0, `${label}: the family's forecast offers a pay schedule`);
   check(await page.getByText(/No cash account/).count() === 0, `${label}: the family's forecast mentions cash accounts`);
   if (shots) await page.screenshot({ path: path.join(shots, `${label}-family-forecast.png`), fullPage: true });
   await ctx.close();

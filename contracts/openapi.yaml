@@ -23874,6 +23874,162 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/pays:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerPays
+      summary: "Pay schedule - list"
+      description: "My pay schedules: money I say I expect, entered by hand. They are private to my ledger and are used only in my own forecast; the family's bills have none."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The pay schedules.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerPayList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerPay
+      summary: "Pay schedule - add"
+      description: "Adds a pay schedule: an amount, how often (once, every week, every two weeks or every month) and the next pay day, optionally into one of my accounts. FamLogic reads no bank and guesses no income. A retry with the same change id adds it once."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerPayRequest'
+      responses:
+        '201':
+          description: The new pay schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerPay'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/groups/{groupId}/ledger/pays/{payId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: payId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerPay
+      summary: "Pay schedule - change"
+      description: "Changes a pay schedule. Its currency stays."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerPayRequest'
+      responses:
+        '200':
+          description: The pay schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerPay'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerPay
+      summary: "Pay schedule - remove"
+      description: "Removes a pay schedule."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/ledger/subscriptions:
     parameters:
       - name: groupId
@@ -42009,7 +42165,8 @@ components:
         known: {type: boolean, description: "False when there are no cash accounts in this currency to compare with."}
         available: {type: integer, format: int64}
         left: {type: integer, format: int64}
-        short: {type: boolean, description: "True when what falls due is more than the cash on hand."}
+        short: {type: boolean, description: "True when what falls due is more than the cash on hand plus the pay I said to expect."}
+        income: {type: integer, format: int64, description: "The pay from my own pay schedule expected in the window, counted in left."}
     LedgerForecastWindow:
       type: object
       required: [currency, start, end, obligations, count]
@@ -42038,6 +42195,48 @@ components:
         periods:
           type: array
           items: {$ref: '#/components/schemas/LedgerForecastWindow'}
+        income:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerForecastIncome'}
+          description: "Expected pay days from my own pay schedule. Never in the family's forecast."
+    LedgerPay:
+      type: object
+      required: [id, name, currency, amount, start]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        amount: {type: integer, format: int64, description: "Minor units."}
+        start: {type: string, description: "The next pay day."}
+        rule: {type: string, description: "Empty for once, or FREQ=WEEKLY, FREQ=WEEKLY;INTERVAL=2 or FREQ=MONTHLY."}
+        accountId: {type: string}
+    LedgerPayList:
+      type: object
+      required: [pays]
+      properties:
+        pays:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerPay'}
+    LedgerPayRequest:
+      type: object
+      required: [name, amount, start, changeId]
+      properties:
+        name: {type: string}
+        currency: {type: string, description: "Needed when adding."}
+        amount: {type: integer, format: int64}
+        start: {type: string}
+        rule: {type: string}
+        accountId: {type: string}
+        changeId: {type: string}
+    LedgerForecastIncome:
+      type: object
+      required: [date, name, currency, amount]
+      properties:
+        date: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        amount: {type: integer, format: int64}
+        accountId: {type: string}
     LedgerBillOccurrenceList:
       type: object
       required: [occurrences]

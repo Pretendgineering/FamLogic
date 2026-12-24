@@ -10520,10 +10520,13 @@ type LedgerForecast struct {
 	Accounts   []LedgerForecastAccount  `json:"accounts"`
 	Currencies []LedgerForecastCurrency `json:"currencies"`
 	From       string                   `json:"from"`
-	Items      []LedgerForecastItem     `json:"items"`
-	Period     LedgerForecastPeriod     `json:"period"`
-	Periods    []LedgerForecastWindow   `json:"periods"`
-	To         string                   `json:"to"`
+
+	// Income Expected pay days from my own pay schedule. Never in the family's forecast.
+	Income  *[]LedgerForecastIncome `json:"income,omitempty"`
+	Items   []LedgerForecastItem    `json:"items"`
+	Period  LedgerForecastPeriod    `json:"period"`
+	Periods []LedgerForecastWindow  `json:"periods"`
+	To      string                  `json:"to"`
 }
 
 // LedgerForecastPeriod defines model for LedgerForecast.Period.
@@ -10554,13 +10557,25 @@ type LedgerForecastCurrency struct {
 	// Estimated How much of the obligations is an estimate.
 	Estimated int64 `json:"estimated"`
 
+	// Income The pay from my own pay schedule expected in the window, counted in left.
+	Income *int64 `json:"income,omitempty"`
+
 	// Known False when there are no cash accounts in this currency to compare with.
 	Known       bool  `json:"known"`
 	Left        int64 `json:"left"`
 	Obligations int64 `json:"obligations"`
 
-	// Short True when what falls due is more than the cash on hand.
+	// Short True when what falls due is more than the cash on hand plus the pay I said to expect.
 	Short bool `json:"short"`
+}
+
+// LedgerForecastIncome defines model for LedgerForecastIncome.
+type LedgerForecastIncome struct {
+	AccountId *string `json:"accountId,omitempty"`
+	Amount    int64   `json:"amount"`
+	Currency  string  `json:"currency"`
+	Date      string  `json:"date"`
+	Name      string  `json:"name"`
 }
 
 // LedgerForecastItem defines model for LedgerForecastItem.
@@ -10683,6 +10698,41 @@ type LedgerImportRequest struct {
 // LedgerImportResult defines model for LedgerImportResult.
 type LedgerImportResult struct {
 	Added int `json:"added"`
+}
+
+// LedgerPay defines model for LedgerPay.
+type LedgerPay struct {
+	AccountId *string `json:"accountId,omitempty"`
+
+	// Amount Minor units.
+	Amount   int64  `json:"amount"`
+	Currency string `json:"currency"`
+	Id       string `json:"id"`
+	Name     string `json:"name"`
+
+	// Rule Empty for once, or FREQ=WEEKLY, FREQ=WEEKLY;INTERVAL=2 or FREQ=MONTHLY.
+	Rule *string `json:"rule,omitempty"`
+
+	// Start The next pay day.
+	Start string `json:"start"`
+}
+
+// LedgerPayList defines model for LedgerPayList.
+type LedgerPayList struct {
+	Pays []LedgerPay `json:"pays"`
+}
+
+// LedgerPayRequest defines model for LedgerPayRequest.
+type LedgerPayRequest struct {
+	AccountId *string `json:"accountId,omitempty"`
+	Amount    int64   `json:"amount"`
+	ChangeId  string  `json:"changeId"`
+
+	// Currency Needed when adding.
+	Currency *string `json:"currency,omitempty"`
+	Name     string  `json:"name"`
+	Rule     *string `json:"rule,omitempty"`
+	Start    string  `json:"start"`
 }
 
 // LedgerPreviewRow defines model for LedgerPreviewRow.
@@ -15757,6 +15807,12 @@ type ImportLedgerRowsJSONRequestBody = LedgerImportRequest
 
 // PreviewLedgerImportJSONRequestBody defines body for PreviewLedgerImport for application/json ContentType.
 type PreviewLedgerImportJSONRequestBody = LedgerImportPreviewRequest
+
+// CreateLedgerPayJSONRequestBody defines body for CreateLedgerPay for application/json ContentType.
+type CreateLedgerPayJSONRequestBody = LedgerPayRequest
+
+// UpdateLedgerPayJSONRequestBody defines body for UpdateLedgerPay for application/json ContentType.
+type UpdateLedgerPayJSONRequestBody = LedgerPayRequest
 
 // CreateLedgerSubscriptionJSONRequestBody defines body for CreateLedgerSubscription for application/json ContentType.
 type CreateLedgerSubscriptionJSONRequestBody = LedgerSubscriptionRequest

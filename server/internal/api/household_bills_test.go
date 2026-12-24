@@ -160,6 +160,35 @@ func TestHouseholdBillsAPI(t *testing.T) {
 	if rec := do(h, "GET", hb+"/forecast?days=x", pt.Token, nil); rec.Code != 400 {
 		t.Fatalf("days that is not a number: %d", rec.Code)
 	}
+	// a pay schedule: private to a person, counted in their own forecast, never in the family's
+	pays := "/v1/groups/" + cedar.GroupID + "/ledger/pays"
+	var pay LedgerPay
+	rec = do(h, "POST", pays, jt.Token, map[string]any{"name": "Job", "currency": "USD", "amount": 50000, "start": "2026-12-30", "rule": "FREQ=MONTHLY", "changeId": "py1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &pay)
+	if rec.Code != 201 || pay.Id == "" || pay.Amount != 50000 {
+		t.Fatalf("adding a pay schedule: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", pays, jt.Token, map[string]any{"name": "Job", "currency": "USD", "amount": 0, "start": "2026-12-30", "changeId": "py2"}); rec.Code != 400 {
+		t.Fatalf("a pay of nothing: %d", rec.Code)
+	}
+	if rec := do(h, "GET", pays, pt.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Job") {
+		t.Fatalf("another person saw a pay schedule: %d %s", rec.Code, rec.Body)
+	}
+	fc = LedgerForecast{}
+	rec = do(h, "GET", pb+"/forecast?days=60", jt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &fc)
+	if rec.Code != 200 || fc.Income == nil || len(*fc.Income) == 0 {
+		t.Fatalf("the person's own forecast: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", hb+"/forecast?days=60", jt.Token, nil); strings.Contains(rec.Body.String(), `"name":"Job"`) {
+		t.Fatalf("pay showed in the family's forecast: %s", rec.Body)
+	}
+	if rec := do(h, "PUT", pays+"/"+pay.Id, pt.Token, map[string]any{"name": "x", "amount": 1, "start": "2026-12-30", "changeId": "py3"}); rec.Code != 404 {
+		t.Fatalf("another person changing it: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", pays+"/"+pay.Id, jt.Token, nil); rec.Code != 204 {
+		t.Fatalf("removing it: %d", rec.Code)
+	}
 	if rec := do(h, "DELETE", hb+"/"+cb.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("removing the chore bill: %d", rec.Code)
 	}
