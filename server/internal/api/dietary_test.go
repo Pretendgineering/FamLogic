@@ -59,7 +59,7 @@ func TestDietaryAPI(t *testing.T) {
 	}
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
 	calSvc := &calendar.Service{DB: db, Records: rs}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Calendar: calSvc, Profiles: &profiles.Service{DB: db, Records: rs, Allow: allow}, Dietary: &dietary.Service{Records: rs, Allow: allow, Events: dietEvents{}}})
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Changes: rs, Calendar: calSvc, Profiles: &profiles.Service{DB: db, Records: rs, Allow: allow}, Dietary: &dietary.Service{Records: rs, Allow: allow, Events: dietEvents{}, DB: db}})
 	rt, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
 	var kid Profile
@@ -117,6 +117,44 @@ func TestDietaryAPI(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &res)
 	if rec.Code != 200 || len(res.Conflicts) != 1 || res.Conflicts[0].Person != "Aunt Sam" {
 		t.Fatalf("check by event: %d %s", rec.Code, rec.Body.String())
+	}
+	// The group's swap list: empty at first, an adult adds, a younger child cannot see or add, and a
+	// swap sits beside the conflict without clearing it.
+	sw := "/v1/groups/" + cedar.GroupID + "/dietary-swaps"
+	var sl DietarySwapList
+	_ = json.Unmarshal(do(h, "GET", sw, rt.Token, nil).Body.Bytes(), &sl)
+	if len(sl.Swaps) != 0 || sl.Note == "" {
+		t.Fatalf("the swap list starts empty: %+v", sl)
+	}
+	if rec := do(h, "POST", sw, ct.Token, map[string]any{"insteadOf": "peanut butter", "use": "seed butter"}); rec.Code != 403 {
+		t.Fatalf("a younger child adds a swap: %d", rec.Code)
+	}
+	if rec := do(h, "GET", sw, ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("a younger child reads the swaps: %d", rec.Code)
+	}
+	var one DietarySwap
+	rec = do(h, "POST", sw, rt.Token, map[string]any{"insteadOf": "peanut butter", "use": "seed butter", "note": "check the jar"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &one)
+	if rec.Code != 201 || one.Use != "seed butter" {
+		t.Fatalf("add a swap: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", sw, rt.Token, map[string]any{"insteadOf": "peanut butter", "use": "Seed butter"}); rec.Code != 400 {
+		t.Fatalf("the same swap twice: %d", rec.Code)
+	}
+	rec = do(h, "POST", chk, rt.Token, map[string]any{"diners": []string{"event:ev1"}, "ingredients": []string{"peanut butter"}})
+	res = DietaryCheckResult{}
+	_ = json.Unmarshal(rec.Body.Bytes(), &res)
+	if rec.Code != 200 || len(res.Conflicts) != 1 || res.Conflicts[0].Level != "required" || res.Conflicts[0].Swaps == nil || len(*res.Conflicts[0].Swaps) != 1 || res.SwapNote == nil {
+		t.Fatalf("a swap sits beside the conflict: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", sw+"/"+one.Id, ct.Token, nil); rec.Code != 403 {
+		t.Fatalf("a younger child removes a swap: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", sw+"/"+one.Id, rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("remove a swap: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", sw+"/"+one.Id, rt.Token, nil); rec.Code != 404 {
+		t.Fatalf("remove it again: %d", rec.Code)
 	}
 }
 

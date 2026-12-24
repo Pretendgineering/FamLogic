@@ -108,3 +108,22 @@ func TestADeviceReadsItsAlertsAtTheirPreviewLevelAndConfirmsThem(t *testing.T) {
 		t.Fatalf("signed out: %d", code)
 	}
 }
+
+func TestAChatCountShowsOnlyWhereTheCategoryDoes(t *testing.T) {
+	it := notify.Item{ID: "n1", GroupID: "g", Category: "chat", RecordRef: "conv_1", Preview: "full", Priority: "normal", Count: 4}
+	if got := shown(it); got.Count == nil || *got.Count != 4 {
+		t.Fatalf("full: %+v", got)
+	}
+	it.Preview = "sender"
+	if got := shown(it); got.Count == nil || *got.Count != 4 || got.RecordRef != nil {
+		t.Fatalf("sender: %+v", got)
+	}
+	it.Preview = "hidden"
+	if got := shown(it); got.Count != nil || got.Category != nil {
+		t.Fatalf("a hidden alert says nothing about its kind or count: %+v", got)
+	}
+	it.Preview, it.Count = "full", 0
+	if got := shown(it); got.Count != nil {
+		t.Fatalf("no count when there is none: %+v", got)
+	}
+}

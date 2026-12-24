@@ -138,6 +138,15 @@ func TestScreenIdentificationRoutes(t *testing.T) {
 	if rec := call("GET", "/v1/display/people", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), "Robin") {
 		t.Fatalf("people: %d %s", rec.Code, rec.Body)
 	}
+	// A screen that names its people (a kids' tablet) offers only them, and treats anyone else like a wrong PIN.
+	sc.Viewer.IdentifyPeople = []string{"m_casey"}
+	if rec := call("GET", "/v1/display/people", ""); rec.Code != 200 || strings.Contains(rec.Body.String(), "Robin") {
+		t.Fatalf("only the named people are offered: %d %s", rec.Code, rec.Body)
+	}
+	if rec := call("POST", "/v1/display/identify", `{"membershipId":"m_robin","pin":"2580"}`); rec.Code != 401 || fi.who != nil {
+		t.Fatalf("someone not named cannot identify even with the right PIN: %d", rec.Code)
+	}
+	sc.Viewer.IdentifyPeople = nil
 	if rec := call("POST", "/v1/display/identify", `{"membershipId":"m_robin","pin":"9999"}`); rec.Code != 401 {
 		t.Fatalf("wrong: %d", rec.Code)
 	}

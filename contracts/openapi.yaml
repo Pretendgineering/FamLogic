@@ -4875,6 +4875,129 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/dietary-swaps:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listDietarySwaps
+      summary: The group's food swap list
+      description: "The group's own list of instead-of-X-use-Y swaps. It starts empty; FamLogic ships none. Anyone who may view dietary information sees it."
+      tags: [dietary]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The swaps.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DietarySwapList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addDietarySwap
+      summary: Add a swap
+      description: "Needs the right to change shared dietary information. A swap is only a suggestion beside a flagged ingredient: it never clears a conflict or makes a meal safe."
+      tags: [dietary]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddDietarySwapRequest'
+      responses:
+        '201':
+          description: The swap.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DietarySwap'
+        '400':
+          description: Not valid, or already on the list.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/dietary-swaps/{swapId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: swapId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteDietarySwap
+      summary: Remove a swap
+      description: "Meals that already record the swap keep what they recorded."
+      tags: [dietary]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or swap, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/dietary-tags/{tagId}:
     parameters:
       - name: groupId
@@ -19921,6 +20044,100 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/meals/{mealId}/swaps:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: mealId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: setMealSwap
+      summary: Use one ingredient instead of another on this meal
+      description: "Records on this one meal that an ingredient of its recipe is swapped for another. It changes this meal's shopping lines only; the recipe is not edited and a dietary warning on the meal is not cleared. A second swap for the same ingredient replaces the first."
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetMealSwapRequest'
+      responses:
+        '200':
+          description: The meal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meal'
+        '400':
+          description: Not valid, or the ingredient is not in the recipe.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meal, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: clearMealSwap
+      summary: Take a swap off this meal
+      tags: [meals]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: insteadOf
+          in: query
+          required: true
+          description: The recipe's own ingredient that was swapped.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The meal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meal'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group or meal, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/meals/{mealId}:
     parameters:
       - name: groupId
@@ -20173,6 +20390,171 @@ paths:
       responses:
         '204':
           description: Done.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/lots:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPantryLots
+      summary: Batches with their dates, soonest first
+      description: Open batches only. A use-by day and a best-before day are kept apart. Use within to keep only those due in that many days or already past. A day passing never removes stock. Needs view on pantry.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: within
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 3650
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryLotList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/{itemId}/lots:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addPantryLot
+      summary: Record a batch of an item with its dates
+      description: Adds no stock; record the purchase separately. Needs a quantity and a use-by or best-before day. Needs edit_shared.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPantryLotRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryLot'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/lots/{lotId}/close:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: lotId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: closePantryLot
+      summary: Finish a batch on purpose
+      description: Used, discarded, donated or frozen. Stock goes down by the batch's quantity, or by what is left if that is less, with the same reason. Needs edit_shared.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosePantryLotRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryLotClosed'
         '400':
           description: Not valid.
           content:
@@ -34697,6 +35079,9 @@ components:
         recordRef:
           type: string
           description: The record the alert is about. Left out unless the preview level is full.
+        count:
+          type: integer
+          description: For a chat alert, how many messages in that conversation are still unread when the device asks. Left out when the category is hidden and for every other kind of alert.
     NotificationList:
       type: object
       required: [items]
@@ -35901,6 +36286,36 @@ components:
         label: {type: string}
         kind: {type: string}
         level: {type: string}
+        swaps:
+          description: "The group's own swaps for this ingredient, from its swap list. They sit beside the conflict and never clear it."
+          type: array
+          items:
+            $ref: '#/components/schemas/DietarySwap'
+    DietarySwap:
+      type: object
+      required: [id, insteadOf, use, note, by]
+      properties:
+        id: {type: string}
+        insteadOf: {type: string}
+        use: {type: string}
+        note: {type: string}
+        by: {type: string}
+    DietarySwapList:
+      type: object
+      required: [swaps, note]
+      properties:
+        swaps:
+          type: array
+          items:
+            $ref: '#/components/schemas/DietarySwap'
+        note: {type: string}
+    AddDietarySwapRequest:
+      type: object
+      required: [insteadOf, use]
+      properties:
+        insteadOf: {type: string}
+        use: {type: string}
+        note: {type: string}
     DietaryCheckResult:
       type: object
       required: [conflicts, unchecked, diners, note]
@@ -35914,6 +36329,9 @@ components:
           items: {type: string}
         diners: {type: integer}
         note: {type: string}
+        swapNote:
+          description: "Set when any conflict carries swaps: says a swap is from the group's own list and does not make a meal safe."
+          type: string
     MaintenanceRule:
       type: object
       required: [id, revision, asset, title, everyDays, meter, everyMeter, leadDays, leadMeter, enabled, assignees, effectiveFrom, effectiveUntil, replaces]
@@ -40250,6 +40668,23 @@ components:
         leftoverOf: {type: string}
         cookId: {type: string}
         newerRev: {type: integer, description: A later revision of the recipe exists}
+        swaps:
+          description: "Ingredients this one meal uses instead of the recipe's. They change this meal's shopping lines only and never clear a dietary warning."
+          type: array
+          items:
+            $ref: '#/components/schemas/MealSwap'
+    MealSwap:
+      type: object
+      required: [insteadOf, use]
+      properties:
+        insteadOf: {type: string}
+        use: {type: string}
+    SetMealSwapRequest:
+      type: object
+      required: [insteadOf, use]
+      properties:
+        insteadOf: {type: string}
+        use: {type: string}
     MealList:
       type: object
       required: [meals]
@@ -40287,6 +40722,7 @@ components:
         unit: {type: string}
         toTaste: {type: boolean}
         meals: {type: array, items: {type: string}}
+        swappedFor: {type: string, description: "The recipe's own ingredient, when a meal swaps it for this one"}
     MealShoppingPreview:
       type: object
       required: [lines]
@@ -40548,6 +40984,49 @@ components:
         location: {type: string}
         category: {type: string}
         quantity: {type: number, format: double}
+    PantryLot:
+      type: object
+      required: [id, itemId, name, quantity, days]
+      properties:
+        id: {type: string}
+        itemId: {type: string}
+        name: {type: string, description: "The item's name."}
+        unit: {type: string}
+        quantity: {type: number, format: double}
+        useBy: {type: string, description: "A day. A use-by day, kept apart from best before."}
+        bestBefore: {type: string, description: "A day."}
+        boughtOn: {type: string}
+        openedOn: {type: string}
+        note: {type: string}
+        due: {type: string, description: "The earlier of the two days. Left out when there is none."}
+        dueKind: {type: string, enum: [use_by, best_before], description: "Which of the two the due day is."}
+        days: {type: integer, description: "Days from today to the due day; below zero is past."}
+    PantryLotList:
+      type: object
+      required: [lots]
+      properties:
+        lots: {type: array, items: {$ref: '#/components/schemas/PantryLot'}}
+    AddPantryLotRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: {type: number, format: double, description: "More than zero."}
+        useBy: {type: string}
+        bestBefore: {type: string}
+        boughtOn: {type: string}
+        openedOn: {type: string}
+        note: {type: string}
+    ClosePantryLotRequest:
+      type: object
+      required: [how]
+      properties:
+        how: {type: string, enum: [used, discarded, donated, frozen]}
+    PantryLotClosed:
+      type: object
+      required: [lot, item]
+      properties:
+        lot: {$ref: '#/components/schemas/PantryLot'}
+        item: {$ref: '#/components/schemas/PantryItem'}
     PantryList:
       type: object
       required: [items]
@@ -41542,6 +42021,7 @@ components:
         identify: {type: boolean, description: 'People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.'}
         identifySeconds: {type: integer, minimum: 15, maximum: 300, description: 'How long the screen stays identified with nobody touching it. 60 when left out.'}
         identifyComplete: {type: boolean, description: 'The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.'}
+        identifyPeople: {type: array, items: {type: string}, description: 'Only these members are offered at this screen, such as the children of a kids tablet. Left out or empty means everyone who has a PIN. Needs identify.'}
     Display:
       type: object
       required: [id, name, room, viewer, canEdit, paired]
