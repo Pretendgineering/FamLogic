@@ -283,8 +283,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.feed.open(active.groupId) }
         // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
         LaunchedEffect(active.groupId, active.membershipId, LocalChangesSeen.current) { model.tasks.refreshMine(active.groupId, active.membershipId) }
-        val lookAhead = ((home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items?.firstOrNull { it.tile == "calendar" }?.settings ?: emptyMap()).let { org.famlogic.core.home.TileRules.lookAhead(it) }
-        val homeItems = (home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items.orEmpty()
+        val lookAhead = ((home as? org.famlogic.core.home.HomeState.Ready)?.shown?.items?.firstOrNull { it.tile == "calendar" }?.settings ?: emptyMap()).let { org.famlogic.core.home.TileRules.lookAhead(it) }
+        val homeItems = (home as? org.famlogic.core.home.HomeState.Ready)?.shown?.items.orEmpty()
         val wantsCountdown = homeItems.any { it.tile == "countdown" }
         val wantsMeeting = homeItems.any { it.tile == "next_meeting" }
         val wantsWhere = homeItems.any { it.tile == "map" || it.tile == "locations" }
@@ -295,6 +295,9 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val tiles by model.tileData.state.collectAsState()
         val wantsPictures = homeItems.any { it.tile == "picture_frame" }
         LaunchedEffect(active.groupId, wantsPictures, LocalChangesSeen.current) { if (wantsPictures) model.pictures.load(active.groupId) }
+        // The Bulletin Board tile shows the newest notices, so the board is read whenever that tile is on Home (or being previewed).
+        val wantsBoard = homeItems.any { it.tile == "board" }
+        LaunchedEffect(active.groupId, wantsBoard, LocalChangesSeen.current) { if (wantsBoard) model.board.open(active.groupId, active.membershipId) }
         val wantsCameras = homeItems.any { it.tile == "camera.mine" }
         LaunchedEffect(active.groupId, wantsCameras, LocalChangesSeen.current) { if (wantsCameras) model.cameraTile.open(active.groupId) }
         var quickOpen by rememberSaveable { mutableStateOf(false) }
