@@ -24,15 +24,15 @@ func TestAPersonExportsOnlyTheirOwnHistoryInThreeFormats(t *testing.T) {
 		t.Fatalf("csv: %v %q %q", err, ct, name)
 	}
 	lines := strings.Split(strings.TrimSpace(string(csv)), "\n")
-	if len(lines) != 3 || !strings.Contains(lines[1], "51.50074,-0.12461") {
+	if len(lines) != 3 || !strings.Contains(lines[1], num(spot.Lat)+","+num(spot.Lng)) {
 		t.Fatalf("the owner exports their own points exactly: %q", csv)
 	}
 	gpx, _, _, err := f.c.Export(ctx, f.casey, day, day, "gpx")
-	if err != nil || strings.Count(string(gpx), "<trkpt") != 2 || !strings.Contains(string(gpx), `lat="51.50074" lon="-0.12461"`) {
+	if err != nil || strings.Count(string(gpx), "<trkpt") != 2 || !strings.Contains(string(gpx), `lat="`+num(spot.Lat)+`" lon="`+num(spot.Lng)+`"`) {
 		t.Fatalf("gpx: %v %s", err, gpx)
 	}
 	kml, _, _, err := f.c.Export(ctx, f.casey, day, day, "kml")
-	if err != nil || !strings.Contains(string(kml), "-0.12461,51.50074,0") {
+	if err != nil || !strings.Contains(string(kml), num(spot.Lng)+","+num(spot.Lat)+",0") {
 		t.Fatalf("kml: %v %s", err, kml)
 	}
 	// Robin has the history grant and may look, but an export is only of one's own: his is empty.
