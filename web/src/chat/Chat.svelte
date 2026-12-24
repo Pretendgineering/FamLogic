@@ -350,6 +350,14 @@
           <Button variant="secondary" onclick={() => (adding = !adding)}>Add people</Button>
           {#if current.kind === 'multi'}<Button variant="secondary" busy={busy === 'leave'} onclick={() => void leave()}>Leave conversation</Button>{/if}
         </div>
+        {#if current.canRemove}
+          <div class="stack" role="group" aria-label="Remove someone">
+            <p class="quiet">You started this conversation, so you can remove someone. A notice tells everyone. They see nothing sent after that. Chat Supervision of a child is not changed by it.</p>
+            {#each current.participants.filter((p) => p.membershipId !== group.membershipId) as p (p.membershipId)}
+              <div class="acts"><span>{p.name}</span><Button variant="secondary" busy={busy === `rm${p.membershipId}`} onclick={() => void act(`rm${p.membershipId}`, () => api.removeChatPerson(group.groupId, openId, p.membershipId), `${p.name} was removed. A notice tells everyone.`)}>Remove {p.name}</Button></div>
+            {/each}
+          </div>
+        {/if}
         {#if adding}
           <fieldset class="stack">
             <legend>Add to this conversation</legend>

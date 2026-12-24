@@ -151,3 +151,64 @@ func (s *Service) Leave(ctx context.Context, a records.Actor, convID string) err
 	}
 	return s.leavePolls(ctx, a.GroupID, c.ID, me.id)
 }
+
+// RemovePerson takes someone out of a group conversation. Spec 06J gives no such power to Group Admins, since their
+// role does not reach private conversations, so (Proposed) only the person who started the conversation may do
+// it, never to themselves (they leave instead), and the conversation keeps at least two people. A notice says who
+// was removed and by whom. The person sees nothing sent from then on, and polls stop being visible to them. It
+// never touches Chat Supervision: a guardian reads a supervised child's conversations through supervision, not as a
+// participant, so removing anyone does not end or hide it, and a child's supervision is not something this can
+// remove.
+func (s *Service) RemovePerson(ctx context.Context, a records.Actor, convID, who string) error {
+	if err := s.need(ctx, a, "interact"); err != nil {
+		return err
+	}
+	me, err := s.me(ctx, a)
+	if err != nil {
+		return err
+	}
+	c, err := s.conv(ctx, a.GroupID, convID)
+	if err != nil {
+		return err
+	}
+	if c.Kind != KindMulti {
+		return ErrBad
+	}
+	if _, ok, err := s.participation(ctx, a.GroupID, c, me); err != nil {
+		return err
+	} else if !ok || !s.stillIn(ctx, c, me) {
+		return ErrNotFound
+	}
+	var starter string
+	if err := s.DB.QueryRowContext(ctx, `SELECT created_by FROM chat_conversations WHERE id = ?`, c.ID).Scan(&starter); err != nil {
+		return err
+	}
+	if starter != me.id {
+		return ErrNotAllowed
+	}
+	if who == me.id {
+		return ErrBad
+	}
+	current, err := s.people(ctx, c, a.GroupID)
+	if err != nil {
+		return err
+	}
+	if len(current) <= 2 {
+		return ErrBad
+	}
+	target, err := s.member(ctx, a.GroupID, who)
+	if err != nil || target.removed != "" {
+		return ErrBad
+	}
+	if !s.stillIn(ctx, c, target) {
+		return ErrNotFound
+	}
+	now := stamp(s.now())
+	if _, err := s.DB.ExecContext(ctx, `UPDATE chat_participants SET left_at = ? WHERE conversation_id = ? AND membership_id = ? AND left_at = ''`, now, c.ID, target.id); err != nil {
+		return err
+	}
+	if _, err := s.put(ctx, a.GroupID, c.ID, "", MsgSystem, target.name+" was removed by "+me.name+". They see no messages sent from now on."); err != nil {
+		return err
+	}
+	return s.leavePolls(ctx, a.GroupID, c.ID, target.id)
+}

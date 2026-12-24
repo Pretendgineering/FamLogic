@@ -30105,6 +30105,57 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/conversations/{conversationId}/people/{membershipId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: removeChatPerson
+      summary: Remove someone from a group conversation
+      description: "Only the person who started the group conversation, never themselves (they leave instead), and at least two people stay. A notice says who was removed and by whom. The person sees nothing sent from then on. Chat Supervision of a child is not affected."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/settings:
     parameters:
       - name: groupId
@@ -39781,6 +39832,7 @@ components:
         createdAt: {type: string}
         lastAt: {type: string}
         unread: {type: integer, description: "Messages from others, readable by me, after I last read."}
+        canRemove: {type: boolean, description: "True when I started this group conversation and may remove someone from it."}
     ChatConversationList:
       type: object
       required: [conversations]

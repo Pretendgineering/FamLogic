@@ -11446,6 +11446,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/people/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove someone from a group conversation
+         * @description Only the person who started the group conversation, never themselves (they leave instead), and at least two people stay. A notice says who was removed and by whom. The person sees nothing sent from then on. Chat Supervision of a child is not affected.
+         */
+        delete: operations["removeChatPerson"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chat/settings": {
         parameters: {
             query?: never;
@@ -17695,6 +17719,8 @@ export interface components {
             lastAt: string;
             /** @description Messages from others, readable by me, after I last read. */
             unread?: number;
+            /** @description True when I started this group conversation and may remove someone from it. */
+            canRemove?: boolean;
         };
         ChatConversationList: {
             conversations: components["schemas"]["ChatConversation"][];
@@ -55373,6 +55399,64 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["ChatPollMade"];
                 };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeChatPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not valid. */
             400: {
