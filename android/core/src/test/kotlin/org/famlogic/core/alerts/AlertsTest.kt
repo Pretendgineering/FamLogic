@@ -125,7 +125,7 @@ class SosPageTest {
         val answers = mutableListOf<Pair<SafetySosRespondRequest.Response, Int>>()
         var fail: Exception? = null
         override suspend fun sos(groupId: String): List<SafetySos> { fail?.let { throw it }; return sos }
-        override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int): SafetySos {
+        override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int, shareDistance: Boolean): SafetySos {
             fail?.let { throw it }
             answers += response to etaMin
             sos = sos.map { it.copy(recipients = it.recipients.map { r -> r.copy(response = response.value, etaMin = etaMin) }) }
