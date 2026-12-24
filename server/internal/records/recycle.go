@@ -95,6 +95,27 @@ func (s *Service) canRestore(ctx context.Context, a Actor, m member, r row) (boo
 	return m.admin && r.class != ClassPrivate, nil
 }
 
+// GetDeleted returns a record that is in the recycle bin, for someone who could restore it: the person who
+// owns it, or a Group Admin for a record that was not private. Anyone else gets ErrNotFound.
+func (s *Service) GetDeleted(ctx context.Context, a Actor, id string) (Record, error) {
+	tx, err := s.DB.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return Record{}, err
+	}
+	defer tx.Rollback()
+	m, r, err := s.binRow(ctx, tx, a, id, true)
+	if err != nil {
+		return Record{}, err
+	}
+	if ok, err := s.canRestore(ctx, a, m, r); err != nil || !ok {
+		if err != nil {
+			return Record{}, err
+		}
+		return Record{}, ErrNotFound
+	}
+	return s.toRecord(ctx, r)
+}
+
 // Restore takes a record back out of the recycle bin.
 func (s *Service) Restore(ctx context.Context, a Actor, id string) error {
 	now := s.now()

@@ -471,6 +471,8 @@ export class Api {
   boardNotices = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`);
   boardArchive = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices/archive`);
   acknowledgeBoardNotice = (groupId: string, noticeId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}/acknowledge`);
+  boardTakenDown = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices/taken-down`);
+  putBackBoardNotice = (groupId: string, noticeId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}/restore`);
   createBoardNotice = (groupId: string, boardId: string, body: components['schemas']['CreateBoardNoticeRequest']) =>
     this.call<BoardNotice>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`, body);
   deleteBoardNotice = (groupId: string, noticeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}`);

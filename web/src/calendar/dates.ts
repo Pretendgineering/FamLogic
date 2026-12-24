@@ -4,7 +4,7 @@
 // all-day events by the date in the event's own zone.
 import type { CalendarOccurrence } from '../api/client';
 
-export type View = 'month' | 'week' | 'day' | 'agenda';
+export type View = 'month' | 'week' | 'workweek' | 'threeday' | 'day' | 'agenda';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 export const keyOf = (y: number, m: number, d: number) => `${y}-${pad(m)}-${pad(d)}`;
@@ -73,6 +73,27 @@ export function weekDays(k: string, firstDay: number): string[] {
   return Array.from({ length: 7 }, (_, i) => addDays(s, i));
 }
 
+/** Monday to Friday of the week containing k. */
+export function workWeekDays(k: string): string[] {
+  const s = weekStart(k, 1);
+  return Array.from({ length: 5 }, (_, i) => addDays(s, i));
+}
+/** The days a list view shows, when it is not the month or the agenda. */
+export function listDays(view: View, k: string, firstDay: number): string[] {
+  switch (view) {
+    case 'week':
+      return weekDays(k, firstDay);
+    case 'workweek':
+      return workWeekDays(k);
+    case 'threeday':
+      return [k, addDays(k, 1), addDays(k, 2)];
+    case 'day':
+      return [k];
+    default:
+      return Array.from({ length: 31 }, (_, i) => addDays(k, i));
+  }
+}
+
 /** The days a view shows, as first day and the day after the last. */
 export function range(view: View, k: string, firstDay: number): { first: string; after: string } {
   switch (view) {
@@ -84,6 +105,12 @@ export function range(view: View, k: string, firstDay: number): { first: string;
       const d = weekDays(k, firstDay);
       return { first: d[0], after: addDays(d[6], 1) };
     }
+    case 'workweek': {
+      const d = workWeekDays(k);
+      return { first: d[0], after: addDays(d[4], 1) };
+    }
+    case 'threeday':
+      return { first: k, after: addDays(k, 3) };
     case 'day':
       return { first: k, after: addDays(k, 1) };
     default:
@@ -100,7 +127,10 @@ export function moveAnchor(view: View, k: string, dir: 1 | -1): string {
     case 'month':
       return addMonths(k, dir);
     case 'week':
+    case 'workweek':
       return addDays(k, 7 * dir);
+    case 'threeday':
+      return addDays(k, 3 * dir);
     case 'day':
       return addDays(k, dir);
     default:
