@@ -124,6 +124,9 @@ export type AddHealthEntryRequest = components['schemas']['AddHealthEntryRequest
 export type EditHealthEntryRequest = components['schemas']['EditHealthEntryRequest'];
 export type HealthMedicine = components['schemas']['HealthMedicine'];
 export type HealthDose = components['schemas']['HealthDose'];
+export type HealthCondition = components['schemas']['HealthCondition'];
+export type AddHealthConditionRequest = components['schemas']['AddHealthConditionRequest'];
+export type EditHealthConditionRequest = components['schemas']['EditHealthConditionRequest'];
 export type AddHealthMedicineRequest = components['schemas']['AddHealthMedicineRequest'];
 export type EditHealthMedicineRequest = components['schemas']['EditHealthMedicineRequest'];
 export type AddHealthDoseRequest = components['schemas']['AddHealthDoseRequest'];
@@ -860,6 +863,11 @@ export class Api {
   healthDoses = (groupId: string, medicineId: string) => this.call<{ doses: HealthDose[] }>('GET', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`);
   addHealthDose = (groupId: string, medicineId: string, body: AddHealthDoseRequest) => this.call<HealthDoseAdded>('POST', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`, body);
   deleteHealthDose = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/health/doses/${encodeURIComponent(id)}`);
+  private conditionPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/conditions`;
+  healthConditions = (groupId: string) => this.call<{ conditions: HealthCondition[] }>('GET', this.conditionPath(groupId));
+  addHealthCondition = (groupId: string, body: AddHealthConditionRequest) => this.call<HealthCondition>('POST', this.conditionPath(groupId), body);
+  editHealthCondition = (groupId: string, id: string, body: EditHealthConditionRequest) => this.call<HealthCondition>('PATCH', `${this.conditionPath(groupId)}/${encodeURIComponent(id)}`, body);
+  deleteHealthCondition = (groupId: string, id: string) => this.call<void>('DELETE', `${this.conditionPath(groupId)}/${encodeURIComponent(id)}`);
   private progressPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/progress`;
   private ledgerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/ledger`;
   ledgerAccounts = (groupId: string) => this.call<LedgerAccountList>('GET', `${this.ledgerPath(groupId)}/accounts`);

@@ -25,6 +25,24 @@ func (e AddHabitRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for AddHealthConditionRequestKind.
+const (
+	AddHealthConditionRequestKindAllergy   AddHealthConditionRequestKind = "allergy"
+	AddHealthConditionRequestKindCondition AddHealthConditionRequestKind = "condition"
+)
+
+// Valid indicates whether the value is a known member of the AddHealthConditionRequestKind enum.
+func (e AddHealthConditionRequestKind) Valid() bool {
+	switch e {
+	case AddHealthConditionRequestKindAllergy:
+		return true
+	case AddHealthConditionRequestKindCondition:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddHealthDoseRequestOutcome.
 const (
 	AddHealthDoseRequestOutcomeSkipped AddHealthDoseRequestOutcome = "skipped"
@@ -2053,6 +2071,24 @@ const (
 func (e HealthStatus) Valid() bool {
 	switch e {
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthConditionKind.
+const (
+	HealthConditionKindAllergy   HealthConditionKind = "allergy"
+	HealthConditionKindCondition HealthConditionKind = "condition"
+)
+
+// Valid indicates whether the value is a known member of the HealthConditionKind enum.
+func (e HealthConditionKind) Valid() bool {
+	switch e {
+	case HealthConditionKindAllergy:
+		return true
+	case HealthConditionKindCondition:
 		return true
 	default:
 		return false
@@ -4836,6 +4872,19 @@ type AddHabitRequest struct {
 
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
+
+// AddHealthConditionRequest defines model for AddHealthConditionRequest.
+type AddHealthConditionRequest struct {
+	ChangeId string                        `json:"changeId"`
+	Detail   *string                       `json:"detail,omitempty"`
+	EndedOn  *string                       `json:"endedOn,omitempty"`
+	Kind     AddHealthConditionRequestKind `json:"kind"`
+	Name     string                        `json:"name"`
+	Since    *string                       `json:"since,omitempty"`
+}
+
+// AddHealthConditionRequestKind defines model for AddHealthConditionRequest.Kind.
+type AddHealthConditionRequestKind string
 
 // AddHealthDoseRequest defines model for AddHealthDoseRequest.
 type AddHealthDoseRequest struct {
@@ -7720,6 +7769,16 @@ type EditContactRequest struct {
 	Contact      ContactRequest `json:"contact"`
 }
 
+// EditHealthConditionRequest defines model for EditHealthConditionRequest.
+type EditHealthConditionRequest struct {
+	BaseRevision int     `json:"baseRevision"`
+	ChangeId     string  `json:"changeId"`
+	Detail       *string `json:"detail,omitempty"`
+	EndedOn      *string `json:"endedOn,omitempty"`
+	Name         *string `json:"name,omitempty"`
+	Since        *string `json:"since,omitempty"`
+}
+
 // EditHealthEntryRequest defines model for EditHealthEntryRequest.
 type EditHealthEntryRequest struct {
 	At           *string                       `json:"at,omitempty"`
@@ -8358,6 +8417,30 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HealthCondition defines model for HealthCondition.
+type HealthCondition struct {
+	// Detail As typed, for example the reaction to an allergy.
+	Detail string `json:"detail"`
+
+	// EndedOn A day, or empty.
+	EndedOn  string              `json:"endedOn"`
+	Id       string              `json:"id"`
+	Kind     HealthConditionKind `json:"kind"`
+	Name     string              `json:"name"`
+	Revision int                 `json:"revision"`
+
+	// Since A day, or empty.
+	Since string `json:"since"`
+}
+
+// HealthConditionKind defines model for HealthCondition.Kind.
+type HealthConditionKind string
+
+// HealthConditionList defines model for HealthConditionList.
+type HealthConditionList struct {
+	Conditions []HealthCondition `json:"conditions"`
+}
 
 // HealthDose defines model for HealthDose.
 type HealthDose struct {
@@ -13672,6 +13755,12 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
+
+// AddHealthConditionJSONRequestBody defines body for AddHealthCondition for application/json ContentType.
+type AddHealthConditionJSONRequestBody = AddHealthConditionRequest
+
+// EditHealthConditionJSONRequestBody defines body for EditHealthCondition for application/json ContentType.
+type EditHealthConditionJSONRequestBody = EditHealthConditionRequest
 
 // AddHealthEntryJSONRequestBody defines body for AddHealthEntry for application/json ContentType.
 type AddHealthEntryJSONRequestBody = AddHealthEntryRequest

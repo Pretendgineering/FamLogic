@@ -25,6 +25,10 @@ type HealthService interface {
 	AddDose(ctx context.Context, a records.Actor, medicine string, in health.DoseInput) (health.Dose, string, error)
 	ListDoses(ctx context.Context, a records.Actor, medicine string) ([]health.Dose, error)
 	RemoveDose(ctx context.Context, a records.Actor, id string) error
+	AddCondition(ctx context.Context, a records.Actor, in health.ConditionInput) (health.Condition, error)
+	ListConditions(ctx context.Context, a records.Actor) ([]health.Condition, error)
+	EditCondition(ctx context.Context, a records.Actor, id string, base int, in health.ConditionEdit, changeID string) (health.Condition, error)
+	RemoveCondition(ctx context.Context, a records.Actor, id string) error
 }
 
 func apiHealthEntry(e health.Entry) HealthEntry {
@@ -47,6 +51,10 @@ func apiMedicine(m health.Medicine) HealthMedicine {
 
 func apiDose(d health.Dose) HealthDose {
 	return HealthDose{Id: d.ID, MedicineId: d.MedicineID, At: d.At, Outcome: HealthDoseOutcome(d.Outcome), Note: optional(d.Note)}
+}
+
+func apiCondition(c health.Condition) HealthCondition {
+	return HealthCondition{Id: c.ID, Revision: c.Revision, Kind: HealthConditionKind(c.Kind), Name: c.Name, Detail: c.Detail, Since: c.Since, EndedOn: c.EndedOn}
 }
 
 func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) {
@@ -236,6 +244,49 @@ func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) 
 	})
 	route("DELETE /v1/groups/{groupId}/health/doses/{doseId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := hs.RemoveDose(r.Context(), a, r.PathValue("doseId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET /v1/groups/{groupId}/health/conditions", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := hs.ListConditions(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := HealthConditionList{Conditions: make([]HealthCondition, 0, len(list))}
+		for _, c := range list {
+			out.Conditions = append(out.Conditions, apiCondition(c))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST /v1/groups/{groupId}/health/conditions", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddHealthConditionRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c, err := hs.AddCondition(r.Context(), a, health.ConditionInput{Kind: string(in.Kind), Name: in.Name, Detail: str(in.Detail), Since: str(in.Since), EndedOn: str(in.EndedOn), ChangeID: in.ChangeId})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiCondition(c))
+	})
+	route("PATCH /v1/groups/{groupId}/health/conditions/{conditionId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in EditHealthConditionRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		c, err := hs.EditCondition(r.Context(), a, r.PathValue("conditionId"), in.BaseRevision, health.ConditionEdit{Name: in.Name, Detail: in.Detail, Since: in.Since, EndedOn: in.EndedOn}, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiCondition(c))
+	})
+	route("DELETE /v1/groups/{groupId}/health/conditions/{conditionId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := hs.RemoveCondition(r.Context(), a, r.PathValue("conditionId")); err != nil {
 			fail(w, err)
 			return
 		}
