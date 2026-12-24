@@ -50,9 +50,9 @@
   select {
     font: inherit;
     min-height: var(--control-min);
-    border: 2px solid var(--c-line);
+    border: 2px solid transparent;
     border-radius: var(--r-field);
-    background: var(--c-surface);
+    background: var(--c-surface-2);
     color: var(--c-text);
     padding: 0 var(--s2);
   }

@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Place } from './places';
+  import { pictures } from './pictures';
   let { places, current, badges = {} }: { places: Place[]; current: string; badges?: Record<string, number> } = $props();
   const main = $derived(places.filter((p) => !p.foot));
   const foot = $derived(places.filter((p) => p.foot));
@@ -14,7 +15,8 @@
     style="--rail:{p.rail};--bar:{p.bar ?? 0}"
     aria-current={current === p.id ? 'page' : undefined}>
     <span class="pill">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d={p.icon} /></svg>
+      <svg class="line" viewBox="0 0 24 24" aria-hidden="true"><path d={p.icon} /></svg>
+      {#if pictures[p.id]}<svg class="picture" viewBox="0 0 24 24" aria-hidden="true">{#each pictures[p.id] as sh}<path d={sh.d} fill={sh.fill} />{/each}</svg>{/if}
       {#if badges[p.id]}<b class="badge" aria-label="{badges[p.id]} waiting">{badges[p.id]}</b>{/if}
     </span>
     <span class="name">{p.label}</span>
@@ -87,6 +89,22 @@
     stroke-width: 1.8;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+  /* Easy Viewing shows the picture icon, larger, in place of the line icon. */
+  .picture {
+    display: none;
+    stroke: none;
+  }
+  :global([data-mode='easy']) .line {
+    display: none;
+  }
+  :global([data-mode='easy']) .picture {
+    display: block;
+    width: 2rem;
+    height: 2rem;
+  }
+  :global([data-mode='easy']) .pill {
+    height: 40px;
   }
   .place:hover .pill {
     background: var(--c-surface-2);
