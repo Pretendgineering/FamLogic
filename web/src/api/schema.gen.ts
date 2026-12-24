@@ -11102,6 +11102,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/location/history/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One person's month of history, a line for each day that has any
+         * @description The History calendar. Each day gives how many readings there are, roughly how far they go, and the stays and minutes at saved places. It is built from exactly what opening each day would show you, so it follows the same rules as a single day (mine in full; someone else's only with the history grant, only while they still share with me, at the precision they share) and anything else is not found. Stays are counted only where you may see them.
+         */
+        get: operations["getLocationHistoryDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/location/history": {
         parameters: {
             query?: never;
@@ -18636,6 +18658,17 @@ export interface components {
             /** @description Empty while the stay goes on. */
             leftAt: string;
             minutes: number;
+        };
+        LocationHistoryDays: {
+            days: components["schemas"]["LocationHistoryDay"][];
+        };
+        LocationHistoryDay: {
+            day: string;
+            points: number;
+            /** @description Rounded to ten metres, and as blurred as the readings you may see. */
+            distanceM: number;
+            stays: number;
+            placeMinutes: number;
         };
         LocationHistoryPoint: {
             at: string;
@@ -55710,6 +55743,68 @@ export interface operations {
             };
             /** @description Not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLocationHistoryDays: {
+        parameters: {
+            query: {
+                person: string;
+                /** @description A month as 2026-12, in UTC. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationHistoryDays"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
