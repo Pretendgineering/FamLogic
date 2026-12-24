@@ -142,7 +142,7 @@
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   <div class="acts"><Button variant="secondary" onclick={() => start(null)}>New tracker</Button></div>
   {#if loaded && list.length === 0}
-    <EmptyState what="trackers yet" />
+    <EmptyState what="No trackers yet." />
   {:else}
     <ul class="plain">
       {#each list as t (t.id)}

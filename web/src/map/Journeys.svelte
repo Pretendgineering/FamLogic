@@ -140,7 +140,7 @@
 
     <h3>My journeys</h3>
     {#if loaded && mine.length === 0}
-      <EmptyState what="journeys under way" />
+      <EmptyState what="No journeys under way." />
     {:else}
       <ul class="plain">
         {#each mine as j (j.id)}
@@ -160,7 +160,7 @@
 
     <h3>Coming to me</h3>
     {#if loaded && incoming.length === 0}
-      <EmptyState what="journeys coming to you" />
+      <EmptyState what="No journeys coming to you." />
     {:else}
       <ul class="plain">
         {#each incoming as j (j.id)}
@@ -171,7 +171,7 @@
 
     <h3>Saved trips</h3>
     {#if loaded && saved.length === 0}
-      <EmptyState what="saved trips yet" />
+      <EmptyState what="No saved trips yet." />
     {:else}
       <ul class="plain">
         {#each saved as t (t.id)}
