@@ -175,3 +175,17 @@ select {
 .card + .card {
   margin-top: var(--s3);
 }
+
+/* A list row as a small raised card: surface fill, the faint card outline, the soft shadow. */
+.row-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: var(--s2) var(--s3);
+  background: var(--c-surface);
+  border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent);
+  border-radius: var(--r-field);
+  box-shadow: var(--shadow);
+}
+.row-card.selected {
+  background: var(--c-accent-soft);
+}
