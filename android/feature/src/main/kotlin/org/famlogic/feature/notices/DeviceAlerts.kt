@@ -26,6 +26,13 @@ interface DeviceAlerts {
 
     /** Shows the system permission dialog, then calls [done] with the answer. */
     fun requestPermission(done: (Boolean) -> Unit)
+
+    /** False before Android 14, where an SOS may always open over the lock screen and there is nothing to choose. */
+    fun hasSosSetting(): Boolean = false
+    fun sosOverLockScreen(): Boolean = true
+
+    /** Opens the system page where the person allows full-screen alerts for this app. */
+    fun openSosSetting() {}
 }
 
 /** Null where the device cannot do this, as on the web or in tests that do not care. */
@@ -35,6 +42,8 @@ object DeviceAlertsWords {
     const val LABEL = "Alerts on this device"
     const val HELP = "Shows alerts even when FamLogic is closed. This phone keeps one connection to your own server and uses no other service."
     const val PERMISSION = "Without permission to show notifications, this phone will hide FamLogic alerts. The next screen asks Android for it."
+    const val SOS = "Show an SOS over the lock screen."
+    const val SOS_HELP = "Only applies to an SOS, and it rings until you answer. Android asks you to allow it on its own page."
     const val DENIED = "Alerts stay off until notifications are allowed for FamLogic in the phone's settings."
 }
 
@@ -60,6 +69,22 @@ fun DeviceAlertsBlock(alerts: DeviceAlerts) {
             })
             FamButton("Not now", { explaining = false }, kind = ButtonKind.Secondary)
         }
+        if (on && alerts.hasSosSetting()) SosSwitch(alerts)
         if (denied) FamText(DeviceAlertsWords.DENIED, style = FamTextStyle.Hint, color = Fam.colors.muted)
+    }
+}
+
+@Composable
+private fun SosSwitch(alerts: DeviceAlerts) {
+    var allowed by remember { mutableStateOf(alerts.sosOverLockScreen()) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val watch = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) allowed = alerts.sosOverLockScreen() }
+        owner.lifecycle.addObserver(watch)
+        onDispose { owner.lifecycle.removeObserver(watch) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamSwitch(allowed, { alerts.openSosSetting() }, DeviceAlertsWords.SOS)
+        FamText(DeviceAlertsWords.SOS_HELP, style = FamTextStyle.Hint, color = Fam.colors.muted)
     }
 }

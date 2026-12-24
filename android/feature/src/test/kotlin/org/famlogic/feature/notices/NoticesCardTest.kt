@@ -74,6 +74,11 @@ class NoticesCardTest {
         override fun turnOn() { on = true }
         override fun turnOff() { on = false }
         override fun needsPermission() = needs
+        var sosAllowed = false
+        var sosOpened = 0
+        override fun hasSosSetting() = true
+        override fun sosOverLockScreen() = sosAllowed
+        override fun openSosSetting() { sosOpened++ }
         override fun requestPermission(done: (Boolean) -> Unit) { asked++; if (allow) needs = false; done(allow) }
     }
 
@@ -118,5 +123,15 @@ class NoticesCardTest {
         rule.onNodeWithContentDescription(DeviceAlertsWords.LABEL).performClick()
         assertEquals(true, a.on)
         assertEquals(0, a.asked)
+    }
+
+    @Test fun theSosLockScreenSwitchAppearsOnlyWithAlertsOnAndSendsThePersonToAndroid() {
+        val a = FakeAlerts(needs = false, allow = true)
+        show(a)
+        rule.onNodeWithText(DeviceAlertsWords.SOS_HELP).assertDoesNotExist()
+        rule.onNodeWithContentDescription(DeviceAlertsWords.LABEL).performClick()
+        rule.onNodeWithText(DeviceAlertsWords.SOS_HELP).assertExists()
+        rule.onNodeWithContentDescription(DeviceAlertsWords.SOS).performClick()
+        assertEquals(1, a.sosOpened)
     }
 }
