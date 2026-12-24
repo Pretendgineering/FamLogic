@@ -89,6 +89,11 @@ type Routine struct {
 	EndsOnLeaving string `json:"endsOnLeaving,omitempty"`
 	// KeepLeaving on a save means the caller did not say, so the stored place stays as it is.
 	KeepLeaving bool `json:"-"`
+	// StartsOnArriving is a saved place: when a person this routine is for arrives there, a run starts for them (unless one is
+	// already going, they are away, or it does not follow their kind of day). Empty means no such rule.
+	StartsOnArriving string `json:"startsOnArriving,omitempty"`
+	// KeepArriving on a save means the caller did not say, so the stored place stays as it is.
+	KeepArriving bool `json:"-"`
 }
 
 // RunStep is a step as copied into a run.
@@ -280,15 +285,15 @@ func (s *Service) Save(ctx context.Context, a Actor, in Routine) (Routine, error
 	now := ts(s.now())
 	if in.ID == "" {
 		in.ID = ids.New("rt", s.now())
-		_, err = tx.ExecContext(ctx, `INSERT INTO routines (id, group_id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, only_kinds, except_kinds, ends_on_leaving, created_by, created_at, updated_at)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, a.GroupID, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
-			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), b2i(in.Essential), string(onlyJSON), string(exceptJSON), in.EndsOnLeaving, me, now, now)
+		_, err = tx.ExecContext(ctx, `INSERT INTO routines (id, group_id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, only_kinds, except_kinds, ends_on_leaving, starts_on_arriving, created_by, created_at, updated_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, in.ID, a.GroupID, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
+			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), b2i(in.Essential), string(onlyJSON), string(exceptJSON), in.EndsOnLeaving, in.StartsOnArriving, me, now, now)
 	} else {
 		var res sql.Result
 		res, err = tx.ExecContext(ctx, `UPDATE routines SET title = ?, emoji = ?, kind = ?, members = ?, start_local = ?, zone = ?, rule = ?, ends_after_min = ?, end_when_done = ?, carryover = ?, guided = ?, essential = CASE WHEN ? THEN essential ELSE ? END,
-			only_kinds = CASE WHEN ? THEN only_kinds ELSE ? END, except_kinds = CASE WHEN ? THEN except_kinds ELSE ? END, ends_on_leaving = CASE WHEN ? THEN ends_on_leaving ELSE ? END, updated_at = ?
+			only_kinds = CASE WHEN ? THEN only_kinds ELSE ? END, except_kinds = CASE WHEN ? THEN except_kinds ELSE ? END, ends_on_leaving = CASE WHEN ? THEN ends_on_leaving ELSE ? END, starts_on_arriving = CASE WHEN ? THEN starts_on_arriving ELSE ? END, updated_at = ?
 			WHERE id = ? AND group_id = ? AND retired_at IS NULL`, in.Title, in.Emoji, in.Kind, string(members), strings.TrimSpace(in.Start), in.Zone, strings.TrimSpace(in.Rule),
-			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), in.KeepEssential, b2i(in.Essential), in.KeepKinds, string(onlyJSON), in.KeepKinds, string(exceptJSON), in.KeepLeaving, in.EndsOnLeaving, now, in.ID, a.GroupID)
+			in.EndsAfterMin, b2i(in.EndWhenDone), b2i(in.Carryover), b2i(in.Guided), in.KeepEssential, b2i(in.Essential), in.KeepKinds, string(onlyJSON), in.KeepKinds, string(exceptJSON), in.KeepLeaving, in.EndsOnLeaving, in.KeepArriving, in.StartsOnArriving, now, in.ID, a.GroupID)
 		if err == nil {
 			if n, _ := res.RowsAffected(); n != 1 {
 				return Routine{}, ErrNotFound
@@ -369,7 +374,7 @@ func scanRoutine(row interface{ Scan(...any) error }) (Routine, error) {
 	var endDone, carry, guided, essential int
 	var onlyK, exceptK string
 	var retired sql.NullString
-	if err := row.Scan(&r.ID, &r.Title, &r.Emoji, &r.Kind, &members, &r.Start, &r.Zone, &r.Rule, &r.EndsAfterMin, &endDone, &carry, &guided, &essential, &onlyK, &exceptK, &r.EndsOnLeaving, &retired); err != nil {
+	if err := row.Scan(&r.ID, &r.Title, &r.Emoji, &r.Kind, &members, &r.Start, &r.Zone, &r.Rule, &r.EndsAfterMin, &endDone, &carry, &guided, &essential, &onlyK, &exceptK, &r.EndsOnLeaving, &r.StartsOnArriving, &retired); err != nil {
 		return r, err
 	}
 	_ = json.Unmarshal([]byte(members), &r.Members)
@@ -383,7 +388,7 @@ func scanRoutine(row interface{ Scan(...any) error }) (Routine, error) {
 	return r, nil
 }
 
-const routineCols = `id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, only_kinds, except_kinds, ends_on_leaving, retired_at`
+const routineCols = `id, title, emoji, kind, members, start_local, zone, rule, ends_after_min, end_when_done, carryover, guided, essential, only_kinds, except_kinds, ends_on_leaving, starts_on_arriving, retired_at`
 
 func (s *Service) steps(ctx context.Context, id string) ([]Step, error) {
 	rows, err := s.DB.QueryContext(ctx, `SELECT id, text, picture, duration_kind, duration_secs FROM routine_steps WHERE routine_id = ? ORDER BY position`, id)

@@ -64,7 +64,7 @@ await page.route('**/v1/**', (route) => {
     return json(h, 201);
   }
   if (rest === 'help/h1/answer') { run.steps[0].extraSecs = req.postDataJSON().extraSecs; helpQueue = []; run.help = []; return json({}); }
-  if (rest === '' && req.method() === 'POST') { calls.push('SAVED ' + (req.postDataJSON().endsOnLeaving ?? '(unset)')); return json({ ...bank[0], id: 'rt9' }, 201); }
+  if (rest === '' && req.method() === 'POST') { calls.push('SAVED ' + (req.postDataJSON().endsOnLeaving ?? '(unset)') + ' ' + (req.postDataJSON().startsOnArriving ?? '(unset)')); return json({ ...bank[0], id: 'rt9' }, 201); }
   if (rest === 'rt1/start') return json({ ...run, id: 'rr2', source: 'manual' }, 201);
   return route.abort();
 });
@@ -116,9 +116,10 @@ await page.fill('dialog[open] input[maxlength="200"]', 'Make the bed');
 await page.locator('dialog[open] label.check', { hasText: 'Casey' }).locator('input').check();
 check(await save.isEnabled(), 'a complete routine could not be saved');
 await page.locator('dialog[open]').getByLabel('Ends when they leave').selectOption({ label: 'School' });
+await page.locator('dialog[open]').getByLabel('Starts when they arrive at').selectOption({ label: 'School' });
 await save.click();
-for (let i = 0; i < 20 && !calls.includes('SAVED pl1'); i++) await page.waitForTimeout(250);
-check(calls.includes('SAVED pl1'), 'the place a routine ends on leaving was not saved: ' + calls.join('|'));
+for (let i = 0; i < 20 && !calls.includes('SAVED pl1 pl1'); i++) await page.waitForTimeout(250);
+check(calls.includes('SAVED pl1 pl1'), 'the places a routine starts on arriving and ends on leaving were not saved: ' + calls.join('|'));
 
 await ctx.close();
 await browser.close();
