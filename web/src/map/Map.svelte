@@ -189,15 +189,12 @@
 
 {#if tab === 'people'}
 <section class="map" aria-label="Map">
-    {#if error}<Banner kind="error">{error}</Banner>{/if}
-    {#if note}<Banner kind="info">{note}</Banner>{/if}
+    {#if error}<div class="wide"><Banner kind="error">{error}</Banner></div>{/if}
+    {#if note}<div class="wide"><Banner kind="info">{note}</Banner></div>{/if}
 
+    <div class="side">
     <Card title="Sharing with me">
     <div class="stack">
-    {#if services?.tiles && points.length > 0}
-      <MapPicture {points} template={services.tileUrl} attribution={services.attribution} />
-    {/if}
-
     {#if loaded && people.length === 0}
       <EmptyState what="Nobody is sharing with you yet." />
     {:else}
@@ -209,7 +206,14 @@
     {/if}
     </div>
     </Card>
+    </div>
 
+    <div class="main">
+    {#if services?.tiles && points.length > 0}
+      <Card title="Where everyone is">
+        <MapPicture {points} template={services.tileUrl} attribution={services.attribution} />
+      </Card>
+    {/if}
     <Card title="My sharing">
     <div class="stack">
     {#if draft}
@@ -285,6 +289,7 @@
     <div class="acts"><Button variant="secondary" onclick={() => (adding = true)}>Add a place</Button></div>
     </div>
     </Card>
+    </div>
   </section>
 {:else if tab === 'zones'}
   <PrivacyZones {api} {group} />
@@ -321,7 +326,12 @@
 {/if}
 
 <style>
-  .map { display: grid; gap: var(--s3); min-width: 0; }
+  .map { display: grid; gap: var(--s3); min-width: 0; align-items: start; }
+  .side, .main { min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  @media (min-width: 900px) {
+    .map { grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr); }
+  }
   .stack { display: grid; gap: var(--s3); min-width: 0; }
   h3 { margin: var(--s2) 0 0; font-size: var(--font-body); }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }

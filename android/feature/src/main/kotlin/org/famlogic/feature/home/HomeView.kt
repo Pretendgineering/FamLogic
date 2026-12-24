@@ -136,9 +136,6 @@ fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unrea
 
 @Composable
 private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, board: BoardState, onOpenBoard: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-        FamText("Home", style = FamTextStyle.Card, modifier = Modifier.weight(1f).semantics { heading() })
-    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         when {
             state.managed -> FamText("Managed by a group admin", style = FamTextStyle.Hint, color = Fam.colors.muted)
@@ -217,7 +214,7 @@ private fun StarterPicker(state: HomeState.Ready, editor: HomeEditor) {
 }
 
 /** Tiles whose own settings are not built yet stay out of the add list, as on the web. */
-private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" || it.id == "camera.mine" }
+private val baseAddable = TileCatalog.tiles.filter { it.id == "clock" || it.id == "group.summary" || it.id == "tasks.mine" || it.id == "chores" || it.id == "rewards" || it.id == "meals" || it.id == "routines" || it.id == "calendar" || it.id == "countdown" || it.id == "next_meeting" || it.id == "checklists" || it.id == "shopping" || it.id == "maintenance" || it.id == "family_members" || it.id == "wake_up_clock" || it.id == "feed" || it.id == "board" || it.id == "note" || it.id == "search" || it.id == "picture_frame" || it.id == "camera.mine" || it.id == "today" || it.id == "locations" || it.id == "map" }
 
 /** The tiles that may be added here. Apps and Folder only where the Launcher is providing them. */
 @Composable
@@ -574,6 +571,9 @@ private fun TileContent(item: TileItem, group: GroupMembership, unread: Int, min
             "countdown" -> CountdownTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "next_meeting" -> NextMeetingTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "calendar" -> EventsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "today" -> TodayTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "locations" -> LocationsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
+            "map" -> MapTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "checklists" -> ChecklistsTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "shopping" -> ShoppingTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")
             "maintenance" -> MaintenanceTile(item, LocalTileData.current, TileCatalog.find(item.tile)?.empty ?: "")

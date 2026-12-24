@@ -23,6 +23,10 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,10 +85,17 @@ fun CalmPage(minutesLeft: String, onFamLogic: () -> Unit) {
 
 private fun Reason.short() = words
 
+/**
+ * The picture for an app, as the device's own launcher icon. Null where the device has none to give (previews,
+ * tests), and then a row shows the first letter in a circle. Set by the launcher activity from the system.
+ */
+val LocalAppIcons = staticCompositionLocalOf<(String) -> ImageBitmap?> { { null } }
+
 /** One row of the app list. A closed app shows a lock word and its reason, never only a faded look. */
 @Composable
 internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExplain: () -> Unit, onFavourite: () -> Unit) {
     val c = Fam.colors
+    val icons = LocalAppIcons.current
     val shape = RoundedCornerShape(Fam.radius("field"))
     Row(
         Modifier.fillMaxWidth()
@@ -97,8 +108,15 @@ internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExpl
         horizontalArrangement = Arrangement.spacedBy(Fam.space(3)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(40.dp).background(c.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
-            FamText(entry.app.label.take(1).uppercase(), weight = FontWeight.Bold)
+        // Picture first, so a person who cannot read yet can find an app by its icon. Easy Viewing makes it bigger.
+        val icon = remember(entry.app.id) { icons(entry.app.id) }
+        val size = if (Fam.sizes.controlMin >= 56.dp) 64.dp else 44.dp
+        if (icon != null) {
+            Image(icon, contentDescription = null, modifier = Modifier.size(size).clip(RoundedCornerShape(Fam.radius("field"))), alpha = if (entry.locked) 0.5f else 1f)
+        } else {
+            Box(Modifier.size(size).background(c.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
+                FamText(entry.app.label.take(1).uppercase(), weight = FontWeight.Bold)
+            }
         }
         Column(Modifier.weight(1f)) {
             FamText(entry.app.label, weight = FontWeight.SemiBold)

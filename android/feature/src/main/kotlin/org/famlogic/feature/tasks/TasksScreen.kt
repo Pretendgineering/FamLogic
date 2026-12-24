@@ -67,8 +67,7 @@ fun TasksScreen(state: TasksState, model: TasksModel, groupName: String, chores:
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
-        FamText("Tasks", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
-        FamText(groupName, style = FamTextStyle.Hint, color = Fam.colors.muted)
+        org.famlogic.core.ui.FamPageHead("Tasks", groupName)
         FamTabs(taskTabs, state.tab.id, { id -> model.selectTab(TaskTab.entries.first { it.id == id }) })
         if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
         state.confirmDelete?.let { DeleteConfirm(it, model) }

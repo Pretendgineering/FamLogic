@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -55,6 +57,7 @@ fun ChatCard(model: ChatModel) {
         val cur = s.current
         if (cur != null) Conversation(model, s, cur)
         if (s.scheduled.isNotEmpty()) Scheduled(model, s)
+        if (s.blocked.isNotEmpty()) Blocked(model, s)
         if (s.canModerate) Reports(model, s)
         StartConversation(model, s)
         if (model.admin && s.supervision != null) Supervision(model, s)
@@ -69,6 +72,7 @@ private fun Conversation(model: ChatModel, s: ChatState, cur: org.famlogic.core.
         val line = ChatWords.supervisedLine(cur)
         if (line.isNotEmpty()) FamBanner(BannerKind.Info, line)
         if (s.messages.isEmpty()) FamText("No messages you can read yet.", style = FamTextStyle.Hint, color = c.muted)
+        if (s.pins.isNotEmpty()) Pinned(model, s)
         for (m in s.messages) Message(model, s, cur, m)
         if (!cur.viaSupervision) {
             FamField("Message", s.text, model::editText, singleLine = false)
@@ -132,6 +136,8 @@ private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.m
             for ((emoji, label) in ChatWords.REACTIONS) FamButton(emoji, { model.react(m, emoji) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "React with $label" })
             if (ChatWords.canEditNow(m, model.now)) FamButton("Edit", { model.startEdit(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Edit message from ${if (m.mine) "you" else m.sender}" })
             FamButton("Delete", { model.askDelete(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Delete message from ${if (m.mine) "you" else m.sender}" })
+            FamButton("Pin", { model.askPin(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Pin message from ${if (m.mine) "you" else m.sender}" })
+            if (!m.mine && m.senderId.isNotEmpty()) FamButton("Block ${m.sender}", { model.block(m) }, kind = ButtonKind.Secondary, busy = s.busy == "b${m.senderId}")
             if (!m.mine) FamButton("Report", { model.askReport(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Report message from ${m.sender}" })
         }
         if (m.edited == true) {
@@ -143,6 +149,15 @@ private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.m
                 FamField("Edit message", a.text, model::editing, singleLine = false)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     FamButton("Save", model::saveEdit, busy = s.busy == "e${m.id}")
+                    FamButton("Cancel", model::cancelAction, kind = ButtonKind.Secondary)
+                }
+            }
+            is ChatAction.Pin -> if (a.messageId == m.id) {
+                FamText("Pin this message", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
+                FamField("Keep it pinned for how many days (leave empty for no end)", a.days, model::pinDays)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("Pin for me", { model.pin(m, false) }, busy = s.busy == "pin${m.id}false")
+                    FamButton("Pin for everyone", { model.pin(m, true) }, busy = s.busy == "pin${m.id}true")
                     FamButton("Cancel", model::cancelAction, kind = ButtonKind.Secondary)
                 }
             }
@@ -234,5 +249,27 @@ private fun Supervision(model: ChatModel, s: ChatState) {
         FamText("Approve", weight = FontWeight.SemiBold)
         for (m in others) FamChoice(m.displayName, s.contactWith == m.membershipId, { model.pickContact(m.membershipId) })
         FamButton("Approve this contact", model::approveContact, kind = ButtonKind.Secondary, busy = s.busy == "ok", enabled = s.contactWho.isNotEmpty() && s.contactWith.isNotEmpty())
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Pinned(model: ChatModel, s: ChatState) {
+    val c = Fam.colors
+    FamText("Pinned", style = FamTextStyle.Section, modifier = Modifier.semantics { heading() })
+    for (p in s.pins) Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        FamText((if (p.shared) "For everyone" else "Only you") + " \u00B7 ${p.message.sender}: ${p.message.text.ifEmpty { "Files" }}" + (p.expiresAt?.let { " \u00B7 until ${ChatWords.sentAt(it)}" } ?: ""))
+        FamButton("Unpin", { model.unpin(p) }, kind = ButtonKind.Secondary, busy = s.busy == "u${p.id}", modifier = Modifier.semantics { contentDescription = "Unpin message from ${p.message.sender}" })
+    }
+}
+
+@Composable
+private fun Blocked(model: ChatModel, s: ChatState) {
+    FamCard(title = "People you blocked") {
+        FamText("You do not see what they send you, and they are not told. A guardian reading under Chat Supervision still sees everything.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        for (p in s.blocked) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            FamText(p.name)
+            FamButton("Unblock", { model.unblock(p) }, kind = ButtonKind.Secondary, busy = s.busy == "ub${p.membershipId}", modifier = Modifier.semantics { contentDescription = "Unblock ${p.name}" })
+        }
     }
 }
