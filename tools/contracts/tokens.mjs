@@ -57,6 +57,9 @@ kt += `    const val FEEDBACK_MS = ${t.motion['feedback-ms']}\n    const val PAN
 let ts = '// Generated from contracts/design/tokens.yaml. Do not edit.\n';
 ts += 'export const themeLabels: Record<string, string> = {\n' + Object.entries(t.themes).map(([id, th]) => `  ${id}: ${JSON.stringify(th.name)},`).join('\n') + '\n};\n';
 ts += 'export const childThemeLabels: Record<string, string> = {\n' + Object.entries(t.themes).map(([id, th]) => `  ${id}: ${JSON.stringify(th['child-name'])},`).join('\n') + '\n};\n';
+ts += 'export const themeNotes: Record<string, string> = {\n' + Object.entries(t.themes).map(([id, th]) => `  ${id}: ${JSON.stringify(th.description ?? '')},`).join('\n') + '\n};\n';
+// Three colours per theme in its light scheme, for the picker's swatch: background, accent and secondary.
+ts += 'export const themeSwatches: Record<string, [string, string, string]> = {\n' + Object.entries(t.themes).map(([id, th]) => `  ${id}: [${JSON.stringify(th.light.surface)}, ${JSON.stringify(th.light.accent)}, ${JSON.stringify(th.light.secondary)}],`).join('\n') + '\n};\n';
 for (const [f, s] of [[cssOut, css], [ktOut, kt], [tsOut, ts]]) {
   mkdirSync(path.dirname(f), { recursive: true });
   writeFileSync(f, s);
