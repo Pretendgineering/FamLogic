@@ -11,6 +11,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Field from '../ui/Field.svelte';
   import Tabs from '../ui/Tabs.svelte';
+  import Bills from './Bills.svelte';
   import Budgets from './Budgets.svelte';
   import Goals from './Goals.svelte';
   import Import from './Import.svelte';
@@ -33,6 +34,7 @@
   const views = [
     { id: 'accounts', label: 'Accounts' },
     { id: 'budgets', label: 'Budgets' },
+    { id: 'bills', label: 'Bills' },
     { id: 'goals', label: 'Goals' },
   ];
 
@@ -248,6 +250,8 @@
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if view === 'budgets'}
     <Budgets {api} {group} {categories} currencies={data.currencies} {refresh} />
+  {:else if view === 'bills'}
+    <Bills {api} {group} accounts={data.accounts} currencies={data.currencies} {refresh} />
   {:else if view === 'goals'}
     <Goals {api} {group} currencies={data.currencies} {refresh} />
   {:else}

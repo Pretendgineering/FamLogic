@@ -10,13 +10,17 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/chores"
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
+	"github.com/pretendgineering/famlogic/server/internal/places"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/profiles"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"github.com/pretendgineering/famlogic/server/internal/thereabouts"
 )
 
 // Demo mode (spec 12.11, IDEA-344): a made-up family on a throwaway server.
@@ -69,6 +73,7 @@ func demoReset(dirs ...string) error {
 type demoFamily struct {
 	Account, Group string
 	Member         map[string]string
+	Accounts       map[string]string // each person's account id
 }
 
 func seedDemo(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *policy.Service, taskSvc *tasks.Service, cal *calendar.Service, now func() time.Time) (*demoFamily, error) {
@@ -83,6 +88,7 @@ func seedDemoCore(ctx context.Context, ids *identity.Service, db groups.DBTX, po
 	}
 	people := []struct{ name, preset string }{{"Sam", "teenager"}, {"Robin", "younger_child"}, {"Pat", "grandparent"}}
 	member := map[string]string{"Jules": boot.Membership.ID}
+	accounts := map[string]string{"Jules": boot.Account.ID}
 	for _, p := range people {
 		acc, err := ids.CreateAccount(ctx, p.name, DemoPassword)
 		if err != nil {
@@ -96,6 +102,7 @@ func seedDemoCore(ctx context.Context, ids *identity.Service, db groups.DBTX, po
 			return nil, err
 		}
 		member[p.name] = m.ID
+		accounts[p.name] = acc.ID
 	}
 	actor := tasks.Actor{AccountID: boot.Account.ID, GroupID: boot.Group.ID}
 	day := func(n int) string { return now().UTC().Add(time.Duration(n) * 24 * time.Hour).Format(time.RFC3339) }
@@ -141,13 +148,13 @@ func seedDemoCore(ctx context.Context, ids *identity.Service, db groups.DBTX, po
 			return nil, fmt.Errorf("demo event %q: %w", e.title, err)
 		}
 	}
-	return &demoFamily{Account: boot.Account.ID, Group: boot.Group.ID, Member: member}, nil
+	return &demoFamily{Account: boot.Account.ID, Group: boot.Group.ID, Member: member, Accounts: accounts}, nil
 }
 
 // seedDemoMore fills the rest of the demo family's week once the other services
 // exist: chores, a shopping list, meals, a few posts and a notice. A step that
 // fails is skipped, because the demo is only for looking around.
-func seedDemoMore(ctx context.Context, fam *demoFamily, taskSvc *tasks.Service, mealSvc *meals.Service, feedSvc *feed.Service, boardSvc *board.Service, now func() time.Time) error {
+func seedDemoMore(ctx context.Context, fam *demoFamily, taskSvc *tasks.Service, mealSvc *meals.Service, feedSvc *feed.Service, boardSvc *board.Service, choreSvc *chores.Service, profileSvc *profiles.Service, placeSvc *places.Service, locSvc *thereabouts.Service, now func() time.Time) error {
 	actor := tasks.Actor{AccountID: fam.Account, GroupID: fam.Group}
 	rec := records.Actor{AccountID: fam.Account, GroupID: fam.Group}
 	day := func(n int) string { return now().UTC().Add(time.Duration(n) * 24 * time.Hour).Format(time.RFC3339) }
@@ -157,17 +164,51 @@ func seedDemoMore(ctx context.Context, fam *demoFamily, taskSvc *tasks.Service, 
 		}
 	}
 	everyone := policy.Audience{Kind: policy.AudienceEveryone}
+	start := now().UTC().Add(24 * time.Hour).Format("2006-01-02T15:04:00") // tomorrow carries on; today's turn is made below
 	for i, c := range []struct {
 		title, who, rule string
 		due              int
 	}{
 		{"Take out the trash", "Sam", "FREQ=WEEKLY", 1},
+		{"Do the dishes", "Jules", "FREQ=DAILY", 0},
 		{"Feed the fish", "Robin", "FREQ=DAILY", 0},
 		{"Set the table", "Robin", "FREQ=DAILY", 0},
 		{"Water the plants", "Pat", "FREQ=WEEKLY", 2},
 	} {
-		_, err := taskSvc.Create(ctx, actor, tasks.CreateInput{Title: c.title, Due: day(c.due), Assignees: []string{fam.Member[c.who]}, Recurrence: &tasks.Recurrence{Rule: c.rule}, ChangeID: fmt.Sprintf("demo-chore-%d", i)})
+		t, err := taskSvc.Create(ctx, actor, tasks.CreateInput{Title: c.title, Due: day(c.due), Assignees: []string{fam.Member[c.who]}, Recurrence: &tasks.Recurrence{Rule: c.rule}, Audience: &everyone, ChangeID: fmt.Sprintf("demo-chore-%d", i)})
 		skip("chore "+c.title, err)
+		if err != nil {
+			continue
+		}
+		_, err = choreSvc.Configure(ctx, rec, t.ID, chores.Settings{Mode: chores.ModeFixed, Members: []string{fam.Member[c.who]}, Zone: "UTC", Start: start, Rule: c.rule})
+		skip("chore settings "+c.title, err)
+		if err == nil {
+			skip("chore turn "+c.title, choreSvc.MakeNow(ctx, fam.Group, t.ID, now().UTC().Add(-time.Hour)))
+		}
+	}
+	for i, p := range []struct{ who, emoji, color string }{{"Jules", "\U0001F9D1", "#6f5aa8"}, {"Sam", "\U0001F3B8", "#2a7f62"}, {"Robin", "\U0001F98B", "#c2410c"}, {"Pat", "\U0001F33F", "#1d6fa5"}} {
+		_, err := profileSvc.Create(ctx, rec, profiles.CreateInput{CardInput: profiles.CardInput{Name: p.who, Emoji: p.emoji, Color: p.color}, Member: fam.Member[p.who], ChangeID: fmt.Sprintf("demo-profile-%d", i)})
+		skip("profile "+p.who, err)
+	}
+	// Made-up places on a made-up map, and three people sharing where they are with Jules.
+	home := places.Point{Lat: 40.0, Lng: -100.0}
+	school := places.Point{Lat: 40.012, Lng: -99.985}
+	for _, pl := range []struct {
+		name, icon string
+		at         places.Point
+	}{{"Home", "\U0001F3E0", home}, {"School", "\U0001F3EB", school}} {
+		_, err := placeSvc.Create(ctx, rec, places.Input{Name: pl.name, Icon: pl.icon, Shape: "circle", Centre: pl.at, RadiusM: 150, Shared: true})
+		skip("place "+pl.name, err)
+	}
+	for _, w := range []struct {
+		who string
+		at  places.Point
+	}{{"Sam", school}, {"Robin", home}, {"Pat", places.Point{Lat: 40.004, Lng: -99.996}}} {
+		a := records.Actor{AccountID: fam.Accounts[w.who], GroupID: fam.Group}
+		_, err := locSvc.SetSettings(ctx, a, thereabouts.Settings{Enabled: true, Audience: thereabouts.Everyone, Precision: thereabouts.Exact, Mode: thereabouts.Indefinite})
+		skip("sharing "+w.who, err)
+		_, err = locSvc.Report(ctx, a, thereabouts.Position{Lat: w.at.Lat, Lng: w.at.Lng, AccuracyM: 20})
+		skip("position "+w.who, err)
 	}
 	for i, l := range []struct {
 		title string

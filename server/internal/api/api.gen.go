@@ -7304,10 +7304,13 @@ type CreateBoardNoticeRequest struct {
 	EventAt *CreateBoardNoticeRequestEventAt `json:"eventAt,omitempty"`
 
 	// EventOffsetMinutes Minutes after (or, negative, before) the event's start or end.
-	EventOffsetMinutes *int                              `json:"eventOffsetMinutes,omitempty"`
-	Expires            *time.Time                        `json:"expires,omitempty"`
-	Pinned             *bool                             `json:"pinned,omitempty"`
-	Priority           *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
+	EventOffsetMinutes *int       `json:"eventOffsetMinutes,omitempty"`
+	Expires            *time.Time `json:"expires,omitempty"`
+
+	// Notify Tell the other people who can read the board that there is a new notice. The usual is yes; left out means yes.
+	Notify   *bool                             `json:"notify,omitempty"`
+	Pinned   *bool                             `json:"pinned,omitempty"`
+	Priority *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
 
 	// Required Ask people to acknowledge the notice.
 	Required *bool   `json:"required,omitempty"`

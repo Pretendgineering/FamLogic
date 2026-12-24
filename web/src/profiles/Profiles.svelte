@@ -1,6 +1,6 @@
 <script lang="ts">
   // Profiles: a card for each person in the family, with or without an account.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { Api, ApiError, type GroupMembership, type Member, type Profile, type ProfileDetail, type ProfileSection } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
@@ -28,6 +28,17 @@
   let editingCard = $state<Profile | 'new' | null>(null);
   let editingSection = $state<{ section: ProfileSection | null; kind: SectionKind } | null>(null);
   let adding = $state(false);
+  // Print everyone: each person's card without the sealed sections, on one sheet.
+  let sheet = $state<ProfileDetail[] | null>(null);
+  async function printAll() {
+    try {
+      sheet = await Promise.all(people.map((x) => api.profile(group.groupId, x.id)));
+      await tick();
+      window.print();
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not print the profiles.';
+    }
+  }
 
   const who = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
   const awayUntil = $derived(new Map(members.filter((m) => m.awayUntil).map((m) => [m.membershipId, m.awayUntil as string])));
@@ -147,7 +158,11 @@
         {/each}
       </ul>
     {/if}
-        <Button onclick={() => (editingCard = 'new')}>New profile</Button>
+        <div class="row">
+          <Button onclick={() => (editingCard = 'new')}>New profile</Button>
+          {#if people.length > 0}<Button variant="secondary" onclick={() => void printAll()}>Print everyone</Button>{/if}
+        </div>
+        {#if people.length > 0}<p class="hint">Sealed sections stay off the printout.</p>{/if}
       {/snippet}
       {#snippet detail()}
         {#if open}
@@ -218,6 +233,24 @@
   {/if}
 </Card>
 
+{#if sheet}
+  <div class="sheet" aria-hidden="true">
+    <h1>Family profiles</h1>
+    {#each sheet as d (d.profile.id)}
+      <section>
+        <h2>{shownName(d.profile)}</h2>
+        {#if d.profile.birthday}<p>Born {birthdayText(d.profile.birthday)}</p>{/if}
+        {#each d.sections.filter((x) => !x.sensitive) as x (x.id)}
+          <h3>{sectionTitle(x)}</h3>
+          <dl>
+            {#each x.fields.filter((f) => f.value) as f (f.id)}<dt>{f.label}</dt><dd>{f.value}</dd>{/each}
+          </dl>
+        {/each}
+      </section>
+    {/each}
+  </div>
+{/if}
+
 {#if editingCard}
   <ProfileEditor
     {api}
@@ -246,6 +279,18 @@
 {/if}
 
 <style>
+  .sheet { display: none; }
+  @media print {
+    :global(body *) { visibility: hidden; }
+    .sheet, .sheet :global(*) { visibility: visible; }
+    .sheet { display: block; position: absolute; left: 0; top: 0; width: 100%; color: #000; background: #fff; padding: 1cm; }
+    .sheet h1 { font-size: 22pt; margin: 0 0 0.4cm; }
+    .sheet h2 { font-size: 15pt; margin: 0.6cm 0 0.1cm; }
+    .sheet h3 { font-size: 11pt; margin: 0.3cm 0 0.1cm; }
+    .sheet section { break-inside: avoid; }
+    .sheet dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.05cm 0.4cm; margin: 0; }
+    .sheet dd { margin: 0; white-space: pre-line; }
+  }
   h3 { margin: 0; font-size: var(--font-card); }
   h3 .tag { margin-left: var(--s2); font-size: var(--font-hint); }
   h4 { margin: 0; }

@@ -145,6 +145,11 @@ export type LedgerGoal = components['schemas']['LedgerGoal'];
 export type LedgerContribution = components['schemas']['LedgerContribution'];
 export type LedgerBudgetRequest = components['schemas']['LedgerBudgetRequest'];
 export type LedgerGoalRequest = components['schemas']['LedgerGoalRequest'];
+export type LedgerBill = components['schemas']['LedgerBill'];
+export type LedgerBillRequest = components['schemas']['LedgerBillRequest'];
+export type LedgerBillOccurrence = components['schemas']['LedgerBillOccurrence'];
+export type LedgerBillPaymentRequest = components['schemas']['LedgerBillPaymentRequest'];
+export type LedgerBillMarkRequest = components['schemas']['LedgerBillMarkRequest'];
 export type LedgerImportPreview = components['schemas']['LedgerImportPreview'];
 export type LedgerPreviewRow = components['schemas']['LedgerPreviewRow'];
 export type LedgerCsvMapping = components['schemas']['LedgerCsvMapping'];
@@ -473,6 +478,8 @@ export class Api {
   boardNotices = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`);
   boardArchive = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices/archive`);
   acknowledgeBoardNotice = (groupId: string, noticeId: string) => this.call<void>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}/acknowledge`);
+  boardTakenDown = (groupId: string, boardId: string) => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices/taken-down`);
+  putBackBoardNotice = (groupId: string, noticeId: string) => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}/restore`);
   createBoardNotice = (groupId: string, boardId: string, body: components['schemas']['CreateBoardNoticeRequest']) =>
     this.call<BoardNotice>('POST', `/v1/groups/${encodeURIComponent(groupId)}/boards/${encodeURIComponent(boardId)}/notices`, body);
   deleteBoardNotice = (groupId: string, noticeId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/notices/${encodeURIComponent(noticeId)}`);
@@ -908,6 +915,18 @@ export class Api {
   deleteLedgerBudget = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/budgets/${encodeURIComponent(id)}`);
   ledgerBudgetReport = (groupId: string, id: string, day?: string) =>
     this.call<LedgerBudgetReport>('GET', `${this.ledgerPath(groupId)}/budgets/${encodeURIComponent(id)}/report${day ? `?day=${encodeURIComponent(day)}` : ''}`);
+  ledgerBills = (groupId: string) => this.call<{ bills: LedgerBill[] }>('GET', `${this.ledgerPath(groupId)}/bills`);
+  ledgerBillOccurrences = (groupId: string, from?: string, to?: string) =>
+    this.call<{ occurrences: LedgerBillOccurrence[] }>('GET', `${this.ledgerPath(groupId)}/bills/occurrences${from && to ? `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}` : ''}`);
+  saveLedgerBill = (groupId: string, id: string | null, body: LedgerBillRequest) =>
+    this.call<LedgerBill>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/bills${id ? `/${encodeURIComponent(id)}` : ''}`, body);
+  deleteLedgerBill = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/bills/${encodeURIComponent(id)}`);
+  payLedgerBill = (groupId: string, id: string, body: LedgerBillPaymentRequest) =>
+    this.call<LedgerBillOccurrence>('POST', `${this.ledgerPath(groupId)}/bills/${encodeURIComponent(id)}/payments`, body);
+  deleteLedgerBillPayment = (groupId: string, id: string, paymentId: string) =>
+    this.call<void>('DELETE', `${this.ledgerPath(groupId)}/bills/${encodeURIComponent(id)}/payments/${encodeURIComponent(paymentId)}`);
+  markLedgerBill = (groupId: string, id: string, date: string, body: LedgerBillMarkRequest) =>
+    this.call<LedgerBillOccurrence>('PUT', `${this.ledgerPath(groupId)}/bills/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(date)}`, body);
   ledgerGoals = (groupId: string) => this.call<{ goals: LedgerGoal[] }>('GET', `${this.ledgerPath(groupId)}/goals`);
   saveLedgerGoal = (groupId: string, id: string | null, body: LedgerGoalRequest) =>
     this.call<LedgerGoal>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/goals${id ? `/${encodeURIComponent(id)}` : ''}`, body);

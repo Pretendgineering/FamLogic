@@ -26,4 +26,9 @@ describe('checklist tiles', () => {
   it('lists only the open lines', () => {
     expect(shoppingList(tasks, 'b')?.lines).toEqual(['Milk', 'Rice']);
   });
+
+  it('keeps the ids of the open lines, so a tile can tick one', () => {
+    const v = openLists([list('b', 'Cedar groceries', [['Milk', false], ['Eggs', true], ['Rice', false]])])[0];
+    expect(v.openItems).toEqual([{ id: 'b0', text: 'Milk' }, { id: 'b2', text: 'Rice' }]);
+  });
 });

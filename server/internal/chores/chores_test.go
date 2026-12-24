@@ -394,3 +394,17 @@ func TestTheDoneAndUndoneHooksFireOncePerCompletionAndNeverBlockIt(t *testing.T)
 		t.Fatalf("undone hook: %v", undone)
 	}
 }
+
+func TestMakeNowMakesTheOccurrenceOnce(t *testing.T) {
+	f, ctx := newFx(t)
+	id, _ := f.daily(t, "Water the plants", ModeShared, nil)
+	start := at(9, 30)
+	for range 2 {
+		if err := f.c.MakeNow(ctx, f.jules.GroupID, id, start); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if n := len(f.open(t, f.robin)); n != 1 {
+		t.Fatalf("%d occurrences after making it twice, want 1", n)
+	}
+}

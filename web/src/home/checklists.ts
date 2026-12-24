@@ -1,13 +1,13 @@
 // What the checklist tiles show: open lines only, in the order the list keeps.
 import type { Task } from '../api/client';
 
-export type ListView = { id: string; title: string; open: number; lines: string[] };
+export type ListView = { id: string; title: string; open: number; lines: string[]; revision: number; openItems: { id: string; text: string }[] };
 
 const openLines = (t: Task) => t.items.filter((i) => !i.done).map((i) => i.text);
 
 export function viewOf(t: Task): ListView {
   const lines = openLines(t);
-  return { id: t.id, title: t.title, open: lines.length, lines };
+  return { id: t.id, title: t.title, open: lines.length, lines, revision: t.revision, openItems: t.items.filter((i) => !i.done).map((i) => ({ id: i.id, text: i.text })) };
 }
 
 // The checklists that still have something to do, in the order the server gave.

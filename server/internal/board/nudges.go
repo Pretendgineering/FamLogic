@@ -3,6 +3,7 @@ package board
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/jobs"
@@ -206,4 +207,44 @@ func (s *Service) sweepGroup(ctx context.Context, group string, now time.Time) (
 		}
 	}
 	return told, nil
+}
+
+const nudgeNew = "new"
+
+// tellAboutNew tells the other people who can read a new notice that it is there. It never fails the post: a
+// notice that could not be announced is still posted. Each person is told once, even if the post is retried.
+func (s *Service) tellAboutNew(ctx context.Context, a Actor, n Notice) {
+	if s.DB == nil || s.Notify == nil || s.Allow == nil {
+		return
+	}
+	now := s.now()
+	members, err := s.members(ctx, a.GroupID, now)
+	if err != nil {
+		return
+	}
+	text := "New notice: " + n.Title
+	if n.Title == "" {
+		text = "New notice: " + snippet(n.Text, 80)
+	}
+	for _, m := range members {
+		if m.id == n.Author || m.account == a.AccountID {
+			continue
+		}
+		actor := records.Actor{AccountID: m.account, GroupID: a.GroupID}
+		if _, err := s.Records.Get(ctx, actor, n.ID); err != nil {
+			continue // cannot read it
+		}
+		if done, err := s.sent(ctx, n.ID, m.account, nudgeNew); err != nil || done {
+			continue
+		}
+		_ = s.nudge(ctx, a.GroupID, m.account, n.ID, nudgeNew, text, now)
+	}
+}
+
+func snippet(s string, n int) string {
+	r := []rune(strings.TrimSpace(s))
+	if len(r) <= n {
+		return string(r)
+	}
+	return string(r[:n]) + "..."
 }
