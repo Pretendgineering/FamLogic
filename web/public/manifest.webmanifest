@@ -3,8 +3,8 @@
   "short_name": "FamLogic",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#5e4e9a",
-  "theme_color": "#5e4e9a",
+  "background_color": "#6f5aa8",
+  "theme_color": "#6f5aa8",
   "icons": [
     {
       "src": "/icon-192.png",
