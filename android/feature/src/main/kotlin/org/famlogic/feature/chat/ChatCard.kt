@@ -205,8 +205,10 @@ private fun StartConversation(model: ChatModel, s: ChatState) {
     FamCard(title = "Start a conversation") {
         FamText("Who to talk with", weight = FontWeight.SemiBold)
         for (m in others) {
-            FamCheckbox(m.membershipId in s.withIds, { model.toggleWith(m.membershipId, it) }, m.displayName)
-            FamText(m.displayName)
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                FamCheckbox(m.membershipId in s.withIds, { model.toggleWith(m.membershipId, it) }, m.displayName)
+                FamText(m.displayName)
+            }
         }
         if (s.withIds.size > 1) FamField("Name for the conversation", s.title, model::editTitle)
         FamButton("Start", model::start, busy = s.busy == "start", enabled = s.withIds.isNotEmpty() && s.busy != "start")

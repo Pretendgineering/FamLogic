@@ -236,6 +236,15 @@ fun FamChoiceRow(
     }
 }
 
+/** A tick box with its words beside it, on one line, so the words are as easy to press as the box. */
+@Composable
+fun FamCheckLine(checked: Boolean, onChange: (Boolean) -> Unit, label: String, text: String = label, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamCheckbox(checked, onChange, label)
+        FamText(text, modifier = Modifier.weight(1f))
+    }
+}
+
 /** One option in a short list of choices (a View, a Theme), shown as selected with a tick and an accent edge. */
 @Composable
 fun FamChoice(

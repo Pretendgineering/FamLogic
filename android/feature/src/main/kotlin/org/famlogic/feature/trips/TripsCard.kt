@@ -127,8 +127,7 @@ private fun TripForm(model: TripsModel, s: TripsState, e: TripEditing) {
     FamField("Notes", f.notes, { model.editTrip(f.copy(notes = it.take(4000))) }, singleLine = false)
     FamText("Who is going from this group", weight = FontWeight.SemiBold)
     for (m in s.members.filter { !it.suspended }) {
-        FamCheckbox(m.membershipId in f.travelers, { model.toggleTraveler(m.membershipId, it) }, "Going: ${m.displayName}")
-        FamText(m.displayName)
+        org.famlogic.core.ui.FamCheckLine(m.membershipId in f.travelers, { model.toggleTraveler(m.membershipId, it) }, "Going: ${m.displayName}", text = m.displayName)
     }
     FamText(TripWords.TRAVELERS_ABOUT, style = FamTextStyle.Hint, color = c.muted)
     FamField("Others going (names, separated by commas)", f.guests, { model.editTrip(f.copy(guests = it)) })
@@ -209,8 +208,7 @@ private fun TripView(model: TripsModel, s: TripsState, t: Trip, polls: org.famlo
         for (x in s.templates) FamChoice(x.name, s.packTemplate == x.id, { model.pickTemplate(x.id) })
         FamText("Who is it for (none means just you)", weight = FontWeight.SemiBold)
         for (id in model.people(t)) {
-            FamCheckbox(id in s.packFor, { model.togglePackFor(id, it) }, "Packing for: ${model.named(id)}")
-            FamText(model.named(id))
+            org.famlogic.core.ui.FamCheckLine(id in s.packFor, { model.togglePackFor(id, it) }, "Packing for: ${model.named(id)}", text = model.named(id))
         }
         FamButton("Make the list", model::startPacking, enabled = s.packTemplate.isNotEmpty() && !s.busy)
     }
@@ -244,8 +242,7 @@ private fun TripView(model: TripsModel, s: TripsState, t: Trip, polls: org.famlo
         val travelers = t.travelers.filter { it != t.owner }
         if (travelers.isEmpty()) FamText("Add travelers to the trip to choose readers.", style = FamTextStyle.Hint, color = c.muted)
         for (id in travelers) {
-            FamCheckbox(id in t.bookingReaders.orEmpty(), { model.toggleReader(id) }, "May read bookings: ${model.named(id)}")
-            FamText(model.named(id))
+            org.famlogic.core.ui.FamCheckLine(id in t.bookingReaders.orEmpty(), { model.toggleReader(id) }, "May read bookings: ${model.named(id)}", text = model.named(id))
         }
     }
 

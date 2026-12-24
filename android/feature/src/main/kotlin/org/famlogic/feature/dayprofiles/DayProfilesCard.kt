@@ -54,8 +54,7 @@ fun DayProfilesCard(model: DayProfilesModel) {
         if (kinds.canMake) {
             FamField("New kind of day", s.newName, model::newName)
             FamField("Color (such as #3366aa)", s.newColor, model::newColor)
-            FamCheckbox(s.newHandover, model::newHandover, "A change into or out of it is a change of home")
-            FamText("A change into or out of it is a change of home (the people who set this person's days are reminded the day before)")
+            org.famlogic.core.ui.FamCheckLine(s.newHandover, model::newHandover, "A change into or out of it is a change of home", text = "A change into or out of it is a change of home (the people who set this person's days are reminded the day before)")
             FamButton("Add kind of day", model::addKind, enabled = !s.busy && s.newName.isNotBlank())
         }
         if (kinds.profiles.isEmpty()) { Away(model, kinds.canAssign, kinds.me); return@Column }
