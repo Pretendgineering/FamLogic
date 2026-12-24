@@ -970,8 +970,8 @@ export class Api {
   leaveChat = (groupId: string, conversationId: string) => this.call<void>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/leave`);
   chatSettings = (groupId: string) => this.call<{ editMinutes: number; deleteMinutes: number }>('GET', `${this.chatPath(groupId)}/settings`);
   setChatSettings = (groupId: string, editMinutes: number, deleteMinutes: number) => this.call<{ editMinutes: number; deleteMinutes: number }>('PUT', `${this.chatPath(groupId)}/settings`, { editMinutes, deleteMinutes });
-  chatFileKinds = (groupId: string) => this.call<{ members: { membershipId: string; name: string; images: boolean; pdfs: boolean }[] }>('GET', `${this.chatPath(groupId)}/file-kinds`);
-  setChatFileKinds = (groupId: string, membershipId: string, images: boolean, pdfs: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/file-kinds/${encodeURIComponent(membershipId)}`, { images, pdfs });
+  chatFileKinds = (groupId: string) => this.call<{ members: { membershipId: string; name: string; images: boolean; pdfs: boolean; voice?: boolean }[] }>('GET', `${this.chatPath(groupId)}/file-kinds`);
+  setChatFileKinds = (groupId: string, membershipId: string, images: boolean, pdfs: boolean, voice?: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/file-kinds/${encodeURIComponent(membershipId)}`, { images, pdfs, ...(voice === undefined ? {} : { voice }) });
   chatBlocks = (groupId: string) => this.call<{ blocked: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/blocks`);
   setChatBlock = (groupId: string, membershipId: string, blocked: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/blocks/${encodeURIComponent(membershipId)}`, { blocked });
   setChatModerator = (groupId: string, membershipId: string, reviewer: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/moderators/${encodeURIComponent(membershipId)}`, { reviewer });

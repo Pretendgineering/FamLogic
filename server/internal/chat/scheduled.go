@@ -448,8 +448,12 @@ func (s *Service) deliver(ctx context.Context, r schedRow, confirmed bool) (Mess
 		if err != nil {
 			return Message{}, "error"
 		}
+		okVoice, err := s.voiceOK(ctx, sender.id)
+		if err != nil {
+			return Message{}, "error"
+		}
 		for _, f := range files {
-			if (f.ContentType == "application/pdf" && !okPDFs) || (strings.HasPrefix(f.ContentType, "image/") && !okImages) {
+			if (f.ContentType == "application/pdf" && !okPDFs) || (strings.HasPrefix(f.ContentType, "image/") && !okImages) || (isVoice(f.ContentType) && !okVoice) {
 				fail("You can no longer send this kind of file.")
 				return Message{}, "failed"
 			}

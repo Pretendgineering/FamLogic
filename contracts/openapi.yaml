@@ -39261,6 +39261,7 @@ components:
       properties:
         images: {type: boolean}
         pdfs: {type: boolean}
+        voice: {type: boolean, description: "Whether this person may send voice messages. Leave out to keep it as it is."}
     ChatFileKinds:
       type: object
       required: [membershipId, name, images, pdfs]
@@ -39269,6 +39270,7 @@ components:
         name: {type: string}
         images: {type: boolean}
         pdfs: {type: boolean}
+        voice: {type: boolean, description: "Whether this person may send voice messages."}
     ChatFileKindsList:
       type: object
       required: [members]
