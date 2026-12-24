@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // What home, vehicle and appliance upkeep is due, across the chosen groups.
   // Each group is read through its own permissions. Tapping opens Maintenance.
   import { onMount, untrack } from 'svelte';
@@ -39,7 +40,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-maint" href={readOnly ? undefined : featureHash('maintenance')} aria-label={readOnly ? undefined : "Open maintenance"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="maintenance" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -56,7 +57,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-maint { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .row { display: grid; gap: 2px; overflow-wrap: anywhere; }
   .row.late .from { color: var(--c-danger); }

@@ -178,7 +178,7 @@
 </script>
 
 <section class="tasks" aria-label="Tasks">
-  <h2>Tasks</h2>
+  <h2 class="sr">Tasks</h2>
   <Tabs {tabs} bind:selected={tab} />
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   <Rejected rows={rejected} ondismiss={dismissRejected} />

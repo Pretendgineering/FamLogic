@@ -20,9 +20,10 @@
     gap: var(--s3);
     align-items: flex-start;
     padding: var(--s3) var(--s4);
+    margin-bottom: var(--s3);
     border-radius: var(--r-field);
-    background: var(--c-surface-2);
-    border: 2px solid var(--c-line);
+    background: var(--c-accent-soft);
+    border: 2px solid transparent;
     color: var(--c-text);
   }
   .warn {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // The chores that are mine and still open, in one group or several.
   import { onMount, untrack } from 'svelte';
   import { Api, type ChoreOccurrence, type GroupMembership } from '../../api/client';
@@ -38,7 +39,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-chores" href={readOnly ? undefined : "#/tasks"} aria-label={readOnly ? undefined : "Open chores"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="chores" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -56,7 +57,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-chores { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .count { font-weight: 700; font-size: var(--font-card); }
   .row { display: flex; justify-content: space-between; gap: var(--s2); overflow-wrap: anywhere; }

@@ -92,7 +92,7 @@
       <summary>Ingredients, {done.length} of {ingredients.length} ready</summary>
       <ul class="plain">
         {#each ingredients as g, i (i)}
-          <li><label class="check"><input type="checkbox" checked={done.includes(i)} onchange={() => tick(i)} /> <span class={done.includes(i) ? 'got' : ''}>{line(g)}</span></label></li>
+          <li><label class="check"><input class="tick" type="checkbox" checked={done.includes(i)} onchange={() => tick(i)} /> <span class={done.includes(i) ? 'got' : ''}>{line(g)}</span></label></li>
         {/each}
       </ul>
     </details>

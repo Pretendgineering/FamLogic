@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // The next events on the calendars this person can see, in one group or several.
   // Tapping it opens the calendar.
   import { onMount, untrack } from 'svelte';
@@ -49,7 +50,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-cal" href={readOnly ? undefined : "#/calendar"} aria-label={readOnly ? undefined : "Open the calendar"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="calendar" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -65,7 +66,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-cal { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .ev { display: grid; gap: 2px; }
   .when { color: var(--c-muted); font-size: var(--font-hint); }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // What the Wake Up Clock says right now for each schedule the person can see:
   // the words and a shape, so it never relies on colour. Read only here.
   import { onMount, untrack } from 'svelte';
@@ -49,7 +50,7 @@
 </script>
 
 <div class="tile-wake" role="group" aria-label={title}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="wake_up_clock" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if off}
@@ -75,7 +76,6 @@
 </div>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-wake { display: grid; align-content: start; height: 100%; gap: var(--s1); }
   .clock { display: flex; align-items: center; gap: var(--s2); }
   .words { font-size: var(--font-card); font-weight: 600; overflow-wrap: anywhere; }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TileHead from './TileHead.svelte';
   // The newest posts in the Family Feed. Tapping it opens the feed.
   import { onMount, untrack } from 'svelte';
   import { Api, type FeedPost, type GroupMembership, type Member } from '../../api/client';
@@ -38,7 +39,7 @@
 </script>
 
 <svelte:element this={readOnly ? 'div' : 'a'} class="tile-feed" href={readOnly ? undefined : "#/feed"} aria-label={readOnly ? undefined : "Open the Family Feed"}>
-  <strong class="tt">{title}</strong>
+  <TileHead id="feed" title={title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}
@@ -53,7 +54,6 @@
 </svelte:element>
 
 <style>
-  .tt { display: block; font-size: var(--font-hint); color: var(--c-muted); margin-bottom: var(--s1); }
   .tile-feed { display: grid; align-content: start; height: 100%; gap: var(--s1); color: inherit; text-decoration: none; }
   .post { display: grid; gap: 2px; }
   .text { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; line-clamp: 3; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
