@@ -167,3 +167,29 @@ func TestMyDevicesListsOnlyMyOwnAndSignsOneOut(t *testing.T) {
 	}
 	_ = here
 }
+
+func TestADeviceReportsItsAppAndOnlyForItself(t *testing.T) {
+	s, ctx := testService(t), context.Background()
+	robin, _ := s.CreateAccount(ctx, "Robin", goodPassword)
+	s.CreateAccount(ctx, "Jules", goodPassword)
+	here := mustLogin(t, s, "Robin", "Phone")
+	other := mustLogin(t, s, "Jules", "Jules phone")
+	p, _ := s.Authenticate(ctx, here.Token)
+	jp, _ := s.Authenticate(ctx, other.Token)
+
+	if err := s.ReportApp(ctx, robin.ID, p.DeviceID, "android", "1.0.0-alpha.9"); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := s.MyDevices(ctx, robin.ID)
+	if len(list) != 1 || list[0].App != "android" || list[0].Version != "1.0.0-alpha.9" {
+		t.Fatalf("%+v", list)
+	}
+	if err := s.ReportApp(ctx, robin.ID, jp.DeviceID, "android", "9.9"); err == nil {
+		t.Fatal("changed another account's device")
+	}
+	for _, bad := range [][2]string{{"", "1"}, {"android", ""}, {"android", "1.0\nroot"}, {"<b>", "1"}, {"android", strings.Repeat("1", 41)}} {
+		if err := s.ReportApp(ctx, robin.ID, p.DeviceID, bad[0], bad[1]); err != ErrBadApp {
+			t.Errorf("%q accepted: %v", bad, err)
+		}
+	}
+}

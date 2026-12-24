@@ -6052,6 +6052,13 @@ type AppUpdatesServingRequest struct {
 	Serving bool `json:"serving"`
 }
 
+// AppVersionCount defines model for AppVersionCount.
+type AppVersionCount struct {
+	App     string `json:"app"`
+	Devices int    `json:"devices"`
+	Version string `json:"version"`
+}
+
 // ApplyCalendarProposalRequest defines model for ApplyCalendarProposalRequest.
 type ApplyCalendarProposalRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -11866,7 +11873,11 @@ type MyDayTask struct {
 
 // MyDevice defines model for MyDevice.
 type MyDevice struct {
-	AddedAt    time.Time `json:"addedAt"`
+	AddedAt time.Time `json:"addedAt"`
+
+	// App Which app the device last reported, such as android, launcher or web.
+	App        *string   `json:"app,omitempty"`
+	AppVersion *string   `json:"appVersion,omitempty"`
 	Id         string    `json:"id"`
 	Kind       string    `json:"kind"`
 	LastSeenAt time.Time `json:"lastSeenAt"`
@@ -12760,6 +12771,12 @@ type ReorderTripStopsRequest struct {
 		Day string `json:"day"`
 		Id  string `json:"id"`
 	} `json:"stops"`
+}
+
+// ReportApp defines model for ReportApp.
+type ReportApp struct {
+	App     string `json:"app"`
+	Version string `json:"version"`
 }
 
 // RequestRewardRequest defines model for RequestRewardRequest.
@@ -13912,7 +13929,9 @@ type ServerHealthState string
 
 // ServerStatus defines model for ServerStatus.
 type ServerStatus struct {
-	BackupCount int `json:"backupCount"`
+	// Apps How many signed-in devices run each version of each app, as the apps report it. Names no person or device.
+	Apps        *[]AppVersionCount `json:"apps,omitempty"`
+	BackupCount int                `json:"backupCount"`
 
 	// BackupsKept How many daily backups are kept.
 	BackupsKept int `json:"backupsKept"`
@@ -16472,6 +16491,9 @@ type PreviewInvitationJSONRequestBody = InvitationToken
 
 // McpCallJSONRequestBody defines body for McpCall for application/json ContentType.
 type McpCallJSONRequestBody McpCallJSONBody
+
+// ReportMyAppJSONRequestBody defines body for ReportMyApp for application/json ContentType.
+type ReportMyAppJSONRequestBody = ReportApp
 
 // TotpBeginJSONRequestBody defines body for TotpBegin for application/json ContentType.
 type TotpBeginJSONRequestBody = PasswordRequest

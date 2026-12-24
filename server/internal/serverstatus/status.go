@@ -56,6 +56,12 @@ func (s *Service) now() time.Time {
 }
 
 // Status is the console's one page of facts. Problems are plain sentences.
+// AppCount is how many signed-in devices run one version of one app.
+type AppCount struct {
+	App, Version string
+	Devices      int
+}
+
 type Status struct {
 	Version           string
 	StartedAt         time.Time
@@ -79,7 +85,9 @@ type Status struct {
 	OldestOverdueSecs int64
 	Undelivered7d     int
 	Problems          []string
-	Demo              bool
+	// Apps counts signed-in devices by the app and version they report. It names no person and no device.
+	Apps []AppCount
+	Demo bool
 }
 
 func (s *Service) state(ctx context.Context, key string) (string, time.Time, bool, error) {
@@ -106,6 +114,15 @@ func (s *Service) Status(ctx context.Context) (Status, error) {
 	st.DiskTotalBytes, st.DiskFreeBytes, _ = diskUsage(s.Layout.Root)
 	if fi, err := os.Stat(filepath.Join(s.Layout.DB, "famlogic.db")); err == nil {
 		st.DatabaseBytes = fi.Size()
+	}
+	if rows, err := s.DB.QueryContext(ctx, `SELECT app, app_version, COUNT(*) FROM devices WHERE revoked_at IS NULL AND app IS NOT NULL GROUP BY app, app_version ORDER BY app, app_version`); err == nil {
+		for rows.Next() {
+			var c AppCount
+			if rows.Scan(&c.App, &c.Version, &c.Devices) == nil {
+				st.Apps = append(st.Apps, c)
+			}
+		}
+		rows.Close()
 	}
 	files, err := backup.List(s.Layout.Backups)
 	if err != nil {

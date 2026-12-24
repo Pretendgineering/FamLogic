@@ -3358,6 +3358,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/me/devices/current:
+    put:
+      operationId: reportMyApp
+      summary: Say which app and version this device is running
+      description: The app calls this when it starts. Only this device's own record changes.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportApp'
+      responses:
+        '204':
+          description: Recorded.
+        '400':
+          description: The app name or version is not plain text of at most 40 characters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/me/devices/{deviceId}:
     delete:
       operationId: signOutMyDevice
@@ -34805,6 +34834,29 @@ components:
           format: date-time
         thisDevice:
           type: boolean
+        app:
+          type: string
+          description: Which app the device last reported, such as android, launcher or web.
+        appVersion:
+          type: string
+    ReportApp:
+      type: object
+      required: [app, version]
+      properties:
+        app:
+          type: string
+        version:
+          type: string
+    AppVersionCount:
+      type: object
+      required: [app, version, devices]
+      properties:
+        app:
+          type: string
+        version:
+          type: string
+        devices:
+          type: integer
     MyDeviceList:
       type: object
       required: [items]
@@ -35693,6 +35745,11 @@ components:
         jobsOverdue: {type: integer}
         oldestOverdueSeconds: {type: integer, format: int64}
         undelivered7d: {type: integer, description: Notifications that expired undelivered in the last week.}
+        apps:
+          type: array
+          description: How many signed-in devices run each version of each app, as the apps report it. Names no person or device.
+          items:
+            $ref: '#/components/schemas/AppVersionCount'
         problems:
           type: array
           items: {type: string}
