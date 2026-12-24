@@ -10099,6 +10099,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/location/history/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One person's arrivals and departures for one day
+         * @description Stays at saved places that began on the day. Mine in full. Someone else's only with the history grant, only while they still share with me, only when they share exactly, and only at places I can see. Anything else is not found. Kept 90 days, and never recorded from inside a private zone.
+         */
+        get: operations["getLocationVisits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/location/history": {
         parameters: {
             query?: never;
@@ -17062,6 +17084,19 @@ export interface components {
         };
         LocationViewers: {
             viewers: components["schemas"]["LocationViewer"][];
+        };
+        LocationVisits: {
+            visits: components["schemas"]["LocationVisit"][];
+        };
+        LocationVisit: {
+            id: string;
+            placeId: string;
+            placeName: string;
+            icon: string;
+            arrivedAt: string;
+            /** @description Empty while the stay goes on. */
+            leftAt: string;
+            minutes: number;
         };
         LocationHistoryPoint: {
             at: string;
@@ -51183,6 +51218,68 @@ export interface operations {
                 };
             };
             /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLocationVisits: {
+        parameters: {
+            query: {
+                person: string;
+                /** @description A day as 2026-12-22, in UTC. */
+                day: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationVisits"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
             404: {
                 headers: {
                     [name: string]: unknown;

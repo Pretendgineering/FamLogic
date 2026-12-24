@@ -84,6 +84,9 @@ type Service struct {
 	Clock  func() time.Time
 	// OnArrive, when set, is told of every settled arrival (account and place), for things that wait for one, such as a snooze.
 	OnArrive func(ctx context.Context, group, account, place string) error
+	// OnVisit, when set, is told of every settled arrival and departure with the reading that settled it, so the
+	// map can keep arrival history under the same sharing and private zone rules as everything else.
+	OnVisit func(ctx context.Context, a records.Actor, member, place, dir string, pt places.Point) error
 }
 
 func (s *Service) now() time.Time {
@@ -242,6 +245,11 @@ func (s *Service) Observe(ctx context.Context, a records.Actor, member string, p
 		}
 		if dir == Arrive && s.OnArrive != nil {
 			if err := s.OnArrive(ctx, a.GroupID, a.AccountID, pl.ID); err != nil {
+				return err
+			}
+		}
+		if s.OnVisit != nil {
+			if err := s.OnVisit(ctx, a, member, pl.ID, dir, pt); err != nil {
 				return err
 			}
 		}

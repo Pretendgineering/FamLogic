@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../api/client';
-import { batteryLine, historyKeepChoices, historyLine, parseCoord, placeLine, stateLine, whereLine } from './words';
+import { batteryLine, historyKeepChoices, historyLine, parseCoord, placeLine, stateLine, visitLine, whereLine } from './words';
 
 const now = new Date('2026-12-22T12:00:00Z');
 const HOME = { lat: 51.5, lng: -0.12 };
@@ -47,5 +47,13 @@ describe('history words', () => {
   it('words a point at the precision it was shared at', () => {
     expect(historyLine({ at: '2026-12-22T08:15:00Z', lat: 10.5, lng: 20.25, precision: 'exact' })).toBe(`08:15 UTC, ${(10.5).toFixed(5)}, ${(20.25).toFixed(5)} (exact)`);
     expect(historyLine({ at: '2026-12-22T08:15:00Z', lat: 10.5, lng: 20.25, precision: 'city' })).toBe(`08:15 UTC, ${(10.5).toFixed(1)}, ${(20.25).toFixed(1)} (town only)`);
+  });
+});
+
+describe('visitLine', () => {
+  it('names a finished stay with its length and an ongoing one as still there', () => {
+    expect(visitLine({ placeName: 'Home', arrivedAt: '2026-12-20T08:02:00Z', leftAt: '2026-12-20T08:40:00Z', minutes: 38 })).toBe('08:02 to 08:40 UTC, Home (38 minutes)');
+    expect(visitLine({ placeName: 'School', arrivedAt: '2026-12-20T08:02:00Z', leftAt: '2026-12-20T08:03:00Z', minutes: 1 })).toBe('08:02 to 08:03 UTC, School (1 minute)');
+    expect(visitLine({ placeName: 'Home', arrivedAt: '2026-12-20T08:02:00Z', leftAt: '', minutes: 0 })).toBe('08:02 UTC, Home, still there');
   });
 });

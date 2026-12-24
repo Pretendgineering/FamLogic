@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { historyKeepChoices, historyLine } from './words';
+  import { historyKeepChoices, historyLine, visitLine } from './words';
 
   let { api, group, members }: { api: Api; group: GroupMembership; members: Member[] } = $props();
 
@@ -15,6 +15,7 @@
   let person = $state('');
   let day = $state(new Date().toISOString().slice(0, 10));
   let lines = $state<string[] | null>(null);
+  let stays = $state<string[]>([]);
   let deleteFrom = $state('');
   let busy = $state('');
   let note = $state('');
@@ -53,9 +54,16 @@
     error = '';
     note = '';
     lines = null;
+    stays = [];
     try {
       const r = await api.locationHistory(group.groupId, person, day);
       lines = r.points.map(historyLine);
+      // Arrivals and departures follow the same grant and are simply absent where they are not shared.
+      try {
+        stays = (await api.locationVisits(group.groupId, person, day)).visits.map(visitLine);
+      } catch {
+        stays = [];
+      }
     } catch (e) {
       lines = null;
       error = e instanceof ApiError && e.status === 404 ? 'No history is shared with you for that person on that day.' : e instanceof ApiError ? e.message : 'That did not load.';
@@ -84,6 +92,10 @@
     {#if lines !== null}
       {#if lines.length === 0}<p class="quiet">No points on that day.</p>
       {:else}<ul class="plain">{#each lines as l, i (i)}<li>{l}</li>{/each}</ul>{/if}
+      {#if stays.length > 0}
+        <p class="quiet">Arrivals and departures at saved places, kept 90 days.</p>
+        <ul class="plain">{#each stays as l, i (i)}<li>{l}</li>{/each}</ul>
+      {/if}
     {/if}
 
     <label class="f">Delete my history from this day on, or leave empty for all of it <input type="date" bind:value={deleteFrom} /></label>
