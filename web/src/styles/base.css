@@ -148,3 +148,30 @@ select {
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Lists that are not bulleted. */
+.plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s2);
+}
+/* The file picker's button looks like a tonal button. */
+:where(input[type='file'])::file-selector-button {
+  font: inherit;
+  font-weight: 600;
+  min-height: var(--control-min);
+  padding: 0 var(--s4);
+  margin-right: var(--s3);
+  border: 0;
+  border-radius: var(--r-button);
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+  cursor: pointer;
+}
+
+/* Cards that follow each other have a gap between them. */
+.card + .card {
+  margin-top: var(--s3);
+}
