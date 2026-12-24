@@ -211,4 +211,54 @@ func TestLedgerAPI(t *testing.T) {
 	if rec := do(h, "POST", g+"/imports", jt.Token, map[string]any{"accountId": wallet.Id, "rows": chosen, "changeId": "imp2"}); rec.Code != 404 {
 		t.Fatalf("an admin imported into someone's account: %d", rec.Code)
 	}
+	// Bills: made, listed with their due dates, paid in part, corrected, and invisible to a Group Admin.
+	due := time.Now().UTC().AddDate(0, 0, 3).Format("2006-01-02")
+	rec = do(h, "POST", g+"/bills", mt.Token, map[string]any{"name": "Power", "currency": "USD", "amount": 8000, "start": due, "rule": "FREQ=MONTHLY", "autopay": true, "portalUrl": "https://pay.example/x", "changeId": "bill-1"})
+	var bill LedgerBill
+	_ = json.Unmarshal(rec.Body.Bytes(), &bill)
+	if rec.Code != 201 || bill.Id == "" || len(bill.Terms) != 1 || bill.DueSoonDays != 5 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/bills", mt.Token, map[string]any{"name": "Bad", "currency": "USD", "amount": 1, "start": due, "portalUrl": "http://pay.example", "changeId": "bill-2"}); rec.Code != 400 {
+		t.Fatalf("an http payment link: %d", rec.Code)
+	}
+	var occs LedgerBillOccurrenceList
+	rec = do(h, "GET", g+"/bills/occurrences", mt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &occs)
+	if rec.Code != 200 || len(occs.Occurrences) < 2 || occs.Occurrences[0].Date != due || occs.Occurrences[0].Status != "due_soon" || !occs.Occurrences[0].Autopay || occs.Occurrences[0].Outstanding != 8000 {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	var one LedgerBillOccurrence
+	rec = do(h, "POST", g+"/bills/"+bill.Id+"/payments", mt.Token, map[string]any{"occurrence": due, "amount": 3000, "date": due, "newEntry": map[string]any{"accountId": wallet.Id}, "changeId": "bpay-1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &one)
+	if rec.Code != 201 || one.Status != "partial" || one.Paid != 3000 || one.Outstanding != 5000 || len(one.Payments) != 1 || !one.Payments[0].Linked {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/bills/"+bill.Id+"/payments", mt.Token, map[string]any{"occurrence": due, "amount": 5001, "date": due, "changeId": "bpay-2"}); rec.Code != 400 {
+		t.Fatalf("more than is left: %d", rec.Code)
+	}
+	rec = do(h, "PUT", g+"/bills/"+bill.Id+"/occurrences/"+due, mt.Token, map[string]any{"state": "disputed", "changeId": "bmark-1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &one)
+	if rec.Code != 200 || one.Status != "partial" && one.Status != "disputed" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	rec = do(h, "DELETE", g+"/bills/"+bill.Id+"/payments/"+one.Payments[0].Id, mt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &one)
+	if rec.Code != 200 || one.Paid != 0 || one.Status != "disputed" {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	for _, c := range []struct{ m, p string }{{"GET", "/bills"}, {"GET", "/bills/occurrences"}} {
+		if body := do(h, c.m, g+c.p, jt.Token, nil).Body.String(); strings.Contains(body, "Power") {
+			t.Fatalf("an admin saw a bill: %s", body)
+		}
+	}
+	if rec := do(h, "POST", g+"/bills/"+bill.Id+"/payments", jt.Token, map[string]any{"occurrence": due, "amount": 1, "date": due, "changeId": "bpay-9"}); rec.Code != 404 {
+		t.Fatalf("an admin paid someone's bill: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/bills/"+bill.Id, jt.Token, nil); rec.Code != 404 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "DELETE", g+"/bills/"+bill.Id, mt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
 }

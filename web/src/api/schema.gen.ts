@@ -8382,6 +8382,152 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/bills": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My bills
+         * @description My bills, open ones first. Each carries the terms that apply from each day, so earlier months keep the amount and schedule they had.
+         */
+        get: operations["listLedgerBills"];
+        put?: never;
+        /**
+         * Add a bill
+         * @description Adds a bill: something owed on a schedule. FamLogic tracks it and never pays it. A retry with the same change id adds it once.
+         */
+        post: operations["createLedgerBill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Due dates with where each stands
+         * @description Every due date of my open bills from one day to another, at most 400 days apart (by default 90 days back and 60 ahead). Each has its expected amount, what has been paid, what is left, its status (upcoming, due_soon, due_today, grace, overdue, partial, scheduled, paid, skipped, disputed) and up to three suggested transactions whose amount is exactly what is left. Autopay and a scheduled payment never count as paid.
+         */
+        get: operations["listLedgerBillOccurrences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/{billId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a bill
+         * @description Changes a bill. A new amount, schedule or first due date applies from effectiveFrom (today when left out) and earlier due dates keep what they had. The currency stays.
+         */
+        put: operations["updateLedgerBill"];
+        post?: never;
+        /**
+         * Delete a bill
+         * @description Moves the bill with its payments and notes to my recycle bin. Transactions stay.
+         */
+        delete: operations["deleteLedgerBill"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/{billId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a payment toward a due date
+         * @description Notes that money was paid toward one due date, in full or in part: against an existing expense (transactionId), with a new ledger entry added from it (newEntry), or by hand with neither. It never pays anything. It cannot be more than what is left, and one transaction pays one bill once.
+         */
+        post: operations["addLedgerBillPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/{billId}/payments/{paymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a payment back
+         * @description Removes a payment, as a correction. A transaction it pointed to stays in the ledger.
+         */
+        delete: operations["deleteLedgerBillPayment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/bills/{billId}/occurrences/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Skip, dispute or schedule a due date, or set its amount
+         * @description Sets what is known about one due date besides its payments: skipped, disputed or scheduled (a scheduled payment is not a paid one), and the amount when it is not the bill's. Both empty clears them.
+         */
+        put: operations["markLedgerBillOccurrence"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -16464,6 +16610,133 @@ export interface components {
         };
         LedgerImportResult: {
             added: number;
+        };
+        LedgerBillTerms: {
+            /** @description The first day these terms apply. */
+            from: string;
+            /** @description A due date the schedule counts from. */
+            start: string;
+            /** @description A repeat rule such as FREQ=MONTHLY. Left out for a single due date. */
+            rule?: string;
+            /**
+             * Format: int64
+             * @description Expected amount in minor units; 0 when it varies.
+             */
+            amount: number;
+            variable: boolean;
+        };
+        LedgerBill: {
+            id: string;
+            name: string;
+            payee?: string;
+            currency: string;
+            /** @description The account it is usually paid from. */
+            accountId?: string;
+            categoryId?: string;
+            reference?: string;
+            /** @description A link to pay or see the bill; https only. */
+            portalUrl?: string;
+            notes?: string;
+            /** @description A note that it is paid automatically. It never marks anything paid. */
+            autopay: boolean;
+            graceDays: number;
+            dueSoonDays: number;
+            archived: boolean;
+            terms: components["schemas"]["LedgerBillTerms"][];
+        };
+        LedgerBillList: {
+            bills: components["schemas"]["LedgerBill"][];
+        };
+        LedgerBillRequest: {
+            name: string;
+            payee?: string;
+            /** @description Needed to make a bill; ignored when changing. */
+            currency?: string;
+            accountId?: string;
+            categoryId?: string;
+            reference?: string;
+            portalUrl?: string;
+            notes?: string;
+            autopay?: boolean;
+            graceDays?: number;
+            dueSoonDays?: number;
+            archived?: boolean;
+            /**
+             * Format: int64
+             * @description Expected amount in minor units; 0 only with variable.
+             */
+            amount: number;
+            variable?: boolean;
+            start: string;
+            rule?: string;
+            /** @description When changing: the day the new amount or schedule starts. */
+            effectiveFrom?: string;
+            changeId: string;
+        };
+        LedgerBillPayment: {
+            id: string;
+            billId: string;
+            occurrence: string;
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            transactionId?: string;
+            /** @description False when the transaction it pointed to has been deleted; the payment still counts. */
+            linked: boolean;
+            note?: string;
+        };
+        LedgerBillOccurrence: {
+            billId: string;
+            name: string;
+            payee?: string;
+            currency: string;
+            date: string;
+            /** Format: int64 */
+            expected: number;
+            variable: boolean;
+            /** Format: int64 */
+            paid: number;
+            /** Format: int64 */
+            outstanding: number;
+            /** @enum {string} */
+            status: "upcoming" | "due_soon" | "due_today" | "grace" | "overdue" | "partial" | "scheduled" | "paid" | "skipped" | "disputed";
+            overdue: boolean;
+            autopay: boolean;
+            mark?: string;
+            payments: components["schemas"]["LedgerBillPayment"][];
+            /** @description Ids of unlinked expenses that are exactly what is left or what was expected. */
+            matches?: string[];
+        };
+        LedgerBillOccurrenceList: {
+            occurrences: components["schemas"]["LedgerBillOccurrence"][];
+        };
+        LedgerBillNewEntry: {
+            accountId: string;
+            categoryId?: string;
+        };
+        LedgerBillPaymentRequest: {
+            /** @description The due date being paid toward. */
+            occurrence: string;
+            /** Format: int64 */
+            amount: number;
+            date: string;
+            transactionId?: string;
+            newEntry?: components["schemas"]["LedgerBillNewEntry"];
+            note?: string;
+            changeId: string;
+        };
+        LedgerBillMarkRequest: {
+            /**
+             * @description Left out to clear.
+             * @enum {string}
+             */
+            state?: "skipped" | "disputed" | "scheduled";
+            /**
+             * Format: int64
+             * @description The amount for this due date when it is not the bill's.
+             */
+            expected?: number;
+            changeId: string;
         };
         LedgerAccount: {
             id: string;
@@ -45820,6 +46093,451 @@ export interface operations {
                 };
             };
             /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerBills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The bills. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBillRequest"];
+            };
+        };
+        responses: {
+            /** @description The new bill. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBill"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerBillOccurrences: {
+        parameters: {
+            query?: {
+                /** @description First day, such as 2026-12-01. */
+                from?: string;
+                /** @description Last day, inclusive. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due dates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillOccurrenceList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBillRequest"];
+            };
+        };
+        responses: {
+            /** @description The bill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBill"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerBill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addLedgerBillPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBillPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description The due date as it now stands. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillOccurrence"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerBillPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The due date as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillOccurrence"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    markLedgerBillOccurrence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                billId: string;
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBillMarkRequest"];
+            };
+        };
+        responses: {
+            /** @description The due date as it now stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBillOccurrence"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -34,6 +34,9 @@ const (
 	typeBudget       = "budget"
 	typeGoal         = "goal"
 	typeContribution = "contribution"
+	typeBill         = "bill"
+	typePayment      = "billpay"
+	typeMark         = "billmark"
 )
 
 // Account kinds.
@@ -200,6 +203,9 @@ type snapshot struct {
 	budgets    map[string]records.Record
 	goals      map[string]records.Record
 	gifts      []records.Record // contributions to goals
+	bills      map[string]records.Record
+	pays       []records.Record // payments toward a bill's occurrences
+	marks      []records.Record // a bill occurrence's state and expected amount
 }
 
 func (s *Service) load(ctx context.Context, a records.Actor) (snapshot, error) {
@@ -207,7 +213,7 @@ func (s *Service) load(ctx context.Context, a records.Actor) (snapshot, error) {
 	if err != nil {
 		return snapshot{}, err
 	}
-	sn := snapshot{accounts: map[string]records.Record{}, categories: map[string]records.Record{}, budgets: map[string]records.Record{}, goals: map[string]records.Record{}}
+	sn := snapshot{accounts: map[string]records.Record{}, categories: map[string]records.Record{}, budgets: map[string]records.Record{}, goals: map[string]records.Record{}, bills: map[string]records.Record{}}
 	for _, r := range list {
 		switch str(r.Payload, "type") {
 		case typeAccount:
@@ -222,6 +228,12 @@ func (s *Service) load(ctx context.Context, a records.Actor) (snapshot, error) {
 			sn.goals[r.ID] = r
 		case typeContribution:
 			sn.gifts = append(sn.gifts, r)
+		case typeBill:
+			sn.bills[r.ID] = r
+		case typePayment:
+			sn.pays = append(sn.pays, r)
+		case typeMark:
+			sn.marks = append(sn.marks, r)
 		}
 	}
 	return sn, nil
