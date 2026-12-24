@@ -166,6 +166,13 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
   check((await box(page).locator('ul[aria-label=Pets]').innerText()).includes('Dog'), 'the pet list did not name the species');
   check((await box(page).locator('ul[aria-label=People] .person').count()) === 0, 'people were listed on the pets tab');
   await page.getByRole('tab', { name: /^People/ }).click();
+  // Print everyone: one sheet of the people, without the sealed sections.
+  await page.evaluate(() => { window.print = () => { window.__printed = true; }; });
+  await box(page).getByRole('button', { name: 'Print everyone' }).click();
+  await page.waitForFunction(() => window.__printed === true);
+  const sheetText = await page.locator('.sheet').innerText().catch(() => '') || await page.locator('.sheet').textContent();
+  check(sheetText.includes('Robin') && sheetText.includes('Casey') && sheetText.includes('Pip'), `the sheet missed someone: ${sheetText}`);
+  check(!sheetText.includes('Peanuts') && !sheetText.includes('Rex'), 'the sheet printed a sealed section or a pet');
   const pip = box(page).locator('.person', { hasText: 'Pip' });
   check((await pip.innerText()).includes('No account'), 'a card with no account did not say so');
   check((await box(page).locator('.person', { hasText: 'Robin' }).innerText()).includes('You'), 'my own card was not marked');
