@@ -8,6 +8,7 @@
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import TwoPane from '../ui/TwoPane.svelte';
   import Field from '../ui/Field.svelte';
   import Season from '../ui/Season.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
@@ -343,7 +344,54 @@
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if loading}
     <Skeleton lines={3} />
-  {:else if detail}
+  {:else if assets.length === 0 && !detail}
+    <EmptyState what={canAdd ? 'Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.' : 'Nothing here yet.'} add={canAdd ? addAssetButton : undefined} />
+  {:else}
+    <TwoPane showDetail={!!detail} empty="Pick an asset on the left." list={assetList} detail={assetPane} />
+  {/if}
+</Card>
+
+{#snippet assetList()}
+    <ul class="assets">
+      {#each assets as a (a.id)}
+        <li><button type="button" class={["asset", { selected: detail?.asset.id === a.id }]} onclick={() => void openAsset(a)}><strong>{a.name}</strong> <span class="hint">{kindLabel[a.kind]}{a.parent && homeName(a.parent) ? ` · at ${homeName(a.parent)}` : ''}{a.location ? ` · ${a.location}` : ''}</span></button></li>
+      {/each}
+    </ul>
+    {#if canAdd}<Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>{/if}
+    <Button variant="secondary" onclick={() => void showLibrary()}>All documents</Button>
+    {#if archived.length > 0}
+      <Button variant="secondary" onclick={() => (showArchived = !showArchived)}>{showArchived ? 'Hide archived' : `Archived (${archived.length})`}</Button>
+      {#if showArchived}
+        <ul class="assets">
+          {#each archived as a (a.id)}
+            <li>{a.name} <span class="hint">{kindLabel[a.kind]}</span> <Button variant="secondary" disabled={busy} onclick={() => void setArchived(a, false)}>Bring back</Button></li>
+          {/each}
+        </ul>
+      {/if}
+    {/if}
+    {#if library}
+      <h4 class="section-label">All documents</h4>
+      <Field label="Search all documents" bind:value={libQuery} />
+      <Button variant="secondary" onclick={() => void showLibrary()}>Search</Button>
+      {#if library.length === 0}
+        <p class="hint">No documents match.</p>
+      {:else}
+        <ul>
+          {#each library as d (d.id)}
+            <li>
+              {d.title} ({d.category}) <span class="hint">· {d.assets.map(assetName).filter(Boolean).join(', ')}</span>
+              {#if d.tags.length}<span class="hint">· {d.tags.join(', ')}</span>{/if}
+              <Button variant="secondary" onclick={() => openDocument(d)}>{d.blob ? 'Preview' : 'Open'}</Button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+      <Button variant="secondary" onclick={() => (library = null)}>Close</Button>
+    {/if}
+{/snippet}
+
+{#snippet assetPane()}
+  {#if detail}
     <h3>{detail.asset.name}</h3>
     <p class="hint">{kindLabel[detail.asset.kind]}{detail.asset.parent && homeName(detail.asset.parent) ? ` · at ${homeName(detail.asset.parent)}` : ''}{detail.asset.location ? ` · ${detail.asset.location}` : ''}</p>
     <Button variant="secondary" onclick={() => { name = detail!.asset.name; location = detail!.asset.location; parent = detail!.asset.parent; dialog = 'edit'; }}>Change</Button>
@@ -475,49 +523,10 @@
       <Button variant="secondary" onclick={() => (dialog = 'service')}>Log a service</Button>
       {#if meters.length}<Button variant="secondary" onclick={() => (dialog = 'reading')}>Record a reading</Button>{/if}
       <Button variant="secondary" onclick={() => (dialog = 'rule')}>Plan a job</Button>
-      <Button variant="secondary" onclick={() => { detail = null; void load(); }}>All assets</Button>
+      <span class="back"><Button variant="secondary" onclick={() => { detail = null; void load(); }}>All assets</Button></span>
     </div>
-  {:else if assets.length === 0}
-    <EmptyState what={canAdd ? 'Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.' : 'Nothing here yet.'} add={canAdd ? addAssetButton : undefined} />
-  {:else}
-    <ul class="assets">
-      {#each assets as a (a.id)}
-        <li><button type="button" class="asset" onclick={() => void openAsset(a)}><strong>{a.name}</strong> <span class="hint">{kindLabel[a.kind]}{a.parent && homeName(a.parent) ? ` · at ${homeName(a.parent)}` : ''}{a.location ? ` · ${a.location}` : ''}</span></button></li>
-      {/each}
-    </ul>
-    {#if canAdd}<Button variant="secondary" onclick={() => (dialog = 'asset')}>Add an asset</Button>{/if}
-    <Button variant="secondary" onclick={() => void showLibrary()}>All documents</Button>
-    {#if archived.length > 0}
-      <Button variant="secondary" onclick={() => (showArchived = !showArchived)}>{showArchived ? 'Hide archived' : `Archived (${archived.length})`}</Button>
-      {#if showArchived}
-        <ul class="assets">
-          {#each archived as a (a.id)}
-            <li>{a.name} <span class="hint">{kindLabel[a.kind]}</span> <Button variant="secondary" disabled={busy} onclick={() => void setArchived(a, false)}>Bring back</Button></li>
-          {/each}
-        </ul>
-      {/if}
-    {/if}
-    {#if library}
-      <h4 class="section-label">All documents</h4>
-      <Field label="Search all documents" bind:value={libQuery} />
-      <Button variant="secondary" onclick={() => void showLibrary()}>Search</Button>
-      {#if library.length === 0}
-        <p class="hint">No documents match.</p>
-      {:else}
-        <ul>
-          {#each library as d (d.id)}
-            <li>
-              {d.title} ({d.category}) <span class="hint">· {d.assets.map(assetName).filter(Boolean).join(', ')}</span>
-              {#if d.tags.length}<span class="hint">· {d.tags.join(', ')}</span>{/if}
-              <Button variant="secondary" onclick={() => openDocument(d)}>{d.blob ? 'Preview' : 'Open'}</Button>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-      <Button variant="secondary" onclick={() => (library = null)}>Close</Button>
-    {/if}
   {/if}
-</Card>
+{/snippet}
 
 {#if dialog === 'asset'}
   <Dialog open title="Add an asset" onclose={() => (dialog = null)}>
@@ -762,6 +771,7 @@
   .row { display: flex; flex-wrap: wrap; gap: var(--s2); margin: var(--s2) 0 var(--s3); }
   ul { list-style: none; margin: 0 0 var(--s3); padding: 0; display: grid; gap: var(--s2); }
   li.overdue { font-weight: 700; }
+  .asset.selected { background: var(--c-accent-soft); }
   .asset {
     font: inherit;
     width: 100%;
