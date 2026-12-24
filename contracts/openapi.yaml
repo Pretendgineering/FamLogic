@@ -36982,6 +36982,9 @@ components:
         photoRevision:
           type: integer
           description: Goes up with each new photo, so a client fetches it once and keeps it until this changes.
+        emoji:
+          type: string
+          description: A picture shown when there is no photo. Absent when none is set.
     ContactList:
       type: object
       required: [contacts]
@@ -37037,6 +37040,9 @@ components:
           description: Add it although a similar contact is visible.
         changeId:
           type: string
+        emoji:
+          type: string
+          description: A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it.
     EditContactRequest:
       type: object
       required: [baseRevision, contact]

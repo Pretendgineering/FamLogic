@@ -7329,8 +7329,11 @@ type Contact struct {
 	Birthday  string          `json:"birthday"`
 	Details   []ContactDetail `json:"details"`
 	Emergency bool            `json:"emergency"`
-	HasNotes  bool            `json:"hasNotes"`
-	Id        string          `json:"id"`
+
+	// Emoji A picture shown when there is no photo. Absent when none is set.
+	Emoji    *string `json:"emoji,omitempty"`
+	HasNotes bool    `json:"hasNotes"`
+	Id       string  `json:"id"`
 
 	// Links Profile ids, such as the pet this vet looks after.
 	Links []string `json:"links"`
@@ -7412,6 +7415,9 @@ type ContactRequest struct {
 	Confirm   *bool            `json:"confirm,omitempty"`
 	Details   *[]ContactDetail `json:"details,omitempty"`
 	Emergency *bool            `json:"emergency,omitempty"`
+
+	// Emoji A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it.
+	Emoji *string `json:"emoji,omitempty"`
 
 	// Links Profile ids, such as the pet this vet looks after.
 	Links *[]string `json:"links,omitempty"`

@@ -58,6 +58,7 @@ await page.route('**/v1/**', (route) => {
   if (p === '/v1/groups/g1/contacts' && req.method() === 'GET') return json({ contacts: db });
   if (p === '/v1/groups/g1/contacts' && req.method() === 'POST') {
     calls.push(`create ${body.name} confirm=${!!body.confirm} shared=${!!body.shared}`);
+    calls.push(`emoji ${body.emoji ?? 'none'}`);
     const same = db.filter((c) => c.name.toLowerCase() === body.name.toLowerCase());
     if (same.length && !body.confirm) return json({ error: 'a contact like this is already visible', similar: same.map((c) => ({ ...c, notes: '' })) }, 409);
     const c = contact({ name: body.name, shared: !!body.shared, owner: 'm1', notes: body.notes ?? '', hasNotes: !!body.notes, details: (body.details ?? []).map((d, i) => ({ ...d, id: `x${i}` })) });
@@ -129,9 +130,11 @@ check((await page.locator('dialog[open]').innerText()).includes('Notes are never
 await shot('contact-duplicate-phone');
 await page.click('dialog[open] button:has-text("Go back")');
 await page.fill('dialog[open] input[maxlength="100"]', 'Mo the neighbour');
+await page.fill('dialog[open] label:has-text("Icon") input', '🔧');
 await page.click('dialog[open] button:has-text("Save")');
 await page.waitForSelector('dialog[open]', { state: 'detached' });
 check(calls.some((c) => c.startsWith('create Mo the neighbour confirm=false shared=false')), `calls: ${calls}`);
+check(calls.includes('emoji 🔧'), `the picture was not sent: ${calls}`);
 await box.locator('button:has-text("All contacts")').click();
 // Import previews first and leaves duplicates unticked.
 await box.locator('button:has-text("Import vCard")').click();
