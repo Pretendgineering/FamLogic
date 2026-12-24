@@ -49,7 +49,12 @@
       loaded = true;
     }
   }
-  onMount(() => void load());
+  let people = $state<{ membershipId: string; displayName: string }[]>([]);
+  const giver = (id: string) => people.find((m) => m.membershipId === id)?.displayName ?? 'a carer';
+  onMount(() => {
+    void load();
+    api.members(group.groupId).then((r) => (people = r.members)).catch(() => {});
+  });
   $effect(() => {
     void refresh;
     void load();
@@ -250,7 +255,7 @@
       <ul class="plain">
         {#each viewed as d (d.id)}
           <li class="card">
-            <div class="head"><strong>{d.outcome === 'taken' ? 'Taken' : 'Skipped'}</strong><span class="quiet">{when(d.at)}</span></div>
+            <div class="head"><strong>{d.outcome === 'taken' ? 'Taken' : 'Skipped'}</strong><span class="quiet">{when(d.at)}{d.by ? `, recorded by ${giver(d.by)}` : ''}</span></div>
             {#if d.note}<p class="note">{d.note}</p>{/if}
             <div class="acts"><Button variant="secondary" disabled={busy === 'x' + d.id} onclick={() => void takeBack(d)}>Take back this dose</Button></div>
           </li>

@@ -3,11 +3,12 @@
   // person who may read chosen sections, read-only, until the access is ended or its end day passes. The server
   // decides who may name and end carers; this screen says plainly who can read what.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HealthCareGrant, type HealthCareRecords, type Member } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HealthCareGrant, type HealthCareRecords, type HealthMedicine, type Member } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import { newChangeId } from '../lib/ids';
   import { allSections, headline, sectionLabels, sectionWords, when, whoReads } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -24,8 +25,9 @@
   let carer = $state('');
   let picked = $state<string[]>([...allSections]);
   let endsOn = $state('');
+  let logDoses = $state(false);
 
-  let reading = $state<{ who: string; data: HealthCareRecords } | null>(null);
+  let reading = $state<{ who: string; subject: string; data: HealthCareRecords } | null>(null);
 
   async function load() {
     try {
@@ -58,6 +60,7 @@
     carer = '';
     picked = [...allSections];
     endsOn = '';
+    logDoses = false;
   }
   function toggle(id: string) {
     picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
@@ -70,6 +73,7 @@
         subject: forWho === group.membershipId ? undefined : forWho,
         sections: picked as never,
         endsOn: endsOn || undefined,
+        logDoses: logDoses && picked.includes('medicines') ? true : undefined,
       });
       open = false;
       await load();
@@ -93,7 +97,7 @@
   async function read(g: HealthCareGrant) {
     busy = 'r' + g.id;
     try {
-      reading = { who: named(g.subject), data: await api.healthCareRecords(group.groupId, g.subject) };
+      reading = { who: named(g.subject), subject: g.subject, data: await api.healthCareRecords(group.groupId, g.subject) };
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not read these records.';
@@ -101,7 +105,31 @@
       busy = '';
     }
   }
-  const endWords = (g: HealthCareGrant) => (g.endsOn ? ` until ${g.endsOn}` : '');
+  const endWords = (g: HealthCareGrant) => (g.endsOn ? ` until ${g.endsOn}` : '') + (g.logDoses ? ', and can record doses' : '');
+
+  // A carer allowed to record doses logs one for the person's medicine. The dose is always kept; a warning only
+  // says another dose is closer than the time the person typed. The app never suggests a dose or a time.
+  let giving = $state<{ subject: string; medicine: HealthMedicine } | null>(null);
+  let outcome = $state<'taken' | 'skipped'>('taken');
+  let doseNote = $state('');
+  let warning = $state('');
+  async function giveDose() {
+    const g = giving;
+    if (!g || !reading) return;
+    busy = 'dose';
+    try {
+      const r = await api.addHealthCareDose(group.groupId, g.subject, g.medicine.id, { outcome, note: doseNote.trim() || undefined, changeId: newChangeId() });
+      warning = r.warning ?? '';
+      giving = null;
+      doseNote = '';
+      const who = reading.who;
+      reading = { who, subject: g.subject, data: await api.healthCareRecords(group.groupId, g.subject) };
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not record this dose.';
+    } finally {
+      busy = '';
+    }
+  }
 </script>
 
 <section class="care" aria-label="Who can read health records">
@@ -177,10 +205,29 @@
       {/each}
       <button type="button" class="link" onclick={() => (picked = [...allSections])}>Choose everything</button>
     </fieldset>
+    {#if picked.includes('medicines')}
+      <label class="check"><input type="checkbox" bind:checked={logDoses} /> Let them record that a dose was given</label>
+    {/if}
     <label class="f">Until, if it should end by itself <input type="date" bind:value={endsOn} /></label>
     {#snippet actions()}
       <Button disabled={!carer || picked.length === 0 || busy === 'name'} onclick={() => void name()}>Let them read</Button>
       <Button variant="secondary" onclick={() => (open = false)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
+{#if giving}
+  <Dialog open={true} title={`Record a dose of ${giving.medicine.name}`} onclose={() => (giving = null)}>
+    <label class="f">What happened
+      <select bind:value={outcome}>
+        <option value="taken">It was given</option>
+        <option value="skipped">It was skipped</option>
+      </select>
+    </label>
+    <label class="f">Note, if any <input bind:value={doseNote} maxlength="500" /></label>
+    {#snippet actions()}
+      <Button disabled={busy === 'dose'} onclick={() => void giveDose()}>Record it</Button>
+      <Button variant="secondary" onclick={() => (giving = null)}>Cancel</Button>
     {/snippet}
   </Dialog>
 {/if}
@@ -194,7 +241,18 @@
     {/if}
     {#if reading.data.medicines.length}
       <h4>Medicines</h4>
-      <ul class="plain">{#each reading.data.medicines as m (m.id)}<li class="card"><strong>{m.name}</strong>{#if m.dose}<span class="quiet">{m.dose}</span>{/if}{#if m.note}<span>{m.note}</span>{/if}</li>{/each}</ul>
+      {#if warning}<Banner kind="warn">{warning} The dose is kept.</Banner>{/if}
+      <ul class="plain">
+        {#each reading.data.medicines as m (m.id)}
+          <li class="card">
+            <strong>{m.name}</strong>{#if m.dose}<span class="quiet">{m.dose}</span>{/if}{#if m.note}<span>{m.note}</span>{/if}
+            {#each (reading.data.doses ?? []).filter((d) => d.medicineId === m.id).slice(0, 3) as d (d.id)}
+              <span class="quiet">{d.outcome === 'taken' ? 'Taken' : 'Skipped'} {when(d.at)}{d.by ? `, recorded by ${named(d.by)}` : ''}</span>
+            {/each}
+            {#if reading.data.canLog}<div class="acts"><Button variant="secondary" onclick={() => { giving = { subject: reading?.subject ?? '', medicine: m }; outcome = 'taken'; warning = ''; }}>Record a dose of {m.name}</Button></div>{/if}
+          </li>
+        {/each}
+      </ul>
     {/if}
     {#if reading.data.conditions.length}
       <h4>Allergies and conditions</h4>

@@ -8682,6 +8682,9 @@ type HealthCareGrant struct {
 	EndsOn *string `json:"endsOn,omitempty"`
 	Id     string  `json:"id"`
 
+	// LogDoses The carer may record that a dose was given.
+	LogDoses *bool `json:"logDoses,omitempty"`
+
 	// Mine The records are mine.
 	Mine     bool                      `json:"mine"`
 	NamedBy  string                    `json:"namedBy"`
@@ -8701,10 +8704,15 @@ type HealthCareList struct {
 
 // HealthCareRecords defines model for HealthCareRecords.
 type HealthCareRecords struct {
-	Conditions []HealthCondition           `json:"conditions"`
-	Entries    []HealthEntry               `json:"entries"`
-	Medicines  []HealthMedicine            `json:"medicines"`
-	Sections   []HealthCareRecordsSections `json:"sections"`
+	// CanLog I may record that a dose was given.
+	CanLog     *bool             `json:"canLog,omitempty"`
+	Conditions []HealthCondition `json:"conditions"`
+
+	// Doses The history of the medicines the carer reads, the person's own and those a carer gave, newest first.
+	Doses     *[]HealthDose               `json:"doses,omitempty"`
+	Entries   []HealthEntry               `json:"entries"`
+	Medicines []HealthMedicine            `json:"medicines"`
+	Sections  []HealthCareRecordsSections `json:"sections"`
 }
 
 // HealthCareRecordsSections defines model for HealthCareRecords.Sections.
@@ -8737,7 +8745,10 @@ type HealthConditionList struct {
 // HealthDose defines model for HealthDose.
 type HealthDose struct {
 	// At RFC 3339.
-	At         string            `json:"at"`
+	At string `json:"at"`
+
+	// By The carer who gave it and recorded it. Left out when the person recorded it themselves.
+	By         *string           `json:"by,omitempty"`
 	Id         string            `json:"id"`
 	MedicineId string            `json:"medicineId"`
 	Note       *string           `json:"note,omitempty"`
@@ -10611,6 +10622,9 @@ type NameHealthCarerRequest struct {
 
 	// EndsOn A day, when the access ends by itself.
 	EndsOn *string `json:"endsOn,omitempty"`
+
+	// LogDoses Let the carer record that a dose was given. Needs the medicines section.
+	LogDoses *bool `json:"logDoses,omitempty"`
 
 	// Sections Leave out for every section.
 	Sections *[]NameHealthCarerRequestSections `json:"sections,omitempty"`
@@ -14226,6 +14240,9 @@ type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
 // NameHealthCarerJSONRequestBody defines body for NameHealthCarer for application/json ContentType.
 type NameHealthCarerJSONRequestBody = NameHealthCarerRequest
+
+// AddHealthCareDoseJSONRequestBody defines body for AddHealthCareDose for application/json ContentType.
+type AddHealthCareDoseJSONRequestBody = AddHealthDoseRequest
 
 // AddHealthConditionJSONRequestBody defines body for AddHealthCondition for application/json ContentType.
 type AddHealthConditionJSONRequestBody = AddHealthConditionRequest

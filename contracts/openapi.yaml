@@ -22223,6 +22223,94 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{memberId}/medicines/{medicineId}/doses:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: medicineId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addHealthCareDose
+      summary: Record that a dose was given to someone I care for
+      description: Only for a carer the person allowed to record doses. The dose joins the person's history and says who gave it. It is always kept; a warning comes back when another dose is nearer than the time between doses the person set.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthDoseRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthDoseAdded'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/doses/{doseId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: doseId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteHealthCareDose
+      summary: Take back a dose I recorded for someone I care for
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/progress:
     parameters:
       - name: groupId
@@ -33093,6 +33181,9 @@ components:
           enum: [taken, skipped]
         note:
           type: string
+        by:
+          type: string
+          description: The carer who gave it and recorded it. Left out when the person recorded it themselves.
     HealthDoseList:
       type: object
       required: [doses]
@@ -33169,6 +33260,7 @@ components:
         createdAt: {type: string}
         mine: {type: boolean, description: "The records are mine."}
         canEnd: {type: boolean, description: "I may end this access now."}
+        logDoses: {type: boolean, description: "The carer may record that a dose was given."}
     HealthCareList:
       type: object
       required: [grants]
@@ -33187,6 +33279,7 @@ components:
           description: "Leave out for every section."
           items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
         endsOn: {type: string, description: "A day, when the access ends by itself."}
+        logDoses: {type: boolean, description: "Let the carer record that a dose was given. Needs the medicines section."}
     HealthCareRecords:
       type: object
       required: [sections, entries, medicines, conditions]
@@ -33203,6 +33296,11 @@ components:
         conditions:
           type: array
           items: {$ref: '#/components/schemas/HealthCondition'}
+        doses:
+          type: array
+          description: "The history of the medicines the carer reads, the person's own and those a carer gave, newest first."
+          items: {$ref: '#/components/schemas/HealthDose'}
+        canLog: {type: boolean, description: "I may record that a dose was given."}
     AddHealthConditionRequest:
       type: object
       required: [kind, name, changeId]

@@ -57,7 +57,7 @@ func TestHealthEntriesAPI(t *testing.T) {
 	master, _ := crypto.NewKey()
 	kr, _ := crypto.NewKeyring(ctx, db, master, nil, time.Now)
 	rs := &records.Service{DB: db, Seal: kr, Allow: allow}
-	hs := &health.Service{Records: rs, Allow: allow}
+	hs := &health.Service{Records: rs, Allow: allow, DB: db}
 	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Health: hs})
 	jt, _ := svc.Login(ctx, "Jules", pw, "phone", "web")
 	rt1, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
@@ -253,7 +253,7 @@ func TestHealthCareGrantsAPI(t *testing.T) {
 	if rec := do(h, "POST", g+"/care", ct.Token, map[string]any{"carer": mem["Robin"]}); rec.Code != 403 {
 		t.Fatalf("a younger child named a carer: %d", rec.Code)
 	}
-	rec := do(h, "POST", g+"/care", jt.Token, map[string]any{"subject": mem["Casey"], "carer": mem["Robin"], "sections": []string{"medicines"}})
+	rec := do(h, "POST", g+"/care", jt.Token, map[string]any{"subject": mem["Casey"], "carer": mem["Robin"], "sections": []string{"medicines"}, "logDoses": true})
 	var gr HealthCareGrant
 	_ = json.Unmarshal(rec.Body.Bytes(), &gr)
 	if rec.Code != 201 || gr.Id == "" || len(gr.Sections) != 1 || gr.CanEnd != true {
@@ -264,6 +264,25 @@ func TestHealthCareGrantsAPI(t *testing.T) {
 	_ = json.Unmarshal(rec.Body.Bytes(), &rr)
 	if rec.Code != 200 || len(rr.Medicines) != 1 || rr.Medicines[0].Name != "Cedar syrup" || len(rr.Entries) != 0 {
 		t.Fatalf("a carer reads: %d %s", rec.Code, rec.Body.String())
+	}
+	// A carer allowed to log records a dose, which joins the child's own history and says who gave it.
+	var meds HealthMedicineList
+	_ = json.Unmarshal(do(h, "GET", g+"/medicines", ct.Token, nil).Body.Bytes(), &meds)
+	if len(meds.Medicines) != 1 {
+		t.Fatalf("the child's medicines: %+v", meds)
+	}
+	rec = do(h, "POST", g+"/care/"+mem["Casey"]+"/medicines/"+meds.Medicines[0].Id+"/doses", rt.Token, map[string]any{"changeId": "d1"})
+	var added HealthDoseAdded
+	_ = json.Unmarshal(rec.Body.Bytes(), &added)
+	if rec.Code != 201 || added.Dose.By == nil || *added.Dose.By != mem["Robin"] {
+		t.Fatalf("a carer's dose: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", g+"/care/"+mem["Casey"]+"/medicines/"+meds.Medicines[0].Id+"/doses", jt.Token, map[string]any{"changeId": "d2"}); rec.Code != 404 {
+		t.Fatalf("a Group Admin who is not the carer logged a dose: %d", rec.Code)
+	}
+	rec = do(h, "GET", g+"/medicines/"+meds.Medicines[0].Id+"/doses", ct.Token, nil)
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), mem["Robin"]) {
+		t.Fatalf("the child's history shows who gave it: %d %s", rec.Code, rec.Body.String())
 	}
 	// Reading is read-only and the Group Admin as such still reads nothing.
 	if rec := do(h, "GET", g+"/care/"+mem["Casey"]+"/records", jt.Token, nil); rec.Code != 404 {

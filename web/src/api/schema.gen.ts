@@ -8382,6 +8382,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/health/care/{memberId}/medicines/{medicineId}/doses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record that a dose was given to someone I care for
+         * @description Only for a carer the person allowed to record doses. The dose joins the person's history and says who gave it. It is always kept; a warning comes back when another dose is nearer than the time between doses the person set.
+         */
+        post: operations["addHealthCareDose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/doses/{doseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back a dose I recorded for someone I care for */
+        delete: operations["deleteHealthCareDose"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -12982,6 +13026,8 @@ export interface components {
             /** @enum {string} */
             outcome: "taken" | "skipped";
             note?: string;
+            /** @description The carer who gave it and recorded it. Left out when the person recorded it themselves. */
+            by?: string;
         };
         HealthDoseList: {
             doses: components["schemas"]["HealthDose"][];
@@ -13030,6 +13076,8 @@ export interface components {
             mine: boolean;
             /** @description I may end this access now. */
             canEnd: boolean;
+            /** @description The carer may record that a dose was given. */
+            logDoses?: boolean;
         };
         HealthCareList: {
             grants: components["schemas"]["HealthCareGrant"][];
@@ -13043,12 +13091,18 @@ export interface components {
             sections?: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
             /** @description A day, when the access ends by itself. */
             endsOn?: string;
+            /** @description Let the carer record that a dose was given. Needs the medicines section. */
+            logDoses?: boolean;
         };
         HealthCareRecords: {
             sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
             entries: components["schemas"]["HealthEntry"][];
             medicines: components["schemas"]["HealthMedicine"][];
             conditions: components["schemas"]["HealthCondition"][];
+            /** @description The history of the medicines the carer reads, the person's own and those a carer gave, newest first. */
+            doses?: components["schemas"]["HealthDose"][];
+            /** @description I may record that a dose was given. */
+            canLog?: boolean;
         };
         AddHealthConditionRequest: {
             /** @enum {string} */
@@ -45809,6 +45863,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HealthCareRecords"];
                 };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthCareDose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthDoseRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthDoseAdded"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthCareDose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Not signed in. */
             401: {
