@@ -12679,7 +12679,13 @@ type SafetySosList struct {
 
 // SafetySosRecipient defines model for SafetySosRecipient.
 type SafetySosRecipient struct {
-	AnsweredAt   string `json:"answeredAt"`
+	AnsweredAt string `json:"answeredAt"`
+
+	// Close True once they are within 150 metres.
+	Close *bool `json:"close,omitempty"`
+
+	// DistanceM Only for the person who sent the SOS: rough distance in metres, rounded to 100, while the SOS is active, for 90 minutes after the answer, until within 150 metres.
+	DistanceM    *int   `json:"distanceM,omitempty"`
 	EtaMin       int    `json:"etaMin"`
 	MembershipId string `json:"membershipId"`
 	Name         string `json:"name"`
@@ -12687,6 +12693,9 @@ type SafetySosRecipient struct {
 	// Response Empty until answered, then seen or on_my_way.
 	Response string `json:"response"`
 	SentAt   string `json:"sentAt"`
+
+	// SharingDistance True when this contact chose to show how far away they are.
+	SharingDistance *bool `json:"sharingDistance,omitempty"`
 
 	// State Handed to the outbox, only rehearsed, or could not be handed over. Never delivered.
 	State SafetySosRecipientState `json:"state"`
@@ -12710,6 +12719,9 @@ type SafetySosRespondRequest struct {
 	// EtaMin My own estimate in minutes, 1 to 120, for on my way.
 	EtaMin   *int                            `json:"etaMin,omitempty"`
 	Response SafetySosRespondRequestResponse `json:"response"`
+
+	// ShareDistance With on my way: let the person who sent the SOS see roughly how far away I am, for 90 minutes. Off unless true. Needs me to be sharing my position with them.
+	ShareDistance *bool `json:"shareDistance,omitempty"`
 }
 
 // SafetySosRespondRequestResponse defines model for SafetySosRespondRequest.Response.

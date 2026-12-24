@@ -18800,6 +18800,8 @@ export interface components {
             response: "seen" | "on_my_way";
             /** @description My own estimate in minutes, 1 to 120, for on my way. */
             etaMin?: number;
+            /** @description With on my way: let the person who sent the SOS see roughly how far away I am, for 90 minutes. Off unless true. Needs me to be sharing my position with them. */
+            shareDistance?: boolean;
         };
         SafetySosRecipient: {
             membershipId: string;
@@ -18814,6 +18816,12 @@ export interface components {
             response: string;
             etaMin: number;
             answeredAt: string;
+            /** @description True when this contact chose to show how far away they are. */
+            sharingDistance?: boolean;
+            /** @description Only for the person who sent the SOS: rough distance in metres, rounded to 100, while the SOS is active, for 90 minutes after the answer, until within 150 metres. */
+            distanceM?: number;
+            /** @description True once they are within 150 metres. */
+            close?: boolean;
         };
         SafetySos: {
             id: string;

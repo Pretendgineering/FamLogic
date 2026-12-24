@@ -1060,7 +1060,8 @@ export class Api {
   startSafetySos = (groupId: string, note: string, practice: boolean, where?: SafetyPositionReport) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos`, { note, practice, ...where });
   shareSafetySosPosition = (groupId: string, id: string, where: SafetyPositionReport) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/position`, where);
   shareSafeJourneyPosition = (groupId: string, id: string, where: SafetyPositionReport) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/position`, where);
-  respondSafetySos = (groupId: string, id: string, response: 'seen' | 'on_my_way', etaMin: number) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/respond`, { response, etaMin });
+  respondSafetySos = (groupId: string, id: string, response: 'seen' | 'on_my_way', etaMin: number, shareDistance = false) =>
+    this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/respond`, shareDistance ? { response, etaMin, shareDistance } : { response, etaMin });
   resolveSafetySos = (groupId: string, id: string) => this.call<SafetySos>('POST', `${this.safetyPath(groupId)}/sos/${encodeURIComponent(id)}/resolve`);
   private zonePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/privacy-zones`;
   privacyZones = (groupId: string) => this.call<{ zones: PrivacyZone[] }>('GET', this.zonePath(groupId));

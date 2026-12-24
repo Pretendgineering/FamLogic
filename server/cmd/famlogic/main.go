@@ -374,6 +374,24 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		pl, err := placeSvc.Get(ctx, a, place)
 		return pl.Name, err == nil
 	}
+	// An SOS sender sees roughly how far a contact is, only as the map would already show that contact to them:
+	// their own sharing choices and private zones apply, and a contact who is not sharing gives no distance.
+	safetySvc.Nearby = func(ctx context.Context, group, reader, member string) (float64, float64, bool) {
+		var account string
+		if err := db.QueryRowContext(ctx, `SELECT account_id FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, reader, group).Scan(&account); err != nil {
+			return 0, 0, false
+		}
+		people, err := locationSvc.People(ctx, records.Actor{AccountID: account, GroupID: group})
+		if err != nil {
+			return 0, 0, false
+		}
+		for _, p := range people {
+			if p.MembershipID == member && p.Position != nil {
+				return p.Position.Lat, p.Position.Lng, true
+			}
+		}
+		return 0, 0, false
+	}
 	healthSvc := &health.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
 	ledgerSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	householdBillsSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Household: true}

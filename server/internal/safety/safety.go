@@ -68,6 +68,8 @@ type Service struct {
 	Notify Notifier
 	Seal   records.Sealer // the emergency card, an SOS position and a journey position are sealed
 	Zones  Zones          // private zones: nil means none
+	// Nearby lets the sender of an SOS see roughly how far away a contact who said "on my way" is. Nil shows no distance.
+	Nearby Nearby
 	// PlaceName says whether a person may see a saved place, and its name; a Safe Journey can only head for one they can. Nil accepts none.
 	PlaceName func(ctx context.Context, a records.Actor, place string) (string, bool)
 	Clock     func() time.Time
