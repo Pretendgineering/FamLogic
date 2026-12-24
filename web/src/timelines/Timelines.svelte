@@ -24,6 +24,7 @@
   let rows = $state<Row[]>([]);
   let assigning = $state<Timeline | null>(null);
   let follows = $state<Record<string, number[]>>({});
+  let screens = $state<{ id: string; name: string }[]>([]);
   let who = $state('');
   let days = $state<number[]>([]);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
@@ -89,6 +90,14 @@
     assigning = t;
     who = people[0]?.membershipId ?? '';
     days = [];
+    screens = [];
+    if (t.audience === 'group') {
+      try {
+        screens = (await api.sharedScreens(group.groupId)).displays.map((d) => ({ id: 'display:' + d.id, name: d.name }));
+      } catch {
+        screens = [];
+      }
+    }
     try {
       follows = (await api.timelineAssignments(group.groupId, t.id)).assignments;
       days = follows[who] ?? [];
@@ -192,8 +201,8 @@
 
 {#if assigning}
   <Dialog open={true} title="Who follows {assigning.name}" onclose={() => (assigning = null)}>
-    <label class="f">Person
-      <select bind:value={who} onchange={pickWho}>{#each people as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}</select>
+    <label class="f">Person{screens.length > 0 ? ' or shared screen' : ''}
+      <select bind:value={who} onchange={pickWho}>{#each people as m (m.membershipId)}<option value={m.membershipId}>{m.displayName}</option>{/each}{#each screens as sc (sc.id)}<option value={sc.id}>{sc.name} (shared screen)</option>{/each}</select>
     </label>
     <p class="quiet">Now following on: {daysWords(follows[who] ?? [])}.</p>
     <div class="dayset">
