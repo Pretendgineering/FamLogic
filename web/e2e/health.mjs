@@ -29,6 +29,8 @@ let entries = [];
 let meds = [];
 let doses = [];
 let conds = [];
+let visits = [];
+let eps = [];
 let care = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
@@ -99,6 +101,20 @@ await page.route('**/v1/**', (route) => {
     calls.push(`COND ${b.kind} ${b.name}`);
     conds.push({ id: 'cd1', revision: 1, kind: b.kind, name: b.name, detail: b.detail ?? '', since: b.since ?? '', endedOn: b.endedOn ?? '' });
     return json(conds[0], 201);
+  }
+  if (u.pathname === '/v1/groups/g1/health/appointments' && req.method() === 'GET') return json({ appointments: visits });
+  if (u.pathname === '/v1/groups/g1/health/appointments' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`VISIT ${b.title} ${b.day} ${(b.questions ?? []).join('|')}`);
+    visits.push({ id: 'ap1', revision: 1, title: b.title, day: b.day ?? '', questions: b.questions ?? [], notes: b.notes ?? '', done: false });
+    return json(visits[0], 201);
+  }
+  if (u.pathname === '/v1/groups/g1/health/illnesses' && req.method() === 'GET') return json({ illnesses: eps });
+  if (u.pathname === '/v1/groups/g1/health/illnesses' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`EPISODE ${b.title} ${b.started} ${(b.log ?? []).map((l) => l.text).join('|')}`);
+    eps.push({ id: 'il1', revision: 1, title: b.title, started: b.started, ended: b.ended ?? '', log: b.log ?? [] });
+    return json(eps[0], 201);
   }
   return route.fulfill({ status: 404, contentType: 'application/json', body: '{"error":"no"}' });
 });
@@ -181,6 +197,33 @@ await page.fill('dialog[open] label:has-text("Details") input', 'hives');
 await page.click('dialog[open] button:has-text("Save")');
 await page.waitForSelector('.conds .card >> text=Peanuts');
 check(calls.includes('COND allergy Peanuts'), 'the allergy was sent');
+// Visit notes: private, with questions to ask.
+await page.click('[role=tab]:has-text("Visit notes")');
+await page.waitForSelector('.visits >> text=private to you');
+check((await page.locator('.visits').textContent()).includes('not put on the calendar'), 'the screen says a visit note is not put on the calendar');
+await page.click('.visits button:has-text("Add a visit note")');
+await page.fill('dialog[open] label:has-text("What the visit is") input', 'Dr Okafor');
+await page.fill('dialog[open] label:has-text("The day") input', '2027-01-12');
+await page.fill('dialog[open] input[aria-label="Question 1"]', 'Is the cough normal?');
+await page.click('dialog[open] button:has-text("Save")');
+await page.waitForSelector('.visits .row-card >> text=Is the cough normal?');
+check(calls.includes('VISIT Dr Okafor 2027-01-12 Is the cough normal?'), 'the visit note was sent: ' + calls.filter((c) => c.startsWith('VISIT')).join('|'));
+// Illness episodes: private, and a printable summary of the ones picked.
+await page.click('[role=tab]:has-text("Illness")');
+await page.waitForSelector('.eps >> text=private to you');
+await page.click('.eps button:has-text("Add an episode")');
+await page.fill('dialog[open] label:has-text("What it was") input', 'Chest cold');
+await page.fill('dialog[open] label:has-text("The day it began") input', '2026-12-10');
+await page.click('dialog[open] button:has-text("+ Add a note")');
+await page.fill('dialog[open] input[aria-label="Note 1"]', 'fever');
+await page.click('dialog[open] button:has-text("Save")');
+await page.waitForSelector('.eps .row-card >> text=fever');
+check(calls.includes('EPISODE Chest cold 2026-12-10 fever'), 'the episode was sent');
+await page.evaluate(() => { window.print = () => { window.__printed = true; }; });
+await page.check('.eps .row-card input[type=checkbox]');
+await page.click('.eps button:has-text("Print the chosen episode")');
+await page.waitForFunction(() => window.__printed === true);
+check((await page.locator('.sheet').textContent()).includes('Chest cold'), 'the printed summary holds the chosen episode');
 // Who can read: it says only you until a carer is named, then names them and can end it.
 await page.click('[role=tab]:has-text("Who can read")');
 await page.waitForSelector('.care >> text=Only you can read your health records');

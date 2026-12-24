@@ -125,6 +125,9 @@ export type EditHealthEntryRequest = components['schemas']['EditHealthEntryReque
 export type HealthMedicine = components['schemas']['HealthMedicine'];
 export type HealthDose = components['schemas']['HealthDose'];
 export type HealthCondition = components['schemas']['HealthCondition'];
+export type HealthAppointment = components['schemas']['HealthAppointment'];
+export type HealthIllness = components['schemas']['HealthIllness'];
+export type HealthIllnessLine = components['schemas']['HealthIllnessLine'];
 export type HealthCareGrant = components['schemas']['HealthCareGrant'];
 export type HealthCareRecords = components['schemas']['HealthCareRecords'];
 export type NameHealthCarerRequest = components['schemas']['NameHealthCarerRequest'];
@@ -891,6 +894,15 @@ export class Api {
   addHealthCondition = (groupId: string, body: AddHealthConditionRequest) => this.call<HealthCondition>('POST', this.conditionPath(groupId), body);
   editHealthCondition = (groupId: string, id: string, body: EditHealthConditionRequest) => this.call<HealthCondition>('PATCH', `${this.conditionPath(groupId)}/${encodeURIComponent(id)}`, body);
   deleteHealthCondition = (groupId: string, id: string) => this.call<void>('DELETE', `${this.conditionPath(groupId)}/${encodeURIComponent(id)}`);
+  private healthAt = (groupId: string, what: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/${what}`;
+  healthAppointments = (groupId: string) => this.call<{ appointments: HealthAppointment[] }>('GET', this.healthAt(groupId, 'appointments'));
+  addHealthAppointment = (groupId: string, body: components['schemas']['AddHealthAppointmentRequest']) => this.call<HealthAppointment>('POST', this.healthAt(groupId, 'appointments'), body);
+  editHealthAppointment = (groupId: string, id: string, body: components['schemas']['EditHealthAppointmentRequest']) => this.call<HealthAppointment>('PATCH', `${this.healthAt(groupId, 'appointments')}/${encodeURIComponent(id)}`, body);
+  deleteHealthAppointment = (groupId: string, id: string) => this.call<void>('DELETE', `${this.healthAt(groupId, 'appointments')}/${encodeURIComponent(id)}`);
+  healthIllnesses = (groupId: string) => this.call<{ illnesses: HealthIllness[] }>('GET', this.healthAt(groupId, 'illnesses'));
+  addHealthIllness = (groupId: string, body: components['schemas']['AddHealthIllnessRequest']) => this.call<HealthIllness>('POST', this.healthAt(groupId, 'illnesses'), body);
+  editHealthIllness = (groupId: string, id: string, body: components['schemas']['EditHealthIllnessRequest']) => this.call<HealthIllness>('PATCH', `${this.healthAt(groupId, 'illnesses')}/${encodeURIComponent(id)}`, body);
+  deleteHealthIllness = (groupId: string, id: string) => this.call<void>('DELETE', `${this.healthAt(groupId, 'illnesses')}/${encodeURIComponent(id)}`);
   private progressPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/progress`;
   private ledgerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/ledger`;
   ledgerAccounts = (groupId: string) => this.call<LedgerAccountList>('GET', `${this.ledgerPath(groupId)}/accounts`);
