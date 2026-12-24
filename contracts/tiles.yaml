@@ -226,6 +226,7 @@ tiles:
     empty: No pictures to show
     denied: This screen may not show photos
     settings:
+      - { key: album, label: Album, type: string, default: "" }
       - key: seconds
         label: Show each picture for
         type: choice
