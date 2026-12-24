@@ -23,6 +23,7 @@ import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamChoice
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -61,7 +62,7 @@ fun NoticesCard(model: NoticesModel, groupName: String) {
         if (model.locked("notice.mute_until")) FamText(NoticeWords.lock(groupName), style = FamTextStyle.Hint, color = c.muted)
 
         FamText("Quiet hours", weight = FontWeight.SemiBold)
-        FamCheckbox(model.on("notice.quiet.enabled"), { model.quiet(it) }, "Hold alerts during quiet hours. They still add to the count.", enabled = !busy && !model.locked("notice.quiet.enabled"))
+        FamSwitch(model.on("notice.quiet.enabled"), { model.quiet(it) }, "Hold alerts during quiet hours. They still add to the count.", enabled = !busy && !model.locked("notice.quiet.enabled"))
         s.homeChoices?.let { homes ->
             FamText(NoticeWords.WHICH_ZONE, weight = FontWeight.SemiBold)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
@@ -95,7 +96,7 @@ fun NoticesCard(model: NoticesModel, groupName: String) {
         if (reminders.isNotEmpty()) {
             FamText("Reminders", weight = FontWeight.SemiBold)
             for (r: MySetting in reminders) {
-                FamCheckbox(r.value == true, { model.put(r.key, it) }, r.label, enabled = !busy && !r.locked)
+                FamSwitch(r.value == true, { model.put(r.key, it) }, r.label, enabled = !busy && !r.locked)
                 if (r.locked) FamText(NoticeWords.LOCK_REMINDER, style = FamTextStyle.Hint, color = c.muted)
             }
         }

@@ -40,6 +40,7 @@ import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -217,7 +218,7 @@ private fun RoutineEditor(e: org.famlogic.core.routines.RoutineEditing, s: org.f
 @Composable
 private fun Tick(label: String, on: Boolean, change: (Boolean) -> Unit) {
     Row(Modifier.clickable { change(!on) }, verticalAlignment = Alignment.CenterVertically) {
-        FamCheckbox(on, change, label = label)
+        FamSwitch(on, change, label = label)
         FamText(label)
     }
 }

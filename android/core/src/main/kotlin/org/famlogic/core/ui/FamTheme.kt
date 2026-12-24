@@ -101,16 +101,18 @@ fun FamText(
     weight: FontWeight? = null,
     maxLines: Int = Int.MAX_VALUE,
     textAlign: androidx.compose.ui.text.style.TextAlign? = null,
+    textDecoration: androidx.compose.ui.text.style.TextDecoration? = null,
 ) {
     BasicText(
-        text = text,
+        text = if (style == FamTextStyle.Section) text.uppercase() else text,
         modifier = modifier,
         maxLines = maxLines,
-        style = style.resolve(color, weight).let { if (textAlign != null) it.copy(textAlign = textAlign) else it },
+        style = style.resolve(color, weight).let { it.copy(textAlign = textAlign ?: it.textAlign, textDecoration = textDecoration ?: it.textDecoration) },
     )
 }
 
-enum class FamTextStyle { Title, Card, Body, Hint }
+/** Section is the small uppercase label that heads a group inside a page: hint size, bold, spaced, muted. */
+enum class FamTextStyle { Title, Card, Body, Hint, Section }
 
 @Composable
 private fun FamTextStyle.resolve(color: Color, weight: FontWeight?): TextStyle {
@@ -120,5 +122,6 @@ private fun FamTextStyle.resolve(color: Color, weight: FontWeight?): TextStyle {
         FamTextStyle.Card -> TextStyle(color = color, fontSize = s.fontCard, fontFamily = Fam.serif, fontWeight = weight ?: FontWeight.Bold)
         FamTextStyle.Body -> TextStyle(color = color, fontSize = s.fontBody, fontFamily = Fam.sans, fontWeight = weight)
         FamTextStyle.Hint -> TextStyle(color = color, fontSize = s.fontHint, fontFamily = Fam.sans, fontWeight = weight)
+        FamTextStyle.Section -> TextStyle(color = color, fontSize = s.fontHint, fontFamily = Fam.sans, fontWeight = weight ?: FontWeight.Bold, letterSpacing = 1.sp)
     }
 }

@@ -39,6 +39,7 @@ import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamField
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -115,7 +116,7 @@ private fun Making(n: NewTimer, model: TimersModel) {
         }
         if (!n.stopwatch) FamField("Minutes", n.minutes, { model.edit(n.copy(minutes = it)) })
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            FamCheckbox(n.shared, { model.edit(n.copy(shared = it)) }, label = "Show it to everyone in the group")
+            FamSwitch(n.shared, { model.edit(n.copy(shared = it)) }, label = "Show it to everyone in the group")
             FamText("Show it to everyone in the group")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {

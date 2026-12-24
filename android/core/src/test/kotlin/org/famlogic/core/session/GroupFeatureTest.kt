@@ -19,7 +19,7 @@ class GroupFeatureTest {
 
     @Test fun `a group admin sees every part including the vault`() {
         assertEquals(
-            listOf("People", "Chat", "Meals", "Recipes", "Pantry", "Tools", "Map", "Safety", "DayProfiles", "Profiles", "Contacts", "Maintenance", "Trips", "Cameras", "ScreenTime", "Vault", "Notifications", "Export", "Appearance"),
+            listOf("People", "Chat", "Meals", "Recipes", "Pantry", "Tools", "Map", "Safety", "DayProfiles", "Profiles", "Health", "Contacts", "Maintenance", "Trips", "Cameras", "ScreenTime", "Vault", "Notifications", "Export", "Appearance"),
             names(true, emptySet()),
         )
     }
@@ -32,7 +32,7 @@ class GroupFeatureTest {
         val all = GroupFeature.grouped(true, emptySet())
         assertEquals(listOf("Household", "People", "Safety and screens", "You and this server"), all.map { it.first.label })
         assertEquals(listOf("Meals", "Recipes", "Pantry", "Maintenance", "Trips"), all[0].second.map { it.name })
-        assertEquals(listOf("People", "Chat", "DayProfiles", "Profiles", "Contacts"), all[1].second.map { it.name })
+        assertEquals(listOf("People", "Chat", "DayProfiles", "Profiles", "Health", "Contacts"), all[1].second.map { it.name })
         assertEquals(listOf("Tools", "Map", "Safety", "Cameras", "ScreenTime"), all[2].second.map { it.name })
         assertEquals(listOf("Vault", "Notifications", "Export", "Appearance"), all[3].second.map { it.name })
         assertEquals(listOf("People", "You and this server"), GroupFeature.grouped(false, emptySet()).map { it.first.label }.let { l -> l.filter { it == "People" || it == "You and this server" } })

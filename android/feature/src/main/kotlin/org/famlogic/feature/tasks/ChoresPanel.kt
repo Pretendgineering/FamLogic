@@ -37,6 +37,7 @@ import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -198,7 +199,7 @@ private fun NewChoreCard(model: ChoresModel, s: ChoresState, c: org.famlogic.cor
         FamField("Hours to do it in", c.dueHours, { model.editNewChore(c.copy(dueHours = it)) })
         FamField("Stars for doing it (0 for none)", c.stars, { model.editNewChore(c.copy(stars = it)) })
         Row(verticalAlignment = Alignment.CenterVertically) {
-            FamCheckbox(c.approval, { model.editNewChore(c.copy(approval = it)) }, label = "A grown-up checks it before stars are paid")
+            FamSwitch(c.approval, { model.editNewChore(c.copy(approval = it)) }, label = "A grown-up checks it before stars are paid")
             FamText("A grown-up checks it before stars are paid")
         }
         if (s.dayKinds.isNotEmpty() && org.famlogic.core.chores.ChoreModes.needsPeople(c.mode)) {
@@ -225,7 +226,7 @@ private fun KindChoices(title: String, kinds: List<Pair<String, String>>, chosen
 
 @Composable
 private fun EssentialRow(on: Boolean, change: (Boolean) -> Unit) = Row(verticalAlignment = Alignment.CenterVertically) {
-    FamCheckbox(on, change, label = ChoreLabels.ESSENTIAL)
+    FamSwitch(on, change, label = ChoreLabels.ESSENTIAL)
     FamText(ChoreLabels.ESSENTIAL)
 }
 

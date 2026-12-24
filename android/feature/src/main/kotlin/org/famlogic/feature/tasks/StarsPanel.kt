@@ -30,6 +30,7 @@ import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamCheckbox
 import org.famlogic.core.ui.FamField
 import org.famlogic.core.ui.FamSkeleton
+import org.famlogic.core.ui.FamSwitch
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
 
@@ -69,11 +70,11 @@ fun StarsPanel(model: RewardsModel) {
             FamText("Habits", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
             if (book.powers.manage) {
                 Row(Modifier.clickable { model.useHabits(!book.habitSettings.enabled) }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    FamCheckbox(book.habitSettings.enabled, model::useHabits, label = "Use habits")
+                    FamSwitch(book.habitSettings.enabled, model::useHabits, label = "Use habits")
                     FamText("Use habits")
                 }
                 if (book.habitSettings.enabled) Row(Modifier.clickable { model.allowDeductions(!book.habitSettings.deductions) }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    FamCheckbox(book.habitSettings.deductions, model::allowDeductions, label = "Allow taking stars off")
+                    FamSwitch(book.habitSettings.deductions, model::allowDeductions, label = "Allow taking stars off")
                     FamText("Allow taking stars off")
                 }
             }
@@ -145,7 +146,7 @@ private fun AddRewardCard(model: RewardsModel, s: RewardsState) {
         FamField("What is it", a.title, { model.edit(a.copy(title = it.take(80))) })
         FamField("Cost in stars (at least 1)", a.cost, { model.edit(a.copy(cost = it)) })
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            FamCheckbox(a.needsApproval, { model.edit(a.copy(needsApproval = it)) }, label = "A grown-up has to approve it")
+            FamSwitch(a.needsApproval, { model.edit(a.copy(needsApproval = it)) }, label = "A grown-up has to approve it")
             FamText("A grown-up has to approve it")
         }
         Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
