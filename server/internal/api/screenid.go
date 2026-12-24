@@ -132,6 +132,9 @@ func screenIdentityRoutes(mux *http.ServeMux, si screenIdentity, tk myDayLister,
 		}
 		out := ScreenPeopleList{People: make([]ScreenPerson, 0, len(list))}
 		for _, p := range list {
+			if !offered(sc.Viewer, p.MembershipID) {
+				continue
+			}
 			out.People = append(out.People, ScreenPerson{MembershipId: p.MembershipID, FirstName: p.FirstName, Style: personStyle(p.Style)})
 		}
 		writeJSON(w, http.StatusOK, out)
@@ -181,6 +184,11 @@ func screenIdentityRoutes(mux *http.ServeMux, si screenIdentity, tk myDayLister,
 		var in ScreenIdentifyRequest
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<10)).Decode(&in); err != nil {
 			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return
+		}
+		// A screen limited to certain people treats anyone else exactly like a wrong PIN: no hint who has one.
+		if !offered(sc.Viewer, in.MembershipId) {
+			writeError(w, http.StatusUnauthorized, screenid.ErrWrong.Error())
 			return
 		}
 		who, err := si.Identify(r.Context(), sc.GroupID, sc.Display.ID, in.MembershipId, in.Pin, idle(sc))
@@ -279,4 +287,17 @@ func personStyle(s string) *ScreenPersonStyle {
 	}
 	v := ScreenPersonStyle(s)
 	return &v
+}
+
+// offered says whether a screen offers to identify a member: everyone with a PIN, unless the screen names its people.
+func offered(v displays.Viewer, membershipID string) bool {
+	if len(v.IdentifyPeople) == 0 {
+		return true
+	}
+	for _, m := range v.IdentifyPeople {
+		if m == membershipID {
+			return true
+		}
+	}
+	return false
 }

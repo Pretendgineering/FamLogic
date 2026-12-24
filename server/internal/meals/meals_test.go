@@ -275,3 +275,71 @@ func TestWhatCanIMakeRanksRecipesByWhatThePantryCovers(t *testing.T) {
 		t.Fatalf("servings are checked: %v", err)
 	}
 }
+
+// A swap on one meal changes that meal's shopping lines only: not the recipe, not another meal, and
+// it survives moving the meal. A younger child cannot record one.
+func TestASwapOnOneMealChangesOnlyThatMealsShoppingLines(t *testing.T) {
+	f, ctx := newFx(t)
+	r := newRecipe(t, f, "Bread", 2, 200)
+	one, err := f.c.Plan(ctx, f.robin, Input{Day: "2026-12-22", Slot: "Dinner", RecipeID: r.ID, Servings: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	two, err := f.c.Plan(ctx, f.robin, Input{Day: "2026-12-23", Slot: "Dinner", RecipeID: r.ID, Servings: 2})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// An ingredient the recipe does not have, or an empty one, is refused.
+	if _, err := f.c.SetSwap(ctx, f.robin, one.ID, "Butter", "Oil"); !errors.Is(err, ErrBad) {
+		t.Fatalf("an ingredient that is not in the recipe: %v", err)
+	}
+	if _, err := f.c.SetSwap(ctx, f.robin, one.ID, "Flour", " "); !errors.Is(err, ErrBad) {
+		t.Fatalf("nothing to use instead: %v", err)
+	}
+	if _, err := f.c.SetSwap(ctx, f.casey, one.ID, "Flour", "Rice flour"); !errors.Is(err, ErrNotAllowed) {
+		t.Fatalf("a younger child records a swap: %v", err)
+	}
+	e, err := f.c.SetSwap(ctx, f.robin, one.ID, "flour", "Rice flour")
+	if err != nil || len(e.Swaps) != 1 || e.Swaps[0].InsteadOf != "Flour" || e.Swaps[0].Use != "Rice flour" {
+		t.Fatalf("record a swap: %+v %v", e, err)
+	}
+	pv, _ := f.c.Preview(ctx, f.robin, "2026-12-21", 7)
+	var rice, flour *PreviewLine
+	for i := range pv {
+		switch pv[i].Name {
+		case "Rice flour":
+			rice = &pv[i]
+		case "Flour":
+			flour = &pv[i]
+		}
+	}
+	if rice == nil || rice.SwappedFor != "Flour" || *rice.Quantity != 200 || len(rice.Meals) != 1 {
+		t.Fatalf("the swapped meal buys the swap, with the amount unchanged: %+v", pv)
+	}
+	if flour == nil || *flour.Quantity != 200 || flour.SwappedFor != "" {
+		t.Fatalf("the other meal still buys the recipe's own ingredient: %+v", pv)
+	}
+	// The recipe itself is untouched, and the swap follows the meal when it moves.
+	got, _ := f.rc.Get(ctx, f.robin, r.ID, 0)
+	if got.Ingredients[0].Name != "Flour" {
+		t.Fatalf("the recipe is unchanged: %+v", got.Ingredients)
+	}
+	moved, _ := f.c.Move(ctx, f.robin, one.ID, "2026-12-24", "Dinner")
+	if len(moved.Swaps) != 1 {
+		t.Fatalf("the swap moves with the meal: %+v", moved)
+	}
+	// A second swap for the same ingredient replaces the first; clearing goes back to the recipe.
+	e, _ = f.c.SetSwap(ctx, f.robin, one.ID, "Flour", "Oat flour")
+	if len(e.Swaps) != 1 || e.Swaps[0].Use != "Oat flour" {
+		t.Fatalf("replace: %+v", e.Swaps)
+	}
+	e, err = f.c.ClearSwap(ctx, f.robin, one.ID, "Flour")
+	if err != nil || len(e.Swaps) != 0 {
+		t.Fatalf("clear: %+v %v", e, err)
+	}
+	pv, _ = f.c.Preview(ctx, f.robin, "2026-12-21", 7)
+	if len(pv) != 2 || pv[0].Name != "Flour" || *pv[0].Quantity != 400 {
+		t.Fatalf("back to the recipe: %+v", pv)
+	}
+	_ = two
+}

@@ -273,6 +273,27 @@ func TestAScreenCanBeLightByDay(t *testing.T) {
 	}
 }
 
+func TestAScreenCanNameTheOnlyPeopleItOffers(t *testing.T) {
+	if _, err := cleanViewer(Viewer{Modules: []string{"calendar"}, IdentifyPeople: []string{"m1"}}); err == nil {
+		t.Fatal("naming people needs identify")
+	}
+	v, err := cleanViewer(Viewer{Modules: []string{"calendar"}, Identify: true, IdentifyPeople: []string{"m2", "m1", "m2"}})
+	if err != nil || len(v.IdentifyPeople) != 2 || v.IdentifyPeople[0] != "m1" {
+		t.Fatalf("tidied and sorted: %+v %v", v, err)
+	}
+	if _, err := cleanViewer(Viewer{Modules: []string{"calendar"}, Identify: true, IdentifyPeople: []string{""}}); err == nil {
+		t.Fatal("a blank name")
+	}
+	f, ctx := newFx(t)
+	if _, err := f.c.SaveDisplay(ctx, f.jules, DisplayInput{Name: "Kids", Viewer: Viewer{Modules: []string{"calendar"}, Identify: true, IdentifyPeople: []string{"m_nobody"}}}); !errors.Is(err, ErrBad) {
+		t.Fatalf("someone who is not in the group: %v", err)
+	}
+	d, err := f.c.SaveDisplay(ctx, f.jules, DisplayInput{Name: "Kids", Viewer: Viewer{Modules: []string{"calendar"}, Identify: true, IdentifyPeople: []string{f.caseyMem}}})
+	if err != nil || len(d.Viewer.IdentifyPeople) != 1 {
+		t.Fatalf("a member of the group: %+v %v", d, err)
+	}
+}
+
 func TestAScreenWearsOneOfTheKnownThemes(t *testing.T) {
 	f, ctx := newFx(t)
 	b := body()

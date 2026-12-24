@@ -30,6 +30,8 @@ let n = 0;
 const mk = (o) => ({ id: `t${++n}`, revision: 1, title: '', notes: '', priority: 'normal', status: 'open', start: '', due: '', assignees: [], items: [], prerequisites: [], owner: 'm1', private: true,
   audience: { kind: 'private' }, completedAt: '', completedBy: '', history: [], waiting: { blocked: false, blockers: [], hidden: 0 }, ...o });
 
+let storesOn = false;
+let linked = '';
 async function start() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 1600 } });
   const page = await ctx.newPage();
@@ -49,6 +51,14 @@ async function start() {
     if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
     if (u.pathname === '/v1/groups/g1/home') return json({ version: 1, columns: 4, pageRows: 6, managed: false, items: [{ id: 'tm', tile: 'tasks.mine', w: 2, h: 2, col: 0, row: 0 }] });
     if (u.pathname === '/v1/groups/g1/home/starters') return route.abort();
+    if (u.pathname === '/v1/groups/g1/stores') return storesOn ? json({ stores: [{ id: 's1', name: 'Corner Market', aisles: ['Dairy', 'Produce'], items: [] }] }) : json({ error: 'no' }, 404);
+    const aisle = u.pathname.match(/^\/v1\/groups\/g1\/tasks\/([^/]+)\/(aisles|store)$/);
+    if (aisle) {
+      const t = db.find((x) => x.id === aisle[1]);
+      if (aisle[2] === 'store') { calls.push(`STORE ${body.storeId}`); linked = body.storeId; }
+      const on = linked === 's1';
+      return json({ storeId: on ? 's1' : '', store: on ? 'Corner Market' : '', groups: on ? [{ aisle: 'Dairy', itemIds: t.items.slice(0, 1).map((i) => i.id) }] : [] });
+    }
     if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Casey', isGroupAdmin: false, suspended: false }] });
     const tm = u.pathname.match(/^\/v1\/groups\/g1\/checklist-templates(?:\/([^/]+))?(?:\/(accept))?$/);
     if (tm) {
@@ -145,6 +155,22 @@ const card = (page, title) => tasksIn(page).locator('.card').filter({ has: page.
   await tasksIn(page).locator('.items input[type=checkbox]').first().check();
   await page.waitForSelector('.by');
   check((await tasksIn(page).locator('.by').first().innerText()).includes('Casey'), 'a tick did not say who made it');
+
+  // Store aisle order: with no stores the list is plain; with one, a list can name it and is shown by aisle.
+  check((await tasksIn(page).locator('.shopat').count()) === 0, 'a group with no stores shows no store control');
+  storesOn = true;
+  await goTo(page, 'Home');
+  await goTo(page, 'Tasks');
+  await tasksIn(page).locator('[role=tab]', { hasText: 'Checklists' }).click();
+  await page.waitForSelector('.shopat');
+  check((await tasksIn(page).locator('h4.aisle').count()) === 0, 'a list with no store looks as it always did');
+  await tasksIn(page).locator('.shopat select').first().selectOption('s1');
+  await page.waitForSelector('h4.aisle:has-text("Dairy")');
+  check(calls.includes('STORE s1'), 'naming a store was sent');
+  check(await tasksIn(page).locator('ul[aria-label="Dairy in Corner Market"] input[type=checkbox]').count() === 1, 'the item sits under its aisle');
+  await tasksIn(page).locator('.shopat select').first().selectOption('');
+  await page.waitForFunction(() => document.querySelectorAll('h4.aisle').length === 0);
+  check(calls.includes('STORE '), 'unlinking was sent');
 
   // Convert: the preview changes nothing; confirming applies it.
   await card(page, 'Groceries').locator('.more').click();

@@ -97,24 +97,33 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
     Row(Modifier.fillMaxSize().background(Fam.colors.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
       Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            Row(
+            // Before sign-in the app's name sits at the top; once signed in every screen has its own title, so nothing crowds it.
+            if (state.screen !is Screen.Main) Row(
                 Modifier.fillMaxWidth().padding(horizontal = Fam.space(4), vertical = Fam.space(3)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 FamText("FamLogic", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
-                // Once signed in, Appearance is a part of Groups; before that it is here.
-                if (state.screen !is Screen.Main) FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
+                FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
             }
             if (state.screen is Screen.Main) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
-                    if (sync.offline) OfflineBanner(sync.pending) else LiveLine(sync)
+                // Live updates are only mentioned when they are not working; a plain working connection says nothing.
+                val quiet = sync.live == org.famlogic.core.sync.LiveState.Live || (sync.live == org.famlogic.core.sync.LiveState.Connecting && !sync.offline)
+                if (sync.offline || !quiet || sync.rejected > 0) Column(Modifier.fillMaxWidth().padding(start = Fam.space(4), end = Fam.space(4), top = Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+                    if (sync.offline) OfflineBanner(sync.pending) else if (!quiet) LiveLine(sync)
                     if (sync.rejected > 0) RejectedChanges(model.sync.rejectedChanges(), model.sync::dismiss)
                 }
             }
             val corner = remember { mutableStateOf<org.famlogic.core.ui.CornerAdd?>(null) }
             androidx.compose.runtime.CompositionLocalProvider(org.famlogic.core.ui.LocalCornerAdd provides corner) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
+            // Chat is a full-height screen: a list of conversations, then one conversation with its message box fixed at the bottom.
+            val chatGroup = state.active
+            if (state.screen is Screen.Main && state.section == Section.Chat && chatGroup != null && mayChat) {
+                val mayModerate = state.permitted?.contains("chat.moderate") == true
+                LaunchedEffect(chatGroup.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(chatGroup.groupId, chatGroup.membershipId, chatGroup.isGroupAdmin, mayModerate) }
+                Box(Modifier.fillMaxSize().padding(horizontal = Fam.space(4))) { org.famlogic.feature.chat.ChatCard(model.chat, model::newPollsModel) }
+            } else
             Column(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = Fam.space(4)).padding(bottom = if (corner.value != null) 88.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(Fam.space(4)),
@@ -283,8 +292,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.feed.open(active.groupId) }
         // The My tasks tile reads the tasks of this group, loaded again whenever Home is shown for it.
         LaunchedEffect(active.groupId, active.membershipId, LocalChangesSeen.current) { model.tasks.refreshMine(active.groupId, active.membershipId) }
-        val lookAhead = ((home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items?.firstOrNull { it.tile == "calendar" }?.settings ?: emptyMap()).let { org.famlogic.core.home.TileRules.lookAhead(it) }
-        val homeItems = (home as? org.famlogic.core.home.HomeState.Ready)?.grid?.items.orEmpty()
+        val lookAhead = ((home as? org.famlogic.core.home.HomeState.Ready)?.shown?.items?.firstOrNull { it.tile == "calendar" }?.settings ?: emptyMap()).let { org.famlogic.core.home.TileRules.lookAhead(it) }
+        val homeItems = (home as? org.famlogic.core.home.HomeState.Ready)?.shown?.items.orEmpty()
         val wantsCountdown = homeItems.any { it.tile == "countdown" }
         val wantsMeeting = homeItems.any { it.tile == "next_meeting" }
         val wantsWhere = homeItems.any { it.tile == "map" || it.tile == "locations" }
@@ -295,6 +304,9 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
         val tiles by model.tileData.state.collectAsState()
         val wantsPictures = homeItems.any { it.tile == "picture_frame" }
         LaunchedEffect(active.groupId, wantsPictures, LocalChangesSeen.current) { if (wantsPictures) model.pictures.load(active.groupId) }
+        // The Bulletin Board tile shows the newest notices, so the board is read whenever that tile is on Home (or being previewed).
+        val wantsBoard = homeItems.any { it.tile == "board" }
+        LaunchedEffect(active.groupId, wantsBoard, LocalChangesSeen.current) { if (wantsBoard) model.board.open(active.groupId, active.membershipId) }
         val wantsCameras = homeItems.any { it.tile == "camera.mine" }
         LaunchedEffect(active.groupId, wantsCameras, LocalChangesSeen.current) { if (wantsCameras) model.cameraTile.open(active.groupId) }
         var quickOpen by rememberSaveable { mutableStateOf(false) }
@@ -380,7 +392,7 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
             for ((section, parts) in GroupFeature.grouped(active.isGroupAdmin, state.viewable)) {
                 FamText(section.label, style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
                 for (f in parts) {
-                    FamButton(f.label, { part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
+                    FamButton(f.label, { if (f == GroupFeature.Chat) model.go(Section.Chat) else part = f.name }, kind = ButtonKind.Secondary, modifier = Modifier.fillMaxWidth())
                     FamText(f.hint, style = FamTextStyle.Hint, color = Fam.colors.muted)
                 }
             }

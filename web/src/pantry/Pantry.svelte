@@ -2,11 +2,12 @@
   // The pantry: what is on hand. Stock changes only as dated events with a
   // reason, and only a confirmed purchase adds what was bought.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type PantryAdjustment, type PantryItem, type PantryReason } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type PantryAdjustment, type PantryItem, type PantryLot, type PantryReason } from '../api/client';
   import { amount, parseQuantity } from '../recipes/words';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import CanMake from './CanMake.svelte';
+  import Stores from './Stores.svelte';
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
@@ -25,6 +26,28 @@
   let error = $state('');
   let busy = $state('');
   let loaded = $state(false);
+  let lots = $state<PantryLot[]>([]);
+  // A batch is due soon when its date is within a week or already past. A date passing removes nothing.
+  const soon = $derived(lots.filter((l) => l.due && l.days <= 7));
+  const dateWords = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const lotWords = (l: PantryLot) => {
+    if (!l.due) return '';
+    const label = l.dueKind === 'use_by' ? 'Use by' : 'Best before';
+    const rel = l.days < 0 ? `${-l.days} ${l.days === -1 ? 'day' : 'days'} ago` : l.days === 0 ? 'today' : `in ${l.days} ${l.days === 1 ? 'day' : 'days'}`;
+    return `${label} ${dateWords(l.due)}, ${rel}`;
+  };
+  const closings: { id: 'used' | 'discarded' | 'donated' | 'frozen'; label: string }[] = [
+    { id: 'used', label: 'Used' },
+    { id: 'discarded', label: 'Thrown away' },
+    { id: 'donated', label: 'Given away' },
+    { id: 'frozen', label: 'Frozen' },
+  ];
+  let lotQty = $state('');
+  let lotUseBy = $state('');
+  let lotBest = $state('');
+  let lotBought = $state('');
+  let lotOpened = $state('');
+  let storing = $state(false);
 
   let making = $state(false);
   let adding = $state(false);
@@ -45,6 +68,7 @@
   async function load() {
     try {
       items = (await api.pantry(group.groupId)).items;
+      lots = (await api.pantryLots(group.groupId)).lots;
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load the pantry.';
@@ -112,6 +136,24 @@
     const delta = reason === 'correction' ? q : -q;
     if (await act('adjust', () => api.adjustPantry(group.groupId, i.id, { delta, reason }))) open = null;
   }
+  async function addLot() {
+    const i = open;
+    const q = parseQuantity(lotQty);
+    if (!i || q === undefined || q <= 0) {
+      error = 'Enter how much is in this batch, such as 1 or 0.5.';
+      return;
+    }
+    if (!lotUseBy && !lotBest) {
+      error = 'Give a use-by day or a best-before day.';
+      return;
+    }
+    const ok = await act('lot', () => api.addPantryLot(group.groupId, i.id, { quantity: q, useBy: lotUseBy || undefined, bestBefore: lotBest || undefined, boughtOn: lotBought || undefined, openedOn: lotOpened || undefined }));
+    if (ok) lotQty = lotUseBy = lotBest = lotBought = lotOpened = '';
+  }
+  async function closeLot(l: PantryLot, how: 'used' | 'discarded' | 'donated' | 'frozen') {
+    await act('c' + l.id, () => api.closePantryLot(group.groupId, l.id, how));
+    if (open) open = items.find((x) => x.id === open?.id) ?? null;
+  }
   async function retire() {
     const i = open;
     if (i && (await act('retire', () => api.retirePantryItem(group.groupId, i.id)))) open = null;
@@ -125,7 +167,22 @@
       <Button variant="secondary" onclick={() => (buying = true)}>Record a purchase</Button>
       <Button variant="secondary" onclick={() => (adding = true)}>Add a stock item</Button>
       <Button variant="secondary" onclick={() => (making = true)}>What can I make</Button>
+      <Button variant="secondary" onclick={() => (storing = true)}>Stores and aisles</Button>
     </div>
+    {#if soon.length > 0}
+      <h3 class="h section-label">Use soon</h3>
+      <ul class="plain cards">
+        {#each soon as l (l.id)}
+          <li class="row-card">
+            <strong>{l.name}</strong>
+            <span class="quiet">{amount(l.quantity)}{l.unit ? ` ${l.unit}` : ''}. {lotWords(l)}.{l.days < 0 ? ' The date has passed: check it yourself before you use it.' : ''}</span>
+            <div class="acts">
+              {#each closings as c (c.id)}<Button variant="secondary" disabled={busy === 'c' + l.id} onclick={() => void closeLot(l, c.id)}>{c.label}<span class="sr"> {l.name}</span></Button>{/each}
+            </div>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     {#if loaded && items.length === 0}
       <EmptyState what="No stock yet." />
     {:else}
@@ -154,6 +211,8 @@
   </Dialog>
 {/if}
 
+{#if storing}<Stores {api} {group} onclose={() => (storing = false)} />{/if}
+
 {#if buying}
   <Dialog open={true} title="Record a purchase" onclose={() => (buying = false)}>
     <p class="quiet">Only what actually came home. Checking a shopping line does not change the pantry.</p>
@@ -174,6 +233,21 @@
       <select bind:value={reason}>{#each reasons as r (r.id)}<option value={r.id}>{r.label}</option>{/each}</select>
     </label>
     <label class="f">How much <input bind:value={change} inputmode="decimal" /></label>
+    <h3 class="h section-label">Batches and dates</h3>
+    {#each lots.filter((l) => l.itemId === open?.id) as l (l.id)}
+      <div class="row-card">
+        <span>{amount(l.quantity)}{l.unit ? ` ${l.unit}` : ''}{l.due ? `. ${lotWords(l)}` : ''}{l.openedOn ? `. Opened ${dateWords(l.openedOn)}` : ''}</span>
+        <div class="acts">
+          {#each closings as c (c.id)}<Button variant="secondary" disabled={busy === 'c' + l.id} onclick={() => void closeLot(l, c.id)}>{c.label}</Button>{/each}
+        </div>
+      </div>
+    {/each}
+    <p class="quiet">A date is only a note. Nothing is taken off the stock until you say what happened to a batch. FamLogic cannot tell you a food is safe.</p>
+    <label class="f">How much is in the batch <input bind:value={lotQty} inputmode="decimal" /></label>
+    <label class="f">Use by <input type="date" bind:value={lotUseBy} /></label>
+    <label class="f">Best before <input type="date" bind:value={lotBest} /></label>
+    <label class="f">Opened on, if it is <input type="date" bind:value={lotOpened} /></label>
+    <div class="acts"><Button variant="secondary" disabled={busy === 'lot'} onclick={() => void addLot()}>Add the batch</Button></div>
     {#snippet actions()}
       <Button disabled={!change.trim() || busy === 'adjust'} onclick={() => void adjust()}>Save</Button>
       <Button variant="secondary" disabled={busy === 'retire'} onclick={() => void retire()}>Remove this item</Button>
@@ -197,4 +271,6 @@
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   input, select { font: inherit; width: 100%; box-sizing: border-box; }
   .h { margin: var(--s3) 0 var(--s1); }
+  .cards { gap: var(--s2); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>

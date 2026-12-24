@@ -16,6 +16,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
+	"github.com/pretendgineering/famlogic/server/internal/stores"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/testdb"
 )
@@ -67,7 +68,7 @@ func TestPantryAndHandoffAPI(t *testing.T) {
 	tk := &tasks.Service{DB: db, Records: &records.Service{DB: db, Seal: kr, Now: now, Allow: allow}, Allow: allow, Now: now}
 	pn := &pantry.Service{DB: db, Allow: allow, Clock: now}
 	ml := &meals.Service{DB: db, Allow: allow, Clock: now, Recipes: rc, Lists: tk, Stock: pn}
-	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Recipes: rc, Meals: ml, Pantry: pn, MealHandoff: ml})
+	h := Handler(Deps{Version: "v", Identity: svc, Groups: gs, Recipes: rc, Meals: ml, Pantry: pn, MealHandoff: ml, Stores: &stores.Service{DB: db, Allow: allow, Lists: tk}})
 	_, _ = svc.Login(ctx, "Jules", pw, "phone", "web")
 	rt1, _ := svc.Login(ctx, "Robin", pw, "phone", "web")
 	ct, _ := svc.Login(ctx, "Casey", pw, "phone", "web")
@@ -100,6 +101,38 @@ func TestPantryAndHandoffAPI(t *testing.T) {
 	if rec.Code != 200 || len(h2.Adjustments) != 1 || h2.Adjustments[0].Reason != "purchase" {
 		t.Fatalf("a child can read the history: %d %s", rec.Code, rec.Body.String())
 	}
+	// A batch carries its dates, a child can read the use-soon list, and closing one adjusts stock with its reason.
+	flour := l.Items[0].Id
+	if rec := do(h, "POST", g+"/"+flour+"/lots", rt1.Token, map[string]any{"quantity": 200}); rec.Code != 400 {
+		t.Fatalf("a batch without a date: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/"+flour+"/lots", ct.Token, map[string]any{"quantity": 200, "bestBefore": "2099-01-01"}); rec.Code != 403 {
+		t.Fatalf("a child adds a batch: %d", rec.Code)
+	}
+	rec = do(h, "POST", g+"/"+flour+"/lots", rt1.Token, map[string]any{"quantity": 200, "bestBefore": "2000-01-01"})
+	var lot PantryLot
+	read(rec.Body.Bytes(), &lot)
+	if rec.Code != 201 || lot.DueKind == nil || *lot.DueKind != PantryLotDueKind("best_before") || lot.Days >= 0 {
+		t.Fatalf("add a batch: %d %s", rec.Code, rec.Body.String())
+	}
+	var lots PantryLotList
+	rec = do(h, "GET", g+"/lots?within=7", ct.Token, nil)
+	read(rec.Body.Bytes(), &lots)
+	if rec.Code != 200 || len(lots.Lots) != 1 {
+		t.Fatalf("use soon: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g+"/lots?within=x", ct.Token, nil); rec.Code != 400 {
+		t.Fatalf("a bad within: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/lots/"+lot.Id+"/close", rt1.Token, map[string]any{"how": "expired"}); rec.Code != 400 {
+		t.Fatalf("a reason from the list: %d", rec.Code)
+	}
+	rec = do(h, "POST", g+"/lots/"+lot.Id+"/close", rt1.Token, map[string]any{"how": "discarded"})
+	var closed PantryLotClosed
+	read(rec.Body.Bytes(), &closed)
+	if rec.Code != 200 || closed.Item.Quantity != 300 {
+		t.Fatalf("close a batch: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := do(h, "DELETE", g+"/"+it.Id, ct.Token, nil); rec.Code != 403 {
 		t.Fatalf("a child removed stock: %d", rec.Code)
 	}
@@ -121,5 +154,59 @@ func TestPantryAndHandoffAPI(t *testing.T) {
 	}
 	if rec := do(h, "DELETE", g+"/"+it.Id, rt1.Token, nil); rec.Code != 204 {
 		t.Fatalf("retire: %d", rec.Code)
+	}
+	// Store aisle order: an adult sets it up, a younger child cannot, and a list linked to a store is
+	// shown by aisle while its own items stay as they were.
+	list, err := tk.Create(ctx, records.Actor{AccountID: robin.ID, GroupID: cedar.GroupID}, tasks.CreateInput{Title: "Shop", Items: []string{"Milk", "Apples", "Batteries"}, ChangeID: "sc1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sb := "/v1/groups/" + cedar.GroupID + "/stores"
+	if rec := do(h, "POST", sb, ct.Token, map[string]any{"name": "Corner Market"}); rec.Code != 403 {
+		t.Fatalf("a child adds a store: %d", rec.Code)
+	}
+	var st ShopStore
+	rec = do(h, "POST", sb, rt1.Token, map[string]any{"name": "Corner Market"})
+	read(rec.Body.Bytes(), &st)
+	if rec.Code != 201 || st.Id == "" {
+		t.Fatalf("add a store: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "POST", sb, rt1.Token, map[string]any{"name": "corner market"}); rec.Code != 400 {
+		t.Fatalf("the same store twice: %d", rec.Code)
+	}
+	if rec := do(h, "PUT", sb+"/"+st.Id, rt1.Token, map[string]any{"name": "Corner Market", "aisles": []string{"Produce", "Dairy"}}); rec.Code != 200 {
+		t.Fatalf("aisles: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", sb+"/"+st.Id+"/items", rt1.Token, map[string]any{"name": "milk", "aisle": "Frozen"}); rec.Code != 400 {
+		t.Fatalf("an aisle the store does not have: %d", rec.Code)
+	}
+	for _, x := range [][2]string{{"milk", "Dairy"}, {"apples", "Produce"}} {
+		if rec := do(h, "PUT", sb+"/"+st.Id+"/items", rt1.Token, map[string]any{"name": x[0], "aisle": x[1]}); rec.Code != 200 {
+			t.Fatalf("remember %s: %d", x[0], rec.Code)
+		}
+	}
+	tb := "/v1/groups/" + cedar.GroupID + "/tasks/" + list.ID
+	var ag AisleGrouping
+	rec = do(h, "GET", tb+"/aisles", rt1.Token, nil)
+	read(rec.Body.Bytes(), &ag)
+	if rec.Code != 200 || len(ag.Groups) != 0 {
+		t.Fatalf("no store linked: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "PUT", tb+"/store", rt1.Token, map[string]any{"storeId": st.Id})
+	read(rec.Body.Bytes(), &ag)
+	if rec.Code != 200 || len(ag.Groups) != 3 || ag.Groups[0].Aisle != "Produce" || ag.Groups[1].Aisle != "Dairy" || ag.Groups[2].Aisle != "Other" {
+		t.Fatalf("grouped by aisle: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "PUT", tb+"/store", ct.Token, map[string]any{"storeId": ""}); rec.Code != 403 {
+		t.Fatalf("a child unlinks: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", sb+"/"+st.Id, rt1.Token, nil); rec.Code != 204 {
+		t.Fatalf("remove the store: %d", rec.Code)
+	}
+	rec = do(h, "GET", tb+"/aisles", rt1.Token, nil)
+	ag = AisleGrouping{}
+	read(rec.Body.Bytes(), &ag)
+	if rec.Code != 200 || len(ag.Groups) != 0 {
+		t.Fatalf("a removed store leaves the list plain: %d %s", rec.Code, rec.Body.String())
 	}
 }

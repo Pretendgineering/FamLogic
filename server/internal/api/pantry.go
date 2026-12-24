@@ -23,6 +23,9 @@ type PantryService interface {
 	History(ctx context.Context, a records.Actor, itemID string) ([]pantry.Adjustment, error)
 	Retire(ctx context.Context, a records.Actor, itemID string) error
 	ConfirmPurchase(ctx context.Context, a records.Actor, buys []pantry.Purchase) ([]pantry.Item, error)
+	AddLot(ctx context.Context, a records.Actor, itemID string, in pantry.LotInput) (pantry.Lot, error)
+	Lots(ctx context.Context, a records.Actor, within int) ([]pantry.Lot, error)
+	CloseLot(ctx context.Context, a records.Actor, id, how string) (pantry.Lot, pantry.Item, error)
 }
 
 // MealHandoff sends the plan's ingredients to a checklist.
@@ -36,6 +39,17 @@ type MealHandoff interface {
 
 func apiPantryItem(i pantry.Item) PantryItem {
 	return PantryItem{Id: i.ID, Name: i.Name, Unit: optional(i.Unit), Location: optional(i.Location), Category: optional(i.Category), Quantity: i.Quantity}
+}
+
+func apiPantryLot(l pantry.Lot) PantryLot {
+	out := PantryLot{Id: l.ID, ItemId: l.ItemID, Name: l.Name, Unit: optional(l.Unit), Quantity: l.Quantity, UseBy: optional(l.UseBy), BestBefore: optional(l.BestBefore),
+		BoughtOn: optional(l.BoughtOn), OpenedOn: optional(l.OpenedOn), Note: optional(l.Note), Days: l.Days}
+	if l.Due != "" {
+		out.Due = optional(l.Due)
+		k := PantryLotDueKind(l.DueKind)
+		out.DueKind = &k
+	}
+	return out
 }
 
 func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, mh MealHandoff) {
@@ -135,6 +149,57 @@ func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, 
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/lots", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		within := 0
+		if v := r.URL.Query().Get("within"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 0 || n > 3650 {
+				writeError(w, http.StatusBadRequest, "within is a number of days")
+				return
+			}
+			within = n
+		}
+		ls, err := ps.Lots(r.Context(), a, within)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := PantryLotList{Lots: make([]PantryLot, 0, len(ls))}
+		for _, l := range ls {
+			out.Lots = append(out.Lots, apiPantryLot(l))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/{itemId}/lots", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddPantryLotRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		s := func(p *string) string {
+			if p == nil {
+				return ""
+			}
+			return *p
+		}
+		l, err := ps.AddLot(r.Context(), a, r.PathValue("itemId"), pantry.LotInput{Quantity: in.Quantity, UseBy: s(in.UseBy), BestBefore: s(in.BestBefore), BoughtOn: s(in.BoughtOn), OpenedOn: s(in.OpenedOn), Note: s(in.Note)})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiPantryLot(l))
+	})
+	route("POST "+base+"/lots/{lotId}/close", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ClosePantryLotRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		l, it, err := ps.CloseLot(r.Context(), a, r.PathValue("lotId"), string(in.How))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, PantryLotClosed{Lot: apiPantryLot(l), Item: apiPantryItem(it)})
 	})
 	route("GET "+base+"/{itemId}/adjustments", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		h, err := ps.History(r.Context(), a, r.PathValue("itemId"))

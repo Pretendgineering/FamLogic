@@ -93,6 +93,31 @@ func TestMealsAPI(t *testing.T) {
 	if rec.Code != 200 || len(pv.Lines) != 1 || *pv.Lines[0].Quantity != 600 {
 		t.Fatalf("preview scaled to 6 servings: %d %s", rec.Code, rec.Body.String())
 	}
+	// A swap on one meal: a child cannot record it, a bad ingredient is refused, and the preview buys the swap.
+	if rec := do(h, "POST", g+"/"+m.Id+"/swaps", ct.Token, map[string]any{"insteadOf": "Flour", "use": "Rice flour"}); rec.Code != 403 {
+		t.Fatalf("a child records a swap: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/"+m.Id+"/swaps", rt1.Token, map[string]any{"insteadOf": "Butter", "use": "Oil"}); rec.Code != 400 {
+		t.Fatalf("an ingredient that is not in the recipe: %d", rec.Code)
+	}
+	var sm Meal
+	rec = do(h, "POST", g+"/"+m.Id+"/swaps", rt1.Token, map[string]any{"insteadOf": "flour", "use": "Rice flour"})
+	read(rec.Body.Bytes(), &sm)
+	if rec.Code != 200 || sm.Swaps == nil || len(*sm.Swaps) != 1 || (*sm.Swaps)[0].Use != "Rice flour" {
+		t.Fatalf("record a swap: %d %s", rec.Code, rec.Body.String())
+	}
+	rec = do(h, "GET", g+"/shopping-preview?from=2026-12-21&days=7", ct.Token, nil)
+	pv = MealShoppingPreview{}
+	read(rec.Body.Bytes(), &pv)
+	if len(pv.Lines) != 1 || pv.Lines[0].Name != "Rice flour" || pv.Lines[0].SwappedFor == nil || *pv.Lines[0].SwappedFor != "Flour" || *pv.Lines[0].Quantity != 600 {
+		t.Fatalf("the preview buys the swap: %s", rec.Body.String())
+	}
+	rec = do(h, "DELETE", g+"/"+m.Id+"/swaps?insteadOf=Flour", rt1.Token, nil)
+	sm = Meal{}
+	read(rec.Body.Bytes(), &sm)
+	if rec.Code != 200 || (sm.Swaps != nil && len(*sm.Swaps) != 0) {
+		t.Fatalf("clear the swap: %d %s", rec.Code, rec.Body.String())
+	}
 	var sg MealSuggestions
 	rec = do(h, "GET", g+"/suggestions?day=2027-01-20", ct.Token, nil)
 	read(rec.Body.Bytes(), &sg)

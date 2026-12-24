@@ -32,7 +32,7 @@ object AlertWords {
         return when (c) {
             "sos" -> SosWords.LOCK_SCREEN_BODY
             "safety" -> "A safety alert needs you."
-            "chat" -> "You have a new message."
+            "chat" -> if (a.count != null && a.count > 1) "You have ${a.count} new messages." else "You have a new message."
             "calendar" -> "Something changed on the calendar."
             "tasks" -> "Something changed in your tasks."
             "chores" -> "Something changed in chores."
@@ -45,5 +45,8 @@ object AlertWords {
     }
 
     /** A stable number for the system notification, so showing the same alert again replaces it. */
-    fun notificationId(a: Alert): Int = a.id.hashCode() and 0x7fffffff
+    fun notificationId(a: Alert): Int = key(a).hashCode() and 0x7fffffff
+
+    /** One notification per conversation: a chat alert with its conversation known replaces the one before it. */
+    private fun key(a: Alert) = if (a.category == "chat" && a.recordRef != null) "chat:${a.groupId}:${a.recordRef}" else a.id
 }
