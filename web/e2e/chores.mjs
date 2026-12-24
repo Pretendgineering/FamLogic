@@ -94,12 +94,12 @@ check(await chores.getByRole('button', { name: 'Give up' }).count() === 1, 'the 
 
 await chores.getByRole('button', { name: 'Done: Do the dishes' }).click();
 await page.waitForFunction(() => !document.querySelector('.chores')?.innerText.includes('Do the dishes'));
-await chores.getByRole('button', { name: 'Done', exact: true }).click();
+await chores.getByRole('tab', { name: 'Done', exact: true }).click();
 await page.waitForSelector('button[aria-label="Undo: Do the dishes"]');
 await page.click('button[aria-label="Undo: Do the dishes"]');
 await page.waitForFunction(() => !document.querySelector('.chores')?.innerText.includes('Do the dishes'));
 check(db[1].status === 'open', 'undo did not reopen the chore');
-await chores.getByRole('button', { name: 'To do', exact: true }).click();
+await chores.getByRole('tab', { name: 'To do', exact: true }).click();
 await page.waitForSelector('text=Do the dishes');
 
 check((await chores.innerText()).includes('Waiting for a grown-up'), 'the approval queue was not shown to an adult');
@@ -112,7 +112,7 @@ await chores.getByRole('button', { name: 'Accept' }).click();
 await page.waitForFunction(() => !document.querySelector('.chores')?.innerText.includes('Sweep the porch'));
 check(calls.includes('POST trades/t1/accept'), 'accept did not reach the server');
 
-await chores.getByRole('button', { name: 'Stars', exact: true }).click();
+await chores.getByRole('tab', { name: 'Stars', exact: true }).click();
 await page.waitForSelector('.stars .balance');
 check((await page.locator('.balance').innerText()).includes('6'), 'the balance was not shown');
 const ask = page.locator('.stars li', { hasText: 'Movie night pick' }).filter({ hasText: 'Ask for it' });
@@ -134,11 +134,11 @@ await page.fill('dialog[open] input[maxlength="300"]', 'on the stairs');
 await page.locator('dialog[open] button:has-text("Record")').click();
 await page.waitForFunction(() => !document.querySelector('dialog[open]'));
 check(calls.some((c) => c.startsWith('POST habit h2') && c.includes('on the stairs')), 'the deduction did not reach the server with its reason');
-await chores.getByRole('button', { name: 'Fairness', exact: true }).click();
+await chores.getByRole('tab', { name: 'Fairness', exact: true }).click();
 await page.waitForSelector('.fair .card');
 const fair = await page.locator('.fair').innerText();
 check(fair.includes('3 of 3 done, 2 days away') && fair.includes('4 of 5 done, 1 missed'), 'fairness lines were not shown');
-await chores.getByRole('button', { name: 'To do', exact: true }).click();
+await chores.getByRole('tab', { name: 'To do', exact: true }).click();
 await page.waitForSelector('.chores .card');
 await chores.getByRole('button', { name: 'New chore' }).click();
 check(await page.locator('dialog[open] button:has-text("Save chore")').isDisabled(), 'a nameless chore could be saved');

@@ -5,6 +5,7 @@
   import { Api, ApiError, type GroupMembership, type Member, type Routine, type RoutineHelp, type RoutineRun } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
+  import Card from '../ui/Card.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
   import { allowed } from '../chores/stars';
@@ -95,7 +96,7 @@
         <Button variant="secondary" onclick={() => (finished = '')}>Dismiss</Button>
       </div>
     {/if}
-    <h3>Going on now</h3>
+    <Card title="Going on now">
     {#if runs.length === 0}
       <EmptyState what="Nothing is running. Start a routine below, or wait for its time." />
     {:else}
@@ -145,9 +146,10 @@
         {/each}
       </ul>
     {/if}
+    </Card>
 
     {#if help.length}
-      <h3>Waiting for a grown-up</h3>
+      <Card title="Waiting for a grown-up">
       <ul class="list">
         {#each help as h (h.id)}
           <li class="card">
@@ -157,9 +159,10 @@
           </li>
         {/each}
       </ul>
+      </Card>
     {/if}
 
-    <h3>Routines</h3>
+    <Card title="Routines">
     {#if bank.length === 0}
       <EmptyState what={canManage ? 'No routines yet. Make one for mornings, after school or bedtime.' : 'No routines yet. A grown-up can make some.'} />
     {:else}
@@ -182,7 +185,8 @@
       </ul>
     {/if}
     {#if canManage}<div class="acts"><Button onclick={() => (editing = 'new')}>New routine</Button></div>{/if}
-    <label class="pref"><input type="checkbox" checked={celebrate} onchange={(e) => setCelebrate(e.currentTarget.checked)} /> Show a message on this device when I finish a routine</label>
+    <label class="check"><input type="checkbox" checked={celebrate} onchange={(e) => setCelebrate(e.currentTarget.checked)} /> Show a message on this device when I finish a routine</label>
+    </Card>
   {/if}
 </section>
 
@@ -202,23 +206,21 @@
 {/if}
 
 <style>
-  .routines { display: grid; gap: var(--s3); }
-  h3 { margin: var(--s3) 0 0; font-size: var(--font-card); }
+  .routines { display: grid; gap: var(--s3); margin-top: var(--s3); }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  .card { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); }
+  .card { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding: var(--s3) 0; }
+  .list > .card + .card { border-top: 1px solid var(--c-line); }
   .run { display: grid; }
   .grow { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
   .title { font-weight: 600; }
   .meta { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); color: var(--c-muted); font-size: var(--font-hint); }
-  .bar { height: 0.5rem; border-radius: 0.25rem; background: var(--c-line); overflow: hidden; margin-top: var(--s1); }
-  .fill { height: 100%; background: var(--c-text); }
-  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-  .step { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding: var(--s2); border: 1px solid var(--c-line); border-radius: var(--r-field); }
-  .step.now { border-width: 2px; border-color: var(--c-text); }
+  .bar { height: 0.5rem; border-radius: 999px; background: var(--c-surface-2); overflow: hidden; margin-top: var(--s1); }
+  .fill { height: 100%; background: var(--c-accent); border-radius: 999px; }
+  .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s1); }
+  .step { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; padding: var(--s2); border-radius: var(--r-field); }
+  .step.now { background: var(--c-accent-soft); }
   .step.done .text { text-decoration: line-through; }
   .pic { font-size: 2rem; width: 2.5rem; text-align: center; }
-  .done { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; border: 2px solid var(--c-text); border-radius: var(--r-tile); padding: var(--s2) var(--s3); font-weight: 600; }
-  .pref { display: flex; gap: var(--s2); align-items: center; min-height: var(--control-min); }
-  .pref input { width: var(--control-min); height: var(--control-min); }
+  .done { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; background: var(--c-accent-soft); border-radius: var(--r-card); padding: var(--s2) var(--s3); font-weight: 600; }
   .acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
 </style>

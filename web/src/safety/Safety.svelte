@@ -8,6 +8,7 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import Tabs from '../ui/Tabs.svelte';
   import EmergencyCard from './EmergencyCard.svelte';
   import SafeJourney from './SafeJourney.svelte';
   import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, positionLine, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
@@ -15,6 +16,14 @@
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
+  // SOS and check-in come first; the rest is split by what it is for.
+  let tab = $state('now');
+  const tabs = [
+    { id: 'now', label: 'Now' },
+    { id: 'watch', label: 'Watch over me' },
+    { id: 'people', label: 'People' },
+    { id: 'nudges', label: 'Nudges and lifts' },
+  ];
   let members = $state<Member[]>([]);
   let contacts = $state<SafetyContact[]>([]);
   let alerts = $state<SafetyAlert[]>([]);
@@ -156,6 +165,9 @@
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if note}<Banner kind="info">{note}</Banner>{/if}
 
+  <Tabs {tabs} bind:selected={tab} />
+
+  {#if tab === 'now'}
   <Card title="SOS">
     <div class="stack">
       <p class="quiet">Tells everyone you chose, at once, even if they have quiet hours on. It does not contact emergency services. If this device can tell where you are, your latest position from outside your private places goes with it, and it stops when the SOS ends. If you need help right now, call emergency services yourself.</p>
@@ -206,28 +218,33 @@
     </div>
   </Card>
 
-  <Card title="Who I tell">
+  <Card title="Alerts">
     <div class="stack">
-      {#if others.length === 0}
-        <EmptyState what="No other people in this group yet." />
+      {#if loaded && alerts.length === 0}
+        <EmptyState what="No alerts yet." />
       {:else}
-        {#each others as m (m.membershipId)}
-          <label class="f">{m.displayName}
-            <select bind:value={roles[m.membershipId]}>
-              <option value="">Not told</option>
-              <option value="primary">Told first</option>
-              <option value="escalation">Told only if nobody answers</option>
-            </select>
-          </label>
-        {/each}
-        <div class="acts"><Button busy={busy === 'contacts'} onclick={() => void saveContacts()}>Save contacts</Button></div>
-        <p class="quiet" role="status">
-          {contacts.length === 0 ? 'Nobody is chosen, so a check-in tells nobody.' : `A check-in tells ${contacts.filter((c) => c.role === 'primary').map((c) => c.name).join(', ') || 'nobody'}.`}
-        </p>
+        <ul class="plain">
+          {#each alerts as a (a.id)}
+            <li>
+              <strong>{alertLine(a, name(group.membershipId))}</strong>{a.practice ? ' (practice)' : ''}
+              <ul class="plain sub">
+                {#each a.recipients as r (r.membershipId)}
+                  <li class="row">
+                    <span>{r.name}: <span class="quiet">{r.state === 'simulated' ? 'Would have been sent' : r.state === 'failed' ? 'Could not be sent' : 'Sent'}{r.acknowledgedAt ? ', seen' : ', not yet seen'}</span></span>
+                    {#if r.membershipId === group.membershipId && !r.acknowledgedAt}
+                      <Button variant="secondary" busy={busy === `ack${a.id}`} onclick={() => void act(`ack${a.id}`, () => api.acknowledgeSafetyAlert(group.groupId, a.id), 'Marked as seen.')}>I have seen this</Button>
+                    {/if}
+                  </li>
+                {/each}
+              </ul>
+            </li>
+          {/each}
+        </ul>
       {/if}
     </div>
   </Card>
 
+  {:else if tab === 'watch'}
   <Card title="Arrival windows">
     <div class="stack">
       {#if loaded && plans.length === 0}
@@ -272,8 +289,32 @@
 
   <SafeJourney {api} {group} {members} />
 
+  {:else if tab === 'people'}
+  <Card title="Who I tell">
+    <div class="stack">
+      {#if others.length === 0}
+        <EmptyState what="No other people in this group yet." />
+      {:else}
+        {#each others as m (m.membershipId)}
+          <label class="f">{m.displayName}
+            <select bind:value={roles[m.membershipId]}>
+              <option value="">Not told</option>
+              <option value="primary">Told first</option>
+              <option value="escalation">Told only if nobody answers</option>
+            </select>
+          </label>
+        {/each}
+        <div class="acts"><Button busy={busy === 'contacts'} onclick={() => void saveContacts()}>Save contacts</Button></div>
+        <p class="quiet" role="status">
+          {contacts.length === 0 ? 'Nobody is chosen, so a check-in tells nobody.' : `A check-in tells ${contacts.filter((c) => c.role === 'primary').map((c) => c.name).join(', ') || 'nobody'}.`}
+        </p>
+      {/if}
+    </div>
+  </Card>
+
   <EmergencyCard {api} {group} {members} />
 
+  {:else}
   <Card title="Nudges">
     <div class="stack">
       <label class="f">Send to
@@ -342,32 +383,7 @@
       {/if}
     </div>
   </Card>
-
-  <Card title="Alerts">
-    <div class="stack">
-      {#if loaded && alerts.length === 0}
-        <EmptyState what="No alerts yet." />
-      {:else}
-        <ul class="plain">
-          {#each alerts as a (a.id)}
-            <li>
-              <strong>{alertLine(a, name(group.membershipId))}</strong>{a.practice ? ' (practice)' : ''}
-              <ul class="plain sub">
-                {#each a.recipients as r (r.membershipId)}
-                  <li class="row">
-                    <span>{r.name}: <span class="quiet">{r.state === 'simulated' ? 'Would have been sent' : r.state === 'failed' ? 'Could not be sent' : 'Sent'}{r.acknowledgedAt ? ', seen' : ', not yet seen'}</span></span>
-                    {#if r.membershipId === group.membershipId && !r.acknowledgedAt}
-                      <Button variant="secondary" busy={busy === `ack${a.id}`} onclick={() => void act(`ack${a.id}`, () => api.acknowledgeSafetyAlert(group.groupId, a.id), 'Marked as seen.')}>I have seen this</Button>
-                    {/if}
-                  </li>
-                {/each}
-              </ul>
-            </li>
-          {/each}
-        </ul>
-      {/if}
-    </div>
-  </Card>
+  {/if}
 </section>
 
 <style>
