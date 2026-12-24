@@ -162,6 +162,10 @@ type Viewer struct {
 	// IdentifyComplete lets the person identified here mark their own open tasks done
 	// from the screen, as themselves. Off by default; it needs Identify.
 	IdentifyComplete bool `json:"identifyComplete,omitempty"`
+	// IdentifyPeople limits who this screen offers to identify: only these members of the group. Empty
+	// means everyone who has set a PIN. A kids' tablet lists its children, so it never offers a grown-up
+	// or another child, and refuses them the same way as a wrong PIN. Needs Identify.
+	IdentifyPeople []string `json:"identifyPeople,omitempty"`
 }
 
 // Display is one registered screen.
@@ -526,6 +530,28 @@ func cleanViewer(v Viewer) (Viewer, error) {
 	if v.IdentifyComplete && !v.Identify {
 		return v, bad("people can mark tasks done at a screen only where they can identify themselves")
 	}
+	if len(v.IdentifyPeople) > 0 && !v.Identify {
+		return v, bad("a screen limits who identifies only where people can identify themselves")
+	}
+	if len(v.IdentifyPeople) > 30 {
+		return v, bad("a screen can name up to 30 people")
+	}
+	people := []string{}
+	seenP := map[string]bool{}
+	for _, m := range v.IdentifyPeople {
+		if m == "" || len(m) > 64 {
+			return v, bad("every person named is a member of this group")
+		}
+		if !seenP[m] {
+			seenP[m] = true
+			people = append(people, m)
+		}
+	}
+	sort.Strings(people)
+	v.IdentifyPeople = people
+	if len(people) == 0 {
+		v.IdentifyPeople = nil
+	}
 	if v.IdentifySeconds != 0 && (v.IdentifySeconds < 15 || v.IdentifySeconds > 300) {
 		return v, bad("a screen stays identified for 15 to 300 seconds with nobody touching it")
 	}
@@ -568,6 +594,15 @@ func (s *Service) SaveDisplay(ctx context.Context, a records.Actor, in DisplayIn
 	v, err := cleanViewer(in.Viewer)
 	if err != nil {
 		return Display{}, err
+	}
+	for _, m := range v.IdentifyPeople {
+		var n int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, m, a.GroupID).Scan(&n); err != nil {
+			return Display{}, err
+		}
+		if n != 1 {
+			return Display{}, bad("every person named is a member of this group")
+		}
 	}
 	var profile any
 	if in.ProfileID != "" {

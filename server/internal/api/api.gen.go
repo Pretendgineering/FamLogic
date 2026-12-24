@@ -8411,6 +8411,9 @@ type DisplayViewer struct {
 	// IdentifyComplete The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.
 	IdentifyComplete *bool `json:"identifyComplete,omitempty"`
 
+	// IdentifyPeople Only these members are offered at this screen, such as the children of a kids tablet. Left out or empty means everyone who has a PIN. Needs identify.
+	IdentifyPeople *[]string `json:"identifyPeople,omitempty"`
+
 	// IdentifySeconds How long the screen stays identified with nobody touching it. 60 when left out.
 	IdentifySeconds *int `json:"identifySeconds,omitempty"`
 

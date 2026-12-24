@@ -18167,6 +18167,8 @@ export interface components {
             identifySeconds?: number;
             /** @description The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify. */
             identifyComplete?: boolean;
+            /** @description Only these members are offered at this screen, such as the children of a kids tablet. Left out or empty means everyone who has a PIN. Needs identify. */
+            identifyPeople?: string[];
         };
         Display: {
             id: string;
