@@ -8,9 +8,9 @@ enum class Surface(val id: String) {
     Tablet("tablet"),
     Desktop("desktop");
 
-    /** Columns and rows per page of the Home grid on this surface. */
-    val columns: Int get() = when (this) { Phone -> 4; Tablet -> 6; Desktop -> 8 }
-    val pageRows: Int get() = when (this) { Phone -> 6; Tablet -> 5; Desktop -> 4 }
+    /** Columns and rows per page of a new Home on this surface. A starter's tiles are two columns wide, so a phone shows one tile per row and a tablet two across. A saved Home keeps the grid it was saved with. */
+    val columns: Int get() = when (this) { Phone -> 2; Tablet -> 4; Desktop -> 4 }
+    val pageRows: Int get() = when (this) { Phone -> 8; Tablet -> 6; Desktop -> 6 }
 
     companion object {
         /** Same breakpoints as the design tokens: narrow below 600 dp, medium to 959, wide from 960. */

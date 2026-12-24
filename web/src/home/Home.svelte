@@ -87,7 +87,10 @@
   }
   $effect(() => {
     const target = document.getElementById('home-actions');
-    if (target && barEl) target.appendChild(barEl);
+    const el = barEl;
+    if (target && el) target.appendChild(el);
+    // The bar now lives in the page header, outside this component, so it is taken out when Home goes.
+    return () => el?.remove();
   });
   let cellH = $state(112);
 

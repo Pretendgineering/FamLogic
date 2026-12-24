@@ -7329,8 +7329,11 @@ type Contact struct {
 	Birthday  string          `json:"birthday"`
 	Details   []ContactDetail `json:"details"`
 	Emergency bool            `json:"emergency"`
-	HasNotes  bool            `json:"hasNotes"`
-	Id        string          `json:"id"`
+
+	// Emoji A picture shown when there is no photo. Absent when none is set.
+	Emoji    *string `json:"emoji,omitempty"`
+	HasNotes bool    `json:"hasNotes"`
+	Id       string  `json:"id"`
 
 	// Links Profile ids, such as the pet this vet looks after.
 	Links []string `json:"links"`
@@ -7412,6 +7415,9 @@ type ContactRequest struct {
 	Confirm   *bool            `json:"confirm,omitempty"`
 	Details   *[]ContactDetail `json:"details,omitempty"`
 	Emergency *bool            `json:"emergency,omitempty"`
+
+	// Emoji A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it.
+	Emoji *string `json:"emoji,omitempty"`
 
 	// Links Profile ids, such as the pet this vet looks after.
 	Links *[]string `json:"links,omitempty"`
@@ -10001,8 +10007,14 @@ type LedgerBill struct {
 	Archived  bool    `json:"archived"`
 
 	// Autopay A note that it is paid automatically. It never marks anything paid.
-	Autopay     bool    `json:"autopay"`
-	CategoryId  *string `json:"categoryId,omitempty"`
+	Autopay    bool    `json:"autopay"`
+	CategoryId *string `json:"categoryId,omitempty"`
+
+	// ChoreAssignees Membership ids the chore is for (the family's bills only; a personal bill's chore is private to its owner).
+	ChoreAssignees *[]string `json:"choreAssignees,omitempty"`
+
+	// ChoreLead Days before each due date that a chore is made for it: 0 (none), 1, 3, 7 or 14. Completing the chore never marks the bill paid.
+	ChoreLead   *int    `json:"choreLead,omitempty"`
 	Currency    string  `json:"currency"`
 	DueSoonDays int     `json:"dueSoonDays"`
 	GraceDays   int     `json:"graceDays"`
@@ -10108,6 +10120,12 @@ type LedgerBillRequest struct {
 	Autopay    *bool   `json:"autopay,omitempty"`
 	CategoryId *string `json:"categoryId,omitempty"`
 	ChangeId   string  `json:"changeId"`
+
+	// ChoreAssignees The family's bills only: who the chore is for. Only people who may see the family's bills are kept.
+	ChoreAssignees *[]string `json:"choreAssignees,omitempty"`
+
+	// ChoreLead 0 (none), 1, 3, 7 or 14 days ahead; left out means none.
+	ChoreLead *int `json:"choreLead,omitempty"`
 
 	// Currency Needed to make a bill; ignored when changing.
 	Currency    *string `json:"currency,omitempty"`
@@ -12297,23 +12315,26 @@ type RewardRequestList struct {
 
 // Routine defines model for Routine.
 type Routine struct {
-	Carryover    bool          `json:"carryover"`
-	Emoji        *string       `json:"emoji,omitempty"`
-	EndWhenDone  bool          `json:"endWhenDone"`
-	EndsAfterMin int           `json:"endsAfterMin"`
-	Essential    *bool         `json:"essential,omitempty"`
-	ExceptKinds  *[]string     `json:"exceptKinds,omitempty"`
-	Guided       bool          `json:"guided"`
-	Id           string        `json:"id"`
-	Kind         RoutineKind   `json:"kind"`
-	Members      []string      `json:"members"`
-	OnlyKinds    *[]string     `json:"onlyKinds,omitempty"`
-	Retired      bool          `json:"retired"`
-	Rule         *string       `json:"rule,omitempty"`
-	Start        *string       `json:"start,omitempty"`
-	Steps        []RoutineStep `json:"steps"`
-	Title        string        `json:"title"`
-	Zone         *string       `json:"zone,omitempty"`
+	Carryover    bool    `json:"carryover"`
+	Emoji        *string `json:"emoji,omitempty"`
+	EndWhenDone  bool    `json:"endWhenDone"`
+	EndsAfterMin int     `json:"endsAfterMin"`
+
+	// EndsOnLeaving A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored.
+	EndsOnLeaving *string       `json:"endsOnLeaving,omitempty"`
+	Essential     *bool         `json:"essential,omitempty"`
+	ExceptKinds   *[]string     `json:"exceptKinds,omitempty"`
+	Guided        bool          `json:"guided"`
+	Id            string        `json:"id"`
+	Kind          RoutineKind   `json:"kind"`
+	Members       []string      `json:"members"`
+	OnlyKinds     *[]string     `json:"onlyKinds,omitempty"`
+	Retired       bool          `json:"retired"`
+	Rule          *string       `json:"rule,omitempty"`
+	Start         *string       `json:"start,omitempty"`
+	Steps         []RoutineStep `json:"steps"`
+	Title         string        `json:"title"`
+	Zone          *string       `json:"zone,omitempty"`
 }
 
 // RoutineKind defines model for Routine.Kind.
@@ -12356,6 +12377,9 @@ type RoutineInput struct {
 
 	// EndsAfterMin 0 means until the next start or closed by hand.
 	EndsAfterMin *int `json:"endsAfterMin,omitempty"`
+
+	// EndsOnLeaving A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored.
+	EndsOnLeaving *string `json:"endsOnLeaving,omitempty"`
 
 	// Essential Keeps starting on its schedule for someone who is away. Left out on a save it stays as it was.
 	Essential *bool `json:"essential,omitempty"`

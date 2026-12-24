@@ -8,6 +8,8 @@ import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -121,21 +123,21 @@ private const val HOLD_HINT = "Press and hold a tile, then drag it. With a keybo
  * screen reader actions, add, remove, compact and undo, and the starter picker. The rules live in [HomeEditor].
  */
 @Composable
-fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}, pictures: org.famlogic.core.photos.PicturesModel? = null, cameraTile: org.famlogic.core.cameras.CameraTileModel? = null) {
+fun HomeView(state: HomeState, editor: HomeEditor, group: GroupMembership, unread: Int, modifier: Modifier = Modifier, mine: MineState = MineState(), feed: FeedState = FeedState(), onOpenFeed: () -> Unit = {}, board: BoardState = BoardState(), onOpenBoard: () -> Unit = {}, tiles: org.famlogic.core.home.TileData = org.famlogic.core.home.TileData(), onSearch: (String) -> Unit = {}, pictures: org.famlogic.core.photos.PicturesModel? = null, cameraTile: org.famlogic.core.cameras.CameraTileModel? = null, showArrange: Boolean = true) {
     val cameraPicks = cameraTile?.state?.collectAsState()?.value?.viewable.orEmpty()
     androidx.compose.runtime.CompositionLocalProvider(LocalCameraTile provides cameraTile, LocalCameraPicks provides cameraPicks, LocalPictures provides pictures, LocalTileData provides tiles, LocalOpenSearch provides onSearch, LocalNotePicks provides tiles.notePicks) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         when (state) {
             HomeState.Loading -> FamSkeleton(lines = 4)
             is HomeState.Failed -> FamBanner(BannerKind.Error, state.message)
-            is HomeState.Ready -> ReadyHome(state, editor, group, unread, mine, feed, onOpenFeed, board, onOpenBoard)
+            is HomeState.Ready -> ReadyHome(state, editor, group, unread, mine, feed, onOpenFeed, board, onOpenBoard, showArrange)
         }
     }
     }
 }
 
 @Composable
-private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, board: BoardState, onOpenBoard: () -> Unit) {
+private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMembership, unread: Int, mine: MineState, feed: FeedState, onOpenFeed: () -> Unit, board: BoardState, onOpenBoard: () -> Unit, showArrange: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         when {
             state.managed -> FamText("Managed by a group admin", style = FamTextStyle.Hint, color = Fam.colors.muted)
@@ -145,7 +147,7 @@ private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMe
                 if (state.undo.isNotEmpty()) FamButton("Undo", editor::undo, kind = ButtonKind.Secondary)
                 FamButton("Done", { editor.arrange(false) })
             }
-            else -> FamButton("Arrange", { editor.arrange(true) }, kind = ButtonKind.Secondary)
+            else -> if (showArrange) FamButton("Arrange", { editor.arrange(true) }, kind = ButtonKind.Secondary)
         }
     }
     state.notice?.let { FamBanner(if (it.error) BannerKind.Error else BannerKind.Info, it.text) }
@@ -177,9 +179,18 @@ private fun ReadyHome(state: HomeState.Ready, editor: HomeEditor, group: GroupMe
         }
     }
     if (!state.choosing && pages > 1) {
-        // Jump to a page by its name; the page tops are plain targets in the grid, so this works the same by touch and by screen reader.
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2)), modifier = Modifier.semantics { contentDescription = "Home pages" }) {
-            for (p in 0 until pages) FamButton(state.shown.pageLabel(p), { toPage.launch { pageTops[p].bringIntoView() } }, kind = ButtonKind.Secondary)
+        // Jump to a page by its dot; the dots are labelled with the page's name, so this works the same by touch and by screen reader.
+        var current by remember(pages) { androidx.compose.runtime.mutableIntStateOf(0) }
+        Row(horizontalArrangement = Arrangement.Center, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Home pages" }) {
+            for (p in 0 until pages) {
+                val label = state.shown.pageLabel(p)
+                Box(
+                    Modifier.size(maxOf(Fam.sizes.controlMin, 48.dp))
+                        .semantics { contentDescription = label; role = Role.Button }
+                        .clickable(role = Role.Button, onClickLabel = "Go to $label") { current = p; toPage.launch { pageTops[p].bringIntoView() } },
+                    contentAlignment = Alignment.Center,
+                ) { Box(Modifier.size(11.dp).background(if (p == current) Fam.colors.accent else Fam.colors.line, CircleShape)) }
+            }
         }
     }
     if (state.arranging) {

@@ -12,9 +12,9 @@ class GeometryTest {
     }
 
     @Test fun gridSizesMatchTheWebClient() {
-        assertEquals(4 to 6, Surface.Phone.columns to Surface.Phone.pageRows)
-        assertEquals(6 to 5, Surface.Tablet.columns to Surface.Tablet.pageRows)
-        assertEquals(8 to 4, Surface.Desktop.columns to Surface.Desktop.pageRows)
+        assertEquals(2 to 8, Surface.Phone.columns to Surface.Phone.pageRows)
+        assertEquals(4 to 6, Surface.Tablet.columns to Surface.Tablet.pageRows)
+        assertEquals(4 to 6, Surface.Desktop.columns to Surface.Desktop.pageRows)
     }
 
     @Test fun pagesCountTilesPastTheFirstPage() {

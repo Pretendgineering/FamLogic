@@ -60,6 +60,7 @@ type Contact struct {
 	HasNotes     bool
 	Photo        string // stored file id of a cropped square photo, or empty
 	PhotoRev     int
+	Emoji        string // a picture to show when there is no photo; one emoji, or empty
 }
 
 // ContactInput is a new or changed contact. Edit uses it whole.
@@ -70,6 +71,9 @@ type ContactInput struct {
 	Details                                           []ContactDetail
 	Links                                             []string
 	Notes                                             string
+	// Emoji is the picture shown when there is no photo. Nil leaves it as it is on an edit, so a client that does
+	// not know the field never drops it.
+	Emoji *string
 	// Shared makes it visible to everyone in the group; false keeps it personal.
 	Shared   bool
 	Audience *policy.Audience // overrides Shared when set
@@ -88,6 +92,9 @@ func (in ContactInput) check() error {
 		if !validText(v.s, v.n) {
 			return fmt.Errorf("%w: a field is too long", ErrBad)
 		}
+	}
+	if in.Emoji != nil && (!validText(*in.Emoji, 16) || strings.TrimSpace(*in.Emoji) != *in.Emoji) {
+		return fmt.Errorf("%w: a picture is one emoji", ErrBad)
 	}
 	if !preferred[in.Preferred] || !validBirthday(in.Birthday) || !validText(in.Notes, 5000) {
 		return fmt.Errorf("%w: check the preferred method, birthday and notes", ErrBad)
@@ -151,7 +158,7 @@ func contactOf(r records.Record) Contact {
 	return Contact{ID: r.ID, Revision: r.Revision, Name: str(p, "name"), Nickname: str(p, "nickname"), Organization: str(p, "organization"), Title: str(p, "title"),
 		Relationship: str(p, "relationship"), Emergency: p["emergency"] == true, Preferred: str(p, "preferred"), Birthday: str(p, "birthday"),
 		Details: detailsOf(p), Links: strList(p, "links"), Member: str(p, "member"), Audience: r.Audience, Owner: r.OwnerID,
-		Shared: r.Class != records.ClassPrivate && r.Audience.Kind != policy.AudiencePrivate, HasNotes: str(p, "notes_id") != "", Photo: str(p, "photo"), PhotoRev: int(num(p, "photo_rev"))}
+		Shared: r.Class != records.ClassPrivate && r.Audience.Kind != policy.AudiencePrivate, HasNotes: str(p, "notes_id") != "", Photo: str(p, "photo"), PhotoRev: int(num(p, "photo_rev")), Emoji: str(p, "emoji")}
 }
 
 func (s *Service) buildDetails(in []ContactDetail) []any {
@@ -243,6 +250,9 @@ func (s *Service) CreateContact(ctx context.Context, a Actor, in ContactInput) (
 	payload := map[string]any{"type": typeContact, "name": strings.TrimSpace(in.Name), "nickname": in.Nickname, "organization": in.Organization,
 		"title": in.Title, "relationship": in.Relationship, "emergency": in.Emergency, "preferred": in.Preferred, "birthday": in.Birthday,
 		"details": s.buildDetails(in.Details), "links": toAnyStrings(links), "member": in.Member, "notes_id": ""}
+	if in.Emoji != nil {
+		payload["emoji"] = *in.Emoji
+	}
 	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: class, Audience: aud, Payload: payload, ChangeID: in.ChangeID})
 	if err != nil {
 		return Contact{}, nil, err
@@ -403,6 +413,9 @@ func (s *Service) EditContact(ctx context.Context, a Actor, id string, base int,
 	patch := map[string]any{"name": strings.TrimSpace(in.Name), "nickname": in.Nickname, "organization": in.Organization, "title": in.Title,
 		"relationship": in.Relationship, "emergency": in.Emergency, "preferred": in.Preferred, "birthday": in.Birthday,
 		"details": s.buildDetails(in.Details), "links": toAnyStrings(links), "member": in.Member}
+	if in.Emoji != nil {
+		patch["emoji"] = *in.Emoji
+	}
 	notesID := str(r.Payload, "notes_id")
 	if r.OwnerID == me && in.Notes != "" || (r.OwnerID == me && notesID != "") {
 		nid, err := s.writeNotes(ctx, a, id, notesID, in.Notes, in.ChangeID+":notes")

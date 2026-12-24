@@ -14836,6 +14836,8 @@ export interface components {
             photo?: string;
             /** @description Goes up with each new photo, so a client fetches it once and keeps it until this changes. */
             photoRevision?: number;
+            /** @description A picture shown when there is no photo. Absent when none is set. */
+            emoji?: string;
         };
         ContactList: {
             contacts: components["schemas"]["Contact"][];
@@ -14864,6 +14866,8 @@ export interface components {
             /** @description Add it although a similar contact is visible. */
             confirm?: boolean;
             changeId: string;
+            /** @description A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it. */
+            emoji?: string;
         };
         EditContactRequest: {
             baseRevision: number;
@@ -16541,6 +16545,8 @@ export interface components {
             /** @description Day profile ids. The routine does not start on these kinds of day. Left out on a save it stays as it was. */
             exceptKinds?: string[];
             steps: components["schemas"]["RoutineStep"][];
+            /** @description A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored. */
+            endsOnLeaving?: string;
         };
         Routine: {
             id: string;
@@ -16561,6 +16567,8 @@ export interface components {
             exceptKinds?: string[];
             retired: boolean;
             steps: components["schemas"]["RoutineStep"][];
+            /** @description A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored. */
+            endsOnLeaving?: string;
         };
         RoutineScheduleEntry: {
             routineId: string;
@@ -17459,6 +17467,10 @@ export interface components {
             dueSoonDays: number;
             archived: boolean;
             terms: components["schemas"]["LedgerBillTerms"][];
+            /** @description Days before each due date that a chore is made for it: 0 (none), 1, 3, 7 or 14. Completing the chore never marks the bill paid. */
+            choreLead?: number;
+            /** @description Membership ids the chore is for (the family's bills only; a personal bill's chore is private to its owner). */
+            choreAssignees?: string[];
         };
         LedgerBillList: {
             bills: components["schemas"]["LedgerBill"][];
@@ -17488,6 +17500,10 @@ export interface components {
             /** @description When changing: the day the new amount or schedule starts. */
             effectiveFrom?: string;
             changeId: string;
+            /** @description 0 (none), 1, 3, 7 or 14 days ahead; left out means none. */
+            choreLead?: number;
+            /** @description The family's bills only: who the chore is for. Only people who may see the family's bills are kept. */
+            choreAssignees?: string[];
         };
         LedgerBillPayment: {
             id: string;

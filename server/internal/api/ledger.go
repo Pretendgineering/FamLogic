@@ -137,7 +137,7 @@ func apiBill(b ledger.Bill) LedgerBill {
 	}
 	return LedgerBill{Id: b.ID, Name: b.Name, Payee: optional(b.Payee), Currency: b.Currency, AccountId: optional(b.AccountID), CategoryId: optional(b.CategoryID),
 		Reference: optional(b.Reference), PortalUrl: optional(b.PortalURL), Notes: optional(b.Notes), Autopay: b.Autopay, GraceDays: b.GraceDays,
-		DueSoonDays: b.DueSoonDays, Archived: b.Archived, Terms: ts}
+		DueSoonDays: b.DueSoonDays, Archived: b.Archived, Terms: ts, ChoreLead: &b.ChoreLead, ChoreAssignees: &b.ChoreAssignees}
 }
 
 func apiBillOccurrence(o ledger.BillOccurrence) LedgerBillOccurrence {
@@ -169,6 +169,12 @@ func billInput(in LedgerBillRequest) ledger.BillInput {
 	b.Autopay = in.Autopay != nil && *in.Autopay
 	b.Archived = in.Archived != nil && *in.Archived
 	b.Variable = in.Variable != nil && *in.Variable
+	if in.ChoreLead != nil {
+		b.ChoreLead = *in.ChoreLead
+	}
+	if in.ChoreAssignees != nil {
+		b.ChoreAssignees = *in.ChoreAssignees
+	}
 	if in.GraceDays != nil {
 		b.GraceDays = *in.GraceDays
 	}
