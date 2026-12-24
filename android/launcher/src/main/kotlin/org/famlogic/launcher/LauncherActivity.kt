@@ -48,6 +48,10 @@ import org.famlogic.core.store.KeystoreSessionStore
 import org.famlogic.core.ui.ButtonKind
 import org.famlogic.feature.launcher.LauncherTiles
 import org.famlogic.feature.launcher.LocalLauncherTiles
+import org.famlogic.feature.launcher.LocalAppIcons
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamTheme
 import org.famlogic.feature.launcher.AppDrawer
@@ -68,6 +72,15 @@ private class InstalledApps(private val context: Context) {
             .filter { it.first != context.packageName }
             .distinctBy { it.first }
             .map { (pkg, label) -> AppInfo(if (pkg == dialer) "dialer" else pkg, label) }
+    }
+
+    /** The app's own launcher icon as a picture, or null when it cannot be drawn. Cached, since a list asks again on every scroll. */
+    private val pictures = HashMap<String, ImageBitmap?>()
+    fun icon(id: String): ImageBitmap? = pictures.getOrPut(id) {
+        runCatching {
+            val pm = context.packageManager
+            pm.getApplicationIcon(if (id == "dialer") dialer ?: id else id).toBitmap(96, 96).asImageBitmap()
+        }.getOrNull()
     }
 
     fun intentFor(id: String): Intent? = context.packageManager.getLaunchIntentForPackage(if (id == "dialer") dialer ?: id else id)
@@ -192,7 +205,9 @@ class LauncherActivity : ComponentActivity() {
                 when {
                     apps && !l.global.bedtime -> {
                         BackHandler { apps = false }
-                        AppDrawer(vm.launcher, prefs, ::open, { prefs = it; vm.drawerStore.save(it) })
+                        CompositionLocalProvider(LocalAppIcons provides installed::icon) {
+                            AppDrawer(vm.launcher, prefs, ::open, { prefs = it; vm.drawerStore.save(it) })
+                        }
                     }
                     car.active && !famlogic -> CarHome(vm.car, accountName = main?.me?.username ?: "this account", onOpen = ::openCar, onFamLogic = { famlogic = true })
                     l.global.bedtime || l.global.windDown -> CalmPage(if (l.global.bedtime) "It is bedtime." else "Bedtime is soon.") { apps = false }
