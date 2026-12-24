@@ -10,10 +10,12 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"github.com/pretendgineering/famlogic/server/internal/audit"
 	"math"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -98,6 +100,12 @@ type Service struct {
 	DB       *sql.DB
 	Notify   Notifier
 	Settings SettingsReader
+	// Audit, when set, is told when a carer is named or ended and when a carer reads someone's records. It never holds anything up.
+	Audit interface {
+		RecordLater(ctx context.Context, e audit.Entry)
+	}
+
+	seen sync.Map // carer + person -> when a read was last recorded
 }
 
 func (s *Service) now() time.Time {

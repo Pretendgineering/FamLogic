@@ -2101,6 +2101,60 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HealthCareGrantSections.
+const (
+	HealthCareGrantSectionsConditions HealthCareGrantSections = "conditions"
+	HealthCareGrantSectionsMeasure    HealthCareGrantSections = "measure"
+	HealthCareGrantSectionsMedicines  HealthCareGrantSections = "medicines"
+	HealthCareGrantSectionsSleep      HealthCareGrantSections = "sleep"
+	HealthCareGrantSectionsWater      HealthCareGrantSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the HealthCareGrantSections enum.
+func (e HealthCareGrantSections) Valid() bool {
+	switch e {
+	case HealthCareGrantSectionsConditions:
+		return true
+	case HealthCareGrantSectionsMeasure:
+		return true
+	case HealthCareGrantSectionsMedicines:
+		return true
+	case HealthCareGrantSectionsSleep:
+		return true
+	case HealthCareGrantSectionsWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthCareRecordsSections.
+const (
+	HealthCareRecordsSectionsConditions HealthCareRecordsSections = "conditions"
+	HealthCareRecordsSectionsMeasure    HealthCareRecordsSections = "measure"
+	HealthCareRecordsSectionsMedicines  HealthCareRecordsSections = "medicines"
+	HealthCareRecordsSectionsSleep      HealthCareRecordsSections = "sleep"
+	HealthCareRecordsSectionsWater      HealthCareRecordsSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the HealthCareRecordsSections enum.
+func (e HealthCareRecordsSections) Valid() bool {
+	switch e {
+	case HealthCareRecordsSectionsConditions:
+		return true
+	case HealthCareRecordsSectionsMeasure:
+		return true
+	case HealthCareRecordsSectionsMedicines:
+		return true
+	case HealthCareRecordsSectionsSleep:
+		return true
+	case HealthCareRecordsSectionsWater:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthConditionKind.
 const (
 	HealthConditionKindAllergy   HealthConditionKind = "allergy"
@@ -3217,6 +3271,33 @@ func (e MySettingType) Valid() bool {
 	case List:
 		return true
 	case String:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameHealthCarerRequestSections.
+const (
+	NameHealthCarerRequestSectionsConditions NameHealthCarerRequestSections = "conditions"
+	NameHealthCarerRequestSectionsMeasure    NameHealthCarerRequestSections = "measure"
+	NameHealthCarerRequestSectionsMedicines  NameHealthCarerRequestSections = "medicines"
+	NameHealthCarerRequestSectionsSleep      NameHealthCarerRequestSections = "sleep"
+	NameHealthCarerRequestSectionsWater      NameHealthCarerRequestSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the NameHealthCarerRequestSections enum.
+func (e NameHealthCarerRequestSections) Valid() bool {
+	switch e {
+	case NameHealthCarerRequestSectionsConditions:
+		return true
+	case NameHealthCarerRequestSectionsMeasure:
+		return true
+	case NameHealthCarerRequestSectionsMedicines:
+		return true
+	case NameHealthCarerRequestSectionsSleep:
+		return true
+	case NameHealthCarerRequestSectionsWater:
 		return true
 	default:
 		return false
@@ -7923,6 +8004,9 @@ type DisplayViewer struct {
 	// Identify People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.
 	Identify *bool `json:"identify,omitempty"`
 
+	// IdentifyComplete The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.
+	IdentifyComplete *bool `json:"identifyComplete,omitempty"`
+
 	// IdentifySeconds How long the screen stays identified with nobody touching it. 60 when left out.
 	IdentifySeconds *int `json:"identifySeconds,omitempty"`
 
@@ -8647,6 +8731,47 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HealthCareGrant defines model for HealthCareGrant.
+type HealthCareGrant struct {
+	// CanEnd I may end this access now.
+	CanEnd bool `json:"canEnd"`
+
+	// Carer The membership that may read them.
+	Carer     string `json:"carer"`
+	CreatedAt string `json:"createdAt"`
+
+	// EndsOn A day, when the access ends by itself. Left out when it lasts until it is ended.
+	EndsOn *string `json:"endsOn,omitempty"`
+	Id     string  `json:"id"`
+
+	// Mine The records are mine.
+	Mine     bool                      `json:"mine"`
+	NamedBy  string                    `json:"namedBy"`
+	Sections []HealthCareGrantSections `json:"sections"`
+
+	// Subject The membership the records belong to.
+	Subject string `json:"subject"`
+}
+
+// HealthCareGrantSections defines model for HealthCareGrant.Sections.
+type HealthCareGrantSections string
+
+// HealthCareList defines model for HealthCareList.
+type HealthCareList struct {
+	Grants []HealthCareGrant `json:"grants"`
+}
+
+// HealthCareRecords defines model for HealthCareRecords.
+type HealthCareRecords struct {
+	Conditions []HealthCondition           `json:"conditions"`
+	Entries    []HealthEntry               `json:"entries"`
+	Medicines  []HealthMedicine            `json:"medicines"`
+	Sections   []HealthCareRecordsSections `json:"sections"`
+}
+
+// HealthCareRecordsSections defines model for HealthCareRecords.Sections.
+type HealthCareRecordsSections string
 
 // HealthCondition defines model for HealthCondition.
 type HealthCondition struct {
@@ -10690,6 +10815,24 @@ type MySettingList struct {
 	Settings []MySetting `json:"settings"`
 }
 
+// NameHealthCarerRequest defines model for NameHealthCarerRequest.
+type NameHealthCarerRequest struct {
+	// Carer The membership that may read.
+	Carer string `json:"carer"`
+
+	// EndsOn A day, when the access ends by itself.
+	EndsOn *string `json:"endsOn,omitempty"`
+
+	// Sections Leave out for every section.
+	Sections *[]NameHealthCarerRequestSections `json:"sections,omitempty"`
+
+	// Subject The membership the records belong to. Leave out for my own.
+	Subject *string `json:"subject,omitempty"`
+}
+
+// NameHealthCarerRequestSections defines model for NameHealthCarerRequest.Sections.
+type NameHealthCarerRequestSections string
+
 // NextMeeting defines model for NextMeeting.
 type NextMeeting struct {
 	Meeting *Meeting `json:"meeting,omitempty"`
@@ -11729,19 +11872,22 @@ type RoutineStepDurationKind string
 
 // SafeJourney defines model for SafeJourney.
 type SafeJourney struct {
-	CheckInEveryMin int             `json:"checkInEveryMin"`
-	ClosedAt        string          `json:"closedAt"`
-	Destination     string          `json:"destination"`
-	ExpiresAt       string          `json:"expiresAt"`
-	Extensions      int             `json:"extensions"`
-	GraceMin        int             `json:"graceMin"`
-	Id              string          `json:"id"`
-	Mine            bool            `json:"mine"`
-	NextCheckInAt   string          `json:"nextCheckInAt"`
-	Position        *SafetyPosition `json:"position,omitempty"`
-	Practice        bool            `json:"practice"`
-	ShareLocation   *bool           `json:"shareLocation,omitempty"`
-	StartedAt       string          `json:"startedAt"`
+	CheckInEveryMin int    `json:"checkInEveryMin"`
+	ClosedAt        string `json:"closedAt"`
+	Destination     string `json:"destination"`
+
+	// DetectsArrival True on my own journey when arriving at its place ends it by itself.
+	DetectsArrival *bool           `json:"detectsArrival,omitempty"`
+	ExpiresAt      string          `json:"expiresAt"`
+	Extensions     int             `json:"extensions"`
+	GraceMin       int             `json:"graceMin"`
+	Id             string          `json:"id"`
+	Mine           bool            `json:"mine"`
+	NextCheckInAt  string          `json:"nextCheckInAt"`
+	Position       *SafetyPosition `json:"position,omitempty"`
+	Practice       bool            `json:"practice"`
+	ShareLocation  *bool           `json:"shareLocation,omitempty"`
+	StartedAt      string          `json:"startedAt"`
 
 	// State active, arrived, ended or missed.
 	State     string               `json:"state"`
@@ -11765,7 +11911,10 @@ type SafeJourneyInput struct {
 
 	// Destination A label of up to 80 characters; never coordinates.
 	Destination *string `json:"destination,omitempty"`
-	DurationMin int     `json:"durationMin"`
+
+	// DestinationPlaceId Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers.
+	DestinationPlaceId *string `json:"destinationPlaceId,omitempty"`
+	DurationMin        int     `json:"durationMin"`
 
 	// GraceMin 0 for the default of 10, up to 60.
 	GraceMin *int  `json:"graceMin,omitempty"`
@@ -14294,6 +14443,9 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
+
+// NameHealthCarerJSONRequestBody defines body for NameHealthCarer for application/json ContentType.
+type NameHealthCarerJSONRequestBody = NameHealthCarerRequest
 
 // AddHealthConditionJSONRequestBody defines body for AddHealthCondition for application/json ContentType.
 type AddHealthConditionJSONRequestBody = AddHealthConditionRequest

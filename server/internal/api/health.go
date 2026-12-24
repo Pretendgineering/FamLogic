@@ -14,6 +14,10 @@ import (
 
 // HealthService is the health records the routes use.
 type HealthService interface {
+	NameCarer(ctx context.Context, a records.Actor, in health.CareInput) (health.CareGrant, error)
+	Care(ctx context.Context, a records.Actor) ([]health.CareGrant, error)
+	EndCare(ctx context.Context, a records.Actor, id string) error
+	ReadFor(ctx context.Context, a records.Actor, subject string) (health.CareRecords, error)
 	Add(ctx context.Context, a records.Actor, in health.Input) (health.Entry, error)
 	List(ctx context.Context, a records.Actor, f health.Filter) ([]health.Entry, error)
 	Edit(ctx context.Context, a records.Actor, id string, base int, in health.Edit, changeID string) (health.Entry, error)
@@ -292,4 +296,74 @@ func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) 
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	route("GET /v1/groups/{groupId}/health/care", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := hs.Care(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := HealthCareList{Grants: make([]HealthCareGrant, 0, len(list))}
+		for _, g := range list {
+			out.Grants = append(out.Grants, apiCareGrant(g))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST /v1/groups/{groupId}/health/care", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in NameHealthCarerRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		ci := health.CareInput{Carer: in.Carer, Subject: str(in.Subject), EndsOn: str(in.EndsOn)}
+		if in.Sections != nil {
+			for _, x := range *in.Sections {
+				ci.Sections = append(ci.Sections, string(x))
+			}
+		}
+		g, err := hs.NameCarer(r.Context(), a, ci)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiCareGrant(g))
+	})
+	route("DELETE /v1/groups/{groupId}/health/care/{grantId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := hs.EndCare(r.Context(), a, r.PathValue("grantId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET /v1/groups/{groupId}/health/care/{memberId}/records", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		got, err := hs.ReadFor(r.Context(), a, r.PathValue("memberId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := HealthCareRecords{Sections: []HealthCareRecordsSections{}, Entries: make([]HealthEntry, 0, len(got.Entries)), Medicines: make([]HealthMedicine, 0, len(got.Medicines)), Conditions: make([]HealthCondition, 0, len(got.Conditions))}
+		for _, x := range got.Sections {
+			out.Sections = append(out.Sections, HealthCareRecordsSections(x))
+		}
+		for _, e := range got.Entries {
+			out.Entries = append(out.Entries, apiHealthEntry(e))
+		}
+		for _, m := range got.Medicines {
+			out.Medicines = append(out.Medicines, apiMedicine(m))
+		}
+		for _, c := range got.Conditions {
+			out.Conditions = append(out.Conditions, apiCondition(c))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+}
+
+func apiCareGrant(g health.CareGrant) HealthCareGrant {
+	out := HealthCareGrant{Id: g.ID, Subject: g.SubjectID, Carer: g.CarerID, NamedBy: g.NamedBy, CreatedAt: g.CreatedAt, Mine: g.Mine, CanEnd: g.CanEnd, Sections: make([]HealthCareGrantSections, 0, len(g.Sections))}
+	for _, x := range g.Sections {
+		out.Sections = append(out.Sections, HealthCareGrantSections(x))
+	}
+	if g.EndsOn != "" {
+		e := g.EndsOn
+		out.EndsOn = &e
+	}
+	return out
 }

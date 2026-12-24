@@ -1,9 +1,12 @@
 package safety
 
 import (
+	"context"
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 func TestJourneyIsWaitingUntilSomeoneAcknowledgesAndThenWatched(t *testing.T) {
@@ -133,4 +136,47 @@ func TestJourneyExtendLimitsAndPracticeSendsNothing(t *testing.T) {
 	if _, err := f.c.StartJourney(ctx, f.robin, JourneyInput{DurationMin: 20, Watchers: []string{"mem_nobody"}}); !errors.Is(err, ErrBad) {
 		t.Fatalf("watcher must be in the group: %v", err)
 	}
+}
+
+func TestAJourneyToAPlaceEndsAsArrivedWhenTheyArriveThereAndTellsWatchers(t *testing.T) {
+	f, ctx := newFx(t)
+	f.c.PlaceName = func(_ context.Context, _ records.Actor, p string) (string, bool) {
+		return "School", p == "pl_school"
+	}
+	if _, err := f.c.StartJourney(ctx, f.robin, JourneyInput{DurationMin: 30, DestinationPlaceID: "pl_hidden"}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a place the person cannot see is refused: %v", err)
+	}
+	j, err := f.c.StartJourney(ctx, f.robin, JourneyInput{DurationMin: 30, DestinationPlaceID: "pl_school", Watchers: []string{f.julesMem}})
+	if err != nil || j.Destination != "School" || !j.DetectsArrival {
+		t.Fatalf("the place names the journey when no label is given: %+v %v", j, err)
+	}
+	f.c.WatchJourney(ctx, f.jules, j.ID)
+	f.sent = nil
+	if n, err := f.c.ArrivedAt(ctx, f.group, f.robinMem, "pl_elsewhere", 10.5, 20.25); err != nil || n != 0 {
+		t.Fatalf("a different place changes nothing: %d %v", n, err)
+	}
+	if n, err := f.c.ArrivedAt(ctx, f.group, f.julesMem, "pl_school", 10.5, 20.25); err != nil || n != 0 {
+		t.Fatalf("someone else arriving changes nothing: %d %v", n, err)
+	}
+	f.c.Zones = insideZone(true)
+	if n, err := f.c.ArrivedAt(ctx, f.group, f.robinMem, "pl_school", 10.5, 20.25); err != nil || n != 0 {
+		t.Fatalf("inside a private zone nothing is announced: %d %v", n, err)
+	}
+	f.c.Zones = insideZone(false)
+	if n, err := f.c.ArrivedAt(ctx, f.group, f.robinMem, "pl_school", 10.5, 20.25); err != nil || n != 1 {
+		t.Fatalf("arriving ends it: %d %v", n, err)
+	}
+	mine, _ := f.c.Journeys(ctx, f.robin)
+	if len(mine) != 1 || mine[0].State != JourneyArrived || len(f.sent) != 1 {
+		t.Fatalf("it ended as arrived and the watcher was told once: %+v %v", mine, f.sent)
+	}
+	if n, _ := f.c.ArrivedAt(ctx, f.group, f.robinMem, "pl_school", 10.5, 20.25); n != 0 {
+		t.Fatalf("an ended journey is not ended twice: %d", n)
+	}
+}
+
+type insideZone bool
+
+func (z insideZone) Inside(context.Context, string, string, float64, float64) (bool, error) {
+	return bool(z), nil
 }

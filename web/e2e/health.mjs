@@ -29,6 +29,7 @@ let entries = [];
 let meds = [];
 let doses = [];
 let conds = [];
+let care = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -76,6 +77,19 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname.startsWith('/v1/groups/g1/health/doses/') && req.method() === 'DELETE') {
     calls.push('TAKEBACK');
     doses = doses.filter((d) => d.id !== u.pathname.split('/').pop());
+    return route.fulfill({ status: 204 });
+  }
+  if (u.pathname === '/v1/groups/g1/members') return json({ members: [{ membershipId: 'm1', displayName: 'Robin', isGroupAdmin: true, suspended: false }, { membershipId: 'm2', displayName: 'Jules', isGroupAdmin: false, suspended: false }] });
+  if (u.pathname === '/v1/groups/g1/health/care' && req.method() === 'GET') return json({ grants: care });
+  if (u.pathname === '/v1/groups/g1/health/care' && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`CARE ${b.carer} ${(b.sections ?? []).join('+')}`);
+    care.push({ id: 'hc1', subject: 'm1', carer: b.carer, sections: b.sections, endsOn: b.endsOn, namedBy: 'm1', createdAt: '2026-12-24T00:00:00Z', mine: true, canEnd: true });
+    return json(care[0], 201);
+  }
+  if (u.pathname === '/v1/groups/g1/health/care/hc1' && req.method() === 'DELETE') {
+    calls.push('CAREEND');
+    care = [];
     return route.fulfill({ status: 204 });
   }
   if (u.pathname === '/v1/groups/g1/health/conditions' && req.method() === 'GET') return json({ conditions: conds });
@@ -166,7 +180,20 @@ await page.fill('dialog[open] label:has-text("Details") input', 'hives');
 await page.click('dialog[open] button:has-text("Save")');
 await page.waitForSelector('.conds .card >> text=Peanuts');
 check(calls.includes('COND allergy Peanuts'), 'the allergy was sent');
+// Who can read: it says only you until a carer is named, then names them and can end it.
+await page.click('[role=tab]:has-text("Who can read")');
+await page.waitForSelector('.care >> text=Only you can read your health records');
+await page.click('.care button:has-text("Name a carer")');
+await page.selectOption('dialog[open] label:has-text("Carer") select', 'm2');
+await page.uncheck('dialog[open] label:has-text("measurements") input');
+await page.click('dialog[open] button:has-text("Let them read")');
+await page.waitForSelector('.care >> text=Jules can read your');
+check(calls.includes('CARE m2 water+sleep+medicines+conditions'), 'the carer and the chosen sections were sent: ' + calls.filter((c) => c.startsWith('CARE')).join('|'));
+check(!(await page.locator('.care').textContent()).includes('Only you can read'), 'it stops saying only you');
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+await page.click('.care button:has-text("End access for Jules")');
+await page.waitForSelector('.care >> text=Only you can read your health records');
+check(calls.includes('CAREEND'), 'the access was ended');
 check(lines.length === 0, 'no console errors: ' + lines.join('|'));
 await browser.close();
 server.close();

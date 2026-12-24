@@ -101,3 +101,27 @@ export function nearDose(doses: { at: string; outcome: string }[], at: string, g
   }
   return best;
 }
+
+export const sectionLabels: Record<string, string> = {
+  measure: 'measurements',
+  water: 'water',
+  sleep: 'sleep',
+  medicines: 'medicines',
+  conditions: 'allergies and conditions',
+};
+export const allSections = ['measure', 'water', 'sleep', 'medicines', 'conditions'];
+
+/** "medicines", "water and sleep", "measurements, water and sleep", or "everything". */
+export function sectionWords(sections: string[]): string {
+  if (allSections.every((x) => sections.includes(x))) return 'everything';
+  const names = allSections.filter((x) => sections.includes(x)).map((x) => sectionLabels[x]);
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/** The line that says who can read a person's records, shown before they add anything. */
+export function whoReads(grants: { mine: boolean; carer: string; sections: string[]; endsOn?: string }[], nameOf: (id: string) => string): string[] {
+  const mine = grants.filter((g) => g.mine);
+  if (mine.length === 0) return ['Only you can read your health records. No one else, a Group Admin included.'];
+  return mine.map((g) => `${nameOf(g.carer)} can read your ${sectionWords(g.sections)}${g.endsOn ? ` until ${g.endsOn}` : ''}.`);
+}

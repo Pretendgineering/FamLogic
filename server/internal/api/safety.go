@@ -365,7 +365,7 @@ func safetyRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SafetyService) 
 			ws = *in.Watchers
 		}
 		j, err := ss.StartJourney(r.Context(), a, safety.JourneyInput{Destination: derefString(in.Destination), DurationMin: in.DurationMin, CheckInEvery: derefInt(in.CheckInEveryMin),
-			GraceMin: derefInt(in.GraceMin), Watchers: ws, Practice: in.Practice != nil && *in.Practice, ShareLocation: in.ShareLocation != nil && *in.ShareLocation})
+			GraceMin: derefInt(in.GraceMin), Watchers: ws, Practice: in.Practice != nil && *in.Practice, ShareLocation: in.ShareLocation != nil && *in.ShareLocation, DestinationPlaceID: derefString(in.DestinationPlaceId)})
 		if err != nil {
 			fail(w, err)
 			return
@@ -534,6 +534,7 @@ func apiSafeJourney(j safety.Journey) SafeJourney {
 	}
 	out.ShareLocation = &j.ShareLocation
 	out.Position = apiPosition(j.Position)
+	out.DetectsArrival = &j.DetectsArrival
 	return out
 }
 
