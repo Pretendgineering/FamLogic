@@ -27,8 +27,13 @@ RUN LDFLAGS="-s -w"; \
     CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "$LDFLAGS" -o /out/famlogic ./cmd/famlogic \
  && mkdir /out/data /out/keys
 
+# The release workflow passes the signed Android apps and their apps.json as the build context named "apps"
+# (--build-context apps=<folder>). A build from source has none, so this stays empty and the server offers no apps.
+FROM scratch AS apps
+
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/famlogic /famlogic
+COPY --from=apps / /apps/
 # A new volume mounted here starts owned by the non-root user.
 COPY --from=build --chown=65532:65532 /out/data /data
 # The key mount is a second volume (or a Docker secret folder), never inside /data.
