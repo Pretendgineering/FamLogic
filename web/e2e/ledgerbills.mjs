@@ -1,6 +1,6 @@
-// Browser checks for importing a statement (S28 task 3): a file is chosen, the preview marks what is new and what may already be
-// there, only the ticked rows are sent, and a file whose date order is unclear asks for it before reading. Phone and desktop
-// width; the API is mocked in memory.
+// Browser checks for the Bills screen (S28 task 4b/4c): due and settled lists, the part-paid amount, paying, skipping,
+// removing a payment, adding a bill, and the family's bills tab at its own address. Phone and desktop width; the API is
+// mocked in memory.
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
