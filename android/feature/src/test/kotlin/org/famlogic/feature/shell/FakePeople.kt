@@ -24,6 +24,8 @@ class FakePeople(
     val calls = mutableListOf<String>()
     private fun check() { failWith?.let { throw it } }
 
+    var colors = mapOf("m-3" to "#26c6da")
+    override suspend fun colors(groupId: String) = colors
     override suspend fun members(groupId: String) = members.also { check() }
     override suspend fun presets(groupId: String) = cedarPresets
     override suspend fun invitations(groupId: String) = invitations

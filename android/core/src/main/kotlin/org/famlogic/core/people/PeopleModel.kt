@@ -33,12 +33,16 @@ interface PeopleBackend {
     suspend fun approve(groupId: String, membershipId: String)
     suspend fun decline(groupId: String, membershipId: String)
     suspend fun setPreset(groupId: String, membershipId: String, preset: String)
+    /** Each person's own colour from their profile, by membership id, for their badge. */
+    suspend fun colors(groupId: String): Map<String, String> = emptyMap()
 }
 
 class ApiPeopleBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultClient) : PeopleBackend {
     private val groups = GroupsApi(baseUrl, client)
     private val policy = PolicyApi(baseUrl, client)
 
+    private val profiles = org.famlogic.core.api.apis.ProfilesApi(baseUrl, client)
+    override suspend fun colors(groupId: String): Map<String, String> = guarded { profiles.listProfiles(groupId).profiles.filter { it.member.isNotEmpty() }.associate { it.member to it.color } }
     override suspend fun members(groupId: String) = guarded { groups.listMembers(groupId).members }
     override suspend fun presets(groupId: String) = guarded { policy.listGroupPresets(groupId).presets }
     override suspend fun invitations(groupId: String) = guarded { groups.listInvitations(groupId).invitations }
@@ -76,6 +80,10 @@ data class PeopleState(
     val needsApproval: Boolean = false,
     /** The member whose role choices are open. */
     val choosingFor: String? = null,
+    /** Each person's colour, by membership id. */
+    val colors: Map<String, String> = emptyMap(),
+    /** The person whose row is open. */
+    val open: String? = null,
 ) {
     val pending: List<InvitationStatus> get() = invitations.filter { it.status == InvitationStatus.Status.InvitationPending }
     fun roleLabel(id: String?) = presets.firstOrNull { it.id == id }?.label ?: id.orEmpty()
@@ -110,7 +118,8 @@ class PeopleModel(
                 val admin = g.isGroupAdmin
                 val presets = if (admin) b.presets(g.groupId) else emptyList()
                 val invites = if (admin) b.invitations(g.groupId) else emptyList()
-                _state.update { it.copy(members = members, presets = presets, invitations = invites, loading = false, error = "") }
+                val colors = runCatching { b.colors(g.groupId) }.getOrDefault(emptyMap())
+                _state.update { it.copy(members = members, presets = presets, invitations = invites, colors = colors, loading = false, error = "") }
             } catch (p: ShellProblem) {
                 if (p.signedOut) onSignedOut()
                 _state.update { it.copy(loading = false, error = p.message ?: "Something went wrong.") }
@@ -118,6 +127,7 @@ class PeopleModel(
         }
     }
 
+    fun toggle(membershipId: String) = _state.update { it.copy(open = if (it.open == membershipId) null else membershipId, choosingFor = null) }
     fun startRole(id: String) = _state.update { it.copy(startRole = id) }
     fun needsApproval(on: Boolean) = _state.update { it.copy(needsApproval = on) }
     fun chooseRoleFor(membershipId: String?) = _state.update { it.copy(choosingFor = if (it.choosingFor == membershipId) null else membershipId) }
@@ -154,4 +164,40 @@ class PeopleModel(
         b.setPreset(g, m.membershipId, preset)
         _state.update { it.copy(choosingFor = null) }
     }
+}
+
+/** How the family page groups people, the same as the web: by kind of person, then everyone else. */
+object PeopleWords {
+    class Section(val title: String, val note: String, val ids: List<String>)
+
+    val sections = listOf(
+        Section("Adults", "Everything for themselves; others' personal things only when shared with them.", listOf("adult", "grandparent")),
+        Section("Older children", "Sign in with a password. A parent sets what they can use.", listOf("teenager", "older_child")),
+        Section("Younger children", "Use the family's devices. A parent sets what they can use.", listOf("younger_child")),
+    )
+    val rest = Section("Friends and others", "People who see only what is shared with them.", emptyList())
+
+    fun bucket(m: Member): String {
+        if (m.isGroupAdmin) return "Adults"
+        val hit = sections.firstOrNull { m.preset != null && m.preset in it.ids }
+        return hit?.title ?: if (m.preset != null) rest.title else "Adults"
+    }
+
+    /** The sections that have someone in them, in order. */
+    fun grouped(members: List<Member>): List<Pair<Section, List<Member>>> =
+        (sections + rest).map { s -> s to members.filter { bucket(it) == s.title } }.filter { it.second.isNotEmpty() }
+
+    private val fallback = listOf("#8e24aa", "#d81bd8", "#26c6da", "#ef6c00", "#2e7d32", "#1565c0", "#c62828", "#6d4c41")
+    private val hex = Regex("^#[0-9a-fA-F]{6}$")
+
+    /** A person's own colour, or one of the set when they have not chosen. */
+    fun colorOf(own: String?, index: Int): String = if (own != null && hex.matches(own)) own else fallback[index % fallback.size]
+
+    /** Dark letters on a light badge, white on a dark one. */
+    fun lightInk(color: String): Boolean {
+        val n = color.removePrefix("#").toInt(16)
+        return 0.2126 * ((n shr 16) and 255) + 0.7152 * ((n shr 8) and 255) + 0.0722 * (n and 255) > 150
+    }
+
+    fun letter(name: String): String = name.trim().codePoints().findFirst().let { if (it.isPresent) String(Character.toChars(it.asInt)).uppercase() else "?" }
 }

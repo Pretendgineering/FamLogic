@@ -79,6 +79,9 @@ class CalendarTest {
         rule.onRoot().captureRoboImage(File(out, "$name.png").path)
     }
 
+    /** The calendars and their settings sit behind one button, so the month grid starts near the top. */
+    private fun openSettings() { rule.onNodeWithContentDescription("Calendar settings").performClick(); rule.waitForIdle() }
+
     private fun shown(text: String, n: Int) = rule.onAllNodesWithText(text, useUnmergedTree = true).assertCountEquals(n)
 
     private fun editor(backend: FakeCalendar, target: EventTarget) =
@@ -141,6 +144,7 @@ class CalendarTest {
         rule.onNodeWithText("Heads-up").assertExists()
         rule.onNodeWithText("! Ada's recital: nobody is driving the drop-off yet").assertExists()
         rule.onNodeWithText("Routines").assertDoesNotExist()
+        openSettings()
         rule.onNodeWithText("Show routines").performClick()
         rule.waitForIdle()
         rule.onNodeWithText(org.famlogic.core.calendar.CalDates.time(java.time.OffsetDateTime.parse("2026-12-23T07:00:00Z"), utc) + "  Morning routine (Jonas)").assertExists()
@@ -157,6 +161,7 @@ class CalendarTest {
         show(m)
         rule.waitForIdle()
         shown("Ada's recital", 1)
+        openSettings()
         rule.onNodeWithContentDescription("Show Mira's own").performClick()
         rule.waitForIdle()
         assertEquals(listOf("cal-2"), b.hiddenNow)
@@ -170,6 +175,7 @@ class CalendarTest {
         show(m)
         rule.waitForIdle()
         b.failWith = ShellProblem("You cannot change that.")
+        openSettings()
         rule.onNodeWithContentDescription("Show Mira's own").performClick()
         rule.waitForIdle()
         assertEquals(emptyList<String>(), m.state.value.hidden)
@@ -194,6 +200,7 @@ class CalendarTest {
         show(m)
         rule.waitForIdle()
         shown("Mira's birthday", 1)
+        openSettings()
         rule.onNodeWithContentDescription("Show Birthdays").performClick()
         rule.waitForIdle()
         assertEquals(listOf("layer:birthdays"), m.state.value.hidden)
@@ -216,7 +223,7 @@ class CalendarTest {
         show(m)
         rule.waitForIdle()
         val before = b.windows.size
-        rule.onAllNodesWithText("Next").filter(hasClickAction()).onFirst().performClick()
+        rule.onNodeWithContentDescription("Next").performClick()
         rule.waitForIdle()
         assertEquals(LocalDate.of(2027, 1, 22), m.state.value.anchor)
         assertTrue(b.windows.size > before)
@@ -242,6 +249,7 @@ class CalendarTest {
         val m = model(b)
         show(m)
         rule.waitForIdle()
+        openSettings()
         rule.onAllNodesWithText("New calendar").filter(hasClickAction()).onFirst().performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Calendar name").performTextInput("Cedar trips")
