@@ -57,27 +57,30 @@
 
 <Card title="Tools">
   {#if error}<Banner kind="error">{error}</Banner>{/if}
-  <p class="quiet">{toolCount(list)}</p>
-  <ul class="list">
+  <p class="quiet count">{toolCount(list)}</p>
+  <ul class="rows">
     {#each shownTools as t (t.id)}
       <li class="tool">
-        <div class="grow">
-          <div class="title">{t.label}</div>
-          <div class="quiet">{t.description}</div>
-          <div class="quiet">{whatItDoes(t, group.isGroupAdmin)}</div>
-          {#if shortcutNote(t)}<div class="quiet">{shortcutNote(t)}</div>{/if}
-        </div>
-        <div class="acts">
-          {#if group.isGroupAdmin && t.available}
-            <Button busy={busy === 'e' + t.id} variant={t.enabled ? 'secondary' : 'primary'} onclick={() => act('e' + t.id, () => api.setToolEnabled(group.groupId, t.id, !t.enabled))}>{t.enabled ? `Switch off ${t.label}` : `Switch on ${t.label}`}</Button>
-          {/if}
+        <div class="head">
+          <div class="grow">
+            <div class="title">{t.label}</div>
+            <div class="quiet">{t.description}</div>
+            {#if !t.available}<div class="quiet">{whatItDoes(t, group.isGroupAdmin)}</div>{/if}
+          </div>
           {#if t.enabled && (t.id === 'timers' || t.id === 'timelines' || t.id === 'progress' || t.id === 'meeting')}
-            <Button onclick={() => (open = open === t.id ? '' : t.id)}>{open === t.id ? `Close ${t.label}` : `Open ${t.label}`}</Button>
-          {/if}
-          {#if t.available}
-            <Button variant="secondary" busy={busy === 'h' + t.id} onclick={() => act('h' + t.id, () => api.setToolHidden(group.groupId, t.id, !t.hidden))}>{t.hidden ? `Show my ${t.label} shortcut` : `Hide my ${t.label} shortcut`}</Button>
+            <Button variant="secondary" onclick={() => (open = open === t.id ? '' : t.id)}>{open === t.id ? `Close ${t.label}` : `Open ${t.label}`}</Button>
           {/if}
         </div>
+        {#if t.available}
+          <div class="opts">
+            {#if group.isGroupAdmin}
+              <label class="check"><input type="checkbox" checked={t.enabled} disabled={busy === 'e' + t.id} onchange={() => act('e' + t.id, () => api.setToolEnabled(group.groupId, t.id, !t.enabled))} /> On for this group</label>
+              <p class="quiet">{whatItDoes(t, true)}</p>
+            {/if}
+            <label class="check"><input type="checkbox" checked={!t.hidden} disabled={busy === 'h' + t.id} onchange={() => act('h' + t.id, () => api.setToolHidden(group.groupId, t.id, !t.hidden))} /> Show my shortcut</label>
+            {#if t.hidden}<p class="quiet">{shortcutNote(t)}</p>{/if}
+          </div>
+        {/if}
         {#if open === t.id && t.id === 'timers'}
           <div class="space"><Timers {api} {group} {members} {refresh} /></div>
         {:else if open === t.id && t.id === 'meeting'}
@@ -93,11 +96,16 @@
 </Card>
 
 <style>
-  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); min-width: 0; }
-  .tool { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); }
+  /* Rows divided by lines, never boxes: dividers between items only. */
+  .rows { list-style: none; margin: 0; padding: 0; display: grid; min-width: 0; }
+  .tool { display: grid; gap: var(--s2); padding: var(--s3) 0; min-width: 0; }
+  .tool + .tool { border-top: 1px solid var(--c-line); }
+  .tool:first-child { padding-top: 0; }
+  .head { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
   .grow { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
   .title { font-weight: 600; }
-  .quiet { color: var(--c-muted); font-size: var(--font-hint); }
-  .acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
-  .space { flex-basis: 100%; min-width: 0; max-width: 100%; }
+  .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); overflow-wrap: anywhere; }
+  .count { margin-bottom: var(--s3); }
+  .opts { display: grid; gap: var(--s1); min-width: 0; }
+  .space { min-width: 0; max-width: 100%; }
 </style>

@@ -11,6 +11,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import Tabs from '../ui/Tabs.svelte';
   import ChoreSetup from './ChoreSetup.svelte';
   import ChoreDays from './ChoreDays.svelte';
   import Rewards from './Rewards.svelte';
@@ -141,16 +142,17 @@
     loading = true;
     void load();
   }
+  const tabs = $derived([
+    { id: 'open', label: 'To do' },
+    { id: 'done', label: 'Done' },
+    { id: 'stars', label: 'Stars' },
+    ...(canSee ? [{ id: 'fair', label: 'Fairness' }] : []),
+  ]);
 </script>
 
 <section class="chores" aria-label="Chores">
   <div class="top">
-    <div class="seg" role="group" aria-label="Show">
-      <button type="button" aria-pressed={view === 'open'} onclick={() => switchView('open')}>To do</button>
-      <button type="button" aria-pressed={view === 'done'} onclick={() => switchView('done')}>Done</button>
-      <button type="button" aria-pressed={view === 'stars'} onclick={() => (view = 'stars')}>Stars</button>
-      {#if canSee}<button type="button" aria-pressed={view === 'fair'} onclick={() => (view = 'fair')}>Fairness</button>{/if}
-    </div>
+    <Tabs {tabs} selected={view} onselect={(id) => (id === 'open' || id === 'done' ? switchView(id) : (view = id as typeof view))} />
     {#if view === 'open' || view === 'done'}<Button onclick={() => (setup = true)}>New chore</Button>{/if}
   </div>
   {#if view === 'stars'}
@@ -298,24 +300,14 @@
 <style>
   .chores { display: grid; gap: var(--s3); }
   .top { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
-  .seg { display: inline-flex; border: 2px solid var(--c-line); border-radius: var(--r-field); overflow: hidden; }
-  .seg button {
-    font: inherit;
-    min-height: var(--control-min);
-    padding: 0 var(--s4);
-    border: 0;
-    background: var(--c-surface);
-    color: var(--c-text);
-    cursor: pointer;
-  }
-  .seg button[aria-pressed='true'] { background: var(--c-accent); color: var(--c-on-accent); font-weight: 700; }
-  .panel { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s3); background: var(--c-surface); }
+  .panel, .list { background: var(--c-surface); border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent); border-radius: var(--r-card); padding: var(--s3) var(--s4); box-shadow: var(--shadow); }
   h3 { margin: 0 0 var(--s2); font-size: var(--font-card); }
   .plain { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
   .plain li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
   .grow { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
-  .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
-  .card { display: flex; gap: var(--s2); align-items: flex-start; background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); }
+  .list { list-style: none; margin: 0; display: grid; }
+  .card { display: flex; gap: var(--s2); align-items: flex-start; padding: var(--s2) 0; }
+  .list > .card + .card { border-top: 1px solid var(--c-line); }
   .main { flex: 1; min-width: 0; padding-top: var(--s2); }
   .title { font-weight: 600; overflow-wrap: anywhere; }
   .done .title { color: var(--c-muted); }

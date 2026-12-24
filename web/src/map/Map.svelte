@@ -7,6 +7,7 @@
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
+  import Tabs from '../ui/Tabs.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Journeys from './Journeys.svelte';
   import MapPicture from './MapPicture.svelte';
@@ -17,6 +18,14 @@
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
+  // One view at a time: where people and places are, private zones, history, then journeys.
+  let tab = $state('people');
+  const tabs = [
+    { id: 'people', label: 'People and places' },
+    { id: 'zones', label: 'Private zones' },
+    { id: 'history', label: 'History' },
+    { id: 'journeys', label: 'Journeys' },
+  ];
   let members = $state<Member[]>([]);
   let places = $state<Place[]>([]);
   let people = $state<LocationPerson[]>([]);
@@ -176,16 +185,19 @@
   }
 </script>
 
-<Card title="Map">
-  <section class="map" aria-label="Map">
+<Tabs {tabs} bind:selected={tab} />
+
+{#if tab === 'people'}
+<section class="map" aria-label="Map">
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#if note}<Banner kind="info">{note}</Banner>{/if}
 
+    <Card title="Sharing with me">
+    <div class="stack">
     {#if services?.tiles && points.length > 0}
       <MapPicture {points} template={services.tileUrl} attribution={services.attribution} />
     {/if}
 
-    <h3>Sharing with me</h3>
     {#if loaded && people.length === 0}
       <EmptyState what="Nobody is sharing with you yet." />
     {:else}
@@ -195,8 +207,11 @@
         {/each}
       </ul>
     {/if}
+    </div>
+    </Card>
 
-    <h3>My sharing</h3>
+    <Card title="My sharing">
+    <div class="stack">
     {#if draft}
       <p class="quiet" role="status">{set?.sharing ? `You are sharing${viewers.length ? ` with ${viewers.length} ${viewers.length === 1 ? 'person' : 'people'}` : ''}, ${precisionWords[draft.precision]}.` : set?.pausedUntil && new Date(set.pausedUntil) > new Date() ? 'Your sharing is paused.' : 'You are not sharing your position.'}</p>
       <label class="check"><input type="checkbox" bind:checked={draft.enabled} /> Share my position with this group</label>
@@ -244,14 +259,17 @@
         {/if}
       </div>
       {#if set?.sharing}
-        <h4>Who can see me now</h4>
+        <h3>Who can see me now</h3>
         {#if viewers.length === 0}<p class="quiet">Nobody.</p>{:else}
           <ul class="plain">{#each viewers as v (v.membershipId)}<li>{name(v.membershipId)} <span class="quiet">{precisionWords[v.precision]}</span></li>{/each}</ul>
         {/if}
       {/if}
     {/if}
+    </div>
+    </Card>
 
-    <h3>Places</h3>
+    <Card title="Places">
+    <div class="stack">
     {#if loaded && places.length === 0}
       <EmptyState what="No saved places yet." />
     {:else}
@@ -265,14 +283,16 @@
       </ul>
     {/if}
     <div class="acts"><Button variant="secondary" onclick={() => (adding = true)}>Add a place</Button></div>
+    </div>
+    </Card>
   </section>
-</Card>
-
-<PrivacyZones {api} {group} />
-
-<History {api} {group} {members} />
-
-<Journeys {api} {group} {members} {places} {refresh} />
+{:else if tab === 'zones'}
+  <PrivacyZones {api} {group} />
+{:else if tab === 'history'}
+  <History {api} {group} {members} />
+{:else}
+  <Journeys {api} {group} {members} {places} {refresh} />
+{/if}
 
 {#if adding}
   <Dialog open={true} title="Add a place" onclose={() => (adding = false)}>
@@ -302,8 +322,8 @@
 
 <style>
   .map { display: grid; gap: var(--s3); min-width: 0; }
-  h3 { margin: var(--s3) 0 0; font-size: var(--font-card); }
-  h4 { margin: var(--s2) 0 0; }
+  .stack { display: grid; gap: var(--s3); min-width: 0; }
+  h3 { margin: var(--s2) 0 0; font-size: var(--font-body); }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
   .row { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
   .quiet { color: var(--c-muted); font-size: var(--font-hint); overflow-wrap: anywhere; }
