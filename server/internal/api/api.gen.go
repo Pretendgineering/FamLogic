@@ -5444,6 +5444,13 @@ type AddChoreAbsenceRequest struct {
 	Until    string  `json:"until"`
 }
 
+// AddDietarySwapRequest defines model for AddDietarySwapRequest.
+type AddDietarySwapRequest struct {
+	InsteadOf string  `json:"insteadOf"`
+	Note      *string `json:"note,omitempty"`
+	Use       string  `json:"use"`
+}
+
 // AddHabitRequest defines model for AddHabitRequest.
 type AddHabitRequest struct {
 	Explanation *string             `json:"explanation,omitempty"`
@@ -8127,7 +8134,10 @@ type DietaryCheckResult struct {
 	Conflicts []DietaryConflict `json:"conflicts"`
 	Diners    int               `json:"diners"`
 	Note      string            `json:"note"`
-	Unchecked []string          `json:"unchecked"`
+
+	// SwapNote Set when any conflict carries swaps: says a swap is from the group's own list and does not make a meal safe.
+	SwapNote  *string  `json:"swapNote,omitempty"`
+	Unchecked []string `json:"unchecked"`
 }
 
 // DietaryConflict defines model for DietaryConflict.
@@ -8137,7 +8147,25 @@ type DietaryConflict struct {
 	Label      string `json:"label"`
 	Level      string `json:"level"`
 	Person     string `json:"person"`
-	Tag        string `json:"tag"`
+
+	// Swaps The group's own swaps for this ingredient, from its swap list. They sit beside the conflict and never clear it.
+	Swaps *[]DietarySwap `json:"swaps,omitempty"`
+	Tag   string         `json:"tag"`
+}
+
+// DietarySwap defines model for DietarySwap.
+type DietarySwap struct {
+	By        string `json:"by"`
+	Id        string `json:"id"`
+	InsteadOf string `json:"insteadOf"`
+	Note      string `json:"note"`
+	Use       string `json:"use"`
+}
+
+// DietarySwapList defines model for DietarySwapList.
+type DietarySwapList struct {
+	Note  string        `json:"note"`
+	Swaps []DietarySwap `json:"swaps"`
 }
 
 // DietaryTag defines model for DietaryTag.
@@ -15184,6 +15212,9 @@ type CancelGroupDeletionJSONRequestBody = ConfirmRequest
 
 // CheckDietaryJSONRequestBody defines body for CheckDietary for application/json ContentType.
 type CheckDietaryJSONRequestBody = DietaryCheckRequest
+
+// AddDietarySwapJSONRequestBody defines body for AddDietarySwap for application/json ContentType.
+type AddDietarySwapJSONRequestBody = AddDietarySwapRequest
 
 // CreateDietaryTagJSONRequestBody defines body for CreateDietaryTag for application/json ContentType.
 type CreateDietaryTagJSONRequestBody = CreateDietaryTagRequest

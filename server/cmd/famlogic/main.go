@@ -305,7 +305,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		d, err := policySvc.Check(ctx, account, group, area, "view")
 		return d.Allowed, err
 	}
-	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
+	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc, DB: db}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	dayProfileSvc := &dayprofiles.Service{DB: db, Allow: recordsSvc.Allow}
 	taskSvc.Kind = dayProfileSvc.KindOn

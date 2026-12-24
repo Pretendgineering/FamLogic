@@ -2140,6 +2140,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/dietary-swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The group's food swap list
+         * @description The group's own list of instead-of-X-use-Y swaps. It starts empty; FamLogic ships none. Anyone who may view dietary information sees it.
+         */
+        get: operations["listDietarySwaps"];
+        put?: never;
+        /**
+         * Add a swap
+         * @description Needs the right to change shared dietary information. A swap is only a suggestion beside a flagged ingredient: it never clears a conflict or makes a meal safe.
+         */
+        post: operations["addDietarySwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/dietary-swaps/{swapId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                swapId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a swap
+         * @description Meals that already record the swap keep what they recorded.
+         */
+        delete: operations["deleteDietarySwap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/dietary-tags/{tagId}": {
         parameters: {
             query?: never;
@@ -14323,12 +14372,32 @@ export interface components {
             label: string;
             kind: string;
             level: string;
+            /** @description The group's own swaps for this ingredient, from its swap list. They sit beside the conflict and never clear it. */
+            swaps?: components["schemas"]["DietarySwap"][];
+        };
+        DietarySwap: {
+            id: string;
+            insteadOf: string;
+            use: string;
+            note: string;
+            by: string;
+        };
+        DietarySwapList: {
+            swaps: components["schemas"]["DietarySwap"][];
+            note: string;
+        };
+        AddDietarySwapRequest: {
+            insteadOf: string;
+            use: string;
+            note?: string;
         };
         DietaryCheckResult: {
             conflicts: components["schemas"]["DietaryConflict"][];
             unchecked: string[];
             diners: number;
             note: string;
+            /** @description Set when any conflict carries swaps: says a swap is from the group's own list and does not make a meal safe. */
+            swapNote?: string;
         };
         MaintenanceRule: {
             id: string;
@@ -25744,6 +25813,165 @@ export interface operations {
                 };
             };
             /** @description No such group, person or tag, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDietarySwaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swaps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietarySwapList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addDietarySwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDietarySwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The swap. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietarySwap"];
+                };
+            };
+            /** @description Not valid, or already on the list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDietarySwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                swapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or swap, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
