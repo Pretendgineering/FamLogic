@@ -49,6 +49,16 @@ type Item struct {
 	Count                                               int
 }
 
+// PreviewOf is the preview level a row is shown at. An urgent SOS is always shown as one, whatever the person's
+// preview level: a hidden level would otherwise turn it into an unnamed alert that cannot open its page or be
+// answered (Taylor, 24 December 2026). It reveals the kind and the SOS's own id and nothing about who or where.
+func PreviewOf(category, priority, preview string) string {
+	if category == "sos" && priority == Urgent {
+		return "full"
+	}
+	return preview
+}
+
 // Chat alerts come in bursts, so they are gathered: while one is still waiting for a device, the next message in
 // the same conversation joins it; once a person has more than BurstAfter unread, further messages stay quiet for
 // BurstQuiet after the last alert. Urgent and important notices are never gathered or held.

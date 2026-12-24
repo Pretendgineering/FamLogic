@@ -109,6 +109,23 @@ func TestADeviceReadsItsAlertsAtTheirPreviewLevelAndConfirmsThem(t *testing.T) {
 	}
 }
 
+func TestAnUrgentSosAlwaysSaysItIsOneEvenAtTheHiddenLevel(t *testing.T) {
+	it := notify.Item{ID: "n1", GroupID: "g", Category: "sos", RecordRef: "sos_1", Preview: "hidden", Priority: "urgent"}
+	got := shown(it)
+	if got.Category == nil || *got.Category != "sos" || got.RecordRef == nil || *got.RecordRef != "sos_1" {
+		t.Fatalf("a hidden SOS must still name itself so its page can open: %+v", got)
+	}
+	for _, other := range []notify.Item{
+		{ID: "n2", GroupID: "g", Category: "sos", RecordRef: "sos_1", Preview: "hidden", Priority: "important"},
+		{ID: "n3", GroupID: "g", Category: "chat", RecordRef: "conv_1", Preview: "hidden", Priority: "urgent"},
+		{ID: "n4", GroupID: "g", Category: "safety", RecordRef: "a_1", Preview: "hidden", Priority: "urgent"},
+	} {
+		if g := shown(other); g.Category != nil || g.RecordRef != nil {
+			t.Fatalf("only an urgent SOS is exempt from the hidden level: %+v", g)
+		}
+	}
+}
+
 func TestAChatCountShowsOnlyWhereTheCategoryDoes(t *testing.T) {
 	it := notify.Item{ID: "n1", GroupID: "g", Category: "chat", RecordRef: "conv_1", Preview: "full", Priority: "normal", Count: 4}
 	if got := shown(it); got.Count == nil || *got.Count != 4 {

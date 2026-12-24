@@ -21,7 +21,7 @@ type Outbox interface {
 // sender adds the category and full adds the record. The same rule as the Web Push payload.
 func shown(it notify.Item) NotificationItem {
 	n := NotificationItem{Id: it.ID, GroupId: it.GroupID, Priority: NotificationItemPriority(it.Priority), CreatedAt: it.CreatedAt}
-	switch it.Preview {
+	switch notify.PreviewOf(it.Category, it.Priority, it.Preview) {
 	case "full":
 		n.Category, n.RecordRef = &it.Category, &it.RecordRef
 	case "sender":
