@@ -72,7 +72,7 @@ class SosAlertActivity : ComponentActivity() {
         val group = intent.getStringExtra(EXTRA_GROUP).orEmpty()
         val sos = intent.getStringExtra(EXTRA_SOS).orEmpty()
         notificationId = intent.getIntExtra(EXTRA_NOTIFICATION, 0)
-        page = SosPage({ backend?.safety }, group, sos)
+        page = SosPage({ backend?.safety }, group, sos, { backend?.contacts })
         val prefs = SharedPrefsSettings(this).load()
         setContent {
             FamTheme(prefs) {
@@ -81,6 +81,7 @@ class SosAlertActivity : ComponentActivity() {
                     onSeen = { answer { page.seen() } },
                     onWay = { m -> answer { page.onMyWay(m) } },
                     onDirections = ::directions,
+                    onCall = ::call,
                     onOpen = { startActivity(packageManager.getLaunchIntentForPackage(packageName)); finish() },
                     onClose = ::finish,
                 )
@@ -113,6 +114,20 @@ class SosAlertActivity : ComponentActivity() {
     /** Stops the repeating sound by taking the notification away. */
     private fun stopRinging() {
         if (notificationId != 0) getSystemService(NotificationManager::class.java).cancel(notificationId)
+    }
+
+    /** Opens the dialer with the number filled in. It never places the call, and it never calls emergency services. */
+    private fun call() {
+        val n = view.callNumber.takeIf { it.isNotEmpty() } ?: return
+        val open = { runCatching { startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", n, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (keyguard.isKeyguardLocked) {
+            keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() { open() }
+            })
+        } else {
+            open()
+        }
     }
 
     private fun directions() {
@@ -153,6 +168,7 @@ private fun SosScreen(
     onSeen: () -> Unit,
     onWay: (Int) -> Unit,
     onDirections: () -> Unit,
+    onCall: () -> Unit,
     onOpen: () -> Unit,
     onClose: () -> Unit,
 ) {
@@ -185,6 +201,7 @@ private fun SosScreen(
                 else -> {
                     FamButton(SosWords.SEEN, onSeen, Modifier.fillMaxWidth(), kind = ButtonKind.Tonal, busy = busy, enabled = view.loaded)
                     FamButton(SosWords.ON_MY_WAY, { choosing = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Tonal, enabled = view.loaded && !busy)
+                    if (view.canCall) FamButton(SosWords.call(view.callName.ifBlank { "them" }), onCall, Modifier.fillMaxWidth(), kind = ButtonKind.Tonal)
                     if (view.canDirections) FamButton(SosWords.DIRECTIONS, onDirections, Modifier.fillMaxWidth(), kind = ButtonKind.Tonal)
                 }
             }

@@ -1,6 +1,8 @@
 package org.famlogic.core.alerts
 
 import kotlinx.coroutines.test.runTest
+import org.famlogic.core.api.models.Contact
+import org.famlogic.core.api.models.ContactDetail
 import org.famlogic.core.api.models.SafetyPosition
 import org.famlogic.core.api.models.SafetySos
 import org.famlogic.core.api.models.SafetySosRecipient
@@ -178,6 +180,30 @@ class SosPageTest {
         assertTrue(SosPage({ Fake(listOf(sos(position = p))) }, "g", "sos_1").load().canDirections)
         assertFalse(SosPage({ Fake(listOf(sos())) }, "g", "sos_1").load().canDirections)
         assertFalse(SosPage({ Fake(listOf(sos(state = SafetySos.State.resolved, position = p))) }, "g", "sos_1").load().canDirections)
+    }
+
+    private fun card(name: String, member: String, vararg d: Pair<ContactDetail.Kind, String>) = Contact(
+        id = "c_$name", revision = 1, name = name, nickname = "", organization = "", title = "", relationship = "", emergency = false,
+        preferred = "", birthday = "", member = member, details = d.map { ContactDetail(it.first, it.second) }, links = emptyList(),
+        shared = true, audience = org.famlogic.core.api.models.TaskAudience(org.famlogic.core.api.models.TaskAudience.Kind.everyone), owner = "", notes = "", hasNotes = false,
+    )
+
+    @Test fun callUsesAPhoneOnTheCardLinkedToThePersonAndNothingElse() {
+        val cards = listOf(
+            card("Pat", "m_9", ContactDetail.Kind.phone to "555 0100"),
+            card("Sam", "m_1", ContactDetail.Kind.email to "sam@example.test", ContactDetail.Kind.phone to " 555 0123 "),
+        )
+        assertEquals("555 0123" to "Sam", callFor(cards, "m_1"))
+        assertEquals(null, callFor(cards, "m_2"))
+        assertEquals(null, callFor(listOf(card("Sam", "m_1", ContactDetail.Kind.email to "sam@example.test")), "m_1"))
+    }
+
+    @Test fun theCallButtonNeedsANumberAndALiveRealSos() {
+        assertTrue(SosView(callNumber = "555 0123").canCall)
+        assertFalse(SosView().canCall)
+        assertFalse(SosView(callNumber = "555 0123", ended = true).canCall)
+        assertFalse(SosView(callNumber = "555 0123", practice = true).canCall)
+        assertEquals("Call Sam", SosWords.call("Sam"))
     }
 
     @Test fun aLostConnectionKeepsWhatWasShownAndSaysSo() = runTest {

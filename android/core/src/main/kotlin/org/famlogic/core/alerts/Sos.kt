@@ -1,9 +1,11 @@
 package org.famlogic.core.alerts
 
 import kotlinx.coroutines.CancellationException
+import org.famlogic.core.api.models.Contact
 import org.famlogic.core.api.models.SafetyPosition
 import org.famlogic.core.api.models.SafetySos
 import org.famlogic.core.api.models.SafetySosRespondRequest
+import org.famlogic.core.profiles.ContactsBackend
 import org.famlogic.core.safety.SafetyBackend
 import org.famlogic.core.safety.SafetyWords
 import org.famlogic.core.session.ShellProblem
@@ -14,6 +16,7 @@ object SosWords {
     const val SEEN = "I've seen it"
     const val ON_MY_WAY = "On my way"
     const val DIRECTIONS = "Directions"
+    fun call(name: String) = "Call $name"
     const val ENDED = "This SOS has ended."
     const val PRACTICE = "Practice. Nobody needs help."
     const val NOT_FOUND = "This SOS is not available any more."
@@ -43,7 +46,11 @@ data class SosView(
     val message: String = "",
     /** The last look or answer did not reach the server. Nothing about the SOS is known to have changed. */
     val failed: Boolean = false,
+    /** A phone number on a contact card linked to the person, one this reader may already see. Empty when there is none. */
+    val callNumber: String = "",
+    val callName: String = "",
 ) {
+    val canCall: Boolean get() = callNumber.isNotEmpty() && !ended && !practice
     val canDirections: Boolean get() = position != null && !ended && !practice
 }
 
@@ -51,13 +58,36 @@ data class SosView(
  * Loads one SOS sent to me and answers it. A contact only ever sees their own row, so the answer line is mine.
  * Opening the page is not answering: it only stops the ringing when I choose I've seen it or On my way.
  */
-class SosPage(private val backend: () -> SafetyBackend?, private val groupId: String, private val sosId: String) {
+class SosPage(
+    private val backend: () -> SafetyBackend?,
+    private val groupId: String,
+    private val sosId: String,
+    private val contacts: () -> ContactsBackend? = { null },
+) {
     var view = SosView(); private set
+    private var number: Pair<String, String>? = null
+    private var triedNumber = false
+
+    /** The first phone number on a contact card linked to this member that the reader can already see. */
+    private suspend fun findNumber(subjectId: String) {
+        if (triedNumber) return
+        val c = contacts() ?: return
+        triedNumber = true
+        number = try {
+            callFor(c.list(groupId), subjectId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            triedNumber = false
+            null
+        }
+    }
 
     suspend fun load(): SosView {
         val b = backend() ?: return fail("Not signed in.")
         return try {
             val x = b.sos(groupId).firstOrNull { it.id == sosId }
+            if (x != null) findNumber(x.subjectId)
             view = if (x == null) SosView(loaded = true, missing = true, ended = true, message = SosWords.NOT_FOUND) else from(x, "")
             view
         } catch (e: CancellationException) {
@@ -103,6 +133,18 @@ class SosPage(private val backend: () -> SafetyBackend?, private val groupId: St
             answer = if (answered) SafetyWords.sosRecipientLine(mine!!) else "",
             position = x.position,
             message = if (ended) SosWords.ENDED else message,
+            callNumber = number?.first.orEmpty(),
+            callName = number?.second.orEmpty(),
         )
     }
+}
+
+/** Pairs the number with the name on the card. A contact linked to the member, with a phone detail, is what it needs. */
+internal fun callFor(cards: List<Contact>, membershipId: String): Pair<String, String>? {
+    for (c in cards) {
+        if (c.member != membershipId) continue
+        val phone = c.details.firstOrNull { it.kind == org.famlogic.core.api.models.ContactDetail.Kind.phone && it.value.isNotBlank() } ?: continue
+        return phone.value.trim() to c.name
+    }
+    return null
 }
