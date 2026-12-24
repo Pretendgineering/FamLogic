@@ -40232,6 +40232,7 @@ components:
           items:
             $ref: '#/components/schemas/RoutineStep'
         endsOnLeaving: {type: string, description: "A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored."}
+        startsOnArriving: {type: string, description: "A saved place: when a person this routine is for arrives there, a run starts for them. Empty clears it; left out keeps what is stored."}
     Routine:
       type: object
       required: [id, title, kind, members, endsAfterMin, endWhenDone, carryover, guided, retired, steps]
@@ -40261,6 +40262,7 @@ components:
           items:
             $ref: '#/components/schemas/RoutineStep'
         endsOnLeaving: {type: string, description: "A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored."}
+        startsOnArriving: {type: string, description: "A saved place: when a person this routine is for arrives there, a run starts for them. Empty or left out: no such rule. Left out on a save keeps what is stored."}
     RoutineScheduleEntry:
       type: object
       required: [routineId, title, emoji, members, zone, key, start, end]

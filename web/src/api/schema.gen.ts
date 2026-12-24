@@ -16710,6 +16710,8 @@ export interface components {
             steps: components["schemas"]["RoutineStep"][];
             /** @description A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored. */
             endsOnLeaving?: string;
+            /** @description A saved place: when a person this routine is for arrives there, a run starts for them. Empty clears it; left out keeps what is stored. */
+            startsOnArriving?: string;
         };
         Routine: {
             id: string;
@@ -16732,6 +16734,8 @@ export interface components {
             steps: components["schemas"]["RoutineStep"][];
             /** @description A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored. */
             endsOnLeaving?: string;
+            /** @description A saved place: when a person this routine is for arrives there, a run starts for them. Empty or left out: no such rule. Left out on a save keeps what is stored. */
+            startsOnArriving?: string;
         };
         RoutineScheduleEntry: {
             routineId: string;

@@ -12471,20 +12471,23 @@ type Routine struct {
 	EndsAfterMin int     `json:"endsAfterMin"`
 
 	// EndsOnLeaving A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored.
-	EndsOnLeaving *string       `json:"endsOnLeaving,omitempty"`
-	Essential     *bool         `json:"essential,omitempty"`
-	ExceptKinds   *[]string     `json:"exceptKinds,omitempty"`
-	Guided        bool          `json:"guided"`
-	Id            string        `json:"id"`
-	Kind          RoutineKind   `json:"kind"`
-	Members       []string      `json:"members"`
-	OnlyKinds     *[]string     `json:"onlyKinds,omitempty"`
-	Retired       bool          `json:"retired"`
-	Rule          *string       `json:"rule,omitempty"`
-	Start         *string       `json:"start,omitempty"`
-	Steps         []RoutineStep `json:"steps"`
-	Title         string        `json:"title"`
-	Zone          *string       `json:"zone,omitempty"`
+	EndsOnLeaving *string     `json:"endsOnLeaving,omitempty"`
+	Essential     *bool       `json:"essential,omitempty"`
+	ExceptKinds   *[]string   `json:"exceptKinds,omitempty"`
+	Guided        bool        `json:"guided"`
+	Id            string      `json:"id"`
+	Kind          RoutineKind `json:"kind"`
+	Members       []string    `json:"members"`
+	OnlyKinds     *[]string   `json:"onlyKinds,omitempty"`
+	Retired       bool        `json:"retired"`
+	Rule          *string     `json:"rule,omitempty"`
+	Start         *string     `json:"start,omitempty"`
+
+	// StartsOnArriving A saved place: when a person this routine is for arrives there, a run starts for them. Empty or left out: no such rule. Left out on a save keeps what is stored.
+	StartsOnArriving *string       `json:"startsOnArriving,omitempty"`
+	Steps            []RoutineStep `json:"steps"`
+	Title            string        `json:"title"`
+	Zone             *string       `json:"zone,omitempty"`
 }
 
 // RoutineKind defines model for Routine.Kind.
@@ -12550,10 +12553,13 @@ type RoutineInput struct {
 	Rule *string `json:"rule,omitempty"`
 
 	// Start Local date and time of the first start. Empty for a routine started by hand only.
-	Start *string       `json:"start,omitempty"`
-	Steps []RoutineStep `json:"steps"`
-	Title string        `json:"title"`
-	Zone  *string       `json:"zone,omitempty"`
+	Start *string `json:"start,omitempty"`
+
+	// StartsOnArriving A saved place: when a person this routine is for arrives there, a run starts for them. Empty clears it; left out keeps what is stored.
+	StartsOnArriving *string       `json:"startsOnArriving,omitempty"`
+	Steps            []RoutineStep `json:"steps"`
+	Title            string        `json:"title"`
+	Zone             *string       `json:"zone,omitempty"`
 }
 
 // RoutineInputKind defines model for RoutineInput.Kind.
