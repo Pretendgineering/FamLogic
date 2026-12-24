@@ -39,6 +39,7 @@ type ChatService interface {
 	SetWindows(ctx context.Context, a records.Actor, in chat.Settings) (chat.Settings, error)
 	FileKindsList(ctx context.Context, a records.Actor) ([]chat.FileKinds, error)
 	SetFileKinds(ctx context.Context, a records.Actor, who string, images, pdfs bool) error
+	SetVoice(ctx context.Context, a records.Actor, who string, on bool) error
 	AddPeople(ctx context.Context, a records.Actor, convID string, with []string) (chat.Conversation, error)
 	Leave(ctx context.Context, a records.Actor, convID string) error
 	ScheduleWith(ctx context.Context, a records.Actor, in chat.ScheduleInput) (chat.Scheduled, error)
@@ -505,7 +506,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		}
 		out := ChatFileKindsList{Members: make([]ChatFileKinds, 0, len(ks))}
 		for _, k := range ks {
-			out.Members = append(out.Members, ChatFileKinds{MembershipId: k.MembershipID, Name: k.Name, Images: k.Images, Pdfs: k.PDFs})
+			out.Members = append(out.Members, ChatFileKinds{MembershipId: k.MembershipID, Name: k.Name, Images: k.Images, Pdfs: k.PDFs, Voice: &k.Voice})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -517,6 +518,12 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if err := cs.SetFileKinds(r.Context(), a, r.PathValue("membershipId"), in.Images, in.Pdfs); err != nil {
 			fail(w, err)
 			return
+		}
+		if in.Voice != nil {
+			if err := cs.SetVoice(r.Context(), a, r.PathValue("membershipId"), *in.Voice); err != nil {
+				fail(w, err)
+				return
+			}
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})

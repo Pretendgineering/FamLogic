@@ -80,7 +80,7 @@ describe('scheduled words', () => {
   });
 });
 
-import { repeatLabel, windowLabel } from './words';
+import { clock, isVoice, repeatLabel, windowLabel } from './words';
 describe('window words', () => {
   it('reads minutes as words and honours a group window', () => {
     expect(windowLabel(30)).toBe('30 minutes');
@@ -100,5 +100,15 @@ describe('repeating scheduled messages', () => {
     expect(repeatLabel(undefined)).toBe('Send once');
     expect(repeatLabel('weekly')).toBe('Every week');
     expect(repeatLabel('monthly')).toBe('Every month');
+  });
+});
+
+describe('voice messages', () => {
+  it('shows a recording time and tells voice from other files', () => {
+    expect(clock(0)).toBe('0:00');
+    expect(clock(65)).toBe('1:05');
+    expect(clock(300)).toBe('5:00');
+    expect(isVoice('audio/webm')).toBe(true);
+    expect(isVoice('image/png')).toBe(false);
   });
 });

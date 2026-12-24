@@ -33,6 +33,15 @@ let blockedNow = false;
 let schedNow = null;
 let pinNow = false;
 let log = [{ id: 'x1', senderId: 'm2', sender: 'Casey', kind: 'message', text: 'Pizza tonight?', sentAt: '2026-12-23T10:00:00.000Z', mine: false }];
+await page.addInitScript(() => {
+  // A recorder that stops with a few bytes, so the recording flow can be checked without a microphone.
+  navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+  window.MediaRecorder = class {
+    constructor() { this.mimeType = 'audio/webm'; this.state = 'inactive'; }
+    start() { this.state = 'recording'; }
+    stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3])], { type: 'audio/webm' }) }); this.onstop?.(); }
+  };
+});
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -50,7 +59,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages' && req.method() === 'GET') return json({ messages: [...log].reverse() });
   if (u.pathname === '/v1/groups/g1/chat/conversations/c2/messages') return json({ messages: [{ id: 'y1', senderId: 'm3', sender: 'Sam', kind: 'message', text: 'Seen only by supervision', sentAt: '2026-12-23T10:05:00.000Z', mine: false }] });
   if (u.pathname === '/v1/groups/g1/blobs') { calls.push(`UPLOAD ${u.searchParams.get('purpose')} ${u.searchParams.get('name')}`); return json({ id: 'blob_a1', purpose: 'chat', contentType: 'image/png', name: 'lake.png', size: 4, sha256: 'x', state: 'pending', createdAt: new Date().toISOString() }, 201); }
-  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}${(b.attachmentIds ?? []).map((i) => ' +' + i).join('')}`); log.push({ id: log.length === 1 ? 'x2' : 'y' + log.length, senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: new Date().toISOString(), mine: true }); return json(log[log.length - 1], 201); }
+  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}${(b.attachmentIds ?? []).map((i) => ' +' + i).join('')}`); log.push({ id: log.length === 1 ? 'x2' : 'y' + log.length, senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: new Date().toISOString(), mine: true, ...(b.text === '' && (b.attachmentIds ?? []).length > 0 ? { attachments: [{ id: 'au1', name: 'Voice message.webm', contentType: 'audio/webm', size: 7 }] } : {}) }); return json(log[log.length - 1], 201); }
+  if (u.pathname.endsWith('/attachments/au1')) { calls.push('PLAY'); return route.fulfill({ status: 200, contentType: 'audio/webm', body: Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]) }); }
   if (u.pathname === '/v1/groups/g1/chat/messages/x2' && req.method() === 'PATCH') { const b = req.postDataJSON(); calls.push(`EDIT ${b.text}`); const m = log.find((x) => x.id === 'x2'); m.text = b.text; m.edited = true; return json(m); }
   if (u.pathname === '/v1/groups/g1/chat/messages/x2' && req.method() === 'DELETE') { calls.push(`DELETE ${u.searchParams.get('scope')}`); const m = log.find((x) => x.id === 'x2'); if (u.searchParams.get('scope') === 'everyone') { m.deleted = true; m.text = ''; } else log = log.filter((x) => x.id !== 'x2'); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/messages/x2/versions') return json({ versions: [{ text: 'Yes please', replacedAt: new Date().toISOString() }] });
@@ -92,6 +102,18 @@ await page.getByRole('textbox', { name: 'Message' }).fill('Look');
 await page.getByRole('button', { name: 'Send' }).click();
 await page.waitForSelector('text=Look');
 check(calls.includes('UPLOAD chat lake.png') && calls.includes('SEND Look +blob_a1'), 'the file is uploaded for chat and sent with the message: ' + calls.join('|'));
+check((await text()).includes('FamLogic does not turn it into text'), 'the form explains voice messages');
+await page.getByRole('button', { name: 'Record a voice message' }).click();
+await page.getByRole('button', { name: 'Stop' }).click();
+await page.getByRole('button', { name: 'Remove Voice message.webm' }).waitFor();
+check(await page.locator('audio[aria-label^="Your recording"]').count() === 1, 'a recording can be listened to before it is sent');
+await page.getByRole('textbox', { name: 'Message' }).fill('');
+await page.getByRole('button', { name: 'Send' }).click();
+await page.waitForFunction(() => !document.body.innerText.includes('Remove Voice message.webm'));
+check(calls.includes('UPLOAD chat Voice message.webm') && calls.some((c) => c === 'SEND  +blob_a1'), 'the recording is uploaded for chat and sent alone: ' + calls.join('|'));
+await page.getByRole('button', { name: /^Play voice message from you/ }).click();
+await page.locator('audio[aria-label^="Voice message from"]').waitFor();
+check(calls.includes('PLAY'), 'a voice message is fetched and played in the page');
 const yes = page.getByRole('listitem').filter({ hasText: 'Yes please' });
 await yes.getByRole('button', { name: 'React with Thumbs up' }).click();
 await page.waitForSelector('button[aria-pressed="true"]');

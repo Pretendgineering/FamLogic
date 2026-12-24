@@ -5968,6 +5968,9 @@ type ChatFileKinds struct {
 	MembershipId string `json:"membershipId"`
 	Name         string `json:"name"`
 	Pdfs         bool   `json:"pdfs"`
+
+	// Voice Whether this person may send voice messages.
+	Voice *bool `json:"voice,omitempty"`
 }
 
 // ChatFileKindsList defines model for ChatFileKindsList.
@@ -5979,6 +5982,9 @@ type ChatFileKindsList struct {
 type ChatFileKindsSet struct {
 	Images bool `json:"images"`
 	Pdfs   bool `json:"pdfs"`
+
+	// Voice Whether this person may send voice messages. Leave out to keep it as it is.
+	Voice *bool `json:"voice,omitempty"`
 }
 
 // ChatInterval defines model for ChatInterval.

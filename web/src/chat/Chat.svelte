@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { repeatChoices, repeatExplainer, repeatLabel, addPeopleExplainer, attachmentExplainer, settingsExplainer, windowLabel, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
+  import { clock, isVoice, maxVoiceSeconds, voiceExplainer, repeatChoices, repeatExplainer, repeatLabel, addPeopleExplainer, attachmentExplainer, settingsExplainer, windowLabel, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -16,6 +16,13 @@
   let messages = $state<ChatMessage[]>([]);
   let text = $state('');
   let picked = $state<File[]>([]);
+  let recording = $state(false);
+  let recSeconds = $state(0);
+  let recUrl = $state('');
+  let recorder: MediaRecorder | null = null;
+  let recTimer: ReturnType<typeof setInterval> | undefined;
+  let playing = $state<Record<string, string>>({});
+  const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
   let withIds = $state<string[]>([]);
   let title = $state('');
   let sup = $state<ChatSupervision | null>(null);
@@ -35,7 +42,7 @@
   let windows = $state({ editMinutes: 30, deleteMinutes: 1440 });
   let editMin = $state('30');
   let deleteMin = $state('1440');
-  let fileKinds = $state<{ membershipId: string; name: string; images: boolean; pdfs: boolean }[]>([]);
+  let fileKinds = $state<{ membershipId: string; name: string; images: boolean; pdfs: boolean; voice?: boolean }[]>([]);
   let adding = $state(false);
   let addIds = $state<string[]>([]);
   let later = $state('');
@@ -204,6 +211,52 @@
       await api.leaveChat(group.groupId, openId);
       openId = '';
     }, 'You left the conversation.');
+  const stopTimer = () => {
+    if (recTimer) clearInterval(recTimer);
+    recTimer = undefined;
+  };
+  const startRecording = async () => {
+    error = '';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks: Blob[] = [];
+      const r = new MediaRecorder(stream);
+      r.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      r.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        stopTimer();
+        recording = false;
+        const type = r.mimeType || 'audio/webm';
+        const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+        const file = new File(chunks, `Voice message.${ext}`, { type });
+        picked = [file];
+        if (recUrl) URL.revokeObjectURL(recUrl);
+        recUrl = URL.createObjectURL(file);
+      };
+      recorder = r;
+      recSeconds = 0;
+      recording = true;
+      r.start();
+      recTimer = setInterval(() => {
+        recSeconds += 1;
+        if (recSeconds >= maxVoiceSeconds) recorder?.stop();
+      }, 1000);
+    } catch {
+      recording = false;
+      error = 'The microphone could not be used. Allow microphone access for this page and try again.';
+    }
+  };
+  const stopRecording = () => recorder?.stop();
+  const discardRecording = () => {
+    if (recUrl) URL.revokeObjectURL(recUrl);
+    recUrl = '';
+    picked = [];
+  };
+  const playVoice = (messageId: string, at: { id: string }) =>
+    act(`f${at.id}`, async () => {
+      const blob = await api.chatAttachment(group.groupId, messageId, at.id);
+      playing = { ...playing, [at.id]: URL.createObjectURL(blob) };
+    }, '');
   const send = () =>
     act('send', async () => {
       const ids: string[] = [];
@@ -211,6 +264,8 @@
       await api.sendChat(group.groupId, openId, text, ids);
       text = '';
       picked = [];
+      if (recUrl) URL.revokeObjectURL(recUrl);
+      recUrl = '';
     }, '');
   const start = () =>
     act('start', async () => {
@@ -306,7 +361,17 @@
               {#if m.attachments && m.attachments.length > 0}
                 <ul class="plain" aria-label="Files on this message">
                   {#each m.attachments as at (at.id)}
-                    <li><Button variant="secondary" busy={busy === `f${at.id}`} onclick={() => void openFile(m.id, at)}>Open {at.name || 'file'} ({sizeLabel(at.size)})</Button></li>
+                    {#if isVoice(at.contentType)}
+                      <li>
+                        {#if playing[at.id]}
+                          <audio controls autoplay src={playing[at.id]} aria-label={`Voice message from ${m.sender}`}></audio>
+                        {:else}
+                          <Button variant="secondary" busy={busy === `f${at.id}`} onclick={() => void playVoice(m.id, at)}>Play voice message from {m.mine ? 'you' : m.sender} ({sizeLabel(at.size)})</Button>
+                        {/if}
+                      </li>
+                    {:else}
+                      <li><Button variant="secondary" busy={busy === `f${at.id}`} onclick={() => void openFile(m.id, at)}>Open {at.name || 'file'} ({sizeLabel(at.size)})</Button></li>
+                    {/if}
                   {/each}
                 </ul>
               {/if}
@@ -358,6 +423,21 @@
         <label class="f">Message <textarea rows="2" maxlength="4000" bind:value={text}></textarea></label>
         <label class="f">Add pictures or PDFs <input type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" onchange={(e) => { picked = Array.from(e.currentTarget.files ?? []).slice(0, attachmentLimit); }} /></label>
         <p class="quiet">{attachmentExplainer}</p>
+        {#if canRecord}
+          <div class="acts" role="group" aria-label="Voice message">
+            {#if recording}
+              <span role="status">Recording {clock(recSeconds)}</span>
+              <Button onclick={stopRecording}>Stop</Button>
+            {:else}
+              <Button variant="secondary" onclick={() => void startRecording()}>Record a voice message</Button>
+            {/if}
+          </div>
+          <p class="quiet">{voiceExplainer}</p>
+          {#if recUrl && !recording}
+            <audio controls src={recUrl} aria-label="Your recording, to listen to before you send it"></audio>
+            <div class="acts"><Button variant="secondary" onclick={discardRecording}>Discard recording</Button></div>
+          {/if}
+        {/if}
         {#if picked.length > 0}
           <ul class="plain" aria-label="Files to send">
             {#each picked as f, i (f.name + i)}
@@ -482,6 +562,7 @@
           <span>{k.name}</span>
           <label class="check"><input type="checkbox" checked={k.images} onchange={(e) => void act(`fi${k.membershipId}`, () => api.setChatFileKinds(group.groupId, k.membershipId, e.currentTarget.checked, k.pdfs), 'Saved.')} /> Pictures</label>
           <label class="check"><input type="checkbox" checked={k.pdfs} onchange={(e) => void act(`fp${k.membershipId}`, () => api.setChatFileKinds(group.groupId, k.membershipId, k.images, e.currentTarget.checked), 'Saved.')} /> PDFs</label>
+          <label class="check"><input type="checkbox" checked={k.voice !== false} onchange={(e) => void act(`fv${k.membershipId}`, () => api.setChatFileKinds(group.groupId, k.membershipId, k.images, k.pdfs, e.currentTarget.checked), 'Saved.')} /> Voice messages</label>
         </div>
       {/each}
     </div>

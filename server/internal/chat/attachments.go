@@ -34,7 +34,14 @@ type Attachment struct {
 
 // acceptable kinds in chat: pictures and PDFs (Proposed; the per-membership file type setting of 06J is a later
 // addition and will only narrow this list).
-var chatKinds = map[string]bool{"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true, "application/pdf": true}
+var chatKinds = map[string]bool{"image/jpeg": true, "image/png": true, "image/gif": true, "image/webp": true, "application/pdf": true,
+	"audio/webm": true, "audio/ogg": true, "audio/mp4": true, "audio/mpeg": true}
+
+// MaxVoiceBytes is the largest voice message: about ten minutes of speech, small enough to play on a slow link.
+// A voice message is a message of its own: one recording and nothing else.
+const MaxVoiceBytes = 10 << 20
+
+func isVoice(contentType string) bool { return strings.HasPrefix(contentType, "audio/") }
 
 // SendWith posts a message with files. The files were uploaded for chat first (and cleaned of location and
 // camera details on the way in); they must be the sender's own, not yet used.
@@ -86,6 +93,10 @@ func (s *Service) checkFiles(ctx context.Context, a records.Actor, files []strin
 	if err != nil {
 		return nil, err
 	}
+	okVoice, err := s.voiceOK(ctx, me.id)
+	if err != nil {
+		return nil, err
+	}
 	seen := map[string]bool{}
 	infos := make([]blobs.Blob, 0, len(files))
 	for _, id := range files {
@@ -97,8 +108,11 @@ func (s *Service) checkFiles(ctx context.Context, a records.Actor, files []strin
 		if err != nil || b.State != "pending" || b.Uploader != a.AccountID || b.Purpose != blobs.PurposeChat || !chatKinds[b.ContentType] {
 			return nil, ErrBad
 		}
-		if (b.ContentType == "application/pdf" && !okPDFs) || (strings.HasPrefix(b.ContentType, "image/") && !okImages) {
+		if (b.ContentType == "application/pdf" && !okPDFs) || (strings.HasPrefix(b.ContentType, "image/") && !okImages) || (isVoice(b.ContentType) && !okVoice) {
 			return nil, ErrNotAllowed
+		}
+		if isVoice(b.ContentType) && (len(files) != 1 || b.Size > MaxVoiceBytes) {
+			return nil, ErrBad
 		}
 		infos = append(infos, b)
 	}

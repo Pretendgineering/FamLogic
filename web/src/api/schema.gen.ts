@@ -17344,12 +17344,16 @@ export interface components {
         ChatFileKindsSet: {
             images: boolean;
             pdfs: boolean;
+            /** @description Whether this person may send voice messages. Leave out to keep it as it is. */
+            voice?: boolean;
         };
         ChatFileKinds: {
             membershipId: string;
             name: string;
             images: boolean;
             pdfs: boolean;
+            /** @description Whether this person may send voice messages. */
+            voice?: boolean;
         };
         ChatFileKindsList: {
             members: components["schemas"]["ChatFileKinds"][];
