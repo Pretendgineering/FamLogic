@@ -88,6 +88,8 @@ internal class FakeChat : ChatBackend {
     override suspend fun removePerson(groupId: String, conversationId: String, membershipId: String) { log += "remove $conversationId $membershipId" }
     override suspend fun leave(groupId: String, conversationId: String) { log += "leave $conversationId" }
     override suspend fun sendFiles(groupId: String, conversationId: String, text: String, files: List<org.famlogic.core.chat.PickedFile>) { log += "files $conversationId [$text] ${files.map { it.name }}" }
+    var guardedPolls = emptyList<org.famlogic.core.api.models.ChatSupervisedPoll>()
+    override suspend fun supervisedPolls(groupId: String, conversationId: String) = guardedPolls
     var attachments = mapOf<String, ByteArray>()
     override suspend fun attachment(groupId: String, messageId: String, fileId: String): ByteArray? { log += "open $fileId"; return attachments[fileId] }
     var kinds = listOf(org.famlogic.core.api.models.ChatFileKinds("m2", "Birch Cedar", true, true, true))
@@ -232,6 +234,23 @@ class ChatCardTest {
         rule.onNodeWithText("You can read this only through Chat Supervision. You cannot write in it.").assertExists()
         rule.onNodeWithText("Send").assertDoesNotExist()
         rule.onNodeWithText("Birch Cedar can read your messages sent while Chat Supervision is on.").assertExists()
+    }
+
+    @Test fun aGuardianReadsPollsAskedWhileSupervisionWasOnWithoutVoting() {
+        val b = FakeChat()
+        b.conversations = listOf(conv("c2", via = true))
+        val p = org.famlogic.core.api.models.Poll(
+            id = "p1", revision = 1, hostKind = "chat", hostId = "x", owner = "m2", question = "Pizza night?",
+            options = listOf(org.famlogic.core.api.models.PollOption("o1", "Yes", "m2", 2), org.famlogic.core.api.models.PollOption("o2", "No", "m2", 1)),
+            multiple = false, anonymous = true, results = org.famlogic.core.api.models.Poll.Results.always, allowAdd = false, closed = true,
+            created = java.time.OffsetDateTime.parse("2026-12-22T08:00:00Z"), voted = false, myChoices = emptyList(), resultsVisible = true, canVote = false, canClose = false, sentTo = emptyList(),
+        )
+        b.guardedPolls = listOf(org.famlogic.core.api.models.ChatSupervisedPoll("a", "2026-12-22T08:00:00Z", p))
+        show(b)
+        rule.onNodeWithText(org.famlogic.core.chat.SupervisedPolls.TITLE).assertExists()
+        rule.onNodeWithText(org.famlogic.core.chat.SupervisedPolls.EXPLAINER).assertExists()
+        rule.onNodeWithText("Pizza night? (closed)").assertExists()
+        rule.onNodeWithText("Yes: 2").assertExists()
     }
 
     @Test fun aSupervisedConversationSaysWhoCanRead() {

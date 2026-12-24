@@ -78,6 +78,7 @@ private fun Conversation(model: ChatModel, s: ChatState, cur: org.famlogic.core.
         val line = ChatWords.supervisedLine(cur)
         if (line.isNotEmpty()) FamBanner(BannerKind.Info, line)
         if (s.messages.isEmpty()) FamText("No messages you can read yet.", style = FamTextStyle.Hint, color = c.muted)
+        if (cur.viaSupervision && s.supervisedPolls.isNotEmpty()) SupervisedPollsCard(s)
         if (cur.kind != "channel" && !cur.viaSupervision) People(model, s, cur)
         if (s.pins.isNotEmpty()) Pinned(model, s)
         for (m in s.messages) Message(model, s, cur, m, polls)
@@ -418,6 +419,17 @@ private fun FileKinds(model: ChatModel, s: ChatState) {
             org.famlogic.core.ui.FamCheckLine(k.images, { model.setFileKinds(k, images = it) }, "Pictures for ${k.name}", "Pictures")
             org.famlogic.core.ui.FamCheckLine(k.pdfs, { model.setFileKinds(k, pdfs = it) }, "PDFs for ${k.name}", "PDFs")
             org.famlogic.core.ui.FamCheckLine(k.voice != false, { model.setFileKinds(k, voice = it) }, "Voice messages for ${k.name}", "Voice messages")
+        }
+    }
+}
+
+@Composable
+private fun SupervisedPollsCard(s: ChatState) {
+    FamCard(title = org.famlogic.core.chat.SupervisedPolls.TITLE) {
+        FamText(org.famlogic.core.chat.SupervisedPolls.EXPLAINER, style = FamTextStyle.Hint, color = Fam.colors.muted)
+        for (x in s.supervisedPolls) {
+            FamText(x.poll.question + if (x.poll.closed) " (closed)" else "", weight = FontWeight.SemiBold)
+            for (o in x.poll.options) FamText(o.text + if (x.poll.resultsVisible) ": ${o.votes ?: 0}" else "")
         }
     }
 }

@@ -82,3 +82,8 @@ object ChatFiles {
     fun size(bytes: Long) = if (bytes < 1024) "$bytes B" else if (bytes < 1024 * 1024) "${(bytes + 512) / 1024} KB" else "${"%.1f".format(bytes / 1048576.0)} MB"
     fun clock(seconds: Int) = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
 }
+
+object SupervisedPolls {
+    const val TITLE = "Polls in this conversation"
+    const val EXPLAINER = "Polls asked while supervision was on. You can read them, not vote. Who voted in an anonymous poll is never shown."
+}
