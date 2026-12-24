@@ -337,3 +337,44 @@ func TestACountFollowsOneOfItsOwnersRoutinesAndEachRunCountsOnce(t *testing.T) {
 		t.Fatalf("unlink: %+v %v", up, err)
 	}
 }
+
+func TestACountFollowsAChoreAndUndoingTakesItAway(t *testing.T) {
+	f, ctx := newFx(t)
+	stamp := f.now.Format(time.RFC3339)
+	if _, err := f.db.Exec(`INSERT INTO chore_settings (chore_id, group_id, mode, members, zone, start, rule, created_by, created_at, updated_at) VALUES ('ch_dish', ?, 'fixed', '[]', 'UTC', ?, '', ?, ?, ?)`, f.group, stamp, f.julesMem, stamp, stamp); err != nil {
+		t.Fatalf("chore fixture: %v", err)
+	}
+	ch, rt := "ch_dish", "rt_x"
+	tr, err := f.c.Create(ctx, f.casey, Input{Name: "Dishes", Unit: "times", Kind: KindCount, Chore: &ch})
+	if err != nil || tr.Chore != "ch_dish" {
+		t.Fatalf("create: %+v %v", tr, err)
+	}
+	if _, err := f.c.Create(ctx, f.casey, Input{Name: "x", Kind: KindCount, Chore: &ch, Routine: &rt}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a routine and a chore together: %v", err)
+	}
+	gone := "ch_gone"
+	if _, err := f.c.Create(ctx, f.casey, Input{Name: "x", Kind: KindCount, Chore: &gone}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a chore that is not there: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := f.c.ChoreDone(ctx, f.group, f.caseyMem, "ch_dish", "cc1", *f.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.c.ChoreDone(ctx, f.group, f.robinMem, "ch_dish", "cc1", *f.now); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := f.c.Get(ctx, f.casey, tr.ID)
+	if got.Current != 1 {
+		t.Fatalf("one completion counts once and only for its performer: %+v", got)
+	}
+	if err := f.c.ChoreUndone(ctx, "cc1"); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ = f.c.Get(ctx, f.casey, tr.ID); got.Current != 0 {
+		t.Fatalf("undo left it: %+v", got)
+	}
+	if up, err := f.c.Update(ctx, f.casey, tr.ID, Input{Name: "Dishes", Kind: KindCount}); err != nil || up.Chore != "ch_dish" {
+		t.Fatalf("an older client's update dropped the link: %+v %v", up, err)
+	}
+}

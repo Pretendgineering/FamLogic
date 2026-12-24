@@ -21,6 +21,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
+	"github.com/pretendgineering/famlogic/server/internal/trips"
 )
 
 type fakeTasks struct{ byTab map[string][]tasks.Task }
@@ -363,5 +364,38 @@ func TestRecipesComeOutAsMarkdown(t *testing.T) {
 	p, err := s.Preview(context.Background(), records.Actor{}, Request{Modules: []string{ModRecipes}})
 	if err != nil || p.Included[0].Count != 1 {
 		t.Fatalf("preview: %+v %v", p, err)
+	}
+}
+
+type fakeTrips struct{ noBookings bool }
+
+func (fakeTrips) Trips(context.Context, records.Actor) ([]trips.Trip, error) {
+	return []trips.Trip{{ID: "t1", Name: "Lake week", Destination: "Cedar Lake", Start: "2026-07-04", End: "2026-07-11", Owner: "mem_sam", Guests: []string{"Nan"}}}, nil
+}
+
+func (fakeTrips) Itinerary(context.Context, records.Actor, string) ([]trips.Stop, error) {
+	return []trips.Stop{{Day: "2026-07-04", Title: "Check in", Place: "The cabin", Start: "15:00"}}, nil
+}
+
+func (f fakeTrips) Bookings(context.Context, records.Actor, string) ([]trips.Booking, error) {
+	if f.noBookings {
+		return nil, trips.ErrNotAllowed
+	}
+	return []trips.Booking{{Title: "Cabin", Provider: "Lake Stays", Reference: "ABC123"}}, nil
+}
+
+func TestTripsComeOutAsMarkdownAndHiddenBookingsStayOut(t *testing.T) {
+	s := svc()
+	s.Trips = fakeTrips{}
+	md := string(build(t, s, Request{Modules: []string{ModTrips}})["trips/2026-07-04 Lake week.md"])
+	for _, want := range []string{"# Lake week", "Destination: Cedar Lake", "Guests: Nan", "### 2026-07-04", "- 15:00 Check in, The cabin", "reference ABC123"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("trip file lacks %q:\n%s", want, md)
+		}
+	}
+	s.Trips = fakeTrips{noBookings: true}
+	md = string(build(t, s, Request{Modules: []string{ModTrips}})["trips/2026-07-04 Lake week.md"])
+	if strings.Contains(md, "ABC123") || strings.Contains(md, "Bookings") {
+		t.Errorf("a booking the person may not read is in the export:\n%s", md)
 	}
 }

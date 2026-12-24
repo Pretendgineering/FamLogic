@@ -13836,6 +13836,8 @@ export interface components {
             completedAt: string;
             completedBy: string;
             history: components["schemas"]["TaskEntry"][];
+            /** @description Optional. A saved place this task is tied to. When someone it is assigned to (or its owner) arrives there while the task is still open, they are reminded, at most once every half hour. */
+            placeId?: string;
         };
         TaskList: {
             tasks: components["schemas"]["Task"][];
@@ -13948,6 +13950,8 @@ export interface components {
             repeat?: components["schemas"]["TaskRepeat"];
             audience?: components["schemas"]["TaskAudience"];
             changeId: string;
+            /** @description Optional. A saved place the person can see. Arriving there while the task is open reminds the people it is assigned to, at most once every half hour. */
+            placeId?: string;
         };
         EditTaskRequest: {
             /** @description Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
@@ -13968,6 +13972,8 @@ export interface components {
             repeat?: components["schemas"]["TaskRepeat"];
             /** @description Take the repeat off. Cannot be sent together with repeat. */
             clearRepeat?: boolean;
+            /** @description Replaces the place. An empty string takes the task off its place. */
+            placeId?: string;
         };
         TaskChangeRequest: {
             baseRevision: number;
@@ -16048,6 +16054,8 @@ export interface components {
             contributions?: components["schemas"]["TrackerContribution"][];
             /** @description The routine this count follows: each finished run adds one for the day. Left out when it is filled by hand. */
             routine?: string;
+            /** @description The chore this count follows: each completion by its owner adds one for the day, and undoing the completion takes it away. Left out when it is filled by hand. */
+            chore?: string;
         };
         TrackerShare: {
             member: string;
@@ -16357,6 +16365,8 @@ export interface components {
             milestones?: components["schemas"]["TrackerMilestone"][];
             /** @description Follow one of the group's routines (counts only). Leaving it out keeps what is there; an empty string stops following. */
             routine?: string;
+            /** @description Follow one of the group's chores (counts only, not together with a routine). Leaving it out keeps what is there; an empty string stops following. */
+            chore?: string;
         };
         TrackerEntryRequest: {
             day?: string;
@@ -17160,7 +17170,7 @@ export interface components {
         };
         ExportRequest: {
             /** @description What to export. Tasks include checklists, chores and routines. */
-            modules: ("tasks" | "calendars" | "contacts" | "albums" | "meetings" | "recipes")[];
+            modules: ("tasks" | "calendars" | "contacts" | "albums" | "meetings" | "recipes" | "trips")[];
             /** @description A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole. */
             from?: string;
             /** @description A day such as 2026-12-31. Limits tasks to those made on or before it. */

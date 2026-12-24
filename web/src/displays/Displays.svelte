@@ -144,6 +144,11 @@
   function removeOne(id: string) {
     if (page) page.items = remove(layoutOf(page), id).layout.items;
   }
+  function chooseAlbum(it: DisplayPage['items'][number], id: string) {
+    const rest = { ...(it.settings ?? {}) };
+    delete rest.album;
+    it.settings = id ? { ...rest, album: id } : Object.keys(rest).length > 0 ? rest : undefined;
+  }
   function addPage() {
     if (!draft) return;
     draft.pages = [...draft.pages, { id: 'p-' + rid(), name: `Page ${draft.pages.length + 1}`, columns: 6, pageRows: 4, items: [] }];
@@ -345,7 +350,16 @@
         {#if page.items.length === 0}<p class="quiet">This page is empty.</p>{/if}
         <ul class="tiles">
           {#each page.items as it (it.id)}
-            <li>{tileLabel(it.tile)} <span class="meta">{it.w} by {it.h}</span> <Button variant="secondary" onclick={() => removeOne(it.id)}>Remove {tileLabel(it.tile)} from {page.name}</Button></li>
+            <li>{tileLabel(it.tile)} <span class="meta">{it.w} by {it.h}</span> <Button variant="secondary" onclick={() => removeOne(it.id)}>Remove {tileLabel(it.tile)} from {page.name}</Button>
+              {#if it.tile === 'picture_frame' && albums.length > 0}
+                <label class="f">Album for this picture frame
+                  <select value={typeof it.settings?.album === 'string' ? it.settings.album : ''} onchange={(e) => chooseAlbum(it, e.currentTarget.value)}>
+                    <option value="">Every album this screen is given</option>
+                    {#each albums as a (a.id)}<option value={a.id}>{a.name}</option>{/each}
+                  </select>
+                </label>
+              {/if}
+            </li>
           {/each}
         </ul>
         <div class="pair">

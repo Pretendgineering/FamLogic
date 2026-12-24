@@ -213,6 +213,13 @@ func TestDisplaysAPI(t *testing.T) {
 	if rec := do(mux, "GET", "/v1/display/feed/posts", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"authorName":"Robin"`) || strings.Contains(rec.Body.String(), "mem_robin") {
 		t.Fatalf("the feed on a screen names the author by first name only: %d %s", rec.Code, rec.Body.String())
 	}
+	// One tile may name one album the screen is given; an album it is not given is ignored.
+	if rec := do(mux, "GET", "/v1/display/photos?album=alb_2", *cl.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), "alb_2") {
+		t.Fatalf("a tile can name one of the screen's albums: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(mux, "GET", "/v1/display/photos?album=alb_other", *cl.Token, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "alb_other") || !strings.Contains(rec.Body.String(), "alb_1") {
+		t.Fatalf("an album the screen is not given is ignored: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := do(mux, "GET", "/v1/display/photos/blob_other/file", *cl.Token, nil); rec.Code != 404 {
 		t.Fatalf("a picture outside the albums is not found: %d", rec.Code)
 	}

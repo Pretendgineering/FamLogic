@@ -330,6 +330,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	hookSvc := &webhooks.Service{DB: db, Seal: keyring, Gate: hookGate{agentSvc, taskSvc}}
 	taskSvc.Events = hookSvc
 	tripSvc := &trips.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Lists: tripLists{taskSvc}, Events: tripEvents{calendarSvc}, Polls: pollSvc, DB: db}
+	exportSvc.Trips = tripSvc
 	mealSvc := &meals.Service{DB: db, Allow: taskSvc.Allow, Recipes: recipeSvc, Lists: taskSvc, Stock: pantrySvc}
 	placeSvc := &places.Service{DB: db, Allow: taskSvc.Allow}
 	taskSvc.Zone, calendarSvc.Zone = placeSvc.HomeZone, placeSvc.HomeZone
@@ -372,6 +373,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	calendarSvc.Routines = routineSvc
 	calendarSvc.Days = calendarDays{dayProfileSvc}
 	choreSvc := &chores.Service{DB: db, Tasks: taskSvc, Jobs: jobEngine, Allow: taskSvc.Allow, Rewards: rewardSvc, Kind: dayProfileSvc.KindOn, Zone: placeSvc.HomeZone}
+	choreSvc.Done, choreSvc.Undone = progressSvc.ChoreDone, progressSvc.ChoreUndone
 	meetingSvc.Rotation = choreSvc // the chair follows a chore's rotation
 	meetingSvc.Stars = meetingStars{rewardSvc}
 	kudosSvc := &kudos.Service{DB: db, Allow: recordsSvc.Allow, Stars: kudosStars{rewardSvc}, Feed: kudosFeed{feedSvc}}
@@ -397,8 +399,15 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return err
 	}}
 	fenceSvc.OnArrive = func(ctx context.Context, group, account, place string) error {
-		_, err := snoozeSvc.Arrived(ctx, group, account, place)
+		if _, err := snoozeSvc.Arrived(ctx, group, account, place); err != nil {
+			return err
+		}
+		_, err := taskSvc.Arrived(ctx, group, account, place)
 		return err
+	}
+	taskSvc.PlaceKnown = func(ctx context.Context, a records.Actor, place string) bool {
+		_, err := placeSvc.Get(ctx, a, place)
+		return err == nil
 	}
 	boardSvc.Notify = outbox
 	boardSvc.Events = calendarSvc // a notice linked to an event expires with it

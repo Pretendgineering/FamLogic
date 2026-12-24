@@ -33,11 +33,14 @@
   let reminders = $state<number[]>([...(init?.reminders ?? [])]);
   let onlyKinds = $state<string[]>([...(init?.onlyKinds ?? [])]);
   let exceptKinds = $state<string[]>([...(init?.exceptKinds ?? [])]);
+  let placeId = $state(init?.placeId ?? '');
+  let placeList = $state<{ id: string; name: string }[]>([]);
   let dayKinds = $state<{ id: string; name: string }[]>([]);
   let held = $state<string[]>([]);
   // Kinds of day are offered only to people allowed to read them.
   $effect(() => {
     void api.dayKinds(groupId).then((l) => (dayKinds = l.profiles.map((p) => ({ id: p.id, name: p.name })))).catch(() => (dayKinds = []));
+    void api.places(groupId).then((l) => (placeList = l.places.map((p) => ({ id: p.id, name: p.name })))).catch(() => (placeList = []));
     if (init) void api.heldTaskReminders(groupId, init.id).then((r) => (held = r.due)).catch(() => (held = []));
   });
   let more = $state(!!init);
@@ -69,6 +72,7 @@
           reminders: reminders.length ? reminders : undefined,
           onlyKinds: onlyKinds.length ? onlyKinds : undefined,
           exceptKinds: exceptKinds.length ? exceptKinds : undefined,
+          placeId: placeId || undefined,
           assignees: assignees.length ? assignees : undefined,
           items: itemTexts.length ? itemTexts : undefined,
           changeId: newChangeId(),
@@ -84,6 +88,7 @@
         if (!same(reminders.map(String), (cur.reminders ?? []).map(String))) patch.reminders = reminders;
         if (!same(onlyKinds, cur.onlyKinds ?? [])) patch.onlyKinds = onlyKinds;
         if (!same(exceptKinds, cur.exceptKinds ?? [])) patch.exceptKinds = exceptKinds;
+        if (placeId !== (cur.placeId ?? '')) patch.placeId = placeId;
         const nextItems = items.filter((i) => i.text.trim()).map((i) => ({ id: i.id, text: i.text.trim(), done: i.done }));
         const oldItems = JSON.stringify(cur.items.map((i) => [i.id, i.text, i.done]));
         if (JSON.stringify(nextItems.map((i) => [i.id, i.text, i.done])) !== oldItems) patch.items = nextItems;
@@ -141,6 +146,16 @@
           {/if}
           {#if held.length}<p class="quiet">Held for you because of your kind of day: {held.map((h) => h.slice(0, 10)).join(', ')}.</p>{/if}
         </fieldset>
+      {/if}
+      {#if placeList.length > 0 || placeId}
+        <label class="f">Remind me when I arrive at
+          <select bind:value={placeId}>
+            <option value="">No place</option>
+            {#each placeList as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+            {#if placeId && !placeList.some((p) => p.id === placeId)}<option value={placeId}>A place I cannot see</option>{/if}
+          </select>
+        </label>
+        {#if placeId}<p class="quiet">While this is still open, arriving there reminds the people it is assigned to, at most once every half hour.</p>{/if}
       {/if}
       <fieldset>
         <legend>Items</legend>
