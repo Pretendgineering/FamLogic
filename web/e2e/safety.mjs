@@ -75,7 +75,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/safety/emergency/m2') { calls.push('OPEN_CARD'); return json({ membershipId: 'm2', name: 'Casey', mine: false, exists: true, conditions: [], allergies: ['Peanuts'], medications: ['Inhaler'], notes: 'Blue bag', lockScreen: false, updatedAt: '' }); }
   if (u.pathname === '/v1/groups/g1/safety/emergency' && req.method() === 'PUT') { const b = req.postDataJSON(); calls.push(`CARD ${b.allergies.join('+')} ${b.viewers.join(',')} ${b.lockScreen}`); card = { ...card, allergies: b.allergies, exists: true, viewers: b.viewers.map((v) => ({ membershipId: v, name: 'Casey' })) }; return json(card); }
   if (u.pathname === '/v1/groups/g1/safety/emergency') return json(card);
-  if (u.pathname === '/v1/groups/g1/safety/sos' && req.method() === 'GET') return json({ sos: [{ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [{ membershipId: 'm2', name: 'Casey', state: 'sent', sentAt: '', response: '', etaMin: 0, answeredAt: '' }] }] });
+  if (u.pathname === '/v1/groups/g1/safety/sos' && req.method() === 'GET') return json({ sos: [{ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [{ membershipId: 'm2', name: 'Casey', state: 'sent', sentAt: '', response: '', etaMin: 0, answeredAt: '' }] }, { id: 's2', subject: 'Casey', subjectId: 'm2', note: '', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [], position: { lat: 10.5, lng: 20.25, accuracyM: 20, at: '2026-12-24T10:00:00Z', live: true } }] });
+  if (u.pathname === '/v1/groups/g1/contacts') return json({ contacts: [{ id: 'c1', member: 'm2', name: 'Casey', details: [{ kind: 'phone', label: 'Mobile', value: '(555) 010-0199' }] }] });
   if (u.pathname === '/v1/groups/g1/safety/sos') { const b = req.postDataJSON(); calls.push(`SOS ${b.practice}`); if (b.position) calls.push(`SOS_POSITION ${b.position.lat}`); return json({ id: 's2', subject: 'Robin', subjectId: 'm1', note: '', practice: b.practice, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }, 201); }
   if (u.pathname === '/v1/groups/g1/safety/sos/s1/resolve') { calls.push('SOS_OK'); return json({ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'resolved', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }); }
   if (u.pathname === '/v1/groups/g1/safety/rides' && req.method() === 'GET') return json({ rides: [{ id: 'r1', asker: 'Casey', askerId: 'm2', note: 'At the pool', status: 'open', at: '', expiresAt: '', answers: [{ membershipId: 'm1', name: 'Robin', answer: '', etaMin: 0, etaState: 'unavailable', answeredAt: '' }] }] });
@@ -141,6 +142,9 @@ check(calls.includes('RIDE Outside the gym m2'), 'a ride request was sent with n
 await tab('Now');
 check((await text()).includes('Casey: Sent, no answer yet'), 'an SOS row keeps sent apart from answered');
 check((await text()).includes('your latest position from outside your private places goes with it'), 'the SOS card says what it shares');
+check(await safety.getByRole('button', { name: 'Call Casey' }).count() === 1, 'an SOS from someone with a phone number on their linked card offers Call');
+check(await safety.getByRole('button', { name: 'Directions to Casey' }).count() === 1, 'an SOS with a position offers Directions');
+check(await safety.getByRole('button', { name: /Call Robin|Directions to Robin/ }).count() === 0, 'my own SOS offers neither');
 const sosButton = safety.getByRole('button', { name: 'Hold for SOS' });
 // A short press (a tap) sends nothing and does not even start the countdown.
 let box = await sosButton.boundingBox();

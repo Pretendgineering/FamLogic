@@ -3,7 +3,7 @@
   // means handed to the notification outbox, never delivered or seen. Practice sends nothing. This does
   // not contact emergency services, and the screen says so.
   import { onDestroy, onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type Member, type SafetyAlert, type SafetyContact, type SafetyNudge, type SafetyPlan, type SafetyRide, type SafetySos } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type Member, type SafetyAlert, type SafetyContact, type SafetyNudge, type SafetyPlan, type SafetyRide, type SafetySos, type Contact } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -11,7 +11,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import EmergencyCard from './EmergencyCard.svelte';
   import SafeJourney from './SafeJourney.svelte';
-  import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, positionLine, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
+  import { alertLine, dayNames, minutesToTime, nudgeLabels, nudgeLine, positionLine, callLinkFor, directionsHref, rideAnswerLine, sosRecipientLine, timeToMinutes } from './words';
   import { positionBody } from './position';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -31,6 +31,8 @@
   let nudges = $state<SafetyNudge[]>([]);
   let rides = $state<SafetyRide[]>([]);
   let sosList = $state<SafetySos[]>([]);
+  // Contact cards, only to find a phone number for someone who sent an SOS. If I cannot read any, there is no Call button.
+  let cards = $state<Contact[]>([]);
   let counting = $state(0);
   let timer: ReturnType<typeof setInterval> | undefined;
   let sosPractice = $state(false);
@@ -71,6 +73,7 @@
       nudges = n.nudges;
       rides = r.rides;
       sosList = so.sos;
+      cards = (await api.contacts(group.groupId).catch(() => ({ contacts: [] as Contact[] }))).contacts;
       roles = Object.fromEntries(contacts.map((x) => [x.membershipId, x.role]));
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load Safety.';
@@ -229,6 +232,12 @@
               </div>
             {:else if x.state === 'active'}
               <div class="acts">
+                {#if callLinkFor(cards, x.subjectId) !== ''}
+                  <Button variant="secondary" onclick={() => window.location.assign(callLinkFor(cards, x.subjectId))}>Call {x.subject}</Button>
+                {/if}
+                {#if x.position}
+                  <Button variant="secondary" onclick={() => window.location.assign(directionsHref(x.position!))}>Directions to {x.subject}</Button>
+                {/if}
                 <Button variant="secondary" busy={busy === `se${x.id}`} onclick={() => void act(`se${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'seen', 0), 'Marked as seen.')}>I have seen it</Button>
                 <label class="f">Minutes until you get there <input inputmode="numeric" bind:value={sosEta[x.id]} /></label>
                 <Button busy={busy === `om${x.id}`} onclick={() => void act(`om${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'on_my_way', Number(sosEta[x.id] ?? 0)), 'Answered.')}>On my way</Button>
