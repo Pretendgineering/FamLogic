@@ -20197,6 +20197,171 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/lots:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listPantryLots
+      summary: Batches with their dates, soonest first
+      description: Open batches only. A use-by day and a best-before day are kept apart. Use within to keep only those due in that many days or already past. A day passing never removes stock. Needs view on pantry.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: within
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 3650
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryLotList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/{itemId}/lots:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: itemId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addPantryLot
+      summary: Record a batch of an item with its dates
+      description: Adds no stock; record the purchase separately. Needs a quantity and a use-by or best-before day. Needs edit_shared.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddPantryLotRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryLot'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/lots/{lotId}/close:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: lotId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: closePantryLot
+      summary: Finish a batch on purpose
+      description: Used, discarded, donated or frozen. Stock goes down by the batch's quantity, or by what is left if that is less, with the same reason. Needs edit_shared.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClosePantryLotRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryLotClosed'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/pantry/{itemId}/adjustments:
     parameters:
       - name: groupId
@@ -37258,7 +37423,7 @@ components:
       properties:
         kind:
           type: string
-          enum: [event_series, event_calendar, event_category]
+          enum: [event_series, event_calendar, event_category, arrival_place]
         value:
           type: string
     ChecklistTemplate:
@@ -40491,6 +40656,49 @@ components:
         location: {type: string}
         category: {type: string}
         quantity: {type: number, format: double}
+    PantryLot:
+      type: object
+      required: [id, itemId, name, quantity, days]
+      properties:
+        id: {type: string}
+        itemId: {type: string}
+        name: {type: string, description: "The item's name."}
+        unit: {type: string}
+        quantity: {type: number, format: double}
+        useBy: {type: string, description: "A day. A use-by day, kept apart from best before."}
+        bestBefore: {type: string, description: "A day."}
+        boughtOn: {type: string}
+        openedOn: {type: string}
+        note: {type: string}
+        due: {type: string, description: "The earlier of the two days. Left out when there is none."}
+        dueKind: {type: string, enum: [use_by, best_before], description: "Which of the two the due day is."}
+        days: {type: integer, description: "Days from today to the due day; below zero is past."}
+    PantryLotList:
+      type: object
+      required: [lots]
+      properties:
+        lots: {type: array, items: {$ref: '#/components/schemas/PantryLot'}}
+    AddPantryLotRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity: {type: number, format: double, description: "More than zero."}
+        useBy: {type: string}
+        bestBefore: {type: string}
+        boughtOn: {type: string}
+        openedOn: {type: string}
+        note: {type: string}
+    ClosePantryLotRequest:
+      type: object
+      required: [how]
+      properties:
+        how: {type: string, enum: [used, discarded, donated, frozen]}
+    PantryLotClosed:
+      type: object
+      required: [lot, item]
+      properties:
+        lot: {$ref: '#/components/schemas/PantryLot'}
+        item: {$ref: '#/components/schemas/PantryItem'}
     PantryList:
       type: object
       required: [items]
