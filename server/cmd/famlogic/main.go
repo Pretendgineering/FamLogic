@@ -365,9 +365,17 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	safetySvc.Zones = zoneInside{zoneSvc}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc, Places: placeSvc}
 	// A settled arrival is kept as a stay, and ends a Safe Journey headed there, and only from a reading outside every private zone.
+	var routineDeparted func(ctx context.Context, group, member, place string) error // set once the routines service exists
 	fenceSvc.OnVisit = func(ctx context.Context, a records.Actor, member, place, dir string, pt places.Point) error {
 		if err := locationSvc.RecordVisit(ctx, a, member, place, dir, pt); err != nil {
 			return err
+		}
+		if dir == fences.Leave {
+			// A routine set to end when its person leaves this place closes now.
+			if routineDeparted == nil {
+				return nil
+			}
+			return routineDeparted(ctx, a.GroupID, member, place)
 		}
 		if dir != fences.Arrive {
 			return nil
@@ -379,9 +387,27 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		pl, err := placeSvc.Get(ctx, a, place)
 		return pl.Name, err == nil
 	}
+	// An SOS sender sees roughly how far a contact is, only as the map would already show that contact to them:
+	// their own sharing choices and private zones apply, and a contact who is not sharing gives no distance.
+	safetySvc.Nearby = func(ctx context.Context, group, reader, member string) (float64, float64, bool) {
+		var account string
+		if err := db.QueryRowContext(ctx, `SELECT account_id FROM memberships WHERE id = ? AND group_id = ? AND removed_at IS NULL`, reader, group).Scan(&account); err != nil {
+			return 0, 0, false
+		}
+		people, err := locationSvc.People(ctx, records.Actor{AccountID: account, GroupID: group})
+		if err != nil {
+			return 0, 0, false
+		}
+		for _, p := range people {
+			if p.MembershipID == member && p.Position != nil {
+				return p.Position.Lat, p.Position.Lng, true
+			}
+		}
+		return 0, 0, false
+	}
 	healthSvc := &health.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
-	ledgerSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
-	householdBillsSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Household: true}
+	ledgerSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, DB: db}
+	householdBillsSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Household: true, DB: db}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At, Zone: placeSvc.HomeZone}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -391,6 +417,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return nil
 	}
 	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow, Away: awaySvc.At, Kind: dayProfileSvc.KindOn}
+	routineDeparted = routineSvc.Departed
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Done = progressSvc.RoutineDone
 	routineSvc.Register()
@@ -458,6 +485,16 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "refill reminders: %s", err)
 	}
 	tripSvc.Notify = outbox
+	// Subscription reminders (trial, cancel-by, renewal, review), for the personal ledger and the family's bills.
+	ledgerSvc.Notify, householdBillsSvc.Notify = outbox, outbox
+	ledgerSvc.Register(jobEngine)
+	householdBillsSvc.Register(jobEngine)
+	if err := ledgerSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "subscription reminders: %s", err)
+	}
+	if err := householdBillsSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "family subscription reminders: %s", err)
+	}
 	tripSvc.Register(jobEngine) // pre-trip reminders; before the loop starts
 	if err := trips.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "trip reminders: %s", err)

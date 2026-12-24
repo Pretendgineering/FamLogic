@@ -207,7 +207,7 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
             if (active == null) NoGroupYet() else {
                 val mayModerate = state.permitted?.contains("chat.moderate") == true
                 LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
-                org.famlogic.feature.chat.ChatCard(model.chat)
+                org.famlogic.feature.chat.ChatCard(model.chat, model::newPollsModel)
             }
         }
         Section.Groups -> GroupsSection(state, model, me.username, systemDark)
@@ -316,6 +316,14 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
 }
 
+/** Parts that share one page with tabs: the page's title and each tab's part and label (the same as the web). */
+private class PartFamily(val title: String, val tabs: List<Pair<GroupFeature, String>>)
+
+private val partFamilies = listOf(
+    PartFamily("Meals", listOf(GroupFeature.Meals to "The week", GroupFeature.Recipes to "Recipes", GroupFeature.Pantry to "On hand")),
+    PartFamily("Profiles", listOf(GroupFeature.Profiles to "People", GroupFeature.Contacts to "Contacts")),
+)
+
 @Composable
 private fun GroupsSection(state: ShellState, model: ShellModel, username: String, systemDark: Boolean) {
     val active = state.active
@@ -327,7 +335,13 @@ private fun GroupsSection(state: ShellState, model: ShellModel, username: String
     LaunchedEffect(active?.groupId, active?.membershipId) { model.loadViewable() }
     val feature = part?.let { runCatching { GroupFeature.valueOf(it) }.getOrNull() }
     if (feature != null && active != null && feature in GroupFeature.visible(active.isGroupAdmin, state.viewable)) {
-        org.famlogic.core.ui.FamPageHead(feature.label, active.groupName, onBack = { part = null }, backLabel = "Back to Groups")
+        val family = partFamilies.firstOrNull { f -> f.tabs.any { it.first == feature } }
+        org.famlogic.core.ui.FamPageHead(family?.title ?: feature.label, active.groupName, onBack = { part = null }, backLabel = "Back to Groups")
+        if (family != null) {
+            // Parts that belong together share one page with tabs, as on the web; each tab is still its own part with its own rules.
+            val seen = family.tabs.filter { it.first in GroupFeature.visible(active.isGroupAdmin, state.viewable) }
+            if (seen.size > 1) org.famlogic.core.ui.FamTabs(seen.map { org.famlogic.core.ui.NavItem(it.first.name, it.second, emptyList()) }, feature.name, { part = it })
+        }
         GroupPart(feature, active, state, model, systemDark)
         return
     }
@@ -441,7 +455,7 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
         GroupFeature.Chat -> {
             val mayModerate = state.permitted?.contains("chat.moderate") == true
             LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
-            org.famlogic.feature.chat.ChatCard(model.chat)
+            org.famlogic.feature.chat.ChatCard(model.chat, model::newPollsModel)
         }
         GroupFeature.Trips -> {
             LaunchedEffect(active.groupId, LocalChangesSeen.current) { model.trips.open(active.groupId, active.membershipId) }

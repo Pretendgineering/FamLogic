@@ -12,6 +12,7 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import AlbumsPanel from './AlbumsPanel.svelte';
   import NoticesPanel from './NoticesPanel.svelte';
+  import { themeLabels } from '../ui/themes.gen';
   import PinCard from './PinCard.svelte';
   import { hhmm, minutes, weekdayNames } from '../timelines/words';
   import { moduleWords, parseSize, placeable, ruleWords, viewerModules, type Offered } from './words';
@@ -87,6 +88,7 @@
     nightEnd: string;
     nightMode: string;
     scheme: string;
+    theme: string;
     lightFrom: string;
     lightUntil: string;
     bar: { enabled: boolean; timelineId: string; edge: string; size: string; ticks: boolean };
@@ -107,7 +109,7 @@
       pages: [{ id: 'p-' + rid(), name: 'Today', columns: 6, pageRows: 4, items: [] }],
       rotation: { enabled: false, seconds: 30 }, schedule: [],
       dimAfter: 0, night: false, nightStart: '22:00', nightEnd: '06:00', nightMode: 'dim',
-      scheme: 'own', lightFrom: '07:00', lightUntil: '19:00',
+      theme: '', scheme: 'own', lightFrom: '07:00', lightUntil: '19:00',
       bar: { enabled: false, timelineId: '', edge: 'bottom', size: 'medium', ticks: true },
     };
   }
@@ -121,6 +123,7 @@
       nightStart: p.dimming.nightStart === -1 ? '22:00' : hhmm(p.dimming.nightStart),
       nightEnd: p.dimming.nightEnd === -1 ? '06:00' : hhmm(p.dimming.nightEnd),
       nightMode: p.dimming.nightMode,
+      theme: p.theme ?? '',
       scheme: p.appearance?.scheme ?? 'own',
       lightFrom: hhmm(p.appearance?.lightFrom ?? 7 * 60),
       lightUntil: hhmm(p.appearance?.lightUntil ?? 19 * 60),
@@ -192,6 +195,7 @@
       rotation: { enabled: d.rotation.enabled, seconds: d.rotation.enabled ? d.rotation.seconds : 0 },
       schedule: d.schedule.map((r) => ({ id: r.id, days: r.days, start: minutes(r.start), end: minutes(r.end), pageId: r.pageId })),
       dimming: { dimAfterMinutes: d.dimAfter, nightStart: d.night ? minutes(d.nightStart) : -1, nightEnd: d.night ? minutes(d.nightEnd) : -1, nightMode: d.nightMode },
+      theme: d.theme || undefined,
       appearance: d.scheme === 'own' ? undefined : d.scheme === 'day' ? { scheme: 'day', lightFrom: minutes(d.lightFrom), lightUntil: minutes(d.lightUntil) } : { scheme: d.scheme },
       timeline: { enabled: d.bar.enabled, timelineId: d.bar.timelineId || undefined, edge: d.bar.edge, size: d.bar.size, ticks: d.bar.ticks },
     };
@@ -421,7 +425,10 @@
     </fieldset>
 
     <fieldset class="row">
-      <legend>Light or dark</legend>
+      <legend>Look</legend>
+      <label class="f">Colour theme
+        <select bind:value={draft.theme}><option value="">Default</option>{#each Object.entries(themeLabels).filter(([k]) => k !== 'dracula') as [k, v] (k)}<option value={k}>{v}</option>{/each}</select>
+      </label>
       <label class="f">This screen is
         <select bind:value={draft.scheme}><option value="own">As the screen is set</option><option value="light">Always light</option><option value="dark">Always dark</option><option value="day">Light by day, dark at night</option></select>
       </label>
