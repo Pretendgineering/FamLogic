@@ -58,6 +58,15 @@ import org.famlogic.feature.launcher.AppDrawer
 import org.famlogic.feature.launcher.CalmPage
 import org.famlogic.feature.launcher.CarHome
 import org.famlogic.feature.launcher.ChooseDevice
+import org.famlogic.feature.launcher.HomeAppStep
+import org.famlogic.feature.launcher.LocalThisDevice
+import org.famlogic.feature.launcher.SetUpDevice
+import org.famlogic.feature.launcher.SharedScreenStep
+import org.famlogic.feature.launcher.ThisDevice
+import org.famlogic.core.launcher.DeviceKind
+import org.famlogic.core.launcher.DeviceSetup
+import org.famlogic.core.launcher.SetupStep
+import org.famlogic.core.ui.UiMode
 import org.famlogic.feature.shell.ShellRoot
 
 /** The apps on this device that have a launcher icon, with the system dialer known by one stable name. */
@@ -114,6 +123,22 @@ class LauncherActivity : ComponentActivity() {
     private lateinit var installed: InstalledApps
     private var launched: Pair<String, Instant>? = null
     private lateinit var dayWatch: DayWatch
+    private val homeTick = androidx.compose.runtime.mutableIntStateOf(0)
+    private val homeRole = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { homeTick.intValue++ }
+
+    /** Whether FamLogic is the Home app right now: what Android would open for the Home button. */
+    private fun isHomeApp(): Boolean {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        return packageManager.resolveActivity(i, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName
+    }
+
+    /** Asks Android to make this the Home app (it confirms with the person), or opens its Home setting where it cannot. */
+    private fun chooseHomeApp() {
+        val rm = if (android.os.Build.VERSION.SDK_INT >= 29) getSystemService(android.app.role.RoleManager::class.java) else null
+        val ask = if (rm != null && rm.isRoleAvailable(android.app.role.RoleManager.ROLE_HOME) && !rm.isRoleHeld(android.app.role.RoleManager.ROLE_HOME)) rm.createRequestRoleIntent(android.app.role.RoleManager.ROLE_HOME) else null
+        val intent = ask ?: Intent(android.provider.Settings.ACTION_HOME_SETTINGS)
+        runCatching { homeRole.launch(intent) }.onFailure { runCatching { homeRole.launch(Intent(android.provider.Settings.ACTION_SETTINGS)) } }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -173,6 +198,11 @@ class LauncherActivity : ComponentActivity() {
         }
     }
 
+    private fun openScreenPage() {
+        val base = vm.settings.serverUrl ?: return
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("$base/#/screen"))) }
+    }
+
     @Composable
     private fun LauncherRoot() {
         val shell by vm.shell.state.collectAsState()
@@ -181,6 +211,10 @@ class LauncherActivity : ComponentActivity() {
         var prefs by remember { mutableStateOf(vm.drawerStore.load()) }
         var skipped by remember { mutableStateOf(false) }
         var famlogic by remember { mutableStateOf(false) }
+        val kindStore = remember { PrefsDeviceKindStore(this@LauncherActivity) }
+        var kind by remember { mutableStateOf(kindStore.kind()) }
+        var homeAsked by remember { mutableStateOf(kindStore.homeAsked()) }
+        val isHome = homeTick.intValue >= 0 && isHomeApp()
         val car by vm.car.state.collectAsState()
         val snap = l.snapshot
         // A car screen asks the server who may drive and what stays open; a head unit restart always starts as driving.
@@ -199,6 +233,16 @@ class LauncherActivity : ComponentActivity() {
                 if (++n % 5 == 0) vm.launcher.refresh(installed.list())
             }
         }
+        val step = DeviceSetup.next(kind, l.chosen || skipped, homeAsked, isHome)
+        val thisDevice = ThisDevice(
+            kind = kind, isHomeApp = isHome,
+            onChangeKind = {
+                // A new answer starts the device over: its chosen child device and the rules held for it are dropped.
+                vm.launcher.reset(); skipped = false
+                kindStore.clear(); kind = null; homeAsked = false
+            },
+            onHomeSettings = { runCatching { startActivity(Intent(android.provider.Settings.ACTION_HOME_SETTINGS)) }.onFailure { chooseHomeApp() } },
+        )
         val tiles = LauncherTiles(vm.launcher, { prefs }, ::open, { apps = true })
         FamTheme(vm.settings.load()) {
             Box(Modifier.fillMaxSize().safeDrawingPadding()) {
@@ -211,9 +255,23 @@ class LauncherActivity : ComponentActivity() {
                     }
                     car.active && !famlogic -> CarHome(vm.car, accountName = main?.me?.username ?: "this account", onOpen = ::openCar, onFamLogic = { famlogic = true })
                     l.global.bedtime || l.global.windDown -> CalmPage(if (l.global.bedtime) "It is bedtime." else "Bedtime is soon.") { apps = false }
-                    main != null && !l.chosen && !skipped && shell.activeGroupId != null ->
-                        ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(), onSkip = { skipped = true })
-                    else -> CompositionLocalProvider(LocalLauncherTiles provides tiles) { ShellRoot(vm.shell) }
+                    // The device question comes first, before the server address and sign-in. Picking a child's device and
+                    // the Home app need a signed-in group, so those two wait for it.
+                    step == SetupStep.Kind || step == SetupStep.SharedScreen ||
+                        (main != null && shell.activeGroupId != null && step != SetupStep.Done) -> when (step) {
+                        SetupStep.Kind -> SetUpDevice(onChoose = { k ->
+                            kindStore.setKind(k); kind = k
+                            if (k == DeviceKind.Easy) vm.settings.save(vm.settings.load().copy(mode = UiMode.Easy))
+                        })
+                        SetupStep.ChooseChildDevice -> ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(),
+                            onSkip = { skipped = true; kindStore.setKind(DeviceKind.Personal); kind = DeviceKind.Personal },
+                            onBack = { kindStore.clear(); kind = null; homeAsked = false })
+                        SetupStep.SharedScreen -> SharedScreenStep(vm.settings.serverUrl.orEmpty(),
+                            onOpen = { openScreenPage() }, onBack = { kindStore.clear(); kind = null; homeAsked = false })
+                        else -> HomeAppStep(onChoose = { kindStore.setHomeAsked(); homeAsked = true; chooseHomeApp() },
+                            onLater = { kindStore.setHomeAsked(); homeAsked = true })
+                    }
+                    else -> CompositionLocalProvider(LocalLauncherTiles provides tiles, LocalThisDevice provides thisDevice) { ShellRoot(vm.shell) }
                 }
                 if (main != null && !apps && !(car.active && !famlogic)) {
                     FamButton("Apps", { apps = true }, Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 88.dp), kind = ButtonKind.Primary)
