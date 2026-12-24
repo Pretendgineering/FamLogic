@@ -163,6 +163,8 @@ type Deps struct {
 	PlaceReminders PlaceReminderService
 	// MapServices serves the outside map services, off until a server admin switches them on. Nil leaves them off.
 	MapServices MapServicesService
+	// AppUpdates offers the signed Android apps this server was built with. Nil leaves the routes out.
+	AppUpdates AppUpdateService
 	// Journeys serves "I'm leaving now" and ETA sharing. Nil leaves them off.
 	Journeys JourneyService
 	// Chat serves conversations and messages. Nil leaves them off.
@@ -296,7 +298,7 @@ func Handler(d Deps) http.Handler {
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks, d.AgentAuth)
 			if d.MCP != nil {
-				mcpRoutes(mux, d.Groups, d.MCP, d.Tasks, d.Calendar)
+				mcpRoutes(mux, d.Groups, d.MCP, d.Tasks, d.Calendar, d.Meals)
 			}
 			if tt, ok := d.Tasks.(TemplateService); ok {
 				templateRoutes(mux, d.Identity, d.Groups, tt)
@@ -341,6 +343,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.MapServices != nil && d.Groups != nil {
 			mapServiceRoutes(mux, d.Identity, d.Groups, d.MapServices)
+		}
+		if d.AppUpdates != nil {
+			appUpdateRoutes(mux, d.Identity, d.AppUpdates)
 		}
 		if d.Journeys != nil && d.Groups != nil {
 			journeyRoutes(mux, d.Identity, d.Groups, d.Journeys)
@@ -413,7 +418,7 @@ func Handler(d Deps) http.Handler {
 			recipeRoutes(mux, d.Identity, d.Groups, d.Recipes)
 		}
 		if d.Meals != nil && d.Groups != nil {
-			mealRoutes(mux, d.Identity, d.Groups, d.Meals)
+			mealRoutes(mux, d.Identity, d.Groups, d.Meals, d.AgentAuth)
 		}
 		if d.Trips != nil && d.Groups != nil {
 			tripRoutes(mux, d.Identity, d.Groups, d.Trips)

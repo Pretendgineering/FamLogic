@@ -165,6 +165,7 @@ export type LedgerTransactionRequest = components['schemas']['LedgerTransactionR
 export type TrackerRequest = components['schemas']['TrackerRequest'];
 export type Place = components['schemas']['Place'];
 export type MapServices = components['schemas']['MapServices'];
+export type AppUpdatesAdmin = components['schemas']['AppUpdatesAdmin'];
 export type MapSearchResult = components['schemas']['MapSearchResult'];
 export type Journey = components['schemas']['Journey'];
 export type SafetyContact = components['schemas']['SafetyContact'];
@@ -1015,6 +1016,8 @@ export class Api {
   mapSearch = (groupId: string, q: string) => this.call<{ results: MapSearchResult[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/map-search?q=${encodeURIComponent(q)}`);
   adminMapServices = () => this.call<MapServices>('GET', '/v1/server/map-services');
   setMapServices = (body: { tiles?: boolean; search?: boolean }) => this.call<MapServices>('PUT', '/v1/server/map-services', body);
+  adminAppUpdates = () => this.call<AppUpdatesAdmin>('GET', '/v1/server/app-updates');
+  setAppUpdatesServing = (serving: boolean) => this.call<AppUpdatesAdmin>('PUT', '/v1/server/app-updates', { serving });
   private journeyPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/journeys`;
   myJourneys = (groupId: string) => this.call<{ journeys: Journey[] }>('GET', this.journeyPath(groupId));
   incomingJourneys = (groupId: string) => this.call<{ journeys: IncomingJourney[] }>('GET', `${this.journeyPath(groupId)}/incoming`);

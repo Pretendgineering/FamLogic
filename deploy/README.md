@@ -21,3 +21,7 @@ Map pictures and address search are off until a Group Admin with Server Admin Mo
 - `FAMLOGIC_TILE_URL`, the tile address with `{z}`, `{x}` and `{y}` in it.
 - `FAMLOGIC_TILE_ATTRIBUTION`, the credit line shown under the map.
 - `FAMLOGIC_SEARCH_URL`, the address-search service (a Nominatim server).
+
+## Apps carried by the server
+
+The published image carries the signed Android apps of its own release in `/apps` (with an `apps.json`), and offers them to signed-in phones. A server built from source has none. `FAMLOGIC_APPS_DIR` points at another folder; a Server Admin can switch serving off under This server.

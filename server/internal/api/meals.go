@@ -48,7 +48,7 @@ func apiMeal(e meals.Entry) Meal {
 	return m
 }
 
-func mealRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MealService) {
+func mealRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MealService, ag AgentAuth) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
 		switch {
@@ -65,6 +65,17 @@ func mealRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MealService) {
 	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
 		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 			a, ok := resolve(w, r, p, write)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
+	// readRoute is a read an agent credential may also make, when it was given meal plan Read. The handler runs as
+	// the credential's maker, so what comes back is what the maker may see and nothing more.
+	readRoute := func(pattern string, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, agentOr(id, ag, "meals", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, false)
 			if !ok {
 				return
 			}
@@ -90,7 +101,7 @@ func mealRoutes(mux *http.ServeMux, id Identity, gs Groups, ms MealService) {
 		return from, days
 	}
 	base := "/v1/groups/{groupId}/meals"
-	route("GET "+base, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+	readRoute("GET "+base, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		from, days := span(r)
 		list, err := ms.Week(r.Context(), a, from, days)
 		if err != nil {
