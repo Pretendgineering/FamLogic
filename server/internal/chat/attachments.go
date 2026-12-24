@@ -21,6 +21,7 @@ type Files interface {
 	AttachTo(ctx context.Context, a records.Actor, id, ownerID string) error
 	OpenAttachedFor(ctx context.Context, groupID, ownerID, id string) (blobs.Blob, io.ReadCloser, error)
 	ForgetRecord(ctx context.Context, groupID, ownerID string) error
+	MoveAttached(ctx context.Context, groupID, fromOwner, toOwner, id string) error
 }
 
 // Attachment is a file on a message.
@@ -48,29 +49,9 @@ func (s *Service) SendWith(ctx context.Context, a records.Actor, convID, text st
 	if utf8.RuneCountInString(text) > MaxBody {
 		return Message{}, ErrBad
 	}
-	me, err := s.me(ctx, a)
+	infos, err := s.checkFiles(ctx, a, files)
 	if err != nil {
 		return Message{}, err
-	}
-	okImages, okPDFs, err := s.kindsOf(ctx, me.id)
-	if err != nil {
-		return Message{}, err
-	}
-	seen := map[string]bool{}
-	infos := make([]blobs.Blob, 0, len(files))
-	for _, id := range files {
-		if seen[id] {
-			return Message{}, ErrBad
-		}
-		seen[id] = true
-		b, err := s.Files.Info(ctx, a, id)
-		if err != nil || b.State != "pending" || b.Uploader != a.AccountID || b.Purpose != blobs.PurposeChat || !chatKinds[b.ContentType] {
-			return Message{}, ErrBad
-		}
-		if (b.ContentType == "application/pdf" && !okPDFs) || (strings.HasPrefix(b.ContentType, "image/") && !okImages) {
-			return Message{}, ErrNotAllowed
-		}
-		infos = append(infos, b)
 	}
 	m, err := s.send(ctx, a, convID, text, len(files) > 0)
 	if err != nil {
@@ -89,6 +70,39 @@ func (s *Service) SendWith(ctx context.Context, a records.Actor, convID, text st
 		m.Attachments = append(m.Attachments, Attachment{ID: b.ID, Name: b.Name, ContentType: b.ContentType, Size: b.Size})
 	}
 	return m, nil
+}
+
+// checkFiles makes sure each file is the sender's own, uploaded for chat, not used yet, of a kind Chat accepts and
+// one this member may send. It returns what was uploaded.
+func (s *Service) checkFiles(ctx context.Context, a records.Actor, files []string) ([]blobs.Blob, error) {
+	if s.Files == nil || len(files) > MaxAttachments {
+		return nil, ErrBad
+	}
+	me, err := s.me(ctx, a)
+	if err != nil {
+		return nil, err
+	}
+	okImages, okPDFs, err := s.kindsOf(ctx, me.id)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	infos := make([]blobs.Blob, 0, len(files))
+	for _, id := range files {
+		if seen[id] {
+			return nil, ErrBad
+		}
+		seen[id] = true
+		b, err := s.Files.Info(ctx, a, id)
+		if err != nil || b.State != "pending" || b.Uploader != a.AccountID || b.Purpose != blobs.PurposeChat || !chatKinds[b.ContentType] {
+			return nil, ErrBad
+		}
+		if (b.ContentType == "application/pdf" && !okPDFs) || (strings.HasPrefix(b.ContentType, "image/") && !okImages) {
+			return nil, ErrNotAllowed
+		}
+		infos = append(infos, b)
+	}
+	return infos, nil
 }
 
 // fillAttachments adds each message's files. A message deleted for everyone shows none.

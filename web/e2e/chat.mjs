@@ -63,7 +63,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/pins') return json({ pins: pinNow ? [{ id: 'pin1', message: log[0], shared: true, pinnedBy: 'Robin', createdAt: new Date().toISOString() }] : [] });
   if (u.pathname === '/v1/groups/g1/chat/pins') { const b = req.postDataJSON(); pinNow = true; calls.push(`PIN ${b.messageId} ${b.shared}${b.expiresAt ? ' expires' : ''}`); return json({ id: 'pin1' }, 201); }
   if (u.pathname === '/v1/groups/g1/chat/pins/pin1') { pinNow = false; calls.push('UNPIN'); return route.fulfill({ status: 204 }); }
-  if (u.pathname === '/v1/groups/g1/chat/scheduled') { if (req.method() === 'POST') { const b = req.postDataJSON(); schedNow = { id: 'sch1', conversationId: b.conversationId, text: b.text, sendAt: b.sendAt, state: 'pending' }; calls.push(`SCHEDULE ${b.text}`); return json(schedNow, 201); } return json({ scheduled: schedNow ? [schedNow] : [] }); }
+  if (u.pathname === '/v1/groups/g1/chat/scheduled') { if (req.method() === 'POST') { const b = req.postDataJSON(); schedNow = { id: 'sch1', conversationId: b.conversationId, text: b.text, sendAt: b.sendAt, state: 'pending', ...(b.repeat ? { repeat: b.repeat } : {}) }; calls.push(`SCHEDULE ${b.text}${b.repeat ? ' REPEAT ' + b.repeat : ''}`); return json(schedNow, 201); } return json({ scheduled: schedNow ? [schedNow] : [] }); }
   if (u.pathname === '/v1/groups/g1/chat/scheduled/sch1') { calls.push(req.method() === 'DELETE' ? 'SCHEDCANCEL' : 'SCHEDEDIT'); if (req.method() === 'DELETE') schedNow = null; return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/settings') { if (req.method() === 'PUT') { const b = req.postDataJSON(); calls.push(`WINDOWS ${b.editMinutes} ${b.deleteMinutes}`); return json(b); } return json({ editMinutes: 30, deleteMinutes: 1440 }); }
   if (u.pathname === '/v1/groups/g1/chat/file-kinds') return json({ members: [{ membershipId: 'm2', name: 'Casey', images: true, pdfs: true }] });
@@ -120,9 +120,11 @@ check(calls.includes('REPORT Not kind'), 'a report was sent');
 await page.getByRole('textbox', { name: 'Message' }).fill('Happy birthday');
 await page.getByLabel('Send later (optional)').fill('2027-01-05T08:00');
 check((await text()).includes('if the people who would receive it have changed'), 'scheduling explains the check at delivery');
+await page.getByRole('combobox', { name: /^Repeat/ }).selectOption('weekly');
+check((await text()).includes('A repeating message cannot carry files'), 'a repeat explains it cannot carry files');
 await page.getByRole('button', { name: 'Schedule', exact: true }).click();
 await page.waitForSelector('text=Scheduled messages');
-check(calls.includes('SCHEDULE Happy birthday') && (await text()).includes('Waiting for its time'), 'a message was scheduled and listed');
+check(calls.includes('SCHEDULE Happy birthday REPEAT weekly') && (await text()).includes('Waiting for its time') && (await text()).includes('Every week'), 'a repeating message was scheduled and listed with its repeat');
 await page.getByRole('button', { name: 'Cancel this message' }).click();
 await page.waitForFunction(() => !document.body.innerText.includes('Waiting for its time'));
 check(calls.includes('SCHEDCANCEL'), 'cancelling was sent');

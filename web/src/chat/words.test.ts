@@ -80,7 +80,7 @@ describe('scheduled words', () => {
   });
 });
 
-import { windowLabel } from './words';
+import { repeatLabel, windowLabel } from './words';
 describe('window words', () => {
   it('reads minutes as words and honours a group window', () => {
     expect(windowLabel(30)).toBe('30 minutes');
@@ -91,5 +91,14 @@ describe('window words', () => {
     const m = { mine: true, kind: 'message', sentAt: new Date(Date.now() - 10 * 60000).toISOString() };
     expect(canEditNow(m, Date.now())).toBe(true);
     expect(canEditNow(m, Date.now(), 5 * 60000)).toBe(false);
+  });
+});
+
+describe('repeating scheduled messages', () => {
+  it('names each repeat in words', () => {
+    expect(repeatLabel('')).toBe('Send once');
+    expect(repeatLabel(undefined)).toBe('Send once');
+    expect(repeatLabel('weekly')).toBe('Every week');
+    expect(repeatLabel('monthly')).toBe('Every month');
   });
 });

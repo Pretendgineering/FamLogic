@@ -216,7 +216,7 @@ func TestEditingAndArchiving(t *testing.T) {
 }
 
 // The ledger is private. Jules is a Group Admin, so holds every grant, yet gets nothing, not even a sign that Mo
-// keeps a ledger; and an adult who has not been switched on cannot start one.
+// keeps a ledger; Robin, an adult, has a ledger of their own that Mo cannot see either.
 func TestAGroupAdminWhoIsNotTheOwnerGetsNothingFromAPersonalLedger(t *testing.T) {
 	f, ctx := newFx(t)
 	ac := mustAccount(t, f, f.mo, "Mo's savings", "USD", 12345)
@@ -264,9 +264,12 @@ func TestAGroupAdminWhoIsNotTheOwnerGetsNothingFromAPersonalLedger(t *testing.T)
 	if bin, _ := f.rs.RecycleBin(ctx, f.jules); len(bin) != 0 {
 		t.Fatalf("the admin's recycle bin shows a deleted private transaction: %d", len(bin))
 	}
-	// Robin is an adult: nobody has switched a personal ledger on for them yet.
-	if _, err := f.l.CreateAccount(ctx, f.robin, AccountInput{Name: "Robin", Kind: "cash", Currency: "USD", ChangeID: cid()}); !errors.Is(err, ErrNotAllowed) {
-		t.Fatalf("an adult started a ledger with no grant: %v", err)
+	// Robin is an adult and keeps a ledger of their own, but a younger child has none.
+	if _, err := f.l.CreateAccount(ctx, f.robin, AccountInput{Name: "Robin", Kind: "cash", Currency: "USD", ChangeID: cid()}); err != nil {
+		t.Fatalf("an adult could not start a ledger: %v", err)
+	}
+	if accts, _, _ := f.l.Accounts(ctx, f.mo); len(accts) != 1 || accts[0].Name != "Mo's savings" {
+		t.Fatalf("one person saw another's accounts: %+v", accts)
 	}
 	if _, err := f.l.CreateAccount(ctx, f.casey, AccountInput{Name: "Casey", Kind: "cash", Currency: "USD", ChangeID: cid()}); !errors.Is(err, ErrNotAllowed) {
 		t.Fatalf("a younger child started a ledger: %v", err)

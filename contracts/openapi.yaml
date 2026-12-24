@@ -21004,6 +21004,480 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/budgets:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerBudgets
+      summary: My budgets
+      description: "My budgets. Nobody else can read them, whatever their role."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The budgets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBudgetList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerBudget
+      summary: Make a budget
+      description: "Plans a month, a week or a custom range in one currency, with an amount for each category line. With rollover on, what an expense line leaves unspent is added to the same line in the next period; being over does not carry. Money only: nothing is moved or held back. A retry with the same change id changes nothing."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBudgetRequest'
+      responses:
+        '201':
+          description: The budget.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBudget'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/budgets/{budgetId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: budgetId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerBudget
+      summary: Change a budget
+      description: "Replaces the budget's settings and lines. A rollover that was running keeps its starting day."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBudgetRequest'
+      responses:
+        '200':
+          description: The budget.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBudget'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerBudget
+      summary: Delete a budget
+      description: "Moves it to my recycle bin. Works even when Budget is off."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/budgets/{budgetId}/report:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: budgetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLedgerBudgetReport
+      summary: A budget against what happened
+      description: "The period that holds the day (today when none is given): for each line the limit, what carried in, what was spent or received, and what is left, plus what no line covers. Transfers and other currencies never count; a split counts in each of its categories; a subcategory counts toward its parent's line."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: day, in: query, schema: {type: string}, description: "Any day in the period, such as 2026-12-24."}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBudgetReport'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/goals:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerGoals
+      summary: My savings goals
+      description: "Goals with what is saved, what is left, how far along in thousandths, and a plan of what to put by each remaining month that adds up to exactly what is left."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The goals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerGoalList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerGoal
+      summary: Make a savings goal
+      description: "A note of intent in one currency: nothing moves between accounts."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerGoalRequest'
+      responses:
+        '201':
+          description: The goal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerGoal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/goals/{goalId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerGoal
+      summary: Change a goal
+      description: "Name, target, deadline or archive. The currency stays."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerGoalRequest'
+      responses:
+        '200':
+          description: The goal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerGoal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerGoal
+      summary: Delete a goal
+      description: "Moves the goal and its contributions to my recycle bin."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/goals/{goalId}/contributions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerContributions
+      summary: What went toward a goal
+      description: "Newest first."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The contributions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerContributionList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addLedgerContribution
+      summary: Put toward a goal
+      description: "A positive amount puts money by; a negative one takes it back. What is saved stays between zero and the largest amount. A retry with the same change id changes nothing."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerContributionRequest'
+      responses:
+        '201':
+          description: The goal as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerGoal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/health/medicines:
     parameters:
       - name: groupId
@@ -37073,6 +37547,141 @@ components:
       required: [trackers]
       properties:
         trackers: {type: array, items: {$ref: '#/components/schemas/Tracker'}}
+    LedgerBudgetLine:
+      type: object
+      required: [categoryId, limit]
+      properties:
+        categoryId: {type: string}
+        limit: {type: integer, format: int64, description: "Minor units planned for the category in one period."}
+    LedgerBudget:
+      type: object
+      required: [id, name, currency, period, rollover, lines, archived]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        period: {type: string, enum: [month, week, custom]}
+        start: {type: string}
+        end: {type: string}
+        since: {type: string, description: "First day that counts toward a rollover."}
+        rollover: {type: boolean}
+        lines:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBudgetLine'}
+        archived: {type: boolean}
+    LedgerBudgetList:
+      type: object
+      required: [budgets]
+      properties:
+        budgets:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBudget'}
+    LedgerBudgetRequest:
+      type: object
+      required: [name, currency, period, lines, changeId]
+      properties:
+        name: {type: string}
+        currency: {type: string}
+        period: {type: string, enum: [month, week, custom]}
+        start: {type: string}
+        end: {type: string}
+        since: {type: string}
+        rollover: {type: boolean}
+        lines:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBudgetLine'}
+        archived: {type: boolean}
+        changeId: {type: string}
+    LedgerReportLine:
+      type: object
+      required: [categoryId, flow, limit, carry, available, actual, left]
+      properties:
+        categoryId: {type: string}
+        flow: {type: string, enum: [income, expense]}
+        limit: {type: integer, format: int64}
+        carry: {type: integer, format: int64, description: "What earlier periods left unspent, when rollover is on."}
+        available: {type: integer, format: int64, description: "The limit plus the carry."}
+        actual: {type: integer, format: int64, description: "Money spent for an expense line, received for an income one."}
+        left: {type: integer, format: int64, description: "Available minus actual; negative when over."}
+    LedgerFlows:
+      type: object
+      required: [expense, income]
+      properties:
+        expense: {type: integer, format: int64}
+        income: {type: integer, format: int64}
+    LedgerBudgetReport:
+      type: object
+      required: [budgetId, currency, start, end, lines, planned, actual, unassigned]
+      properties:
+        budgetId: {type: string}
+        currency: {type: string}
+        start: {type: string}
+        end: {type: string}
+        lines:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerReportLine'}
+        planned: {$ref: '#/components/schemas/LedgerFlows'}
+        actual: {$ref: '#/components/schemas/LedgerFlows'}
+        unassigned: {$ref: '#/components/schemas/LedgerFlows'}
+    LedgerGoal:
+      type: object
+      required: [id, name, currency, target, archived, saved, remaining, permille, reached]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        target: {type: integer, format: int64}
+        deadline: {type: string}
+        archived: {type: boolean}
+        saved: {type: integer, format: int64}
+        remaining: {type: integer, format: int64}
+        permille: {type: integer, description: "How far along, 0 to 1000."}
+        reached: {type: boolean}
+        plan:
+          type: array
+          items: {type: integer, format: int64}
+          description: "What to put by each remaining month, the deadline's month last; adds up to remaining exactly."
+    LedgerGoalList:
+      type: object
+      required: [goals]
+      properties:
+        goals:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerGoal'}
+    LedgerGoalRequest:
+      type: object
+      required: [name, target, changeId]
+      properties:
+        name: {type: string}
+        currency: {type: string, description: "Needed to make a goal; ignored when changing."}
+        target: {type: integer, format: int64}
+        deadline: {type: string}
+        archived: {type: boolean}
+        changeId: {type: string}
+    LedgerContribution:
+      type: object
+      required: [id, goalId, date, amount]
+      properties:
+        id: {type: string}
+        goalId: {type: string}
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        note: {type: string}
+    LedgerContributionList:
+      type: object
+      required: [contributions]
+      properties:
+        contributions:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerContribution'}
+    LedgerContributionRequest:
+      type: object
+      required: [date, amount, changeId]
+      properties:
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        note: {type: string}
+        changeId: {type: string}
     LedgerAccount:
       type: object
       required: [id, name, kind, currency, opening, archived, balance, cleared, count]
@@ -39053,6 +39662,9 @@ components:
         text: {type: string}
         sendAt: {type: string, description: "RFC 3339."}
         conversationId: {type: string, description: "Needed when scheduling, ignored when changing."}
+        attachmentIds: {type: array, items: {type: string}, description: "Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files."}
+        repeat: {type: string, description: "daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months."}
+        repeatUntil: {type: string, description: "RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out."}
     ChatScheduled:
       type: object
       required: [id, conversationId, text, sendAt, state]
@@ -39063,6 +39675,9 @@ components:
         sendAt: {type: string}
         state: {type: string, description: "pending, held (waiting for the sender to look at it) or failed."}
         reason: {type: string, description: "Why it is held or failed, in plain words."}
+        repeat: {type: string, description: "daily, weekly or monthly when it repeats."}
+        repeatUntil: {type: string}
+        files: {type: array, items: {$ref: '#/components/schemas/ChatAttachment'}, description: "Files that will go with it."}
     ChatScheduledList:
       type: object
       required: [scheduled]

@@ -2386,6 +2386,48 @@ func (e LedgerAccountRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for LedgerBudgetPeriod.
+const (
+	LedgerBudgetPeriodCustom LedgerBudgetPeriod = "custom"
+	LedgerBudgetPeriodMonth  LedgerBudgetPeriod = "month"
+	LedgerBudgetPeriodWeek   LedgerBudgetPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the LedgerBudgetPeriod enum.
+func (e LedgerBudgetPeriod) Valid() bool {
+	switch e {
+	case LedgerBudgetPeriodCustom:
+		return true
+	case LedgerBudgetPeriodMonth:
+		return true
+	case LedgerBudgetPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerBudgetRequestPeriod.
+const (
+	LedgerBudgetRequestPeriodCustom LedgerBudgetRequestPeriod = "custom"
+	LedgerBudgetRequestPeriodMonth  LedgerBudgetRequestPeriod = "month"
+	LedgerBudgetRequestPeriodWeek   LedgerBudgetRequestPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the LedgerBudgetRequestPeriod enum.
+func (e LedgerBudgetRequestPeriod) Valid() bool {
+	switch e {
+	case LedgerBudgetRequestPeriodCustom:
+		return true
+	case LedgerBudgetRequestPeriodMonth:
+		return true
+	case LedgerBudgetRequestPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LedgerCategoryFlow.
 const (
 	LedgerCategoryFlowExpense LedgerCategoryFlow = "expense"
@@ -2416,6 +2458,24 @@ func (e LedgerCategoryRequestFlow) Valid() bool {
 	case LedgerCategoryRequestFlowExpense:
 		return true
 	case LedgerCategoryRequestFlowIncome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerReportLineFlow.
+const (
+	LedgerReportLineFlowExpense LedgerReportLineFlow = "expense"
+	LedgerReportLineFlowIncome  LedgerReportLineFlow = "income"
+)
+
+// Valid indicates whether the value is a known member of the LedgerReportLineFlow enum.
+func (e LedgerReportLineFlow) Valid() bool {
+	switch e {
+	case LedgerReportLineFlowExpense:
+		return true
+	case LedgerReportLineFlowIncome:
 		return true
 	default:
 		return false
@@ -6197,8 +6257,17 @@ type ChatReviewRead struct {
 
 // ChatScheduleNew defines model for ChatScheduleNew.
 type ChatScheduleNew struct {
+	// AttachmentIds Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files.
+	AttachmentIds *[]string `json:"attachmentIds,omitempty"`
+
 	// ConversationId Needed when scheduling, ignored when changing.
 	ConversationId *string `json:"conversationId,omitempty"`
+
+	// Repeat daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months.
+	Repeat *string `json:"repeat,omitempty"`
+
+	// RepeatUntil RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out.
+	RepeatUntil *string `json:"repeatUntil,omitempty"`
 
 	// SendAt RFC 3339.
 	SendAt string `json:"sendAt"`
@@ -6208,11 +6277,18 @@ type ChatScheduleNew struct {
 // ChatScheduled defines model for ChatScheduled.
 type ChatScheduled struct {
 	ConversationId string `json:"conversationId"`
-	Id             string `json:"id"`
+
+	// Files Files that will go with it.
+	Files *[]ChatAttachment `json:"files,omitempty"`
+	Id    string            `json:"id"`
 
 	// Reason Why it is held or failed, in plain words.
 	Reason *string `json:"reason,omitempty"`
-	SendAt string  `json:"sendAt"`
+
+	// Repeat daily, weekly or monthly when it repeats.
+	Repeat      *string `json:"repeat,omitempty"`
+	RepeatUntil *string `json:"repeatUntil,omitempty"`
+	SendAt      string  `json:"sendAt"`
 
 	// State pending, held (waiting for the sender to look at it) or failed.
 	State string `json:"state"`
@@ -9037,6 +9113,67 @@ type LedgerAccountUpdate struct {
 	Name     string `json:"name"`
 }
 
+// LedgerBudget defines model for LedgerBudget.
+type LedgerBudget struct {
+	Archived bool               `json:"archived"`
+	Currency string             `json:"currency"`
+	End      *string            `json:"end,omitempty"`
+	Id       string             `json:"id"`
+	Lines    []LedgerBudgetLine `json:"lines"`
+	Name     string             `json:"name"`
+	Period   LedgerBudgetPeriod `json:"period"`
+	Rollover bool               `json:"rollover"`
+
+	// Since First day that counts toward a rollover.
+	Since *string `json:"since,omitempty"`
+	Start *string `json:"start,omitempty"`
+}
+
+// LedgerBudgetPeriod defines model for LedgerBudget.Period.
+type LedgerBudgetPeriod string
+
+// LedgerBudgetLine defines model for LedgerBudgetLine.
+type LedgerBudgetLine struct {
+	CategoryId string `json:"categoryId"`
+
+	// Limit Minor units planned for the category in one period.
+	Limit int64 `json:"limit"`
+}
+
+// LedgerBudgetList defines model for LedgerBudgetList.
+type LedgerBudgetList struct {
+	Budgets []LedgerBudget `json:"budgets"`
+}
+
+// LedgerBudgetReport defines model for LedgerBudgetReport.
+type LedgerBudgetReport struct {
+	Actual     LedgerFlows        `json:"actual"`
+	BudgetId   string             `json:"budgetId"`
+	Currency   string             `json:"currency"`
+	End        string             `json:"end"`
+	Lines      []LedgerReportLine `json:"lines"`
+	Planned    LedgerFlows        `json:"planned"`
+	Start      string             `json:"start"`
+	Unassigned LedgerFlows        `json:"unassigned"`
+}
+
+// LedgerBudgetRequest defines model for LedgerBudgetRequest.
+type LedgerBudgetRequest struct {
+	Archived *bool                     `json:"archived,omitempty"`
+	ChangeId string                    `json:"changeId"`
+	Currency string                    `json:"currency"`
+	End      *string                   `json:"end,omitempty"`
+	Lines    []LedgerBudgetLine        `json:"lines"`
+	Name     string                    `json:"name"`
+	Period   LedgerBudgetRequestPeriod `json:"period"`
+	Rollover *bool                     `json:"rollover,omitempty"`
+	Since    *string                   `json:"since,omitempty"`
+	Start    *string                   `json:"start,omitempty"`
+}
+
+// LedgerBudgetRequestPeriod defines model for LedgerBudgetRequest.Period.
+type LedgerBudgetRequestPeriod string
+
 // LedgerCategory defines model for LedgerCategory.
 type LedgerCategory struct {
 	Archived bool               `json:"archived"`
@@ -9072,6 +9209,28 @@ type LedgerCategoryUpdate struct {
 	Name     string `json:"name"`
 }
 
+// LedgerContribution defines model for LedgerContribution.
+type LedgerContribution struct {
+	Amount int64   `json:"amount"`
+	Date   string  `json:"date"`
+	GoalId string  `json:"goalId"`
+	Id     string  `json:"id"`
+	Note   *string `json:"note,omitempty"`
+}
+
+// LedgerContributionList defines model for LedgerContributionList.
+type LedgerContributionList struct {
+	Contributions []LedgerContribution `json:"contributions"`
+}
+
+// LedgerContributionRequest defines model for LedgerContributionRequest.
+type LedgerContributionRequest struct {
+	Amount   int64   `json:"amount"`
+	ChangeId string  `json:"changeId"`
+	Date     string  `json:"date"`
+	Note     *string `json:"note,omitempty"`
+}
+
 // LedgerCurrency defines model for LedgerCurrency.
 type LedgerCurrency struct {
 	Code string `json:"code"`
@@ -9086,6 +9245,69 @@ type LedgerCurrencyTotal struct {
 	Cleared  int64  `json:"cleared"`
 	Currency string `json:"currency"`
 }
+
+// LedgerFlows defines model for LedgerFlows.
+type LedgerFlows struct {
+	Expense int64 `json:"expense"`
+	Income  int64 `json:"income"`
+}
+
+// LedgerGoal defines model for LedgerGoal.
+type LedgerGoal struct {
+	Archived bool    `json:"archived"`
+	Currency string  `json:"currency"`
+	Deadline *string `json:"deadline,omitempty"`
+	Id       string  `json:"id"`
+	Name     string  `json:"name"`
+
+	// Permille How far along, 0 to 1000.
+	Permille int `json:"permille"`
+
+	// Plan What to put by each remaining month, the deadline's month last; adds up to remaining exactly.
+	Plan      *[]int64 `json:"plan,omitempty"`
+	Reached   bool     `json:"reached"`
+	Remaining int64    `json:"remaining"`
+	Saved     int64    `json:"saved"`
+	Target    int64    `json:"target"`
+}
+
+// LedgerGoalList defines model for LedgerGoalList.
+type LedgerGoalList struct {
+	Goals []LedgerGoal `json:"goals"`
+}
+
+// LedgerGoalRequest defines model for LedgerGoalRequest.
+type LedgerGoalRequest struct {
+	Archived *bool  `json:"archived,omitempty"`
+	ChangeId string `json:"changeId"`
+
+	// Currency Needed to make a goal; ignored when changing.
+	Currency *string `json:"currency,omitempty"`
+	Deadline *string `json:"deadline,omitempty"`
+	Name     string  `json:"name"`
+	Target   int64   `json:"target"`
+}
+
+// LedgerReportLine defines model for LedgerReportLine.
+type LedgerReportLine struct {
+	// Actual Money spent for an expense line, received for an income one.
+	Actual int64 `json:"actual"`
+
+	// Available The limit plus the carry.
+	Available int64 `json:"available"`
+
+	// Carry What earlier periods left unspent, when rollover is on.
+	Carry      int64                `json:"carry"`
+	CategoryId string               `json:"categoryId"`
+	Flow       LedgerReportLineFlow `json:"flow"`
+
+	// Left Available minus actual; negative when over.
+	Left  int64 `json:"left"`
+	Limit int64 `json:"limit"`
+}
+
+// LedgerReportLineFlow defines model for LedgerReportLine.Flow.
+type LedgerReportLineFlow string
 
 // LedgerSplit defines model for LedgerSplit.
 type LedgerSplit struct {
@@ -12933,6 +13155,12 @@ type ListLauncherRequestsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
 }
 
+// GetLedgerBudgetReportParams defines parameters for GetLedgerBudgetReport.
+type GetLedgerBudgetReportParams struct {
+	// Day Any day in the period, such as 2026-12-24.
+	Day *string `form:"day,omitempty" json:"day,omitempty"`
+}
+
 // ListLedgerTransactionsParams defines parameters for ListLedgerTransactions.
 type ListLedgerTransactionsParams struct {
 	AccountId *string `form:"accountId,omitempty" json:"accountId,omitempty"`
@@ -13517,11 +13745,26 @@ type CreateLedgerAccountJSONRequestBody = LedgerAccountRequest
 // UpdateLedgerAccountJSONRequestBody defines body for UpdateLedgerAccount for application/json ContentType.
 type UpdateLedgerAccountJSONRequestBody = LedgerAccountUpdate
 
+// CreateLedgerBudgetJSONRequestBody defines body for CreateLedgerBudget for application/json ContentType.
+type CreateLedgerBudgetJSONRequestBody = LedgerBudgetRequest
+
+// UpdateLedgerBudgetJSONRequestBody defines body for UpdateLedgerBudget for application/json ContentType.
+type UpdateLedgerBudgetJSONRequestBody = LedgerBudgetRequest
+
 // CreateLedgerCategoryJSONRequestBody defines body for CreateLedgerCategory for application/json ContentType.
 type CreateLedgerCategoryJSONRequestBody = LedgerCategoryRequest
 
 // UpdateLedgerCategoryJSONRequestBody defines body for UpdateLedgerCategory for application/json ContentType.
 type UpdateLedgerCategoryJSONRequestBody = LedgerCategoryUpdate
+
+// CreateLedgerGoalJSONRequestBody defines body for CreateLedgerGoal for application/json ContentType.
+type CreateLedgerGoalJSONRequestBody = LedgerGoalRequest
+
+// UpdateLedgerGoalJSONRequestBody defines body for UpdateLedgerGoal for application/json ContentType.
+type UpdateLedgerGoalJSONRequestBody = LedgerGoalRequest
+
+// AddLedgerContributionJSONRequestBody defines body for AddLedgerContribution for application/json ContentType.
+type AddLedgerContributionJSONRequestBody = LedgerContributionRequest
 
 // AddLedgerTransactionJSONRequestBody defines body for AddLedgerTransaction for application/json ContentType.
 type AddLedgerTransactionJSONRequestBody = LedgerTransactionRequest

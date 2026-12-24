@@ -41,9 +41,9 @@ type ChatService interface {
 	SetFileKinds(ctx context.Context, a records.Actor, who string, images, pdfs bool) error
 	AddPeople(ctx context.Context, a records.Actor, convID string, with []string) (chat.Conversation, error)
 	Leave(ctx context.Context, a records.Actor, convID string) error
-	Schedule(ctx context.Context, a records.Actor, convID, text, sendAt string) (chat.Scheduled, error)
+	ScheduleWith(ctx context.Context, a records.Actor, in chat.ScheduleInput) (chat.Scheduled, error)
 	Scheduled(ctx context.Context, a records.Actor) ([]chat.Scheduled, error)
-	EditScheduled(ctx context.Context, a records.Actor, id, text, sendAt string) (chat.Scheduled, error)
+	EditScheduledWith(ctx context.Context, a records.Actor, id string, in chat.ScheduleInput) (chat.Scheduled, error)
 	CancelScheduled(ctx context.Context, a records.Actor, id string) error
 	SendHeld(ctx context.Context, a records.Actor, id string) (chat.Message, error)
 	PinMessage(ctx context.Context, a records.Actor, in chat.PinInput) (string, error)
@@ -94,6 +94,34 @@ func apiChatScheduled(x chat.Scheduled) ChatScheduled {
 	out := ChatScheduled{Id: x.ID, ConversationId: x.ConversationID, Text: x.Text, SendAt: x.SendAt, State: x.State}
 	if x.Reason != "" {
 		out.Reason = &x.Reason
+	}
+	if x.Repeat != "" {
+		out.Repeat = &x.Repeat
+		if x.RepeatUntil != "" {
+			out.RepeatUntil = &x.RepeatUntil
+		}
+	}
+	if len(x.Files) > 0 {
+		fs := make([]ChatAttachment, 0, len(x.Files))
+		for _, f := range x.Files {
+			fs = append(fs, ChatAttachment{Id: f.ID, Name: f.Name, ContentType: f.ContentType, Size: f.Size})
+		}
+		out.Files = &fs
+	}
+	return out
+}
+
+// scheduleInput reads what the caller said about a scheduled message.
+func scheduleInput(in ChatScheduleNew, conv string) chat.ScheduleInput {
+	out := chat.ScheduleInput{ConversationID: conv, Text: in.Text, SendAt: in.SendAt}
+	if in.AttachmentIds != nil {
+		out.Files = *in.AttachmentIds
+	}
+	if in.Repeat != nil {
+		out.Repeat = *in.Repeat
+	}
+	if in.RepeatUntil != nil {
+		out.RepeatUntil = *in.RepeatUntil
 	}
 	return out
 }
@@ -415,7 +443,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if in.ConversationId != nil {
 			conv = *in.ConversationId
 		}
-		x, err := cs.Schedule(r.Context(), a, conv, in.Text, in.SendAt)
+		x, err := cs.ScheduleWith(r.Context(), a, scheduleInput(in, conv))
 		if err != nil {
 			fail(w, err)
 			return
@@ -427,7 +455,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if !decode(w, r, &in) {
 			return
 		}
-		x, err := cs.EditScheduled(r.Context(), a, r.PathValue("scheduledId"), in.Text, in.SendAt)
+		x, err := cs.EditScheduledWith(r.Context(), a, r.PathValue("scheduledId"), scheduleInput(in, ""))
 		if err != nil {
 			fail(w, err)
 			return
