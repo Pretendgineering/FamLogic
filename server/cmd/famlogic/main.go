@@ -375,8 +375,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return pl.Name, err == nil
 	}
 	healthSvc := &health.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
-	ledgerSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
-	householdBillsSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Household: true}
+	ledgerSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, DB: db}
+	householdBillsSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Household: true, DB: db}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At, Zone: placeSvc.HomeZone}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -453,6 +453,16 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "refill reminders: %s", err)
 	}
 	tripSvc.Notify = outbox
+	// Subscription reminders (trial, cancel-by, renewal, review), for the personal ledger and the family's bills.
+	ledgerSvc.Notify, householdBillsSvc.Notify = outbox, outbox
+	ledgerSvc.Register(jobEngine)
+	householdBillsSvc.Register(jobEngine)
+	if err := ledgerSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "subscription reminders: %s", err)
+	}
+	if err := householdBillsSvc.EnsureSource(ctx, jobEngine); err != nil {
+		return fail(1, "family subscription reminders: %s", err)
+	}
 	tripSvc.Register(jobEngine) // pre-trip reminders; before the loop starts
 	if err := trips.EnsureSource(ctx, jobEngine); err != nil {
 		return fail(1, "trip reminders: %s", err)
