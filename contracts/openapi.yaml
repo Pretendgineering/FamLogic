@@ -21966,6 +21966,263 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/imports/preview:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: previewLedgerImport
+      summary: Read a statement file and flag what is already there
+      description: "Reads the text of a CSV, OFX or QFX file for one of my accounts and lays each row against what the account holds: new, an exact duplicate (the bank's id, or the same day, amount and payee), or a possible duplicate (the same day and amount under another name). Each existing transaction answers at most one row, so two identical coffees in a file are two transactions. Nothing is stored. For a CSV file the columns are worked out from the header row unless a mapping is sent; the mapping used is returned. The file stays on this server and never goes anywhere else. At most 1 MB and 2000 rows."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerImportPreviewRequest'
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerImportPreview'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/imports:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: importLedgerRows
+      summary: Add the chosen rows to an account
+      description: "Adds the rows the person chose, as cleared transactions in the account, each with an optional category. Every row is checked before any is stored. A retry with the same change id adds each row once. No bank is contacted and no money moves."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerImportRequest'
+      responses:
+        '201':
+          description: How many rows were added.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerImportResult'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthCare
+      summary: Who may read health records, and whose I may read
+      description: The care grants I am part of. Those over my own records, those that make me a carer, and, for a Group Admin, those over people who cannot end access themselves. Each says whether I may end it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCareList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: nameHealthCarer
+      summary: Let a carer read chosen sections of health records
+      description: A person names their own carers when their preset lets them end access. For a person whose preset does not, a Group Admin names them. The carer must be someone who may care for health records. Naming is never automatic.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NameHealthCarerRequest'
+      responses:
+        '201':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCareGrant'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{grantId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: grantId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: endHealthCare
+      summary: End a carer's access at once
+      description: The person the records belong to may when their preset lets them. The carer may step down. A Group Admin may for a person who cannot end access themselves.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/care/{memberId}/records:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: readHealthCareRecords
+      summary: Read the sections of someone's health records that I was given
+      description: Read only. A carer sees only the sections the grant names, and each read is on the audit log. Without a grant the answer is not found.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthCareRecords'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/progress:
     parameters:
       - name: groupId
@@ -32855,6 +33112,55 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/HealthCondition'
+    HealthCareGrant:
+      type: object
+      required: [id, subject, carer, sections, namedBy, createdAt, mine, canEnd]
+      properties:
+        id: {type: string}
+        subject: {type: string, description: "The membership the records belong to."}
+        carer: {type: string, description: "The membership that may read them."}
+        sections:
+          type: array
+          items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
+        endsOn: {type: string, description: "A day, when the access ends by itself. Left out when it lasts until it is ended."}
+        namedBy: {type: string}
+        createdAt: {type: string}
+        mine: {type: boolean, description: "The records are mine."}
+        canEnd: {type: boolean, description: "I may end this access now."}
+    HealthCareList:
+      type: object
+      required: [grants]
+      properties:
+        grants:
+          type: array
+          items: {$ref: '#/components/schemas/HealthCareGrant'}
+    NameHealthCarerRequest:
+      type: object
+      required: [carer]
+      properties:
+        carer: {type: string, description: "The membership that may read."}
+        subject: {type: string, description: "The membership the records belong to. Leave out for my own."}
+        sections:
+          type: array
+          description: "Leave out for every section."
+          items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
+        endsOn: {type: string, description: "A day, when the access ends by itself."}
+    HealthCareRecords:
+      type: object
+      required: [sections, entries, medicines, conditions]
+      properties:
+        sections:
+          type: array
+          items: {type: string, enum: [measure, water, sleep, medicines, conditions]}
+        entries:
+          type: array
+          items: {$ref: '#/components/schemas/HealthEntry'}
+        medicines:
+          type: array
+          items: {$ref: '#/components/schemas/HealthMedicine'}
+        conditions:
+          type: array
+          items: {$ref: '#/components/schemas/HealthCondition'}
     AddHealthConditionRequest:
       type: object
       required: [kind, name, changeId]
@@ -38191,6 +38497,94 @@ components:
         amount: {type: integer, format: int64}
         note: {type: string}
         changeId: {type: string}
+    LedgerCsvMapping:
+      type: object
+      required: [hasHeader, date, amount, debit, credit, payee, note]
+      description: "Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit."
+      properties:
+        delimiter: {type: string}
+        hasHeader: {type: boolean}
+        date: {type: integer}
+        amount: {type: integer}
+        debit: {type: integer}
+        credit: {type: integer}
+        payee: {type: integer}
+        note: {type: integer}
+        dateOrder: {type: string, enum: [iso, mdy, dmy], description: "Needed when the dates are slashed and the file does not show which comes first."}
+        decimal: {type: string, enum: [".", ","], description: "Left out to work it out from each number."}
+    LedgerImportPreviewRequest:
+      type: object
+      required: [accountId, format, content]
+      properties:
+        accountId: {type: string}
+        format: {type: string, enum: [csv, ofx, qfx]}
+        content: {type: string, description: "The text of the file, at most 1 MB."}
+        mapping: {$ref: '#/components/schemas/LedgerCsvMapping'}
+    LedgerImportRow:
+      type: object
+      required: [date, amount]
+      properties:
+        date: {type: string}
+        amount: {type: integer, format: int64, description: "Signed minor units: money out is negative."}
+        payee: {type: string}
+        note: {type: string}
+        fitid: {type: string, description: "The bank's own id for the transaction, when the file has one."}
+    LedgerPreviewRow:
+      type: object
+      required: [index, status, date, amount]
+      properties:
+        index: {type: integer}
+        status: {type: string, enum: [new, duplicate, possible]}
+        matchId: {type: string, description: "The transaction already in the account that this row matched."}
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        payee: {type: string}
+        note: {type: string}
+        fitid: {type: string}
+    LedgerImportPreview:
+      type: object
+      required: [format, currency, rows, warnings]
+      properties:
+        format: {type: string}
+        currency: {type: string}
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerPreviewRow'}
+        warnings:
+          type: array
+          items: {type: string}
+          description: "Lines that were left out and why; they never repeat what the file said."
+        headers:
+          type: array
+          items: {type: string}
+        mapping: {$ref: '#/components/schemas/LedgerCsvMapping'}
+        problem:
+          type: string
+          description: "Set, with no rows, when a CSV file could not be read yet: the headers and mapping are returned so the person can choose the columns, the date order or the number style."
+    LedgerImportChosenRow:
+      type: object
+      required: [date, amount]
+      properties:
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        payee: {type: string}
+        note: {type: string}
+        fitid: {type: string}
+        categoryId: {type: string}
+    LedgerImportRequest:
+      type: object
+      required: [accountId, rows, changeId]
+      properties:
+        accountId: {type: string}
+        rows:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerImportChosenRow'}
+        changeId: {type: string}
+    LedgerImportResult:
+      type: object
+      required: [added]
+      properties:
+        added: {type: integer}
     LedgerAccount:
       type: object
       required: [id, name, kind, currency, opening, archived, balance, cleared, count]
@@ -39912,6 +40306,7 @@ components:
         watchers: {type: array, items: {type: string}, description: "Membership ids asked to watch."}
         practice: {type: boolean}
         shareLocation: {type: boolean, description: "Let the people who acknowledge watching see where I am while the journey is active."}
+        destinationPlaceId: {type: string, description: "Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers."}
     SafeJourneyExtend:
       type: object
       required: [minutes]
@@ -39948,6 +40343,7 @@ components:
         watchers: {type: array, items: {$ref: '#/components/schemas/SafeJourneyWatcher'}}
         shareLocation: {type: boolean}
         position: {$ref: '#/components/schemas/SafetyPosition'}
+        detectsArrival: {type: boolean, description: "True on my own journey when arriving at its place ends it by itself."}
     SafeJourneyList:
       type: object
       required: [journeys]

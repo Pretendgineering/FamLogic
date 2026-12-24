@@ -125,6 +125,9 @@ export type EditHealthEntryRequest = components['schemas']['EditHealthEntryReque
 export type HealthMedicine = components['schemas']['HealthMedicine'];
 export type HealthDose = components['schemas']['HealthDose'];
 export type HealthCondition = components['schemas']['HealthCondition'];
+export type HealthCareGrant = components['schemas']['HealthCareGrant'];
+export type HealthCareRecords = components['schemas']['HealthCareRecords'];
+export type NameHealthCarerRequest = components['schemas']['NameHealthCarerRequest'];
 export type AddHealthConditionRequest = components['schemas']['AddHealthConditionRequest'];
 export type EditHealthConditionRequest = components['schemas']['EditHealthConditionRequest'];
 export type AddHealthMedicineRequest = components['schemas']['AddHealthMedicineRequest'];
@@ -142,6 +145,9 @@ export type LedgerGoal = components['schemas']['LedgerGoal'];
 export type LedgerContribution = components['schemas']['LedgerContribution'];
 export type LedgerBudgetRequest = components['schemas']['LedgerBudgetRequest'];
 export type LedgerGoalRequest = components['schemas']['LedgerGoalRequest'];
+export type LedgerImportPreview = components['schemas']['LedgerImportPreview'];
+export type LedgerPreviewRow = components['schemas']['LedgerPreviewRow'];
+export type LedgerCsvMapping = components['schemas']['LedgerCsvMapping'];
 export type LedgerSplit = components['schemas']['LedgerSplit'];
 export type LedgerTransactionRequest = components['schemas']['LedgerTransactionRequest'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
@@ -863,6 +869,11 @@ export class Api {
   healthDoses = (groupId: string, medicineId: string) => this.call<{ doses: HealthDose[] }>('GET', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`);
   addHealthDose = (groupId: string, medicineId: string, body: AddHealthDoseRequest) => this.call<HealthDoseAdded>('POST', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`, body);
   deleteHealthDose = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/health/doses/${encodeURIComponent(id)}`);
+  private carePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/care`;
+  healthCare = (groupId: string) => this.call<{ grants: HealthCareGrant[] }>('GET', this.carePath(groupId));
+  nameHealthCarer = (groupId: string, body: NameHealthCarerRequest) => this.call<HealthCareGrant>('POST', this.carePath(groupId), body);
+  endHealthCare = (groupId: string, grantId: string) => this.call<void>('DELETE', `${this.carePath(groupId)}/${encodeURIComponent(grantId)}`);
+  healthCareRecords = (groupId: string, memberId: string) => this.call<HealthCareRecords>('GET', `${this.carePath(groupId)}/${encodeURIComponent(memberId)}/records`);
   private conditionPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/conditions`;
   healthConditions = (groupId: string) => this.call<{ conditions: HealthCondition[] }>('GET', this.conditionPath(groupId));
   addHealthCondition = (groupId: string, body: AddHealthConditionRequest) => this.call<HealthCondition>('POST', this.conditionPath(groupId), body);
@@ -898,6 +909,10 @@ export class Api {
   deleteLedgerGoal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/goals/${encodeURIComponent(id)}`);
   addLedgerContribution = (groupId: string, goalId: string, body: { date: string; amount: number; note?: string; changeId: string }) =>
     this.call<LedgerGoal>('POST', `${this.ledgerPath(groupId)}/goals/${encodeURIComponent(goalId)}/contributions`, body);
+  previewLedgerImport = (groupId: string, body: { accountId: string; format: 'csv' | 'ofx' | 'qfx'; content: string; mapping?: LedgerCsvMapping }) =>
+    this.call<LedgerImportPreview>('POST', `${this.ledgerPath(groupId)}/imports/preview`, body);
+  importLedgerRows = (groupId: string, body: { accountId: string; rows: { date: string; amount: number; payee?: string; note?: string; fitid?: string }[]; changeId: string }) =>
+    this.call<{ added: number }>('POST', `${this.ledgerPath(groupId)}/imports`, body);
   addLedgerTransfer = (groupId: string, body: { fromAccountId: string; toAccountId: string; date: string; amount: number; note?: string; changeId: string }) =>
     this.call<{ transactions: LedgerTransaction[] }>('POST', `${this.ledgerPath(groupId)}/transfers`, body);
   trackers = (groupId: string) => this.call<{ trackers: Tracker[] }>('GET', this.progressPath(groupId));
@@ -1004,7 +1019,7 @@ export class Api {
   setChatSupervision = (groupId: string, membershipId: string, on: boolean) => this.call<unknown>('PUT', `${this.chatPath(groupId)}/supervision/${encodeURIComponent(membershipId)}`, { supervised: on });
   setChatContact = (groupId: string, membershipId: string, contactId: string, approved: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/contacts`, { membershipId, contactId, approved });
   safeJourneys = (groupId: string) => this.call<{ journeys: SafeJourney[] }>('GET', `${this.safetyPath(groupId)}/journeys`);
-  startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean; shareLocation?: boolean }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);
+  startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean; shareLocation?: boolean; destinationPlaceId?: string }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);
   safeJourneyAction = (groupId: string, id: string, action: 'watch' | 'checkin' | 'arrived' | 'end') => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/${action}`);
   extendSafeJourney = (groupId: string, id: string, minutes: number) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/extend`, { minutes });
   safetySos = (groupId: string) => this.call<{ sos: SafetySos[] }>('GET', `${this.safetyPath(groupId)}/sos`);

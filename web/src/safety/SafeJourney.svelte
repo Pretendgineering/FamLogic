@@ -15,6 +15,8 @@
 
   let journeys = $state<SafeJourney[]>([]);
   let destination = $state('');
+  let placeId = $state('');
+  let placeList = $state<{ id: string; name: string }[]>([]);
   let minutes = $state('30');
   let every = $state('0');
   let watchers = $state<string[]>([]);
@@ -36,7 +38,10 @@
       error = e instanceof ApiError ? e.message : 'That did not load.';
     }
   }
-  onMount(() => void load());
+  onMount(() => {
+    void load();
+    void api.places(group.groupId).then((l) => (placeList = l.places.map((p) => ({ id: p.id, name: p.name })))).catch(() => (placeList = []));
+  });
 
   // A journey that shares sends the device's newest reading every minute while it is active.
   const sharing = $derived(journeys.find((j) => j.mine && j.state === 'active' && j.shareLocation));
@@ -68,7 +73,7 @@
   }
 
   const start = () =>
-    act('start', () => api.startSafeJourney(group.groupId, { destination: destination.trim(), durationMin: Number(minutes), checkInEveryMin: Number(every), watchers, practice, shareLocation: share && !practice }), practice ? 'Practice started. Nobody was asked.' : 'Started. Nobody is watching until they say so.');
+    act('start', () => api.startSafeJourney(group.groupId, { destination: destination.trim(), destinationPlaceId: placeId || undefined, durationMin: Number(minutes), checkInEveryMin: Number(every), watchers, practice, shareLocation: share && !practice }), practice ? 'Practice started. Nobody was asked.' : 'Started. Nobody is watching until they say so.');
 </script>
 
 <Card title="Safe Journey">
@@ -79,7 +84,7 @@
     <ul class="plain">
       {#each journeys as j (j.id)}
         <li>
-          <strong>{j.mine ? 'Your journey' : `${j.subject}'s journey`}</strong>{j.destination ? ` to ${j.destination}` : ''}{j.practice ? ' (practice)' : ''}: {journeyStateLine[j.state] ?? j.state}.
+          <strong>{j.mine ? 'Your journey' : `${j.subject}'s journey`}</strong>{j.destination ? ` to ${j.destination}` : ''}{j.practice ? ' (practice)' : ''}: {journeyStateLine[j.state] ?? j.state}.{#if j.mine && j.state === 'active' && j.detectsArrival} Arriving there ends it by itself.{/if}
           {#if j.state === 'active'}Due by {hhmm(j.expiresAt)}.{/if}
           {#if j.position && j.state === 'active'} {positionLine(j.position)}{/if}
           {#if j.mine}
@@ -106,6 +111,15 @@
     </ul>
     {#if !hasActive}
       <label class="f">Where to, if you want to say <input bind:value={destination} maxlength="80" /></label>
+      {#if placeList.length > 0}
+        <label class="f">Or a saved place that ends this journey when I arrive
+          <select bind:value={placeId}>
+            <option value="">No place</option>
+            {#each placeList as p (p.id)}<option value={p.id}>{p.name}</option>{/each}
+          </select>
+        </label>
+        {#if placeId}<p class="quiet">Arriving there ends the journey as arrived and tells the people watching, unless a private zone hides the place. You can still mark it arrived yourself.</p>{/if}
+      {/if}
       <label class="f">How long, in minutes <input inputmode="numeric" bind:value={minutes} /></label>
       <label class="f">Check in every, in minutes (0 for none) <input inputmode="numeric" bind:value={every} /></label>
       <fieldset>

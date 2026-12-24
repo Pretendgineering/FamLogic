@@ -2101,6 +2101,60 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HealthCareGrantSections.
+const (
+	HealthCareGrantSectionsConditions HealthCareGrantSections = "conditions"
+	HealthCareGrantSectionsMeasure    HealthCareGrantSections = "measure"
+	HealthCareGrantSectionsMedicines  HealthCareGrantSections = "medicines"
+	HealthCareGrantSectionsSleep      HealthCareGrantSections = "sleep"
+	HealthCareGrantSectionsWater      HealthCareGrantSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the HealthCareGrantSections enum.
+func (e HealthCareGrantSections) Valid() bool {
+	switch e {
+	case HealthCareGrantSectionsConditions:
+		return true
+	case HealthCareGrantSectionsMeasure:
+		return true
+	case HealthCareGrantSectionsMedicines:
+		return true
+	case HealthCareGrantSectionsSleep:
+		return true
+	case HealthCareGrantSectionsWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthCareRecordsSections.
+const (
+	HealthCareRecordsSectionsConditions HealthCareRecordsSections = "conditions"
+	HealthCareRecordsSectionsMeasure    HealthCareRecordsSections = "measure"
+	HealthCareRecordsSectionsMedicines  HealthCareRecordsSections = "medicines"
+	HealthCareRecordsSectionsSleep      HealthCareRecordsSections = "sleep"
+	HealthCareRecordsSectionsWater      HealthCareRecordsSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the HealthCareRecordsSections enum.
+func (e HealthCareRecordsSections) Valid() bool {
+	switch e {
+	case HealthCareRecordsSectionsConditions:
+		return true
+	case HealthCareRecordsSectionsMeasure:
+		return true
+	case HealthCareRecordsSectionsMedicines:
+		return true
+	case HealthCareRecordsSectionsSleep:
+		return true
+	case HealthCareRecordsSectionsWater:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HealthConditionKind.
 const (
 	HealthConditionKindAllergy   HealthConditionKind = "allergy"
@@ -2518,6 +2572,87 @@ func (e LedgerCategoryRequestFlow) Valid() bool {
 	case LedgerCategoryRequestFlowExpense:
 		return true
 	case LedgerCategoryRequestFlowIncome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerCsvMappingDateOrder.
+const (
+	Dmy LedgerCsvMappingDateOrder = "dmy"
+	Iso LedgerCsvMappingDateOrder = "iso"
+	Mdy LedgerCsvMappingDateOrder = "mdy"
+)
+
+// Valid indicates whether the value is a known member of the LedgerCsvMappingDateOrder enum.
+func (e LedgerCsvMappingDateOrder) Valid() bool {
+	switch e {
+	case Dmy:
+		return true
+	case Iso:
+		return true
+	case Mdy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerCsvMappingDecimal.
+const (
+	Dot   LedgerCsvMappingDecimal = "."
+	Empty LedgerCsvMappingDecimal = ","
+)
+
+// Valid indicates whether the value is a known member of the LedgerCsvMappingDecimal enum.
+func (e LedgerCsvMappingDecimal) Valid() bool {
+	switch e {
+	case Dot:
+		return true
+	case Empty:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerImportPreviewRequestFormat.
+const (
+	LedgerImportPreviewRequestFormatCsv LedgerImportPreviewRequestFormat = "csv"
+	LedgerImportPreviewRequestFormatOfx LedgerImportPreviewRequestFormat = "ofx"
+	LedgerImportPreviewRequestFormatQfx LedgerImportPreviewRequestFormat = "qfx"
+)
+
+// Valid indicates whether the value is a known member of the LedgerImportPreviewRequestFormat enum.
+func (e LedgerImportPreviewRequestFormat) Valid() bool {
+	switch e {
+	case LedgerImportPreviewRequestFormatCsv:
+		return true
+	case LedgerImportPreviewRequestFormatOfx:
+		return true
+	case LedgerImportPreviewRequestFormatQfx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerPreviewRowStatus.
+const (
+	Duplicate LedgerPreviewRowStatus = "duplicate"
+	New       LedgerPreviewRowStatus = "new"
+	Possible  LedgerPreviewRowStatus = "possible"
+)
+
+// Valid indicates whether the value is a known member of the LedgerPreviewRowStatus enum.
+func (e LedgerPreviewRowStatus) Valid() bool {
+	switch e {
+	case Duplicate:
+		return true
+	case New:
+		return true
+	case Possible:
 		return true
 	default:
 		return false
@@ -3073,6 +3208,33 @@ func (e MySettingType) Valid() bool {
 	case List:
 		return true
 	case String:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for NameHealthCarerRequestSections.
+const (
+	NameHealthCarerRequestSectionsConditions NameHealthCarerRequestSections = "conditions"
+	NameHealthCarerRequestSectionsMeasure    NameHealthCarerRequestSections = "measure"
+	NameHealthCarerRequestSectionsMedicines  NameHealthCarerRequestSections = "medicines"
+	NameHealthCarerRequestSectionsSleep      NameHealthCarerRequestSections = "sleep"
+	NameHealthCarerRequestSectionsWater      NameHealthCarerRequestSections = "water"
+)
+
+// Valid indicates whether the value is a known member of the NameHealthCarerRequestSections enum.
+func (e NameHealthCarerRequestSections) Valid() bool {
+	switch e {
+	case NameHealthCarerRequestSectionsConditions:
+		return true
+	case NameHealthCarerRequestSectionsMeasure:
+		return true
+	case NameHealthCarerRequestSectionsMedicines:
+		return true
+	case NameHealthCarerRequestSectionsSleep:
+		return true
+	case NameHealthCarerRequestSectionsWater:
 		return true
 	default:
 		return false
@@ -4767,19 +4929,19 @@ func (e ListHomeOffersParamsBox) Valid() bool {
 
 // Defines values for ExportLocationHistoryParamsFormat.
 const (
-	Csv ExportLocationHistoryParamsFormat = "csv"
-	Gpx ExportLocationHistoryParamsFormat = "gpx"
-	Kml ExportLocationHistoryParamsFormat = "kml"
+	ExportLocationHistoryParamsFormatCsv ExportLocationHistoryParamsFormat = "csv"
+	ExportLocationHistoryParamsFormatGpx ExportLocationHistoryParamsFormat = "gpx"
+	ExportLocationHistoryParamsFormatKml ExportLocationHistoryParamsFormat = "kml"
 )
 
 // Valid indicates whether the value is a known member of the ExportLocationHistoryParamsFormat enum.
 func (e ExportLocationHistoryParamsFormat) Valid() bool {
 	switch e {
-	case Csv:
+	case ExportLocationHistoryParamsFormatCsv:
 		return true
-	case Gpx:
+	case ExportLocationHistoryParamsFormatGpx:
 		return true
-	case Kml:
+	case ExportLocationHistoryParamsFormatKml:
 		return true
 	default:
 		return false
@@ -8504,6 +8666,47 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HealthCareGrant defines model for HealthCareGrant.
+type HealthCareGrant struct {
+	// CanEnd I may end this access now.
+	CanEnd bool `json:"canEnd"`
+
+	// Carer The membership that may read them.
+	Carer     string `json:"carer"`
+	CreatedAt string `json:"createdAt"`
+
+	// EndsOn A day, when the access ends by itself. Left out when it lasts until it is ended.
+	EndsOn *string `json:"endsOn,omitempty"`
+	Id     string  `json:"id"`
+
+	// Mine The records are mine.
+	Mine     bool                      `json:"mine"`
+	NamedBy  string                    `json:"namedBy"`
+	Sections []HealthCareGrantSections `json:"sections"`
+
+	// Subject The membership the records belong to.
+	Subject string `json:"subject"`
+}
+
+// HealthCareGrantSections defines model for HealthCareGrant.Sections.
+type HealthCareGrantSections string
+
+// HealthCareList defines model for HealthCareList.
+type HealthCareList struct {
+	Grants []HealthCareGrant `json:"grants"`
+}
+
+// HealthCareRecords defines model for HealthCareRecords.
+type HealthCareRecords struct {
+	Conditions []HealthCondition           `json:"conditions"`
+	Entries    []HealthEntry               `json:"entries"`
+	Medicines  []HealthMedicine            `json:"medicines"`
+	Sections   []HealthCareRecordsSections `json:"sections"`
+}
+
+// HealthCareRecordsSections defines model for HealthCareRecords.Sections.
+type HealthCareRecordsSections string
+
 // HealthCondition defines model for HealthCondition.
 type HealthCondition struct {
 	// Detail As typed, for example the reaction to an allergy.
@@ -9406,6 +9609,30 @@ type LedgerContributionRequest struct {
 	Note     *string `json:"note,omitempty"`
 }
 
+// LedgerCsvMapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+type LedgerCsvMapping struct {
+	Amount int `json:"amount"`
+	Credit int `json:"credit"`
+	Date   int `json:"date"`
+
+	// DateOrder Needed when the dates are slashed and the file does not show which comes first.
+	DateOrder *LedgerCsvMappingDateOrder `json:"dateOrder,omitempty"`
+	Debit     int                        `json:"debit"`
+
+	// Decimal Left out to work it out from each number.
+	Decimal   *LedgerCsvMappingDecimal `json:"decimal,omitempty"`
+	Delimiter *string                  `json:"delimiter,omitempty"`
+	HasHeader bool                     `json:"hasHeader"`
+	Note      int                      `json:"note"`
+	Payee     int                      `json:"payee"`
+}
+
+// LedgerCsvMappingDateOrder Needed when the dates are slashed and the file does not show which comes first.
+type LedgerCsvMappingDateOrder string
+
+// LedgerCsvMappingDecimal Left out to work it out from each number.
+type LedgerCsvMappingDecimal string
+
 // LedgerCurrency defines model for LedgerCurrency.
 type LedgerCurrency struct {
 	Code string `json:"code"`
@@ -9462,6 +9689,77 @@ type LedgerGoalRequest struct {
 	Name     string  `json:"name"`
 	Target   int64   `json:"target"`
 }
+
+// LedgerImportChosenRow defines model for LedgerImportChosenRow.
+type LedgerImportChosenRow struct {
+	Amount     int64   `json:"amount"`
+	CategoryId *string `json:"categoryId,omitempty"`
+	Date       string  `json:"date"`
+	Fitid      *string `json:"fitid,omitempty"`
+	Note       *string `json:"note,omitempty"`
+	Payee      *string `json:"payee,omitempty"`
+}
+
+// LedgerImportPreview defines model for LedgerImportPreview.
+type LedgerImportPreview struct {
+	Currency string    `json:"currency"`
+	Format   string    `json:"format"`
+	Headers  *[]string `json:"headers,omitempty"`
+
+	// Mapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+	Mapping *LedgerCsvMapping `json:"mapping,omitempty"`
+
+	// Problem Set, with no rows, when a CSV file could not be read yet: the headers and mapping are returned so the person can choose the columns, the date order or the number style.
+	Problem *string            `json:"problem,omitempty"`
+	Rows    []LedgerPreviewRow `json:"rows"`
+
+	// Warnings Lines that were left out and why; they never repeat what the file said.
+	Warnings []string `json:"warnings"`
+}
+
+// LedgerImportPreviewRequest defines model for LedgerImportPreviewRequest.
+type LedgerImportPreviewRequest struct {
+	AccountId string `json:"accountId"`
+
+	// Content The text of the file, at most 1 MB.
+	Content string                           `json:"content"`
+	Format  LedgerImportPreviewRequestFormat `json:"format"`
+
+	// Mapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+	Mapping *LedgerCsvMapping `json:"mapping,omitempty"`
+}
+
+// LedgerImportPreviewRequestFormat defines model for LedgerImportPreviewRequest.Format.
+type LedgerImportPreviewRequestFormat string
+
+// LedgerImportRequest defines model for LedgerImportRequest.
+type LedgerImportRequest struct {
+	AccountId string                  `json:"accountId"`
+	ChangeId  string                  `json:"changeId"`
+	Rows      []LedgerImportChosenRow `json:"rows"`
+}
+
+// LedgerImportResult defines model for LedgerImportResult.
+type LedgerImportResult struct {
+	Added int `json:"added"`
+}
+
+// LedgerPreviewRow defines model for LedgerPreviewRow.
+type LedgerPreviewRow struct {
+	Amount int64   `json:"amount"`
+	Date   string  `json:"date"`
+	Fitid  *string `json:"fitid,omitempty"`
+	Index  int     `json:"index"`
+
+	// MatchId The transaction already in the account that this row matched.
+	MatchId *string                `json:"matchId,omitempty"`
+	Note    *string                `json:"note,omitempty"`
+	Payee   *string                `json:"payee,omitempty"`
+	Status  LedgerPreviewRowStatus `json:"status"`
+}
+
+// LedgerPreviewRowStatus defines model for LedgerPreviewRow.Status.
+type LedgerPreviewRowStatus string
 
 // LedgerReportLine defines model for LedgerReportLine.
 type LedgerReportLine struct {
@@ -10302,6 +10600,24 @@ type MySettingType string
 type MySettingList struct {
 	Settings []MySetting `json:"settings"`
 }
+
+// NameHealthCarerRequest defines model for NameHealthCarerRequest.
+type NameHealthCarerRequest struct {
+	// Carer The membership that may read.
+	Carer string `json:"carer"`
+
+	// EndsOn A day, when the access ends by itself.
+	EndsOn *string `json:"endsOn,omitempty"`
+
+	// Sections Leave out for every section.
+	Sections *[]NameHealthCarerRequestSections `json:"sections,omitempty"`
+
+	// Subject The membership the records belong to. Leave out for my own.
+	Subject *string `json:"subject,omitempty"`
+}
+
+// NameHealthCarerRequestSections defines model for NameHealthCarerRequest.Sections.
+type NameHealthCarerRequestSections string
 
 // NextMeeting defines model for NextMeeting.
 type NextMeeting struct {
@@ -11342,19 +11658,22 @@ type RoutineStepDurationKind string
 
 // SafeJourney defines model for SafeJourney.
 type SafeJourney struct {
-	CheckInEveryMin int             `json:"checkInEveryMin"`
-	ClosedAt        string          `json:"closedAt"`
-	Destination     string          `json:"destination"`
-	ExpiresAt       string          `json:"expiresAt"`
-	Extensions      int             `json:"extensions"`
-	GraceMin        int             `json:"graceMin"`
-	Id              string          `json:"id"`
-	Mine            bool            `json:"mine"`
-	NextCheckInAt   string          `json:"nextCheckInAt"`
-	Position        *SafetyPosition `json:"position,omitempty"`
-	Practice        bool            `json:"practice"`
-	ShareLocation   *bool           `json:"shareLocation,omitempty"`
-	StartedAt       string          `json:"startedAt"`
+	CheckInEveryMin int    `json:"checkInEveryMin"`
+	ClosedAt        string `json:"closedAt"`
+	Destination     string `json:"destination"`
+
+	// DetectsArrival True on my own journey when arriving at its place ends it by itself.
+	DetectsArrival *bool           `json:"detectsArrival,omitempty"`
+	ExpiresAt      string          `json:"expiresAt"`
+	Extensions     int             `json:"extensions"`
+	GraceMin       int             `json:"graceMin"`
+	Id             string          `json:"id"`
+	Mine           bool            `json:"mine"`
+	NextCheckInAt  string          `json:"nextCheckInAt"`
+	Position       *SafetyPosition `json:"position,omitempty"`
+	Practice       bool            `json:"practice"`
+	ShareLocation  *bool           `json:"shareLocation,omitempty"`
+	StartedAt      string          `json:"startedAt"`
 
 	// State active, arrived, ended or missed.
 	State     string               `json:"state"`
@@ -11378,7 +11697,10 @@ type SafeJourneyInput struct {
 
 	// Destination A label of up to 80 characters; never coordinates.
 	Destination *string `json:"destination,omitempty"`
-	DurationMin int     `json:"durationMin"`
+
+	// DestinationPlaceId Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers.
+	DestinationPlaceId *string `json:"destinationPlaceId,omitempty"`
+	DurationMin        int     `json:"durationMin"`
 
 	// GraceMin 0 for the default of 10, up to 60.
 	GraceMin *int  `json:"graceMin,omitempty"`
@@ -13899,6 +14221,9 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
+// NameHealthCarerJSONRequestBody defines body for NameHealthCarer for application/json ContentType.
+type NameHealthCarerJSONRequestBody = NameHealthCarerRequest
+
 // AddHealthConditionJSONRequestBody defines body for AddHealthCondition for application/json ContentType.
 type AddHealthConditionJSONRequestBody = AddHealthConditionRequest
 
@@ -14003,6 +14328,12 @@ type UpdateLedgerGoalJSONRequestBody = LedgerGoalRequest
 
 // AddLedgerContributionJSONRequestBody defines body for AddLedgerContribution for application/json ContentType.
 type AddLedgerContributionJSONRequestBody = LedgerContributionRequest
+
+// ImportLedgerRowsJSONRequestBody defines body for ImportLedgerRows for application/json ContentType.
+type ImportLedgerRowsJSONRequestBody = LedgerImportRequest
+
+// PreviewLedgerImportJSONRequestBody defines body for PreviewLedgerImport for application/json ContentType.
+type PreviewLedgerImportJSONRequestBody = LedgerImportPreviewRequest
 
 // AddLedgerTransactionJSONRequestBody defines body for AddLedgerTransaction for application/json ContentType.
 type AddLedgerTransactionJSONRequestBody = LedgerTransactionRequest

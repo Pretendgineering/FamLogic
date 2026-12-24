@@ -8266,6 +8266,122 @@ export interface paths {
         patch: operations["editHealthCondition"];
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a statement file and flag what is already there
+         * @description Reads the text of a CSV, OFX or QFX file for one of my accounts and lays each row against what the account holds: new, an exact duplicate (the bank's id, or the same day, amount and payee), or a possible duplicate (the same day and amount under another name). Each existing transaction answers at most one row, so two identical coffees in a file are two transactions. Nothing is stored. For a CSV file the columns are worked out from the header row unless a mapping is sent; the mapping used is returned. The file stays on this server and never goes anywhere else. At most 1 MB and 2000 rows.
+         */
+        post: operations["previewLedgerImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the chosen rows to an account
+         * @description Adds the rows the person chose, as cleared transactions in the account, each with an optional category. Every row is checked before any is stored. A retry with the same change id adds each row once. No bank is contacted and no money moves.
+         */
+        post: operations["importLedgerRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Who may read health records, and whose I may read
+         * @description The care grants I am part of. Those over my own records, those that make me a carer, and, for a Group Admin, those over people who cannot end access themselves. Each says whether I may end it.
+         */
+        get: operations["listHealthCare"];
+        put?: never;
+        /**
+         * Let a carer read chosen sections of health records
+         * @description A person names their own carers when their preset lets them end access. For a person whose preset does not, a Group Admin names them. The carer must be someone who may care for health records. Naming is never automatic.
+         */
+        post: operations["nameHealthCarer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{grantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * End a carer's access at once
+         * @description The person the records belong to may when their preset lets them. The carer may step down. A Group Admin may for a person who cannot end access themselves.
+         */
+        delete: operations["endHealthCare"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/care/{memberId}/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the sections of someone's health records that I was given
+         * @description Read only. A carer sees only the sections the grant names, and each read is on the audit log. Without a grant the answer is not found.
+         */
+        get: operations["readHealthCareRecords"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -12877,6 +12993,41 @@ export interface components {
         HealthConditionList: {
             conditions: components["schemas"]["HealthCondition"][];
         };
+        HealthCareGrant: {
+            id: string;
+            /** @description The membership the records belong to. */
+            subject: string;
+            /** @description The membership that may read them. */
+            carer: string;
+            sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            /** @description A day, when the access ends by itself. Left out when it lasts until it is ended. */
+            endsOn?: string;
+            namedBy: string;
+            createdAt: string;
+            /** @description The records are mine. */
+            mine: boolean;
+            /** @description I may end this access now. */
+            canEnd: boolean;
+        };
+        HealthCareList: {
+            grants: components["schemas"]["HealthCareGrant"][];
+        };
+        NameHealthCarerRequest: {
+            /** @description The membership that may read. */
+            carer: string;
+            /** @description The membership the records belong to. Leave out for my own. */
+            subject?: string;
+            /** @description Leave out for every section. */
+            sections?: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            /** @description A day, when the access ends by itself. */
+            endsOn?: string;
+        };
+        HealthCareRecords: {
+            sections: ("measure" | "water" | "sleep" | "medicines" | "conditions")[];
+            entries: components["schemas"]["HealthEntry"][];
+            medicines: components["schemas"]["HealthMedicine"][];
+            conditions: components["schemas"]["HealthCondition"][];
+        };
         AddHealthConditionRequest: {
             /** @enum {string} */
             kind: "condition" | "allergy";
@@ -16210,6 +16361,88 @@ export interface components {
             note?: string;
             changeId: string;
         };
+        /** @description Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit. */
+        LedgerCsvMapping: {
+            delimiter?: string;
+            hasHeader: boolean;
+            date: number;
+            amount: number;
+            debit: number;
+            credit: number;
+            payee: number;
+            note: number;
+            /**
+             * @description Needed when the dates are slashed and the file does not show which comes first.
+             * @enum {string}
+             */
+            dateOrder?: "iso" | "mdy" | "dmy";
+            /**
+             * @description Left out to work it out from each number.
+             * @enum {string}
+             */
+            decimal?: "." | ",";
+        };
+        LedgerImportPreviewRequest: {
+            accountId: string;
+            /** @enum {string} */
+            format: "csv" | "ofx" | "qfx";
+            /** @description The text of the file, at most 1 MB. */
+            content: string;
+            mapping?: components["schemas"]["LedgerCsvMapping"];
+        };
+        LedgerImportRow: {
+            date: string;
+            /**
+             * Format: int64
+             * @description Signed minor units: money out is negative.
+             */
+            amount: number;
+            payee?: string;
+            note?: string;
+            /** @description The bank's own id for the transaction, when the file has one. */
+            fitid?: string;
+        };
+        LedgerPreviewRow: {
+            index: number;
+            /** @enum {string} */
+            status: "new" | "duplicate" | "possible";
+            /** @description The transaction already in the account that this row matched. */
+            matchId?: string;
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            payee?: string;
+            note?: string;
+            fitid?: string;
+        };
+        LedgerImportPreview: {
+            format: string;
+            currency: string;
+            rows: components["schemas"]["LedgerPreviewRow"][];
+            /** @description Lines that were left out and why; they never repeat what the file said. */
+            warnings: string[];
+            headers?: string[];
+            mapping?: components["schemas"]["LedgerCsvMapping"];
+            /** @description Set, with no rows, when a CSV file could not be read yet: the headers and mapping are returned so the person can choose the columns, the date order or the number style. */
+            problem?: string;
+        };
+        LedgerImportChosenRow: {
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            payee?: string;
+            note?: string;
+            fitid?: string;
+            categoryId?: string;
+        };
+        LedgerImportRequest: {
+            accountId: string;
+            rows: components["schemas"]["LedgerImportChosenRow"][];
+            changeId: string;
+        };
+        LedgerImportResult: {
+            added: number;
+        };
         LedgerAccount: {
             id: string;
             name: string;
@@ -17708,6 +17941,8 @@ export interface components {
             practice?: boolean;
             /** @description Let the people who acknowledge watching see where I am while the journey is active. */
             shareLocation?: boolean;
+            /** @description Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers. */
+            destinationPlaceId?: string;
         };
         SafeJourneyExtend: {
             minutes: number;
@@ -17741,6 +17976,8 @@ export interface components {
             watchers: components["schemas"]["SafeJourneyWatcher"][];
             shareLocation?: boolean;
             position?: components["schemas"]["SafetyPosition"];
+            /** @description True on my own journey when arriving at its place ends it by itself. */
+            detectsArrival?: boolean;
         };
         SafeJourneyList: {
             journeys: components["schemas"]["SafeJourney"][];
@@ -45245,6 +45482,321 @@ export interface operations {
             };
             /** @description Someone changed this since your version. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewLedgerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerImportPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerImportPreview"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    importLedgerRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerImportRequest"];
+            };
+        };
+        responses: {
+            /** @description How many rows were added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerImportResult"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHealthCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    nameHealthCarer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NameHealthCarerRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareGrant"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    endHealthCare: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    readHealthCareRecords: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                memberId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCareRecords"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -42,6 +42,8 @@ type JourneyInput struct {
 	Practice     bool
 	// ShareLocation lets the people who acknowledged watching see where I am for as long as the journey is active.
 	ShareLocation bool
+	// DestinationPlaceID names a saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived.
+	DestinationPlaceID string
 }
 
 // Watcher is one person asked to watch.
@@ -72,6 +74,8 @@ type Journey struct {
 	Watching      string // "waiting", "watched" or "nobody" while active
 	Watchers      []Watcher
 	ShareLocation bool
+	// DetectsArrival is true when arriving at the named place ends the journey by itself.
+	DetectsArrival bool
 	// Position is where I was last outside my private zones, for me and for the people who acknowledged watching, only while active.
 	Position *Position
 }
@@ -96,6 +100,18 @@ func (s *Service) StartJourney(ctx context.Context, a records.Actor, in JourneyI
 		return Journey{}, err
 	}
 	dest := strings.TrimSpace(in.Destination)
+	if in.DestinationPlaceID != "" {
+		name, ok := "", false
+		if s.PlaceName != nil {
+			name, ok = s.PlaceName(ctx, a, in.DestinationPlaceID)
+		}
+		if !ok {
+			return Journey{}, ErrBad
+		}
+		if dest == "" {
+			dest = name
+		}
+	}
 	if utf8.RuneCountInString(dest) > maxDestination || in.DurationMin < MinJourneyMin || in.DurationMin > MaxJourneyMin ||
 		in.CheckInEvery < 0 || (in.CheckInEvery != 0 && (in.CheckInEvery < 5 || in.CheckInEvery > in.DurationMin)) || in.GraceMin < 0 || in.GraceMin > 60 {
 		return Journey{}, ErrBad
@@ -137,8 +153,8 @@ func (s *Service) StartJourney(ctx context.Context, a records.Actor, in JourneyI
 		return Journey{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO safety_journeys (id, group_id, subject, destination, practice, state, started_at, expires_at, checkin_every_min, next_checkin_at, grace_min, share_location)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, a.GroupID, me, dest, b(in.Practice), JourneyActive, stamp(now), stamp(now.Add(time.Duration(in.DurationMin)*time.Minute)), in.CheckInEvery, next, grace, b(in.ShareLocation && !in.Practice)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO safety_journeys (id, group_id, subject, destination, practice, state, started_at, expires_at, checkin_every_min, next_checkin_at, grace_min, share_location, place_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, a.GroupID, me, dest, b(in.Practice), JourneyActive, stamp(now), stamp(now.Add(time.Duration(in.DurationMin)*time.Minute)), in.CheckInEvery, next, grace, b(in.ShareLocation && !in.Practice), in.DestinationPlaceID); err != nil {
 		return Journey{}, err
 	}
 	for _, w := range watchers {
@@ -160,14 +176,15 @@ func (s *Service) StartJourney(ctx context.Context, a records.Actor, in JourneyI
 type dbJourney struct {
 	id, group, subject, dest, state, started, expires, next, alert, closed string
 	practice, share                                                        bool
+	place                                                                  string
 	every, grace, ext, esc                                                 int
 }
 
 func (s *Service) load(ctx context.Context, id string) (dbJourney, error) {
 	var j dbJourney
 	var pr, sh int
-	err := s.DB.QueryRowContext(ctx, `SELECT id, group_id, subject, destination, practice, state, started_at, expires_at, checkin_every_min, next_checkin_at, grace_min, extensions, alert_id, escalated, closed_at, share_location FROM safety_journeys WHERE id = ?`, id).
-		Scan(&j.id, &j.group, &j.subject, &j.dest, &pr, &j.state, &j.started, &j.expires, &j.every, &j.next, &j.grace, &j.ext, &j.alert, &j.esc, &j.closed, &sh)
+	err := s.DB.QueryRowContext(ctx, `SELECT id, group_id, subject, destination, practice, state, started_at, expires_at, checkin_every_min, next_checkin_at, grace_min, extensions, alert_id, escalated, closed_at, share_location, place_id FROM safety_journeys WHERE id = ?`, id).
+		Scan(&j.id, &j.group, &j.subject, &j.dest, &pr, &j.state, &j.started, &j.expires, &j.every, &j.next, &j.grace, &j.ext, &j.alert, &j.esc, &j.closed, &sh, &j.place)
 	if errors.Is(err, sql.ErrNoRows) {
 		return dbJourney{}, ErrNotFound
 	}
@@ -178,7 +195,7 @@ func (s *Service) load(ctx context.Context, id string) (dbJourney, error) {
 // view builds one journey for the actor, who is its subject or one of the people asked to watch.
 func (s *Service) view(ctx context.Context, j dbJourney, me string) (Journey, error) {
 	out := Journey{ID: j.id, SubjectID: j.subject, Destination: j.dest, Practice: j.practice, State: j.state, StartedAt: j.started, ExpiresAt: j.expires,
-		CheckInEvery: j.every, NextCheckInAt: j.next, GraceMin: j.grace, Extensions: j.ext, ClosedAt: j.closed, Mine: j.subject == me, Watchers: []Watcher{}}
+		CheckInEvery: j.every, NextCheckInAt: j.next, GraceMin: j.grace, Extensions: j.ext, ClosedAt: j.closed, Mine: j.subject == me, DetectsArrival: j.place != "" && j.subject == me, Watchers: []Watcher{}}
 	_, out.Subject, _ = s.account(ctx, j.group, j.subject)
 	rows, err := s.DB.QueryContext(ctx, `SELECT w.membership_id, m.display_name, w.state, w.requested_at, w.acknowledged_at FROM safety_journey_watchers w JOIN memberships m ON m.id = w.membership_id
 		WHERE w.journey_id = ? ORDER BY m.display_name, w.membership_id`, j.id)
@@ -553,4 +570,43 @@ func (s *Service) ShareJourneyPosition(ctx context.Context, a records.Actor, id 
 		return Journey{}, err
 	}
 	return s.journey(ctx, a, id)
+}
+
+// ArrivedAt ends the person's active journey to a place as arrived, as if they had confirmed it, and tells their watchers. A reading inside any
+// private zone does nothing, so a destination inside a hidden zone is never announced and the person can still confirm by hand. It returns how many it ended.
+func (s *Service) ArrivedAt(ctx context.Context, group, member, place string, lat, lng float64) (int, error) {
+	if s.Zones != nil {
+		if in, err := s.Zones.Inside(ctx, group, member, lat, lng); err != nil || in {
+			return 0, err
+		}
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM safety_journeys WHERE group_id = ? AND subject = ? AND place_id = ? AND state = ?`, group, member, place, JourneyActive)
+	if err != nil {
+		return 0, err
+	}
+	var idl []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		idl = append(idl, id)
+	}
+	rows.Close()
+	if len(idl) == 0 {
+		return 0, nil
+	}
+	acc, _, err := s.account(ctx, group, member)
+	if err != nil {
+		return 0, nil
+	}
+	n := 0
+	for _, id := range idl {
+		if _, err := s.closeJourney(ctx, records.Actor{AccountID: acc, GroupID: group}, id, JourneyArrived); err != nil {
+			return n, err
+		}
+		n++
+	}
+	return n, nil
 }
