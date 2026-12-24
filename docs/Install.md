@@ -139,6 +139,10 @@ docker compose -f deploy/docker-compose.yml logs --tail 20 server     # shows th
 
 The server upgrades its database on start and takes a recovery point first (kept in the data volume's `db/recovery` folder). Updates only go forward: a newer database refuses to start on an older program. To go back after a bad update, stop it, check out the earlier version with `git checkout <earlier version>`, restore the `before-update.flbk` backup onto a fresh data volume (step 8), and start it. Read the notes of any update before pulling it.
 
+## Apps from your server
+
+The published image carries the Android apps of the same release, and a Server Admin sees them under This server, Apps from this server, where serving can be switched off. A phone asks the server only about the app it already has, and is never offered another edition or the launcher. A server started from source carries no apps. The app's own update screen is still being built; until then use Obtainium or download the files from the GitHub release.
+
 ## 10. Reaching it from outside the house
 
 By default FamLogic speaks plain `http` on your home network, which is fine for a browser and for debug builds of the Android app on that network. Anything outside the house, and every Android release build, needs `https`. Put a reverse proxy that handles certificates (Caddy, Traefik, nginx Proxy Manager, or a tunnel you trust) in front of port 8090, bind FamLogic to the computer only (`ports: ["127.0.0.1:8090:8090"]` in `deploy/docker-compose.yml`), and set `FAMLOGIC_PUBLIC_URL` to the public address, for example `https://famlogic.example.test`. The step-by-step guide is [`RemoteAccess.md`](RemoteAccess.md).

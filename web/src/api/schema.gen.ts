@@ -11715,6 +11715,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/app-update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Does this server carry a newer build of this app
+         * @description Any signed-in device. Asks about one package id only, and answers only for that package, so an app is never offered another edition or another app. The answer is a hint: the app checks the file's SHA-256, package id, version and signing certificate itself before asking Android to install it. Nothing here installs anything. A server whose image has no app files answers state none with reason no_files, and a Server Admin can switch serving off (reason switched_off).
+         */
+        get: operations["checkAppUpdate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/app-update/file/{package}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download the app file for one package id
+         * @description Any signed-in device. Only a package that apps.json lists is served, under the name apps.json gives. Supports byte ranges. At most four downloads run at once; more are told to try again in a moment.
+         */
+        get: operations["downloadAppUpdate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/server/app-updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which app builds this server carries and whether it serves them
+         * @description Needs Server Admin Mode.
+         */
+        get: operations["getAppUpdatesAdmin"];
+        /**
+         * Switch serving the apps on or off
+         * @description Needs Server Admin Mode. On by default when the image carries the apps.
+         */
+        put: operations["setAppUpdatesServing"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/server/map-services": {
         parameters: {
             query?: never;
@@ -19348,6 +19414,48 @@ export interface components {
         };
         SavedJourneyList: {
             journeys: components["schemas"]["SavedJourney"][];
+        };
+        AppBuild: {
+            package: string;
+            /** @enum {string} */
+            product: "app" | "launcher";
+            /** @enum {string} */
+            edition: "foss" | "google";
+            versionName: string;
+            /** Format: int64 */
+            versionCode: number;
+            /** Format: int64 */
+            size: number;
+            /** @description SHA-256 of the file, lower-case hex. */
+            sha256: string;
+            /** @description SHA-256 of the signing certificate, lower-case hex. */
+            signerSha256: string;
+        };
+        AppUpdateAnswer: {
+            /**
+             * @description newer means the server carries a higher build of this package. older means the server's build is lower than the one installed, so the server is the one to update; it is never offered. none means nothing is offered, and reason says why.
+             * @enum {string}
+             */
+            state: "newer" | "current" | "older" | "none";
+            /** @enum {string} */
+            reason?: "no_files" | "switched_off" | "unknown_package";
+            /** @description The release version the server's apps were built with. */
+            release?: string;
+            /** @description Release notes in plain words, when the release has them. */
+            notes?: string;
+            build?: components["schemas"]["AppBuild"];
+            /** @description Where to download the file on this same server. Only when state is newer. */
+            downloadPath?: string;
+        };
+        AppUpdatesAdmin: {
+            serving: boolean;
+            /** @description False when the image carries no app files, for example a build from source. */
+            hasFiles: boolean;
+            release?: string;
+            builds: components["schemas"]["AppBuild"][];
+        };
+        AppUpdatesServingRequest: {
+            serving: boolean;
         };
         MapServices: {
             tiles: boolean;
@@ -58352,6 +58460,205 @@ export interface operations {
             };
             /** @description That journey has already ended. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    checkAppUpdate: {
+        parameters: {
+            query: {
+                /** @description The application id of the asking app, for example org.famlogic.app.dev. */
+                package: string;
+                /** @description The versionCode the asking app has installed. */
+                versionCode: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUpdateAnswer"];
+                };
+            };
+            /** @description Not a valid package id or version. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    downloadAppUpdate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.android.package-archive": string;
+                };
+            };
+            /** @description Part of the file, for a byte range. */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.android.package-archive": string;
+                };
+            };
+            /** @description Not a valid package id. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This server has no file for that package, or serving is off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Other downloads are running; try again in a moment. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getAppUpdatesAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUpdatesAdmin"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setAppUpdatesServing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppUpdatesServingRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUpdatesAdmin"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

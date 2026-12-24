@@ -289,6 +289,87 @@ func (e AnswerHomeOfferRequestAction) Valid() bool {
 	}
 }
 
+// Defines values for AppBuildEdition.
+const (
+	Foss   AppBuildEdition = "foss"
+	Google AppBuildEdition = "google"
+)
+
+// Valid indicates whether the value is a known member of the AppBuildEdition enum.
+func (e AppBuildEdition) Valid() bool {
+	switch e {
+	case Foss:
+		return true
+	case Google:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppBuildProduct.
+const (
+	App      AppBuildProduct = "app"
+	Launcher AppBuildProduct = "launcher"
+)
+
+// Valid indicates whether the value is a known member of the AppBuildProduct enum.
+func (e AppBuildProduct) Valid() bool {
+	switch e {
+	case App:
+		return true
+	case Launcher:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppUpdateAnswerReason.
+const (
+	AppUpdateNoFiles        AppUpdateAnswerReason = "no_files"
+	AppUpdateSwitchedOff    AppUpdateAnswerReason = "switched_off"
+	AppUpdateUnknownPackage AppUpdateAnswerReason = "unknown_package"
+)
+
+// Valid indicates whether the value is a known member of the AppUpdateAnswerReason enum.
+func (e AppUpdateAnswerReason) Valid() bool {
+	switch e {
+	case AppUpdateNoFiles:
+		return true
+	case AppUpdateSwitchedOff:
+		return true
+	case AppUpdateUnknownPackage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AppUpdateAnswerState.
+const (
+	AppUpdateCurrent AppUpdateAnswerState = "current"
+	AppUpdateNewer   AppUpdateAnswerState = "newer"
+	AppUpdateNone    AppUpdateAnswerState = "none"
+	AppUpdateOlder   AppUpdateAnswerState = "older"
+)
+
+// Valid indicates whether the value is a known member of the AppUpdateAnswerState enum.
+func (e AppUpdateAnswerState) Valid() bool {
+	switch e {
+	case AppUpdateCurrent:
+		return true
+	case AppUpdateNewer:
+		return true
+	case AppUpdateNone:
+		return true
+	case AppUpdateOlder:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupDestinationLastState.
 const (
 	BackupStateNever          BackupDestinationLastState = "never"
@@ -5885,6 +5966,28 @@ type AnswerRoutineHelpRequest struct {
 	ExtraSecs *int `json:"extraSecs,omitempty"`
 }
 
+// AppBuild defines model for AppBuild.
+type AppBuild struct {
+	Edition AppBuildEdition `json:"edition"`
+	Package string          `json:"package"`
+	Product AppBuildProduct `json:"product"`
+
+	// Sha256 SHA-256 of the file, lower-case hex.
+	Sha256 string `json:"sha256"`
+
+	// SignerSha256 SHA-256 of the signing certificate, lower-case hex.
+	SignerSha256 string `json:"signerSha256"`
+	Size         int64  `json:"size"`
+	VersionCode  int64  `json:"versionCode"`
+	VersionName  string `json:"versionName"`
+}
+
+// AppBuildEdition defines model for AppBuild.Edition.
+type AppBuildEdition string
+
+// AppBuildProduct defines model for AppBuild.Product.
+type AppBuildProduct string
+
 // AppPassword defines model for AppPassword.
 type AppPassword struct {
 	CreatedAt  time.Time  `json:"createdAt"`
@@ -5908,6 +6011,45 @@ type AppPasswordCreated struct {
 // AppPasswordList defines model for AppPasswordList.
 type AppPasswordList struct {
 	AppPasswords []AppPassword `json:"appPasswords"`
+}
+
+// AppUpdateAnswer defines model for AppUpdateAnswer.
+type AppUpdateAnswer struct {
+	Build *AppBuild `json:"build,omitempty"`
+
+	// DownloadPath Where to download the file on this same server. Only when state is newer.
+	DownloadPath *string `json:"downloadPath,omitempty"`
+
+	// Notes Release notes in plain words, when the release has them.
+	Notes  *string                `json:"notes,omitempty"`
+	Reason *AppUpdateAnswerReason `json:"reason,omitempty"`
+
+	// Release The release version the server's apps were built with.
+	Release *string `json:"release,omitempty"`
+
+	// State newer means the server carries a higher build of this package. older means the server's build is lower than the one installed, so the server is the one to update; it is never offered. none means nothing is offered, and reason says why.
+	State AppUpdateAnswerState `json:"state"`
+}
+
+// AppUpdateAnswerReason defines model for AppUpdateAnswer.Reason.
+type AppUpdateAnswerReason string
+
+// AppUpdateAnswerState newer means the server carries a higher build of this package. older means the server's build is lower than the one installed, so the server is the one to update; it is never offered. none means nothing is offered, and reason says why.
+type AppUpdateAnswerState string
+
+// AppUpdatesAdmin defines model for AppUpdatesAdmin.
+type AppUpdatesAdmin struct {
+	Builds []AppBuild `json:"builds"`
+
+	// HasFiles False when the image carries no app files, for example a build from source.
+	HasFiles bool    `json:"hasFiles"`
+	Release  *string `json:"release,omitempty"`
+	Serving  bool    `json:"serving"`
+}
+
+// AppUpdatesServingRequest defines model for AppUpdatesServingRequest.
+type AppUpdatesServingRequest struct {
+	Serving bool `json:"serving"`
 }
 
 // ApplyCalendarProposalRequest defines model for ApplyCalendarProposalRequest.
@@ -14805,6 +14947,15 @@ type WebhookTestResult struct {
 	Result string `json:"result"`
 }
 
+// CheckAppUpdateParams defines parameters for CheckAppUpdate.
+type CheckAppUpdateParams struct {
+	// Package The application id of the asking app, for example org.famlogic.app.dev.
+	Package string `form:"package" json:"package"`
+
+	// VersionCode The versionCode the asking app has installed.
+	VersionCode int64 `form:"versionCode" json:"versionCode"`
+}
+
 // GetDisplayCalendarParams defines parameters for GetDisplayCalendar.
 type GetDisplayCalendarParams struct {
 	From time.Time `form:"from" json:"from"`
@@ -16275,6 +16426,9 @@ type ConfirmRecoveryKitJSONRequestBody = ConfirmRecoveryKitRequest
 
 // SaveSearchJSONRequestBody defines body for SaveSearch for application/json ContentType.
 type SaveSearchJSONRequestBody = SaveSearchRequest
+
+// SetAppUpdatesServingJSONRequestBody defines body for SetAppUpdatesServing for application/json ContentType.
+type SetAppUpdatesServingJSONRequestBody = AppUpdatesServingRequest
 
 // CreateBackupDestinationJSONRequestBody defines body for CreateBackupDestination for application/json ContentType.
 type CreateBackupDestinationJSONRequestBody = BackupDestinationInput
