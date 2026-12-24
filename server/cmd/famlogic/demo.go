@@ -256,6 +256,7 @@ func seedDemoLife(ctx context.Context, fam *demoFamily, maint *maintenance.Servi
 		}
 	}
 	date := func(n int) string { return now().UTC().AddDate(0, 0, n).Format("2006-01-02") }
+	assetIDs := map[string]string{}
 	for i, a := range []struct {
 		kind, name, where string
 		jobs              []struct {
@@ -270,26 +271,22 @@ func seedDemoLife(ctx context.Context, fam *demoFamily, maint *maintenance.Servi
 			days  int
 			state string
 			cents int64
-		}{{"Replace furnace filter", 9, maintenance.StatePlanned, 0}, {"Clean the gutters", -40, maintenance.StateDone, 12000}, {"Test smoke alarms", 21, maintenance.StatePlanned, 0}}},
+		}{{"Clean the gutters", -40, maintenance.StateDone, 12000}}},
 		{"vehicle", "Family minivan", "Garage", []struct {
 			title string
 			days  int
 			state string
 			cents int64
-		}{{"Oil change", 14, maintenance.StatePlanned, 0}, {"Tyre rotation", -60, maintenance.StateDone, 4500}}},
+		}{{"Tyre rotation", -60, maintenance.StateDone, 4500}}},
 		{"vehicle", "Pat's bicycle", "Shed", nil},
-		{"appliance", "Dishwasher", "Kitchen", []struct {
-			title string
-			days  int
-			state string
-			cents int64
-		}{{"Clean the filter", 5, maintenance.StatePlanned, 0}}},
+		{"appliance", "Dishwasher", "Kitchen", nil},
 	} {
 		as, err := maint.CreateAsset(ctx, rec, maintenance.AssetInput{Kind: a.kind, Name: a.name, Location: a.where, ChangeID: fmt.Sprintf("demo-asset-%d", i)})
 		skip("asset "+a.name, err)
 		if err != nil {
 			continue
 		}
+		assetIDs[a.name] = as.ID
 		for j, w := range a.jobs {
 			in := maintenance.ServiceInput{Asset: as.ID, Title: w.title, On: date(w.days), State: w.state, ChangeID: fmt.Sprintf("demo-service-%d-%d", i, j)}
 			if w.cents > 0 {
@@ -298,6 +295,23 @@ func seedDemoLife(ctx context.Context, fam *demoFamily, maint *maintenance.Servi
 			_, err := maint.LogService(ctx, rec, in)
 			skip("service "+w.title, err)
 		}
+	}
+	// Repeating upkeep: the last time it was done and how often, so the Coming up list has jobs soon due.
+	for i, r := range []struct {
+		asset, title   string
+		every, doneAgo int
+	}{{"Cedar Street house", "Replace furnace filter", 90, 80}, {"Cedar Street house", "Test smoke alarms", 180, 160}, {"Family minivan", "Oil change", 180, 170}, {"Dishwasher", "Clean the filter", 30, 24}} {
+		id := assetIDs[r.asset]
+		if id == "" {
+			continue
+		}
+		rule, err := maint.SetRule(ctx, rec, maintenance.RuleInput{Asset: id, Title: r.title, EveryDays: r.every, LeadDays: 14, ChangeID: fmt.Sprintf("demo-rule-%d", i)})
+		skip("rule "+r.title, err)
+		if err != nil {
+			continue
+		}
+		_, err = maint.LogService(ctx, rec, maintenance.ServiceInput{Asset: id, Rule: rule.ID, Title: r.title, On: date(-r.doneAgo), State: maintenance.StateDone, ChangeID: fmt.Sprintf("demo-last-%d", i)})
+		skip("last "+r.title, err)
 	}
 	_, err := tripSvc.Create(ctx, rec, trips.TripInput{Name: "Lake weekend", Destination: "Cedar Lake", Start: date(30), End: date(33), Travelers: []string{fam.Member["Jules"], fam.Member["Sam"], fam.Member["Robin"], fam.Member["Pat"]}, Notes: "Cabin by the water. Bring bikes and board games.", ChangeID: "demo-trip-1"})
 	skip("trip", err)

@@ -526,3 +526,16 @@ func (s *Service) AnswerHelp(ctx context.Context, a Actor, id string, extraSecs 
 	h.AnsweredBy, h.AnsweredAt, h.ExtraSecs = me, ts(s.now()), extraSecs
 	return h, nil
 }
+
+// Departed closes this person's open runs of routines that end when they leave this place. It is told only of
+// a settled departure (two readings, outside every private zone) by the fences service, so a flicker at the
+// edge of a place never ends a routine. The first applicable end wins: a run that is already closed stays as
+// it was closed, and the reason is recorded as leaving the place.
+func (s *Service) Departed(ctx context.Context, group, member, place string) error {
+	if place == "" {
+		return nil
+	}
+	_, err := s.DB.ExecContext(ctx, `UPDATE routine_runs SET closed_at = ?, close_reason = 'left_place'
+		WHERE closed_at = '' AND member_id = ? AND routine_id IN (SELECT id FROM routines WHERE group_id = ? AND ends_on_leaving = ?)`, ts(s.now()), member, group, place)
+	return err
+}

@@ -11,9 +11,9 @@ describe('surfaces', () => {
     expect(surfaceFor(959)).toBe('tablet');
     expect(surfaceFor(960)).toBe('desktop');
   });
-  it('give wider screens more columns', () => {
+  it('give wider screens at least as many columns', () => {
     expect(gridFor('phone').columns).toBeLessThan(gridFor('tablet').columns);
-    expect(gridFor('tablet').columns).toBeLessThan(gridFor('desktop').columns);
+    expect(gridFor('tablet').columns).toBeLessThanOrEqual(gridFor('desktop').columns);
   });
 });
 

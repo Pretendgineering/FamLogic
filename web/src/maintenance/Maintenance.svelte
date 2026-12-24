@@ -361,7 +361,7 @@
   {:else if assets.length === 0 && !detail}
     <EmptyState what={canAdd ? 'Nothing here yet. Add the house, the car or an appliance to keep its service history and see what is due.' : 'Nothing here yet.'} add={canAdd ? addAssetButton : undefined} />
   {:else}
-    <Tabs {tabs} bind:selected={tab} onselect={() => (detail = null)} />
+    <div class="tabgap"><Tabs {tabs} bind:selected={tab} onselect={() => (detail = null)} /></div>
     <TwoPane showDetail={!!detail} empty="Pick an asset on the left." list={assetList} detail={assetPane} />
   {/if}
 </Card>
@@ -779,6 +779,7 @@
 {/if}
 
 <style>
+  .tabgap { margin-bottom: var(--s3); }
   .preview { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; border-radius: var(--r-tile); }
   .line { border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2); margin: 0 0 var(--s2); display: grid; gap: var(--s1); }
   .sheet { display: none; }

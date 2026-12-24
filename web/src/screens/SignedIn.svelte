@@ -285,6 +285,7 @@
         {heading.hint ? heading.hint + ' · ' : ''}{offline ? 'Offline' : 'Live updates ' + (liveState === 'live' ? 'on' : liveState === 'connecting' ? 'connecting' : 'reconnecting')}
       </p>
     </div>
+    <div class="actions" id="home-actions"></div>
     {#if groups.filter(usable).length > 1}
       <label class="switch"><span class="sr">Group</span>
         <select value={active.groupId} onchange={(e) => open((e.currentTarget as HTMLSelectElement).value)}>
@@ -411,6 +412,17 @@
   .head h1 { margin: 0; font-size: var(--font-title); overflow-wrap: anywhere; }
   .head h1.family { color: var(--c-secondary); }
   .hint { margin: var(--s1) 0 0; font-size: var(--font-hint); }
+  .titles { flex: 1 1 auto; }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: flex-end; margin-left: auto; }
+  .actions:empty { display: none; }
+  @media (max-width: 599px) {
+    .head { flex-wrap: nowrap; align-items: center; }
+    .titles { min-width: 0; }
+    .actions { flex-wrap: nowrap; gap: var(--s1); flex: none; }
+    .head h1 { font-size: 1.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .head .hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  }
+  .head { margin-bottom: var(--s3); }
   .switch select { font: inherit; min-height: var(--control-min); border-radius: var(--r-field); background: var(--c-surface-2); color: var(--c-text); border: 2px solid transparent; padding: 0 var(--s3); }
   .switch select:focus-visible { border-color: var(--c-accent); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
