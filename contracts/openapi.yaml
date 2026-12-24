@@ -3337,6 +3337,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/me/devices:
+    get:
+      operationId: listMyDevices
+      summary: The devices I am signed in on
+      description: Only the signed-in account's own devices, most recently used first.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My devices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyDeviceList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/me/devices/{deviceId}:
+    delete:
+      operationId: signOutMyDevice
+      summary: Sign one of my devices out
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The device is signed out.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not one of my devices, or already signed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/ping:
     get:
       operationId: ping
@@ -33438,6 +33487,32 @@ components:
           type: string
         deviceId:
           type: string
+    MyDevice:
+      type: object
+      required: [id, name, kind, addedAt, lastSeenAt, thisDevice]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        addedAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        thisDevice:
+          type: boolean
+    MyDeviceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyDevice'
     LogoutOthersResponse:
       type: object
       required: [revoked]
@@ -36907,6 +36982,9 @@ components:
         photoRevision:
           type: integer
           description: Goes up with each new photo, so a client fetches it once and keeps it until this changes.
+        emoji:
+          type: string
+          description: A picture shown when there is no photo. Absent when none is set.
     ContactList:
       type: object
       required: [contacts]
@@ -36962,6 +37040,9 @@ components:
           description: Add it although a similar contact is visible.
         changeId:
           type: string
+        emoji:
+          type: string
+          description: A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it.
     EditContactRequest:
       type: object
       required: [baseRevision, contact]
@@ -39732,6 +39813,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoutineStep'
+        endsOnLeaving: {type: string, description: "A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored."}
     Routine:
       type: object
       required: [id, title, kind, members, endsAfterMin, endWhenDone, carryover, guided, retired, steps]
@@ -39760,6 +39842,7 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RoutineStep'
+        endsOnLeaving: {type: string, description: "A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored."}
     RoutineScheduleEntry:
       type: object
       required: [routineId, title, emoji, members, zone, key, start, end]
@@ -41354,6 +41437,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DisplayProfileList:
       type: object
       required: [profiles]
@@ -41373,6 +41457,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DuplicateDisplayProfileRequest:
       type: object
       required: [name]
@@ -41447,6 +41532,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DisplayScreen:
       type: object
       required: [display, viewer, at]
@@ -42658,6 +42744,7 @@ components:
       properties:
         response: {type: string, enum: [seen, on_my_way]}
         etaMin: {type: integer, description: "My own estimate in minutes, 1 to 120, for on my way."}
+        shareDistance: {type: boolean, description: "With on my way: let the person who sent the SOS see roughly how far away I am, for 90 minutes. Off unless true. Needs me to be sharing my position with them."}
     SafetySosRecipient:
       type: object
       required: [membershipId, name, state, sentAt, response, etaMin, answeredAt]
@@ -42669,6 +42756,9 @@ components:
         response: {type: string, description: "Empty until answered, then seen or on_my_way."}
         etaMin: {type: integer}
         answeredAt: {type: string}
+        sharingDistance: {type: boolean, description: "True when this contact chose to show how far away they are."}
+        distanceM: {type: integer, description: "Only for the person who sent the SOS: rough distance in metres, rounded to 100, while the SOS is active, for 90 minutes after the answer, until within 150 metres."}
+        close: {type: boolean, description: "True once they are within 150 metres."}
     SafetySos:
       type: object
       required: [id, subject, subjectId, note, practice, state, at, lastSentAt, resolvedAt, recipients]

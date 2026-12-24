@@ -120,8 +120,10 @@ check(await page.locator('dialog .tiles li').count() === 3, 'three tiles are on 
 const offeredTiles = await page.locator('dialog label:has-text("Tile") select option').allTextContents();
 check(!offeredTiles.some((t) => /This server|My tasks|This group/.test(t)), 'personal and server tiles are not offered: ' + offeredTiles.join());
 if (shots) await page.screenshot({ path: path.join(shots, 'profile-editor-phone.png') });
+await page.selectOption('dialog label:has-text("Colour theme") select', 'forest');
 await page.click('dialog button:has-text("Save profile")');
 await page.waitForSelector('.displays .card >> text=Kitchen');
+check(profiles[0].theme === 'forest', 'the colour theme is saved with the profile: ' + profiles[0].theme);
 await page.waitForSelector('text=No albums yet');
 await page.waitForSelector('text=You have not set one');
 await page.fill('input[type="password"]', '2580');

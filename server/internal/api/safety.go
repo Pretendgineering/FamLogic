@@ -31,7 +31,7 @@ type SafetyService interface {
 	EndRide(ctx context.Context, a records.Actor, id string, done bool) (safety.Ride, error)
 	StartSOS(ctx context.Context, a records.Actor, note string, practice bool) (safety.SOS, error)
 	SOSList(ctx context.Context, a records.Actor) ([]safety.SOS, error)
-	RespondSOS(ctx context.Context, a records.Actor, id, response string, etaMin int) (safety.SOS, error)
+	RespondSOSWith(ctx context.Context, a records.Actor, id, response string, etaMin int, shareDistance bool) (safety.SOS, error)
 	ResolveSOS(ctx context.Context, a records.Actor, id string) (safety.SOS, error)
 	ShareSOSPosition(ctx context.Context, a records.Actor, id string, current, lastKnown *safety.Fix) (safety.SOS, error)
 	ShareJourneyPosition(ctx context.Context, a records.Actor, id string, current, lastKnown *safety.Fix) (safety.Journey, error)
@@ -274,7 +274,7 @@ func safetyRoutes(mux *http.ServeMux, id Identity, gs Groups, ss SafetyService) 
 		if !decode(w, r, &in) {
 			return
 		}
-		x, err := ss.RespondSOS(r.Context(), a, r.PathValue("sosId"), string(in.Response), derefInt(in.EtaMin))
+		x, err := ss.RespondSOSWith(r.Context(), a, r.PathValue("sosId"), string(in.Response), derefInt(in.EtaMin), in.ShareDistance != nil && *in.ShareDistance)
 		if err != nil {
 			fail(w, err)
 			return
@@ -504,7 +504,7 @@ func apiPosition(p *safety.Position) *SafetyPosition {
 func apiSOS(x safety.SOS) SafetySos {
 	out := SafetySos{Id: x.ID, Subject: x.Subject, SubjectId: x.SubjectID, Note: x.Note, Practice: x.Practice, State: SafetySosState(x.State), At: x.At, LastSentAt: x.LastSentAt, ResolvedAt: x.ResolvedAt, Recipients: make([]SafetySosRecipient, 0, len(x.Recipients))}
 	for _, r := range x.Recipients {
-		out.Recipients = append(out.Recipients, SafetySosRecipient{MembershipId: r.MembershipID, Name: r.Name, State: SafetySosRecipientState(r.State), SentAt: r.SentAt, Response: r.Response, EtaMin: r.EtaMin, AnsweredAt: r.AnsweredAt})
+		out.Recipients = append(out.Recipients, SafetySosRecipient{MembershipId: r.MembershipID, Name: r.Name, State: SafetySosRecipientState(r.State), SentAt: r.SentAt, Response: r.Response, EtaMin: r.EtaMin, AnsweredAt: r.AnsweredAt, SharingDistance: truePtr(r.SharingDistance), DistanceM: positivePtr(r.DistanceM), Close: truePtr(r.Close)})
 	}
 	out.Position = apiPosition(x.Position)
 	return out
@@ -543,4 +543,19 @@ func derefInt(p *int) int {
 		return 0
 	}
 	return *p
+}
+
+// truePtr and positivePtr leave an optional field out of the answer unless it carries something.
+func truePtr(b bool) *bool {
+	if !b {
+		return nil
+	}
+	return &b
+}
+
+func positivePtr(n int) *int {
+	if n <= 0 {
+		return nil
+	}
+	return &n
 }
