@@ -1,0 +1,14 @@
+# One area: where a grant applies, which actions make sense for it, and what each starting preset gets.
+# Add a new area as a new file here; nothing else needs editing. `order` is its place in lists (gaps leave room).
+# Presets never grant manage_area or operate_device (spec 03I).
+# The family's shared bills (S28, spec 06AU). Only bills and the payments noted against them live here, sealed;
+# nobody's personal accounts or transactions are reachable from it. Values are Proposed (the coordinator's
+# pick, from the prototype where the family's bills are for grown-ups): adults see, add, change and note
+# payments, and delete what they added; teenagers and older children see nothing until a Group Admin changes
+# that; a Group Admin can delete any.
+id: householdbills
+label: "Family bills"
+order: 191
+actions: [view, create_shared, edit_shared, delete_own, delete_shared, restore, manage_area]
+grants:
+  adult: [view, create_shared, edit_shared, delete_own, restore]

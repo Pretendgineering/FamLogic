@@ -14024,6 +14024,15 @@ type ListHomeOffersParams struct {
 // ListHomeOffersParamsBox defines parameters for ListHomeOffers.
 type ListHomeOffersParamsBox string
 
+// ListHouseholdBillOccurrencesParams defines parameters for ListHouseholdBillOccurrences.
+type ListHouseholdBillOccurrencesParams struct {
+	// From First day, such as 2026-12-01.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last day, inclusive.
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // ListKudosParams defines parameters for ListKudos.
 type ListKudosParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -14630,6 +14639,18 @@ type AnswerHomeOfferJSONRequestBody = AnswerHomeOfferRequest
 
 // SaveHomeTemplateJSONRequestBody defines body for SaveHomeTemplate for application/json ContentType.
 type SaveHomeTemplateJSONRequestBody = SaveHomeTemplateRequest
+
+// CreateHouseholdBillJSONRequestBody defines body for CreateHouseholdBill for application/json ContentType.
+type CreateHouseholdBillJSONRequestBody = LedgerBillRequest
+
+// UpdateHouseholdBillJSONRequestBody defines body for UpdateHouseholdBill for application/json ContentType.
+type UpdateHouseholdBillJSONRequestBody = LedgerBillRequest
+
+// MarkHouseholdBillOccurrenceJSONRequestBody defines body for MarkHouseholdBillOccurrence for application/json ContentType.
+type MarkHouseholdBillOccurrenceJSONRequestBody = LedgerBillMarkRequest
+
+// AddHouseholdBillPaymentJSONRequestBody defines body for AddHouseholdBillPayment for application/json ContentType.
+type AddHouseholdBillPaymentJSONRequestBody = LedgerBillPaymentRequest
 
 // AddImmichSourceJSONRequestBody defines body for AddImmichSource for application/json ContentType.
 type AddImmichSourceJSONRequestBody = AddImmichSourceRequest
