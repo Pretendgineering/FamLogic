@@ -10769,6 +10769,22 @@ type LocationHistory struct {
 	Points []LocationHistoryPoint `json:"points"`
 }
 
+// LocationHistoryDay defines model for LocationHistoryDay.
+type LocationHistoryDay struct {
+	Day string `json:"day"`
+
+	// DistanceM Rounded to ten metres, and as blurred as the readings you may see.
+	DistanceM    int `json:"distanceM"`
+	PlaceMinutes int `json:"placeMinutes"`
+	Points       int `json:"points"`
+	Stays        int `json:"stays"`
+}
+
+// LocationHistoryDays defines model for LocationHistoryDays.
+type LocationHistoryDays struct {
+	Days []LocationHistoryDay `json:"days"`
+}
+
 // LocationHistoryPoint defines model for LocationHistoryPoint.
 type LocationHistoryPoint struct {
 	AccuracyM float64                       `json:"accuracyM"`
@@ -14856,6 +14872,14 @@ type GetLocationHistoryParams struct {
 
 	// Day A day as 2026-12-22, in UTC.
 	Day string `form:"day" json:"day"`
+}
+
+// GetLocationHistoryDaysParams defines parameters for GetLocationHistoryDays.
+type GetLocationHistoryDaysParams struct {
+	Person string `form:"person" json:"person"`
+
+	// Month A month as 2026-12, in UTC.
+	Month string `form:"month" json:"month"`
 }
 
 // ExportLocationHistoryParams defines parameters for ExportLocationHistory.

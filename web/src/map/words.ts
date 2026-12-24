@@ -1,5 +1,7 @@
 // Plain words for the Map: how fresh a position is, how closely someone is seen, and a place's shape.
 // An old position is never worded as where someone is now.
+
+import { distanceWords } from '../safety/words';
 import type { LocationPerson, Place } from '../api/client';
 import { ago } from '../server/format';
 
@@ -87,4 +89,18 @@ export function visitLine(v: { placeName: string; arrivedAt: string; leftAt: str
   if (!v.leftAt) return `${from} UTC, ${v.placeName}, still there`;
   const to = new Date(v.leftAt).toISOString().slice(11, 16);
   return `${from} to ${to} UTC, ${v.placeName} (${v.minutes} ${v.minutes === 1 ? 'minute' : 'minutes'})`;
+}
+
+/** One line for a day in the History calendar: the day, readings, how far, stays and time at saved places. */
+export function dayLine(d: { day: string; points: number; distanceM: number; stays: number; placeMinutes: number }, locale = 'en'): string {
+  const day = new Date(`${d.day}T00:00:00Z`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+  const parts = [`${d.points} ${d.points === 1 ? 'reading' : 'readings'}`];
+  if (d.distanceM > 0) parts.push(distanceWords(d.distanceM, locale));
+  if (d.stays > 0) {
+    const h = Math.floor(d.placeMinutes / 60);
+    const m = d.placeMinutes % 60;
+    const time = h > 0 ? `${h} h ${m} min` : `${m} min`;
+    parts.push(`${d.stays} ${d.stays === 1 ? 'stay' : 'stays'}, ${time} at saved places`);
+  }
+  return `${day}: ${parts.join(', ')}`;
 }

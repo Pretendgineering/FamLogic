@@ -6,3 +6,4 @@
 | 2026-12-24 | Style guide pass on the web Map: four tabs (People and places, Private zones, History, Journeys), sharing, who shares with me and places as separate raised cards. Behaviour unchanged. Accessibility and browser checks pass; QA not marked passed. |
 | 2026-12-24 | Map People and places tab is two columns on wide screens (see the Chat status file for the pair). QA not marked passed. |
 | 2026-12-24 | Chores tied to a place (06E): arriving reminds only whose turn it is while an occurrence is open; place picker in the New chore dialog; tests cover other person, not yet open, throttle and done. QA not marked passed. |
+| 2026-12-24 | History calendar (06G): GET location/history/days builds a month from the single-day answers, so visibility is unchanged; web month picker lists days with readings, distance, stays and minutes at places, and opens a day. Not built: route playback on the map, filter by trip. QA not marked passed. |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Place } from '../api/client';
-import { batteryLine, historyKeepChoices, historyLine, parseCoord, placeLine, stateLine, visitLine, whereLine } from './words';
+import { batteryLine, dayLine, historyKeepChoices, historyLine, parseCoord, placeLine, stateLine, visitLine, whereLine } from './words';
 
 const now = new Date('2026-12-22T12:00:00Z');
 const HOME = { lat: 51.5, lng: -0.12 };
@@ -55,5 +55,15 @@ describe('visitLine', () => {
     expect(visitLine({ placeName: 'Home', arrivedAt: '2026-12-20T08:02:00Z', leftAt: '2026-12-20T08:40:00Z', minutes: 38 })).toBe('08:02 to 08:40 UTC, Home (38 minutes)');
     expect(visitLine({ placeName: 'School', arrivedAt: '2026-12-20T08:02:00Z', leftAt: '2026-12-20T08:03:00Z', minutes: 1 })).toBe('08:02 to 08:03 UTC, School (1 minute)');
     expect(visitLine({ placeName: 'Home', arrivedAt: '2026-12-20T08:02:00Z', leftAt: '', minutes: 0 })).toBe('08:02 UTC, Home, still there');
+  });
+});
+
+describe('dayLine', () => {
+  it('words a day with its readings, distance and time at saved places', () => {
+    expect(dayLine({ day: '2026-12-22', points: 12, distanceM: 4200, stays: 2, placeMinutes: 185 })).toBe('Tue, Dec 22: 12 readings, 4.2 km, 2 stays, 3 h 5 min at saved places');
+  });
+  it('leaves out what is not there and says one reading in the singular', () => {
+    expect(dayLine({ day: '2026-12-23', points: 1, distanceM: 0, stays: 0, placeMinutes: 0 })).toBe('Wed, Dec 23: 1 reading');
+    expect(dayLine({ day: '2026-12-23', points: 3, distanceM: 900, stays: 1, placeMinutes: 40 }, 'en-US')).toContain('0.6 mile');
   });
 });

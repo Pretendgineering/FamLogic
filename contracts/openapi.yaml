@@ -29807,6 +29807,63 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/location/history/days:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLocationHistoryDays
+      summary: One person's month of history, a line for each day that has any
+      description: The History calendar. Each day gives how many readings there are, roughly how far they go, and the stays and minutes at saved places. It is built from exactly what opening each day would show you, so it follows the same rules as a single day (mine in full; someone else's only with the history grant, only while they still share with me, at the precision they share) and anything else is not found. Stays are counted only where you may see them.
+      tags: [map]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: person
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: month
+          in: query
+          required: true
+          description: A month as 2026-12, in UTC.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LocationHistoryDays'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/location/history:
     parameters:
       - name: groupId
@@ -43053,6 +43110,29 @@ components:
           type: string
           description: Empty while the stay goes on.
         minutes:
+          type: integer
+    LocationHistoryDays:
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/LocationHistoryDay'
+    LocationHistoryDay:
+      type: object
+      required: [day, points, distanceM, stays, placeMinutes]
+      properties:
+        day:
+          type: string
+        points:
+          type: integer
+        distanceM:
+          type: integer
+          description: Rounded to ten metres, and as blurred as the readings you may see.
+        stays:
+          type: integer
+        placeMinutes:
           type: integer
     LocationHistoryPoint:
       type: object
