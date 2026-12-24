@@ -22,6 +22,7 @@ const check = (ok, msg) => { if (!ok) failures.push(msg); };
 const launch = process.env.A11Y_CHROME ? { executablePath: process.env.A11Y_CHROME } : { channel: 'chrome' };
 const browser = await chromium.launch({ ...launch, args: ['--no-sandbox'] });
 const page = await (await browser.newContext({ viewport: { width: 390, height: 2400 } })).newPage();
+let swaps = [];
 const calls = [];
 const lines = [];
 page.on('console', (m) => lines.push(m.text()));
@@ -46,7 +47,9 @@ await page.route('**/v1/**', (route) => {
     return json({ id: 'rc1', ownerId: 'm1', audience: 'group', rev: old ? 1 : 2, latestRev: 2, title: 'Satay', servings: old ? 4 : 6, canEdit: true, steps: ['Grill'], ingredients: [{ name: 'Peanut butter', quantity: old ? 100 : 150, unit: 'g' }, { name: 'Rice', quantity: 200, unit: 'g' }, ...(old ? [] : [{ name: 'Lime', quantity: 1 }])] });
   }
   if (u.pathname === '/v1/groups/g1/profiles') return json({ profiles: [{ id: 'pr1', name: 'Sam', preferredName: 'Sam', species: '', memorial: false }, { id: 'pr2', name: 'Biscuit', preferredName: 'Biscuit', species: 'Dog', memorial: false }] });
-  if (u.pathname === '/v1/groups/g1/dietary-check') { const b = req.postDataJSON(); calls.push(`DIET ${b.diners.join('+')}`); return json({ conflicts: [{ ingredient: 'Peanut butter', person: 'pr1', tag: 't1', label: 'peanuts', kind: 'allergy', level: 'required' }], unchecked: ['Rice'], diners: b.diners.length, note: 'Matching is by ingredient name only.' }); }
+  if (u.pathname === '/v1/groups/g1/dietary-check') { const b = req.postDataJSON(); calls.push(`DIET ${b.diners.join('+')}`); return json({ conflicts: [{ ingredient: 'Peanut butter', person: 'pr1', tag: 't1', label: 'peanuts', kind: 'allergy', level: 'required', swaps: swaps.filter((w) => 'peanut butter'.includes(w.insteadOf.toLowerCase())) }], unchecked: ['Rice'], diners: b.diners.length, note: 'Matching is by ingredient name only.', swapNote: swaps.length ? 'From your own swap list. Check the label: a swap does not make a meal safe.' : undefined }); }
+  if (u.pathname === '/v1/groups/g1/dietary-swaps' && req.method() === 'GET') return json({ swaps, note: 'From your own swap list. Check the label: a swap does not make a meal safe.' });
+  if (u.pathname === '/v1/groups/g1/dietary-swaps' && req.method() === 'POST') { const b = req.postDataJSON(); calls.push(`SWAP ${b.insteadOf}>${b.use}`); swaps.push({ id: 'sw1', insteadOf: b.insteadOf, use: b.use, note: b.note, by: 'm1' }); return json(swaps[0], 201); }
   if (u.pathname === '/v1/groups/g1/meals/slots') return json({ slots: ['Breakfast', 'Lunch', 'Dinner'] });
   if (u.pathname === '/v1/groups/g1/meals/suggestions') { calls.push(`IDEAS ${u.searchParams.get('day')}`); return json({ suggestions: [{ title: 'Tacos', times: 3, lastPlanned: '2026-11-16' }] }); }
   if (u.pathname === '/v1/groups/g1/meals/shopping-preview') return json({ lines: [] });
@@ -56,6 +59,20 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/meals/cooks' && req.method() === 'PUT') { linked = req.postDataJSON().choreId; calls.push(`LINK ${linked}`); return json({ choreId: linked }); }
   if (u.pathname === '/v1/groups/g1/meals/cooks/fill') { calls.push('FILL'); return json({ set: 1 }); }
   if (u.pathname === '/v1/groups/g1/meals' && req.method() === 'POST') { const b = req.postDataJSON(); calls.push(`PLAN ${b.day}|${b.slot}|${b.title}|${b.leftoverOf ?? ''}`); return json({ id: 'ml9', ...b, servings: b.servings ?? 4 }, 201); }
+  const sw = u.pathname.match(/^\/v1\/groups\/g1\/meals\/(ml\d)\/swaps$/);
+  if (sw && req.method() === 'POST') {
+    const b = req.postDataJSON();
+    calls.push(`MEALSWAP ${b.insteadOf}>${b.use}`);
+    const x = meals.find((y) => y.id === sw[1]);
+    x.swaps = [{ insteadOf: b.insteadOf, use: b.use }];
+    return json(x);
+  }
+  if (sw && req.method() === 'DELETE') {
+    calls.push(`MEALUNSWAP ${u.searchParams.get('insteadOf')}`);
+    const x = meals.find((y) => y.id === sw[1]);
+    x.swaps = [];
+    return json(x);
+  }
   const m = u.pathname.match(/^\/v1\/groups\/g1\/meals\/(ml\d)$/);
   if (m && req.method() === 'PATCH') {
     const b = req.postDataJSON();
@@ -93,6 +110,31 @@ await page.click('dialog[open] button:has-text("Check this meal against food tag
 await page.waitForSelector('dialog[open] >> text=Must avoid peanuts');
 check(calls.includes('DIET pr1'), 'only the person card is checked, not the pet: ' + calls.join(','));
 check(await page.isVisible('dialog[open] >> text=Not checked, so not clear: Rice'), 'an unplaced ingredient is not called clear');
+check(await page.locator('dialog[open] .swap').count() === 0, 'no swap is shown until the group adds one');
+await page.click('dialog[open] button:has-text("Food swaps")');
+await page.waitForSelector('dialog[open] >> text=No swaps yet.');
+await page.fill('dialog[open] label:has-text("Instead of") input', 'peanut butter');
+await page.fill('dialog[open] label:has-text("Use") input', 'seed butter');
+await page.click('dialog[open] button:has-text("Add the swap")');
+await page.waitForSelector('dialog[open] >> text=Instead of peanut butter, use seed butter');
+check(calls.includes('SWAP peanut butter>seed butter'), 'a swap is added to the list');
+await page.click('dialog[open] button:has-text("Close")');
+await page.click('dialog[open] button:has-text("Check this meal against food tags")');
+await page.waitForSelector('dialog[open] .swap');
+check(await page.isVisible('dialog[open] >> text=Must avoid peanuts'), 'the conflict is still shown beside the swap');
+check(await page.isVisible('dialog[open] .swap:has-text("From your list: use seed butter")') && await page.isVisible('dialog[open] >> text=a swap does not make a meal safe'), 'the swap sits beside the conflict with its caution');
+// Accept the swap for this one meal: the warning stays, the swap is shown, and it can be undone.
+await page.click('dialog[open] button:has-text("Use seed butter for this meal only")');
+await page.waitForSelector('dialog[open] .swapped');
+check(calls.includes('MEALSWAP Peanut butter>seed butter'), 'the swap is recorded on the meal: ' + calls.join('|'));
+check(await page.isVisible('dialog[open] .swapped >> text=seed butter instead of Peanut butter'), 'the meal shows what it swaps');
+check(await page.isVisible('dialog[open] .swapped >> text=does not make a meal safe'), 'the meal says a swap is not a safety check');
+await page.click('dialog[open] button:has-text("Check this meal against food tags")');
+await page.waitForSelector('dialog[open] >> text=Must avoid peanuts');
+check(await page.isVisible('dialog[open] >> text=Must avoid peanuts'), 'the warning is still shown after the swap is recorded');
+await page.click('dialog[open] button:has-text("Use Peanut butter again")');
+await page.waitForSelector('dialog[open] .swapped', { state: 'detached' });
+check(calls.includes('MEALUNSWAP Peanut butter'), 'the swap is taken off the meal');
 await page.click('dialog[open] button:has-text("See what changed")');
 await page.waitForSelector('dialog[open] .changes li:has-text("Serves 6 instead of 4")');
 check(await page.isVisible('dialog[open] .changes li:has-text("Peanut butter: 150 g instead of 100 g")') && await page.isVisible('dialog[open] .changes li:has-text("New ingredient: Lime, 1")'), 'the changes between recipe versions are listed');

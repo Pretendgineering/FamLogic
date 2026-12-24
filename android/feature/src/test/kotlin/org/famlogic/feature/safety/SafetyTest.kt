@@ -78,6 +78,8 @@ internal class FakeSafety : SafetyBackend {
     override suspend fun acknowledge(groupId: String, alertId: String) { log += "ack $alertId" }
     var sosList = emptyList<SafetySos>()
     override suspend fun sos(groupId: String) = sosList
+    var phoneMap = emptyMap<String, String>()
+    override suspend fun phones(groupId: String) = phoneMap
     var sentPosition: org.famlogic.core.api.models.SafetyPositionReport? = null
     val shared = mutableListOf<org.famlogic.core.api.models.SafetyPositionReport>()
     override suspend fun shareSosPosition(groupId: String, sosId: String, report: org.famlogic.core.api.models.SafetyPositionReport): SafetySos { shared += report; return sosList.first() }
@@ -87,7 +89,7 @@ internal class FakeSafety : SafetyBackend {
         return sosOf("s1", "Mira", "m-1", note, practice).also { sosList = sosList.filter { x -> x.id != "s1" } + it }
     }
     override suspend fun resolveSos(groupId: String, sosId: String): SafetySos { log += "resolve $sosId"; return sosList.first() }
-    override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int): SafetySos { log += "respond $sosId ${response.value} $etaMin"; return sosList.first() }
+    override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int, shareDistance: Boolean): SafetySos { log += "respond $sosId ${response.value} $etaMin" + (if (shareDistance) " distance" else ""); return sosList.first() }
     var nudgeList = emptyList<SafetyNudge>()
     override suspend fun nudges(groupId: String) = nudgeList
     override suspend fun sendNudge(groupId: String, to: String, kind: SafetyNudgeRequest.Kind): SafetyNudge { log += "nudge $to ${kind.value}"; return nudgeList.first() }
@@ -237,6 +239,43 @@ class SafetyTest {
         rule.onNodeWithText("Hold for SOS").performSemanticsAction(SemanticsActions.OnClick)
         rule.waitForIdle()
         assertEquals("sos '' false", b.log.last())
+    }
+
+    @Test fun `a contact can show the sender roughly how far away they are and the sender sees it in miles or kilometres`() {
+        val sent = SafetySosRecipient("m-2", "Jonas", SafetySosRecipient.State.sent, "2026-12-23T10:00:00Z", "on_my_way", 10, "x")
+        val us = java.util.Locale.US; val de = java.util.Locale.GERMANY
+        assertEquals("Jonas: Sent, on the way, about 10 minutes, about 1.2 miles away", SafetyWords.sosRecipientLine(sent.copy(distanceM = 1900), us))
+        assertEquals("Jonas: Sent, on the way, about 10 minutes, about 1.9 km away", SafetyWords.sosRecipientLine(sent.copy(distanceM = 1900), de))
+        assertEquals("Jonas: Sent, on the way, about 10 minutes, about 300 metres away", SafetyWords.sosRecipientLine(sent.copy(distanceM = 300), de))
+        assertEquals("Jonas: Sent, on the way, about 10 minutes, about 400 feet away", SafetyWords.sosRecipientLine(sent.copy(distanceM = 120), us))
+        assertEquals("Jonas: Sent, on the way, about 10 minutes, close by now", SafetyWords.sosRecipientLine(sent.copy(close = true), us))
+        assertEquals("Jonas: Sent, has seen it", SafetyWords.sosRecipientLine(sent.copy(response = "seen", distanceM = 500), us))
+        val b = FakeSafety().apply { sosList = listOf(sosOf("s2", "Jonas", "m-2", "Lost my bag")) }
+        show(model(b)); rule.waitForIdle()
+        rule.onNodeWithText("On my way").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals("respond s2 on_my_way 0", b.log.last())
+        rule.onNodeWithContentDescription("Show Jonas how far away I am").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("On my way").performScrollTo().performClick(); rule.waitForIdle()
+        assertEquals("respond s2 on_my_way 0 distance", b.log.last())
+    }
+
+    @Test fun `an SOS from someone else offers to call them and to open directions to their position`() {
+        val opened = mutableListOf<String>()
+        val handler = object : androidx.compose.ui.platform.UriHandler { override fun openUri(uri: String) { opened += uri } }
+        val pos = org.famlogic.core.api.models.SafetyPosition(12.0, 34.0, 25.0, "2026-12-23T10:00:00Z", true)
+        val b = FakeSafety().apply {
+            sosList = listOf(sosOf("s2", "Jonas", "m-2", "Lost my bag").copy(position = pos))
+            phoneMap = mapOf("m-2" to "(555) 010-2030")
+        }
+        val m = model(b)
+        rule.setContent { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalUriHandler provides handler) { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) { SafetyCard(m) } } } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Call Jonas").performScrollTo().performClick()
+        rule.onNodeWithText("Directions to Jonas").performScrollTo().performClick()
+        assertEquals("tel:5550102030", opened[0])
+        org.junit.Assert.assertTrue(opened[1].startsWith("geo:") && opened[1].contains("?q="))
+        assertEquals("", SafetyWords.phoneHref("12"))
+        assertEquals("tel:+15550102030", SafetyWords.phoneHref("+1 (555) 010-2030"))
     }
 
     @Test fun `my own SOS can end or be sent again and a contact answers one`() {

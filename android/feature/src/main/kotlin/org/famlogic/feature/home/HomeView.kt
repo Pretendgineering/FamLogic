@@ -659,6 +659,7 @@ private fun BoardTile(item: TileItem, board: BoardState, empty: String, onOpen: 
         Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Open the Bulletin Board", onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(Fam.space(1)),
     ) {
+        TileHead(item.tile, TileCatalog.find(item.tile)?.label ?: "")
         when {
             !board.topLoaded -> FamText("Loading", style = FamTextStyle.Hint, color = c.muted)
             board.topFailed -> FamText("Could not load the board.", style = FamTextStyle.Hint, color = c.muted)
@@ -679,6 +680,7 @@ private fun FeedTile(item: TileItem, feed: FeedState, empty: String, onOpen: () 
         Modifier.fillMaxSize().clickable(role = Role.Button, onClickLabel = "Open the Family Feed", onClick = onOpen),
         verticalArrangement = Arrangement.spacedBy(Fam.space(1)),
     ) {
+        TileHead(item.tile, TileCatalog.find(item.tile)?.label ?: "")
         when {
             !feed.loaded -> FamText("Loading", style = FamTextStyle.Hint, color = c.muted)
             feed.failed -> FamText("Could not load the feed.", style = FamTextStyle.Hint, color = c.muted)
@@ -697,6 +699,7 @@ private fun MineTile(item: TileItem, mine: MineState, empty: String) {
     val c = Fam.colors
     val rows = MineRules.rows(item.h)
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        TileHead(item.tile, TileCatalog.find(item.tile)?.label ?: "")
         when {
             !mine.loaded -> FamText("Loading", style = FamTextStyle.Hint, color = c.muted)
             mine.failed -> FamText("Could not load tasks.", style = FamTextStyle.Hint, color = c.muted)

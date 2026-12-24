@@ -305,7 +305,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		d, err := policySvc.Check(ctx, account, group, area, "view")
 		return d.Allowed, err
 	}
-	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc}
+	dietarySvc := &dietary.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Events: calendarSvc, DB: db}
 	meetingSvc := &meetings.Service{Records: recordsSvc, Allow: recordsSvc.Allow, Enabled: toolSvc.Enabled, Tasks: maintenance.TaskCreator{DB: db, Tasks: taskSvc}}
 	dayProfileSvc := &dayprofiles.Service{DB: db, Allow: recordsSvc.Allow}
 	taskSvc.Kind = dayProfileSvc.KindOn
@@ -341,6 +341,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
 	chatSvc := &chat.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Notify: outbox, Files: blobSvc, Audit: auditSvc}
+	// Chat alerts are gathered per conversation and dropped once read; the count carries no message text.
+	outbox.ChatUnread = func(ctx context.Context, group, account, conversation string) (int, error) {
+		u, err := chatSvc.UnreadFor(ctx, group, account, conversation)
+		return u.Count, err
+	}
 	safetySvc := &safety.Service{DB: db, Allow: taskSvc.Allow, Notify: outbox, Seal: keyring}
 	journeySvc := &journeys.Service{DB: db, Allow: taskSvc.Allow, Places: placeSvc, Notify: outbox}
 	// Leave-by reminders may copy the minutes of one of the person's own saved trips.
@@ -451,6 +456,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		_, err := taskSvc.Arrived(ctx, group, account, place)
 		return err
 	}
+	taskSvc.ChoreFor = choreSvc.OpenFor
 	taskSvc.PlaceKnown = func(ctx context.Context, a records.Actor, place string) bool {
 		_, err := placeSvc.Get(ctx, a, place)
 		return err == nil

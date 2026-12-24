@@ -24,6 +24,7 @@ on:
       - deploy/install.sh
       - deploy/docker-compose.release.yml
       - server/Dockerfile
+      - tools/release/**
 
 permissions:
   contents: read
@@ -63,7 +64,7 @@ jobs:
 
   image:
     name: server image (amd64 and arm64)
-    needs: pick
+    needs: [pick, android]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -72,6 +73,18 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ needs.pick.outputs.sha }}
+      # The server carries the apps of its own release, so a server and the apps it offers always match.
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: apk-*
+          merge-multiple: true
+          path: apps
+      - name: apps.json for the image
+        run: |
+          set -eu
+          tools/release/test-apps-json.sh
+          RELEASE_NOTES_FILE=docs/release-notes/current.md tools/release/apps-json.py apps "$VERSION" > apps/apps.json
+          ls -l apps
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - name: Sign in to the GitHub container registry (publishing only)
@@ -91,6 +104,7 @@ jobs:
           load: true
           tags: famlogic-version-check
           build-args: VERSION=${{ env.VERSION }}
+          build-contexts: apps=./apps
           cache-from: type=gha
       - name: The server reports the release version
         run: |
@@ -103,6 +117,7 @@ jobs:
           file: server/Dockerfile
           platforms: linux/amd64,linux/arm64
           build-args: VERSION=${{ env.VERSION }}
+          build-contexts: apps=./apps
           push: ${{ env.PUBLISH == 'true' }}
           tags: |
             ${{ env.IMAGE }}:edge
@@ -178,10 +193,18 @@ jobs:
           echo "$badge"
           case "$badge" in *"versionName='${VERSION}'"*) ;; *) echo "The app does not say version ${VERSION}." >&2; exit 1;; esac
           case "$badge" in *"versionCode='${{ github.run_number }}'"*) ;; *) echo "The app's versionCode is not ${{ github.run_number }}." >&2; exit 1;; esac
+          # What the server will say about this file (see tools/release/apps-json.py).
+          pkg=$(printf '%s' "$badge" | sed -n "s/^package: name='\([^']*\)'.*/\1/p")
+          signer=$("$BT/apksigner" verify --print-certs "$OUT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
+          [ -n "$pkg" ] && [ -n "$signer" ] || { echo "Could not read the package id or the signer." >&2; exit 1; }
+          printf '{"package":"%s","product":"%s","edition":"%s","versionName":"%s","versionCode":"%s","signerSha256":"%s"}\n' \
+            "$pkg" "${{ matrix.product }}" "${{ matrix.edition }}" "$VERSION" "${{ github.run_number }}" "$signer" > "$OUT.json"
       - uses: actions/upload-artifact@v4
         with:
           name: apk-${{ matrix.product }}-${{ matrix.edition }}
-          path: famlogic-*.apk
+          path: |
+            famlogic-*.apk
+            famlogic-*.apk.json
 
   release:
     name: GitHub pre-release
@@ -199,6 +222,21 @@ jobs:
           pattern: apk-*
           merge-multiple: true
           path: out
+      - name: The published image carries the same apps
+        run: |
+          docker pull "${IMAGE}:${VERSION}"
+          id=$(docker create "${IMAGE}:${VERSION}")
+          docker cp "$id:/apps/apps.json" /tmp/apps.json
+          docker rm "$id" >/dev/null
+          python3 - <<'PY'
+          import json, hashlib, os
+          doc = json.load(open('/tmp/apps.json'))
+          assert doc['release'] == os.environ['VERSION'], doc['release']
+          for a in doc['apps']:
+              h = hashlib.sha256(open('out/' + a['file'], 'rb').read()).hexdigest()
+              assert h == a['sha256'], a['file'] + ' differs between the image and the release'
+          print('the image carries', len(doc['apps']), 'apps, all matching the release files')
+          PY
       - name: The published image reports the release version
         run: |
           docker pull "${IMAGE}:${VERSION}"
@@ -210,6 +248,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          rm -f out/*.apk.json
           cp deploy/install.sh out/install.sh
           (cd out && sha256sum famlogic-*.apk install.sh > SHA256SUMS)
           gh release create "v${VERSION}" out/* --prerelease --target "${{ needs.pick.outputs.sha }}" \

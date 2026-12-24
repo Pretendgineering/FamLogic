@@ -189,28 +189,28 @@ func (e AddRewardRequestApproval) Valid() bool {
 
 // Defines values for AdjustPantryRequestReason.
 const (
-	Correction AdjustPantryRequestReason = "correction"
-	Discarded  AdjustPantryRequestReason = "discarded"
-	Donated    AdjustPantryRequestReason = "donated"
-	Frozen     AdjustPantryRequestReason = "frozen"
-	Purchase   AdjustPantryRequestReason = "purchase"
-	Used       AdjustPantryRequestReason = "used"
+	AdjustPantryRequestReasonCorrection AdjustPantryRequestReason = "correction"
+	AdjustPantryRequestReasonDiscarded  AdjustPantryRequestReason = "discarded"
+	AdjustPantryRequestReasonDonated    AdjustPantryRequestReason = "donated"
+	AdjustPantryRequestReasonFrozen     AdjustPantryRequestReason = "frozen"
+	AdjustPantryRequestReasonPurchase   AdjustPantryRequestReason = "purchase"
+	AdjustPantryRequestReasonUsed       AdjustPantryRequestReason = "used"
 )
 
 // Valid indicates whether the value is a known member of the AdjustPantryRequestReason enum.
 func (e AdjustPantryRequestReason) Valid() bool {
 	switch e {
-	case Correction:
+	case AdjustPantryRequestReasonCorrection:
 		return true
-	case Discarded:
+	case AdjustPantryRequestReasonDiscarded:
 		return true
-	case Donated:
+	case AdjustPantryRequestReasonDonated:
 		return true
-	case Frozen:
+	case AdjustPantryRequestReasonFrozen:
 		return true
-	case Purchase:
+	case AdjustPantryRequestReasonPurchase:
 		return true
-	case Used:
+	case AdjustPantryRequestReasonUsed:
 		return true
 	default:
 		return false
@@ -882,6 +882,7 @@ func (e ChatPollNewResults) Valid() bool {
 
 // Defines values for ChecklistTemplateLinkKind.
 const (
+	ArrivalPlace  ChecklistTemplateLinkKind = "arrival_place"
 	EventCalendar ChecklistTemplateLinkKind = "event_calendar"
 	EventCategory ChecklistTemplateLinkKind = "event_category"
 	EventSeries   ChecklistTemplateLinkKind = "event_series"
@@ -890,6 +891,8 @@ const (
 // Valid indicates whether the value is a known member of the ChecklistTemplateLinkKind enum.
 func (e ChecklistTemplateLinkKind) Valid() bool {
 	switch e {
+	case ArrivalPlace:
+		return true
 	case EventCalendar:
 		return true
 	case EventCategory:
@@ -1198,6 +1201,30 @@ func (e ChoreTradeStatus) Valid() bool {
 	case ChoreTradeStatusVoid:
 		return true
 	case ChoreTradeStatusWithdrawn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ClosePantryLotRequestHow.
+const (
+	ClosePantryLotRequestHowDiscarded ClosePantryLotRequestHow = "discarded"
+	ClosePantryLotRequestHowDonated   ClosePantryLotRequestHow = "donated"
+	ClosePantryLotRequestHowFrozen    ClosePantryLotRequestHow = "frozen"
+	ClosePantryLotRequestHowUsed      ClosePantryLotRequestHow = "used"
+)
+
+// Valid indicates whether the value is a known member of the ClosePantryLotRequestHow enum.
+func (e ClosePantryLotRequestHow) Valid() bool {
+	switch e {
+	case ClosePantryLotRequestHowDiscarded:
+		return true
+	case ClosePantryLotRequestHowDonated:
+		return true
+	case ClosePantryLotRequestHowFrozen:
+		return true
+	case ClosePantryLotRequestHowUsed:
 		return true
 	default:
 		return false
@@ -3535,6 +3562,24 @@ func (e NotificationItemPriority) Valid() bool {
 	}
 }
 
+// Defines values for PantryLotDueKind.
+const (
+	BestBefore PantryLotDueKind = "best_before"
+	UseBy      PantryLotDueKind = "use_by"
+)
+
+// Valid indicates whether the value is a known member of the PantryLotDueKind enum.
+func (e PantryLotDueKind) Valid() bool {
+	switch e {
+	case BestBefore:
+		return true
+	case UseBy:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionEntrySource.
 const (
 	SourceGroupAdmin   PermissionEntrySource = "group_admin"
@@ -5402,6 +5447,13 @@ type AddChoreAbsenceRequest struct {
 	Until    string  `json:"until"`
 }
 
+// AddDietarySwapRequest defines model for AddDietarySwapRequest.
+type AddDietarySwapRequest struct {
+	InsteadOf string  `json:"insteadOf"`
+	Note      *string `json:"note,omitempty"`
+	Use       string  `json:"use"`
+}
+
 // AddHabitRequest defines model for AddHabitRequest.
 type AddHabitRequest struct {
 	Explanation *string             `json:"explanation,omitempty"`
@@ -5542,6 +5594,18 @@ type AddPantryItemRequest struct {
 	Location *string `json:"location,omitempty"`
 	Name     string  `json:"name"`
 	Unit     *string `json:"unit,omitempty"`
+}
+
+// AddPantryLotRequest defines model for AddPantryLotRequest.
+type AddPantryLotRequest struct {
+	BestBefore *string `json:"bestBefore,omitempty"`
+	BoughtOn   *string `json:"boughtOn,omitempty"`
+	Note       *string `json:"note,omitempty"`
+	OpenedOn   *string `json:"openedOn,omitempty"`
+
+	// Quantity More than zero.
+	Quantity float64 `json:"quantity"`
+	UseBy    *string `json:"useBy,omitempty"`
 }
 
 // AddPollOptionRequest defines model for AddPollOptionRequest.
@@ -7293,6 +7357,14 @@ type ClaimDisplayPairingRequest struct {
 	Secret string `json:"secret"`
 }
 
+// ClosePantryLotRequest defines model for ClosePantryLotRequest.
+type ClosePantryLotRequest struct {
+	How ClosePantryLotRequestHow `json:"how"`
+}
+
+// ClosePantryLotRequestHow defines model for ClosePantryLotRequest.How.
+type ClosePantryLotRequestHow string
+
 // ClosePollRequest defines model for ClosePollRequest.
 type ClosePollRequest struct {
 	ChangeId string `json:"changeId"`
@@ -8065,7 +8137,10 @@ type DietaryCheckResult struct {
 	Conflicts []DietaryConflict `json:"conflicts"`
 	Diners    int               `json:"diners"`
 	Note      string            `json:"note"`
-	Unchecked []string          `json:"unchecked"`
+
+	// SwapNote Set when any conflict carries swaps: says a swap is from the group's own list and does not make a meal safe.
+	SwapNote  *string  `json:"swapNote,omitempty"`
+	Unchecked []string `json:"unchecked"`
 }
 
 // DietaryConflict defines model for DietaryConflict.
@@ -8075,7 +8150,25 @@ type DietaryConflict struct {
 	Label      string `json:"label"`
 	Level      string `json:"level"`
 	Person     string `json:"person"`
-	Tag        string `json:"tag"`
+
+	// Swaps The group's own swaps for this ingredient, from its swap list. They sit beside the conflict and never clear it.
+	Swaps *[]DietarySwap `json:"swaps,omitempty"`
+	Tag   string         `json:"tag"`
+}
+
+// DietarySwap defines model for DietarySwap.
+type DietarySwap struct {
+	By        string `json:"by"`
+	Id        string `json:"id"`
+	InsteadOf string `json:"insteadOf"`
+	Note      string `json:"note"`
+	Use       string `json:"use"`
+}
+
+// DietarySwapList defines model for DietarySwapList.
+type DietarySwapList struct {
+	Note  string        `json:"note"`
+	Swaps []DietarySwap `json:"swaps"`
 }
 
 // DietaryTag defines model for DietaryTag.
@@ -8345,6 +8438,9 @@ type DisplayViewer struct {
 
 	// IdentifyComplete The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.
 	IdentifyComplete *bool `json:"identifyComplete,omitempty"`
+
+	// IdentifyPeople Only these members are offered at this screen, such as the children of a kids tablet. Left out or empty means everyone who has a PIN. Needs identify.
+	IdentifyPeople *[]string `json:"identifyPeople,omitempty"`
 
 	// IdentifySeconds How long the screen stays identified with nobody touching it. 60 when left out.
 	IdentifySeconds *int `json:"identifySeconds,omitempty"`
@@ -11128,7 +11224,10 @@ type Meal struct {
 	RecipeRev *int    `json:"recipeRev,omitempty"`
 	Servings  int     `json:"servings"`
 	Slot      string  `json:"slot"`
-	Title     string  `json:"title"`
+
+	// Swaps Ingredients this one meal uses instead of the recipe's. They change this meal's shopping lines only and never clear a dietary warning.
+	Swaps *[]MealSwap `json:"swaps,omitempty"`
+	Title string      `json:"title"`
 }
 
 // MealCookChore defines model for MealCookChore.
@@ -11171,8 +11270,11 @@ type MealPreviewLine struct {
 	Meals    []string `json:"meals"`
 	Name     string   `json:"name"`
 	Quantity *float64 `json:"quantity,omitempty"`
-	ToTaste  *bool    `json:"toTaste,omitempty"`
-	Unit     *string  `json:"unit,omitempty"`
+
+	// SwappedFor The recipe's own ingredient, when a meal swaps it for this one
+	SwappedFor *string `json:"swappedFor,omitempty"`
+	ToTaste    *bool   `json:"toTaste,omitempty"`
+	Unit       *string `json:"unit,omitempty"`
 }
 
 // MealShoppingPreview defines model for MealShoppingPreview.
@@ -11199,6 +11301,12 @@ type MealSuggestion struct {
 // MealSuggestions defines model for MealSuggestions.
 type MealSuggestions struct {
 	Suggestions []MealSuggestion `json:"suggestions"`
+}
+
+// MealSwap defines model for MealSwap.
+type MealSwap struct {
+	InsteadOf string `json:"insteadOf"`
+	Use       string `json:"use"`
 }
 
 // Meeting defines model for Meeting.
@@ -11463,7 +11571,10 @@ type NotificationConfirmed struct {
 // NotificationItem defines model for NotificationItem.
 type NotificationItem struct {
 	// Category The area the alert came from. Left out at the hidden preview level.
-	Category  *string                  `json:"category,omitempty"`
+	Category *string `json:"category,omitempty"`
+
+	// Count For a chat alert, how many messages in that conversation are still unread when the device asks. Left out when the category is hidden and for every other kind of alert.
+	Count     *int                     `json:"count,omitempty"`
 	CreatedAt time.Time                `json:"createdAt"`
 	GroupId   string                   `json:"groupId"`
 	Id        string                   `json:"id"`
@@ -11552,6 +11663,48 @@ type PantryItem struct {
 // PantryList defines model for PantryList.
 type PantryList struct {
 	Items []PantryItem `json:"items"`
+}
+
+// PantryLot defines model for PantryLot.
+type PantryLot struct {
+	// BestBefore A day.
+	BestBefore *string `json:"bestBefore,omitempty"`
+	BoughtOn   *string `json:"boughtOn,omitempty"`
+
+	// Days Days from today to the due day; below zero is past.
+	Days int `json:"days"`
+
+	// Due The earlier of the two days. Left out when there is none.
+	Due *string `json:"due,omitempty"`
+
+	// DueKind Which of the two the due day is.
+	DueKind *PantryLotDueKind `json:"dueKind,omitempty"`
+	Id      string            `json:"id"`
+	ItemId  string            `json:"itemId"`
+
+	// Name The item's name.
+	Name     string  `json:"name"`
+	Note     *string `json:"note,omitempty"`
+	OpenedOn *string `json:"openedOn,omitempty"`
+	Quantity float64 `json:"quantity"`
+	Unit     *string `json:"unit,omitempty"`
+
+	// UseBy A day. A use-by day, kept apart from best before.
+	UseBy *string `json:"useBy,omitempty"`
+}
+
+// PantryLotDueKind Which of the two the due day is.
+type PantryLotDueKind string
+
+// PantryLotClosed defines model for PantryLotClosed.
+type PantryLotClosed struct {
+	Item PantryItem `json:"item"`
+	Lot  PantryLot  `json:"lot"`
+}
+
+// PantryLotList defines model for PantryLotList.
+type PantryLotList struct {
+	Lots []PantryLot `json:"lots"`
 }
 
 // PasswordRequest defines model for PasswordRequest.
@@ -13436,6 +13589,12 @@ type SetMaintenanceRuleEnabledRequest struct {
 	Enabled      bool   `json:"enabled"`
 }
 
+// SetMealSwapRequest defines model for SetMealSwapRequest.
+type SetMealSwapRequest struct {
+	InsteadOf string `json:"insteadOf"`
+	Use       string `json:"use"`
+}
+
 // SetMySettingRequest defines model for SetMySettingRequest.
 type SetMySettingRequest struct {
 	// Value A boolean, a string or a number, as the setting's type says.
@@ -14711,6 +14870,12 @@ type WhatCanIMakeParams struct {
 	Servings *int `form:"servings,omitempty" json:"servings,omitempty"`
 }
 
+// ClearMealSwapParams defines parameters for ClearMealSwap.
+type ClearMealSwapParams struct {
+	// InsteadOf The recipe's own ingredient that was swapped.
+	InsteadOf string `form:"insteadOf" json:"insteadOf"`
+}
+
 // GetMemberHomeParams defines parameters for GetMemberHome.
 type GetMemberHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
@@ -14721,6 +14886,11 @@ type GetMemberHomeParams struct {
 type PutMemberHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
 	Mode    string `form:"mode" json:"mode"`
+}
+
+// ListPantryLotsParams defines parameters for ListPantryLots.
+type ListPantryLotsParams struct {
+	Within *int `form:"within,omitempty" json:"within,omitempty"`
 }
 
 // ListPollsParams defines parameters for ListPolls.
@@ -15076,6 +15246,9 @@ type CancelGroupDeletionJSONRequestBody = ConfirmRequest
 // CheckDietaryJSONRequestBody defines body for CheckDietary for application/json ContentType.
 type CheckDietaryJSONRequestBody = DietaryCheckRequest
 
+// AddDietarySwapJSONRequestBody defines body for AddDietarySwap for application/json ContentType.
+type AddDietarySwapJSONRequestBody = AddDietarySwapRequest
+
 // CreateDietaryTagJSONRequestBody defines body for CreateDietaryTag for application/json ContentType.
 type CreateDietaryTagJSONRequestBody = CreateDietaryTagRequest
 
@@ -15409,6 +15582,9 @@ type SetMealSlotsJSONRequestBody = MealSlots
 // ChangeMealJSONRequestBody defines body for ChangeMeal for application/json ContentType.
 type ChangeMealJSONRequestBody = ChangeMealRequest
 
+// SetMealSwapJSONRequestBody defines body for SetMealSwap for application/json ContentType.
+type SetMealSwapJSONRequestBody = SetMealSwapRequest
+
 // CreateMeetingJSONRequestBody defines body for CreateMeeting for application/json ContentType.
 type CreateMeetingJSONRequestBody = CreateMeetingRequest
 
@@ -15451,11 +15627,17 @@ type SetMembershipSuspensionJSONRequestBody = SetSuspensionRequest
 // AddPantryItemJSONRequestBody defines body for AddPantryItem for application/json ContentType.
 type AddPantryItemJSONRequestBody = AddPantryItemRequest
 
+// ClosePantryLotJSONRequestBody defines body for ClosePantryLot for application/json ContentType.
+type ClosePantryLotJSONRequestBody = ClosePantryLotRequest
+
 // ConfirmPurchaseJSONRequestBody defines body for ConfirmPurchase for application/json ContentType.
 type ConfirmPurchaseJSONRequestBody = ConfirmPurchaseRequest
 
 // AdjustPantryItemJSONRequestBody defines body for AdjustPantryItem for application/json ContentType.
 type AdjustPantryItemJSONRequestBody = AdjustPantryRequest
+
+// AddPantryLotJSONRequestBody defines body for AddPantryLot for application/json ContentType.
+type AddPantryLotJSONRequestBody = AddPantryLotRequest
 
 // CreatePlaceReminderJSONRequestBody defines body for CreatePlaceReminder for application/json ContentType.
 type CreatePlaceReminderJSONRequestBody = PlaceReminderRequest

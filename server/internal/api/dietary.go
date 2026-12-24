@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -19,6 +20,21 @@ type DietaryService interface {
 	Update(ctx context.Context, a records.Actor, id string, base int, c dietary.Change, changeID string) (dietary.Tag, error)
 	Remove(ctx context.Context, a records.Actor, id string) error
 	Check(ctx context.Context, a records.Actor, diners, ingredients []string) (dietary.Result, error)
+	AddSwap(ctx context.Context, a records.Actor, insteadOf, use, note string) (dietary.Swap, error)
+	Swaps(ctx context.Context, a records.Actor) ([]dietary.Swap, error)
+	RemoveSwap(ctx context.Context, a records.Actor, id string) error
+}
+
+func apiDietarySwap(w dietary.Swap) DietarySwap {
+	return DietarySwap{Id: w.ID, InsteadOf: w.InsteadOf, Use: w.Use, Note: w.Note, By: w.By}
+}
+
+func apiDietarySwaps(in []dietary.Swap) *[]DietarySwap {
+	out := make([]DietarySwap, 0, len(in))
+	for _, w := range in {
+		out = append(out, apiDietarySwap(w))
+	}
+	return &out
 }
 
 func apiDietaryTag(t dietary.Tag) DietaryTag {
@@ -30,7 +46,7 @@ func dietaryRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DietaryService
 	fail := func(w http.ResponseWriter, err error) {
 		var res *policy.ResolutionError
 		switch {
-		case errors.Is(err, dietary.ErrNotFound):
+		case errors.Is(err, dietary.ErrNotFound), errors.Is(err, sql.ErrNoRows):
 			writeError(w, http.StatusNotFound, "no such person or tag")
 		case errors.Is(err, dietary.ErrNotAllowed):
 			writeError(w, http.StatusForbidden, "you cannot do that here")
@@ -141,8 +157,54 @@ func dietaryRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DietaryService
 		}
 		out := DietaryCheckResult{Conflicts: []DietaryConflict{}, Unchecked: nonNil(res.Unchecked), Diners: res.Diners, Note: res.Note}
 		for _, c := range res.Conflicts {
-			out.Conflicts = append(out.Conflicts, DietaryConflict{Ingredient: c.Ingredient, Person: c.Person, Tag: c.Tag, Label: c.Label, Kind: c.Kind, Level: c.Level})
+			out.Conflicts = append(out.Conflicts, DietaryConflict{Ingredient: c.Ingredient, Person: c.Person, Tag: c.Tag, Label: c.Label, Kind: c.Kind, Level: c.Level, Swaps: apiDietarySwaps(c.Swaps)})
+		}
+		if res.SwapNote != "" {
+			out.SwapNote = &res.SwapNote
 		}
 		writeJSON(w, http.StatusOK, out)
+	}))
+	mux.HandleFunc("GET /v1/groups/{groupId}/dietary-swaps", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, false)
+		if !ok {
+			return
+		}
+		list, err := ds.Swaps(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, DietarySwapList{Swaps: *apiDietarySwaps(list), Note: dietary.SwapNote})
+	}))
+	mux.HandleFunc("POST /v1/groups/{groupId}/dietary-swaps", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		var in AddDietarySwapRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		note := ""
+		if in.Note != nil {
+			note = *in.Note
+		}
+		sw, err := ds.AddSwap(r.Context(), a, in.InsteadOf, in.Use, note)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiDietarySwap(sw))
+	}))
+	mux.HandleFunc("DELETE /v1/groups/{groupId}/dietary-swaps/{swapId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		a, ok := resolve(w, r, p, true)
+		if !ok {
+			return
+		}
+		if err := ds.RemoveSwap(r.Context(), a, r.PathValue("swapId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 }
