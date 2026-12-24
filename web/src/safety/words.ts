@@ -45,10 +45,33 @@ export function rideAnswerLine(a: Pick<SafetyRideAnswer, 'name' | 'answer' | 'et
 }
 
 /** What a contact's row says: how the notice went, and separately whether and how they answered. */
-export function sosRecipientLine(r: Pick<SafetySosRecipient, 'name' | 'state' | 'response' | 'etaMin'>): string {
+export function sosRecipientLine(r: Pick<SafetySosRecipient, 'name' | 'state' | 'response' | 'etaMin'> & { distanceM?: number; close?: boolean }, locale = defaultLocale()): string {
   const sent = r.state === 'simulated' ? 'Would have been sent' : r.state === 'failed' ? 'Could not be sent' : 'Sent';
-  const answer = r.response === 'on_my_way' ? `on the way, about ${r.etaMin} ${r.etaMin === 1 ? 'minute' : 'minutes'}` : r.response === 'seen' ? 'has seen it' : 'no answer yet';
+  let answer = r.response === 'on_my_way' ? `on the way, about ${r.etaMin} ${r.etaMin === 1 ? 'minute' : 'minutes'}` : r.response === 'seen' ? 'has seen it' : 'no answer yet';
+  if (r.response === 'on_my_way' && r.close) answer += ', close by now';
+  else if (r.response === 'on_my_way' && (r.distanceM ?? 0) > 0) answer += `, about ${distanceWords(r.distanceM ?? 0, locale)} away`;
   return `${r.name}: ${sent}, ${answer}`;
+}
+
+/** The person's own language decides whether distances are in miles or kilometres. */
+export function defaultLocale(): string {
+  return typeof navigator === 'undefined' ? 'en' : navigator.language || 'en';
+}
+
+const milesRegions = new Set(['US', 'GB', 'LR', 'MM']);
+
+/** Metres in words, in miles where the language's region uses them (the United States, the United Kingdom) and kilometres elsewhere. Always rounded, never exact. */
+export function distanceWords(metres: number, locale = 'en'): string {
+  const region = locale.split(/[-_]/)[1]?.toUpperCase() ?? '';
+  if (milesRegions.has(region)) {
+    const miles = metres / 1609.344;
+    if (miles < 0.2) return `${Math.max(1, Math.round(metres * 3.28084 / 100)) * 100} feet`;
+    const one = Math.round(miles * 10) / 10;
+    return `${one} ${one === 1 ? 'mile' : 'miles'}`;
+  }
+  if (metres < 1000) return `${Math.round(metres / 100) * 100} metres`;
+  const km = Math.round(metres / 100) / 10;
+  return `${km} km`;
 }
 
 /**

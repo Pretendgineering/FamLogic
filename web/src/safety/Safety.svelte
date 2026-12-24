@@ -37,6 +37,7 @@
   let timer: ReturnType<typeof setInterval> | undefined;
   let sosPractice = $state(false);
   let sosEta = $state<Record<string, string>>({});
+  let sosShare = $state<Record<string, boolean>>({});
   let nudgeTo = $state('');
   let rideNote = $state('');
   let rideTo = $state<string[]>([]);
@@ -96,6 +97,12 @@
   let holdStart = 0;
   function holdBegin(e: PointerEvent) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
+    // Keep the press even if a finger drifts a little or the page shifts under it; only lifting ends it.
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* a browser without pointer capture still works, it just ends if the pointer leaves */
+    }
     holdStart = Date.now();
     held = 1;
     clearInterval(holdTimer);
@@ -211,7 +218,7 @@
       {:else}
         <label class="check"><input type="checkbox" bind:checked={sosPractice} /> Practice SOS: send nothing</label>
         <div class="acts">
-          <button class="sos" type="button" style:--held="{held}%" onpointerdown={holdBegin} onpointerup={holdEnd} onpointerleave={holdEnd} onpointercancel={holdEnd} oncontextmenu={(e) => e.preventDefault()} onclick={sosClick} aria-describedby="sos-how">{held > 0 ? 'Keep holding' : 'Hold for SOS'}</button>
+          <button class="sos" type="button" style:--held="{held}%" onpointerdown={holdBegin} onpointerup={holdEnd} onpointercancel={holdEnd} onlostpointercapture={holdEnd} oncontextmenu={(e) => e.preventDefault()} onclick={sosClick} aria-describedby="sos-how">{held > 0 ? 'Keep holding' : 'Hold for SOS'}</button>
         </div>
         <p id="sos-how" class="quiet">Press and hold the button until it fills. With a keyboard or a screen reader, press Enter or Space. Either way you get a few seconds to cancel.</p>
       {/if}
@@ -240,7 +247,8 @@
                 {/if}
                 <Button variant="secondary" busy={busy === `se${x.id}`} onclick={() => void act(`se${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'seen', 0), 'Marked as seen.')}>I have seen it</Button>
                 <label class="f">Minutes until you get there <input inputmode="numeric" bind:value={sosEta[x.id]} /></label>
-                <Button busy={busy === `om${x.id}`} onclick={() => void act(`om${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'on_my_way', Number(sosEta[x.id] ?? 0)), 'Answered.')}>On my way</Button>
+                <label class="check"><input type="checkbox" bind:checked={sosShare[x.id]} /> Show {x.subject} roughly how far away I am for the next 90 minutes (only if I am sharing my position with them)</label>
+                <Button busy={busy === `om${x.id}`} onclick={() => void act(`om${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'on_my_way', Number(sosEta[x.id] ?? 0), sosShare[x.id] === true), 'Answered.')}>On my way</Button>
               </div>
             {/if}
           </li>

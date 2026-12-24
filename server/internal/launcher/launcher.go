@@ -325,6 +325,9 @@ func ValidatePolicy(p Policy, screenTime bool) error {
 		if r.Access != AccessAllowed && r.Access != AccessBlocked && r.Access != AccessApproval {
 			return bad("an app is allowed, blocked or needs approval")
 		}
+		if r.Place != "" && r.Place != PlaceHome && r.Place != PlaceDrawer && r.Place != PlaceHidden {
+			return bad("an app sits on Home, in the app list or hidden")
+		}
 		if r.DailyMinutes < 0 || r.DailyMinutes > 1440 {
 			return bad("an app's daily time is 0 to 1440 minutes")
 		}
