@@ -52,7 +52,7 @@ class WhereTilesTest {
             events = TileLoad(true, false, listOf(event("Dentist", now), event("School holiday", now, allDay = true), event("Soccer practice", now.plusDays(2)))),
             where = TileLoad(true, false, WhereNow(2, listOf("School", "Grandma's house"), listOf(
                 WherePerson("Birch Cedar", "At School", "Sharing now"),
-                WherePerson("Cleo Lake", "Near 51.500, -0.120, to about 1 km", "Updated 12 minutes ago"),
+                WherePerson("Cleo Lake", "Near the Lake Road crossing, to about 1 km", "Updated 12 minutes ago"),
             ))),
         ))
         rule.onNodeWithText("Dentist").assertExists()
