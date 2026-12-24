@@ -692,13 +692,17 @@
   .f textarea, .f input, .f select { min-width: 0; font: inherit; min-height: var(--control-min); }
   fieldset { border: 1px solid var(--c-line); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; }
   .acts { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: center; }
-  .conv { min-height: var(--control-min); width: 100%; text-align: start; font: inherit; border: 1px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: var(--s2) var(--s3); cursor: pointer; }
-  .conv[aria-current='true'] { border-color: var(--c-accent); font-weight: bold; }
-  .log li { padding: var(--s1) 0; overflow-wrap: anywhere; }
+  .conv { min-height: var(--control-min); width: 100%; text-align: start; font: inherit; border: 0; border-radius: var(--r-field); background: var(--c-surface-2); color: var(--c-text); padding: var(--s2) var(--s3); cursor: pointer; }
+  .conv[aria-current='true'] { background: var(--c-accent-soft); font-weight: bold; }
+  /* Messages are rounded bubbles: mine in the soft accent, others on the soft fill. */
+  .log { display: grid; gap: var(--s2); }
+  .log li { padding: var(--s2) var(--s3); overflow-wrap: anywhere; background: var(--c-surface-2); border-radius: var(--r-card); max-width: 85%; justify-self: start; }
+  .log li.mine { background: var(--c-accent-soft); justify-self: end; }
+  .log li.system { background: none; justify-self: center; max-width: 100%; }
   .system { color: var(--c-muted); }
   .reacts { display: inline-flex; gap: var(--s1); flex-wrap: wrap; }
   .tight { gap: var(--s1); }
-  .chip { min-height: var(--control-min); min-width: var(--control-min); font: inherit; border: 1px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); cursor: pointer; }
-  .chip[aria-pressed='true'] { border-color: var(--c-accent); }
+  .chip { min-height: var(--control-min); min-width: var(--control-min); font: inherit; border: 1px solid color-mix(in srgb, var(--c-secondary) 55%, transparent); border-radius: var(--r-button); background: transparent; color: var(--c-text); padding: 0 var(--s2); cursor: pointer; }
+  .chip[aria-pressed='true'] { background: color-mix(in srgb, var(--c-secondary) 22%, transparent); border-color: var(--c-secondary); }
   .sub { padding-inline-start: var(--s3); }
 </style>
