@@ -235,7 +235,7 @@ func (s *Service) Delete(ctx context.Context, a records.Actor, id string, everyo
 		_, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO chat_hidden (message_id, membership_id) VALUES (?, ?)`, r.id, me.id)
 		return err
 	}
-	if r.kind != MsgMessage || r.sender != me.id {
+	if !userKind(r.kind) || r.sender != me.id {
 		return ErrNotAllowed
 	}
 	if r.deleted != "" {
@@ -246,8 +246,10 @@ func (s *Service) Delete(ctx context.Context, a records.Actor, id string, everyo
 	if err != nil || werr != nil || s.now().Sub(sent) > time.Duration(win.DeleteMinutes)*time.Minute {
 		return ErrTooLate
 	}
-	_, err = s.DB.ExecContext(ctx, `UPDATE chat_messages SET deleted_at = ?, deleted_by = ?, held_until = ? WHERE id = ?`, stamp(s.now()), me.id, stamp(s.now().Add(HoldFor)), r.id)
-	return err
+	if _, err = s.DB.ExecContext(ctx, `UPDATE chat_messages SET deleted_at = ?, deleted_by = ?, held_until = ? WHERE id = ?`, stamp(s.now()), me.id, stamp(s.now().Add(HoldFor)), r.id); err != nil {
+		return err
+	}
+	return s.dropPoll(ctx, a.GroupID, r.id, a)
 }
 
 // Sweep empties the content of messages deleted for everyone once their hold has passed, together with their
@@ -305,7 +307,7 @@ func (s *Service) React(ctx context.Context, a records.Actor, id, emoji string, 
 	if err != nil {
 		return Message{}, err
 	}
-	if r.kind != MsgMessage || r.deleted != "" {
+	if !userKind(r.kind) || r.deleted != "" {
 		return Message{}, ErrBad
 	}
 	if _, ok, err := s.participation(ctx, a.GroupID, c, me); err != nil || !ok || !s.stillIn(ctx, c, me) {
@@ -363,7 +365,7 @@ func (s *Service) Unread(ctx context.Context, a records.Actor, c Conversation, m
 	}
 	var through string
 	s.DB.QueryRowContext(ctx, `SELECT read_through FROM chat_reads WHERE conversation_id = ? AND membership_id = ?`, c.ID, me.id).Scan(&through)
-	rows, err := s.DB.QueryContext(ctx, `SELECT sent_at FROM chat_messages m WHERE conversation_id = ? AND kind = ? AND sender <> ? AND sent_at > ?
+	rows, err := s.DB.QueryContext(ctx, `SELECT sent_at FROM chat_messages m WHERE conversation_id = ? AND kind IN (?, 'poll') AND sender <> ? AND sent_at > ?
 		AND deleted_at = '' AND NOT EXISTS (SELECT 1 FROM chat_hidden h WHERE h.message_id = m.id AND h.membership_id = ?)`, c.ID, MsgMessage, me.id, through, me.id)
 	if err != nil {
 		return 0, err

@@ -86,7 +86,7 @@ func (s *Service) ensureDefaults(ctx context.Context, group string) error {
 				return err
 			}
 		}
-		if err := s.notice(ctx, group, "Chat Supervision is on for "+sm.name+", as it is by default for this role. "+who+" can read messages sent from now on, not earlier ones.", sm); err != nil {
+		if err := s.notice(ctx, group, "Chat Supervision is on for "+sm.name+", as it is by default for this role. "+who+" can read messages and polls sent from now on, not earlier ones.", sm); err != nil {
 			return err
 		}
 	}

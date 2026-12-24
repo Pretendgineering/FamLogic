@@ -60,6 +60,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/conversations/c2/messages') return json({ messages: [{ id: 'y1', senderId: 'm3', sender: 'Sam', kind: 'message', text: 'Seen only by supervision', sentAt: '2026-12-23T10:05:00.000Z', mine: false }] });
   if (u.pathname === '/v1/groups/g1/blobs') { calls.push(`UPLOAD ${u.searchParams.get('purpose')} ${u.searchParams.get('name')}`); return json({ id: 'blob_a1', purpose: 'chat', contentType: 'image/png', name: 'lake.png', size: 4, sha256: 'x', state: 'pending', createdAt: new Date().toISOString() }, 201); }
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}${(b.attachmentIds ?? []).map((i) => ' +' + i).join('')}`); log.push({ id: log.length === 1 ? 'x2' : 'y' + log.length, senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: new Date().toISOString(), mine: true, ...(b.text === '' && (b.attachmentIds ?? []).length > 0 ? { attachments: [{ id: 'au1', name: 'Voice message.webm', contentType: 'audio/webm', size: 7 }] } : {}) }); return json(log[log.length - 1], 201); }
+  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/polls' && req.method() === 'POST') { const b = req.postDataJSON(); calls.push(`ASKPOLL ${b.question} ${b.options.length}${b.anonymous ? ' anonymous' : ''}`); const m = { id: 'pl1', senderId: 'm1', sender: 'Robin', kind: 'poll', text: b.question, sentAt: new Date().toISOString(), mine: true }; log.push(m); return json({ message: m, poll: { id: 'p1', question: b.question, options: [] } }, 201); }
+  if (u.pathname === '/v1/groups/g1/polls') { return json({ polls: log.some((x) => x.id === 'pl1') ? [{ id: 'p1', revision: 1, hostKind: 'chat', hostId: 'pl1', owner: 'm1', question: 'Lunch?', multiple: false, anonymous: true, results: 'after_vote', allowAdd: false, closed: false, created: new Date().toISOString(), voted: false, myChoices: [], resultsVisible: false, canVote: true, canClose: true, sentTo: [], options: [{ id: 'o1', text: 'Pizza' }, { id: 'o2', text: 'Tacos' }] }] : [], canMake: true }); }
   if (u.pathname.endsWith('/attachments/au1')) { calls.push('PLAY'); return route.fulfill({ status: 200, contentType: 'audio/webm', body: Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]) }); }
   if (u.pathname === '/v1/groups/g1/chat/messages/x2' && req.method() === 'PATCH') { const b = req.postDataJSON(); calls.push(`EDIT ${b.text}`); const m = log.find((x) => x.id === 'x2'); m.text = b.text; m.edited = true; return json(m); }
   if (u.pathname === '/v1/groups/g1/chat/messages/x2' && req.method() === 'DELETE') { calls.push(`DELETE ${u.searchParams.get('scope')}`); const m = log.find((x) => x.id === 'x2'); if (u.searchParams.get('scope') === 'everyone') { m.deleted = true; m.text = ''; } else log = log.filter((x) => x.id !== 'x2'); return route.fulfill({ status: 204 }); }
@@ -114,6 +116,18 @@ check(calls.includes('UPLOAD chat Voice message.webm') && calls.some((c) => c ==
 await page.getByRole('button', { name: /^Play voice message from you/ }).click();
 await page.locator('audio[aria-label^="Voice message from"]').waitFor();
 check(calls.includes('PLAY'), 'a voice message is fetched and played in the page');
+await page.getByRole('button', { name: 'Ask a poll' }).click();
+await page.getByRole('textbox', { name: 'Question' }).fill('Lunch?');
+await page.getByRole('textbox', { name: 'Option 1' }).fill('Pizza');
+await page.getByRole('textbox', { name: 'Option 2' }).fill('Tacos');
+await page.getByLabel('Nobody sees who voted for what').check();
+check((await text()).includes('Someone who joins later does not see it'), 'the poll form says who can see it');
+await page.getByRole('button', { name: 'Ask the poll' }).click();
+await page.waitForSelector('text=Poll asked.');
+check(calls.includes('ASKPOLL Lunch? 2 anonymous'), 'a poll was asked in the conversation: ' + calls.join('|'));
+await page.getByRole('radio', { name: /Pizza/ }).first().waitFor();
+check(await page.getByRole('article', { name: 'Poll: Lunch?' }).count() === 1, 'the poll appears under its message and is voted on there');
+check(await page.getByRole('button', { name: 'Make a poll' }).count() === 0, 'the poll list inside a conversation does not offer a second way to make a poll');
 const yes = page.getByRole('listitem').filter({ hasText: 'Yes please' });
 await yes.getByRole('button', { name: 'React with Thumbs up' }).click();
 await page.waitForSelector('button[aria-pressed="true"]');
@@ -194,7 +208,7 @@ await page.getByRole('button', { name: 'Turn on for Casey' }).click();
 await page.waitForSelector('text=Supervision is on.');
 check(calls.includes('SUPERVISE true'), 'supervision was turned on');
 await page.getByRole('button', { name: /Everyone/ }).click();
-await page.waitForSelector('text=Chat Supervision is on here. Robin can read messages sent while it is on.');
+await page.waitForSelector('text=Chat Supervision is on here. Robin can read messages and polls sent while it is on.');
 await ctx.close();
 await browser.close();
 server.close();

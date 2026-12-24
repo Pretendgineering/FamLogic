@@ -98,7 +98,7 @@ func (s *Service) ReportMessage(ctx context.Context, a records.Actor, messageID,
 	if err != nil {
 		return Report{}, err
 	}
-	if r.kind != MsgMessage || r.sender == me.id {
+	if !userKind(r.kind) || r.sender == me.id {
 		return Report{}, ErrBad
 	}
 	var dup int
@@ -404,6 +404,11 @@ func (s *Service) Resolve(ctx context.Context, a records.Actor, id string, remov
 	}
 	if err := tx.Commit(); err != nil {
 		return Report{}, err
+	}
+	if remove {
+		if m, err := s.member(ctx, a.GroupID, sender); err == nil {
+			_ = s.dropPoll(ctx, a.GroupID, msgID, records.Actor{AccountID: m.account, GroupID: a.GroupID})
+		}
 	}
 	out, _, _, _, err := s.reportRow(ctx, a.GroupID, rep.ID)
 	return out, err
