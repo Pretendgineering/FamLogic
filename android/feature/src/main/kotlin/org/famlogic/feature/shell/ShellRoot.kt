@@ -505,7 +505,10 @@ private fun GroupPart(feature: GroupFeature, active: GroupMembership, state: She
             LaunchedEffect(active.groupId, active.isGroupAdmin, LocalChangesSeen.current) { model.vault.open(active.groupId, active.isGroupAdmin) }
             org.famlogic.feature.vault.VaultCard(model.vault)
         }
-        GroupFeature.Appearance -> AppearanceCard(state.prefs, systemDark, model::setPrefs)
+        GroupFeature.Appearance -> {
+            AppearanceCard(state.prefs, systemDark, model::setPrefs)
+            org.famlogic.feature.launcher.LocalThisDevice.current?.let { org.famlogic.feature.launcher.ThisDeviceCard(it) }
+        }
     }
     if (state.notice.isNotEmpty()) FamBanner(BannerKind.Info, state.notice)
     if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
