@@ -63,6 +63,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   });
   await page.goto(base + '#/groups/ledger');
   await page.getByText('Only you can see this ledger').waitFor();
+  await page.getByText('No accounts yet').waitFor({ timeout: 10000 }).catch(() => {});
   check(await page.getByText('No accounts yet').count() === 1, `${label}: the empty state is missing`);
 
   // an account with a starting balance typed as text
