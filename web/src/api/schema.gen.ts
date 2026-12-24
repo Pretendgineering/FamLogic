@@ -8621,6 +8621,112 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Subscriptions - list
+         * @description My subscriptions with each one's yearly cost (exact), monthly cost (rounded to the nearest minor unit), next renewal, flags and the totals per currency. Nothing adds across currencies.
+         */
+        get: operations["listLedgerSubscriptions"];
+        put?: never;
+        /**
+         * Subscriptions - add
+         * @description Adds a subscription. FamLogic only keeps track: it never contacts the provider. A retry with the same change id adds it once.
+         */
+        post: operations["createLedgerSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/subscriptions/{subscriptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subscriptions - change
+         * @description Changes a subscription. A new price starts on effectiveFrom (today when left out) and is added to the price history. The currency stays. A status change records what the person did or means to do and never cancels anything outside FamLogic.
+         */
+        put: operations["updateLedgerSubscription"];
+        post?: never;
+        /**
+         * Subscriptions - delete
+         * @description Moves the subscription to the recycle bin. Nothing outside FamLogic is cancelled.
+         */
+        delete: operations["deleteLedgerSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/household-bills/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Subscriptions - list
+         * @description The family's subscriptions with each one's yearly cost (exact), monthly cost (rounded to the nearest minor unit), next renewal, flags and the totals per currency. Nothing adds across currencies.
+         */
+        get: operations["listHouseholdSubscriptions"];
+        put?: never;
+        /**
+         * Subscriptions - add
+         * @description Adds a subscription. FamLogic only keeps track: it never contacts the provider. A retry with the same change id adds it once.
+         */
+        post: operations["createHouseholdSubscription"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/household-bills/subscriptions/{subscriptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Subscriptions - change
+         * @description Changes a subscription. A new price starts on effectiveFrom (today when left out) and is added to the price history. The currency stays. A status change records what the person did or means to do and never cancels anything outside FamLogic.
+         */
+        put: operations["updateHouseholdSubscription"];
+        post?: never;
+        /**
+         * Subscriptions - delete
+         * @description Moves the subscription to the recycle bin. Nothing outside FamLogic is cancelled.
+         */
+        delete: operations["deleteHouseholdSubscription"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/household-bills": {
         parameters: {
             query?: never;
@@ -17140,6 +17246,100 @@ export interface components {
             expected?: number;
             changeId: string;
         };
+        LedgerPricePoint: {
+            /** @description The day this price starts. */
+            from: string;
+            /**
+             * Format: int64
+             * @description The price of one cycle in minor units.
+             */
+            amount: number;
+        };
+        LedgerSubscription: {
+            id: string;
+            name: string;
+            provider?: string;
+            /** @description A label such as Music or Video; two running subscriptions of one kind in one currency are flagged as a possible overlap. */
+            kind?: string;
+            currency: string;
+            /** @enum {string} */
+            cycle: "weekly" | "monthly" | "quarterly" | "yearly";
+            /**
+             * Format: int64
+             * @description The price of one cycle in minor units.
+             */
+            amount: number;
+            /** @description A renewal date as entered; later ones are counted forward from it. */
+            renews: string;
+            trialEnds?: string;
+            cancelBy?: string;
+            /** @description https only. */
+            cancelUrl?: string;
+            cancelNotes?: string;
+            notes?: string;
+            /** @enum {string} */
+            state: "keep" | "review_later" | "plan_to_cancel" | "cancelled";
+            /** @enum {string} */
+            review: "none" | "monthly" | "quarterly" | "yearly";
+            lastReviewed?: string;
+            prices: components["schemas"]["LedgerPricePoint"][];
+            /** @description The first renewal on or after today. */
+            nextRenewal: string;
+            /**
+             * Format: int64
+             * @description The exact cost of a year.
+             */
+            annual: number;
+            /**
+             * Format: int64
+             * @description The yearly cost divided by twelve, rounded to the nearest minor unit. For comparing only.
+             */
+            monthly: number;
+            flags: ("trial_ending" | "cancel_soon" | "renews_soon" | "review_due" | "possible_overlap")[];
+        };
+        LedgerSubscriptionTotal: {
+            currency: string;
+            count: number;
+            /** Format: int64 */
+            annual: number;
+            /** Format: int64 */
+            monthly: number;
+            /**
+             * Format: int64
+             * @description The yearly cost of those marked Plan to cancel.
+             */
+            savings: number;
+        };
+        LedgerSubscriptionList: {
+            subscriptions: components["schemas"]["LedgerSubscription"][];
+            totals: components["schemas"]["LedgerSubscriptionTotal"][];
+        };
+        LedgerSubscriptionRequest: {
+            name: string;
+            provider?: string;
+            kind?: string;
+            /** @description Needed to add one; ignored when changing. */
+            currency?: string;
+            /** @enum {string} */
+            cycle: "weekly" | "monthly" | "quarterly" | "yearly";
+            /** Format: int64 */
+            amount: number;
+            renews: string;
+            trialEnds?: string;
+            cancelBy?: string;
+            cancelUrl?: string;
+            cancelNotes?: string;
+            notes?: string;
+            /** @enum {string} */
+            state?: "keep" | "review_later" | "plan_to_cancel" | "cancelled";
+            /** @enum {string} */
+            review?: "none" | "monthly" | "quarterly" | "yearly";
+            /** @description I looked it over today. */
+            reviewed?: boolean;
+            /** @description When changing: the day a new price starts. */
+            effectiveFrom?: string;
+            changeId: string;
+        };
         LedgerAccount: {
             id: string;
             name: string;
@@ -17664,6 +17864,11 @@ export interface components {
             windows?: components["schemas"]["LauncherWindow"][];
             dailyMinutes?: number;
             conditions?: components["schemas"]["LauncherConditions"];
+            /**
+             * @description Where the app sits on the device, set by a grown-up: Home, the app list (the usual) or hidden from it. How it is shown, never whether it may be opened.
+             * @enum {string}
+             */
+            place?: "home" | "drawer" | "hidden";
         };
         LauncherBedtime: {
             enabled: boolean;
@@ -47150,6 +47355,414 @@ export interface operations {
                 };
             };
             /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscriptionList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The new subscription. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscription"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscription"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHouseholdSubscriptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The subscriptions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscriptionList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createHouseholdSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The new subscription. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscription"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateHouseholdSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description The subscription. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerSubscription"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHouseholdSubscription: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                subscriptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or not for me to see. */
             404: {
                 headers: {
                     [name: string]: unknown;

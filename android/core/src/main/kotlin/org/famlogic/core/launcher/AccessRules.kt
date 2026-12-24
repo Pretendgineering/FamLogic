@@ -34,6 +34,8 @@ data class AppRule(
     val windows: List<Window> = emptyList(),
     val dailyMinutes: Int = 0,
     val conditions: Conditions? = null,
+    /** Where a grown-up put the app: "home", "drawer" or "hidden"; empty is the usual app list. How it is shown, never whether it opens. */
+    val place: String = "",
 )
 
 data class Bedtime(val enabled: Boolean = false, val start: Int = 0, val end: Int = 0, val windDownMinutes: Int = 0)

@@ -22737,6 +22737,318 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/subscriptions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerSubscriptions
+      summary: "Subscriptions - list"
+      description: "My subscriptions with each one's yearly cost (exact), monthly cost (rounded to the nearest minor unit), next renewal, flags and the totals per currency. Nothing adds across currencies."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The subscriptions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscriptionList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerSubscription
+      summary: "Subscriptions - add"
+      description: "Adds a subscription. FamLogic only keeps track: it never contacts the provider. A retry with the same change id adds it once."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerSubscriptionRequest'
+      responses:
+        '201':
+          description: The new subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscription'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/groups/{groupId}/ledger/subscriptions/{subscriptionId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: subscriptionId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerSubscription
+      summary: "Subscriptions - change"
+      description: "Changes a subscription. A new price starts on effectiveFrom (today when left out) and is added to the price history. The currency stays. A status change records what the person did or means to do and never cancels anything outside FamLogic."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerSubscriptionRequest'
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscription'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerSubscription
+      summary: "Subscriptions - delete"
+      description: "Moves the subscription to the recycle bin. Nothing outside FamLogic is cancelled."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/household-bills/subscriptions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHouseholdSubscriptions
+      summary: "Subscriptions - list"
+      description: "The family's subscriptions with each one's yearly cost (exact), monthly cost (rounded to the nearest minor unit), next renewal, flags and the totals per currency. Nothing adds across currencies."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The subscriptions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscriptionList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createHouseholdSubscription
+      summary: "Subscriptions - add"
+      description: "Adds a subscription. FamLogic only keeps track: it never contacts the provider. A retry with the same change id adds it once."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerSubscriptionRequest'
+      responses:
+        '201':
+          description: The new subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscription'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /v1/groups/{groupId}/household-bills/subscriptions/{subscriptionId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: subscriptionId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateHouseholdSubscription
+      summary: "Subscriptions - change"
+      description: "Changes a subscription. A new price starts on effectiveFrom (today when left out) and is added to the price history. The currency stays. A status change records what the person did or means to do and never cancels anything outside FamLogic."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerSubscriptionRequest'
+      responses:
+        '200':
+          description: The subscription.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerSubscription'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHouseholdSubscription
+      summary: "Subscriptions - delete"
+      description: "Moves the subscription to the recycle bin. Nothing outside FamLogic is cancelled."
+      tags: [household-bills]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or not for me to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/household-bills:
     parameters:
       - name: groupId
@@ -39925,6 +40237,81 @@ components:
         state: {type: string, enum: [skipped, disputed, scheduled], description: "Left out to clear."}
         expected: {type: integer, format: int64, description: "The amount for this due date when it is not the bill's."}
         changeId: {type: string}
+    LedgerPricePoint:
+      type: object
+      required: [from, amount]
+      properties:
+        from: {type: string, description: "The day this price starts."}
+        amount: {type: integer, format: int64, description: "The price of one cycle in minor units."}
+    LedgerSubscription:
+      type: object
+      required: [id, name, currency, cycle, amount, renews, state, review, prices, nextRenewal, annual, monthly, flags]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        provider: {type: string}
+        kind: {type: string, description: "A label such as Music or Video; two running subscriptions of one kind in one currency are flagged as a possible overlap."}
+        currency: {type: string}
+        cycle: {type: string, enum: [weekly, monthly, quarterly, yearly]}
+        amount: {type: integer, format: int64, description: "The price of one cycle in minor units."}
+        renews: {type: string, description: "A renewal date as entered; later ones are counted forward from it."}
+        trialEnds: {type: string}
+        cancelBy: {type: string}
+        cancelUrl: {type: string, description: "https only."}
+        cancelNotes: {type: string}
+        notes: {type: string}
+        state: {type: string, enum: [keep, review_later, plan_to_cancel, cancelled]}
+        review: {type: string, enum: [none, monthly, quarterly, yearly]}
+        lastReviewed: {type: string}
+        prices:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerPricePoint'}
+        nextRenewal: {type: string, description: "The first renewal on or after today."}
+        annual: {type: integer, format: int64, description: "The exact cost of a year."}
+        monthly: {type: integer, format: int64, description: "The yearly cost divided by twelve, rounded to the nearest minor unit. For comparing only."}
+        flags:
+          type: array
+          items: {type: string, enum: [trial_ending, cancel_soon, renews_soon, review_due, possible_overlap]}
+    LedgerSubscriptionTotal:
+      type: object
+      required: [currency, count, annual, monthly, savings]
+      properties:
+        currency: {type: string}
+        count: {type: integer}
+        annual: {type: integer, format: int64}
+        monthly: {type: integer, format: int64}
+        savings: {type: integer, format: int64, description: "The yearly cost of those marked Plan to cancel."}
+    LedgerSubscriptionList:
+      type: object
+      required: [subscriptions, totals]
+      properties:
+        subscriptions:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerSubscription'}
+        totals:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerSubscriptionTotal'}
+    LedgerSubscriptionRequest:
+      type: object
+      required: [name, cycle, amount, renews, changeId]
+      properties:
+        name: {type: string}
+        provider: {type: string}
+        kind: {type: string}
+        currency: {type: string, description: "Needed to add one; ignored when changing."}
+        cycle: {type: string, enum: [weekly, monthly, quarterly, yearly]}
+        amount: {type: integer, format: int64}
+        renews: {type: string}
+        trialEnds: {type: string}
+        cancelBy: {type: string}
+        cancelUrl: {type: string}
+        cancelNotes: {type: string}
+        notes: {type: string}
+        state: {type: string, enum: [keep, review_later, plan_to_cancel, cancelled]}
+        review: {type: string, enum: [none, monthly, quarterly, yearly]}
+        reviewed: {type: boolean, description: "I looked it over today."}
+        effectiveFrom: {type: string, description: "When changing: the day a new price starts."}
+        changeId: {type: string}
     LedgerAccount:
       type: object
       required: [id, name, kind, currency, opening, archived, balance, cleared, count]
@@ -40504,6 +40891,7 @@ components:
         windows: {type: array, items: {$ref: '#/components/schemas/LauncherWindow'}}
         dailyMinutes: {type: integer, minimum: 0, maximum: 1440}
         conditions: {$ref: '#/components/schemas/LauncherConditions'}
+        place: {type: string, enum: [home, drawer, hidden], description: 'Where the app sits on the device, set by a grown-up: Home, the app list (the usual) or hidden from it. How it is shown, never whether it may be opened.'}
     LauncherBedtime:
       type: object
       required: [enabled, start, end, windDownMinutes]

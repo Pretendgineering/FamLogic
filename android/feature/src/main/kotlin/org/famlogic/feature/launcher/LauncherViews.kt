@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.famlogic.core.launcher.AppInfo
 import org.famlogic.core.launcher.Drawer
+import org.famlogic.core.launcher.Placement
 import org.famlogic.core.launcher.DrawerPrefs
 import org.famlogic.core.launcher.Entry
 import org.famlogic.core.launcher.EnforcementLevel
@@ -93,7 +94,7 @@ val LocalAppIcons = staticCompositionLocalOf<(String) -> ImageBitmap?> { { null 
 
 /** One row of the app list. A closed app shows a lock word and its reason, never only a faded look. */
 @Composable
-internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExplain: () -> Unit, onFavourite: () -> Unit) {
+internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExplain: () -> Unit, onFavourite: () -> Unit, placed: Boolean = false) {
     val c = Fam.colors
     val icons = LocalAppIcons.current
     val shape = RoundedCornerShape(Fam.radius("field"))
@@ -123,7 +124,10 @@ internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExpl
             if (entry.locked) FamText("Closed: " + entry.reason, style = FamTextStyle.Hint, color = c.muted)
             else entry.decision.remainingMinutes?.let { FamText("$it minutes left today", style = FamTextStyle.Hint, color = c.muted) }
         }
-        Box(
+        // An app a grown-up put on Home stays there; the person cannot take it off, so it is a word and not a button.
+        if (placed) {
+            Box(Modifier.defaultMinSize(Fam.sizes.controlMin, Fam.sizes.controlMin), contentAlignment = Alignment.Center) { FamText("On Home", style = FamTextStyle.Hint, color = c.secondary, weight = FontWeight.SemiBold) }
+        } else Box(
             Modifier.defaultMinSize(Fam.sizes.controlMin, Fam.sizes.controlMin).clickable(onClickLabel = if (favourite) "Take off favourites" else "Add to favourites", onClick = onFavourite),
             contentAlignment = Alignment.Center,
         ) { FamText(if (favourite) "Favourite" else "Pin", style = FamTextStyle.Hint, color = if (favourite) c.secondary else c.muted, weight = FontWeight.SemiBold) }
@@ -137,7 +141,7 @@ internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExpl
 @Composable
 fun AppDrawer(
     model: LauncherModel,
-    prefs: DrawerPrefs,
+    myPrefs: DrawerPrefs,
     onOpen: (AppInfo) -> Unit,
     onPrefs: (DrawerPrefs) -> Unit,
     modifier: Modifier = Modifier,
@@ -146,6 +150,10 @@ fun AppDrawer(
     var query by remember { mutableStateOf("") }
     var open by remember { mutableStateOf<Entry?>(null) }
     val decide = { id: String -> model.gate(id) }
+    // A grown-up's placement sits over the person's own arrangement; what the person changes is saved apart from it.
+    val policy = s.snapshot?.policy
+    val prefs = Placement.over(myPrefs, policy) { decide(it).essential }
+    val onHome = Placement.home(policy).toSet()
     val all = Drawer.entries(s.apps, prefs, decide, model.level, query)
     val favs = if (query.isEmpty()) Drawer.favourites(s.apps, prefs, decide) else emptyList()
     val recents = if (query.isEmpty()) Drawer.recents(s.apps, prefs, decide).take(4) else emptyList()
@@ -162,15 +170,15 @@ fun AppDrawer(
         open?.let { e -> item { Closed(e, model) { open = null } } }
         if (favs.isNotEmpty()) {
             item { FamText("Favourites", style = FamTextStyle.Section, color = Fam.colors.muted, modifier = Modifier.semantics { heading() }) }
-            items(favs, key = { "f" + it.app.id }) { e -> AppRow(e, true, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(prefs, e.app.id)) }) }
+            items(favs, key = { "f" + it.app.id }) { e -> AppRow(e, true, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(myPrefs, e.app.id)) }, placed = e.app.id in onHome) }
         }
         if (recents.isNotEmpty()) {
             item { FamText("Recent", style = FamTextStyle.Section, color = Fam.colors.muted, modifier = Modifier.semantics { heading() }) }
-            items(recents, key = { "r" + it.app.id }) { e -> AppRow(e, e.app.id in prefs.favourites, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(prefs, e.app.id)) }) }
+            items(recents, key = { "r" + it.app.id }) { e -> AppRow(e, e.app.id in prefs.favourites, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(myPrefs, e.app.id)) }, placed = e.app.id in onHome) }
         }
         item { FamText(if (query.isEmpty()) "All apps" else "Matches", style = FamTextStyle.Section, color = Fam.colors.muted, modifier = Modifier.semantics { heading() }) }
         if (all.isEmpty()) item { FamText(if (query.isEmpty()) "No apps to show." else "Nothing matches that.", color = Fam.colors.muted) }
-        items(all, key = { "a" + it.app.id }) { e -> AppRow(e, e.app.id in prefs.favourites, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(prefs, e.app.id)) }) }
+        items(all, key = { "a" + it.app.id }) { e -> AppRow(e, e.app.id in prefs.favourites, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(myPrefs, e.app.id)) }, placed = e.app.id in onHome) }
     }
 }
 

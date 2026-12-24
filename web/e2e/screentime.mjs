@@ -76,6 +76,7 @@ await page.locator('dialog fieldset:has-text("Bedtime") input[type=checkbox]').c
 await page.click('dialog button:has-text("Add an app")');
 await page.fill('dialog fieldset:has-text("New app") label:has-text("App name or ID") input', 'games');
 await page.selectOption('dialog fieldset >> nth=2 >> label:has-text("Access") select', 'allowed');
+await page.selectOption('dialog fieldset >> nth=2 >> label:has-text("Where it sits") select', 'hidden');
 await page.click('dialog button:has-text("Add a condition to games")');
 check(await page.locator('dialog >> text=Opens when every routine due today is done').count() === 1, 'the condition is said in words');
 if (shots) await page.screenshot({ path: path.join(shots, 'screentime-rules-phone.png'), fullPage: false });
@@ -85,6 +86,7 @@ check(savedPolicy?.version === 3, 'the version read is sent back');
 check(savedPolicy?.policy.default === 'blocked' && savedPolicy.policy.bedtime.enabled === true, 'default and bedtime are saved');
 const g = savedPolicy?.policy.apps?.[0];
 check(g?.app === 'games' && g.conditions?.items[0].respKind === 'routine', 'the app rule and its condition are saved: ' + JSON.stringify(g));
+check(g?.place === 'hidden', 'where an app sits is saved: ' + JSON.stringify(g));
 await page.click('button:has-text("Give Casey\'s tablet extra access")');
 await page.fill('dialog label:has-text("App name or ID") input', 'drawing');
 await page.click('dialog button:has-text("Give access")');
