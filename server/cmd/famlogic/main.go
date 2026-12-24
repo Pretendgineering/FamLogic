@@ -78,6 +78,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/safety"
 	"github.com/pretendgineering/famlogic/server/internal/screenid"
 	"github.com/pretendgineering/famlogic/server/internal/search"
+	"github.com/pretendgineering/famlogic/server/internal/serverlog"
 	"github.com/pretendgineering/famlogic/server/internal/serverstatus"
 	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/snooze"
@@ -135,6 +136,10 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if err != nil {
 		return fail(1, "%s", err)
 	}
+	// From here on the server's own log also goes to a file for the day, with passwords and keys taken out.
+	logw := &serverlog.Writer{Out: errOut, Dir: layout.Logs, Now: time.Now}
+	defer logw.Close()
+	errOut = logw
 	dbPath := filepath.Join(layout.DB, "famlogic.db")
 	_, statErr := os.Stat(dbPath)
 	firstRun := errors.Is(statErr, os.ErrNotExist)

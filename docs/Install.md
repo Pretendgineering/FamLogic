@@ -46,7 +46,7 @@ docker compose ps          # State should say running (healthy) after about 30 s
 curl http://localhost:8090/readyz
 ```
 
-The first build takes several minutes. FamLogic listens on port 8090 (set `FAMLOGIC_HOST_PORT` to use another; avoid 8080, which the old prototype uses). Your data lives in two Docker volumes: `famlogic_v1_data` (the database, vault and daily backups) and `famlogic_v1_keys` (the encryption keys). They are kept apart on purpose.
+The first build takes several minutes. FamLogic listens on port 8090 (set `FAMLOGIC_HOST_PORT` to use another; avoid 8080, which the old prototype uses). Your data lives in two Docker volumes: `famlogic_v1_data` (the database, vault and daily backups) and `famlogic_v1_keys` (the encryption keys). They are kept apart on purpose. The server's log is also kept as one file a day in the `logs` folder of the data volume for 14 days, with passwords and keys taken out (the image has no shell, so read them from the volume on the host).
 
 ## 4. Set up the first account
 
