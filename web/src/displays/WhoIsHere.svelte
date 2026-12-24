@@ -5,6 +5,7 @@
   import { onDestroy } from 'svelte';
   import { ApiError } from '../api/client';
   import type { ScreenApi, ScreenIdentity } from './screenApi';
+  import { dayText } from '../home/maintenanceDue';
 
   let { api, onopen, canComplete = false }: { api: ScreenApi; onopen?: (open: boolean) => void; canComplete?: boolean } = $props();
 
@@ -168,7 +169,7 @@
         {:else}
           <ul>
             {#each me.tasks as t (t.id)}
-              <li><span>{t.title}</span>{#if t.due}<small>{t.due}</small>{/if}{#if canComplete}<button type="button" disabled={busy} aria-label={`Mark ${t.title} done`} onclick={() => void finish(t.id)}>Done</button>{/if}</li>
+              <li><span>{t.title}</span>{#if t.due}<small>{dayText(t.due)}</small>{/if}{#if canComplete}<button type="button" disabled={busy} aria-label={`Mark ${t.title} done`} onclick={() => void finish(t.id)}>Done</button>{/if}</li>
             {/each}
           </ul>
         {/if}
@@ -181,9 +182,9 @@
 {/if}
 
 <style>
-  .who { position: absolute; left: var(--s3); bottom: var(--s3); z-index: 5; font: inherit; font-size: 1.4em; min-height: var(--control-min); padding: 0 var(--s3); border-radius: var(--r-field); border: 2px solid var(--c-line); background: var(--c-surface); color: var(--c-text); }
+  .who { position: absolute; right: var(--s3); left: auto; bottom: var(--who-bottom, var(--s3)); z-index: 5; font: inherit; font-size: 1.4em; min-height: var(--control-min); padding: 0 var(--s3); border-radius: var(--r-field); border: 2px solid var(--c-line); background: var(--c-surface); color: var(--c-text); }
   .veil { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(0, 0, 0, 0.55); }
-  .panel { background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s4); display: grid; gap: var(--s3); justify-items: center; max-width: 80vw; max-height: 90vh; overflow: auto; font-size: 1.6em; }
+  .panel { box-shadow: var(--shadow-lg); background: var(--c-surface); color: var(--c-text); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s4); display: grid; gap: var(--s3); justify-items: center; max-width: 80vw; max-height: 90vh; overflow: auto; font-size: 1.6em; }
   h2 { margin: 0; font-size: 1.4em; text-align: center; }
   .names { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: center; }
   button { font: inherit; min-height: var(--control-min); min-width: var(--control-min); padding: 0 var(--s3); border-radius: var(--r-field); border: 2px solid var(--c-line); background: var(--c-surface-2); color: var(--c-text); }

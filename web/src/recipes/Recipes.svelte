@@ -141,10 +141,10 @@
                 <label class="f">Servings
                   <input type="number" min="1" max="200" value={servingsFor[r.id] ?? r.servings} onchange={(e) => void show(r, Math.max(1, Math.round(Number((e.currentTarget as HTMLInputElement).value) || r.servings)))} />
                 </label>
-                <h3 class="sub">Ingredients</h3>
+                <h3 class="sub section-label">Ingredients</h3>
                 <ul class="plain">{#each scaled[r.id] ?? r.ingredients as g, i (i)}<li>{line(g)}</li>{/each}</ul>
                 {#if (servingsFor[r.id] ?? r.servings) !== r.servings}<p class="quiet">This is a preview. The saved recipe still serves {r.servings}.</p>{/if}
-                <h3 class="sub">Steps</h3>
+                <h3 class="sub section-label">Steps</h3>
                 <ol class="plain">{#each r.steps as st, i (i)}<li>{st}</li>{/each}</ol>
                 <div class="acts">
                   <Button onclick={() => (cooking = r)}>Cook {r.title}</Button>
@@ -231,13 +231,13 @@
   .recipes { display: grid; gap: var(--s3); min-width: 0; }
   .list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); min-width: 0; }
   .list > li { min-width: 0; }
-  .card { min-width: 0; display: grid; gap: var(--s2); background: var(--c-surface); border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); }
+  .card { min-width: 0; display: grid; gap: var(--s2); background: var(--c-surface); border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2) var(--s3); }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; justify-content: space-between; }
   .grow { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
   .title { font-weight: 600; }
   .meta { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); color: var(--c-muted); font-size: var(--font-hint); }
   .body { display: grid; gap: var(--s2); min-width: 0; }
-  .sub { margin: 0; font-size: 1rem; }
+  .sub { margin: 0; }
   .plain { margin: 0; padding-left: var(--s4); overflow-wrap: anywhere; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .acts { display: flex; gap: var(--s2); flex-wrap: wrap; min-width: 0; }
@@ -245,6 +245,6 @@
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
   .check input { width: var(--control-min); height: var(--control-min); margin: 0; flex: none; }
-  .row { border: 1px solid var(--c-line); border-radius: var(--r-field); margin: 0 0 var(--s3); padding: var(--s2); min-width: 0; }
-  input:not([type='checkbox']), textarea { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: var(--s1) var(--s2); }
+  .row { border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); margin: 0 0 var(--s3); padding: var(--s2); min-width: 0; }
+  input:not([type='checkbox']), textarea { font: inherit; width: 100%; box-sizing: border-box; }
 </style>

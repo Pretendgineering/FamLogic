@@ -3815,6 +3815,8 @@ Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D sha
 
 **Built in S29 task 5 (24 December 2026).** Care grants (**Proposed**, see docs/decisions): a person names carers who may read chosen sections of their health records, read-only and with an optional end day. A person who can end access names and ends their own carers and nobody can override them, a teenager included; for a younger child a Group Admin names and ends carers and the child is told. A carer must be allowed to care, a Group Admin as such reads nothing, and naming, ending and reading go on the audit log. The Health screen has a Who can read tab. Android, Care Card sharing and logging a dose for someone else are not built.
 
+**Built in S29 task 6 (24 December 2026).** Carers recording doses (**Proposed**, see docs/decisions): a person can allow a carer to record that a dose was given. It joins the person's own history and says who gave it, is always kept, and warns when another dose is nearer than the gap the person typed; the app never suggests a dose or a gap. Android is not built.
+
 #### Acceptance · `QA-HEALTH` · not run
 
 - [ ] Import the same activity twice, then turn off its source. One activity remains, no new points arrive, and no family tile reveals the person's route or cycle history.

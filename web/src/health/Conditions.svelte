@@ -127,11 +127,11 @@
 <style>
   .conds { display: grid; gap: var(--s3); min-width: 0; margin-top: var(--s3); }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
-  .card { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+  .card { border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .note { margin: 0; }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
-  input:not([type='checkbox']), select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  input:not([type='checkbox']), select { font: inherit; width: 100%; box-sizing: border-box; }
 </style>

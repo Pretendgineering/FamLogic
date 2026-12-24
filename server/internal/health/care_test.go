@@ -12,7 +12,9 @@ import (
 
 type fakeAudit struct{ actions []string }
 
-func (a *fakeAudit) RecordLater(_ context.Context, e audit.Entry) { a.actions = append(a.actions, e.Action) }
+func (a *fakeAudit) RecordLater(_ context.Context, e audit.Entry) {
+	a.actions = append(a.actions, e.Action)
+}
 
 // fill gives a person one of each kind of record.
 func (f *fx) fill(t *testing.T, ctx context.Context, who records.Actor) {
@@ -171,5 +173,88 @@ func TestAnEndDayAndALostCareForGrantStopAccess(t *testing.T) {
 	}
 	if _, err := f.h.ReadFor(ctx, f.robin, f.moMem); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a carer without care_for reads: %v", err)
+	}
+}
+
+func TestACarerAllowedToLogDosesRecordsThemInThePersonsHistory(t *testing.T) {
+	f, ctx := newFx(t)
+	au := &fakeAudit{}
+	f.h.Audit = au
+	med, err := f.h.AddMedicine(ctx, f.casey, MedicineInput{Name: "Cedar syrup", Dose: "5 ml", MinGapMinutes: 240, ChangeID: cid()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	when := f.now.Add(-time.Hour).UTC().Format(time.RFC3339)
+	if _, _, err := f.h.CareDose(ctx, f.robin, f.caseyMem, med.ID, DoseInput{At: when, ChangeID: "c0"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a dose without a grant: %v", err)
+	}
+	// A grant that only reads cannot log; one that allows it can; asking for it without medicines is refused.
+	if _, err := f.h.NameCarer(ctx, f.jules, CareInput{Subject: f.caseyMem, Carer: f.robinMem, Sections: []string{SectionWater}, LogDoses: true}); !errors.Is(err, ErrBad) {
+		t.Fatalf("logging without medicines: %v", err)
+	}
+	g, err := f.h.NameCarer(ctx, f.jules, CareInput{Subject: f.caseyMem, Carer: f.robinMem, Sections: []string{SectionMedicines}})
+	if err != nil || g.LogDoses {
+		t.Fatalf("a read-only grant: %+v %v", g, err)
+	}
+	if _, _, err := f.h.CareDose(ctx, f.robin, f.caseyMem, med.ID, DoseInput{At: when, ChangeID: "c1"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("a read-only carer logged a dose: %v", err)
+	}
+	if err := f.h.EndCare(ctx, f.jules, g.ID); err != nil {
+		t.Fatal(err)
+	}
+	if g, err = f.h.NameCarer(ctx, f.jules, CareInput{Subject: f.caseyMem, Carer: f.robinMem, Sections: []string{SectionMedicines}, LogDoses: true}); err != nil || !g.LogDoses {
+		t.Fatalf("a logging grant: %+v %v", g, err)
+	}
+	d, warn, err := f.h.CareDose(ctx, f.robin, f.caseyMem, med.ID, DoseInput{At: when, ChangeID: "c2"})
+	if err != nil || d.By != f.robinMem || warn != "" {
+		t.Fatalf("the carer's dose: %+v %q %v", d, warn, err)
+	}
+	if again, _, err := f.h.CareDose(ctx, f.robin, f.caseyMem, med.ID, DoseInput{At: when, ChangeID: "c2"}); err != nil || again.ID != d.ID {
+		t.Fatalf("a replay made a second dose: %+v %v", again, err)
+	}
+	// A repeat inside the typed gap still saves, with a warning that never suggests a gap.
+	soon := f.now.Add(-30 * time.Minute).UTC().Format(time.RFC3339)
+	d2, warn, err := f.h.CareDose(ctx, f.robin, f.caseyMem, med.ID, DoseInput{At: soon, ChangeID: "c3"})
+	if err != nil || warn == "" {
+		t.Fatalf("a close repeat: %+v %q %v", d2, warn, err)
+	}
+	// The person's own history shows who gave each dose, and the carer reads the whole history.
+	own, err := f.h.ListDoses(ctx, f.casey, med.ID)
+	if err != nil || len(own) != 2 || own[0].By != f.robinMem {
+		t.Fatalf("the person's history: %+v %v", own, err)
+	}
+	got, err := f.h.ReadFor(ctx, f.robin, f.caseyMem)
+	if err != nil || len(got.Doses) != 2 || !got.CanLog {
+		t.Fatalf("the carer's view: %+v %v", got, err)
+	}
+	// The person's own dose within the gap warns too, so neither side repeats the other.
+	if _, warn, err := f.h.AddDose(ctx, f.casey, med.ID, DoseInput{At: soon, ChangeID: cid()}); err != nil || warn == "" {
+		t.Fatalf("a repeat of a carer's dose: %q %v", warn, err)
+	}
+	// A carer takes back their own dose; the person can take back any; nobody else can.
+	if err := f.h.RemoveCareDose(ctx, f.mo, d2.ID); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("someone else took it back: %v", err)
+	}
+	if err := f.h.RemoveCareDose(ctx, f.robin, d2.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.h.RemoveDose(ctx, f.casey, d.ID); err != nil {
+		t.Fatalf("the person took back a carer's dose: %v", err)
+	}
+	// Ending the grant stops logging at once.
+	if err := f.h.EndCare(ctx, f.jules, g.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := f.h.CareDose(ctx, f.robin, f.caseyMem, med.ID, DoseInput{ChangeID: "c9"}); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("logging after the grant ended: %v", err)
+	}
+	logged := 0
+	for _, a := range au.actions {
+		if a == "health.care.dose" {
+			logged++
+		}
+	}
+	if logged != 2 {
+		t.Fatalf("audit: %v", au.actions)
 	}
 }

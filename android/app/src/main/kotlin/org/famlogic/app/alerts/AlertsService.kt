@@ -62,7 +62,8 @@ class AlertsService : Service() {
         val sessions = KeystoreSessionStore(this)
         if (sessions.load() == null) return finish()
         val backend = ApiBackend(url, sessions, deviceName = android.os.Build.MODEL ?: "Android device")
-        val pump = AlertPump({ backend.alerts }, notifier::show)
+        val sos = SosWatch(scope, { backend.safety }, notifier)
+        val pump = AlertPump({ backend.alerts }) { a -> notifier.show(a); if (a.isSos) sos.watch(a) }
 
         suspend fun drain() {
             gate.withLock {
@@ -130,6 +131,42 @@ class AlertsService : Service() {
     }
 }
 
+/**
+ * While an SOS notification is ringing, looks at it every 15 seconds and takes the notification away once I have
+ * answered (on any device) or the SOS has ended, so the sound never rings on for something already dealt with.
+ */
+class SosWatch(
+    private val scope: CoroutineScope,
+    private val safety: () -> org.famlogic.core.safety.SafetyBackend?,
+    private val notifier: AlertNotifier,
+) {
+    private val open = java.util.concurrent.ConcurrentHashMap<String, org.famlogic.core.alerts.Alert>()
+    private var job: Job? = null
+
+    fun watch(a: org.famlogic.core.alerts.Alert) {
+        if (a.recordRef == null) return
+        open[a.id] = a
+        if (job?.isActive != true) job = scope.launch {
+            while (isActive && open.isNotEmpty()) {
+                delay(EVERY_MS)
+                for (x in open.values) {
+                    val v = try {
+                        org.famlogic.core.alerts.SosPage(safety, x.groupId, x.recordRef!!).load()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        continue
+                    }
+                    // A failed look (offline) keeps ringing: only a real answer from the server stops it.
+                    if (!v.failed && !v.ringing) { notifier.clear(x); open.remove(x.id) }
+                }
+            }
+        }
+    }
+
+    private companion object { const val EVERY_MS = 15_000L }
+}
+
 /** Turns alerts on and off for this device. A settings screen calls these; nothing else starts the service. */
 object AlertsController {
     fun isOn(context: Context) = AlertPrefs(context).enabled
@@ -153,6 +190,15 @@ object AlertsController {
     fun needsPermission(context: Context) =
         android.os.Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** True when the phone allows an SOS to open over the lock screen. Android 14 and later lets the person take that away. */
+    fun canShowSosOverLockScreen(context: Context) =
+        android.os.Build.VERSION.SDK_INT < 34 || context.getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()
+
+    /** The system page where the person allows full-screen alerts for this app; null before Android 14. */
+    fun sosLockScreenSettings(context: Context): Intent? =
+        if (android.os.Build.VERSION.SDK_INT < 34) null
+        else Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, android.net.Uri.parse("package:${context.packageName}"))
 
     private fun start(context: Context) {
         androidx.core.content.ContextCompat.startForegroundService(context, Intent(context, AlertsService::class.java))

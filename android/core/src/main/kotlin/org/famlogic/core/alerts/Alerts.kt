@@ -21,6 +21,9 @@ data class Alert(
     val recordRef: String? = null,
 ) {
     val urgent: Boolean get() = priority == "urgent"
+
+    /** An SOS is only known as one when the preview level gave the category; at hidden it shows as an ordinary urgent alert. */
+    val isSos: Boolean get() = urgent && category == "sos"
 }
 
 /** The device's own notification outbox on the family's server. Nothing here talks to any other service. */

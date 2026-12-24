@@ -1,6 +1,7 @@
 package org.famlogic.feature.notices
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -64,5 +65,58 @@ class NoticesCardTest {
         rule.onNodeWithText("Unmute").assertExists()
         val dir = File(System.getenv("FAMLOGIC_SHOTS") ?: "build/screenshots").apply { mkdirs() }
         rule.onRoot().captureRoboImage(File(dir, "notifications-phone.png").path)
+    }
+
+    private class FakeAlerts(var needs: Boolean, val allow: Boolean) : DeviceAlerts {
+        var on = false
+        var asked = 0
+        override fun isOn() = on
+        override fun turnOn() { on = true }
+        override fun turnOff() { on = false }
+        override fun needsPermission() = needs
+        override fun requestPermission(done: (Boolean) -> Unit) { asked++; if (allow) needs = false; done(allow) }
+    }
+
+    private fun show(alerts: DeviceAlerts) {
+        val model = NoticesModel({ FakeSettings() }, CoroutineScope(Dispatchers.Unconfined), deviceZone = { "UTC" })
+        model.open("g1")
+        rule.setContent {
+            FamTheme(UiPrefs(), systemDark = false) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalDeviceAlerts provides alerts) { NoticesCard(model, "Cedar family") }
+            }
+        }
+    }
+
+    @Test fun alertsOnThisDeviceExplainsThePermissionBeforeAndroidAsks() {
+        val a = FakeAlerts(needs = true, allow = true)
+        show(a)
+        rule.onNodeWithText(DeviceAlertsWords.HELP).assertExists()
+        rule.onNodeWithContentDescription(DeviceAlertsWords.LABEL).performClick()
+        rule.onNodeWithText(DeviceAlertsWords.PERMISSION).assertExists()
+        assertEquals(0, a.asked)
+        rule.onNodeWithText("Continue").performClick()
+        rule.waitForIdle()
+        assertEquals(1, a.asked)
+        assertEquals(true, a.on)
+        rule.onNodeWithContentDescription(DeviceAlertsWords.LABEL).performClick()
+        assertEquals(false, a.on)
+    }
+
+    @Test fun refusingThePermissionLeavesAlertsOffAndSaysHow() {
+        val a = FakeAlerts(needs = true, allow = false)
+        show(a)
+        rule.onNodeWithContentDescription(DeviceAlertsWords.LABEL).performClick()
+        rule.onNodeWithText("Continue").performClick()
+        rule.waitForIdle()
+        assertEquals(false, a.on)
+        rule.onNodeWithText(DeviceAlertsWords.DENIED).assertExists()
+    }
+
+    @Test fun withPermissionAlreadyGivenTheSwitchTurnsThemOnAtOnce() {
+        val a = FakeAlerts(needs = false, allow = true)
+        show(a)
+        rule.onNodeWithContentDescription(DeviceAlertsWords.LABEL).performClick()
+        assertEquals(true, a.on)
+        assertEquals(0, a.asked)
     }
 }

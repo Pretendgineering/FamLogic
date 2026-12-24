@@ -179,7 +179,7 @@
       <Button variant="secondary" disabled={busy === 'retire'} onclick={() => void retire()}>Remove this item</Button>
     {/snippet}
     {#if history.length > 0}
-      <h3 class="h">History</h3>
+      <h3 class="h section-label">History</h3>
       <ul class="plain">
         {#each history as h (h.id)}<li>{h.delta > 0 ? '+' : ''}{amount(h.delta)}, {h.reason}<span class="quiet"> {h.at.slice(0, 10)}</span></li>{/each}
       </ul>
@@ -195,6 +195,6 @@
   .row:focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; }
-  input, select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
-  .h { margin: var(--s3) 0 var(--s1); font-size: var(--font-body); }
+  input, select { font: inherit; width: 100%; box-sizing: border-box; }
+  .h { margin: var(--s3) 0 var(--s1); }
 </style>
