@@ -22,7 +22,7 @@ func strs(m map[string]any, k string) []string {
 func fromRecord(r records.Record) Task {
 	p := r.Payload
 	t := Task{ID: r.ID, Revision: r.Revision, Title: str(p, "title"), Notes: str(p, "notes"), Priority: str(p, "priority"), Status: str(p, "status"),
-		Start: str(p, "start"), Due: str(p, "due"), Assignees: strs(p, "assignees"), Prerequisites: strs(p, "prerequisites"), Reminders: ints(p, "reminders"), OnlyKinds: strs(p, "onlyKinds"), ExceptKinds: strs(p, "exceptKinds"), Owner: r.OwnerID,
+		Start: str(p, "start"), Due: str(p, "due"), Assignees: strs(p, "assignees"), Prerequisites: strs(p, "prerequisites"), Reminders: ints(p, "reminders"), OnlyKinds: strs(p, "onlyKinds"), ExceptKinds: strs(p, "exceptKinds"), PlaceID: str(p, "placeId"), Owner: r.OwnerID,
 		Private: r.Class == records.ClassPrivate, Audience: r.Audience, CompletedAt: str(p, "completed_at"), CompletedBy: str(p, "completed_by"),
 		CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
 	if t.Private {

@@ -13836,6 +13836,8 @@ export interface components {
             completedAt: string;
             completedBy: string;
             history: components["schemas"]["TaskEntry"][];
+            /** @description Optional. A saved place this task is tied to. When someone it is assigned to (or its owner) arrives there while the task is still open, they are reminded, at most once every half hour. */
+            placeId?: string;
         };
         TaskList: {
             tasks: components["schemas"]["Task"][];
@@ -13948,6 +13950,8 @@ export interface components {
             repeat?: components["schemas"]["TaskRepeat"];
             audience?: components["schemas"]["TaskAudience"];
             changeId: string;
+            /** @description Optional. A saved place the person can see. Arriving there while the task is open reminds the people it is assigned to, at most once every half hour. */
+            placeId?: string;
         };
         EditTaskRequest: {
             /** @description Replaces the reminders. An empty list turns them off. Minutes before the due time that a reminder goes out, each different, up to a week. Reminders reach the people it is assigned to, or its owner. */
@@ -13968,6 +13972,8 @@ export interface components {
             repeat?: components["schemas"]["TaskRepeat"];
             /** @description Take the repeat off. Cannot be sent together with repeat. */
             clearRepeat?: boolean;
+            /** @description Replaces the place. An empty string takes the task off its place. */
+            placeId?: string;
         };
         TaskChangeRequest: {
             baseRevision: number;

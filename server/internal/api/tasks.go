@@ -52,9 +52,16 @@ func remindersPtr(l []int) *[]int {
 	return &l
 }
 
+func placePtr(p string) *string {
+	if p == "" {
+		return nil
+	}
+	return &p
+}
+
 func apiTask(t tasks.Task, w tasks.Waiting) Task {
 	out := Task{Id: t.ID, Revision: t.Revision, Kind: TaskKind(t.Kind), Title: t.Title, Notes: t.Notes, Priority: TaskPriority(t.Priority),
-		Status: TaskStatus(t.Status), Start: t.Start, Due: t.Due, Assignees: nonNil(t.Assignees), Prerequisites: nonNil(t.Prerequisites), Reminders: remindersPtr(t.Reminders), OnlyKinds: taskKindsPtr(t.OnlyKinds), ExceptKinds: taskKindsPtr(t.ExceptKinds), Owner: t.Owner,
+		Status: TaskStatus(t.Status), Start: t.Start, Due: t.Due, Assignees: nonNil(t.Assignees), Prerequisites: nonNil(t.Prerequisites), Reminders: remindersPtr(t.Reminders), OnlyKinds: taskKindsPtr(t.OnlyKinds), ExceptKinds: taskKindsPtr(t.ExceptKinds), PlaceId: placePtr(t.PlaceID), Owner: t.Owner,
 		Waiting: apiWaiting(w), Private: t.Private, CompletedAt: t.CompletedAt, CompletedBy: t.CompletedBy, Items: make([]TaskItem, 0, len(t.Items)), History: make([]TaskEntry, 0, len(t.History))}
 	aud := TaskAudience{Kind: TaskAudienceKind(t.Audience.Kind)}
 	if len(t.Audience.IDs) > 0 {
@@ -211,6 +218,9 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService, ag A
 		if in.ExceptKinds != nil {
 			c.ExceptKinds = *in.ExceptKinds
 		}
+		if in.PlaceId != nil {
+			c.PlaceID = *in.PlaceId
+		}
 		if in.Repeat != nil {
 			c.Recurrence = &tasks.Recurrence{Rule: in.Repeat.Rule}
 		}
@@ -263,7 +273,7 @@ func taskRoutes(mux *http.ServeMux, id Identity, gs Groups, ts TaskService, ag A
 		if !decode(w, r, &in) {
 			return
 		}
-		e := tasks.EditInput{Title: in.Title, Notes: in.Notes, Start: in.Start, Due: in.Due, Reminders: in.Reminders, OnlyKinds: in.OnlyKinds, ExceptKinds: in.ExceptKinds}
+		e := tasks.EditInput{Title: in.Title, Notes: in.Notes, Start: in.Start, Due: in.Due, Reminders: in.Reminders, OnlyKinds: in.OnlyKinds, ExceptKinds: in.ExceptKinds, PlaceID: in.PlaceId}
 		if in.Priority != nil {
 			s := string(*in.Priority)
 			e.Priority = &s
