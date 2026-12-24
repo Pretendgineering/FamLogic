@@ -3,9 +3,10 @@
   import { onMount, untrack } from 'svelte';
   import { Api, type GroupMembership, type Task } from '../../api/client';
   import ActionBadge from '../ActionBadge.svelte';
+  import TileHead from './TileHead.svelte';
   import { badgeGroups, isPast } from '../badges';
 
-  let { api, sources, w, h, refresh, empty }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string } = $props();
+  let { api, sources, w, h, refresh, empty, title = 'My tasks' }: { api: Api; sources: GroupMembership[]; w: number; h: number; refresh: number; empty: string; title?: string } = $props();
   type Shown = Task & { group: string; groupId: string };
   let list = $state<Shown[]>([]);
   let loaded = $state(false);
@@ -45,6 +46,7 @@
 </script>
 
 <div class="tile-tasks">
+  <TileHead id="tasks" {title} />
   {#if !loaded}
     <p class="quiet">Loading</p>
   {:else if failed}

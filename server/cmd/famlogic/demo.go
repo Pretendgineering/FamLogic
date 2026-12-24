@@ -8,10 +8,14 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/board"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/policy"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
 
@@ -61,24 +65,35 @@ func demoReset(dirs ...string) error {
 
 // seedDemo makes the Cedar demo family: one adult, a teenager, a child and a
 // grandparent, with a few shared tasks. Everyone is made up.
-func seedDemo(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *policy.Service, taskSvc *tasks.Service, cal *calendar.Service, now func() time.Time) error {
+// demoFamily is who the first seed made, for the second seed that needs services built later.
+type demoFamily struct {
+	Account, Group string
+	Member         map[string]string
+}
+
+func seedDemo(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *policy.Service, taskSvc *tasks.Service, cal *calendar.Service, now func() time.Time) (*demoFamily, error) {
+	fam, err := seedDemoCore(ctx, ids, db, pol, taskSvc, cal, now)
+	return fam, err
+}
+
+func seedDemoCore(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *policy.Service, taskSvc *tasks.Service, cal *calendar.Service, now func() time.Time) (*demoFamily, error) {
 	boot, err := ids.Bootstrap(ctx, identity.BootstrapInput{Username: "Jules", Password: DemoPassword, GroupName: "Cedar (demo)", DeviceName: "Demo", DeviceKind: "web"})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	people := []struct{ name, preset string }{{"Sam", "teenager"}, {"Robin", "younger_child"}, {"Pat", "grandparent"}}
 	member := map[string]string{"Jules": boot.Membership.ID}
 	for _, p := range people {
 		acc, err := ids.CreateAccount(ctx, p.name, DemoPassword)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		m, err := groups.AddMembership(ctx, db, boot.Group.ID, acc.ID, p.name, false, now())
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if err := pol.SetPreset(ctx, boot.Account.ID, boot.Group.ID, m.ID, p.preset); err != nil {
-			return err
+			return nil, err
 		}
 		member[p.name] = m.ID
 	}
@@ -92,16 +107,19 @@ func seedDemo(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *p
 		{"Feed the fish", "Robin", 0},
 		{"Water the tomato plants", "Pat", 2},
 		{"Plan the weekend picnic", "Jules", 3},
+		{"Return the library books", "Sam", 4},
+		{"Book the dentist", "Jules", 6},
+		{"Call Grandma Pat about Sunday", "Jules", 1},
 	} {
 		if _, err := taskSvc.Create(ctx, actor, tasks.CreateInput{Title: t.title, Due: day(t.due), Assignees: []string{member[t.who]}, ChangeID: fmt.Sprintf("demo-seed-%d", i)}); err != nil {
-			return fmt.Errorf("demo task %q: %w", t.title, err)
+			return nil, fmt.Errorf("demo task %q: %w", t.title, err)
 		}
 	}
 	// A shared family calendar with a few events, so the calendar is not empty on first look.
 	everyone := policy.Audience{Kind: policy.AudienceEveryone}
 	c, err := cal.CreateCalendar(ctx, actor, calendar.CalendarInput{Name: "Family", Color: calendar.Palette[0], Audience: &everyone, ChangeID: "demo-cal"})
 	if err != nil {
-		return fmt.Errorf("demo calendar: %w", err)
+		return nil, fmt.Errorf("demo calendar: %w", err)
 	}
 	at := func(days, hour int) string {
 		n := now()
@@ -114,10 +132,70 @@ func seedDemo(ctx context.Context, ids *identity.Service, db groups.DBTX, pol *p
 		{"Picnic in the park", "", 3, 11},
 		{"Soccer practice", "FREQ=WEEKLY", 1, 16},
 		{"Pat's visit", "", 5, 14},
+		{"Dentist: Robin", "", 2, 9},
+		{"Family movie night", "FREQ=WEEKLY", 2, 19},
+		{"Book club", "", 8, 18},
+		{"Sam's school concert", "", 10, 17},
 	} {
 		if _, err := cal.CreateEvent(ctx, actor, calendar.EventInput{CalendarID: c.ID, Title: e.title, Start: at(e.days, e.hour), End: at(e.days, e.hour+2), Zone: "UTC", Rule: e.rule, Audience: &everyone, ChangeID: fmt.Sprintf("demo-event-%d", i)}); err != nil {
-			return fmt.Errorf("demo event %q: %w", e.title, err)
+			return nil, fmt.Errorf("demo event %q: %w", e.title, err)
 		}
+	}
+	return &demoFamily{Account: boot.Account.ID, Group: boot.Group.ID, Member: member}, nil
+}
+
+// seedDemoMore fills the rest of the demo family's week once the other services
+// exist: chores, a shopping list, meals, a few posts and a notice. A step that
+// fails is skipped, because the demo is only for looking around.
+func seedDemoMore(ctx context.Context, fam *demoFamily, taskSvc *tasks.Service, mealSvc *meals.Service, feedSvc *feed.Service, boardSvc *board.Service, now func() time.Time) error {
+	actor := tasks.Actor{AccountID: fam.Account, GroupID: fam.Group}
+	rec := records.Actor{AccountID: fam.Account, GroupID: fam.Group}
+	day := func(n int) string { return now().UTC().Add(time.Duration(n) * 24 * time.Hour).Format(time.RFC3339) }
+	skip := func(what string, err error) {
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "demo: skipped %s: %s\n", what, err)
+		}
+	}
+	everyone := policy.Audience{Kind: policy.AudienceEveryone}
+	for i, c := range []struct {
+		title, who, rule string
+		due              int
+	}{
+		{"Take out the trash", "Sam", "FREQ=WEEKLY", 1},
+		{"Feed the fish", "Robin", "FREQ=DAILY", 0},
+		{"Set the table", "Robin", "FREQ=DAILY", 0},
+		{"Water the plants", "Pat", "FREQ=WEEKLY", 2},
+	} {
+		_, err := taskSvc.Create(ctx, actor, tasks.CreateInput{Title: c.title, Due: day(c.due), Assignees: []string{fam.Member[c.who]}, Recurrence: &tasks.Recurrence{Rule: c.rule}, ChangeID: fmt.Sprintf("demo-chore-%d", i)})
+		skip("chore "+c.title, err)
+	}
+	for i, l := range []struct {
+		title string
+		items []string
+	}{
+		{"Shopping", []string{"Milk", "Eggs", "Bread", "Apples", "Pasta", "Tomatoes"}},
+		{"Picnic packing", []string{"Blanket", "Sandwiches", "Lemonade", "Frisbee"}},
+	} {
+		_, err := taskSvc.Create(ctx, actor, tasks.CreateInput{Title: l.title, Items: l.items, Audience: &everyone, ChangeID: fmt.Sprintf("demo-list-%d", i)})
+		skip("list "+l.title, err)
+	}
+	today := now().UTC()
+	for i, m := range []struct {
+		days        int
+		slot, title string
+	}{{0, "Dinner", "Pasta night"}, {1, "Dinner", "Tacos"}, {2, "Dinner", "Soup and bread"}, {0, "Lunch", "Sandwiches"}} {
+		_, err := mealSvc.Plan(ctx, rec, meals.Input{Day: today.AddDate(0, 0, m.days).Format("2006-01-02"), Slot: m.slot, Title: m.title, Servings: 4})
+		skip(fmt.Sprintf("meal %d", i), err)
+	}
+	for i, t := range []string{"Picnic on Sunday if the weather holds. Bring something to share.", "Robin lost a tooth today!", "Pat is visiting on Tuesday. Dinner at six."} {
+		_, err := feedSvc.CreatePost(ctx, rec, feed.PostInput{Text: t, ChangeID: fmt.Sprintf("demo-post-%d", i)})
+		skip("post", err)
+	}
+	if b, err := boardSvc.CreateBoard(ctx, rec, board.BoardInput{Name: "Family", Audience: &everyone, ChangeID: "demo-board"}); err != nil {
+		skip("board", err)
+	} else {
+		_, err := boardSvc.CreateNotice(ctx, rec, board.NoticeInput{BoardID: b.ID, Title: "Trash goes out Thursday night", Text: "Bins to the curb before bed.", Pinned: true, ChangeID: "demo-notice"})
+		skip("notice", err)
 	}
 	return nil
 }

@@ -7,6 +7,8 @@
     calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
     meals: 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-3 5-3 8h3v10M17 3v8',
     maintenance: 'M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5l-2.4 2.4-2.6-.6-.6-2.6 2.6-2.2z',
+    tasks: 'M5 13l4 4L19 7',
+    note: 'M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 13h4',
     feed: 'M4 5h16v11H9l-5 4V5z',
     board: 'M5 4h14v16H5zM8 9h8M8 13h5',
     chores: 'M6 4h10a2 2 0 0 1 2 2v12a2 2 0 0 0 2 2H8a2 2 0 0 1-2-2V4zM9 9h6M9 13h6',
