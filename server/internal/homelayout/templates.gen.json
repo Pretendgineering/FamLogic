@@ -9,10 +9,13 @@
         "calendar 2x2",
         "weather 2x1",
         "tasks.mine 2x2",
+        "chores 2x2",
         "map 2x2",
         "meals 2x1",
+        "checklists 2x2",
         "feed 2x2",
-        "board 2x2"
+        "board 2x2",
+        "family_members 2x2"
       ]
     },
     {
@@ -103,6 +106,7 @@
         "chores 2x2",
         "routines 2x2",
         "meals 2x1",
+        "shopping 2x2",
         "board 2x2"
       ]
     },

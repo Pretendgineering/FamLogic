@@ -246,6 +246,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	if !cfg.Demo { // the demo never reads outside calendars
 		fetcher = &safefetch.Fetcher{}
 	}
+	var demoMade *demoFamily
 	calendarSvc := &calendar.Service{DB: db, Records: recordsSvc, Fetch: fetcher} // Notify and Kind are set below, once the outbox exists
 	if cfg.Demo {
 		// Reminders, jobs and the vault stay paused for the life of the demo, and a fresh family is made.
@@ -253,9 +254,11 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			return fail(1, "demo mode: %s", err)
 		}
 		if need, err := ids.SetupNeeded(ctx); err == nil && need {
-			if err := seedDemo(ctx, ids, db, policySvc, taskSvc, calendarSvc, time.Now); err != nil {
+			fam, err := seedDemo(ctx, ids, db, policySvc, taskSvc, calendarSvc, time.Now)
+			if err != nil {
 				return fail(1, "demo mode: %s", err)
 			}
+			demoMade = fam
 		}
 		fmt.Fprintf(out, "DEMO MODE: a made-up family, wiped at every start, nothing sent out. Sign in as Jules, Sam, Robin or Pat with the demo password (see docs/Install.md)\n")
 	}
@@ -492,6 +495,9 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	chatSvc.Polls = pollSvc
 	pollSvc.Notify = outbox
 	pollSvc.Destinations = map[string]polls.Destination{"meal": mealDestination{mealSvc}, "meal_servings": servingsDestination{mealSvc}, "calendar": calendarDestination{calendarSvc}}
+	if demoMade != nil {
+		_ = seedDemoMore(ctx, demoMade, taskSvc, mealSvc, feedSvc, boardSvc, time.Now)
+	}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })
 	go pollSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "polls: %s\n", err) })

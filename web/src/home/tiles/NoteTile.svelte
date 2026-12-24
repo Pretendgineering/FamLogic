@@ -4,8 +4,9 @@
   import { onMount, untrack } from 'svelte';
   import type { Api, BoardNotice } from '../../api/client';
   import { splitNotice } from '../note';
+  import TileHead from './TileHead.svelte';
 
-  let { api, groupId, text, notice = '', empty, denied, refresh = 0 }: { api: Api; groupId: string; text: string; notice?: string; empty: string; denied: string; refresh?: number } = $props();
+  let { api, groupId, text, notice = '', empty, denied, refresh = 0, title = 'Note' }: { title?: string; api: Api; groupId: string; text: string; notice?: string; empty: string; denied: string; refresh?: number } = $props();
 
   let live = $state<BoardNotice | null>(null);
   let phase = $state<'loading' | 'ok' | 'gone'>("loading");
@@ -32,6 +33,7 @@
   });
 </script>
 
+<TileHead id="note" {title} />
 {#if notice}
   <a class="note" href="#/board" aria-label="Open the Bulletin Board">
     {#if phase === 'loading'}

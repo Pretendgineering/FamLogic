@@ -96,7 +96,7 @@ Every surface takes its colour from the theme's tokens, never a fixed value (exc
 
 **Phones (under 600): a bar at the bottom** (approved 22 December 2026): Home, Calendar, Tasks, Chat, Groups. Each is an icon over a label; the current one has an `accent-soft` pill behind the icon. Groups opens the full list of everything else, headed by who and what the person can use. 56 tall plus the safe area.
 
-**Android:** the same places. Tabs at the bottom on phones, the rail on the right on tablets (its place for thumbs; the web rail is on the left), real top bars on every screen, an extended "+ Add" button in the corner where a page adds things, bottom sheets for pickers.
+**Android:** the same places. Tabs at the bottom on phones, the rail on the right on tablets (as the prototype did, for thumbs; the web rail stays on the left), real top bars on every screen, an extended "+ Add" button in the corner where a page adds things, bottom sheets for pickers.
 
 **Home** is a dashboard of tiles, not a menu. Tiles are rounded cards (22) with a raised surface:
 - A tile header is a 28 round `accent-soft` icon chip in `secondary`, then the tile's name in serif bold.

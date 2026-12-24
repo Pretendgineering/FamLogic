@@ -563,7 +563,7 @@
             {:else if item.tile === 'group.summary'}
               <GroupSummary w={item.w} h={item.h} groupName={group.groupName} displayName={group.displayName} {unread} />
             {:else if item.tile === 'tasks.mine'}
-              <TasksMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} />
+              <TasksMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'tasks.mine')?.empty ?? ''} title={label('tasks.mine')} />
             {:else if item.tile === 'server.health'}
               <ServerHealth {api} w={item.w} h={item.h} empty={catalog.find((t) => t.id === 'server.health')?.empty ?? ''} denied={catalog.find((t) => t.id === 'server.health')?.denied ?? ''} />
             {:else if item.tile === 'board'}
@@ -599,7 +599,7 @@
             {:else if item.tile === 'camera.mine'}
               <CameraTile {api} groupId={group.groupId} camera={typeof item.settings?.camera === 'string' ? item.settings.camera : ''} every={typeof item.settings?.refresh === 'string' ? item.settings.refresh : ''} empty={catalog.find((t) => t.id === 'camera.mine')?.empty ?? ''} denied={catalog.find((t) => t.id === 'camera.mine')?.denied ?? ''} refresh={refresh + bump} />
             {:else if item.tile === 'note'}
-              <NoteTile {api} groupId={group.groupId} text={typeof item.settings?.text === 'string' ? item.settings.text : ''} notice={typeof item.settings?.notice === 'string' ? item.settings.notice : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} denied={catalog.find((t) => t.id === 'note')?.denied ?? ''} refresh={refresh + bump} />
+              <NoteTile title={label('note')} {api} groupId={group.groupId} text={typeof item.settings?.text === 'string' ? item.settings.text : ''} notice={typeof item.settings?.notice === 'string' ? item.settings.notice : ''} empty={catalog.find((t) => t.id === 'note')?.empty ?? ''} denied={catalog.find((t) => t.id === 'note')?.denied ?? ''} refresh={refresh + bump} />
             {:else}
               <Empty text={catalog.find((t) => t.id === item.tile)?.empty ?? ''} />
             {/if}

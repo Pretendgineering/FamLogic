@@ -3,8 +3,8 @@
 </script>
 
 <div class="summary">
-  <div class="name">{groupName}</div>
-  <div class="me">You are {displayName}</div>
+  <div class="name">Hello, {displayName}</div>
+  <div class="me">{groupName}</div>
   {#if w >= 2 && h >= 2}
     <div class="unread">{unread === 0 ? 'Nothing unread' : `${unread} unread`}</div>
   {/if}
