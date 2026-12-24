@@ -43,6 +43,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/feed"
 	"github.com/pretendgineering/famlogic/server/internal/fences"
 	"github.com/pretendgineering/famlogic/server/internal/groups"
+	"github.com/pretendgineering/famlogic/server/internal/health"
 	"github.com/pretendgineering/famlogic/server/internal/homelayout"
 	"github.com/pretendgineering/famlogic/server/internal/identity"
 	"github.com/pretendgineering/famlogic/server/internal/immich"
@@ -50,6 +51,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/journeys"
 	"github.com/pretendgineering/famlogic/server/internal/kudos"
 	"github.com/pretendgineering/famlogic/server/internal/launcher"
+	"github.com/pretendgineering/famlogic/server/internal/ledger"
 	"github.com/pretendgineering/famlogic/server/internal/live"
 	"github.com/pretendgineering/famlogic/server/internal/maintenance"
 	"github.com/pretendgineering/famlogic/server/internal/mapservices"
@@ -311,6 +313,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Kinds: dayProfileSvc.KindsFor}
 	displaySvc := &displays.Service{DB: db, Allow: taskSvc.Allow, Tiles: tileCatalog}
 	recipeSvc := &recipes.Service{DB: db, Allow: taskSvc.Allow}
+	exportSvc.Recipes = recipeSvc
 	// Universal Search: each module reads as the person with its own rules.
 	searchSvc := &search.Service{Groups: groupSvc, Adapters: []search.Adapter{
 		tasks.SearchAdapter{S: taskSvc},
@@ -351,6 +354,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	safetySvc.Zones = zoneInside{zoneSvc}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc}
+	healthSvc := &health.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
+	ledgerSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At, Zone: placeSvc.HomeZone}
 	timerSvc := &timers.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	toolSvc.OnChange = func(ctx context.Context, groupID, toolID string, on bool) error {
@@ -517,6 +522,8 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Meals:        mealSvc,
 			Trips:        tripSvc,
 			Progress:     progressSvc,
+			Health:       healthSvc,
+			Ledger:       ledgerSvc,
 			Export:       exportSvc,
 			DayProfiles:  dayProfileSvc,
 			Places:       placeSvc,

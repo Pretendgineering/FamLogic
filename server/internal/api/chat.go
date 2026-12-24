@@ -35,11 +35,16 @@ type ChatService interface {
 	Review(ctx context.Context, a records.Actor, id string) (chat.Review, error)
 	Resolve(ctx context.Context, a records.Actor, id string, remove bool) (chat.Report, error)
 	Moderators(ctx context.Context, a records.Actor) ([]chat.Person, error)
+	Windows(ctx context.Context, group string) (chat.Settings, error)
+	SetWindows(ctx context.Context, a records.Actor, in chat.Settings) (chat.Settings, error)
+	FileKindsList(ctx context.Context, a records.Actor) ([]chat.FileKinds, error)
+	SetFileKinds(ctx context.Context, a records.Actor, who string, images, pdfs bool) error
+	SetVoice(ctx context.Context, a records.Actor, who string, on bool) error
 	AddPeople(ctx context.Context, a records.Actor, convID string, with []string) (chat.Conversation, error)
 	Leave(ctx context.Context, a records.Actor, convID string) error
-	Schedule(ctx context.Context, a records.Actor, convID, text, sendAt string) (chat.Scheduled, error)
+	ScheduleWith(ctx context.Context, a records.Actor, in chat.ScheduleInput) (chat.Scheduled, error)
 	Scheduled(ctx context.Context, a records.Actor) ([]chat.Scheduled, error)
-	EditScheduled(ctx context.Context, a records.Actor, id, text, sendAt string) (chat.Scheduled, error)
+	EditScheduledWith(ctx context.Context, a records.Actor, id string, in chat.ScheduleInput) (chat.Scheduled, error)
 	CancelScheduled(ctx context.Context, a records.Actor, id string) error
 	SendHeld(ctx context.Context, a records.Actor, id string) (chat.Message, error)
 	PinMessage(ctx context.Context, a records.Actor, in chat.PinInput) (string, error)
@@ -90,6 +95,34 @@ func apiChatScheduled(x chat.Scheduled) ChatScheduled {
 	out := ChatScheduled{Id: x.ID, ConversationId: x.ConversationID, Text: x.Text, SendAt: x.SendAt, State: x.State}
 	if x.Reason != "" {
 		out.Reason = &x.Reason
+	}
+	if x.Repeat != "" {
+		out.Repeat = &x.Repeat
+		if x.RepeatUntil != "" {
+			out.RepeatUntil = &x.RepeatUntil
+		}
+	}
+	if len(x.Files) > 0 {
+		fs := make([]ChatAttachment, 0, len(x.Files))
+		for _, f := range x.Files {
+			fs = append(fs, ChatAttachment{Id: f.ID, Name: f.Name, ContentType: f.ContentType, Size: f.Size})
+		}
+		out.Files = &fs
+	}
+	return out
+}
+
+// scheduleInput reads what the caller said about a scheduled message.
+func scheduleInput(in ChatScheduleNew, conv string) chat.ScheduleInput {
+	out := chat.ScheduleInput{ConversationID: conv, Text: in.Text, SendAt: in.SendAt}
+	if in.AttachmentIds != nil {
+		out.Files = *in.AttachmentIds
+	}
+	if in.Repeat != nil {
+		out.Repeat = *in.Repeat
+	}
+	if in.RepeatUntil != nil {
+		out.RepeatUntil = *in.RepeatUntil
 	}
 	return out
 }
@@ -411,7 +444,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if in.ConversationId != nil {
 			conv = *in.ConversationId
 		}
-		x, err := cs.Schedule(r.Context(), a, conv, in.Text, in.SendAt)
+		x, err := cs.ScheduleWith(r.Context(), a, scheduleInput(in, conv))
 		if err != nil {
 			fail(w, err)
 			return
@@ -423,7 +456,7 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 		if !decode(w, r, &in) {
 			return
 		}
-		x, err := cs.EditScheduled(r.Context(), a, r.PathValue("scheduledId"), in.Text, in.SendAt)
+		x, err := cs.EditScheduledWith(r.Context(), a, r.PathValue("scheduledId"), scheduleInput(in, ""))
 		if err != nil {
 			fail(w, err)
 			return
@@ -444,6 +477,55 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiChatMessage(m))
+	})
+	route("GET "+base+"/settings", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		st, err := cs.Windows(r.Context(), a.GroupID)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, ChatSettings{EditMinutes: st.EditMinutes, DeleteMinutes: st.DeleteMinutes})
+	})
+	route("PUT "+base+"/settings", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatSettings
+		if !decode(w, r, &in) {
+			return
+		}
+		st, err := cs.SetWindows(r.Context(), a, chat.Settings{EditMinutes: in.EditMinutes, DeleteMinutes: in.DeleteMinutes})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, ChatSettings{EditMinutes: st.EditMinutes, DeleteMinutes: st.DeleteMinutes})
+	})
+	route("GET "+base+"/file-kinds", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		ks, err := cs.FileKindsList(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := ChatFileKindsList{Members: make([]ChatFileKinds, 0, len(ks))}
+		for _, k := range ks {
+			out.Members = append(out.Members, ChatFileKinds{MembershipId: k.MembershipID, Name: k.Name, Images: k.Images, Pdfs: k.PDFs, Voice: &k.Voice})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+base+"/file-kinds/{membershipId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatFileKindsSet
+		if !decode(w, r, &in) {
+			return
+		}
+		if err := cs.SetFileKinds(r.Context(), a, r.PathValue("membershipId"), in.Images, in.Pdfs); err != nil {
+			fail(w, err)
+			return
+		}
+		if in.Voice != nil {
+			if err := cs.SetVoice(r.Context(), a, r.PathValue("membershipId"), *in.Voice); err != nil {
+				fail(w, err)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("GET "+base+"/blocks", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		ps, err := cs.Blocked(r.Context(), a)

@@ -64,6 +64,21 @@ const (
 	tmpDir      = ".tmp"
 )
 
+// selfManaged lists the purposes whose files belong to something that is not a row in records (a chat message, a
+// scheduled message). The module that owns them destroys them itself, so Sweep must never treat them as orphans, and
+// AttachTo only accepts these. A new kind of owner that is not a record has to be added here on purpose, with a line
+// in the sweep test; it cannot be attached by accident and then lost to the daily purge.
+var selfManaged = []string{PurposeChat}
+
+func isSelfManaged(purpose string) bool {
+	for _, p := range selfManaged {
+		if p == purpose {
+			return true
+		}
+	}
+	return false
+}
+
 var purposePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{1,40}$`)
 
 // idPattern is what an id made here looks like; anything else never reaches the disk.
@@ -133,6 +148,27 @@ var kinds = map[string]bool{
 	"image/webp":      true,
 	"application/pdf": true,
 	"text/plain":      false,
+	// Voice recordings, accepted only for Chat (see sniffVoice). Never shown in the page, only played by the app.
+	"audio/webm": false,
+	"audio/ogg":  false,
+	"audio/mp4":  false,
+	"audio/mpeg": false,
+}
+
+// sniffVoice recognises a voice recording from its first bytes: what a browser or phone makes when it records
+// (WebM or Ogg with Opus, MP4 audio) and plain MP3. The kind comes from the bytes, never from the client's claim.
+func sniffVoice(head []byte) (string, bool) {
+	switch {
+	case len(head) >= 4 && head[0] == 0x1A && head[1] == 0x45 && head[2] == 0xDF && head[3] == 0xA3:
+		return "audio/webm", true
+	case len(head) >= 4 && string(head[:4]) == "OggS":
+		return "audio/ogg", true
+	case len(head) >= 12 && string(head[4:8]) == "ftyp":
+		return "audio/mp4", true
+	case len(head) >= 3 && string(head[:3]) == "ID3", len(head) >= 2 && head[0] == 0xFF && head[1]&0xE0 == 0xE0:
+		return "audio/mpeg", true
+	}
+	return "", false
 }
 
 // Inline reports whether a kind may be shown in the page (rather than saved).
@@ -205,6 +241,9 @@ func (s *Service) Put(ctx context.Context, a records.Actor, purpose, name string
 		return Blob{}, fmt.Errorf("%w: the file is empty", ErrBad)
 	}
 	kind, ok := sniff(head)
+	if !ok && purpose == PurposeChat {
+		kind, ok = sniffVoice(head)
+	}
 	if !ok {
 		return Blob{}, ErrType
 	}
@@ -440,12 +479,28 @@ func (s *Service) AttachTo(ctx context.Context, a records.Actor, id, ownerID str
 	if b.State != "pending" {
 		return ErrNotPending
 	}
+	if !isSelfManaged(b.Purpose) {
+		return fmt.Errorf("%w: a file of purpose %q belongs to a record, not to something else", ErrBad, b.Purpose)
+	}
 	res, err := s.DB.ExecContext(ctx, `UPDATE blobs SET state = 'attached', record_id = ?, attached_at = ? WHERE id = ? AND state = 'pending'`, ownerID, stamp(s.now()), id)
 	if err != nil {
 		return err
 	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNotPending
+	}
+	return nil
+}
+
+// MoveAttached hands a file that belongs to one owner (such as a scheduled chat message) to another (the message
+// it became), without anyone being able to open it in between. It does nothing for a file owned by someone else.
+func (s *Service) MoveAttached(ctx context.Context, groupID, fromOwner, toOwner, id string) error {
+	res, err := s.DB.ExecContext(ctx, `UPDATE blobs SET record_id = ? WHERE id = ? AND group_id = ? AND record_id = ? AND state = 'attached'`, toOwner, id, groupID, fromOwner)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
@@ -524,9 +579,15 @@ func (s *Service) destroy(ctx context.Context, id string) error {
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	n := 0
 	cutoff := stamp(s.now().Add(-PendingFor))
+	args := []any{cutoff}
+	marks := make([]string, len(selfManaged))
+	for i, p := range selfManaged {
+		marks[i] = "?"
+		args = append(args, p)
+	}
 	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM blobs WHERE state = 'pending' AND created_at < ?
 		UNION SELECT b.id FROM blobs b WHERE b.state <> 'deleted' AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.id = b.group_id)
-		UNION SELECT b.id FROM blobs b WHERE b.state = 'attached' AND b.record_id IS NOT NULL AND b.purpose <> 'chat' AND NOT EXISTS (SELECT 1 FROM records r WHERE r.id = b.record_id)`, cutoff)
+		UNION SELECT b.id FROM blobs b WHERE b.state = 'attached' AND b.record_id IS NOT NULL AND b.purpose NOT IN (`+strings.Join(marks, ",")+`) AND NOT EXISTS (SELECT 1 FROM records r WHERE r.id = b.record_id)`, args...)
 	if err != nil {
 		return 0, err
 	}

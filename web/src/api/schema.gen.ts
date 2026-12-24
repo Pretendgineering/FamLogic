@@ -7743,6 +7743,482 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My ledger accounts
+         * @description The accounts in my own personal ledger with their balances, one total for each currency in use (never a total across currencies), and the currencies Budget supports. Nobody else can read it, whatever their role. Reading works even when Budget is off.
+         */
+        get: operations["listLedgerAccounts"];
+        put?: never;
+        /**
+         * Add an account
+         * @description Adds an account to my personal ledger in one currency. Needs a personal ledger to be switched on for me and Budget on for the group. A retry with the same change id changes nothing.
+         */
+        post: operations["createLedgerAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/accounts/{accountId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename or archive an account
+         * @description Renames an account or archives it. An archived account keeps its history, takes no new transactions and drops out of the totals. Its currency and kind never change.
+         */
+        put: operations["updateLedgerAccount"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My ledger categories
+         * @description My categories, parents before their subcategories.
+         */
+        get: operations["listLedgerCategories"];
+        put?: never;
+        /**
+         * Add a category
+         * @description Adds an income or expense category, or a subcategory under a top-level one of the same flow.
+         */
+        post: operations["createLedgerCategory"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/categories/{categoryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename or archive a category
+         * @description Transactions keep an archived category.
+         */
+        put: operations["updateLedgerCategory"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/transactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My transactions
+         * @description My transactions, newest first, at most 500. Filter by one account and by days (inclusive).
+         */
+        get: operations["listLedgerTransactions"];
+        put?: never;
+        /**
+         * Add a transaction
+         * @description Adds one transaction in one open account. The amount is a signed whole number of minor units (cents) in the account's currency: money in is positive. Give one category, or splits that add up to the amount exactly, or an even split across categories (any odd cent goes to the first parts). A retry with the same change id changes nothing.
+         */
+        post: operations["addLedgerTransaction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/transactions/{transactionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                transactionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a transaction
+         * @description Replaces the date, amount, payee, note, category or splits and status of a transaction. The account never changes. A transfer is changed by deleting it and making it again.
+         */
+        put: operations["updateLedgerTransaction"];
+        post?: never;
+        /**
+         * Delete a transaction
+         * @description Moves it to my recycle bin. Deleting one side of a transfer deletes both. It works even when Budget is off.
+         */
+        delete: operations["deleteLedgerTransaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a transfer between accounts
+         * @description Keeps the books for money moving between two of my accounts in the same currency, as two linked transactions. It never moves any real money. A retry with the same change id returns the same pair.
+         */
+        post: operations["addLedgerTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My own health entries
+         * @description Measurements, water and sleep check-ins you kept, newest first. Only your own are ever listed, whatever your role in the group. Needs view on health.
+         */
+        get: operations["listHealthEntries"];
+        put?: never;
+        /**
+         * Keep a health entry
+         * @description A measurement, a glass of water or a sleep. The value and unit are kept exactly as typed. Needs create_personal on health.
+         */
+        post: operations["addHealthEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/entries/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Move one of my health entries to the recycle bin */
+        delete: operations["deleteHealthEntry"];
+        options?: never;
+        head?: never;
+        /**
+         * Correct one of my health entries
+         * @description Name only what changes. Only the person who kept an entry can change it.
+         */
+        patch: operations["editHealthEntry"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My budgets
+         * @description My budgets. Nobody else can read them, whatever their role.
+         */
+        get: operations["listLedgerBudgets"];
+        put?: never;
+        /**
+         * Make a budget
+         * @description Plans a month, a week or a custom range in one currency, with an amount for each category line. With rollover on, what an expense line leaves unspent is added to the same line in the next period; being over does not carry. Money only: nothing is moved or held back. A retry with the same change id changes nothing.
+         */
+        post: operations["createLedgerBudget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/budgets/{budgetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a budget
+         * @description Replaces the budget's settings and lines. A rollover that was running keeps its starting day.
+         */
+        put: operations["updateLedgerBudget"];
+        post?: never;
+        /**
+         * Delete a budget
+         * @description Moves it to my recycle bin. Works even when Budget is off.
+         */
+        delete: operations["deleteLedgerBudget"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/budgets/{budgetId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A budget against what happened
+         * @description The period that holds the day (today when none is given): for each line the limit, what carried in, what was spent or received, and what is left, plus what no line covers. Transfers and other currencies never count; a split counts in each of its categories; a subcategory counts toward its parent's line.
+         */
+        get: operations["getLedgerBudgetReport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/goals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My savings goals
+         * @description Goals with what is saved, what is left, how far along in thousandths, and a plan of what to put by each remaining month that adds up to exactly what is left.
+         */
+        get: operations["listLedgerGoals"];
+        put?: never;
+        /**
+         * Make a savings goal
+         * @description A note of intent in one currency: nothing moves between accounts.
+         */
+        post: operations["createLedgerGoal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/goals/{goalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a goal
+         * @description Name, target, deadline or archive. The currency stays.
+         */
+        put: operations["updateLedgerGoal"];
+        post?: never;
+        /**
+         * Delete a goal
+         * @description Moves the goal and its contributions to my recycle bin.
+         */
+        delete: operations["deleteLedgerGoal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/goals/{goalId}/contributions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * What went toward a goal
+         * @description Newest first.
+         */
+        get: operations["listLedgerContributions"];
+        put?: never;
+        /**
+         * Put toward a goal
+         * @description A positive amount puts money by; a negative one takes it back. What is saved stays between zero and the largest amount. A retry with the same change id changes nothing.
+         */
+        post: operations["addLedgerContribution"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/medicines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My own medicines
+         * @description Only the medicines you keep. Nobody else can read them, whatever their role. Needs view on health.
+         */
+        get: operations["listHealthMedicines"];
+        put?: never;
+        /**
+         * Keep a medicine
+         * @description The name, dose and time between doses are kept exactly as typed. The app never suggests a dose or a gap.
+         */
+        post: operations["addHealthMedicine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/medicines/{medicineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of my medicines and its history */
+        delete: operations["deleteHealthMedicine"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one of my medicines
+         * @description Name only what changes. An empty day clears it.
+         */
+        patch: operations["editHealthMedicine"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/medicines/{medicineId}/doses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The history of one of my medicines
+         * @description Doses taken and skipped, newest first.
+         */
+        get: operations["listHealthDoses"];
+        put?: never;
+        /**
+         * Record a dose taken or skipped
+         * @description The dose is always kept. When another dose taken is nearer than the time between doses you set, a warning comes back with it. It never blocks the dose and never suggests one.
+         */
+        post: operations["addHealthDose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/doses/{doseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back one of my recorded doses */
+        delete: operations["deleteHealthDose"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -10896,6 +11372,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chat/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** How long people can edit and delete for everyone */
+        get: operations["getChatSettings"];
+        /** Change the edit and delete windows (Group Admins) */
+        put: operations["setChatSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/file-kinds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /** Which kinds of file each member may send (Group Admins) */
+        get: operations["listChatFileKinds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/file-kinds/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Limit which kinds of file one member may send (Group Admins)
+         * @description Only narrows what Chat accepts. Words are never limited.
+         */
+        put: operations["setChatFileKinds"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chat/contacts": {
         parameters: {
             query?: never;
@@ -12065,6 +12603,121 @@ export interface components {
             dueOn?: string;
             notes?: string;
             changeId: string;
+        };
+        HealthEntry: {
+            id: string;
+            revision: number;
+            /** @enum {string} */
+            kind: "measure" | "water" | "sleep";
+            /** @description A known measure (weight, height, blood_pressure, blood_sugar, heart_rate, temperature, oxygen) or a name the person typed. */
+            metric?: string;
+            /** @description Exactly as typed, for example 72.5 or 120/80. */
+            value: string;
+            /** @description Exactly as typed, for example kg or oz. */
+            unit: string;
+            /** @description When it was taken, RFC 3339. For sleep, when it ended. */
+            at: string;
+            /** @description Sleep only. When it began. */
+            startedAt?: string;
+            quality?: number;
+            nap?: boolean;
+            /** @enum {string} */
+            source: "manual" | "estimated" | "imported";
+            note?: string;
+        };
+        HealthEntryList: {
+            entries: components["schemas"]["HealthEntry"][];
+        };
+        AddHealthEntryRequest: {
+            /** @enum {string} */
+            kind: "measure" | "water" | "sleep";
+            metric?: string;
+            value?: string;
+            unit?: string;
+            /** @description Left out means now. */
+            at?: string;
+            startedAt?: string;
+            quality?: number;
+            nap?: boolean;
+            /** @enum {string} */
+            source?: "manual" | "estimated";
+            note?: string;
+            changeId: string;
+        };
+        EditHealthEntryRequest: {
+            baseRevision: number;
+            metric?: string;
+            value?: string;
+            unit?: string;
+            at?: string;
+            startedAt?: string;
+            quality?: number;
+            nap?: boolean;
+            /** @enum {string} */
+            source?: "manual" | "estimated";
+            note?: string;
+            changeId: string;
+        };
+        HealthMedicine: {
+            id: string;
+            revision: number;
+            name: string;
+            /** @description Exactly as typed, for example 5 ml. */
+            dose: string;
+            note: string;
+            /** @description The time between doses the person set, in minutes. 0 means none was set. */
+            minGapMinutes: number;
+            /** @description A day, or empty. */
+            refillOn: string;
+            /** @description A day, or empty. */
+            stoppedOn: string;
+        };
+        HealthMedicineList: {
+            medicines: components["schemas"]["HealthMedicine"][];
+        };
+        AddHealthMedicineRequest: {
+            name: string;
+            dose?: string;
+            note?: string;
+            minGapMinutes?: number;
+            refillOn?: string;
+            stoppedOn?: string;
+            changeId: string;
+        };
+        EditHealthMedicineRequest: {
+            baseRevision: number;
+            name?: string;
+            dose?: string;
+            note?: string;
+            minGapMinutes?: number;
+            refillOn?: string;
+            stoppedOn?: string;
+            changeId: string;
+        };
+        HealthDose: {
+            id: string;
+            medicineId: string;
+            /** @description RFC 3339. */
+            at: string;
+            /** @enum {string} */
+            outcome: "taken" | "skipped";
+            note?: string;
+        };
+        HealthDoseList: {
+            doses: components["schemas"]["HealthDose"][];
+        };
+        AddHealthDoseRequest: {
+            /** @description Left out means now. */
+            at?: string;
+            /** @enum {string} */
+            outcome?: "taken" | "skipped";
+            note?: string;
+            changeId: string;
+        };
+        HealthDoseAdded: {
+            dose: components["schemas"]["HealthDose"];
+            /** @description Present when another dose taken is nearer than the time between doses the person set. The dose is kept either way. */
+            warning?: string;
         };
         ProfileSection: {
             id: string;
@@ -15242,6 +15895,267 @@ export interface components {
         TrackerList: {
             trackers: components["schemas"]["Tracker"][];
         };
+        LedgerBudgetLine: {
+            categoryId: string;
+            /**
+             * Format: int64
+             * @description Minor units planned for the category in one period.
+             */
+            limit: number;
+        };
+        LedgerBudget: {
+            id: string;
+            name: string;
+            currency: string;
+            /** @enum {string} */
+            period: "month" | "week" | "custom";
+            start?: string;
+            end?: string;
+            /** @description First day that counts toward a rollover. */
+            since?: string;
+            rollover: boolean;
+            lines: components["schemas"]["LedgerBudgetLine"][];
+            archived: boolean;
+        };
+        LedgerBudgetList: {
+            budgets: components["schemas"]["LedgerBudget"][];
+        };
+        LedgerBudgetRequest: {
+            name: string;
+            currency: string;
+            /** @enum {string} */
+            period: "month" | "week" | "custom";
+            start?: string;
+            end?: string;
+            since?: string;
+            rollover?: boolean;
+            lines: components["schemas"]["LedgerBudgetLine"][];
+            archived?: boolean;
+            changeId: string;
+        };
+        LedgerReportLine: {
+            categoryId: string;
+            /** @enum {string} */
+            flow: "income" | "expense";
+            /** Format: int64 */
+            limit: number;
+            /**
+             * Format: int64
+             * @description What earlier periods left unspent, when rollover is on.
+             */
+            carry: number;
+            /**
+             * Format: int64
+             * @description The limit plus the carry.
+             */
+            available: number;
+            /**
+             * Format: int64
+             * @description Money spent for an expense line, received for an income one.
+             */
+            actual: number;
+            /**
+             * Format: int64
+             * @description Available minus actual; negative when over.
+             */
+            left: number;
+        };
+        LedgerFlows: {
+            /** Format: int64 */
+            expense: number;
+            /** Format: int64 */
+            income: number;
+        };
+        LedgerBudgetReport: {
+            budgetId: string;
+            currency: string;
+            start: string;
+            end: string;
+            lines: components["schemas"]["LedgerReportLine"][];
+            planned: components["schemas"]["LedgerFlows"];
+            actual: components["schemas"]["LedgerFlows"];
+            unassigned: components["schemas"]["LedgerFlows"];
+        };
+        LedgerGoal: {
+            id: string;
+            name: string;
+            currency: string;
+            /** Format: int64 */
+            target: number;
+            deadline?: string;
+            archived: boolean;
+            /** Format: int64 */
+            saved: number;
+            /** Format: int64 */
+            remaining: number;
+            /** @description How far along, 0 to 1000. */
+            permille: number;
+            reached: boolean;
+            /** @description What to put by each remaining month, the deadline's month last; adds up to remaining exactly. */
+            plan?: number[];
+        };
+        LedgerGoalList: {
+            goals: components["schemas"]["LedgerGoal"][];
+        };
+        LedgerGoalRequest: {
+            name: string;
+            /** @description Needed to make a goal; ignored when changing. */
+            currency?: string;
+            /** Format: int64 */
+            target: number;
+            deadline?: string;
+            archived?: boolean;
+            changeId: string;
+        };
+        LedgerContribution: {
+            id: string;
+            goalId: string;
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            note?: string;
+        };
+        LedgerContributionList: {
+            contributions: components["schemas"]["LedgerContribution"][];
+        };
+        LedgerContributionRequest: {
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            note?: string;
+            changeId: string;
+        };
+        LedgerAccount: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "checking" | "savings" | "cash" | "credit" | "loan" | "mortgage" | "other";
+            /** @description Three-letter code; every amount in the account is in whole minor units of it. */
+            currency: string;
+            /** Format: int64 */
+            opening: number;
+            archived: boolean;
+            /**
+             * Format: int64
+             * @description Opening balance plus every transaction, in minor units.
+             */
+            balance: number;
+            /**
+             * Format: int64
+             * @description The same without pending transactions.
+             */
+            cleared: number;
+            count: number;
+        };
+        LedgerCurrencyTotal: {
+            currency: string;
+            /** Format: int64 */
+            balance: number;
+            /** Format: int64 */
+            cleared: number;
+        };
+        LedgerCurrency: {
+            code: string;
+            /** @description Digits after the decimal point; 2 for cents. */
+            digits: number;
+        };
+        LedgerAccountList: {
+            accounts: components["schemas"]["LedgerAccount"][];
+            totals: components["schemas"]["LedgerCurrencyTotal"][];
+            currencies: components["schemas"]["LedgerCurrency"][];
+        };
+        LedgerAccountRequest: {
+            name: string;
+            /** @enum {string} */
+            kind: "checking" | "savings" | "cash" | "credit" | "loan" | "mortgage" | "other";
+            currency: string;
+            /** Format: int64 */
+            opening?: number;
+            changeId: string;
+        };
+        LedgerAccountUpdate: {
+            name: string;
+            archived?: boolean;
+            changeId: string;
+        };
+        LedgerCategory: {
+            id: string;
+            name: string;
+            /** @enum {string} */
+            flow: "income" | "expense";
+            parentId?: string;
+            archived: boolean;
+        };
+        LedgerCategoryList: {
+            categories: components["schemas"]["LedgerCategory"][];
+        };
+        LedgerCategoryRequest: {
+            name: string;
+            /** @enum {string} */
+            flow: "income" | "expense";
+            parentId?: string;
+            changeId: string;
+        };
+        LedgerCategoryUpdate: {
+            name: string;
+            archived?: boolean;
+            changeId: string;
+        };
+        LedgerSplit: {
+            categoryId: string;
+            /** Format: int64 */
+            amount: number;
+        };
+        LedgerTransaction: {
+            id: string;
+            accountId: string;
+            currency: string;
+            date: string;
+            /**
+             * Format: int64
+             * @description Signed minor units: money in is positive.
+             */
+            amount: number;
+            payee?: string;
+            note?: string;
+            categoryId?: string;
+            splits?: components["schemas"]["LedgerSplit"][];
+            /** @enum {string} */
+            status: "pending" | "cleared";
+            /** @description Set on both sides of a transfer. */
+            transferId?: string;
+        };
+        LedgerTransactionList: {
+            transactions: components["schemas"]["LedgerTransaction"][];
+        };
+        LedgerTransactionRequest: {
+            /** @description Needed to add; ignored when changing. */
+            accountId?: string;
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            payee?: string;
+            note?: string;
+            categoryId?: string;
+            splits?: components["schemas"]["LedgerSplit"][];
+            /** @description Category ids to share the amount across; the parts add up exactly. */
+            splitEvenly?: string[];
+            /** @enum {string} */
+            status?: "pending" | "cleared";
+            changeId: string;
+        };
+        LedgerTransferRequest: {
+            fromAccountId: string;
+            toAccountId: string;
+            date: string;
+            /**
+             * Format: int64
+             * @description Above zero, in the minor units of the shared currency.
+             */
+            amount: number;
+            note?: string;
+            changeId: string;
+        };
         TrackerRequest: {
             name: string;
             unit?: string;
@@ -16054,7 +16968,7 @@ export interface components {
         };
         ExportRequest: {
             /** @description What to export. Tasks include checklists, chores and routines. */
-            modules: ("tasks" | "calendars" | "contacts" | "albums" | "meetings")[];
+            modules: ("tasks" | "calendars" | "contacts" | "albums" | "meetings" | "recipes")[];
             /** @description A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole. */
             from?: string;
             /** @description A day such as 2026-12-31. Limits tasks to those made on or before it. */
@@ -16840,6 +17754,12 @@ export interface components {
             sendAt: string;
             /** @description Needed when scheduling, ignored when changing. */
             conversationId?: string;
+            /** @description Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files. */
+            attachmentIds?: string[];
+            /** @description daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months. */
+            repeat?: string;
+            /** @description RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out. */
+            repeatUntil?: string;
         };
         ChatScheduled: {
             id: string;
@@ -16850,9 +17770,37 @@ export interface components {
             state: string;
             /** @description Why it is held or failed, in plain words. */
             reason?: string;
+            /** @description daily, weekly or monthly when it repeats. */
+            repeat?: string;
+            repeatUntil?: string;
+            /** @description Files that will go with it. */
+            files?: components["schemas"]["ChatAttachment"][];
         };
         ChatScheduledList: {
             scheduled: components["schemas"]["ChatScheduled"][];
+        };
+        ChatSettings: {
+            /** @description How long after sending a person can edit their message. 30 by default. */
+            editMinutes: number;
+            /** @description How long after sending a person can delete it for everyone. 1440 by default. */
+            deleteMinutes: number;
+        };
+        ChatFileKindsSet: {
+            images: boolean;
+            pdfs: boolean;
+            /** @description Whether this person may send voice messages. Leave out to keep it as it is. */
+            voice?: boolean;
+        };
+        ChatFileKinds: {
+            membershipId: string;
+            name: string;
+            images: boolean;
+            pdfs: boolean;
+            /** @description Whether this person may send voice messages. */
+            voice?: boolean;
+        };
+        ChatFileKindsList: {
+            members: components["schemas"]["ChatFileKinds"][];
         };
         ChatModeratorSet: {
             reviewer: boolean;
@@ -41915,6 +42863,1929 @@ export interface operations {
             };
         };
     };
+    listLedgerAccounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accounts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerAccountList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description The account. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerAccount"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                accountId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerAccountUpdate"];
+            };
+        };
+        responses: {
+            /** @description The account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerAccount"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerCategories: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The categories. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerCategoryList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description The category. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerCategory"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerCategory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                categoryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerCategoryUpdate"];
+            };
+        };
+        responses: {
+            /** @description The category. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerCategory"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerTransactions: {
+        parameters: {
+            query?: {
+                accountId?: string;
+                /** @description First day, such as 2026-12-01. */
+                from?: string;
+                /** @description Last day, inclusive. */
+                to?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The transactions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerTransactionList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addLedgerTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerTransactionRequest"];
+            };
+        };
+        responses: {
+            /** @description The transaction. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerTransaction"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                transactionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerTransactionRequest"];
+            };
+        };
+        responses: {
+            /** @description The transaction. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerTransaction"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerTransaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                transactionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addLedgerTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerTransferRequest"];
+            };
+        };
+        responses: {
+            /** @description The two transactions, money out first. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerTransactionList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHealthEntries: {
+        parameters: {
+            query?: {
+                kind?: "measure" | "water" | "sleep";
+                metric?: string;
+                since?: string;
+                until?: string;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthEntryList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthEntry"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editHealthEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditHealthEntryRequest"];
+            };
+        };
+        responses: {
+            /** @description The entry after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthEntry"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Someone changed this since your version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The budgets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBudgetList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description The budget. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBudget"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerBudgetRequest"];
+            };
+        };
+        responses: {
+            /** @description The budget. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBudget"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerBudget: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLedgerBudgetReport: {
+        parameters: {
+            query?: {
+                /** @description Any day in the period, such as 2026-12-24. */
+                day?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                budgetId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerBudgetReport"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerGoals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The goals. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerGoalList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    createLedgerGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerGoalRequest"];
+            };
+        };
+        responses: {
+            /** @description The goal. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerGoal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateLedgerGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerGoalRequest"];
+            };
+        };
+        responses: {
+            /** @description The goal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerGoal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteLedgerGoal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listLedgerContributions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The contributions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerContributionList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addLedgerContribution: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                goalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerContributionRequest"];
+            };
+        };
+        responses: {
+            /** @description The goal as it now stands. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerGoal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHealthMedicines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthMedicineList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthMedicineRequest"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthMedicine"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editHealthMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditHealthMedicineRequest"];
+            };
+        };
+        responses: {
+            /** @description The medicine after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthMedicine"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Someone changed this since your version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHealthDoses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthDoseList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthDose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthDoseRequest"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthDoseAdded"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthDose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listTrackers: {
         parameters: {
             query?: never;
@@ -52048,6 +54919,227 @@ export interface operations {
             };
             /** @description Not signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getChatSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The windows. 30 minutes and 24 hours until a Group Admin changes them. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSettings"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setChatSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatSettings"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSettings"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listChatFileKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every active member. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatFileKindsList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setChatFileKinds: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatFileKindsSet"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

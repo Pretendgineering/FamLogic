@@ -20288,6 +20288,1507 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/accounts:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerAccounts
+      summary: My ledger accounts
+      description: "The accounts in my own personal ledger with their balances, one total for each currency in use (never a total across currencies), and the currencies Budget supports. Nobody else can read it, whatever their role. Reading works even when Budget is off."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccountList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerAccount
+      summary: Add an account
+      description: "Adds an account to my personal ledger in one currency. Needs a personal ledger to be switched on for me and Budget on for the group. A retry with the same change id changes nothing."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerAccountRequest'
+      responses:
+        '201':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccount'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/accounts/{accountId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerAccount
+      summary: Rename or archive an account
+      description: "Renames an account or archives it. An archived account keeps its history, takes no new transactions and drops out of the totals. Its currency and kind never change."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerAccountUpdate'
+      responses:
+        '200':
+          description: The account.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerAccount'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/categories:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerCategories
+      summary: My ledger categories
+      description: "My categories, parents before their subcategories."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The categories.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerCategoryList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerCategory
+      summary: Add a category
+      description: "Adds an income or expense category, or a subcategory under a top-level one of the same flow."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerCategoryRequest'
+      responses:
+        '201':
+          description: The category.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerCategory'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/categories/{categoryId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: categoryId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerCategory
+      summary: Rename or archive a category
+      description: "Transactions keep an archived category."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerCategoryUpdate'
+      responses:
+        '200':
+          description: The category.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerCategory'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/transactions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerTransactions
+      summary: My transactions
+      description: "My transactions, newest first, at most 500. Filter by one account and by days (inclusive)."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: accountId, in: query, schema: {type: string}}
+        - {name: from, in: query, schema: {type: string}, description: "First day, such as 2026-12-01."}
+        - {name: to, in: query, schema: {type: string}, description: "Last day, inclusive."}
+        - {name: limit, in: query, schema: {type: integer}}
+      responses:
+        '200':
+          description: The transactions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTransactionList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addLedgerTransaction
+      summary: Add a transaction
+      description: "Adds one transaction in one open account. The amount is a signed whole number of minor units (cents) in the account's currency: money in is positive. Give one category, or splits that add up to the amount exactly, or an even split across categories (any odd cent goes to the first parts). A retry with the same change id changes nothing."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerTransactionRequest'
+      responses:
+        '201':
+          description: The transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTransaction'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/transactions/{transactionId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerTransaction
+      summary: Change a transaction
+      description: "Replaces the date, amount, payee, note, category or splits and status of a transaction. The account never changes. A transfer is changed by deleting it and making it again."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerTransactionRequest'
+      responses:
+        '200':
+          description: The transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTransaction'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerTransaction
+      summary: Delete a transaction
+      description: "Moves it to my recycle bin. Deleting one side of a transfer deletes both. It works even when Budget is off."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/transfers:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addLedgerTransfer
+      summary: Record a transfer between accounts
+      description: "Keeps the books for money moving between two of my accounts in the same currency, as two linked transactions. It never moves any real money. A retry with the same change id returns the same pair."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerTransferRequest'
+      responses:
+        '201':
+          description: The two transactions, money out first.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerTransactionList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/entries:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthEntries
+      summary: My own health entries
+      description: Measurements, water and sleep check-ins you kept, newest first. Only your own are ever listed, whatever your role in the group. Needs view on health.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [measure, water, sleep]
+        - name: metric
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only entries at or after this time (RFC 3339).
+        - name: until
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only entries at or before this time (RFC 3339).
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthEntryList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthEntry
+      summary: Keep a health entry
+      description: "A measurement, a glass of water or a sleep. The value and unit are kept exactly as typed. Needs create_personal on health."
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthEntryRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/entries/{entryId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editHealthEntry
+      summary: Correct one of my health entries
+      description: Name only what changes. Only the person who kept an entry can change it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditHealthEntryRequest'
+      responses:
+        '200':
+          description: The entry after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Someone changed this since your version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHealthEntry
+      summary: Move one of my health entries to the recycle bin
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/budgets:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerBudgets
+      summary: My budgets
+      description: "My budgets. Nobody else can read them, whatever their role."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The budgets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBudgetList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerBudget
+      summary: Make a budget
+      description: "Plans a month, a week or a custom range in one currency, with an amount for each category line. With rollover on, what an expense line leaves unspent is added to the same line in the next period; being over does not carry. Money only: nothing is moved or held back. A retry with the same change id changes nothing."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBudgetRequest'
+      responses:
+        '201':
+          description: The budget.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBudget'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/budgets/{budgetId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: budgetId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerBudget
+      summary: Change a budget
+      description: "Replaces the budget's settings and lines. A rollover that was running keeps its starting day."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBudgetRequest'
+      responses:
+        '200':
+          description: The budget.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBudget'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerBudget
+      summary: Delete a budget
+      description: "Moves it to my recycle bin. Works even when Budget is off."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/budgets/{budgetId}/report:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: budgetId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getLedgerBudgetReport
+      summary: A budget against what happened
+      description: "The period that holds the day (today when none is given): for each line the limit, what carried in, what was spent or received, and what is left, plus what no line covers. Transfers and other currencies never count; a split counts in each of its categories; a subcategory counts toward its parent's line."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: day, in: query, schema: {type: string}, description: "Any day in the period, such as 2026-12-24."}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBudgetReport'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/goals:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerGoals
+      summary: My savings goals
+      description: "Goals with what is saved, what is left, how far along in thousandths, and a plan of what to put by each remaining month that adds up to exactly what is left."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The goals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerGoalList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerGoal
+      summary: Make a savings goal
+      description: "A note of intent in one currency: nothing moves between accounts."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerGoalRequest'
+      responses:
+        '201':
+          description: The goal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerGoal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/goals/{goalId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerGoal
+      summary: Change a goal
+      description: "Name, target, deadline or archive. The currency stays."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerGoalRequest'
+      responses:
+        '200':
+          description: The goal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerGoal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerGoal
+      summary: Delete a goal
+      description: "Moves the goal and its contributions to my recycle bin."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/goals/{goalId}/contributions:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: goalId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerContributions
+      summary: What went toward a goal
+      description: "Newest first."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The contributions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerContributionList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addLedgerContribution
+      summary: Put toward a goal
+      description: "A positive amount puts money by; a negative one takes it back. What is saved stays between zero and the largest amount. A retry with the same change id changes nothing."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerContributionRequest'
+      responses:
+        '201':
+          description: The goal as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerGoal'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/medicines:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthMedicines
+      summary: My own medicines
+      description: Only the medicines you keep. Nobody else can read them, whatever their role. Needs view on health.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthMedicineList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthMedicine
+      summary: Keep a medicine
+      description: The name, dose and time between doses are kept exactly as typed. The app never suggests a dose or a gap.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthMedicineRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthMedicine'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/medicines/{medicineId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: medicineId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editHealthMedicine
+      summary: Change one of my medicines
+      description: Name only what changes. An empty day clears it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditHealthMedicineRequest'
+      responses:
+        '200':
+          description: The medicine after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthMedicine'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Someone changed this since your version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHealthMedicine
+      summary: Delete one of my medicines and its history
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/medicines/{medicineId}/doses:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: medicineId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthDoses
+      summary: The history of one of my medicines
+      description: Doses taken and skipped, newest first.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthDoseList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthDose
+      summary: Record a dose taken or skipped
+      description: The dose is always kept. When another dose taken is nearer than the time between doses you set, a warning comes back with it. It never blocks the dose and never suggests one.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthDoseRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthDoseAdded'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/doses/{doseId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: doseId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteHealthDose
+      summary: Take back one of my recorded doses
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/progress:
     parameters:
       - name: groupId
@@ -28345,6 +29846,177 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getChatSettings
+      summary: How long people can edit and delete for everyone
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The windows. 30 minutes and 24 hours until a Group Admin changes them.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setChatSettings
+      summary: Change the edit and delete windows (Group Admins)
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSettings'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/file-kinds:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChatFileKinds
+      summary: Which kinds of file each member may send (Group Admins)
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Every active member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatFileKindsList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/file-kinds/{membershipId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setChatFileKinds
+      summary: Limit which kinds of file one member may send (Group Admins)
+      description: "Only narrows what Chat accepts. Words are never limited."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatFileKindsSet'
+      responses:
+        '204':
+          description: Saved.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/contacts:
     parameters:
       - name: groupId
@@ -30493,6 +32165,235 @@ components:
           type: string
         changeId:
           type: string
+    HealthEntry:
+      type: object
+      required: [id, revision, kind, value, unit, at, source]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        kind:
+          type: string
+          enum: [measure, water, sleep]
+        metric:
+          type: string
+          description: A known measure (weight, height, blood_pressure, blood_sugar, heart_rate, temperature, oxygen) or a name the person typed.
+        value:
+          type: string
+          description: Exactly as typed, for example 72.5 or 120/80.
+        unit:
+          type: string
+          description: Exactly as typed, for example kg or oz.
+        at:
+          type: string
+          description: When it was taken, RFC 3339. For sleep, when it ended.
+        startedAt:
+          type: string
+          description: Sleep only. When it began.
+        quality:
+          type: integer
+          minimum: 1
+          maximum: 5
+        nap:
+          type: boolean
+        source:
+          type: string
+          enum: [manual, estimated, imported]
+        note:
+          type: string
+    HealthEntryList:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthEntry'
+    AddHealthEntryRequest:
+      type: object
+      required: [kind, changeId]
+      properties:
+        kind:
+          type: string
+          enum: [measure, water, sleep]
+        metric:
+          type: string
+        value:
+          type: string
+        unit:
+          type: string
+        at:
+          type: string
+          description: Left out means now.
+        startedAt:
+          type: string
+        quality:
+          type: integer
+          minimum: 1
+          maximum: 5
+        nap:
+          type: boolean
+        source:
+          type: string
+          enum: [manual, estimated]
+        note:
+          type: string
+        changeId:
+          type: string
+    EditHealthEntryRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        metric:
+          type: string
+        value:
+          type: string
+        unit:
+          type: string
+        at:
+          type: string
+        startedAt:
+          type: string
+        quality:
+          type: integer
+          minimum: 1
+          maximum: 5
+        nap:
+          type: boolean
+        source:
+          type: string
+          enum: [manual, estimated]
+        note:
+          type: string
+        changeId:
+          type: string
+    HealthMedicine:
+      type: object
+      required: [id, revision, name, dose, note, minGapMinutes, refillOn, stoppedOn]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        name:
+          type: string
+        dose:
+          type: string
+          description: Exactly as typed, for example 5 ml.
+        note:
+          type: string
+        minGapMinutes:
+          type: integer
+          minimum: 0
+          description: The time between doses the person set, in minutes. 0 means none was set.
+        refillOn:
+          type: string
+          description: A day, or empty.
+        stoppedOn:
+          type: string
+          description: A day, or empty.
+    HealthMedicineList:
+      type: object
+      required: [medicines]
+      properties:
+        medicines:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthMedicine'
+    AddHealthMedicineRequest:
+      type: object
+      required: [name, changeId]
+      properties:
+        name:
+          type: string
+        dose:
+          type: string
+        note:
+          type: string
+        minGapMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+        refillOn:
+          type: string
+        stoppedOn:
+          type: string
+        changeId:
+          type: string
+    EditHealthMedicineRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        name:
+          type: string
+        dose:
+          type: string
+        note:
+          type: string
+        minGapMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+        refillOn:
+          type: string
+        stoppedOn:
+          type: string
+        changeId:
+          type: string
+    HealthDose:
+      type: object
+      required: [id, medicineId, at, outcome]
+      properties:
+        id:
+          type: string
+        medicineId:
+          type: string
+        at:
+          type: string
+          description: RFC 3339.
+        outcome:
+          type: string
+          enum: [taken, skipped]
+        note:
+          type: string
+    HealthDoseList:
+      type: object
+      required: [doses]
+      properties:
+        doses:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthDose'
+    AddHealthDoseRequest:
+      type: object
+      required: [changeId]
+      properties:
+        at:
+          type: string
+          description: Left out means now.
+        outcome:
+          type: string
+          enum: [taken, skipped]
+        note:
+          type: string
+        changeId:
+          type: string
+    HealthDoseAdded:
+      type: object
+      required: [dose]
+      properties:
+        dose:
+          $ref: '#/components/schemas/HealthDose'
+        warning:
+          type: string
+          description: Present when another dose taken is nearer than the time between doses the person set. The dose is kept either way.
     ProfileSection:
       type: object
       required: [id, profileId, revision, kind, title, fields, audience, sensitive, owner, updatedAt]
@@ -35646,6 +37547,286 @@ components:
       required: [trackers]
       properties:
         trackers: {type: array, items: {$ref: '#/components/schemas/Tracker'}}
+    LedgerBudgetLine:
+      type: object
+      required: [categoryId, limit]
+      properties:
+        categoryId: {type: string}
+        limit: {type: integer, format: int64, description: "Minor units planned for the category in one period."}
+    LedgerBudget:
+      type: object
+      required: [id, name, currency, period, rollover, lines, archived]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        period: {type: string, enum: [month, week, custom]}
+        start: {type: string}
+        end: {type: string}
+        since: {type: string, description: "First day that counts toward a rollover."}
+        rollover: {type: boolean}
+        lines:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBudgetLine'}
+        archived: {type: boolean}
+    LedgerBudgetList:
+      type: object
+      required: [budgets]
+      properties:
+        budgets:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBudget'}
+    LedgerBudgetRequest:
+      type: object
+      required: [name, currency, period, lines, changeId]
+      properties:
+        name: {type: string}
+        currency: {type: string}
+        period: {type: string, enum: [month, week, custom]}
+        start: {type: string}
+        end: {type: string}
+        since: {type: string}
+        rollover: {type: boolean}
+        lines:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBudgetLine'}
+        archived: {type: boolean}
+        changeId: {type: string}
+    LedgerReportLine:
+      type: object
+      required: [categoryId, flow, limit, carry, available, actual, left]
+      properties:
+        categoryId: {type: string}
+        flow: {type: string, enum: [income, expense]}
+        limit: {type: integer, format: int64}
+        carry: {type: integer, format: int64, description: "What earlier periods left unspent, when rollover is on."}
+        available: {type: integer, format: int64, description: "The limit plus the carry."}
+        actual: {type: integer, format: int64, description: "Money spent for an expense line, received for an income one."}
+        left: {type: integer, format: int64, description: "Available minus actual; negative when over."}
+    LedgerFlows:
+      type: object
+      required: [expense, income]
+      properties:
+        expense: {type: integer, format: int64}
+        income: {type: integer, format: int64}
+    LedgerBudgetReport:
+      type: object
+      required: [budgetId, currency, start, end, lines, planned, actual, unassigned]
+      properties:
+        budgetId: {type: string}
+        currency: {type: string}
+        start: {type: string}
+        end: {type: string}
+        lines:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerReportLine'}
+        planned: {$ref: '#/components/schemas/LedgerFlows'}
+        actual: {$ref: '#/components/schemas/LedgerFlows'}
+        unassigned: {$ref: '#/components/schemas/LedgerFlows'}
+    LedgerGoal:
+      type: object
+      required: [id, name, currency, target, archived, saved, remaining, permille, reached]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        currency: {type: string}
+        target: {type: integer, format: int64}
+        deadline: {type: string}
+        archived: {type: boolean}
+        saved: {type: integer, format: int64}
+        remaining: {type: integer, format: int64}
+        permille: {type: integer, description: "How far along, 0 to 1000."}
+        reached: {type: boolean}
+        plan:
+          type: array
+          items: {type: integer, format: int64}
+          description: "What to put by each remaining month, the deadline's month last; adds up to remaining exactly."
+    LedgerGoalList:
+      type: object
+      required: [goals]
+      properties:
+        goals:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerGoal'}
+    LedgerGoalRequest:
+      type: object
+      required: [name, target, changeId]
+      properties:
+        name: {type: string}
+        currency: {type: string, description: "Needed to make a goal; ignored when changing."}
+        target: {type: integer, format: int64}
+        deadline: {type: string}
+        archived: {type: boolean}
+        changeId: {type: string}
+    LedgerContribution:
+      type: object
+      required: [id, goalId, date, amount]
+      properties:
+        id: {type: string}
+        goalId: {type: string}
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        note: {type: string}
+    LedgerContributionList:
+      type: object
+      required: [contributions]
+      properties:
+        contributions:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerContribution'}
+    LedgerContributionRequest:
+      type: object
+      required: [date, amount, changeId]
+      properties:
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        note: {type: string}
+        changeId: {type: string}
+    LedgerAccount:
+      type: object
+      required: [id, name, kind, currency, opening, archived, balance, cleared, count]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        kind: {type: string, enum: [checking, savings, cash, credit, loan, mortgage, other]}
+        currency: {type: string, description: "Three-letter code; every amount in the account is in whole minor units of it."}
+        opening: {type: integer, format: int64}
+        archived: {type: boolean}
+        balance: {type: integer, format: int64, description: "Opening balance plus every transaction, in minor units."}
+        cleared: {type: integer, format: int64, description: "The same without pending transactions."}
+        count: {type: integer}
+    LedgerCurrencyTotal:
+      type: object
+      required: [currency, balance, cleared]
+      properties:
+        currency: {type: string}
+        balance: {type: integer, format: int64}
+        cleared: {type: integer, format: int64}
+    LedgerCurrency:
+      type: object
+      required: [code, digits]
+      properties:
+        code: {type: string}
+        digits: {type: integer, description: "Digits after the decimal point; 2 for cents."}
+    LedgerAccountList:
+      type: object
+      required: [accounts, totals, currencies]
+      properties:
+        accounts:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerAccount'}
+        totals:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerCurrencyTotal'}
+        currencies:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerCurrency'}
+    LedgerAccountRequest:
+      type: object
+      required: [name, kind, currency, changeId]
+      properties:
+        name: {type: string}
+        kind: {type: string, enum: [checking, savings, cash, credit, loan, mortgage, other]}
+        currency: {type: string}
+        opening: {type: integer, format: int64}
+        changeId: {type: string}
+    LedgerAccountUpdate:
+      type: object
+      required: [name, changeId]
+      properties:
+        name: {type: string}
+        archived: {type: boolean}
+        changeId: {type: string}
+    LedgerCategory:
+      type: object
+      required: [id, name, flow, archived]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        flow: {type: string, enum: [income, expense]}
+        parentId: {type: string}
+        archived: {type: boolean}
+    LedgerCategoryList:
+      type: object
+      required: [categories]
+      properties:
+        categories:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerCategory'}
+    LedgerCategoryRequest:
+      type: object
+      required: [name, flow, changeId]
+      properties:
+        name: {type: string}
+        flow: {type: string, enum: [income, expense]}
+        parentId: {type: string}
+        changeId: {type: string}
+    LedgerCategoryUpdate:
+      type: object
+      required: [name, changeId]
+      properties:
+        name: {type: string}
+        archived: {type: boolean}
+        changeId: {type: string}
+    LedgerSplit:
+      type: object
+      required: [categoryId, amount]
+      properties:
+        categoryId: {type: string}
+        amount: {type: integer, format: int64}
+    LedgerTransaction:
+      type: object
+      required: [id, accountId, currency, date, amount, status]
+      properties:
+        id: {type: string}
+        accountId: {type: string}
+        currency: {type: string}
+        date: {type: string}
+        amount: {type: integer, format: int64, description: "Signed minor units: money in is positive."}
+        payee: {type: string}
+        note: {type: string}
+        categoryId: {type: string}
+        splits:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerSplit'}
+        status: {type: string, enum: [pending, cleared]}
+        transferId: {type: string, description: "Set on both sides of a transfer."}
+    LedgerTransactionList:
+      type: object
+      required: [transactions]
+      properties:
+        transactions:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerTransaction'}
+    LedgerTransactionRequest:
+      type: object
+      required: [date, amount, changeId]
+      properties:
+        accountId: {type: string, description: "Needed to add; ignored when changing."}
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        payee: {type: string}
+        note: {type: string}
+        categoryId: {type: string}
+        splits:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerSplit'}
+        splitEvenly:
+          type: array
+          items: {type: string}
+          description: "Category ids to share the amount across; the parts add up exactly."
+        status: {type: string, enum: [pending, cleared]}
+        changeId: {type: string}
+    LedgerTransferRequest:
+      type: object
+      required: [fromAccountId, toAccountId, date, amount, changeId]
+      properties:
+        fromAccountId: {type: string}
+        toAccountId: {type: string}
+        date: {type: string}
+        amount: {type: integer, format: int64, description: "Above zero, in the minor units of the shared currency."}
+        note: {type: string}
+        changeId: {type: string}
     TrackerRequest:
       type: object
       required: [name, kind]
@@ -36583,7 +38764,7 @@ components:
         modules:
           type: array
           minItems: 1
-          items: {type: string, enum: [tasks, calendars, contacts, albums, meetings]}
+          items: {type: string, enum: [tasks, calendars, contacts, albums, meetings, recipes]}
           description: "What to export. Tasks include checklists, chores and routines."
         from: {type: string, description: "A day such as 2026-12-01. Limits tasks to those made on or after it. Calendars and contacts are always whole."}
         to: {type: string, description: "A day such as 2026-12-31. Limits tasks to those made on or before it."}
@@ -37481,6 +39662,9 @@ components:
         text: {type: string}
         sendAt: {type: string, description: "RFC 3339."}
         conversationId: {type: string, description: "Needed when scheduling, ignored when changing."}
+        attachmentIds: {type: array, items: {type: string}, description: "Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files."}
+        repeat: {type: string, description: "daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months."}
+        repeatUntil: {type: string, description: "RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out."}
     ChatScheduled:
       type: object
       required: [id, conversationId, text, sendAt, state]
@@ -37491,11 +39675,41 @@ components:
         sendAt: {type: string}
         state: {type: string, description: "pending, held (waiting for the sender to look at it) or failed."}
         reason: {type: string, description: "Why it is held or failed, in plain words."}
+        repeat: {type: string, description: "daily, weekly or monthly when it repeats."}
+        repeatUntil: {type: string}
+        files: {type: array, items: {$ref: '#/components/schemas/ChatAttachment'}, description: "Files that will go with it."}
     ChatScheduledList:
       type: object
       required: [scheduled]
       properties:
         scheduled: {type: array, items: {$ref: '#/components/schemas/ChatScheduled'}}
+    ChatSettings:
+      type: object
+      required: [editMinutes, deleteMinutes]
+      properties:
+        editMinutes: {type: integer, minimum: 1, maximum: 1440, description: "How long after sending a person can edit their message. 30 by default."}
+        deleteMinutes: {type: integer, minimum: 1, maximum: 10080, description: "How long after sending a person can delete it for everyone. 1440 by default."}
+    ChatFileKindsSet:
+      type: object
+      required: [images, pdfs]
+      properties:
+        images: {type: boolean}
+        pdfs: {type: boolean}
+        voice: {type: boolean, description: "Whether this person may send voice messages. Leave out to keep it as it is."}
+    ChatFileKinds:
+      type: object
+      required: [membershipId, name, images, pdfs]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+        images: {type: boolean}
+        pdfs: {type: boolean}
+        voice: {type: boolean, description: "Whether this person may send voice messages."}
+    ChatFileKindsList:
+      type: object
+      required: [members]
+      properties:
+        members: {type: array, items: {$ref: '#/components/schemas/ChatFileKinds'}}
     ChatModeratorSet:
       type: object
       required: [reviewer]

@@ -21,6 +21,7 @@ import (
 	"os"
 	"path"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -29,6 +30,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/meetings"
 	"github.com/pretendgineering/famlogic/server/internal/profiles"
+	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
@@ -43,6 +45,7 @@ const (
 	ModContacts  = "contacts"
 	ModAlbums    = "albums"
 	ModMeetings  = "meetings"
+	ModRecipes   = "recipes"
 )
 
 type moduleInfo struct{ id, label, formats string }
@@ -53,6 +56,7 @@ var modules = []moduleInfo{
 	{ModContacts, "Contacts", "vCard (.vcf)"},
 	{ModAlbums, "Photo albums", "the original pictures, with a captions list"},
 	{ModMeetings, "Family meetings: topics, notes, jobs and minutes", "Markdown"},
+	{ModRecipes, "Recipes", "Markdown"},
 }
 
 // Tasks is what the export reads from the task service.
@@ -83,6 +87,11 @@ type Meetings interface {
 	List(ctx context.Context, a records.Actor) ([]meetings.Meeting, error)
 }
 
+// Recipes is what the export reads from the recipe book. It lists only recipes the person may read.
+type Recipes interface {
+	List(ctx context.Context, a records.Actor) ([]recipes.Recipe, error)
+}
+
 // Files is what the export reads from the file store. It opens a file only if the person may read it.
 type Files interface {
 	Info(ctx context.Context, a records.Actor, id string) (blobs.Blob, error)
@@ -97,6 +106,7 @@ type Service struct {
 	Albums    Albums
 	Files     Files
 	Meetings  Meetings
+	Recipes   Recipes
 	// Member answers the actor's membership id in their group, so records written by others are marked shared.
 	Member func(ctx context.Context, a records.Actor) (string, error)
 	Now    func() time.Time
@@ -142,6 +152,8 @@ func (s *Service) available(id string) bool {
 		return s.Albums != nil && s.Files != nil
 	case ModMeetings:
 		return s.Meetings != nil
+	case ModRecipes:
+		return s.Recipes != nil
 	}
 	return false
 }
@@ -252,6 +264,12 @@ func (s *Service) Preview(ctx context.Context, a records.Actor, r Request) (Prev
 			if off {
 				l.Note = "Family meetings are switched off for this group."
 			}
+		case ModRecipes:
+			rs, err := s.Recipes.List(ctx, a)
+			if err != nil && !errors.Is(err, recipes.ErrNotAllowed) {
+				return Preview{}, err
+			}
+			l.Count = len(rs)
 		}
 		p.Included = append(p.Included, l)
 	}
@@ -492,6 +510,29 @@ func (s *Service) write(ctx context.Context, a records.Actor, r Request, w io.Wr
 		}
 	}
 
+	if want[ModRecipes] {
+		rs, err := s.Recipes.List(ctx, a)
+		if err != nil && !errors.Is(err, recipes.ErrNotAllowed) {
+			return err
+		}
+		counts[ModRecipes] = len(rs)
+		used := map[string]int{}
+		for _, r := range rs {
+			name := safe(r.Title)
+			used[name]++
+			if used[name] > 1 {
+				name = fmt.Sprintf("%s (%d)", name, used[name])
+			}
+			note := ""
+			if r.OwnerID != mine {
+				note = "shared with you"
+			}
+			if err := b.add("recipes/"+name+".md", note, []byte(recipeMarkdown(r))); err != nil {
+				return err
+			}
+		}
+	}
+
 	made := b.now.Format(time.RFC3339)
 	mods := make([]string, 0, len(want))
 	for _, m := range modules {
@@ -651,6 +692,40 @@ func (s *Service) meetingList(ctx context.Context, a records.Actor) ([]meetings.
 		return nil, true, nil
 	}
 	return ms, false, err
+}
+
+func recipeMarkdown(r recipes.Recipe) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "# %s\n\nServings: %d\n\n## Ingredients\n\n", r.Title, r.Servings)
+	group := ""
+	for _, in := range r.Ingredients {
+		if in.Group != "" && in.Group != group {
+			fmt.Fprintf(&b, "\n**%s**\n\n", in.Group)
+		}
+		group = in.Group
+		line := in.Name
+		switch {
+		case in.ToTaste:
+			line += ", to taste"
+		case in.Quantity != nil:
+			line = strings.TrimSpace(strconv.FormatFloat(*in.Quantity, 'f', -1, 64)+" "+in.Unit) + " " + line
+		}
+		if in.Note != "" {
+			line += " (" + in.Note + ")"
+		}
+		fmt.Fprintf(&b, "- %s\n", line)
+	}
+	b.WriteString("\n## Steps\n\n")
+	for i, st := range r.Steps {
+		fmt.Fprintf(&b, "%d. %s\n", i+1, st)
+	}
+	if r.Notes != "" {
+		fmt.Fprintf(&b, "\n## Notes\n\n%s\n", r.Notes)
+	}
+	if r.Source != "" {
+		fmt.Fprintf(&b, "\nSource: %s\n", r.Source)
+	}
+	return b.String()
 }
 
 func meetingMarkdown(m meetings.Meeting) string {

@@ -57,6 +57,7 @@ var relationProtected = map[string]string{
 	"thereabouts":  "location audiences and viewers chosen by the person, battery and history likewise",
 	"places":       "a personal place is its owner's",
 	"progress":     "a private tracker is its owner's, and a goal shared with chosen people is theirs; a Group Admin who is not one of them reads nothing",
+	"ledger":       "a personal ledger is sealed and its owner's alone; the grants only say who may keep one",
 	"trips":        "a trip is visible to its maker and the travelers they pick; bookings stay private",
 	"profiles":     "sensitive sections and a gift list's subject are never shown to the subject or admins",
 	"dayprofiles":  "reading is by assign, an adult grant, not admin status",
@@ -68,6 +69,7 @@ var relationProtected = map[string]string{
 	"agents":       "a credential belongs to the person who made it; only they can list, pause, revoke or renew it",
 	"webhooks":     "a webhook belongs to its credential's maker, and each delivery rechecks who may see the record",
 	"maintenance":  "costs follow their own grant and an asset follows its audience; the vault mirror takes only what everyone may read",
+	"health":       "a health entry is its maker's alone; no grant, role or Group Admin status lets anyone else read it",
 	"meetings":     "a meeting follows its audience; the vault mirror takes minutes of what everyone may read",
 }
 
@@ -122,6 +124,7 @@ func TestTheTestsNamedAsProofOfAnAdminLimitStillExist(t *testing.T) {
 		"TestSeeingACameraTakesAGrantMembershipAndAdminBadgeGrantNothing",
 		"TestAPersonalPlaceIsOnlyItsOwnersAndASharedOneIsTheGroups",
 		"TestAPrivateTrackerIsOnlyItsOwnersAndACountAddsUp",
+		"TestAGroupAdminWhoIsNotTheOwnerGetsNothingFromAPersonalLedger",
 		"TestBookingsStayPrivate",
 		"TestOnlyTheChosenViewersSeeAndOnlyAtTheChosenPrecision",
 		"TestAGroupAdminWhoIsNotNamedReadsNoPrivateProfileData",
@@ -130,6 +133,8 @@ func TestTheTestsNamedAsProofOfAnAdminLimitStillExist(t *testing.T) {
 		"TestOwnerOnlyAndTest",
 		"TestMirrorsOnlySharedTasks",
 		"TestAGoalSharedWithChosenPeopleIsNotTheGroupsAndNotAnAdminsAsSuch",
+		"TestAGroupAdminWhoIsNotTheMakerReadsNoHealthEntry",
+		"TestAGroupAdminWhoIsNotTheMakerReadsNoMedicine",
 	} {
 		if !strings.Contains(src.String(), "func "+name+"(") {
 			t.Errorf("the proof test %s no longer exists", name)

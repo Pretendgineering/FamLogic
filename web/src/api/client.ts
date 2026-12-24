@@ -119,6 +119,28 @@ export type Tool = components['schemas']['Tool'];
 export type Timer = components['schemas']['Timer'];
 export type Meal = components['schemas']['Meal'];
 export type Tracker = components['schemas']['Tracker'];
+export type HealthEntry = components['schemas']['HealthEntry'];
+export type AddHealthEntryRequest = components['schemas']['AddHealthEntryRequest'];
+export type EditHealthEntryRequest = components['schemas']['EditHealthEntryRequest'];
+export type HealthMedicine = components['schemas']['HealthMedicine'];
+export type HealthDose = components['schemas']['HealthDose'];
+export type AddHealthMedicineRequest = components['schemas']['AddHealthMedicineRequest'];
+export type EditHealthMedicineRequest = components['schemas']['EditHealthMedicineRequest'];
+export type AddHealthDoseRequest = components['schemas']['AddHealthDoseRequest'];
+export type HealthDoseAdded = components['schemas']['HealthDoseAdded'];
+export type LedgerAccount = components['schemas']['LedgerAccount'];
+export type LedgerAccountList = components['schemas']['LedgerAccountList'];
+export type LedgerCategory = components['schemas']['LedgerCategory'];
+export type LedgerTransaction = components['schemas']['LedgerTransaction'];
+export type LedgerBudget = components['schemas']['LedgerBudget'];
+export type LedgerBudgetLine = components['schemas']['LedgerBudgetLine'];
+export type LedgerBudgetReport = components['schemas']['LedgerBudgetReport'];
+export type LedgerGoal = components['schemas']['LedgerGoal'];
+export type LedgerContribution = components['schemas']['LedgerContribution'];
+export type LedgerBudgetRequest = components['schemas']['LedgerBudgetRequest'];
+export type LedgerGoalRequest = components['schemas']['LedgerGoalRequest'];
+export type LedgerSplit = components['schemas']['LedgerSplit'];
+export type LedgerTransactionRequest = components['schemas']['LedgerTransactionRequest'];
 export type TrackerRequest = components['schemas']['TrackerRequest'];
 export type Place = components['schemas']['Place'];
 export type MapServices = components['schemas']['MapServices'];
@@ -821,7 +843,55 @@ export class Api {
   mealCookChore = (groupId: string) => this.call<{ choreId: string }>('GET', `${this.mealPath(groupId)}/cooks`);
   setMealCookChore = (groupId: string, choreId: string) => this.call<{ choreId: string }>('PUT', `${this.mealPath(groupId)}/cooks`, { choreId });
   fillMealCooks = (groupId: string, from: string, days: number) => this.call<{ set: number }>('POST', `${this.mealPath(groupId)}/cooks/fill`, { from, days });
+  private healthPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/entries`;
+  healthEntries = (groupId: string, q: { kind?: string; metric?: string; since?: string; until?: string; limit?: number } = {}) => {
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(q)) if (v !== undefined && v !== '') p.set(k, String(v));
+    return this.call<{ entries: HealthEntry[] }>('GET', `${this.healthPath(groupId)}${p.size ? `?${p}` : ''}`);
+  };
+  addHealthEntry = (groupId: string, body: AddHealthEntryRequest) => this.call<HealthEntry>('POST', this.healthPath(groupId), body);
+  editHealthEntry = (groupId: string, id: string, body: EditHealthEntryRequest) => this.call<HealthEntry>('PATCH', `${this.healthPath(groupId)}/${encodeURIComponent(id)}`, body);
+  deleteHealthEntry = (groupId: string, id: string) => this.call<void>('DELETE', `${this.healthPath(groupId)}/${encodeURIComponent(id)}`);
+  private medicinePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/medicines`;
+  healthMedicines = (groupId: string) => this.call<{ medicines: HealthMedicine[] }>('GET', this.medicinePath(groupId));
+  addHealthMedicine = (groupId: string, body: AddHealthMedicineRequest) => this.call<HealthMedicine>('POST', this.medicinePath(groupId), body);
+  editHealthMedicine = (groupId: string, id: string, body: EditHealthMedicineRequest) => this.call<HealthMedicine>('PATCH', `${this.medicinePath(groupId)}/${encodeURIComponent(id)}`, body);
+  deleteHealthMedicine = (groupId: string, id: string) => this.call<void>('DELETE', `${this.medicinePath(groupId)}/${encodeURIComponent(id)}`);
+  healthDoses = (groupId: string, medicineId: string) => this.call<{ doses: HealthDose[] }>('GET', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`);
+  addHealthDose = (groupId: string, medicineId: string, body: AddHealthDoseRequest) => this.call<HealthDoseAdded>('POST', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`, body);
+  deleteHealthDose = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/health/doses/${encodeURIComponent(id)}`);
   private progressPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/progress`;
+  private ledgerPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/ledger`;
+  ledgerAccounts = (groupId: string) => this.call<LedgerAccountList>('GET', `${this.ledgerPath(groupId)}/accounts`);
+  createLedgerAccount = (groupId: string, body: { name: string; kind: LedgerAccount['kind']; currency: string; opening?: number; changeId: string }) =>
+    this.call<LedgerAccount>('POST', `${this.ledgerPath(groupId)}/accounts`, body);
+  updateLedgerAccount = (groupId: string, id: string, body: { name: string; archived?: boolean; changeId: string }) =>
+    this.call<LedgerAccount>('PUT', `${this.ledgerPath(groupId)}/accounts/${encodeURIComponent(id)}`, body);
+  ledgerCategories = (groupId: string) => this.call<{ categories: LedgerCategory[] }>('GET', `${this.ledgerPath(groupId)}/categories`);
+  createLedgerCategory = (groupId: string, body: { name: string; flow: LedgerCategory['flow']; parentId?: string; changeId: string }) =>
+    this.call<LedgerCategory>('POST', `${this.ledgerPath(groupId)}/categories`, body);
+  updateLedgerCategory = (groupId: string, id: string, body: { name: string; archived?: boolean; changeId: string }) =>
+    this.call<LedgerCategory>('PUT', `${this.ledgerPath(groupId)}/categories/${encodeURIComponent(id)}`, body);
+  ledgerTransactions = (groupId: string, accountId?: string) =>
+    this.call<{ transactions: LedgerTransaction[] }>('GET', `${this.ledgerPath(groupId)}/transactions${accountId ? `?accountId=${encodeURIComponent(accountId)}` : ''}`);
+  addLedgerTransaction = (groupId: string, body: LedgerTransactionRequest) => this.call<LedgerTransaction>('POST', `${this.ledgerPath(groupId)}/transactions`, body);
+  updateLedgerTransaction = (groupId: string, id: string, body: LedgerTransactionRequest) =>
+    this.call<LedgerTransaction>('PUT', `${this.ledgerPath(groupId)}/transactions/${encodeURIComponent(id)}`, body);
+  deleteLedgerTransaction = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/transactions/${encodeURIComponent(id)}`);
+  ledgerBudgets = (groupId: string) => this.call<{ budgets: LedgerBudget[] }>('GET', `${this.ledgerPath(groupId)}/budgets`);
+  saveLedgerBudget = (groupId: string, id: string | null, body: LedgerBudgetRequest) =>
+    this.call<LedgerBudget>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/budgets${id ? `/${encodeURIComponent(id)}` : ''}`, body);
+  deleteLedgerBudget = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/budgets/${encodeURIComponent(id)}`);
+  ledgerBudgetReport = (groupId: string, id: string, day?: string) =>
+    this.call<LedgerBudgetReport>('GET', `${this.ledgerPath(groupId)}/budgets/${encodeURIComponent(id)}/report${day ? `?day=${encodeURIComponent(day)}` : ''}`);
+  ledgerGoals = (groupId: string) => this.call<{ goals: LedgerGoal[] }>('GET', `${this.ledgerPath(groupId)}/goals`);
+  saveLedgerGoal = (groupId: string, id: string | null, body: LedgerGoalRequest) =>
+    this.call<LedgerGoal>(id ? 'PUT' : 'POST', `${this.ledgerPath(groupId)}/goals${id ? `/${encodeURIComponent(id)}` : ''}`, body);
+  deleteLedgerGoal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.ledgerPath(groupId)}/goals/${encodeURIComponent(id)}`);
+  addLedgerContribution = (groupId: string, goalId: string, body: { date: string; amount: number; note?: string; changeId: string }) =>
+    this.call<LedgerGoal>('POST', `${this.ledgerPath(groupId)}/goals/${encodeURIComponent(goalId)}/contributions`, body);
+  addLedgerTransfer = (groupId: string, body: { fromAccountId: string; toAccountId: string; date: string; amount: number; note?: string; changeId: string }) =>
+    this.call<{ transactions: LedgerTransaction[] }>('POST', `${this.ledgerPath(groupId)}/transfers`, body);
   trackers = (groupId: string) => this.call<{ trackers: Tracker[] }>('GET', this.progressPath(groupId));
   saveTracker = (groupId: string, id: string | null, body: TrackerRequest) =>
     id ? this.call<Tracker>('PUT', `${this.progressPath(groupId)}/${encodeURIComponent(id)}`, body) : this.call<Tracker>('POST', this.progressPath(groupId), body);
@@ -906,12 +976,16 @@ export class Api {
   pinChat = (groupId: string, messageId: string, shared: boolean, expiresAt?: string) => this.call<{ id: string }>('POST', `${this.chatPath(groupId)}/pins`, expiresAt ? { messageId, shared, expiresAt } : { messageId, shared });
   unpinChat = (groupId: string, pinId: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/pins/${encodeURIComponent(pinId)}`);
   chatScheduled = (groupId: string) => this.call<{ scheduled: ChatScheduled[] }>('GET', `${this.chatPath(groupId)}/scheduled`);
-  scheduleChat = (groupId: string, conversationId: string, text: string, sendAt: string) => this.call<ChatScheduled>('POST', `${this.chatPath(groupId)}/scheduled`, { conversationId, text, sendAt });
-  editScheduledChat = (groupId: string, id: string, text: string, sendAt: string) => this.call<ChatScheduled>('PUT', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`, { text, sendAt });
+  scheduleChat = (groupId: string, conversationId: string, text: string, sendAt: string, more: { attachmentIds?: string[]; repeat?: string; repeatUntil?: string } = {}) => this.call<ChatScheduled>('POST', `${this.chatPath(groupId)}/scheduled`, { conversationId, text, sendAt, ...more });
+  editScheduledChat = (groupId: string, id: string, text: string, sendAt: string, more: { repeat?: string; repeatUntil?: string } = {}) => this.call<ChatScheduled>('PUT', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`, { text, sendAt, ...more });
   cancelScheduledChat = (groupId: string, id: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`);
   sendHeldChat = (groupId: string, id: string) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}/send`);
   addChatPeople = (groupId: string, conversationId: string, withIds: string[]) => this.call<ChatConversation>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/people`, { with: withIds });
   leaveChat = (groupId: string, conversationId: string) => this.call<void>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/leave`);
+  chatSettings = (groupId: string) => this.call<{ editMinutes: number; deleteMinutes: number }>('GET', `${this.chatPath(groupId)}/settings`);
+  setChatSettings = (groupId: string, editMinutes: number, deleteMinutes: number) => this.call<{ editMinutes: number; deleteMinutes: number }>('PUT', `${this.chatPath(groupId)}/settings`, { editMinutes, deleteMinutes });
+  chatFileKinds = (groupId: string) => this.call<{ members: { membershipId: string; name: string; images: boolean; pdfs: boolean; voice?: boolean }[] }>('GET', `${this.chatPath(groupId)}/file-kinds`);
+  setChatFileKinds = (groupId: string, membershipId: string, images: boolean, pdfs: boolean, voice?: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/file-kinds/${encodeURIComponent(membershipId)}`, { images, pdfs, ...(voice === undefined ? {} : { voice }) });
   chatBlocks = (groupId: string) => this.call<{ blocked: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/blocks`);
   setChatBlock = (groupId: string, membershipId: string, blocked: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/blocks/${encodeURIComponent(membershipId)}`, { blocked });
   setChatModerator = (groupId: string, membershipId: string, reviewer: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/moderators/${encodeURIComponent(membershipId)}`, { reviewer });

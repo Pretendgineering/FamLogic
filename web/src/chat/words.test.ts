@@ -79,3 +79,36 @@ describe('scheduled words', () => {
     expect(scheduledStateLine('held')).toContain('look at it');
   });
 });
+
+import { clock, isVoice, repeatLabel, windowLabel } from './words';
+describe('window words', () => {
+  it('reads minutes as words and honours a group window', () => {
+    expect(windowLabel(30)).toBe('30 minutes');
+    expect(windowLabel(60)).toBe('1 hour');
+    expect(windowLabel(120)).toBe('2 hours');
+    expect(windowLabel(1440)).toBe('1 day');
+    expect(windowLabel(1)).toBe('1 minute');
+    const m = { mine: true, kind: 'message', sentAt: new Date(Date.now() - 10 * 60000).toISOString() };
+    expect(canEditNow(m, Date.now())).toBe(true);
+    expect(canEditNow(m, Date.now(), 5 * 60000)).toBe(false);
+  });
+});
+
+describe('repeating scheduled messages', () => {
+  it('names each repeat in words', () => {
+    expect(repeatLabel('')).toBe('Send once');
+    expect(repeatLabel(undefined)).toBe('Send once');
+    expect(repeatLabel('weekly')).toBe('Every week');
+    expect(repeatLabel('monthly')).toBe('Every month');
+  });
+});
+
+describe('voice messages', () => {
+  it('shows a recording time and tells voice from other files', () => {
+    expect(clock(0)).toBe('0:00');
+    expect(clock(65)).toBe('1:05');
+    expect(clock(300)).toBe('5:00');
+    expect(isVoice('audio/webm')).toBe(true);
+    expect(isVoice('image/png')).toBe(false);
+  });
+});

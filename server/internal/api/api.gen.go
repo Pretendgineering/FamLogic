@@ -25,6 +25,63 @@ func (e AddHabitRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for AddHealthDoseRequestOutcome.
+const (
+	AddHealthDoseRequestOutcomeSkipped AddHealthDoseRequestOutcome = "skipped"
+	AddHealthDoseRequestOutcomeTaken   AddHealthDoseRequestOutcome = "taken"
+)
+
+// Valid indicates whether the value is a known member of the AddHealthDoseRequestOutcome enum.
+func (e AddHealthDoseRequestOutcome) Valid() bool {
+	switch e {
+	case AddHealthDoseRequestOutcomeSkipped:
+		return true
+	case AddHealthDoseRequestOutcomeTaken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AddHealthEntryRequestKind.
+const (
+	AddHealthEntryRequestKindMeasure AddHealthEntryRequestKind = "measure"
+	AddHealthEntryRequestKindSleep   AddHealthEntryRequestKind = "sleep"
+	AddHealthEntryRequestKindWater   AddHealthEntryRequestKind = "water"
+)
+
+// Valid indicates whether the value is a known member of the AddHealthEntryRequestKind enum.
+func (e AddHealthEntryRequestKind) Valid() bool {
+	switch e {
+	case AddHealthEntryRequestKindMeasure:
+		return true
+	case AddHealthEntryRequestKindSleep:
+		return true
+	case AddHealthEntryRequestKindWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AddHealthEntryRequestSource.
+const (
+	AddHealthEntryRequestSourceEstimated AddHealthEntryRequestSource = "estimated"
+	AddHealthEntryRequestSourceManual    AddHealthEntryRequestSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the AddHealthEntryRequestSource enum.
+func (e AddHealthEntryRequestSource) Valid() bool {
+	switch e {
+	case AddHealthEntryRequestSourceEstimated:
+		return true
+	case AddHealthEntryRequestSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddMaintenanceDocumentRequestCategory.
 const (
 	AddMaintenanceDocumentRequestCategoryLink     AddMaintenanceDocumentRequestCategory = "link"
@@ -1645,6 +1702,24 @@ func (e EditCalendarRequestColor) Valid() bool {
 	}
 }
 
+// Defines values for EditHealthEntryRequestSource.
+const (
+	EditHealthEntryRequestSourceEstimated EditHealthEntryRequestSource = "estimated"
+	EditHealthEntryRequestSourceManual    EditHealthEntryRequestSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the EditHealthEntryRequestSource enum.
+func (e EditHealthEntryRequestSource) Valid() bool {
+	switch e {
+	case EditHealthEntryRequestSourceEstimated:
+		return true
+	case EditHealthEntryRequestSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EditTaskRequestPriority.
 const (
 	EditTaskRequestPriorityHigh   EditTaskRequestPriority = "high"
@@ -1726,6 +1801,7 @@ const (
 	ExportRequestModulesCalendars ExportRequestModules = "calendars"
 	ExportRequestModulesContacts  ExportRequestModules = "contacts"
 	ExportRequestModulesMeetings  ExportRequestModules = "meetings"
+	ExportRequestModulesRecipes   ExportRequestModules = "recipes"
 	ExportRequestModulesTasks     ExportRequestModules = "tasks"
 )
 
@@ -1739,6 +1815,8 @@ func (e ExportRequestModules) Valid() bool {
 	case ExportRequestModulesContacts:
 		return true
 	case ExportRequestModulesMeetings:
+		return true
+	case ExportRequestModulesRecipes:
 		return true
 	case ExportRequestModulesTasks:
 		return true
@@ -1981,6 +2059,66 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HealthDoseOutcome.
+const (
+	HealthDoseOutcomeSkipped HealthDoseOutcome = "skipped"
+	HealthDoseOutcomeTaken   HealthDoseOutcome = "taken"
+)
+
+// Valid indicates whether the value is a known member of the HealthDoseOutcome enum.
+func (e HealthDoseOutcome) Valid() bool {
+	switch e {
+	case HealthDoseOutcomeSkipped:
+		return true
+	case HealthDoseOutcomeTaken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthEntryKind.
+const (
+	HealthEntryKindMeasure HealthEntryKind = "measure"
+	HealthEntryKindSleep   HealthEntryKind = "sleep"
+	HealthEntryKindWater   HealthEntryKind = "water"
+)
+
+// Valid indicates whether the value is a known member of the HealthEntryKind enum.
+func (e HealthEntryKind) Valid() bool {
+	switch e {
+	case HealthEntryKindMeasure:
+		return true
+	case HealthEntryKindSleep:
+		return true
+	case HealthEntryKindWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthEntrySource.
+const (
+	HealthEntrySourceEstimated HealthEntrySource = "estimated"
+	HealthEntrySourceImported  HealthEntrySource = "imported"
+	HealthEntrySourceManual    HealthEntrySource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the HealthEntrySource enum.
+func (e HealthEntrySource) Valid() bool {
+	switch e {
+	case HealthEntrySourceEstimated:
+		return true
+	case HealthEntrySourceImported:
+		return true
+	case HealthEntrySourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HomePageRuleDays.
 const (
 	HomePageRuleDaysFri HomePageRuleDays = "fri"
@@ -2176,6 +2314,204 @@ func (e KudosStatus) Valid() bool {
 	case KudosStatusProposed:
 		return true
 	case KudosStatusReversed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerAccountKind.
+const (
+	LedgerAccountKindCash     LedgerAccountKind = "cash"
+	LedgerAccountKindChecking LedgerAccountKind = "checking"
+	LedgerAccountKindCredit   LedgerAccountKind = "credit"
+	LedgerAccountKindLoan     LedgerAccountKind = "loan"
+	LedgerAccountKindMortgage LedgerAccountKind = "mortgage"
+	LedgerAccountKindOther    LedgerAccountKind = "other"
+	LedgerAccountKindSavings  LedgerAccountKind = "savings"
+)
+
+// Valid indicates whether the value is a known member of the LedgerAccountKind enum.
+func (e LedgerAccountKind) Valid() bool {
+	switch e {
+	case LedgerAccountKindCash:
+		return true
+	case LedgerAccountKindChecking:
+		return true
+	case LedgerAccountKindCredit:
+		return true
+	case LedgerAccountKindLoan:
+		return true
+	case LedgerAccountKindMortgage:
+		return true
+	case LedgerAccountKindOther:
+		return true
+	case LedgerAccountKindSavings:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerAccountRequestKind.
+const (
+	LedgerAccountRequestKindCash     LedgerAccountRequestKind = "cash"
+	LedgerAccountRequestKindChecking LedgerAccountRequestKind = "checking"
+	LedgerAccountRequestKindCredit   LedgerAccountRequestKind = "credit"
+	LedgerAccountRequestKindLoan     LedgerAccountRequestKind = "loan"
+	LedgerAccountRequestKindMortgage LedgerAccountRequestKind = "mortgage"
+	LedgerAccountRequestKindOther    LedgerAccountRequestKind = "other"
+	LedgerAccountRequestKindSavings  LedgerAccountRequestKind = "savings"
+)
+
+// Valid indicates whether the value is a known member of the LedgerAccountRequestKind enum.
+func (e LedgerAccountRequestKind) Valid() bool {
+	switch e {
+	case LedgerAccountRequestKindCash:
+		return true
+	case LedgerAccountRequestKindChecking:
+		return true
+	case LedgerAccountRequestKindCredit:
+		return true
+	case LedgerAccountRequestKindLoan:
+		return true
+	case LedgerAccountRequestKindMortgage:
+		return true
+	case LedgerAccountRequestKindOther:
+		return true
+	case LedgerAccountRequestKindSavings:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerBudgetPeriod.
+const (
+	LedgerBudgetPeriodCustom LedgerBudgetPeriod = "custom"
+	LedgerBudgetPeriodMonth  LedgerBudgetPeriod = "month"
+	LedgerBudgetPeriodWeek   LedgerBudgetPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the LedgerBudgetPeriod enum.
+func (e LedgerBudgetPeriod) Valid() bool {
+	switch e {
+	case LedgerBudgetPeriodCustom:
+		return true
+	case LedgerBudgetPeriodMonth:
+		return true
+	case LedgerBudgetPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerBudgetRequestPeriod.
+const (
+	LedgerBudgetRequestPeriodCustom LedgerBudgetRequestPeriod = "custom"
+	LedgerBudgetRequestPeriodMonth  LedgerBudgetRequestPeriod = "month"
+	LedgerBudgetRequestPeriodWeek   LedgerBudgetRequestPeriod = "week"
+)
+
+// Valid indicates whether the value is a known member of the LedgerBudgetRequestPeriod enum.
+func (e LedgerBudgetRequestPeriod) Valid() bool {
+	switch e {
+	case LedgerBudgetRequestPeriodCustom:
+		return true
+	case LedgerBudgetRequestPeriodMonth:
+		return true
+	case LedgerBudgetRequestPeriodWeek:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerCategoryFlow.
+const (
+	LedgerCategoryFlowExpense LedgerCategoryFlow = "expense"
+	LedgerCategoryFlowIncome  LedgerCategoryFlow = "income"
+)
+
+// Valid indicates whether the value is a known member of the LedgerCategoryFlow enum.
+func (e LedgerCategoryFlow) Valid() bool {
+	switch e {
+	case LedgerCategoryFlowExpense:
+		return true
+	case LedgerCategoryFlowIncome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerCategoryRequestFlow.
+const (
+	LedgerCategoryRequestFlowExpense LedgerCategoryRequestFlow = "expense"
+	LedgerCategoryRequestFlowIncome  LedgerCategoryRequestFlow = "income"
+)
+
+// Valid indicates whether the value is a known member of the LedgerCategoryRequestFlow enum.
+func (e LedgerCategoryRequestFlow) Valid() bool {
+	switch e {
+	case LedgerCategoryRequestFlowExpense:
+		return true
+	case LedgerCategoryRequestFlowIncome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerReportLineFlow.
+const (
+	LedgerReportLineFlowExpense LedgerReportLineFlow = "expense"
+	LedgerReportLineFlowIncome  LedgerReportLineFlow = "income"
+)
+
+// Valid indicates whether the value is a known member of the LedgerReportLineFlow enum.
+func (e LedgerReportLineFlow) Valid() bool {
+	switch e {
+	case LedgerReportLineFlowExpense:
+		return true
+	case LedgerReportLineFlowIncome:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerTransactionStatus.
+const (
+	LedgerTransactionStatusCleared LedgerTransactionStatus = "cleared"
+	LedgerTransactionStatusPending LedgerTransactionStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the LedgerTransactionStatus enum.
+func (e LedgerTransactionStatus) Valid() bool {
+	switch e {
+	case LedgerTransactionStatusCleared:
+		return true
+	case LedgerTransactionStatusPending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerTransactionRequestStatus.
+const (
+	LedgerTransactionRequestStatusCleared LedgerTransactionRequestStatus = "cleared"
+	LedgerTransactionRequestStatusPending LedgerTransactionRequestStatus = "pending"
+)
+
+// Valid indicates whether the value is a known member of the LedgerTransactionRequestStatus enum.
+func (e LedgerTransactionRequestStatus) Valid() bool {
+	switch e {
+	case LedgerTransactionRequestStatusCleared:
+		return true
+	case LedgerTransactionRequestStatusPending:
 		return true
 	default:
 		return false
@@ -4330,6 +4666,27 @@ func (e ListChoreOccurrencesParamsTab) Valid() bool {
 	}
 }
 
+// Defines values for ListHealthEntriesParamsKind.
+const (
+	ListHealthEntriesParamsKindMeasure ListHealthEntriesParamsKind = "measure"
+	ListHealthEntriesParamsKindSleep   ListHealthEntriesParamsKind = "sleep"
+	ListHealthEntriesParamsKindWater   ListHealthEntriesParamsKind = "water"
+)
+
+// Valid indicates whether the value is a known member of the ListHealthEntriesParamsKind enum.
+func (e ListHealthEntriesParamsKind) Valid() bool {
+	switch e {
+	case ListHealthEntriesParamsKindMeasure:
+		return true
+	case ListHealthEntriesParamsKindSleep:
+		return true
+	case ListHealthEntriesParamsKindWater:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListHomeOffersParamsBox.
 const (
 	In  ListHomeOffersParamsBox = "in"
@@ -4479,6 +4836,51 @@ type AddHabitRequest struct {
 
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
+
+// AddHealthDoseRequest defines model for AddHealthDoseRequest.
+type AddHealthDoseRequest struct {
+	// At Left out means now.
+	At       *string                      `json:"at,omitempty"`
+	ChangeId string                       `json:"changeId"`
+	Note     *string                      `json:"note,omitempty"`
+	Outcome  *AddHealthDoseRequestOutcome `json:"outcome,omitempty"`
+}
+
+// AddHealthDoseRequestOutcome defines model for AddHealthDoseRequest.Outcome.
+type AddHealthDoseRequestOutcome string
+
+// AddHealthEntryRequest defines model for AddHealthEntryRequest.
+type AddHealthEntryRequest struct {
+	// At Left out means now.
+	At        *string                      `json:"at,omitempty"`
+	ChangeId  string                       `json:"changeId"`
+	Kind      AddHealthEntryRequestKind    `json:"kind"`
+	Metric    *string                      `json:"metric,omitempty"`
+	Nap       *bool                        `json:"nap,omitempty"`
+	Note      *string                      `json:"note,omitempty"`
+	Quality   *int                         `json:"quality,omitempty"`
+	Source    *AddHealthEntryRequestSource `json:"source,omitempty"`
+	StartedAt *string                      `json:"startedAt,omitempty"`
+	Unit      *string                      `json:"unit,omitempty"`
+	Value     *string                      `json:"value,omitempty"`
+}
+
+// AddHealthEntryRequestKind defines model for AddHealthEntryRequest.Kind.
+type AddHealthEntryRequestKind string
+
+// AddHealthEntryRequestSource defines model for AddHealthEntryRequest.Source.
+type AddHealthEntryRequestSource string
+
+// AddHealthMedicineRequest defines model for AddHealthMedicineRequest.
+type AddHealthMedicineRequest struct {
+	ChangeId      string  `json:"changeId"`
+	Dose          *string `json:"dose,omitempty"`
+	MinGapMinutes *int    `json:"minGapMinutes,omitempty"`
+	Name          string  `json:"name"`
+	Note          *string `json:"note,omitempty"`
+	RefillOn      *string `json:"refillOn,omitempty"`
+	StoppedOn     *string `json:"stoppedOn,omitempty"`
+}
 
 // AddImmichSourceRequest defines model for AddImmichSourceRequest.
 type AddImmichSourceRequest struct {
@@ -5679,6 +6081,31 @@ type ChatEdit struct {
 	Text string `json:"text"`
 }
 
+// ChatFileKinds defines model for ChatFileKinds.
+type ChatFileKinds struct {
+	Images       bool   `json:"images"`
+	MembershipId string `json:"membershipId"`
+	Name         string `json:"name"`
+	Pdfs         bool   `json:"pdfs"`
+
+	// Voice Whether this person may send voice messages.
+	Voice *bool `json:"voice,omitempty"`
+}
+
+// ChatFileKindsList defines model for ChatFileKindsList.
+type ChatFileKindsList struct {
+	Members []ChatFileKinds `json:"members"`
+}
+
+// ChatFileKindsSet defines model for ChatFileKindsSet.
+type ChatFileKindsSet struct {
+	Images bool `json:"images"`
+	Pdfs   bool `json:"pdfs"`
+
+	// Voice Whether this person may send voice messages. Leave out to keep it as it is.
+	Voice *bool `json:"voice,omitempty"`
+}
+
 // ChatInterval defines model for ChatInterval.
 type ChatInterval struct {
 	// EndAt Empty while supervision is on.
@@ -5836,8 +6263,17 @@ type ChatReviewRead struct {
 
 // ChatScheduleNew defines model for ChatScheduleNew.
 type ChatScheduleNew struct {
+	// AttachmentIds Files uploaded for chat (up to 5) to send with it. The file kinds the sender may send are checked again when it goes out. A repeating message cannot carry files.
+	AttachmentIds *[]string `json:"attachmentIds,omitempty"`
+
 	// ConversationId Needed when scheduling, ignored when changing.
 	ConversationId *string `json:"conversationId,omitempty"`
+
+	// Repeat daily, weekly or monthly, or leave out to send once. A monthly message sent on the 31st goes on the last day of shorter months.
+	Repeat *string `json:"repeat,omitempty"`
+
+	// RepeatUntil RFC 3339. When a repeating message stops. At most a year ahead, and a year if left out.
+	RepeatUntil *string `json:"repeatUntil,omitempty"`
 
 	// SendAt RFC 3339.
 	SendAt string `json:"sendAt"`
@@ -5847,11 +6283,18 @@ type ChatScheduleNew struct {
 // ChatScheduled defines model for ChatScheduled.
 type ChatScheduled struct {
 	ConversationId string `json:"conversationId"`
-	Id             string `json:"id"`
+
+	// Files Files that will go with it.
+	Files *[]ChatAttachment `json:"files,omitempty"`
+	Id    string            `json:"id"`
 
 	// Reason Why it is held or failed, in plain words.
 	Reason *string `json:"reason,omitempty"`
-	SendAt string  `json:"sendAt"`
+
+	// Repeat daily, weekly or monthly when it repeats.
+	Repeat      *string `json:"repeat,omitempty"`
+	RepeatUntil *string `json:"repeatUntil,omitempty"`
+	SendAt      string  `json:"sendAt"`
 
 	// State pending, held (waiting for the sender to look at it) or failed.
 	State string `json:"state"`
@@ -5870,6 +6313,15 @@ type ChatSend struct {
 
 	// Text May be empty when files are sent.
 	Text string `json:"text"`
+}
+
+// ChatSettings defines model for ChatSettings.
+type ChatSettings struct {
+	// DeleteMinutes How long after sending a person can delete it for everyone. 1440 by default.
+	DeleteMinutes int `json:"deleteMinutes"`
+
+	// EditMinutes How long after sending a person can edit their message. 30 by default.
+	EditMinutes int `json:"editMinutes"`
 }
 
 // ChatStart defines model for ChatStart.
@@ -7268,6 +7720,36 @@ type EditContactRequest struct {
 	Contact      ContactRequest `json:"contact"`
 }
 
+// EditHealthEntryRequest defines model for EditHealthEntryRequest.
+type EditHealthEntryRequest struct {
+	At           *string                       `json:"at,omitempty"`
+	BaseRevision int                           `json:"baseRevision"`
+	ChangeId     string                        `json:"changeId"`
+	Metric       *string                       `json:"metric,omitempty"`
+	Nap          *bool                         `json:"nap,omitempty"`
+	Note         *string                       `json:"note,omitempty"`
+	Quality      *int                          `json:"quality,omitempty"`
+	Source       *EditHealthEntryRequestSource `json:"source,omitempty"`
+	StartedAt    *string                       `json:"startedAt,omitempty"`
+	Unit         *string                       `json:"unit,omitempty"`
+	Value        *string                       `json:"value,omitempty"`
+}
+
+// EditHealthEntryRequestSource defines model for EditHealthEntryRequest.Source.
+type EditHealthEntryRequestSource string
+
+// EditHealthMedicineRequest defines model for EditHealthMedicineRequest.
+type EditHealthMedicineRequest struct {
+	BaseRevision  int     `json:"baseRevision"`
+	ChangeId      string  `json:"changeId"`
+	Dose          *string `json:"dose,omitempty"`
+	MinGapMinutes *int    `json:"minGapMinutes,omitempty"`
+	Name          *string `json:"name,omitempty"`
+	Note          *string `json:"note,omitempty"`
+	RefillOn      *string `json:"refillOn,omitempty"`
+	StoppedOn     *string `json:"stoppedOn,omitempty"`
+}
+
 // EditMaintenanceAssetRequest defines model for EditMaintenanceAssetRequest.
 type EditMaintenanceAssetRequest struct {
 	AddMeters    *[]MaintenanceMeterInput `json:"addMeters,omitempty"`
@@ -7876,6 +8358,92 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HealthDose defines model for HealthDose.
+type HealthDose struct {
+	// At RFC 3339.
+	At         string            `json:"at"`
+	Id         string            `json:"id"`
+	MedicineId string            `json:"medicineId"`
+	Note       *string           `json:"note,omitempty"`
+	Outcome    HealthDoseOutcome `json:"outcome"`
+}
+
+// HealthDoseOutcome defines model for HealthDose.Outcome.
+type HealthDoseOutcome string
+
+// HealthDoseAdded defines model for HealthDoseAdded.
+type HealthDoseAdded struct {
+	Dose HealthDose `json:"dose"`
+
+	// Warning Present when another dose taken is nearer than the time between doses the person set. The dose is kept either way.
+	Warning *string `json:"warning,omitempty"`
+}
+
+// HealthDoseList defines model for HealthDoseList.
+type HealthDoseList struct {
+	Doses []HealthDose `json:"doses"`
+}
+
+// HealthEntry defines model for HealthEntry.
+type HealthEntry struct {
+	// At When it was taken, RFC 3339. For sleep, when it ended.
+	At   string          `json:"at"`
+	Id   string          `json:"id"`
+	Kind HealthEntryKind `json:"kind"`
+
+	// Metric A known measure (weight, height, blood_pressure, blood_sugar, heart_rate, temperature, oxygen) or a name the person typed.
+	Metric   *string           `json:"metric,omitempty"`
+	Nap      *bool             `json:"nap,omitempty"`
+	Note     *string           `json:"note,omitempty"`
+	Quality  *int              `json:"quality,omitempty"`
+	Revision int               `json:"revision"`
+	Source   HealthEntrySource `json:"source"`
+
+	// StartedAt Sleep only. When it began.
+	StartedAt *string `json:"startedAt,omitempty"`
+
+	// Unit Exactly as typed, for example kg or oz.
+	Unit string `json:"unit"`
+
+	// Value Exactly as typed, for example 72.5 or 120/80.
+	Value string `json:"value"`
+}
+
+// HealthEntryKind defines model for HealthEntry.Kind.
+type HealthEntryKind string
+
+// HealthEntrySource defines model for HealthEntry.Source.
+type HealthEntrySource string
+
+// HealthEntryList defines model for HealthEntryList.
+type HealthEntryList struct {
+	Entries []HealthEntry `json:"entries"`
+}
+
+// HealthMedicine defines model for HealthMedicine.
+type HealthMedicine struct {
+	// Dose Exactly as typed, for example 5 ml.
+	Dose string `json:"dose"`
+	Id   string `json:"id"`
+
+	// MinGapMinutes The time between doses the person set, in minutes. 0 means none was set.
+	MinGapMinutes int    `json:"minGapMinutes"`
+	Name          string `json:"name"`
+	Note          string `json:"note"`
+
+	// RefillOn A day, or empty.
+	RefillOn string `json:"refillOn"`
+	Revision int    `json:"revision"`
+
+	// StoppedOn A day, or empty.
+	StoppedOn string `json:"stoppedOn"`
+}
+
+// HealthMedicineList defines model for HealthMedicineList.
+type HealthMedicineList struct {
+	Medicines []HealthMedicine `json:"medicines"`
+}
 
 // HomeBadges defines model for HomeBadges.
 type HomeBadges struct {
@@ -8501,6 +9069,314 @@ type LauncherWindow struct {
 	// End Before start runs overnight.
 	End   int `json:"end"`
 	Start int `json:"start"`
+}
+
+// LedgerAccount defines model for LedgerAccount.
+type LedgerAccount struct {
+	Archived bool `json:"archived"`
+
+	// Balance Opening balance plus every transaction, in minor units.
+	Balance int64 `json:"balance"`
+
+	// Cleared The same without pending transactions.
+	Cleared int64 `json:"cleared"`
+	Count   int   `json:"count"`
+
+	// Currency Three-letter code; every amount in the account is in whole minor units of it.
+	Currency string            `json:"currency"`
+	Id       string            `json:"id"`
+	Kind     LedgerAccountKind `json:"kind"`
+	Name     string            `json:"name"`
+	Opening  int64             `json:"opening"`
+}
+
+// LedgerAccountKind defines model for LedgerAccount.Kind.
+type LedgerAccountKind string
+
+// LedgerAccountList defines model for LedgerAccountList.
+type LedgerAccountList struct {
+	Accounts   []LedgerAccount       `json:"accounts"`
+	Currencies []LedgerCurrency      `json:"currencies"`
+	Totals     []LedgerCurrencyTotal `json:"totals"`
+}
+
+// LedgerAccountRequest defines model for LedgerAccountRequest.
+type LedgerAccountRequest struct {
+	ChangeId string                   `json:"changeId"`
+	Currency string                   `json:"currency"`
+	Kind     LedgerAccountRequestKind `json:"kind"`
+	Name     string                   `json:"name"`
+	Opening  *int64                   `json:"opening,omitempty"`
+}
+
+// LedgerAccountRequestKind defines model for LedgerAccountRequest.Kind.
+type LedgerAccountRequestKind string
+
+// LedgerAccountUpdate defines model for LedgerAccountUpdate.
+type LedgerAccountUpdate struct {
+	Archived *bool  `json:"archived,omitempty"`
+	ChangeId string `json:"changeId"`
+	Name     string `json:"name"`
+}
+
+// LedgerBudget defines model for LedgerBudget.
+type LedgerBudget struct {
+	Archived bool               `json:"archived"`
+	Currency string             `json:"currency"`
+	End      *string            `json:"end,omitempty"`
+	Id       string             `json:"id"`
+	Lines    []LedgerBudgetLine `json:"lines"`
+	Name     string             `json:"name"`
+	Period   LedgerBudgetPeriod `json:"period"`
+	Rollover bool               `json:"rollover"`
+
+	// Since First day that counts toward a rollover.
+	Since *string `json:"since,omitempty"`
+	Start *string `json:"start,omitempty"`
+}
+
+// LedgerBudgetPeriod defines model for LedgerBudget.Period.
+type LedgerBudgetPeriod string
+
+// LedgerBudgetLine defines model for LedgerBudgetLine.
+type LedgerBudgetLine struct {
+	CategoryId string `json:"categoryId"`
+
+	// Limit Minor units planned for the category in one period.
+	Limit int64 `json:"limit"`
+}
+
+// LedgerBudgetList defines model for LedgerBudgetList.
+type LedgerBudgetList struct {
+	Budgets []LedgerBudget `json:"budgets"`
+}
+
+// LedgerBudgetReport defines model for LedgerBudgetReport.
+type LedgerBudgetReport struct {
+	Actual     LedgerFlows        `json:"actual"`
+	BudgetId   string             `json:"budgetId"`
+	Currency   string             `json:"currency"`
+	End        string             `json:"end"`
+	Lines      []LedgerReportLine `json:"lines"`
+	Planned    LedgerFlows        `json:"planned"`
+	Start      string             `json:"start"`
+	Unassigned LedgerFlows        `json:"unassigned"`
+}
+
+// LedgerBudgetRequest defines model for LedgerBudgetRequest.
+type LedgerBudgetRequest struct {
+	Archived *bool                     `json:"archived,omitempty"`
+	ChangeId string                    `json:"changeId"`
+	Currency string                    `json:"currency"`
+	End      *string                   `json:"end,omitempty"`
+	Lines    []LedgerBudgetLine        `json:"lines"`
+	Name     string                    `json:"name"`
+	Period   LedgerBudgetRequestPeriod `json:"period"`
+	Rollover *bool                     `json:"rollover,omitempty"`
+	Since    *string                   `json:"since,omitempty"`
+	Start    *string                   `json:"start,omitempty"`
+}
+
+// LedgerBudgetRequestPeriod defines model for LedgerBudgetRequest.Period.
+type LedgerBudgetRequestPeriod string
+
+// LedgerCategory defines model for LedgerCategory.
+type LedgerCategory struct {
+	Archived bool               `json:"archived"`
+	Flow     LedgerCategoryFlow `json:"flow"`
+	Id       string             `json:"id"`
+	Name     string             `json:"name"`
+	ParentId *string            `json:"parentId,omitempty"`
+}
+
+// LedgerCategoryFlow defines model for LedgerCategory.Flow.
+type LedgerCategoryFlow string
+
+// LedgerCategoryList defines model for LedgerCategoryList.
+type LedgerCategoryList struct {
+	Categories []LedgerCategory `json:"categories"`
+}
+
+// LedgerCategoryRequest defines model for LedgerCategoryRequest.
+type LedgerCategoryRequest struct {
+	ChangeId string                    `json:"changeId"`
+	Flow     LedgerCategoryRequestFlow `json:"flow"`
+	Name     string                    `json:"name"`
+	ParentId *string                   `json:"parentId,omitempty"`
+}
+
+// LedgerCategoryRequestFlow defines model for LedgerCategoryRequest.Flow.
+type LedgerCategoryRequestFlow string
+
+// LedgerCategoryUpdate defines model for LedgerCategoryUpdate.
+type LedgerCategoryUpdate struct {
+	Archived *bool  `json:"archived,omitempty"`
+	ChangeId string `json:"changeId"`
+	Name     string `json:"name"`
+}
+
+// LedgerContribution defines model for LedgerContribution.
+type LedgerContribution struct {
+	Amount int64   `json:"amount"`
+	Date   string  `json:"date"`
+	GoalId string  `json:"goalId"`
+	Id     string  `json:"id"`
+	Note   *string `json:"note,omitempty"`
+}
+
+// LedgerContributionList defines model for LedgerContributionList.
+type LedgerContributionList struct {
+	Contributions []LedgerContribution `json:"contributions"`
+}
+
+// LedgerContributionRequest defines model for LedgerContributionRequest.
+type LedgerContributionRequest struct {
+	Amount   int64   `json:"amount"`
+	ChangeId string  `json:"changeId"`
+	Date     string  `json:"date"`
+	Note     *string `json:"note,omitempty"`
+}
+
+// LedgerCurrency defines model for LedgerCurrency.
+type LedgerCurrency struct {
+	Code string `json:"code"`
+
+	// Digits Digits after the decimal point; 2 for cents.
+	Digits int `json:"digits"`
+}
+
+// LedgerCurrencyTotal defines model for LedgerCurrencyTotal.
+type LedgerCurrencyTotal struct {
+	Balance  int64  `json:"balance"`
+	Cleared  int64  `json:"cleared"`
+	Currency string `json:"currency"`
+}
+
+// LedgerFlows defines model for LedgerFlows.
+type LedgerFlows struct {
+	Expense int64 `json:"expense"`
+	Income  int64 `json:"income"`
+}
+
+// LedgerGoal defines model for LedgerGoal.
+type LedgerGoal struct {
+	Archived bool    `json:"archived"`
+	Currency string  `json:"currency"`
+	Deadline *string `json:"deadline,omitempty"`
+	Id       string  `json:"id"`
+	Name     string  `json:"name"`
+
+	// Permille How far along, 0 to 1000.
+	Permille int `json:"permille"`
+
+	// Plan What to put by each remaining month, the deadline's month last; adds up to remaining exactly.
+	Plan      *[]int64 `json:"plan,omitempty"`
+	Reached   bool     `json:"reached"`
+	Remaining int64    `json:"remaining"`
+	Saved     int64    `json:"saved"`
+	Target    int64    `json:"target"`
+}
+
+// LedgerGoalList defines model for LedgerGoalList.
+type LedgerGoalList struct {
+	Goals []LedgerGoal `json:"goals"`
+}
+
+// LedgerGoalRequest defines model for LedgerGoalRequest.
+type LedgerGoalRequest struct {
+	Archived *bool  `json:"archived,omitempty"`
+	ChangeId string `json:"changeId"`
+
+	// Currency Needed to make a goal; ignored when changing.
+	Currency *string `json:"currency,omitempty"`
+	Deadline *string `json:"deadline,omitempty"`
+	Name     string  `json:"name"`
+	Target   int64   `json:"target"`
+}
+
+// LedgerReportLine defines model for LedgerReportLine.
+type LedgerReportLine struct {
+	// Actual Money spent for an expense line, received for an income one.
+	Actual int64 `json:"actual"`
+
+	// Available The limit plus the carry.
+	Available int64 `json:"available"`
+
+	// Carry What earlier periods left unspent, when rollover is on.
+	Carry      int64                `json:"carry"`
+	CategoryId string               `json:"categoryId"`
+	Flow       LedgerReportLineFlow `json:"flow"`
+
+	// Left Available minus actual; negative when over.
+	Left  int64 `json:"left"`
+	Limit int64 `json:"limit"`
+}
+
+// LedgerReportLineFlow defines model for LedgerReportLine.Flow.
+type LedgerReportLineFlow string
+
+// LedgerSplit defines model for LedgerSplit.
+type LedgerSplit struct {
+	Amount     int64  `json:"amount"`
+	CategoryId string `json:"categoryId"`
+}
+
+// LedgerTransaction defines model for LedgerTransaction.
+type LedgerTransaction struct {
+	AccountId string `json:"accountId"`
+
+	// Amount Signed minor units: money in is positive.
+	Amount     int64                   `json:"amount"`
+	CategoryId *string                 `json:"categoryId,omitempty"`
+	Currency   string                  `json:"currency"`
+	Date       string                  `json:"date"`
+	Id         string                  `json:"id"`
+	Note       *string                 `json:"note,omitempty"`
+	Payee      *string                 `json:"payee,omitempty"`
+	Splits     *[]LedgerSplit          `json:"splits,omitempty"`
+	Status     LedgerTransactionStatus `json:"status"`
+
+	// TransferId Set on both sides of a transfer.
+	TransferId *string `json:"transferId,omitempty"`
+}
+
+// LedgerTransactionStatus defines model for LedgerTransaction.Status.
+type LedgerTransactionStatus string
+
+// LedgerTransactionList defines model for LedgerTransactionList.
+type LedgerTransactionList struct {
+	Transactions []LedgerTransaction `json:"transactions"`
+}
+
+// LedgerTransactionRequest defines model for LedgerTransactionRequest.
+type LedgerTransactionRequest struct {
+	// AccountId Needed to add; ignored when changing.
+	AccountId  *string `json:"accountId,omitempty"`
+	Amount     int64   `json:"amount"`
+	CategoryId *string `json:"categoryId,omitempty"`
+	ChangeId   string  `json:"changeId"`
+	Date       string  `json:"date"`
+	Note       *string `json:"note,omitempty"`
+	Payee      *string `json:"payee,omitempty"`
+
+	// SplitEvenly Category ids to share the amount across; the parts add up exactly.
+	SplitEvenly *[]string                       `json:"splitEvenly,omitempty"`
+	Splits      *[]LedgerSplit                  `json:"splits,omitempty"`
+	Status      *LedgerTransactionRequestStatus `json:"status,omitempty"`
+}
+
+// LedgerTransactionRequestStatus defines model for LedgerTransactionRequest.Status.
+type LedgerTransactionRequestStatus string
+
+// LedgerTransferRequest defines model for LedgerTransferRequest.
+type LedgerTransferRequest struct {
+	// Amount Above zero, in the minor units of the shared currency.
+	Amount        int64   `json:"amount"`
+	ChangeId      string  `json:"changeId"`
+	Date          string  `json:"date"`
+	FromAccountId string  `json:"fromAccountId"`
+	Note          *string `json:"note,omitempty"`
+	ToAccountId   string  `json:"toAccountId"`
 }
 
 // LinkMaintenanceDocumentRequest defines model for LinkMaintenanceDocumentRequest.
@@ -12238,6 +13114,18 @@ type ListFeedPostsParams struct {
 	Limit  *int       `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListHealthEntriesParams defines parameters for ListHealthEntries.
+type ListHealthEntriesParams struct {
+	Kind   *ListHealthEntriesParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Metric *string                      `form:"metric,omitempty" json:"metric,omitempty"`
+	Since  *string                      `form:"since,omitempty" json:"since,omitempty"`
+	Until  *string                      `form:"until,omitempty" json:"until,omitempty"`
+	Limit  *int                         `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListHealthEntriesParamsKind defines parameters for ListHealthEntries.
+type ListHealthEntriesParamsKind string
+
 // GetHomeParams defines parameters for GetHome.
 type GetHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
@@ -12271,6 +13159,24 @@ type RevokeLauncherAccessParams struct {
 // ListLauncherRequestsParams defines parameters for ListLauncherRequests.
 type ListLauncherRequestsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
+// GetLedgerBudgetReportParams defines parameters for GetLedgerBudgetReport.
+type GetLedgerBudgetReportParams struct {
+	// Day Any day in the period, such as 2026-12-24.
+	Day *string `form:"day,omitempty" json:"day,omitempty"`
+}
+
+// ListLedgerTransactionsParams defines parameters for ListLedgerTransactions.
+type ListLedgerTransactionsParams struct {
+	AccountId *string `form:"accountId,omitempty" json:"accountId,omitempty"`
+
+	// From First day, such as 2026-12-01.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last day, inclusive.
+	To    *string `form:"to,omitempty" json:"to,omitempty"`
+	Limit *int    `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeleteLocationHistoryParams defines parameters for DeleteLocationHistory.
@@ -12572,6 +13478,9 @@ type SendChatMessageJSONRequestBody = ChatSend
 // AddChatPeopleJSONRequestBody defines body for AddChatPeople for application/json ContentType.
 type AddChatPeopleJSONRequestBody = ChatAddPeople
 
+// SetChatFileKindsJSONRequestBody defines body for SetChatFileKinds for application/json ContentType.
+type SetChatFileKindsJSONRequestBody = ChatFileKindsSet
+
 // EditChatMessageJSONRequestBody defines body for EditChatMessage for application/json ContentType.
 type EditChatMessageJSONRequestBody = ChatEdit
 
@@ -12595,6 +13504,9 @@ type ScheduleChatMessageJSONRequestBody = ChatScheduleNew
 
 // EditChatScheduledJSONRequestBody defines body for EditChatScheduled for application/json ContentType.
 type EditChatScheduledJSONRequestBody = ChatScheduleNew
+
+// SetChatSettingsJSONRequestBody defines body for SetChatSettings for application/json ContentType.
+type SetChatSettingsJSONRequestBody = ChatSettings
 
 // SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
 type SetChatSupervisionJSONRequestBody = ChatSupervisionSet
@@ -12761,6 +13673,21 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
+// AddHealthEntryJSONRequestBody defines body for AddHealthEntry for application/json ContentType.
+type AddHealthEntryJSONRequestBody = AddHealthEntryRequest
+
+// EditHealthEntryJSONRequestBody defines body for EditHealthEntry for application/json ContentType.
+type EditHealthEntryJSONRequestBody = EditHealthEntryRequest
+
+// AddHealthMedicineJSONRequestBody defines body for AddHealthMedicine for application/json ContentType.
+type AddHealthMedicineJSONRequestBody = AddHealthMedicineRequest
+
+// EditHealthMedicineJSONRequestBody defines body for EditHealthMedicine for application/json ContentType.
+type EditHealthMedicineJSONRequestBody = EditHealthMedicineRequest
+
+// AddHealthDoseJSONRequestBody defines body for AddHealthDose for application/json ContentType.
+type AddHealthDoseJSONRequestBody = AddHealthDoseRequest
+
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest
 
@@ -12817,6 +13744,42 @@ type AskLauncherJSONRequestBody = AskLauncherRequest
 
 // AnswerLauncherRequestJSONRequestBody defines body for AnswerLauncherRequest for application/json ContentType.
 type AnswerLauncherRequestJSONRequestBody = AnswerLauncherRequest
+
+// CreateLedgerAccountJSONRequestBody defines body for CreateLedgerAccount for application/json ContentType.
+type CreateLedgerAccountJSONRequestBody = LedgerAccountRequest
+
+// UpdateLedgerAccountJSONRequestBody defines body for UpdateLedgerAccount for application/json ContentType.
+type UpdateLedgerAccountJSONRequestBody = LedgerAccountUpdate
+
+// CreateLedgerBudgetJSONRequestBody defines body for CreateLedgerBudget for application/json ContentType.
+type CreateLedgerBudgetJSONRequestBody = LedgerBudgetRequest
+
+// UpdateLedgerBudgetJSONRequestBody defines body for UpdateLedgerBudget for application/json ContentType.
+type UpdateLedgerBudgetJSONRequestBody = LedgerBudgetRequest
+
+// CreateLedgerCategoryJSONRequestBody defines body for CreateLedgerCategory for application/json ContentType.
+type CreateLedgerCategoryJSONRequestBody = LedgerCategoryRequest
+
+// UpdateLedgerCategoryJSONRequestBody defines body for UpdateLedgerCategory for application/json ContentType.
+type UpdateLedgerCategoryJSONRequestBody = LedgerCategoryUpdate
+
+// CreateLedgerGoalJSONRequestBody defines body for CreateLedgerGoal for application/json ContentType.
+type CreateLedgerGoalJSONRequestBody = LedgerGoalRequest
+
+// UpdateLedgerGoalJSONRequestBody defines body for UpdateLedgerGoal for application/json ContentType.
+type UpdateLedgerGoalJSONRequestBody = LedgerGoalRequest
+
+// AddLedgerContributionJSONRequestBody defines body for AddLedgerContribution for application/json ContentType.
+type AddLedgerContributionJSONRequestBody = LedgerContributionRequest
+
+// AddLedgerTransactionJSONRequestBody defines body for AddLedgerTransaction for application/json ContentType.
+type AddLedgerTransactionJSONRequestBody = LedgerTransactionRequest
+
+// UpdateLedgerTransactionJSONRequestBody defines body for UpdateLedgerTransaction for application/json ContentType.
+type UpdateLedgerTransactionJSONRequestBody = LedgerTransactionRequest
+
+// AddLedgerTransferJSONRequestBody defines body for AddLedgerTransfer for application/json ContentType.
+type AddLedgerTransferJSONRequestBody = LedgerTransferRequest
 
 // PauseLocationSharingJSONRequestBody defines body for PauseLocationSharing for application/json ContentType.
 type PauseLocationSharingJSONRequestBody = LocationPause

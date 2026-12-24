@@ -33,6 +33,15 @@ let blockedNow = false;
 let schedNow = null;
 let pinNow = false;
 let log = [{ id: 'x1', senderId: 'm2', sender: 'Casey', kind: 'message', text: 'Pizza tonight?', sentAt: '2026-12-23T10:00:00.000Z', mine: false }];
+await page.addInitScript(() => {
+  // A recorder that stops with a few bytes, so the recording flow can be checked without a microphone.
+  navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+  window.MediaRecorder = class {
+    constructor() { this.mimeType = 'audio/webm'; this.state = 'inactive'; }
+    start() { this.state = 'recording'; }
+    stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3])], { type: 'audio/webm' }) }); this.onstop?.(); }
+  };
+});
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -50,7 +59,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages' && req.method() === 'GET') return json({ messages: [...log].reverse() });
   if (u.pathname === '/v1/groups/g1/chat/conversations/c2/messages') return json({ messages: [{ id: 'y1', senderId: 'm3', sender: 'Sam', kind: 'message', text: 'Seen only by supervision', sentAt: '2026-12-23T10:05:00.000Z', mine: false }] });
   if (u.pathname === '/v1/groups/g1/blobs') { calls.push(`UPLOAD ${u.searchParams.get('purpose')} ${u.searchParams.get('name')}`); return json({ id: 'blob_a1', purpose: 'chat', contentType: 'image/png', name: 'lake.png', size: 4, sha256: 'x', state: 'pending', createdAt: new Date().toISOString() }, 201); }
-  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}${(b.attachmentIds ?? []).map((i) => ' +' + i).join('')}`); log.push({ id: log.length === 1 ? 'x2' : 'y' + log.length, senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: new Date().toISOString(), mine: true }); return json(log[log.length - 1], 201); }
+  if (u.pathname === '/v1/groups/g1/chat/conversations/c1/messages') { const b = req.postDataJSON(); calls.push(`SEND ${b.text}${(b.attachmentIds ?? []).map((i) => ' +' + i).join('')}`); log.push({ id: log.length === 1 ? 'x2' : 'y' + log.length, senderId: 'm1', sender: 'Robin', kind: 'message', text: b.text, sentAt: new Date().toISOString(), mine: true, ...(b.text === '' && (b.attachmentIds ?? []).length > 0 ? { attachments: [{ id: 'au1', name: 'Voice message.webm', contentType: 'audio/webm', size: 7 }] } : {}) }); return json(log[log.length - 1], 201); }
+  if (u.pathname.endsWith('/attachments/au1')) { calls.push('PLAY'); return route.fulfill({ status: 200, contentType: 'audio/webm', body: Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 1, 2, 3]) }); }
   if (u.pathname === '/v1/groups/g1/chat/messages/x2' && req.method() === 'PATCH') { const b = req.postDataJSON(); calls.push(`EDIT ${b.text}`); const m = log.find((x) => x.id === 'x2'); m.text = b.text; m.edited = true; return json(m); }
   if (u.pathname === '/v1/groups/g1/chat/messages/x2' && req.method() === 'DELETE') { calls.push(`DELETE ${u.searchParams.get('scope')}`); const m = log.find((x) => x.id === 'x2'); if (u.searchParams.get('scope') === 'everyone') { m.deleted = true; m.text = ''; } else log = log.filter((x) => x.id !== 'x2'); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/messages/x2/versions') return json({ versions: [{ text: 'Yes please', replacedAt: new Date().toISOString() }] });
@@ -63,8 +73,11 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/chat/conversations/c1/pins') return json({ pins: pinNow ? [{ id: 'pin1', message: log[0], shared: true, pinnedBy: 'Robin', createdAt: new Date().toISOString() }] : [] });
   if (u.pathname === '/v1/groups/g1/chat/pins') { const b = req.postDataJSON(); pinNow = true; calls.push(`PIN ${b.messageId} ${b.shared}${b.expiresAt ? ' expires' : ''}`); return json({ id: 'pin1' }, 201); }
   if (u.pathname === '/v1/groups/g1/chat/pins/pin1') { pinNow = false; calls.push('UNPIN'); return route.fulfill({ status: 204 }); }
-  if (u.pathname === '/v1/groups/g1/chat/scheduled') { if (req.method() === 'POST') { const b = req.postDataJSON(); schedNow = { id: 'sch1', conversationId: b.conversationId, text: b.text, sendAt: b.sendAt, state: 'pending' }; calls.push(`SCHEDULE ${b.text}`); return json(schedNow, 201); } return json({ scheduled: schedNow ? [schedNow] : [] }); }
+  if (u.pathname === '/v1/groups/g1/chat/scheduled') { if (req.method() === 'POST') { const b = req.postDataJSON(); schedNow = { id: 'sch1', conversationId: b.conversationId, text: b.text, sendAt: b.sendAt, state: 'pending', ...(b.repeat ? { repeat: b.repeat } : {}) }; calls.push(`SCHEDULE ${b.text}${b.repeat ? ' REPEAT ' + b.repeat : ''}`); return json(schedNow, 201); } return json({ scheduled: schedNow ? [schedNow] : [] }); }
   if (u.pathname === '/v1/groups/g1/chat/scheduled/sch1') { calls.push(req.method() === 'DELETE' ? 'SCHEDCANCEL' : 'SCHEDEDIT'); if (req.method() === 'DELETE') schedNow = null; return route.fulfill({ status: 204 }); }
+  if (u.pathname === '/v1/groups/g1/chat/settings') { if (req.method() === 'PUT') { const b = req.postDataJSON(); calls.push(`WINDOWS ${b.editMinutes} ${b.deleteMinutes}`); return json(b); } return json({ editMinutes: 30, deleteMinutes: 1440 }); }
+  if (u.pathname === '/v1/groups/g1/chat/file-kinds') return json({ members: [{ membershipId: 'm2', name: 'Casey', images: true, pdfs: true }] });
+  if (u.pathname.startsWith('/v1/groups/g1/chat/file-kinds/')) { const b = req.postDataJSON(); calls.push(`KINDS ${u.pathname.split('/').pop()} ${b.images} ${b.pdfs}`); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/blocks') return json({ blocked: blockedNow ? [{ membershipId: 'm2', name: 'Casey' }] : [] });
   if (u.pathname === '/v1/groups/g1/chat/blocks/m2') { const b = req.postDataJSON(); blockedNow = b.blocked; calls.push(`BLOCK ${b.blocked}`); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/chat/moderators') return json({ moderators: [{ membershipId: 'm1', name: 'Robin' }] });
@@ -89,13 +102,25 @@ await page.getByRole('textbox', { name: 'Message' }).fill('Look');
 await page.getByRole('button', { name: 'Send' }).click();
 await page.waitForSelector('text=Look');
 check(calls.includes('UPLOAD chat lake.png') && calls.includes('SEND Look +blob_a1'), 'the file is uploaded for chat and sent with the message: ' + calls.join('|'));
+check((await text()).includes('FamLogic does not turn it into text'), 'the form explains voice messages');
+await page.getByRole('button', { name: 'Record a voice message' }).click();
+await page.getByRole('button', { name: 'Stop' }).click();
+await page.getByRole('button', { name: 'Remove Voice message.webm' }).waitFor();
+check(await page.locator('audio[aria-label^="Your recording"]').count() === 1, 'a recording can be listened to before it is sent');
+await page.getByRole('textbox', { name: 'Message' }).fill('');
+await page.getByRole('button', { name: 'Send' }).click();
+await page.waitForFunction(() => !document.body.innerText.includes('Remove Voice message.webm'));
+check(calls.includes('UPLOAD chat Voice message.webm') && calls.some((c) => c === 'SEND  +blob_a1'), 'the recording is uploaded for chat and sent alone: ' + calls.join('|'));
+await page.getByRole('button', { name: /^Play voice message from you/ }).click();
+await page.locator('audio[aria-label^="Voice message from"]').waitFor();
+check(calls.includes('PLAY'), 'a voice message is fetched and played in the page');
 const yes = page.getByRole('listitem').filter({ hasText: 'Yes please' });
 await yes.getByRole('button', { name: 'React with Thumbs up' }).click();
 await page.waitForSelector('button[aria-pressed="true"]');
 check(calls.includes('REACT \u{1F44D} true'), 'a reaction was sent: ' + calls.join('|'));
 await yes.getByRole('button', { name: 'Edit', exact: true }).click();
 await page.getByRole('textbox', { name: 'Edit message' }).fill('Yes, at seven');
-await page.getByRole('button', { name: 'Save' }).click();
+await page.getByRole('button', { name: 'Save', exact: true }).click();
 await page.waitForSelector('text=Yes, at seven');
 check(calls.includes('EDIT Yes, at seven'), 'an edit was sent');
 check((await text()).includes('(Edited)'), 'an edited message is labelled Edited');
@@ -117,15 +142,17 @@ check(calls.includes('REPORT Not kind'), 'a report was sent');
 await page.getByRole('textbox', { name: 'Message' }).fill('Happy birthday');
 await page.getByLabel('Send later (optional)').fill('2027-01-05T08:00');
 check((await text()).includes('if the people who would receive it have changed'), 'scheduling explains the check at delivery');
+await page.getByRole('combobox', { name: /^Repeat/ }).selectOption('weekly');
+check((await text()).includes('A repeating message cannot carry files'), 'a repeat explains it cannot carry files');
 await page.getByRole('button', { name: 'Schedule', exact: true }).click();
 await page.waitForSelector('text=Scheduled messages');
-check(calls.includes('SCHEDULE Happy birthday') && (await text()).includes('Waiting for its time'), 'a message was scheduled and listed');
+check(calls.includes('SCHEDULE Happy birthday REPEAT weekly') && (await text()).includes('Waiting for its time') && (await text()).includes('Every week'), 'a repeating message was scheduled and listed with its repeat');
 await page.getByRole('button', { name: 'Cancel this message' }).click();
 await page.waitForFunction(() => !document.body.innerText.includes('Waiting for its time'));
 check(calls.includes('SCHEDCANCEL'), 'cancelling was sent');
 const pizza = page.getByRole('listitem').filter({ hasText: 'Pizza tonight?' });
 await pizza.getByRole('button', { name: 'Pin', exact: true }).click();
-await page.getByRole('spinbutton').fill('3');
+await page.getByRole('spinbutton', { name: 'Keep it pinned' }).fill('3');
 await page.getByRole('button', { name: 'Pin for everyone' }).click();
 await page.waitForSelector('section[aria-label="Pinned messages"]');
 check(calls.includes('PIN x1 true expires'), 'a pin for everyone with an end was sent: ' + calls.join('|'));
@@ -152,6 +179,13 @@ await page.waitForSelector('text=Seen only by supervision');
 check((await text()).includes('You can read this only through Chat Supervision. You cannot write in it.'), 'a guardian reading through supervision is told it is read only');
 check((await page.getByRole('textbox', { name: 'Message' }).count()) === 0, 'there is no box to write in a conversation read only through supervision');
 check((await text()).includes('Casey (Younger Child, not supervised)'), 'a Younger Child who is not supervised is flagged next to Turn on');
+await page.getByLabel('Minutes to edit a message').fill('10');
+await page.getByRole('button', { name: 'Save windows' }).click();
+await page.waitForSelector('text=Saved.');
+check(calls.includes('WINDOWS 10 1440'), 'the edit window was saved: ' + calls.join('|'));
+await page.getByRole('checkbox', { name: 'PDFs' }).uncheck();
+await page.waitForFunction(() => document.body.innerText.includes('Saved.'));
+check(calls.includes('KINDS m2 true false'), 'a member was limited to pictures');
 await page.getByRole('button', { name: 'Turn on for Casey' }).click();
 await page.waitForSelector('text=Supervision is on.');
 check(calls.includes('SUPERVISE true'), 'supervision was turned on');

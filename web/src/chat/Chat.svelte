@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { addPeopleExplainer, attachmentExplainer, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
+  import { clock, isVoice, maxVoiceSeconds, voiceExplainer, repeatChoices, repeatExplainer, repeatLabel, addPeopleExplainer, attachmentExplainer, settingsExplainer, windowLabel, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -16,6 +16,13 @@
   let messages = $state<ChatMessage[]>([]);
   let text = $state('');
   let picked = $state<File[]>([]);
+  let recording = $state(false);
+  let recSeconds = $state(0);
+  let recUrl = $state('');
+  let recorder: MediaRecorder | null = null;
+  let recTimer: ReturnType<typeof setInterval> | undefined;
+  let playing = $state<Record<string, string>>({});
+  const canRecord = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== 'undefined';
   let withIds = $state<string[]>([]);
   let title = $state('');
   let sup = $state<ChatSupervision | null>(null);
@@ -32,12 +39,19 @@
   let reason = $state('');
   let reports = $state<ChatReport[]>([]);
   let pins = $state<ChatPin[]>([]);
+  let windows = $state({ editMinutes: 30, deleteMinutes: 1440 });
+  let editMin = $state('30');
+  let deleteMin = $state('1440');
+  let fileKinds = $state<{ membershipId: string; name: string; images: boolean; pdfs: boolean; voice?: boolean }[]>([]);
   let adding = $state(false);
   let addIds = $state<string[]>([]);
   let later = $state('');
   let scheduled = $state<ChatScheduled[]>([]);
   let editingSched = $state('');
   let schedText = $state('');
+  let repeat = $state('');
+  let repeatUntil = $state('');
+  let schedRepeat = $state('');
   let schedWhen = $state('');
   let pinning = $state('');
   let pinDays = $state('');
@@ -73,6 +87,10 @@
       members = m.members;
       conversations = c.conversations;
       sup = s;
+      windows = await api.chatSettings(group.groupId).catch(() => windows);
+      editMin = String(windows.editMinutes);
+      deleteMin = String(windows.deleteMinutes);
+      fileKinds = group.isGroupAdmin ? (await api.chatFileKinds(group.groupId).catch(() => ({ members: [] }))).members : [];
       scheduled = (await api.chatScheduled(group.groupId).catch(() => ({ scheduled: [] }))).scheduled;
       blocked = (await api.chatBlocks(group.groupId).catch(() => ({ blocked: [] }))).blocked;
       moderators = (await api.chatModerators(group.groupId).catch(() => ({ moderators: [] }))).moderators;
@@ -163,15 +181,22 @@
     act('schedule', async () => {
       const at = whenToIso(later);
       if (!at) throw new ApiError('Choose the date and time to send it.', 400);
-      await api.scheduleChat(group.groupId, openId, text, at);
+      if (repeat !== '' && picked.length > 0) throw new ApiError('A repeating message cannot carry files. Remove the files or send it once.', 400);
+      const until = repeat !== '' ? whenToIso(repeatUntil) : '';
+      const ids: string[] = [];
+      for (const f of picked) ids.push((await api.uploadBlob(group.groupId, 'chat', f)).id);
+      await api.scheduleChat(group.groupId, openId, text, at, { ...(ids.length > 0 ? { attachmentIds: ids } : {}), ...(repeat !== '' ? { repeat } : {}), ...(until ? { repeatUntil: until } : {}) });
       text = '';
       later = '';
+      repeat = '';
+      repeatUntil = '';
+      picked = [];
     }, 'Scheduled. You can change or cancel it under Scheduled messages.');
   const saveSched = (id: string) =>
     act(`es${id}`, async () => {
       const at = whenToIso(schedWhen);
       if (!at) throw new ApiError('Choose the date and time to send it.', 400);
-      await api.editScheduledChat(group.groupId, id, schedText, at);
+      await api.editScheduledChat(group.groupId, id, schedText, at, schedRepeat !== '' ? { repeat: schedRepeat } : {});
       editingSched = '';
     }, 'Saved.');
   const addPeople = () =>
@@ -186,6 +211,52 @@
       await api.leaveChat(group.groupId, openId);
       openId = '';
     }, 'You left the conversation.');
+  const stopTimer = () => {
+    if (recTimer) clearInterval(recTimer);
+    recTimer = undefined;
+  };
+  const startRecording = async () => {
+    error = '';
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const chunks: Blob[] = [];
+      const r = new MediaRecorder(stream);
+      r.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+      r.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        stopTimer();
+        recording = false;
+        const type = r.mimeType || 'audio/webm';
+        const ext = type.includes('ogg') ? 'ogg' : type.includes('mp4') ? 'm4a' : 'webm';
+        const file = new File(chunks, `Voice message.${ext}`, { type });
+        picked = [file];
+        if (recUrl) URL.revokeObjectURL(recUrl);
+        recUrl = URL.createObjectURL(file);
+      };
+      recorder = r;
+      recSeconds = 0;
+      recording = true;
+      r.start();
+      recTimer = setInterval(() => {
+        recSeconds += 1;
+        if (recSeconds >= maxVoiceSeconds) recorder?.stop();
+      }, 1000);
+    } catch {
+      recording = false;
+      error = 'The microphone could not be used. Allow microphone access for this page and try again.';
+    }
+  };
+  const stopRecording = () => recorder?.stop();
+  const discardRecording = () => {
+    if (recUrl) URL.revokeObjectURL(recUrl);
+    recUrl = '';
+    picked = [];
+  };
+  const playVoice = (messageId: string, at: { id: string }) =>
+    act(`f${at.id}`, async () => {
+      const blob = await api.chatAttachment(group.groupId, messageId, at.id);
+      playing = { ...playing, [at.id]: URL.createObjectURL(blob) };
+    }, '');
   const send = () =>
     act('send', async () => {
       const ids: string[] = [];
@@ -193,6 +264,8 @@
       await api.sendChat(group.groupId, openId, text, ids);
       text = '';
       picked = [];
+      if (recUrl) URL.revokeObjectURL(recUrl);
+      recUrl = '';
     }, '');
   const start = () =>
     act('start', async () => {
@@ -278,7 +351,7 @@
                   {#each reactionChoices as c (c.emoji)}
                     <button type="button" class="chip" aria-label={`React with ${c.label}`} onclick={() => void react(m, c.emoji)}>{c.emoji}</button>
                   {/each}
-                  {#if canEditNow(m, now)}<Button variant="secondary" onclick={() => { editing = m.id; editText = m.text; deleting = ''; }}>Edit</Button>{/if}
+                  {#if canEditNow(m, now, windows.editMinutes * 60000)}<Button variant="secondary" onclick={() => { editing = m.id; editText = m.text; deleting = ''; }}>Edit</Button>{/if}
                   <Button variant="secondary" onclick={() => { deleting = m.id; editing = ''; }}>Delete</Button>
                   {#if !m.mine}<Button variant="secondary" onclick={() => { reporting = m.id; reason = ''; deleting = ''; editing = ''; }}>Report</Button>{/if}
                   {#if !m.deleted}<Button variant="secondary" onclick={() => { pinning = pinning === m.id ? '' : m.id; pinDays = ''; }}>Pin</Button>{/if}
@@ -288,7 +361,17 @@
               {#if m.attachments && m.attachments.length > 0}
                 <ul class="plain" aria-label="Files on this message">
                   {#each m.attachments as at (at.id)}
-                    <li><Button variant="secondary" busy={busy === `f${at.id}`} onclick={() => void openFile(m.id, at)}>Open {at.name || 'file'} ({sizeLabel(at.size)})</Button></li>
+                    {#if isVoice(at.contentType)}
+                      <li>
+                        {#if playing[at.id]}
+                          <audio controls autoplay src={playing[at.id]} aria-label={`Voice message from ${m.sender}`}></audio>
+                        {:else}
+                          <Button variant="secondary" busy={busy === `f${at.id}`} onclick={() => void playVoice(m.id, at)}>Play voice message from {m.mine ? 'you' : m.sender} ({sizeLabel(at.size)})</Button>
+                        {/if}
+                      </li>
+                    {:else}
+                      <li><Button variant="secondary" busy={busy === `f${at.id}`} onclick={() => void openFile(m.id, at)}>Open {at.name || 'file'} ({sizeLabel(at.size)})</Button></li>
+                    {/if}
                   {/each}
                 </ul>
               {/if}
@@ -324,10 +407,10 @@
               {#if deleting === m.id}
                 <div class="stack" role="group" aria-label="Delete this message">
                   <p>{deleteForMeWarning}</p>
-                  {#if canDeleteForEveryoneNow(m, now)}<p>{deleteForEveryoneWarning}</p>{/if}
+                  {#if canDeleteForEveryoneNow(m, now, windows.deleteMinutes * 60000)}<p>{deleteForEveryoneWarning}</p>{/if}
                   <div class="acts">
                     <Button variant="secondary" busy={busy === `d${m.id}`} onclick={() => void remove(m.id, 'me')}>Delete for me</Button>
-                    {#if canDeleteForEveryoneNow(m, now)}<Button busy={busy === `d${m.id}`} onclick={() => void remove(m.id, 'everyone')}>Delete for everyone</Button>{/if}
+                    {#if canDeleteForEveryoneNow(m, now, windows.deleteMinutes * 60000)}<Button busy={busy === `d${m.id}`} onclick={() => void remove(m.id, 'everyone')}>Delete for everyone</Button>{/if}
                     <Button variant="secondary" onclick={() => (deleting = '')}>Cancel</Button>
                   </div>
                 </div>
@@ -340,6 +423,21 @@
         <label class="f">Message <textarea rows="2" maxlength="4000" bind:value={text}></textarea></label>
         <label class="f">Add pictures or PDFs <input type="file" multiple accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" onchange={(e) => { picked = Array.from(e.currentTarget.files ?? []).slice(0, attachmentLimit); }} /></label>
         <p class="quiet">{attachmentExplainer}</p>
+        {#if canRecord}
+          <div class="acts" role="group" aria-label="Voice message">
+            {#if recording}
+              <span role="status">Recording {clock(recSeconds)}</span>
+              <Button onclick={stopRecording}>Stop</Button>
+            {:else}
+              <Button variant="secondary" onclick={() => void startRecording()}>Record a voice message</Button>
+            {/if}
+          </div>
+          <p class="quiet">{voiceExplainer}</p>
+          {#if recUrl && !recording}
+            <audio controls src={recUrl} aria-label="Your recording, to listen to before you send it"></audio>
+            <div class="acts"><Button variant="secondary" onclick={discardRecording}>Discard recording</Button></div>
+          {/if}
+        {/if}
         {#if picked.length > 0}
           <ul class="plain" aria-label="Files to send">
             {#each picked as f, i (f.name + i)}
@@ -348,9 +446,16 @@
           </ul>
         {/if}
         <label class="f">Send later (optional) <input type="datetime-local" bind:value={later} /></label>
-        {#if later}<p class="quiet">{scheduleExplainer}</p>{/if}
+        {#if later}
+          <p class="quiet">{scheduleExplainer}</p>
+          <label class="f">Repeat <select bind:value={repeat}>{#each repeatChoices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select></label>
+          {#if repeat !== ''}
+            <label class="f">Repeat until (optional) <input type="datetime-local" bind:value={repeatUntil} /></label>
+            <p class="quiet">{repeatExplainer}</p>
+          {/if}
+        {/if}
         <div class="acts">
-          {#if later}<Button busy={busy === 'schedule'} disabled={text.trim() === ''} onclick={() => void schedule()}>Schedule</Button>{/if}
+          {#if later}<Button busy={busy === 'schedule'} disabled={text.trim() === '' && picked.length === 0} onclick={() => void schedule()}>Schedule</Button>{/if}
         </div>
         <div class="acts"><Button busy={busy === 'send'} disabled={text.trim() === '' && picked.length === 0} onclick={() => void send()}>Send</Button></div>
       {/if}
@@ -413,11 +518,16 @@
           {#if editingSched === x.id}
             <label class="f">Message <textarea rows="2" maxlength="4000" bind:value={schedText}></textarea></label>
             <label class="f">Send at <input type="datetime-local" bind:value={schedWhen} /></label>
+            {#if !x.files || x.files.length === 0}
+              <label class="f">Repeat <select bind:value={schedRepeat}>{#each repeatChoices as c (c.value)}<option value={c.value}>{c.label}</option>{/each}</select></label>
+            {/if}
             <div class="acts"><Button busy={busy === `es${x.id}`} onclick={() => void saveSched(x.id)}>Save</Button><Button variant="secondary" onclick={() => (editingSched = '')}>Cancel editing</Button></div>
           {:else}
             <span>{x.text}</span>
+            {#if x.repeat}<span class="quiet">{repeatLabel(x.repeat)}{x.repeatUntil ? `, until ${sentAt(x.repeatUntil)}` : ''}</span>{/if}
+            {#if x.files && x.files.length > 0}<span class="quiet">With {x.files.map((f) => f.name).join(', ')}</span>{/if}
             <div class="acts">
-              {#if x.state !== 'failed'}<Button variant="secondary" onclick={() => { editingSched = x.id; schedText = x.text; schedWhen = isoToLocal(x.sendAt); }}>Change</Button>{/if}
+              {#if x.state !== 'failed'}<Button variant="secondary" onclick={() => { editingSched = x.id; schedText = x.text; schedWhen = isoToLocal(x.sendAt); schedRepeat = x.repeat ?? ''; }}>Change</Button>{/if}
               {#if x.state === 'held'}<Button busy={busy === `sh${x.id}`} onclick={() => void act(`sh${x.id}`, () => api.sendHeldChat(group.groupId, x.id), 'Sent.')}>Send now</Button>{/if}
               <Button variant="secondary" busy={busy === `cs${x.id}`} onclick={() => void act(`cs${x.id}`, () => api.cancelScheduledChat(group.groupId, x.id), 'Cancelled. Nothing was sent.')}>Cancel this message</Button>
             </div>
@@ -440,6 +550,24 @@
 {/if}
 
 {#if group.isGroupAdmin}
+  <Card title="Chat settings">
+    <div class="stack">
+      <p class="quiet">{settingsExplainer} Now: edit within {windowLabel(windows.editMinutes)}, delete for everyone within {windowLabel(windows.deleteMinutes)}.</p>
+      <label class="f">Minutes to edit a message (1 to 1440) <input type="number" min="1" max="1440" bind:value={editMin} /></label>
+      <label class="f">Minutes to delete for everyone (1 to 10080) <input type="number" min="1" max="10080" bind:value={deleteMin} /></label>
+      <div class="acts"><Button busy={busy === 'windows'} onclick={() => void act('windows', () => api.setChatSettings(group.groupId, Number.parseInt(editMin, 10), Number.parseInt(deleteMin, 10)), 'Saved.')}>Save windows</Button></div>
+      <h3>Files each person may send</h3>
+      {#each fileKinds as k (k.membershipId)}
+        <div class="acts">
+          <span>{k.name}</span>
+          <label class="check"><input type="checkbox" checked={k.images} onchange={(e) => void act(`fi${k.membershipId}`, () => api.setChatFileKinds(group.groupId, k.membershipId, e.currentTarget.checked, k.pdfs), 'Saved.')} /> Pictures</label>
+          <label class="check"><input type="checkbox" checked={k.pdfs} onchange={(e) => void act(`fp${k.membershipId}`, () => api.setChatFileKinds(group.groupId, k.membershipId, k.images, e.currentTarget.checked), 'Saved.')} /> PDFs</label>
+          <label class="check"><input type="checkbox" checked={k.voice !== false} onchange={(e) => void act(`fv${k.membershipId}`, () => api.setChatFileKinds(group.groupId, k.membershipId, k.images, k.pdfs, e.currentTarget.checked), 'Saved.')} /> Voice messages</label>
+        </div>
+      {/each}
+    </div>
+  </Card>
+
   <Card title="Who reviews reports">
     <div class="stack">
       <p class="quiet">Being a Group Admin does not let you read reported messages. Choose the people who review them; everyone in the group can see who they are. Until someone is chosen, a report is saved and nobody can open it.</p>

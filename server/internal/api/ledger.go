@@ -1,0 +1,460 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+
+	"github.com/pretendgineering/famlogic/server/internal/identity"
+	"github.com/pretendgineering/famlogic/server/internal/ledger"
+	"github.com/pretendgineering/famlogic/server/internal/records"
+)
+
+// LedgerService is the personal ledger the routes use.
+type LedgerService interface {
+	Accounts(ctx context.Context, a records.Actor) ([]ledger.Account, []ledger.CurrencyTotal, error)
+	CreateAccount(ctx context.Context, a records.Actor, in ledger.AccountInput) (ledger.Account, error)
+	UpdateAccount(ctx context.Context, a records.Actor, id, name string, archived bool, changeID string) (ledger.Account, error)
+	Categories(ctx context.Context, a records.Actor) ([]ledger.Category, error)
+	CreateCategory(ctx context.Context, a records.Actor, in ledger.CategoryInput) (ledger.Category, error)
+	UpdateCategory(ctx context.Context, a records.Actor, id, name string, archived bool, changeID string) (ledger.Category, error)
+	Transactions(ctx context.Context, a records.Actor, account, from, to string, limit int) ([]ledger.Transaction, error)
+	AddTransaction(ctx context.Context, a records.Actor, in ledger.TxnInput) (ledger.Transaction, error)
+	UpdateTransaction(ctx context.Context, a records.Actor, id string, in ledger.TxnInput) (ledger.Transaction, error)
+	DeleteTransaction(ctx context.Context, a records.Actor, id string) error
+	Transfer(ctx context.Context, a records.Actor, in ledger.TransferInput) ([]ledger.Transaction, error)
+	Budgets(ctx context.Context, a records.Actor) ([]ledger.Budget, error)
+	CreateBudget(ctx context.Context, a records.Actor, in ledger.BudgetInput) (ledger.Budget, error)
+	UpdateBudget(ctx context.Context, a records.Actor, id string, in ledger.BudgetInput) (ledger.Budget, error)
+	DeleteBudget(ctx context.Context, a records.Actor, id string) error
+	BudgetReport(ctx context.Context, a records.Actor, id, onDay string) (ledger.Report, error)
+	Goals(ctx context.Context, a records.Actor) ([]ledger.Goal, error)
+	CreateGoal(ctx context.Context, a records.Actor, in ledger.GoalInput) (ledger.Goal, error)
+	UpdateGoal(ctx context.Context, a records.Actor, id string, in ledger.GoalInput) (ledger.Goal, error)
+	DeleteGoal(ctx context.Context, a records.Actor, id string) error
+	Contribute(ctx context.Context, a records.Actor, goalID, date string, amount int64, note, changeID string) (ledger.Goal, error)
+	Contributions(ctx context.Context, a records.Actor, goalID string) ([]ledger.Contribution, error)
+}
+
+func apiLedgerAccount(a ledger.Account) LedgerAccount {
+	return LedgerAccount{Id: a.ID, Name: a.Name, Kind: LedgerAccountKind(a.Kind), Currency: a.Currency, Opening: a.Opening, Archived: a.Archived,
+		Balance: a.Balance, Cleared: a.Cleared, Count: a.Count}
+}
+
+func apiLedgerCategory(c ledger.Category) LedgerCategory {
+	return LedgerCategory{Id: c.ID, Name: c.Name, Flow: LedgerCategoryFlow(c.Flow), ParentId: optional(c.ParentID), Archived: c.Archived}
+}
+
+func apiLedgerTxn(t ledger.Transaction) LedgerTransaction {
+	out := LedgerTransaction{Id: t.ID, AccountId: t.AccountID, Currency: t.Currency, Date: t.Date, Amount: t.Amount, Payee: optional(t.Payee),
+		Note: optional(t.Note), CategoryId: optional(t.CategoryID), Status: LedgerTransactionStatus(t.Status), TransferId: optional(t.TransferID)}
+	if len(t.Splits) > 0 {
+		sp := make([]LedgerSplit, 0, len(t.Splits))
+		for _, x := range t.Splits {
+			sp = append(sp, LedgerSplit{CategoryId: x.CategoryID, Amount: x.Amount})
+		}
+		out.Splits = &sp
+	}
+	return out
+}
+
+func txnInput(r LedgerTransactionRequest) ledger.TxnInput {
+	in := ledger.TxnInput{Date: r.Date, Amount: r.Amount, ChangeID: r.ChangeId}
+	if r.AccountId != nil {
+		in.AccountID = *r.AccountId
+	}
+	if r.Payee != nil {
+		in.Payee = *r.Payee
+	}
+	if r.Note != nil {
+		in.Note = *r.Note
+	}
+	if r.CategoryId != nil {
+		in.CategoryID = *r.CategoryId
+	}
+	if r.Status != nil {
+		in.Status = string(*r.Status)
+	}
+	if r.Splits != nil {
+		for _, x := range *r.Splits {
+			in.Splits = append(in.Splits, ledger.Split{CategoryID: x.CategoryId, Amount: x.Amount})
+		}
+	}
+	if r.SplitEvenly != nil {
+		in.SplitEvenly = *r.SplitEvenly
+	}
+	return in
+}
+
+func apiBudget(b ledger.Budget) LedgerBudget {
+	lines := make([]LedgerBudgetLine, 0, len(b.Lines))
+	for _, l := range b.Lines {
+		lines = append(lines, LedgerBudgetLine{CategoryId: l.CategoryID, Limit: l.Limit})
+	}
+	return LedgerBudget{Id: b.ID, Name: b.Name, Currency: b.Currency, Period: LedgerBudgetPeriod(b.Period), Start: optional(b.Start), End: optional(b.End),
+		Since: optional(b.Since), Rollover: b.Rollover, Lines: lines, Archived: b.Archived}
+}
+
+func budgetInput(r LedgerBudgetRequest) ledger.BudgetInput {
+	in := ledger.BudgetInput{Name: r.Name, Currency: r.Currency, Period: string(r.Period), ChangeID: r.ChangeId}
+	if r.Start != nil {
+		in.Start = *r.Start
+	}
+	if r.End != nil {
+		in.End = *r.End
+	}
+	if r.Since != nil {
+		in.Since = *r.Since
+	}
+	in.Rollover = r.Rollover != nil && *r.Rollover
+	in.Archived = r.Archived != nil && *r.Archived
+	for _, l := range r.Lines {
+		in.Lines = append(in.Lines, ledger.Line{CategoryID: l.CategoryId, Limit: l.Limit})
+	}
+	return in
+}
+
+func apiGoal(g ledger.Goal) LedgerGoal {
+	out := LedgerGoal{Id: g.ID, Name: g.Name, Currency: g.Currency, Target: g.Target, Deadline: optional(g.Deadline), Archived: g.Archived, Saved: g.Saved,
+		Remaining: g.Remaining, Permille: g.Permille, Reached: g.Reached}
+	if len(g.Plan) > 0 {
+		p := g.Plan
+		out.Plan = &p
+	}
+	return out
+}
+
+func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService) {
+	resolve := groupActor(gs)
+	fail := func(w http.ResponseWriter, err error) {
+		switch {
+		case errors.Is(err, ledger.ErrNotFound):
+			writeError(w, http.StatusNotFound, "no such entry")
+		case errors.Is(err, ledger.ErrNotAllowed):
+			writeError(w, http.StatusForbidden, "you cannot do that here")
+		case errors.Is(err, ledger.ErrOff):
+			writeError(w, http.StatusForbidden, err.Error())
+		case errors.Is(err, ledger.ErrBad), errors.Is(err, records.ErrBadInput):
+			writeError(w, http.StatusBadRequest, err.Error())
+		default:
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+		}
+	}
+	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
+			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
+			return false
+		}
+		return true
+	}
+	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, write)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
+	base := "/v1/groups/{groupId}/ledger"
+	route("GET "+base+"/accounts", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, totals, err := ls.Accounts(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerAccountList{Accounts: make([]LedgerAccount, 0, len(list)), Totals: make([]LedgerCurrencyTotal, 0, len(totals)),
+			Currencies: make([]LedgerCurrency, 0, 40)}
+		for _, x := range list {
+			out.Accounts = append(out.Accounts, apiLedgerAccount(x))
+		}
+		for _, t := range totals {
+			out.Totals = append(out.Totals, LedgerCurrencyTotal{Currency: t.Currency, Balance: t.Balance, Cleared: t.Cleared})
+		}
+		for _, c := range ledger.Currencies() {
+			out.Currencies = append(out.Currencies, LedgerCurrency{Code: c.Code, Digits: c.Digits})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/accounts", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerAccountRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		li := ledger.AccountInput{Name: in.Name, Kind: string(in.Kind), Currency: in.Currency, ChangeID: in.ChangeId}
+		if in.Opening != nil {
+			li.Opening = *in.Opening
+		}
+		ac, err := ls.CreateAccount(r.Context(), a, li)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiLedgerAccount(ac))
+	})
+	route("PUT "+base+"/accounts/{accountId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerAccountUpdate
+		if !decode(w, r, &in) {
+			return
+		}
+		ac, err := ls.UpdateAccount(r.Context(), a, r.PathValue("accountId"), in.Name, in.Archived != nil && *in.Archived, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiLedgerAccount(ac))
+	})
+	route("GET "+base+"/categories", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ls.Categories(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerCategoryList{Categories: make([]LedgerCategory, 0, len(list))}
+		for _, c := range list {
+			out.Categories = append(out.Categories, apiLedgerCategory(c))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/categories", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerCategoryRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		li := ledger.CategoryInput{Name: in.Name, Flow: string(in.Flow), ChangeID: in.ChangeId}
+		if in.ParentId != nil {
+			li.ParentID = *in.ParentId
+		}
+		c, err := ls.CreateCategory(r.Context(), a, li)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiLedgerCategory(c))
+	})
+	route("PUT "+base+"/categories/{categoryId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerCategoryUpdate
+		if !decode(w, r, &in) {
+			return
+		}
+		c, err := ls.UpdateCategory(r.Context(), a, r.PathValue("categoryId"), in.Name, in.Archived != nil && *in.Archived, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiLedgerCategory(c))
+	})
+	txns := func(w http.ResponseWriter, status int, list []ledger.Transaction) {
+		out := LedgerTransactionList{Transactions: make([]LedgerTransaction, 0, len(list))}
+		for _, t := range list {
+			out.Transactions = append(out.Transactions, apiLedgerTxn(t))
+		}
+		writeJSON(w, status, out)
+	}
+	route("GET "+base+"/transactions", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		q := r.URL.Query()
+		limit := 0
+		if v := q.Get("limit"); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "limit is a number")
+				return
+			}
+			limit = n
+		}
+		list, err := ls.Transactions(r.Context(), a, q.Get("accountId"), q.Get("from"), q.Get("to"), limit)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		txns(w, http.StatusOK, list)
+	})
+	route("POST "+base+"/transactions", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerTransactionRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		t, err := ls.AddTransaction(r.Context(), a, txnInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiLedgerTxn(t))
+	})
+	route("PUT "+base+"/transactions/{transactionId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerTransactionRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		t, err := ls.UpdateTransaction(r.Context(), a, r.PathValue("transactionId"), txnInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiLedgerTxn(t))
+	})
+	route("DELETE "+base+"/transactions/{transactionId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ls.DeleteTransaction(r.Context(), a, r.PathValue("transactionId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+base+"/transfers", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerTransferRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		li := ledger.TransferInput{From: in.FromAccountId, To: in.ToAccountId, Date: in.Date, Amount: in.Amount, ChangeID: in.ChangeId}
+		if in.Note != nil {
+			li.Note = *in.Note
+		}
+		list, err := ls.Transfer(r.Context(), a, li)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		txns(w, http.StatusCreated, list)
+	})
+	route("GET "+base+"/budgets", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ls.Budgets(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerBudgetList{Budgets: make([]LedgerBudget, 0, len(list))}
+		for _, b := range list {
+			out.Budgets = append(out.Budgets, apiBudget(b))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/budgets", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerBudgetRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		b, err := ls.CreateBudget(r.Context(), a, budgetInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiBudget(b))
+	})
+	route("PUT "+base+"/budgets/{budgetId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerBudgetRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		b, err := ls.UpdateBudget(r.Context(), a, r.PathValue("budgetId"), budgetInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiBudget(b))
+	})
+	route("DELETE "+base+"/budgets/{budgetId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ls.DeleteBudget(r.Context(), a, r.PathValue("budgetId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/budgets/{budgetId}/report", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		rep, err := ls.BudgetReport(r.Context(), a, r.PathValue("budgetId"), r.URL.Query().Get("day"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerBudgetReport{BudgetId: rep.BudgetID, Currency: rep.Currency, Start: rep.Start, End: rep.End, Lines: make([]LedgerReportLine, 0, len(rep.Lines)),
+			Planned: LedgerFlows{Expense: rep.Planned.Expense, Income: rep.Planned.Income}, Actual: LedgerFlows{Expense: rep.Actual.Expense, Income: rep.Actual.Income},
+			Unassigned: LedgerFlows{Expense: rep.Unplanned.Expense, Income: rep.Unplanned.Income}}
+		for _, l := range rep.Lines {
+			out.Lines = append(out.Lines, LedgerReportLine{CategoryId: l.CategoryID, Flow: LedgerReportLineFlow(l.Flow), Limit: l.Limit, Carry: l.Carry, Available: l.Available, Actual: l.Actual, Left: l.Left})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	goalInput := func(in LedgerGoalRequest) ledger.GoalInput {
+		g := ledger.GoalInput{Name: in.Name, Target: in.Target, ChangeID: in.ChangeId}
+		if in.Currency != nil {
+			g.Currency = *in.Currency
+		}
+		if in.Deadline != nil {
+			g.Deadline = *in.Deadline
+		}
+		g.Archived = in.Archived != nil && *in.Archived
+		return g
+	}
+	route("GET "+base+"/goals", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ls.Goals(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerGoalList{Goals: make([]LedgerGoal, 0, len(list))}
+		for _, g := range list {
+			out.Goals = append(out.Goals, apiGoal(g))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/goals", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerGoalRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		g, err := ls.CreateGoal(r.Context(), a, goalInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiGoal(g))
+	})
+	route("PUT "+base+"/goals/{goalId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerGoalRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		g, err := ls.UpdateGoal(r.Context(), a, r.PathValue("goalId"), goalInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiGoal(g))
+	})
+	route("DELETE "+base+"/goals/{goalId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ls.DeleteGoal(r.Context(), a, r.PathValue("goalId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET "+base+"/goals/{goalId}/contributions", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ls.Contributions(r.Context(), a, r.PathValue("goalId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerContributionList{Contributions: make([]LedgerContribution, 0, len(list))}
+		for _, c := range list {
+			out.Contributions = append(out.Contributions, LedgerContribution{Id: c.ID, GoalId: c.GoalID, Date: c.Date, Amount: c.Amount, Note: optional(c.Note)})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/goals/{goalId}/contributions", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerContributionRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		note := ""
+		if in.Note != nil {
+			note = *in.Note
+		}
+		g, err := ls.Contribute(r.Context(), a, r.PathValue("goalId"), in.Date, in.Amount, note, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiGoal(g))
+	})
+}
