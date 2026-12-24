@@ -3,6 +3,7 @@ package progress
 import (
 	"errors"
 	"testing"
+	"time"
 )
 
 func f64(v float64) *float64 { return &v }
@@ -294,5 +295,45 @@ func TestAnOlderClientsUpdateKeepsTheSharedGoalSettings(t *testing.T) {
 	}
 	if _, err := f.c.Get(ctx, f.casey, g.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("a person it is no longer shared with still reads it: %v", err)
+	}
+}
+
+func TestACountFollowsOneOfItsOwnersRoutinesAndEachRunCountsOnce(t *testing.T) {
+	f, ctx := newFx(t)
+	if _, err := f.db.Exec(`INSERT INTO routines (id, group_id, title, kind, members, created_by, created_at, updated_at) VALUES ('rt_bed', ?, 'Bedtime', 'routine', '[]', ?, ?, ?)`, f.group, f.julesMem, f.now.Format(time.RFC3339), f.now.Format(time.RFC3339)); err != nil {
+		t.Fatalf("routine fixture: %v", err)
+	}
+	rt := "rt_bed"
+	in := Input{Name: "Bedtimes", Unit: "nights", Kind: KindCount, Routine: &rt}
+	tr, err := f.c.Create(ctx, f.casey, in)
+	if err != nil || tr.Routine != "rt_bed" {
+		t.Fatalf("create: %+v %v", tr, err)
+	}
+	bad := "rt_missing"
+	if _, err := f.c.Create(ctx, f.casey, Input{Name: "x", Kind: KindCount, Routine: &bad}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a routine that is not there: %v", err)
+	}
+	if _, err := f.c.Create(ctx, f.casey, Input{Name: "x", Kind: KindLevel, Routine: &rt}); !errors.Is(err, ErrBad) {
+		t.Fatalf("a level cannot follow a routine: %v", err)
+	}
+	for i := 0; i < 2; i++ {
+		if err := f.c.RoutineDone(ctx, f.group, f.caseyMem, "rt_bed", "run1", *f.now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.c.RoutineDone(ctx, f.group, f.robinMem, "rt_bed", "run2", *f.now); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := f.c.Get(ctx, f.casey, tr.ID)
+	if got.Current != 1 || got.Streak != 1 {
+		t.Fatalf("one run counts once and only for its owner: %+v", got)
+	}
+	// Leaving the field out of an update keeps the link; an empty string unlinks.
+	if up, err := f.c.Update(ctx, f.casey, tr.ID, Input{Name: "Bedtimes", Unit: "nights", Kind: KindCount}); err != nil || up.Routine != "rt_bed" {
+		t.Fatalf("an older client's update dropped the link: %+v %v", up, err)
+	}
+	none := ""
+	if up, err := f.c.Update(ctx, f.casey, tr.ID, Input{Name: "Bedtimes", Unit: "nights", Kind: KindCount, Routine: &none}); err != nil || up.Routine != "" {
+		t.Fatalf("unlink: %+v %v", up, err)
 	}
 }

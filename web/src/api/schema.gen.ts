@@ -15951,6 +15951,8 @@ export interface components {
             milestones?: components["schemas"]["TrackerMilestoneRow"][];
             /** @description Each person's own total on a count goal, only with the breakdown on, in member order and never ranked. */
             contributions?: components["schemas"]["TrackerContribution"][];
+            /** @description The routine this count follows: each finished run adds one for the day. Left out when it is filled by hand. */
+            routine?: string;
         };
         TrackerShare: {
             member: string;
@@ -16258,6 +16260,8 @@ export interface components {
             breakdown?: boolean;
             /** @description Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them. */
             milestones?: components["schemas"]["TrackerMilestone"][];
+            /** @description Follow one of the group's routines (counts only). Leaving it out keeps what is there; an empty string stops following. */
+            routine?: string;
         };
         TrackerEntryRequest: {
             day?: string;

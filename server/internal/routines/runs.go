@@ -361,6 +361,12 @@ func (s *Service) CompleteStep(ctx context.Context, a Actor, runID string, pos i
 	if err != nil {
 		return r, err
 	}
+	if r.Complete && s.Done != nil {
+		var group string
+		if s.DB.QueryRowContext(ctx, `SELECT group_id FROM routines WHERE id = ?`, r.RoutineID).Scan(&group) == nil {
+			_ = s.Done(ctx, group, r.MemberID, r.RoutineID, r.ID, s.now())
+		}
+	}
 	var endDone int
 	if err := s.DB.QueryRowContext(ctx, `SELECT end_when_done FROM routines WHERE id = ?`, r.RoutineID).Scan(&endDone); err != nil {
 		return r, err
