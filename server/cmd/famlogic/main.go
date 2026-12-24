@@ -409,7 +409,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return fail(1, "board reminders: %s", err)
 	}
 	profileSvc.Notify, profileSvc.Settings = outbox, outbox.Settings
-	healthSvc.DB, healthSvc.Notify, healthSvc.Settings = db, outbox, outbox.Settings
+	healthSvc.DB, healthSvc.Notify, healthSvc.Settings, healthSvc.Audit = db, outbox, outbox.Settings, auditSvc
 	healthSvc.Register(jobEngine) // refill reminders; before the loop starts
 	dayProfileSvc.Notify = outbox
 	dayProfileSvc.Register(jobEngine) // handover reminders; before the loop starts
