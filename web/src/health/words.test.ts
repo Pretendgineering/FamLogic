@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HealthEntry } from '../api/client';
-import { figure, fromLocalInput, gapFields, gapMinutes, gapWords, headline, localInput, minutesWords, nearDose, sleepWords } from './words';
+import { figure, fromLocalInput, gapFields, gapMinutes, gapWords, headline, localInput, minutesWords, nearDose, sectionWords, sleepWords, whoReads } from './words';
 
 const e = (o: Partial<HealthEntry>): HealthEntry => ({ id: 'a', revision: 1, kind: 'measure', value: '72.50', unit: 'kg', at: '2026-12-23T08:00:00Z', source: 'manual', ...o });
 
@@ -56,5 +56,20 @@ describe('time between doses', () => {
     expect(nearDose(doses, '2026-12-23T08:30:00Z', 240)).toEqual({ at: '2026-12-23T06:00:00Z', mins: 150 });
     expect(nearDose(doses, '2026-12-23T10:00:00Z', 240)).toBeNull();
     expect(nearDose(doses, '2026-12-23T07:00:00Z', 0)).toBeNull();
+  });
+});
+
+describe('who can read', () => {
+  it('names sections in plain words', () => {
+    expect(sectionWords(['medicines'])).toBe('medicines');
+    expect(sectionWords(['sleep', 'water'])).toBe('water and sleep');
+    expect(sectionWords(['measure', 'water', 'sleep'])).toBe('measurements, water and sleep');
+    expect(sectionWords(['measure', 'water', 'sleep', 'medicines', 'conditions'])).toBe('everything');
+  });
+  it('says only you when nobody is named, and names each carer otherwise', () => {
+    const n = (id: string) => (id === 'r' ? 'Robin' : 'Someone');
+    expect(whoReads([], n)[0]).toMatch(/^Only you/);
+    expect(whoReads([{ mine: false, carer: 'x', sections: ['water'] }], n)[0]).toMatch(/^Only you/);
+    expect(whoReads([{ mine: true, carer: 'r', sections: ['medicines'], endsOn: '2027-01-02' }], n)).toEqual(['Robin can read your medicines until 2027-01-02.']);
   });
 });
