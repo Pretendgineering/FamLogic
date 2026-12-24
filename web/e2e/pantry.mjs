@@ -68,6 +68,7 @@ await page.route('**/v1/**', (route) => {
     const [l] = lots.splice(i, 1);
     items[0].quantity -= l.quantity;
     return json({ lot: l, item: items[0] });
+  }
   if (u.pathname === '/v1/groups/g1/stores' && req.method() === 'GET') return json({ stores });
   if (u.pathname === '/v1/groups/g1/stores' && req.method() === 'POST') { const b = req.postDataJSON(); calls.push(`STORE ${b.name}`); stores.push({ id: 'st1', name: b.name, aisles: [], items: [] }); return json(stores[0], 201); }
   const sto = u.pathname.match(/^\/v1\/groups\/g1\/stores\/(st\d)(\/items)?$/);
