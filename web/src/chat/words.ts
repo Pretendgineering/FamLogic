@@ -89,3 +89,5 @@ export function isoToLocal(iso: string): string {
   const p = (n: number) => String(n).padStart(2, '0');
   return `${t.getFullYear()}-${p(t.getMonth() + 1)}-${p(t.getDate())}T${p(t.getHours())}:${p(t.getMinutes())}`;
 }
+
+export const addPeopleExplainer = 'They see only messages sent from now on, none from before, and a notice tells everyone who joined. Adding someone to a one-to-one chat starts a separate group conversation and leaves the original private.';

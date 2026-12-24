@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { attachmentExplainer, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
+  import { addPeopleExplainer, attachmentExplainer, attachmentLimit, canDeleteForEveryoneNow, canEditNow, conversationName, deleteForEveryoneWarning, deleteForMeWarning, deletedPlaceholder, noReviewerLine, reactionChoices, reportExplainer, reportStateLine, sealedStatement, isoToLocal, scheduleExplainer, scheduledStateLine, sentAt, sizeLabel, whenToIso, supervisedLine, unreadLabel } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
 
@@ -32,6 +32,8 @@
   let reason = $state('');
   let reports = $state<ChatReport[]>([]);
   let pins = $state<ChatPin[]>([]);
+  let adding = $state(false);
+  let addIds = $state<string[]>([]);
   let later = $state('');
   let scheduled = $state<ChatScheduled[]>([]);
   let editingSched = $state('');
@@ -172,6 +174,18 @@
       await api.editScheduledChat(group.groupId, id, schedText, at);
       editingSched = '';
     }, 'Saved.');
+  const addPeople = () =>
+    act('add', async () => {
+      const c = await api.addChatPeople(group.groupId, openId, addIds);
+      openId = c.id;
+      adding = false;
+      addIds = [];
+    }, 'Added. A notice tells everyone in the conversation.');
+  const leave = () =>
+    act('leave', async () => {
+      await api.leaveChat(group.groupId, openId);
+      openId = '';
+    }, 'You left the conversation.');
   const send = () =>
     act('send', async () => {
       const ids: string[] = [];
@@ -218,6 +232,22 @@
     <div class="stack">
       {#if supervisedLine(current)}<Banner kind="info">{supervisedLine(current)}</Banner>{/if}
       {#if messages.length === 0}<p class="quiet">No messages you can read yet.</p>{/if}
+      {#if current.kind !== 'channel' && !current.viaSupervision}
+        <div class="acts">
+          <Button variant="secondary" onclick={() => (adding = !adding)}>Add people</Button>
+          {#if current.kind === 'multi'}<Button variant="secondary" busy={busy === 'leave'} onclick={() => void leave()}>Leave conversation</Button>{/if}
+        </div>
+        {#if adding}
+          <fieldset class="stack">
+            <legend>Add to this conversation</legend>
+            <p class="quiet">{addPeopleExplainer}</p>
+            {#each others.filter((m) => !current.participants.some((p) => p.membershipId === m.membershipId)) as m (m.membershipId)}
+              <label class="check"><input type="checkbox" checked={addIds.includes(m.membershipId)} onchange={(e) => { addIds = e.currentTarget.checked ? [...addIds, m.membershipId] : addIds.filter((x) => x !== m.membershipId); }} /> {m.displayName}</label>
+            {/each}
+            <div class="acts"><Button busy={busy === 'add'} disabled={addIds.length === 0} onclick={() => void addPeople()}>Add</Button><Button variant="secondary" onclick={() => (adding = false)}>Cancel</Button></div>
+          </fieldset>
+        {/if}
+      {/if}
       {#if pins.length > 0}
         <section aria-label="Pinned messages" class="stack">
           <h3>Pinned</h3>
@@ -423,10 +453,10 @@
 {#if sup && group.isGroupAdmin}
   <Card title="Chat Supervision">
     <div class="stack">
-      <p class="quiet">For a child you are a guardian of. Turning it on lets you read only messages sent from then on, never earlier ones, and everyone in their conversations is told. Turning it off is announced too.</p>
+      <p class="quiet">For a child you are a guardian of. Turning it on lets you read only messages sent from then on, never earlier ones, and everyone in their conversations is told. Turning it off is announced too. In groups set up with the default, a Younger Child is supervised from the start by every Group Admin who may supervise; you can change that in the Chat permissions for the role or for one person.</p>
       {#each others as m (m.membershipId)}
         <div class="acts">
-          <span>{m.displayName}</span>
+          <span>{m.displayName}{m.preset === 'younger_child' && !supervisedNow(m.membershipId) ? ' (Younger Child, not supervised)' : ''}</span>
           <Button variant="secondary" busy={busy === `s${m.membershipId}`} onclick={() => void act(`s${m.membershipId}`, () => api.setChatSupervision(group.groupId, m.membershipId, !supervisedNow(m.membershipId)), supervisedNow(m.membershipId) ? 'Supervision is off.' : 'Supervision is on.')}>
             {supervisedNow(m.membershipId) ? 'Turn off for ' + m.displayName : 'Turn on for ' + m.displayName}
           </Button>

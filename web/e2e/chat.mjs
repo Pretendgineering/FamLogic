@@ -43,7 +43,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/unread') return json({ counts: {} });
   if (u.pathname.endsWith('/open')) return route.fulfill({ status: 204 });
   if (u.pathname.endsWith('/changes')) return json({ changes: [], next: 0 });
-  if (u.pathname === '/v1/groups/g1/members') return json({ members: ['Robin', 'Casey', 'Sam'].map((n, i) => ({ membershipId: 'm' + (i + 1), displayName: n, isGroupAdmin: i === 0, suspended: false })) });
+  if (u.pathname === '/v1/groups/g1/members') return json({ members: ['Robin', 'Casey', 'Sam'].map((n, i) => ({ membershipId: 'm' + (i + 1), displayName: n, isGroupAdmin: i === 0, suspended: false, preset: n === 'Casey' ? 'younger_child' : 'adult' })) });
   if (u.pathname === '/v1/groups/g1/members/m1/permissions') return json({ summary: [], entries: [{ area: 'chat', action: 'view', allowed: true, source: 'preset' }, { area: 'chat', action: 'moderate', allowed: true, source: 'preset' }] });
   if (u.pathname === '/v1/groups/g1/chat/conversations' && req.method() === 'GET') return json({ conversations: convs() });
   if (u.pathname === '/v1/groups/g1/chat/conversations') { const b = req.postDataJSON(); calls.push(`START ${b.with.join(',')}`); return json({ ...convs()[0], id: 'c3', kind: 'direct' }, 201); }
@@ -151,6 +151,7 @@ await page.getByRole('button', { name: /Casey, Sam/ }).click();
 await page.waitForSelector('text=Seen only by supervision');
 check((await text()).includes('You can read this only through Chat Supervision. You cannot write in it.'), 'a guardian reading through supervision is told it is read only');
 check((await page.getByRole('textbox', { name: 'Message' }).count()) === 0, 'there is no box to write in a conversation read only through supervision');
+check((await text()).includes('Casey (Younger Child, not supervised)'), 'a Younger Child who is not supervised is flagged next to Turn on');
 await page.getByRole('button', { name: 'Turn on for Casey' }).click();
 await page.waitForSelector('text=Supervision is on.');
 check(calls.includes('SUPERVISE true'), 'supervision was turned on');

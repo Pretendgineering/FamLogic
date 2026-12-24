@@ -518,12 +518,15 @@ func (s *Service) destroy(ctx context.Context, id string) error {
 
 // Sweep removes what nobody can reach any more: uploads never used, files of
 // closed groups, files on disk with no row, and leftovers of interrupted uploads.
+// Sweep destroys uploads nobody used, files of groups that no longer exist, and files whose record is gone. Files
+// uploaded for Chat belong to a chat message or a scheduled message, not a record, so Chat looks after them itself
+// (its own sweep destroys them when a deleted message's hold ends) and this never treats them as orphans.
 func (s *Service) Sweep(ctx context.Context) (int, error) {
 	n := 0
 	cutoff := stamp(s.now().Add(-PendingFor))
 	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM blobs WHERE state = 'pending' AND created_at < ?
 		UNION SELECT b.id FROM blobs b WHERE b.state <> 'deleted' AND NOT EXISTS (SELECT 1 FROM groups g WHERE g.id = b.group_id)
-		UNION SELECT b.id FROM blobs b WHERE b.state = 'attached' AND b.record_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM records r WHERE r.id = b.record_id)`, cutoff)
+		UNION SELECT b.id FROM blobs b WHERE b.state = 'attached' AND b.record_id IS NOT NULL AND b.purpose <> 'chat' AND NOT EXISTS (SELECT 1 FROM records r WHERE r.id = b.record_id)`, cutoff)
 	if err != nil {
 		return 0, err
 	}

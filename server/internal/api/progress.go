@@ -28,6 +28,33 @@ func apiTracker(t progress.Tracker) Tracker {
 	for _, e := range t.Entries {
 		out.Entries = append(out.Entries, TrackerEntry{Id: e.ID, Day: e.Day, Value: e.Value, Note: optional(e.Note), By: e.By})
 	}
+	if len(t.SharedWith) > 0 {
+		sw := make([]TrackerShare, 0, len(t.SharedWith))
+		for _, w := range t.SharedWith {
+			sw = append(sw, TrackerShare{Member: w.Member, CanAdd: w.CanAdd})
+		}
+		out.SharedWith = &sw
+	}
+	if t.Contribute != "" {
+		c := TrackerContribute(t.Contribute)
+		out.Contribute = &c
+	}
+	bd := t.Breakdown
+	out.Breakdown = &bd
+	if len(t.Milestones) > 0 {
+		ms := make([]TrackerMilestoneRow, 0, len(t.Milestones))
+		for _, m := range t.Milestones {
+			ms = append(ms, TrackerMilestoneRow{Label: m.Label, At: m.At, Reached: m.Reached})
+		}
+		out.Milestones = &ms
+	}
+	if len(t.Contributions) > 0 {
+		cs := make([]TrackerContribution, 0, len(t.Contributions))
+		for _, c := range t.Contributions {
+			cs = append(cs, TrackerContribution{Member: c.Member, Total: c.Total})
+		}
+		out.Contributions = &cs
+	}
 	return out
 }
 
@@ -43,6 +70,22 @@ func trackerInput(r TrackerRequest) progress.Input {
 		in.Deadline = *r.Deadline
 	}
 	in.Shared = r.Shared != nil && *r.Shared
+	if r.SharedWith != nil {
+		in.With = make([]progress.Share, 0, len(*r.SharedWith))
+		for _, w := range *r.SharedWith {
+			in.With = append(in.With, progress.Share{Member: w.Member, CanAdd: w.CanAdd})
+		}
+	}
+	if r.Contribute != nil {
+		in.Contribute = string(*r.Contribute)
+	}
+	in.Breakdown = r.Breakdown
+	if r.Milestones != nil {
+		in.Milestones = make([]progress.Milestone, 0, len(*r.Milestones))
+		for _, m := range *r.Milestones {
+			in.Milestones = append(in.Milestones, progress.Milestone{Label: m.Label, At: m.At})
+		}
+	}
 	return in
 }
 

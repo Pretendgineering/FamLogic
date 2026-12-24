@@ -276,6 +276,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Home != nil && d.Groups != nil {
 			homeRoutes(mux, d.Identity, d.Groups, d.Home)
+			if hs, ok := d.Home.(HomeShare); ok {
+				homeShareRoutes(mux, d.Identity, d.Groups, hs)
+			}
 		}
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks, d.AgentAuth)

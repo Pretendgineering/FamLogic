@@ -332,6 +332,14 @@ export class Api {
     }
   }
   homeBadges = (groupId: string) => this.call<HomeBadges>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/badges`);
+  homeTemplates = (groupId: string) => this.call<components['schemas']['HomeShareList']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/templates`);
+  saveHomeTemplate = (groupId: string, name: string, pkg: components['schemas']['HomeLayoutPackage']) => this.call<components['schemas']['HomeShareSummary']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/home/templates`, { name, package: pkg });
+  homeTemplate = (groupId: string, id: string) => this.call<components['schemas']['HomeSharePackage']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/templates/${encodeURIComponent(id)}`);
+  deleteHomeTemplate = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/home/templates/${encodeURIComponent(id)}`);
+  homeOffers = (groupId: string, box: 'in' | 'out') => this.call<components['schemas']['HomeShareList']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/offers?box=${box}`);
+  offerHomeLayout = (groupId: string, to: string, name: string, pkg: components['schemas']['HomeLayoutPackage']) => this.call<components['schemas']['HomeShareSummary']>('POST', `/v1/groups/${encodeURIComponent(groupId)}/home/offers`, { to, name, package: pkg });
+  homeOffer = (groupId: string, id: string) => this.call<components['schemas']['HomeSharePackage']>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/offers/${encodeURIComponent(id)}`);
+  answerHomeOffer = (groupId: string, id: string, action: 'accept' | 'decline' | 'withdraw') => this.call<void>('POST', `/v1/groups/${encodeURIComponent(groupId)}/home/offers/${encodeURIComponent(id)}/answer`, { action });
   homeStarters = (groupId: string) => this.call<HomeStarters>('GET', `/v1/groups/${encodeURIComponent(groupId)}/home/starters`);
   putHome = (groupId: string, surface: string, mode: string, body: { baseVersion: number; columns: number; pageRows: number; items: HomeItem[]; pageNames?: string[]; pageRules?: HomePageRules }) =>
     this.call<HomeLayout>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/home?surface=${surface}&mode=${mode}`, body);
@@ -773,6 +781,8 @@ export class Api {
   private tripPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/trips`;
   trips = (groupId: string) => this.call<{ trips: Trip[] }>('GET', this.tripPath(groupId));
   createTrip = (groupId: string, body: { name: string; destination?: string; start?: string; end?: string; notes?: string; travelers?: string[]; guests?: string[]; changeId: string }) => this.call<Trip>('POST', this.tripPath(groupId), body);
+  copyTrip = (groupId: string, id: string, body: { name: string; start?: string; end?: string; travelers?: string[]; guests?: string[]; changeId: string }) =>
+    this.call<Trip>('POST', `${this.tripPath(groupId)}/${encodeURIComponent(id)}/copy`, body);
   editTrip = (groupId: string, id: string, body: { baseRevision: number; changeId: string; name?: string; destination?: string; start?: string; end?: string; notes?: string; travelers?: string[]; guests?: string[]; archived?: boolean }) =>
     this.call<Trip>('PATCH', `${this.tripPath(groupId)}/${encodeURIComponent(id)}`, body);
   removeTrip = (groupId: string, id: string) => this.call<void>('DELETE', `${this.tripPath(groupId)}/${encodeURIComponent(id)}`);
@@ -900,6 +910,8 @@ export class Api {
   editScheduledChat = (groupId: string, id: string, text: string, sendAt: string) => this.call<ChatScheduled>('PUT', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`, { text, sendAt });
   cancelScheduledChat = (groupId: string, id: string) => this.call<void>('DELETE', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}`);
   sendHeldChat = (groupId: string, id: string) => this.call<ChatMessage>('POST', `${this.chatPath(groupId)}/scheduled/${encodeURIComponent(id)}/send`);
+  addChatPeople = (groupId: string, conversationId: string, withIds: string[]) => this.call<ChatConversation>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/people`, { with: withIds });
+  leaveChat = (groupId: string, conversationId: string) => this.call<void>('POST', `${this.chatPath(groupId)}/conversations/${encodeURIComponent(conversationId)}/leave`);
   chatBlocks = (groupId: string) => this.call<{ blocked: { membershipId: string; name: string }[] }>('GET', `${this.chatPath(groupId)}/blocks`);
   setChatBlock = (groupId: string, membershipId: string, blocked: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/blocks/${encodeURIComponent(membershipId)}`, { blocked });
   setChatModerator = (groupId: string, membershipId: string, reviewer: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/moderators/${encodeURIComponent(membershipId)}`, { reviewer });

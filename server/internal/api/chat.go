@@ -35,6 +35,8 @@ type ChatService interface {
 	Review(ctx context.Context, a records.Actor, id string) (chat.Review, error)
 	Resolve(ctx context.Context, a records.Actor, id string, remove bool) (chat.Report, error)
 	Moderators(ctx context.Context, a records.Actor) ([]chat.Person, error)
+	AddPeople(ctx context.Context, a records.Actor, convID string, with []string) (chat.Conversation, error)
+	Leave(ctx context.Context, a records.Actor, convID string) error
 	Schedule(ctx context.Context, a records.Actor, convID, text, sendAt string) (chat.Scheduled, error)
 	Scheduled(ctx context.Context, a records.Actor) ([]chat.Scheduled, error)
 	EditScheduled(ctx context.Context, a records.Actor, id, text, sendAt string) (chat.Scheduled, error)
@@ -148,6 +150,25 @@ func chatRoutes(mux *http.ServeMux, id Identity, gs Groups, cs ChatService) {
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiChatConversation(c))
+	})
+	route("POST "+base+"/conversations/{conversationId}/people", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in ChatAddPeople
+		if !decode(w, r, &in) {
+			return
+		}
+		c, err := cs.AddPeople(r.Context(), a, r.PathValue("conversationId"), in.With)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiChatConversation(c))
+	})
+	route("POST "+base+"/conversations/{conversationId}/leave", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := cs.Leave(r.Context(), a, r.PathValue("conversationId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	})
 	route("GET "+base+"/conversations/{conversationId}/messages", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))

@@ -454,7 +454,7 @@
         </label>
       {/each}
     </fieldset>
-    <LayoutFiles {layout} pages={total} catalog={catalog.map((t) => ({ id: t.id, sizes: t.sizes }))} onadd={(next, said) => commit(next, said)} />
+    <LayoutFiles {api} groupId={group.groupId} me={group.membershipId} {layout} pages={total} catalog={catalog.map((t) => ({ id: t.id, sizes: t.sizes }))} onadd={(next, said) => commit(next, said)} />
   {/if}
 
   {#if arranging && !loading}

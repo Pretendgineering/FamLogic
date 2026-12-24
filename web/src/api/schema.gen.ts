@@ -262,6 +262,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/home/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My own Home layout templates
+         * @description Personal templates are structure only and belong to me alone.
+         */
+        get: operations["listHomeTemplates"];
+        put?: never;
+        /**
+         * Keep a layout as a personal template
+         * @description The package is checked against the tile catalog and stripped of private targets, a note's words, launcher apps and data sources before it is stored.
+         */
+        post: operations["saveHomeTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/home/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my templates with its layout package */
+        get: operations["getHomeTemplate"];
+        put?: never;
+        post?: never;
+        /** Delete one of my templates */
+        delete: operations["deleteHomeTemplate"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/home/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Layouts sent to me, or that I sent
+         * @description With box in (the default), the layouts waiting for me to answer. With box out, everything I sent and what became of it.
+         */
+        get: operations["listHomeOffers"];
+        put?: never;
+        /**
+         * Offer a layout to another member
+         * @description Changes nothing for them until they preview it and add it themselves. A person can have a few offers waiting at a time.
+         */
+        post: operations["offerHomeLayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/home/offers/{offerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One offer with its layout package, for its sender or recipient */
+        get: operations["getHomeOffer"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/home/offers/{offerId}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or decline an offer, or withdraw one I sent
+         * @description Accepting only records the answer. The pages are added by my own client through the ordinary layout save, so a locked Home stays locked.
+         */
+        post: operations["answerHomeOffer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/home/starters": {
         parameters: {
             query?: never;
@@ -7189,6 +7292,29 @@ export interface paths {
         patch: operations["editTrip"];
         trace?: never;
     };
+    "/v1/groups/{groupId}/trips/{tripId}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Plan a new trip from an earlier one
+         * @description Needs create_shared and reading the earlier trip. Brings its destination, notes and itinerary, moved to the new first day; never its bookings, travelers, guests, votes, packing lists or calendar entry. The new trip is readable by its maker and the travelers named for it. Repeating a change id returns the same trip.
+         */
+        post: operations["copyTrip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/trips/{tripId}/audience": {
         parameters: {
             query?: never;
@@ -10724,6 +10850,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add people to a conversation
+         * @description A group conversation takes them in with no earlier history and a permanent notice says so. Adding to a one-to-one chat makes a separate group conversation and leaves the original private. The family channel and anyone who left cannot be added this way.
+         */
+        post: operations["addChatPeople"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave a group conversation
+         * @description A permanent notice says so. A one-to-one chat and the family channel cannot be left.
+         */
+        post: operations["leaveChatConversation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/chat/contacts": {
         parameters: {
             query?: never;
@@ -11161,6 +11333,62 @@ export interface components {
         HomeBadges: {
             /** @description Whether tiles may show action badges in this group. */
             action: boolean;
+        };
+        HomeLayoutPackage: {
+            /** @description Always famlogic-home-layout. */
+            format: string;
+            version: number;
+            columns: number;
+            pageRows: number;
+            pages: {
+                name?: string;
+                items: {
+                    tile: string;
+                    w: number;
+                    h: number;
+                    col: number;
+                    row: number;
+                    settings?: {
+                        [key: string]: unknown;
+                    };
+                }[];
+            }[];
+        };
+        HomeShareSummary: {
+            id: string;
+            name: string;
+            pages: number;
+            tiles: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The sending membership, for an offer. */
+            from?: string;
+            fromName?: string;
+            /** @description The receiving membership, for an offer. */
+            to?: string;
+            /** @enum {string} */
+            state?: "pending" | "accepted" | "declined" | "withdrawn";
+        };
+        HomeShareList: {
+            items: components["schemas"]["HomeShareSummary"][];
+        };
+        HomeSharePackage: {
+            summary: components["schemas"]["HomeShareSummary"];
+            package: components["schemas"]["HomeLayoutPackage"];
+        };
+        SaveHomeTemplateRequest: {
+            name: string;
+            package: components["schemas"]["HomeLayoutPackage"];
+        };
+        OfferHomeLayoutRequest: {
+            /** @description The membership id of the person to offer it to. */
+            to: string;
+            name: string;
+            package: components["schemas"]["HomeLayoutPackage"];
+        };
+        AnswerHomeOfferRequest: {
+            /** @enum {string} */
+            action: "accept" | "decline" | "withdraw";
         };
         HomeStarters: {
             suggested: string;
@@ -14731,6 +14959,15 @@ export interface components {
             guests?: string[];
             changeId: string;
         };
+        CopyTripRequest: {
+            name: string;
+            /** @description The new first day; stops move by the same distance. Without it the stops come across unscheduled. */
+            start?: string;
+            end?: string;
+            travelers?: string[];
+            guests?: string[];
+            changeId: string;
+        };
         EditTripRequest: {
             baseRevision: number;
             changeId: string;
@@ -14969,6 +15206,38 @@ export interface components {
             /** @description Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss. */
             streak: number;
             entries: components["schemas"]["TrackerEntry"][];
+            /** @description The people a private goal is shared with, in member order. */
+            sharedWith?: components["schemas"]["TrackerShare"][];
+            /**
+             * @description Who may add to a group goal: only those who may edit it, or every member who can see it.
+             * @enum {string}
+             */
+            contribute?: "editors" | "members";
+            /** @description Whether each person's own total is shown. Off unless the maker turns it on. */
+            breakdown?: boolean;
+            milestones?: components["schemas"]["TrackerMilestoneRow"][];
+            /** @description Each person's own total on a count goal, only with the breakdown on, in member order and never ranked. */
+            contributions?: components["schemas"]["TrackerContribution"][];
+        };
+        TrackerShare: {
+            member: string;
+            canAdd: boolean;
+        };
+        TrackerMilestone: {
+            label: string;
+            /** Format: double */
+            at: number;
+        };
+        TrackerMilestoneRow: {
+            label: string;
+            /** Format: double */
+            at: number;
+            reached: boolean;
+        };
+        TrackerContribution: {
+            member: string;
+            /** Format: double */
+            total: number;
         };
         TrackerList: {
             trackers: components["schemas"]["Tracker"][];
@@ -14984,6 +15253,17 @@ export interface components {
             direction?: "up" | "down";
             deadline?: string;
             shared?: boolean;
+            /** @description Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it. */
+            sharedWith?: components["schemas"]["TrackerShare"][];
+            /**
+             * @description members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+             * @enum {string}
+             */
+            contribute?: "editors" | "members";
+            /** @description Show each person's own total on a count goal. Leaving it out keeps what is there. */
+            breakdown?: boolean;
+            /** @description Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them. */
+            milestones?: components["schemas"]["TrackerMilestone"][];
         };
         TrackerEntryRequest: {
             day?: string;
@@ -16403,6 +16683,10 @@ export interface components {
             /** @description Membership ids, one for a direct conversation or several for a private one. */
             with: string[];
         };
+        ChatAddPeople: {
+            /** @description Membership ids to add. */
+            with: string[];
+        };
         ChatSend: {
             /** @description May be empty when files are sent. */
             text: string;
@@ -17208,6 +17492,448 @@ export interface operations {
                 };
             };
             /** @description The layout changed since baseVersion, or the group is archived. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHomeTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My templates, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeShareList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description My membership here is suspended or the group is being deleted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    saveHomeTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveHomeTemplateRequest"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeShareSummary"];
+                };
+            };
+            /** @description The package or name is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description My membership here is suspended or the group is being deleted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description I already keep the most templates allowed. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHomeTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSharePackage"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such template. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHomeTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                templateId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such template. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHomeOffers: {
+        parameters: {
+            query?: {
+                box?: "in" | "out";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The offers, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeShareList"];
+                };
+            };
+            /** @description Box must be in or out. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description My membership here is suspended or the group is being deleted. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    offerHomeLayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfferHomeLayoutRequest"];
+            };
+        };
+        responses: {
+            /** @description The offer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeShareSummary"];
+                };
+            };
+            /** @description The package or name is not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description I cannot offer a layout to myself, or my membership here is suspended. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or member. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This person already has layouts waiting. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getHomeOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                offerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeSharePackage"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such offer. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    answerHomeOffer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                offerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnswerHomeOfferRequest"];
+            };
+        };
+        responses: {
+            /** @description Recorded. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Action must be accept, decline or withdraw. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This answer is not mine to give. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such offer. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Already answered. */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -39536,6 +40262,69 @@ export interface operations {
             };
         };
     };
+    copyTrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                tripId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopyTripRequest"];
+            };
+        };
+        responses: {
+            /** @description The new trip. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Trip"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     setTripAudience: {
         parameters: {
             query?: never;
@@ -51148,6 +51937,117 @@ export interface operations {
             };
             /** @description Not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addChatPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatAddPeople"];
+            };
+        };
+        responses: {
+            /** @description The conversation they joined, or the new group conversation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatConversation"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    leaveChatConversation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

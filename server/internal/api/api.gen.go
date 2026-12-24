@@ -193,6 +193,27 @@ func (e AgentEventKind) Valid() bool {
 	}
 }
 
+// Defines values for AnswerHomeOfferRequestAction.
+const (
+	AnswerHomeOfferRequestActionAccept   AnswerHomeOfferRequestAction = "accept"
+	AnswerHomeOfferRequestActionDecline  AnswerHomeOfferRequestAction = "decline"
+	AnswerHomeOfferRequestActionWithdraw AnswerHomeOfferRequestAction = "withdraw"
+)
+
+// Valid indicates whether the value is a known member of the AnswerHomeOfferRequestAction enum.
+func (e AnswerHomeOfferRequestAction) Valid() bool {
+	switch e {
+	case AnswerHomeOfferRequestActionAccept:
+		return true
+	case AnswerHomeOfferRequestActionDecline:
+		return true
+	case AnswerHomeOfferRequestActionWithdraw:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BackupDestinationLastState.
 const (
 	BackupStateNever          BackupDestinationLastState = "never"
@@ -2008,6 +2029,30 @@ func (e HomePageRulesMode) Valid() bool {
 	case Off:
 		return true
 	case Suggest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HomeShareSummaryState.
+const (
+	HomeShareSummaryStateAccepted  HomeShareSummaryState = "accepted"
+	HomeShareSummaryStateDeclined  HomeShareSummaryState = "declined"
+	HomeShareSummaryStatePending   HomeShareSummaryState = "pending"
+	HomeShareSummaryStateWithdrawn HomeShareSummaryState = "withdrawn"
+)
+
+// Valid indicates whether the value is a known member of the HomeShareSummaryState enum.
+func (e HomeShareSummaryState) Valid() bool {
+	switch e {
+	case HomeShareSummaryStateAccepted:
+		return true
+	case HomeShareSummaryStateDeclined:
+		return true
+	case HomeShareSummaryStatePending:
+		return true
+	case HomeShareSummaryStateWithdrawn:
 		return true
 	default:
 		return false
@@ -3985,6 +4030,24 @@ func (e TrackerAudience) Valid() bool {
 	}
 }
 
+// Defines values for TrackerContribute.
+const (
+	TrackerContributeEditors TrackerContribute = "editors"
+	TrackerContributeMembers TrackerContribute = "members"
+)
+
+// Valid indicates whether the value is a known member of the TrackerContribute enum.
+func (e TrackerContribute) Valid() bool {
+	switch e {
+	case TrackerContributeEditors:
+		return true
+	case TrackerContributeMembers:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for TrackerDirection.
 const (
 	TrackerDirectionDown TrackerDirection = "down"
@@ -4015,6 +4078,24 @@ func (e TrackerKind) Valid() bool {
 	case TrackerKindCount:
 		return true
 	case TrackerKindLevel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TrackerRequestContribute.
+const (
+	TrackerRequestContributeEditors TrackerRequestContribute = "editors"
+	TrackerRequestContributeMembers TrackerRequestContribute = "members"
+)
+
+// Valid indicates whether the value is a known member of the TrackerRequestContribute enum.
+func (e TrackerRequestContribute) Valid() bool {
+	switch e {
+	case TrackerRequestContributeEditors:
+		return true
+	case TrackerRequestContributeMembers:
 		return true
 	default:
 		return false
@@ -4243,6 +4324,24 @@ func (e ListChoreOccurrencesParamsTab) Valid() bool {
 	case ListChoreOccurrencesParamsTabDone:
 		return true
 	case ListChoreOccurrencesParamsTabOpen:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListHomeOffersParamsBox.
+const (
+	In  ListHomeOffersParamsBox = "in"
+	Out ListHomeOffersParamsBox = "out"
+)
+
+// Valid indicates whether the value is a known member of the ListHomeOffersParamsBox enum.
+func (e ListHomeOffersParamsBox) Valid() bool {
+	switch e {
+	case In:
+		return true
+	case Out:
 		return true
 	default:
 		return false
@@ -4595,6 +4694,14 @@ type AlbumPhotoList struct {
 type AllowOutboundHostRequest struct {
 	Host string `json:"host"`
 }
+
+// AnswerHomeOfferRequest defines model for AnswerHomeOfferRequest.
+type AnswerHomeOfferRequest struct {
+	Action AnswerHomeOfferRequestAction `json:"action"`
+}
+
+// AnswerHomeOfferRequestAction defines model for AnswerHomeOfferRequest.Action.
+type AnswerHomeOfferRequestAction string
 
 // AnswerLauncherRequest defines model for AnswerLauncherRequest.
 type AnswerLauncherRequest struct {
@@ -5506,6 +5613,12 @@ type ChangeMealRequest struct {
 	UseLatestRecipe *bool   `json:"useLatestRecipe,omitempty"`
 }
 
+// ChatAddPeople defines model for ChatAddPeople.
+type ChatAddPeople struct {
+	// With Membership ids to add.
+	With []string `json:"with"`
+}
+
 // ChatAttachment defines model for ChatAttachment.
 type ChatAttachment struct {
 	ContentType string `json:"contentType"`
@@ -6261,6 +6374,18 @@ type ConvertTaskResult struct {
 	Applied bool        `json:"applied"`
 	Plan    ConvertPlan `json:"plan"`
 	Task    *Task       `json:"task,omitempty"`
+}
+
+// CopyTripRequest defines model for CopyTripRequest.
+type CopyTripRequest struct {
+	ChangeId string    `json:"changeId"`
+	End      *string   `json:"end,omitempty"`
+	Guests   *[]string `json:"guests,omitempty"`
+	Name     string    `json:"name"`
+
+	// Start The new first day; stops move by the same distance. Without it the stops come across unscheduled.
+	Start     *string   `json:"start,omitempty"`
+	Travelers *[]string `json:"travelers,omitempty"`
 }
 
 // CreateAgentCredentialRequest defines model for CreateAgentCredentialRequest.
@@ -7811,6 +7936,27 @@ type HomeLayout struct {
 	Version   int64          `json:"version"`
 }
 
+// HomeLayoutPackage defines model for HomeLayoutPackage.
+type HomeLayoutPackage struct {
+	Columns int `json:"columns"`
+
+	// Format Always famlogic-home-layout.
+	Format   string `json:"format"`
+	PageRows int    `json:"pageRows"`
+	Pages    []struct {
+		Items []struct {
+			Col      int             `json:"col"`
+			H        int             `json:"h"`
+			Row      int             `json:"row"`
+			Settings *map[string]any `json:"settings,omitempty"`
+			Tile     string          `json:"tile"`
+			W        int             `json:"w"`
+		} `json:"items"`
+		Name *string `json:"name,omitempty"`
+	} `json:"pages"`
+	Version int `json:"version"`
+}
+
 // HomePageRule Opens a page when every condition given holds. Leave out days to mean every day.
 type HomePageRule struct {
 	Days *[]HomePageRuleDays `json:"days,omitempty"`
@@ -7842,6 +7988,37 @@ type HomePageRules struct {
 
 // HomePageRulesMode off runs nothing; suggest offers the page; automatic opens it on launch or on return to Home.
 type HomePageRulesMode string
+
+// HomeShareList defines model for HomeShareList.
+type HomeShareList struct {
+	Items []HomeShareSummary `json:"items"`
+}
+
+// HomeSharePackage defines model for HomeSharePackage.
+type HomeSharePackage struct {
+	Package HomeLayoutPackage `json:"package"`
+	Summary HomeShareSummary  `json:"summary"`
+}
+
+// HomeShareSummary defines model for HomeShareSummary.
+type HomeShareSummary struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// From The sending membership, for an offer.
+	From     *string                `json:"from,omitempty"`
+	FromName *string                `json:"fromName,omitempty"`
+	Id       string                 `json:"id"`
+	Name     string                 `json:"name"`
+	Pages    int                    `json:"pages"`
+	State    *HomeShareSummaryState `json:"state,omitempty"`
+	Tiles    int                    `json:"tiles"`
+
+	// To The receiving membership, for an offer.
+	To *string `json:"to,omitempty"`
+}
+
+// HomeShareSummaryState defines model for HomeShareSummary.State.
+type HomeShareSummaryState string
 
 // HomeStarter defines model for HomeStarter.
 type HomeStarter struct {
@@ -9098,6 +9275,15 @@ type OfferChoreTradeRequest struct {
 	ChangeId  string  `json:"changeId"`
 	Note      *string `json:"note,omitempty"`
 	Recipient string  `json:"recipient"`
+}
+
+// OfferHomeLayoutRequest defines model for OfferHomeLayoutRequest.
+type OfferHomeLayoutRequest struct {
+	Name    string            `json:"name"`
+	Package HomeLayoutPackage `json:"package"`
+
+	// To The membership id of the person to offer it to.
+	To string `json:"to"`
 }
 
 // OpenCareCardRequest defines model for OpenCareCardRequest.
@@ -10526,6 +10712,12 @@ type SaveHomeRequest struct {
 	PageRules *HomePageRules `json:"pageRules,omitempty"`
 }
 
+// SaveHomeTemplateRequest defines model for SaveHomeTemplateRequest.
+type SaveHomeTemplateRequest struct {
+	Name    string            `json:"name"`
+	Package HomeLayoutPackage `json:"package"`
+}
+
 // SaveJourneyRequest defines model for SaveJourneyRequest.
 type SaveJourneyRequest struct {
 	Destination *string                  `json:"destination,omitempty"`
@@ -11463,21 +11655,34 @@ type TotpStatus struct {
 
 // Tracker defines model for Tracker.
 type Tracker struct {
-	Audience  TrackerAudience  `json:"audience"`
-	CanAdd    bool             `json:"canAdd"`
-	CanEdit   bool             `json:"canEdit"`
-	Current   float64          `json:"current"`
-	Deadline  *string          `json:"deadline,omitempty"`
-	Direction TrackerDirection `json:"direction"`
-	Entries   []TrackerEntry   `json:"entries"`
+	Audience TrackerAudience `json:"audience"`
+
+	// Breakdown Whether each person's own total is shown. Off unless the maker turns it on.
+	Breakdown *bool `json:"breakdown,omitempty"`
+	CanAdd    bool  `json:"canAdd"`
+	CanEdit   bool  `json:"canEdit"`
+
+	// Contribute Who may add to a group goal: only those who may edit it, or every member who can see it.
+	Contribute *TrackerContribute `json:"contribute,omitempty"`
+
+	// Contributions Each person's own total on a count goal, only with the breakdown on, in member order and never ranked.
+	Contributions *[]TrackerContribution `json:"contributions,omitempty"`
+	Current       float64                `json:"current"`
+	Deadline      *string                `json:"deadline,omitempty"`
+	Direction     TrackerDirection       `json:"direction"`
+	Entries       []TrackerEntry         `json:"entries"`
 
 	// Fraction From 0 to 1 when there is a target.
-	Fraction *float64    `json:"fraction,omitempty"`
-	Id       string      `json:"id"`
-	Kind     TrackerKind `json:"kind"`
-	Name     string      `json:"name"`
-	OwnerId  string      `json:"ownerId"`
-	Reached  bool        `json:"reached"`
+	Fraction   *float64               `json:"fraction,omitempty"`
+	Id         string                 `json:"id"`
+	Kind       TrackerKind            `json:"kind"`
+	Milestones *[]TrackerMilestoneRow `json:"milestones,omitempty"`
+	Name       string                 `json:"name"`
+	OwnerId    string                 `json:"ownerId"`
+	Reached    bool                   `json:"reached"`
+
+	// SharedWith The people a private goal is shared with, in member order.
+	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
 
 	// Streak Days in a row with an entry, ending today or yesterday. 0 when the run has ended; never shown as a loss.
 	Streak int      `json:"streak"`
@@ -11488,11 +11693,20 @@ type Tracker struct {
 // TrackerAudience defines model for Tracker.Audience.
 type TrackerAudience string
 
+// TrackerContribute Who may add to a group goal: only those who may edit it, or every member who can see it.
+type TrackerContribute string
+
 // TrackerDirection defines model for Tracker.Direction.
 type TrackerDirection string
 
 // TrackerKind defines model for Tracker.Kind.
 type TrackerKind string
+
+// TrackerContribution defines model for TrackerContribution.
+type TrackerContribution struct {
+	Member string  `json:"member"`
+	Total  float64 `json:"total"`
+}
 
 // TrackerEntry defines model for TrackerEntry.
 type TrackerEntry struct {
@@ -11515,22 +11729,55 @@ type TrackerList struct {
 	Trackers []Tracker `json:"trackers"`
 }
 
+// TrackerMilestone defines model for TrackerMilestone.
+type TrackerMilestone struct {
+	At    float64 `json:"at"`
+	Label string  `json:"label"`
+}
+
+// TrackerMilestoneRow defines model for TrackerMilestoneRow.
+type TrackerMilestoneRow struct {
+	At      float64 `json:"at"`
+	Label   string  `json:"label"`
+	Reached bool    `json:"reached"`
+}
+
 // TrackerRequest defines model for TrackerRequest.
 type TrackerRequest struct {
-	Deadline  *string                  `json:"deadline,omitempty"`
-	Direction *TrackerRequestDirection `json:"direction,omitempty"`
-	Kind      TrackerRequestKind       `json:"kind"`
-	Name      string                   `json:"name"`
-	Shared    *bool                    `json:"shared,omitempty"`
-	Target    *float64                 `json:"target,omitempty"`
-	Unit      *string                  `json:"unit,omitempty"`
+	// Breakdown Show each person's own total on a count goal. Leaving it out keeps what is there.
+	Breakdown *bool `json:"breakdown,omitempty"`
+
+	// Contribute members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+	Contribute *TrackerRequestContribute `json:"contribute,omitempty"`
+	Deadline   *string                   `json:"deadline,omitempty"`
+	Direction  *TrackerRequestDirection  `json:"direction,omitempty"`
+	Kind       TrackerRequestKind        `json:"kind"`
+
+	// Milestones Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them.
+	Milestones *[]TrackerMilestone `json:"milestones,omitempty"`
+	Name       string              `json:"name"`
+	Shared     *bool               `json:"shared,omitempty"`
+
+	// SharedWith Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it.
+	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
+	Target     *float64        `json:"target,omitempty"`
+	Unit       *string         `json:"unit,omitempty"`
 }
+
+// TrackerRequestContribute members lets every member who can see a group goal add to it. Leaving it out keeps what is there.
+type TrackerRequestContribute string
 
 // TrackerRequestDirection defines model for TrackerRequest.Direction.
 type TrackerRequestDirection string
 
 // TrackerRequestKind defines model for TrackerRequest.Kind.
 type TrackerRequestKind string
+
+// TrackerShare defines model for TrackerShare.
+type TrackerShare struct {
+	CanAdd bool   `json:"canAdd"`
+	Member string `json:"member"`
+}
 
 // Trip defines model for Trip.
 type Trip struct {
@@ -12003,6 +12250,14 @@ type PutHomeParams struct {
 	Mode    string `form:"mode" json:"mode"`
 }
 
+// ListHomeOffersParams defines parameters for ListHomeOffers.
+type ListHomeOffersParams struct {
+	Box *ListHomeOffersParamsBox `form:"box,omitempty" json:"box,omitempty"`
+}
+
+// ListHomeOffersParamsBox defines parameters for ListHomeOffers.
+type ListHomeOffersParamsBox string
+
 // ListKudosParams defines parameters for ListKudos.
 type ListKudosParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -12314,6 +12569,9 @@ type StartChatConversationJSONRequestBody = ChatStart
 // SendChatMessageJSONRequestBody defines body for SendChatMessage for application/json ContentType.
 type SendChatMessageJSONRequestBody = ChatSend
 
+// AddChatPeopleJSONRequestBody defines body for AddChatPeople for application/json ContentType.
+type AddChatPeopleJSONRequestBody = ChatAddPeople
+
 // EditChatMessageJSONRequestBody defines body for EditChatMessage for application/json ContentType.
 type EditChatMessageJSONRequestBody = ChatEdit
 
@@ -12505,6 +12763,15 @@ type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest
+
+// OfferHomeLayoutJSONRequestBody defines body for OfferHomeLayout for application/json ContentType.
+type OfferHomeLayoutJSONRequestBody = OfferHomeLayoutRequest
+
+// AnswerHomeOfferJSONRequestBody defines body for AnswerHomeOffer for application/json ContentType.
+type AnswerHomeOfferJSONRequestBody = AnswerHomeOfferRequest
+
+// SaveHomeTemplateJSONRequestBody defines body for SaveHomeTemplate for application/json ContentType.
+type SaveHomeTemplateJSONRequestBody = SaveHomeTemplateRequest
 
 // AddImmichSourceJSONRequestBody defines body for AddImmichSource for application/json ContentType.
 type AddImmichSourceJSONRequestBody = AddImmichSourceRequest
@@ -12952,6 +13219,9 @@ type EditTripBookingJSONRequestBody = EditTripBookingRequest
 
 // AddTripToCalendarJSONRequestBody defines body for AddTripToCalendar for application/json ContentType.
 type AddTripToCalendarJSONRequestBody = TripCalendarRequest
+
+// CopyTripJSONRequestBody defines body for CopyTrip for application/json ContentType.
+type CopyTripJSONRequestBody = CopyTripRequest
 
 // StartTripPackingJSONRequestBody defines body for StartTripPacking for application/json ContentType.
 type StartTripPackingJSONRequestBody = StartTripPackingRequest
