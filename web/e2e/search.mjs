@@ -126,7 +126,7 @@ for (const [name, want] of [['Toyota-day chili', 'Simmer the beans'], ['Toyota d
   await page.waitForSelector('h3:has-text("Tasks")');
   await page.getByRole('button', { name: new RegExp(name) }).click();
   await page.waitForFunction(() => !location.hash.includes('?'));
-  await page.getByText(want, { exact: false }).first().waitFor({ timeout: 6000 }).catch(() => check(false, `${name} did not open on its screen`));
+  await page.getByText(want, { exact: false }).filter({ visible: true }).first().waitFor({ timeout: 6000 }).catch(() => check(false, `${name} did not open on its screen`));
   if (shots) await page.screenshot({ path: path.join(shots, `opens-${name.includes('chili') ? 'recipe' : 'contact'}-phone.png`) });
   await ctx.close();
 }
