@@ -23,6 +23,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/agents"
 	"github.com/pretendgineering/famlogic/server/internal/albums"
 	"github.com/pretendgineering/famlogic/server/internal/api"
+	"github.com/pretendgineering/famlogic/server/internal/appupdate"
 	"github.com/pretendgineering/famlogic/server/internal/away"
 	"github.com/pretendgineering/famlogic/server/internal/backup"
 	"github.com/pretendgineering/famlogic/server/internal/backupdest"
@@ -342,6 +343,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	taskSvc.Zone, calendarSvc.Zone = placeSvc.HomeZone, placeSvc.HomeZone
 	fenceSvc := &fences.Service{DB: db, Places: placeSvc, Notify: outbox}
 	mapSvc := &mapservices.Service{DB: db, Allow: taskSvc.Allow, TileURL: getenv("FAMLOGIC_TILE_URL"), Attribution: getenv("FAMLOGIC_TILE_ATTRIBUTION"), SearchURL: getenv("FAMLOGIC_SEARCH_URL")}
+	appUpdateSvc := &appupdate.Service{DB: db, Dir: getenv("FAMLOGIC_APPS_DIR")}
 	chatSvc := &chat.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Notify: outbox, Files: blobSvc, Audit: auditSvc}
 	// Chat alerts are gathered per conversation and dropped once read; the count carries no message text.
 	outbox.ChatUnread = func(ctx context.Context, group, account, conversation string) (int, error) {
@@ -642,6 +644,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Chat:               chatSvc,
 			Safety:             safetySvc,
 			MapServices:        mapSvc,
+			AppUpdates:         appUpdateSvc,
 			Pantry:             pantrySvc,
 			Stores:             storeSvc,
 			MealHandoff:        mealSvc,
