@@ -22,6 +22,7 @@
   import BulletinBoard from '../boardscreen/BulletinBoard.svelte';
   import { fromHash, type Section } from '../shell/sections';
   import { currentPlace, placesFor } from '../shell/places';
+  import { RAIL_EVENT, readRail, withRailOrder } from '../shell/railOrder';
   import People from '../people/People.svelte';
   import ExportData from '../exports/ExportData.svelte';
   import DayProfiles from '../dayprofiles/DayProfiles.svelte';
@@ -129,7 +130,14 @@
   const openFeature = $derived(feature && listed.some((f) => f.id === feature) ? feature : null);
   const featureLabel = $derived(features.find((f) => f.id === openFeature)?.label ?? '');
   // The rail and the bar list the places this person may use; the current one is marked.
-  const navPlaces = $derived(placesFor(listed));
+  // The left bar's order is a choice made in this browser (Settings, Appearance).
+  let railSaved = $state(readRail(localStorage));
+  $effect(() => {
+    const on = () => (railSaved = readRail(localStorage));
+    window.addEventListener(RAIL_EVENT, on);
+    return () => window.removeEventListener(RAIL_EVENT, on);
+  });
+  const navPlaces = $derived(withRailOrder(placesFor(listed), railSaved));
   const currentId = $derived(currentPlace(shown, openFeature, navPlaces));
   const navBadges = $derived<Record<string, number>>(active && unread[active.groupId] ? { chat: unread[active.groupId] } : {});
   // The page header: Home is headed by the group's own name, every other page by its own.
@@ -430,7 +438,7 @@
     .frame { display: flex; align-items: flex-start; }
     .content { flex: 1 1 0; padding: var(--s5) var(--s5) var(--s5) var(--s2); }
   }
-  .measure { max-width: 64rem; }
+  .measure { max-width: 80rem; }
   .back { display: inline-flex; align-items: center; min-height: var(--control-min); color: var(--c-text); text-decoration: underline; }
   .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); }
   .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s3) var(--s4); background: var(--c-surface-2); border-radius: var(--r-field); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }
