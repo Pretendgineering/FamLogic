@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"image"
+	pngenc "image/png"
 	"io"
 	"os"
 	"path/filepath"
@@ -402,4 +404,46 @@ func TestSweepRemovesFilesOfRecordsRemovedForGood(t *testing.T) {
 	if _, _, err := f.s.Open(ctx, f.jules, b.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("file still readable: %v", err)
 	}
+}
+
+// Every file must belong to something the daily sweep can tell is alive. A file attached to a record goes when the
+// record is removed for good; a file whose owner is not a record is looked after by its own module and must be listed
+// in selfManaged, and AttachTo refuses anything else. This fails if a new kind of owner is added without that.
+func TestEveryKindOfFileOwnerIsCoveredByTheSweep(t *testing.T) {
+	f, ctx := newFx(t)
+	for _, purpose := range selfManaged {
+		b, err := f.s.Put(ctx, f.jules, purpose, "x.png", bytes.NewReader(realPNG(t)))
+		if err != nil {
+			t.Fatalf("%s: %v", purpose, err)
+		}
+		if err := f.s.AttachTo(ctx, f.jules, b.ID, "msg_not_a_record"); err != nil {
+			t.Fatalf("%s: %v", purpose, err)
+		}
+		*f.now = f.now.Add(72 * time.Hour)
+		if _, err := f.s.Sweep(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(f.s.path(b.ID)); err != nil {
+			t.Fatalf("a %s file with an owner that is not a record was swept: %v", purpose, err)
+		}
+	}
+	// A purpose that is not listed cannot be given to something that is not a record.
+	doc, _ := f.s.Put(ctx, f.jules, "document", "d.png", bytes.NewReader(png))
+	if err := f.s.AttachTo(ctx, f.jules, doc.ID, "not_a_record"); !errors.Is(err, ErrBad) {
+		t.Fatalf("AttachTo accepted a file that the sweep would destroy: %v", err)
+	}
+	// And Attach refuses an owner that is not a record, so no other path leaves a file the sweep cannot account for.
+	if err := f.s.Attach(ctx, f.jules, doc.ID, "not_a_record"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("Attach accepted something that is not a record: %v", err)
+	}
+}
+
+// realPNG is a small picture that decodes, as the metadata cleaning for chat pictures needs.
+func realPNG(t *testing.T) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	if err := pngenc.Encode(&out, image.NewRGBA(image.Rect(0, 0, 4, 4))); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
 }
