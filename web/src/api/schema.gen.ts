@@ -8122,6 +8122,103 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/health/medicines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My own medicines
+         * @description Only the medicines you keep. Nobody else can read them, whatever their role. Needs view on health.
+         */
+        get: operations["listHealthMedicines"];
+        put?: never;
+        /**
+         * Keep a medicine
+         * @description The name, dose and time between doses are kept exactly as typed. The app never suggests a dose or a gap.
+         */
+        post: operations["addHealthMedicine"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/medicines/{medicineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of my medicines and its history */
+        delete: operations["deleteHealthMedicine"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one of my medicines
+         * @description Name only what changes. An empty day clears it.
+         */
+        patch: operations["editHealthMedicine"];
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/medicines/{medicineId}/doses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The history of one of my medicines
+         * @description Doses taken and skipped, newest first.
+         */
+        get: operations["listHealthDoses"];
+        put?: never;
+        /**
+         * Record a dose taken or skipped
+         * @description The dose is always kept. When another dose taken is nearer than the time between doses you set, a warning comes back with it. It never blocks the dose and never suggests one.
+         */
+        post: operations["addHealthDose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/doses/{doseId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Take back one of my recorded doses */
+        delete: operations["deleteHealthDose"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -12560,6 +12657,67 @@ export interface components {
             source?: "manual" | "estimated";
             note?: string;
             changeId: string;
+        };
+        HealthMedicine: {
+            id: string;
+            revision: number;
+            name: string;
+            /** @description Exactly as typed, for example 5 ml. */
+            dose: string;
+            note: string;
+            /** @description The time between doses the person set, in minutes. 0 means none was set. */
+            minGapMinutes: number;
+            /** @description A day, or empty. */
+            refillOn: string;
+            /** @description A day, or empty. */
+            stoppedOn: string;
+        };
+        HealthMedicineList: {
+            medicines: components["schemas"]["HealthMedicine"][];
+        };
+        AddHealthMedicineRequest: {
+            name: string;
+            dose?: string;
+            note?: string;
+            minGapMinutes?: number;
+            refillOn?: string;
+            stoppedOn?: string;
+            changeId: string;
+        };
+        EditHealthMedicineRequest: {
+            baseRevision: number;
+            name?: string;
+            dose?: string;
+            note?: string;
+            minGapMinutes?: number;
+            refillOn?: string;
+            stoppedOn?: string;
+            changeId: string;
+        };
+        HealthDose: {
+            id: string;
+            medicineId: string;
+            /** @description RFC 3339. */
+            at: string;
+            /** @enum {string} */
+            outcome: "taken" | "skipped";
+            note?: string;
+        };
+        HealthDoseList: {
+            doses: components["schemas"]["HealthDose"][];
+        };
+        AddHealthDoseRequest: {
+            /** @description Left out means now. */
+            at?: string;
+            /** @enum {string} */
+            outcome?: "taken" | "skipped";
+            note?: string;
+            changeId: string;
+        };
+        HealthDoseAdded: {
+            dose: components["schemas"]["HealthDose"];
+            /** @description Present when another dose taken is nearer than the time between doses the person set. The dose is kept either way. */
+            warning?: string;
         };
         ProfileSection: {
             id: string;
@@ -44208,6 +44366,416 @@ export interface operations {
                 };
             };
             /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHealthMedicines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthMedicineList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthMedicineRequest"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthMedicine"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editHealthMedicine: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditHealthMedicineRequest"];
+            };
+        };
+        responses: {
+            /** @description The medicine after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthMedicine"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Someone changed this since your version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listHealthDoses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthDoseList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthDose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                medicineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthDoseRequest"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthDoseAdded"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthDose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                doseId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
