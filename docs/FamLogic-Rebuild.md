@@ -3803,6 +3803,8 @@ How famlogic-prototype 0.99.19 behaves here, in plain words, and what v1.0 does 
 
 Clients: W web/PWA · A FamLogic Android · L Launcher (personal modes) · D shared display or TV · P Pebble/watch · I HTTP API, MCP and Steward. Storage classes per [§12.5](#data-design).
 
+**Built in S29 task 1 (24 December 2026).** A person's own measurements, water and sleep, on the server, API and web (**Proposed**, see docs/decisions). Each entry is kept as a sensitive, private record: only the person who kept it can read, change or delete it, and no role, grant or Group Admin status changes that; this is enforced on the server and tested. A measurement names what was measured (weight, height, blood pressure, heart rate, temperature, oxygen, or any name the person types); the value and unit are kept exactly as typed, so showing them back never changes a number. Water has an amount and unit; sleep has a start, an end, an optional quality from 1 to 5 and a nap mark. An entry can be marked as an estimate. The API accepts only manual and estimated entries; a source from a device is reserved for later. Presets: everyone except friends keeps their own record. Also in this change, the recycle bin shows a Group Admin someone else's deleted record only when they could read it. Not built: medicines, caregiver access, conditions, allergies, vaccinations, illness episodes, appointment preparation, trends, Home tiles, reminders, the Care Card link, export, Android.
+
 #### Acceptance · `QA-HEALTH` · not run
 
 - [ ] Import the same activity twice, then turn off its source. One activity remains, no new points arrive, and no family tile reveals the person's route or cycle history.

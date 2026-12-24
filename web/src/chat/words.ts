@@ -23,13 +23,14 @@ export function supervisedLine(c: Pick<ChatConversation, 'supervised' | 'supervi
 export const sentAt = (iso: string): string => iso.slice(0, 16).replace('T', ' ') + ' UTC';
 
 /** The spec's default windows (06L). The server enforces them; these only decide which buttons to offer. */
+/** The default windows; a group can change them, and the Chat screen asks the server for the real ones. */
 export const editWindowMs = 30 * 60 * 1000;
 export const deleteWindowMs = 24 * 60 * 60 * 1000;
 
-export const canEditNow = (m: { mine: boolean; kind: string; deleted?: boolean; sentAt: string }, now: number): boolean =>
-  m.mine && m.kind === 'message' && !m.deleted && now - Date.parse(m.sentAt) <= editWindowMs;
-export const canDeleteForEveryoneNow = (m: { mine: boolean; kind: string; deleted?: boolean; sentAt: string }, now: number): boolean =>
-  m.mine && m.kind === 'message' && !m.deleted && now - Date.parse(m.sentAt) <= deleteWindowMs;
+export const canEditNow = (m: { mine: boolean; kind: string; deleted?: boolean; sentAt: string }, now: number, windowMs: number = editWindowMs): boolean =>
+  m.mine && m.kind === 'message' && !m.deleted && now - Date.parse(m.sentAt) <= windowMs;
+export const canDeleteForEveryoneNow = (m: { mine: boolean; kind: string; deleted?: boolean; sentAt: string }, now: number, windowMs: number = deleteWindowMs): boolean =>
+  m.mine && m.kind === 'message' && !m.deleted && now - Date.parse(m.sentAt) <= windowMs;
 
 export const deletedPlaceholder = 'This message was deleted.';
 
@@ -91,3 +92,11 @@ export function isoToLocal(iso: string): string {
 }
 
 export const addPeopleExplainer = 'They see only messages sent from now on, none from before, and a notice tells everyone who joined. Adding someone to a one-to-one chat starts a separate group conversation and leaves the original private.';
+
+/** A number of minutes in words a person reads: 30 minutes, 2 hours, 1 day. */
+export function windowLabel(minutes: number): string {
+  if (minutes % 1440 === 0) return minutes === 1440 ? '1 day' : `${minutes / 1440} days`;
+  if (minutes % 60 === 0) return minutes === 60 ? '1 hour' : `${minutes / 60} hours`;
+  return minutes === 1 ? '1 minute' : `${minutes} minutes`;
+}
+export const settingsExplainer = 'How long after sending a person can edit a message or delete it for everyone. Anyone can always hide a message from their own view.';

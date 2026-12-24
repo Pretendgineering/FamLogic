@@ -2,7 +2,7 @@
 // screen at #/groups/<id>, so the page stays short and the back button works. The list is
 // permission-aware: a person sees a feature only when the server lets them view it.
 // A screen hiding something is never the control; the server still decides every action.
-export type FeatureId = 'people' | 'chat' | 'tools' | 'map' | 'safety' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'trips' | 'ledger' | 'vault' | 'displays' | 'cameras' | 'screentime' | 'server' | 'notifications' | 'agents' | 'export' | 'dayprofiles' | 'appearance';
+export type FeatureId = 'people' | 'chat' | 'tools' | 'map' | 'safety' | 'meals' | 'pantry' | 'recipes' | 'profiles' | 'contacts' | 'maintenance' | 'trips' | 'ledger' | 'vault' | 'displays' | 'cameras' | 'screentime' | 'server' | 'notifications' | 'agents' | 'export' | 'dayprofiles' | 'health' | 'appearance';
 
 export interface Feature {
   id: FeatureId;
@@ -38,6 +38,7 @@ export const features: Feature[] = [
   { id: 'safety', label: 'Safety', hint: 'Check in, arrival windows and who to tell', area: 'safety', section: 'safety' },
   { id: 'dayprofiles', label: 'Day profiles', hint: 'School days, sick days, custody days and what each means', area: 'dayprofiles', section: 'people' },
   { id: 'profiles', label: 'Profiles', hint: 'People and pets in the family', area: 'profiles', section: 'people' },
+  { id: 'health', label: 'Health', hint: 'Your own measurements, water and sleep, private to you', area: 'health', section: 'people' },
   { id: 'contacts', label: 'Contacts', hint: 'Shared address book', section: 'people' },
   { id: 'maintenance', label: 'Maintenance', hint: 'Home, vehicles and renewals', area: 'maintenance', section: 'household' },
   { id: 'trips', label: 'Trips', hint: 'Plan a trip and its itinerary', area: 'trips', section: 'household' },

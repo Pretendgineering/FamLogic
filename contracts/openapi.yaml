@@ -20795,6 +20795,215 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/entries:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listHealthEntries
+      summary: My own health entries
+      description: Measurements, water and sleep check-ins you kept, newest first. Only your own are ever listed, whatever your role in the group. Needs view on health.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: kind
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [measure, water, sleep]
+        - name: metric
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: since
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only entries at or after this time (RFC 3339).
+        - name: until
+          in: query
+          required: false
+          schema:
+            type: string
+            description: Only entries at or before this time (RFC 3339).
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 1000
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthEntryList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addHealthEntry
+      summary: Keep a health entry
+      description: "A measurement, a glass of water or a sleep. The value and unit are kept exactly as typed. Needs create_personal on health."
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddHealthEntryRequest'
+      responses:
+        '201':
+          description: Kept.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/health/entries/{entryId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: entryId
+        in: path
+        required: true
+        schema:
+          type: string
+    patch:
+      operationId: editHealthEntry
+      summary: Correct one of my health entries
+      description: Name only what changes. Only the person who kept an entry can change it.
+      tags: [health]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditHealthEntryRequest'
+      responses:
+        '200':
+          description: The entry after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthEntry'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: Someone changed this since your version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteHealthEntry
+      summary: Move one of my health entries to the recycle bin
+      tags: [health]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Done.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/ledger/budgets:
     parameters:
       - name: groupId
@@ -29326,6 +29535,177 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/settings:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getChatSettings
+      summary: How long people can edit and delete for everyone
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The windows. 30 minutes and 24 hours until a Group Admin changes them.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSettings'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setChatSettings
+      summary: Change the edit and delete windows (Group Admins)
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatSettings'
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatSettings'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/file-kinds:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listChatFileKinds
+      summary: Which kinds of file each member may send (Group Admins)
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Every active member.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatFileKindsList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/chat/file-kinds/{membershipId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: membershipId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setChatFileKinds
+      summary: Limit which kinds of file one member may send (Group Admins)
+      description: "Only narrows what Chat accepts. Words are never limited."
+      tags: [chat]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatFileKindsSet'
+      responses:
+        '204':
+          description: Saved.
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/chat/contacts:
     parameters:
       - name: groupId
@@ -31471,6 +31851,112 @@ components:
         dueOn:
           type: string
         notes:
+          type: string
+        changeId:
+          type: string
+    HealthEntry:
+      type: object
+      required: [id, revision, kind, value, unit, at, source]
+      properties:
+        id:
+          type: string
+        revision:
+          type: integer
+        kind:
+          type: string
+          enum: [measure, water, sleep]
+        metric:
+          type: string
+          description: A known measure (weight, height, blood_pressure, blood_sugar, heart_rate, temperature, oxygen) or a name the person typed.
+        value:
+          type: string
+          description: Exactly as typed, for example 72.5 or 120/80.
+        unit:
+          type: string
+          description: Exactly as typed, for example kg or oz.
+        at:
+          type: string
+          description: When it was taken, RFC 3339. For sleep, when it ended.
+        startedAt:
+          type: string
+          description: Sleep only. When it began.
+        quality:
+          type: integer
+          minimum: 1
+          maximum: 5
+        nap:
+          type: boolean
+        source:
+          type: string
+          enum: [manual, estimated, imported]
+        note:
+          type: string
+    HealthEntryList:
+      type: object
+      required: [entries]
+      properties:
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/HealthEntry'
+    AddHealthEntryRequest:
+      type: object
+      required: [kind, changeId]
+      properties:
+        kind:
+          type: string
+          enum: [measure, water, sleep]
+        metric:
+          type: string
+        value:
+          type: string
+        unit:
+          type: string
+        at:
+          type: string
+          description: Left out means now.
+        startedAt:
+          type: string
+        quality:
+          type: integer
+          minimum: 1
+          maximum: 5
+        nap:
+          type: boolean
+        source:
+          type: string
+          enum: [manual, estimated]
+        note:
+          type: string
+        changeId:
+          type: string
+    EditHealthEntryRequest:
+      type: object
+      required: [baseRevision, changeId]
+      properties:
+        baseRevision:
+          type: integer
+          minimum: 1
+        metric:
+          type: string
+        value:
+          type: string
+        unit:
+          type: string
+        at:
+          type: string
+        startedAt:
+          type: string
+        quality:
+          type: integer
+          minimum: 1
+          maximum: 5
+        nap:
+          type: boolean
+        source:
+          type: string
+          enum: [manual, estimated]
+        note:
           type: string
         changeId:
           type: string
@@ -38757,6 +39243,31 @@ components:
       required: [scheduled]
       properties:
         scheduled: {type: array, items: {$ref: '#/components/schemas/ChatScheduled'}}
+    ChatSettings:
+      type: object
+      required: [editMinutes, deleteMinutes]
+      properties:
+        editMinutes: {type: integer, minimum: 1, maximum: 1440, description: "How long after sending a person can edit their message. 30 by default."}
+        deleteMinutes: {type: integer, minimum: 1, maximum: 10080, description: "How long after sending a person can delete it for everyone. 1440 by default."}
+    ChatFileKindsSet:
+      type: object
+      required: [images, pdfs]
+      properties:
+        images: {type: boolean}
+        pdfs: {type: boolean}
+    ChatFileKinds:
+      type: object
+      required: [membershipId, name, images, pdfs]
+      properties:
+        membershipId: {type: string}
+        name: {type: string}
+        images: {type: boolean}
+        pdfs: {type: boolean}
+    ChatFileKindsList:
+      type: object
+      required: [members]
+      properties:
+        members: {type: array, items: {$ref: '#/components/schemas/ChatFileKinds'}}
     ChatModeratorSet:
       type: object
       required: [reviewer]

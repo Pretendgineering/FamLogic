@@ -172,6 +172,7 @@ func (s *Service) RecycleBin(ctx context.Context, a Actor) ([]Deleted, error) {
 	}
 	defer rows.Close()
 	out := []Deleted{}
+	var check []int
 	for rows.Next() {
 		var d Deleted
 		var owner, at string
@@ -182,9 +183,36 @@ func (s *Service) RecycleBin(ctx context.Context, a Actor) ([]Deleted, error) {
 			continue
 		}
 		d.DeletedAt, _ = time.Parse(time.RFC3339Nano, at)
+		if owner != m.id {
+			check = append(check, len(out))
+		}
 		out = append(out, d)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	rows.Close()
+	// A Group Admin is told about someone else's deleted record only when they could read it: a sealed record
+	// with its own audience (a health entry, a booking) does not show up in an admin's bin just for existing.
+	keep := out[:0]
+	skip := map[int]bool{}
+	for _, i := range check {
+		r, err := s.loadRow(ctx, s.DB, out[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		if ok, err := s.canRead(ctx, s.DB, m, r); err != nil {
+			return nil, err
+		} else if !ok {
+			skip[i] = true
+		}
+	}
+	for i, d := range out {
+		if !skip[i] {
+			keep = append(keep, d)
+		}
+	}
+	return keep, nil
 }
 
 // Version is one saved version of a record.

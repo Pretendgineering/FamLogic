@@ -25,6 +25,45 @@ func (e AddHabitRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for AddHealthEntryRequestKind.
+const (
+	AddHealthEntryRequestKindMeasure AddHealthEntryRequestKind = "measure"
+	AddHealthEntryRequestKindSleep   AddHealthEntryRequestKind = "sleep"
+	AddHealthEntryRequestKindWater   AddHealthEntryRequestKind = "water"
+)
+
+// Valid indicates whether the value is a known member of the AddHealthEntryRequestKind enum.
+func (e AddHealthEntryRequestKind) Valid() bool {
+	switch e {
+	case AddHealthEntryRequestKindMeasure:
+		return true
+	case AddHealthEntryRequestKindSleep:
+		return true
+	case AddHealthEntryRequestKindWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AddHealthEntryRequestSource.
+const (
+	AddHealthEntryRequestSourceEstimated AddHealthEntryRequestSource = "estimated"
+	AddHealthEntryRequestSourceManual    AddHealthEntryRequestSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the AddHealthEntryRequestSource enum.
+func (e AddHealthEntryRequestSource) Valid() bool {
+	switch e {
+	case AddHealthEntryRequestSourceEstimated:
+		return true
+	case AddHealthEntryRequestSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddMaintenanceDocumentRequestCategory.
 const (
 	AddMaintenanceDocumentRequestCategoryLink     AddMaintenanceDocumentRequestCategory = "link"
@@ -1645,6 +1684,24 @@ func (e EditCalendarRequestColor) Valid() bool {
 	}
 }
 
+// Defines values for EditHealthEntryRequestSource.
+const (
+	EditHealthEntryRequestSourceEstimated EditHealthEntryRequestSource = "estimated"
+	EditHealthEntryRequestSourceManual    EditHealthEntryRequestSource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the EditHealthEntryRequestSource enum.
+func (e EditHealthEntryRequestSource) Valid() bool {
+	switch e {
+	case EditHealthEntryRequestSourceEstimated:
+		return true
+	case EditHealthEntryRequestSourceManual:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EditTaskRequestPriority.
 const (
 	EditTaskRequestPriorityHigh   EditTaskRequestPriority = "high"
@@ -1978,6 +2035,48 @@ const (
 func (e HealthStatus) Valid() bool {
 	switch e {
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthEntryKind.
+const (
+	HealthEntryKindMeasure HealthEntryKind = "measure"
+	HealthEntryKindSleep   HealthEntryKind = "sleep"
+	HealthEntryKindWater   HealthEntryKind = "water"
+)
+
+// Valid indicates whether the value is a known member of the HealthEntryKind enum.
+func (e HealthEntryKind) Valid() bool {
+	switch e {
+	case HealthEntryKindMeasure:
+		return true
+	case HealthEntryKindSleep:
+		return true
+	case HealthEntryKindWater:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthEntrySource.
+const (
+	HealthEntrySourceEstimated HealthEntrySource = "estimated"
+	HealthEntrySourceImported  HealthEntrySource = "imported"
+	HealthEntrySourceManual    HealthEntrySource = "manual"
+)
+
+// Valid indicates whether the value is a known member of the HealthEntrySource enum.
+func (e HealthEntrySource) Valid() bool {
+	switch e {
+	case HealthEntrySourceEstimated:
+		return true
+	case HealthEntrySourceImported:
+		return true
+	case HealthEntrySourceManual:
 		return true
 	default:
 		return false
@@ -4531,6 +4630,27 @@ func (e ListChoreOccurrencesParamsTab) Valid() bool {
 	}
 }
 
+// Defines values for ListHealthEntriesParamsKind.
+const (
+	ListHealthEntriesParamsKindMeasure ListHealthEntriesParamsKind = "measure"
+	ListHealthEntriesParamsKindSleep   ListHealthEntriesParamsKind = "sleep"
+	ListHealthEntriesParamsKindWater   ListHealthEntriesParamsKind = "water"
+)
+
+// Valid indicates whether the value is a known member of the ListHealthEntriesParamsKind enum.
+func (e ListHealthEntriesParamsKind) Valid() bool {
+	switch e {
+	case ListHealthEntriesParamsKindMeasure:
+		return true
+	case ListHealthEntriesParamsKindSleep:
+		return true
+	case ListHealthEntriesParamsKindWater:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListHomeOffersParamsBox.
 const (
 	In  ListHomeOffersParamsBox = "in"
@@ -4680,6 +4800,28 @@ type AddHabitRequest struct {
 
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
+
+// AddHealthEntryRequest defines model for AddHealthEntryRequest.
+type AddHealthEntryRequest struct {
+	// At Left out means now.
+	At        *string                      `json:"at,omitempty"`
+	ChangeId  string                       `json:"changeId"`
+	Kind      AddHealthEntryRequestKind    `json:"kind"`
+	Metric    *string                      `json:"metric,omitempty"`
+	Nap       *bool                        `json:"nap,omitempty"`
+	Note      *string                      `json:"note,omitempty"`
+	Quality   *int                         `json:"quality,omitempty"`
+	Source    *AddHealthEntryRequestSource `json:"source,omitempty"`
+	StartedAt *string                      `json:"startedAt,omitempty"`
+	Unit      *string                      `json:"unit,omitempty"`
+	Value     *string                      `json:"value,omitempty"`
+}
+
+// AddHealthEntryRequestKind defines model for AddHealthEntryRequest.Kind.
+type AddHealthEntryRequestKind string
+
+// AddHealthEntryRequestSource defines model for AddHealthEntryRequest.Source.
+type AddHealthEntryRequestSource string
 
 // AddImmichSourceRequest defines model for AddImmichSourceRequest.
 type AddImmichSourceRequest struct {
@@ -5880,6 +6022,25 @@ type ChatEdit struct {
 	Text string `json:"text"`
 }
 
+// ChatFileKinds defines model for ChatFileKinds.
+type ChatFileKinds struct {
+	Images       bool   `json:"images"`
+	MembershipId string `json:"membershipId"`
+	Name         string `json:"name"`
+	Pdfs         bool   `json:"pdfs"`
+}
+
+// ChatFileKindsList defines model for ChatFileKindsList.
+type ChatFileKindsList struct {
+	Members []ChatFileKinds `json:"members"`
+}
+
+// ChatFileKindsSet defines model for ChatFileKindsSet.
+type ChatFileKindsSet struct {
+	Images bool `json:"images"`
+	Pdfs   bool `json:"pdfs"`
+}
+
 // ChatInterval defines model for ChatInterval.
 type ChatInterval struct {
 	// EndAt Empty while supervision is on.
@@ -6071,6 +6232,15 @@ type ChatSend struct {
 
 	// Text May be empty when files are sent.
 	Text string `json:"text"`
+}
+
+// ChatSettings defines model for ChatSettings.
+type ChatSettings struct {
+	// DeleteMinutes How long after sending a person can delete it for everyone. 1440 by default.
+	DeleteMinutes int `json:"deleteMinutes"`
+
+	// EditMinutes How long after sending a person can edit their message. 30 by default.
+	EditMinutes int `json:"editMinutes"`
 }
 
 // ChatStart defines model for ChatStart.
@@ -7469,6 +7639,24 @@ type EditContactRequest struct {
 	Contact      ContactRequest `json:"contact"`
 }
 
+// EditHealthEntryRequest defines model for EditHealthEntryRequest.
+type EditHealthEntryRequest struct {
+	At           *string                       `json:"at,omitempty"`
+	BaseRevision int                           `json:"baseRevision"`
+	ChangeId     string                        `json:"changeId"`
+	Metric       *string                       `json:"metric,omitempty"`
+	Nap          *bool                         `json:"nap,omitempty"`
+	Note         *string                       `json:"note,omitempty"`
+	Quality      *int                          `json:"quality,omitempty"`
+	Source       *EditHealthEntryRequestSource `json:"source,omitempty"`
+	StartedAt    *string                       `json:"startedAt,omitempty"`
+	Unit         *string                       `json:"unit,omitempty"`
+	Value        *string                       `json:"value,omitempty"`
+}
+
+// EditHealthEntryRequestSource defines model for EditHealthEntryRequest.Source.
+type EditHealthEntryRequestSource string
+
 // EditMaintenanceAssetRequest defines model for EditMaintenanceAssetRequest.
 type EditMaintenanceAssetRequest struct {
 	AddMeters    *[]MaintenanceMeterInput `json:"addMeters,omitempty"`
@@ -8077,6 +8265,42 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HealthEntry defines model for HealthEntry.
+type HealthEntry struct {
+	// At When it was taken, RFC 3339. For sleep, when it ended.
+	At   string          `json:"at"`
+	Id   string          `json:"id"`
+	Kind HealthEntryKind `json:"kind"`
+
+	// Metric A known measure (weight, height, blood_pressure, blood_sugar, heart_rate, temperature, oxygen) or a name the person typed.
+	Metric   *string           `json:"metric,omitempty"`
+	Nap      *bool             `json:"nap,omitempty"`
+	Note     *string           `json:"note,omitempty"`
+	Quality  *int              `json:"quality,omitempty"`
+	Revision int               `json:"revision"`
+	Source   HealthEntrySource `json:"source"`
+
+	// StartedAt Sleep only. When it began.
+	StartedAt *string `json:"startedAt,omitempty"`
+
+	// Unit Exactly as typed, for example kg or oz.
+	Unit string `json:"unit"`
+
+	// Value Exactly as typed, for example 72.5 or 120/80.
+	Value string `json:"value"`
+}
+
+// HealthEntryKind defines model for HealthEntry.Kind.
+type HealthEntryKind string
+
+// HealthEntrySource defines model for HealthEntry.Source.
+type HealthEntrySource string
+
+// HealthEntryList defines model for HealthEntryList.
+type HealthEntryList struct {
+	Entries []HealthEntry `json:"entries"`
+}
 
 // HomeBadges defines model for HomeBadges.
 type HomeBadges struct {
@@ -12747,6 +12971,18 @@ type ListFeedPostsParams struct {
 	Limit  *int       `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListHealthEntriesParams defines parameters for ListHealthEntries.
+type ListHealthEntriesParams struct {
+	Kind   *ListHealthEntriesParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Metric *string                      `form:"metric,omitempty" json:"metric,omitempty"`
+	Since  *string                      `form:"since,omitempty" json:"since,omitempty"`
+	Until  *string                      `form:"until,omitempty" json:"until,omitempty"`
+	Limit  *int                         `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListHealthEntriesParamsKind defines parameters for ListHealthEntries.
+type ListHealthEntriesParamsKind string
+
 // GetHomeParams defines parameters for GetHome.
 type GetHomeParams struct {
 	Surface string `form:"surface" json:"surface"`
@@ -13099,6 +13335,9 @@ type SendChatMessageJSONRequestBody = ChatSend
 // AddChatPeopleJSONRequestBody defines body for AddChatPeople for application/json ContentType.
 type AddChatPeopleJSONRequestBody = ChatAddPeople
 
+// SetChatFileKindsJSONRequestBody defines body for SetChatFileKinds for application/json ContentType.
+type SetChatFileKindsJSONRequestBody = ChatFileKindsSet
+
 // EditChatMessageJSONRequestBody defines body for EditChatMessage for application/json ContentType.
 type EditChatMessageJSONRequestBody = ChatEdit
 
@@ -13122,6 +13361,9 @@ type ScheduleChatMessageJSONRequestBody = ChatScheduleNew
 
 // EditChatScheduledJSONRequestBody defines body for EditChatScheduled for application/json ContentType.
 type EditChatScheduledJSONRequestBody = ChatScheduleNew
+
+// SetChatSettingsJSONRequestBody defines body for SetChatSettings for application/json ContentType.
+type SetChatSettingsJSONRequestBody = ChatSettings
 
 // SetChatSupervisionJSONRequestBody defines body for SetChatSupervision for application/json ContentType.
 type SetChatSupervisionJSONRequestBody = ChatSupervisionSet
@@ -13287,6 +13529,12 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
+
+// AddHealthEntryJSONRequestBody defines body for AddHealthEntry for application/json ContentType.
+type AddHealthEntryJSONRequestBody = AddHealthEntryRequest
+
+// EditHealthEntryJSONRequestBody defines body for EditHealthEntry for application/json ContentType.
+type EditHealthEntryJSONRequestBody = EditHealthEntryRequest
 
 // PutHomeJSONRequestBody defines body for PutHome for application/json ContentType.
 type PutHomeJSONRequestBody = SaveHomeRequest
