@@ -244,7 +244,7 @@ class ChatModel(
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit = {},
     private val clock: () -> Instant = Instant::now,
-    private val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
 ) {
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state

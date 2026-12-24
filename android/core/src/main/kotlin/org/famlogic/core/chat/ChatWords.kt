@@ -57,6 +57,24 @@ object ChatWords {
     fun scheduledState(state: String) = when (state) { "held" -> "Waiting for you to look at it"; "failed" -> "Could not be sent"; else -> "Waiting for its time" }
     fun sentAt(iso: String): String = iso.take(16).replace('T', ' ') + " UTC"
 
+    private fun local(iso: String, zone: java.time.ZoneId) = runCatching { Instant.parse(iso).atZone(zone) }.getOrNull()
+
+    /** The time of day in the phone's own zone and format, such as "9:00 AM". */
+    fun timeOfDay(iso: String, zone: java.time.ZoneId, locale: java.util.Locale = java.util.Locale.getDefault()): String =
+        local(iso, zone)?.let { java.time.format.DateTimeFormatter.ofLocalizedTime(java.time.format.FormatStyle.SHORT).withLocale(locale).format(it) } ?: sentAt(iso)
+
+    /** The small heading between days: Today, Yesterday, or the date such as "Dec 23" (with the year when it is not this year). */
+    fun dayHeading(iso: String, now: Instant, zone: java.time.ZoneId, locale: java.util.Locale = java.util.Locale.getDefault()): String {
+        val d = local(iso, zone)?.toLocalDate() ?: return ""
+        val today = now.atZone(zone).toLocalDate()
+        return when {
+            d == today -> "Today"
+            d == today.minusDays(1) -> "Yesterday"
+            d.year == today.year -> java.time.format.DateTimeFormatter.ofPattern("MMM d", locale).format(d)
+            else -> java.time.format.DateTimeFormatter.ofPattern("MMM d, yyyy", locale).format(d)
+        }
+    }
+
     fun unread(n: Int) = if (n > 0) " ($n unread)" else ""
 
     fun reportState(state: String) = when (state) { "open" -> "Waiting for review"; "removed" -> "Message removed for everyone"; else -> "Dismissed" }

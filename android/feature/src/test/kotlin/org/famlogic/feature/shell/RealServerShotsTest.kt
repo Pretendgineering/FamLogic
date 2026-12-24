@@ -74,7 +74,7 @@ class RealServerShotsTest {
         println("HOME failures shown: $failed")
 
         model.go(Section.Chat)
-        waitFor("Chat") { shown("Start a conversation") }
+        waitFor("Chat") { model.chat.state.value.loaded }
         Thread.sleep(3000); rule.waitForIdle()
         rule.onRoot().captureRoboImage(File(out, "chat-phone.png").path)
 

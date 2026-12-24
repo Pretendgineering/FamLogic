@@ -97,9 +97,9 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
         FamTabs(calendarViews, state.view.id, { id -> model.chooseView(CalView.of(id)) })
         // One compact row: back, the month's name, forward, Today and the calendars' settings. The month grid starts right below.
         var settings by rememberSaveable { mutableStateOf(false) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(1)), itemVerticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Fam.space(1)), verticalAlignment = Alignment.CenterVertically) {
             RoundIcon("Previous", listOf("M15 5l-7 7 7 7")) { model.move(-1) }
-            FamText(CalDates.title(state.view, state.anchor, model.firstDay), style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
+            FamText(CalDates.title(state.view, state.anchor, model.firstDay), style = FamTextStyle.Card, modifier = Modifier.weight(1f).semantics { heading() })
             RoundIcon("Next", listOf("M9 5l7 7-7 7")) { model.move(1) }
             FamButton("Today", { model.goToday() }, kind = ButtonKind.Secondary)
             RoundIcon(if (settings) "Close calendar settings" else "Calendar settings", listOf("M5 12h.01M12 12h.01M19 12h.01")) { settings = !settings }

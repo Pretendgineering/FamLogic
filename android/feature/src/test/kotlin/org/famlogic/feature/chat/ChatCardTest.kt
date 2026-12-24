@@ -11,6 +11,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.foundation.background
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
@@ -109,7 +110,7 @@ class ChatCardTest {
     private fun show(b: FakeChat, admin: Boolean = false, moderate: Boolean = false, now: String = "2026-12-23T10:10:00Z", open: Boolean = true): ChatModel {
         val m = ChatModel({ b }, CoroutineScope(Dispatchers.Unconfined), clock = { Instant.parse(now) })
         m.open("g1", "m1", admin, moderate)
-        rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChatCard(m) } } }
+        rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.background(org.famlogic.core.ui.Fam.colors.bg).padding(16.dp)) { ChatCard(m) } } }
         rule.waitForIdle()
         // Chat opens on the list of conversations; most checks are about the first one, so open it.
         if (open) m.state.value.conversations.firstOrNull()?.let { m.openConversation(it.id) }
@@ -384,6 +385,17 @@ class ChatCardTest {
     @Test fun supervisionControlsAreNotShownToAnyoneButAGroupAdmin() {
         show(FakeChat())
         rule.onNodeWithText("Chat Supervision").assertDoesNotExist()
+    }
+
+    @Test fun timesAreTheLocalTimeOfDayAndDaysGetAHeading() {
+        val zone = java.time.ZoneId.of("America/Chicago")
+        val en = java.util.Locale.US
+        org.junit.Assert.assertEquals("3:00 AM", ChatWords.timeOfDay("2026-12-23T09:00:00Z", zone, en).replace('\u202F', ' '))
+        val now = Instant.parse("2026-12-24T18:00:00Z")
+        org.junit.Assert.assertEquals("Today", ChatWords.dayHeading("2026-12-24T09:00:00Z", now, zone, en))
+        org.junit.Assert.assertEquals("Yesterday", ChatWords.dayHeading("2026-12-23T09:00:00Z", now, zone, en))
+        org.junit.Assert.assertEquals("Dec 22", ChatWords.dayHeading("2026-12-22T09:00:00Z", now, zone, en))
+        org.junit.Assert.assertEquals("Dec 22, 2025", ChatWords.dayHeading("2025-12-22T09:00:00Z", now, zone, en))
     }
 
     @Test @Config(sdk = [35], qualifiers = "w390dp-h780dp-xxhdpi")

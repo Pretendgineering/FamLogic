@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
 import org.famlogic.core.chat.ChatPage
@@ -176,7 +177,15 @@ private fun ColumnScope.ConversationScreen(model: ChatModel, s: ChatState, cur: 
         if (people && cur.kind != "channel" && !cur.viaSupervision) People(model, s, cur)
         if (s.pins.isNotEmpty()) Pinned(model, s)
         if (s.messages.isEmpty()) FamText("No messages you can read yet.", style = FamTextStyle.Hint, color = c.muted)
-        for (m in s.messages) Message(model, s, cur, m, polls)
+        var lastDay = ""
+        for (m in s.messages) {
+            val day = ChatWords.dayHeading(m.sentAt, model.now, model.zone)
+            if (day.isNotEmpty() && day != lastDay) {
+                FamText(day, style = FamTextStyle.Hint, color = c.muted, modifier = Modifier.fillMaxWidth().padding(top = Fam.space(1)).semantics { heading() })
+                lastDay = day
+            }
+            Message(model, s, cur, m, polls)
+        }
     }
     if (!cur.viaSupervision) Composer(model, s)
 }
@@ -269,7 +278,7 @@ private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.m
                 gone -> FamText(ChatWords.DELETED, color = c.muted)
                 else -> FamText(m.text + (if (m.edited == true) " (Edited)" else ""))
             }
-            FamText(ChatWords.sentAt(m.sentAt), style = FamTextStyle.Hint, color = c.muted)
+            FamText(ChatWords.timeOfDay(m.sentAt, model.zone), style = FamTextStyle.Hint, color = c.muted)
             if (!system && !gone) for (at in m.attachments.orEmpty()) Attachment(model, s, m, at)
         }
         if (system || gone) return@Column
