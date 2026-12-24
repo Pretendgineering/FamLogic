@@ -312,6 +312,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	wakeSvc := &wakeclock.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Kinds: dayProfileSvc.KindsFor}
 	displaySvc := &displays.Service{DB: db, Allow: taskSvc.Allow, Tiles: tileCatalog}
 	recipeSvc := &recipes.Service{DB: db, Allow: taskSvc.Allow}
+	exportSvc.Recipes = recipeSvc
 	// Universal Search: each module reads as the person with its own rules.
 	searchSvc := &search.Service{Groups: groupSvc, Adapters: []search.Adapter{
 		tasks.SearchAdapter{S: taskSvc},
