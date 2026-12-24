@@ -25,6 +25,24 @@ func (e AddHabitRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for AddHealthConditionRequestKind.
+const (
+	AddHealthConditionRequestKindAllergy   AddHealthConditionRequestKind = "allergy"
+	AddHealthConditionRequestKindCondition AddHealthConditionRequestKind = "condition"
+)
+
+// Valid indicates whether the value is a known member of the AddHealthConditionRequestKind enum.
+func (e AddHealthConditionRequestKind) Valid() bool {
+	switch e {
+	case AddHealthConditionRequestKindAllergy:
+		return true
+	case AddHealthConditionRequestKindCondition:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AddHealthDoseRequestOutcome.
 const (
 	AddHealthDoseRequestOutcomeSkipped AddHealthDoseRequestOutcome = "skipped"
@@ -835,6 +853,27 @@ func (e CameraFrigateStatus) Valid() bool {
 	case CameraFrigateStatusOk:
 		return true
 	case CameraFrigateStatusUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChatPollNewResults.
+const (
+	ChatPollNewResultsAfterClose ChatPollNewResults = "after_close"
+	ChatPollNewResultsAfterVote  ChatPollNewResults = "after_vote"
+	ChatPollNewResultsAlways     ChatPollNewResults = "always"
+)
+
+// Valid indicates whether the value is a known member of the ChatPollNewResults enum.
+func (e ChatPollNewResults) Valid() bool {
+	switch e {
+	case ChatPollNewResultsAfterClose:
+		return true
+	case ChatPollNewResultsAfterVote:
+		return true
+	case ChatPollNewResultsAlways:
 		return true
 	default:
 		return false
@@ -2053,6 +2092,24 @@ const (
 func (e HealthStatus) Valid() bool {
 	switch e {
 	case HealthStatusOk:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HealthConditionKind.
+const (
+	HealthConditionKindAllergy   HealthConditionKind = "allergy"
+	HealthConditionKindCondition HealthConditionKind = "condition"
+)
+
+// Valid indicates whether the value is a known member of the HealthConditionKind enum.
+func (e HealthConditionKind) Valid() bool {
+	switch e {
+	case HealthConditionKindAllergy:
+		return true
+	case HealthConditionKindCondition:
 		return true
 	default:
 		return false
@@ -4705,6 +4762,27 @@ func (e ListHomeOffersParamsBox) Valid() bool {
 	}
 }
 
+// Defines values for ExportLocationHistoryParamsFormat.
+const (
+	Csv ExportLocationHistoryParamsFormat = "csv"
+	Gpx ExportLocationHistoryParamsFormat = "gpx"
+	Kml ExportLocationHistoryParamsFormat = "kml"
+)
+
+// Valid indicates whether the value is a known member of the ExportLocationHistoryParamsFormat enum.
+func (e ExportLocationHistoryParamsFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case Gpx:
+		return true
+	case Kml:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PreviewPrivacyZonesParamsPrecision.
 const (
 	PreviewPrivacyZonesParamsPrecisionApproximate PreviewPrivacyZonesParamsPrecision = "approximate"
@@ -4836,6 +4914,19 @@ type AddHabitRequest struct {
 
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
+
+// AddHealthConditionRequest defines model for AddHealthConditionRequest.
+type AddHealthConditionRequest struct {
+	ChangeId string                        `json:"changeId"`
+	Detail   *string                       `json:"detail,omitempty"`
+	EndedOn  *string                       `json:"endedOn,omitempty"`
+	Kind     AddHealthConditionRequestKind `json:"kind"`
+	Name     string                        `json:"name"`
+	Since    *string                       `json:"since,omitempty"`
+}
+
+// AddHealthConditionRequestKind defines model for AddHealthConditionRequest.Kind.
+type AddHealthConditionRequestKind string
 
 // AddHealthDoseRequest defines model for AddHealthDoseRequest.
 type AddHealthDoseRequest struct {
@@ -6050,6 +6141,8 @@ type ChatContactSet struct {
 
 // ChatConversation defines model for ChatConversation.
 type ChatConversation struct {
+	// CanRemove True when I started this group conversation and may remove someone from it.
+	CanRemove *bool  `json:"canRemove,omitempty"`
 	CreatedAt string `json:"createdAt"`
 	Id        string `json:"id"`
 
@@ -6187,6 +6280,27 @@ type ChatPinNew struct {
 	// Shared true pins for everyone in the conversation, false only for me.
 	Shared bool `json:"shared"`
 }
+
+// ChatPollMade defines model for ChatPollMade.
+type ChatPollMade struct {
+	Message ChatMessage `json:"message"`
+	Poll    Poll        `json:"poll"`
+}
+
+// ChatPollNew defines model for ChatPollNew.
+type ChatPollNew struct {
+	AllowAdd  *bool               `json:"allowAdd,omitempty"`
+	Anonymous *bool               `json:"anonymous,omitempty"`
+	ChangeId  string              `json:"changeId"`
+	Closes    *time.Time          `json:"closes,omitempty"`
+	Multiple  *bool               `json:"multiple,omitempty"`
+	Options   []string            `json:"options"`
+	Question  string              `json:"question"`
+	Results   *ChatPollNewResults `json:"results,omitempty"`
+}
+
+// ChatPollNewResults defines model for ChatPollNew.Results.
+type ChatPollNewResults string
 
 // ChatReact defines model for ChatReact.
 type ChatReact struct {
@@ -6330,6 +6444,18 @@ type ChatStart struct {
 
 	// With Membership ids, one for a direct conversation or several for a private one.
 	With []string `json:"with"`
+}
+
+// ChatSupervisedPoll defines model for ChatSupervisedPoll.
+type ChatSupervisedPoll struct {
+	MessageId string `json:"messageId"`
+	Poll      Poll   `json:"poll"`
+	SentAt    string `json:"sentAt"`
+}
+
+// ChatSupervisedPollList defines model for ChatSupervisedPollList.
+type ChatSupervisedPollList struct {
+	Polls []ChatSupervisedPoll `json:"polls"`
 }
 
 // ChatSupervision defines model for ChatSupervision.
@@ -7720,6 +7846,16 @@ type EditContactRequest struct {
 	Contact      ContactRequest `json:"contact"`
 }
 
+// EditHealthConditionRequest defines model for EditHealthConditionRequest.
+type EditHealthConditionRequest struct {
+	BaseRevision int     `json:"baseRevision"`
+	ChangeId     string  `json:"changeId"`
+	Detail       *string `json:"detail,omitempty"`
+	EndedOn      *string `json:"endedOn,omitempty"`
+	Name         *string `json:"name,omitempty"`
+	Since        *string `json:"since,omitempty"`
+}
+
 // EditHealthEntryRequest defines model for EditHealthEntryRequest.
 type EditHealthEntryRequest struct {
 	At           *string                       `json:"at,omitempty"`
@@ -8358,6 +8494,30 @@ type Health struct {
 
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
+
+// HealthCondition defines model for HealthCondition.
+type HealthCondition struct {
+	// Detail As typed, for example the reaction to an allergy.
+	Detail string `json:"detail"`
+
+	// EndedOn A day, or empty.
+	EndedOn  string              `json:"endedOn"`
+	Id       string              `json:"id"`
+	Kind     HealthConditionKind `json:"kind"`
+	Name     string              `json:"name"`
+	Revision int                 `json:"revision"`
+
+	// Since A day, or empty.
+	Since string `json:"since"`
+}
+
+// HealthConditionKind defines model for HealthCondition.Kind.
+type HealthConditionKind string
+
+// HealthConditionList defines model for HealthConditionList.
+type HealthConditionList struct {
+	Conditions []HealthCondition `json:"conditions"`
+}
 
 // HealthDose defines model for HealthDose.
 type HealthDose struct {
@@ -9514,6 +9674,24 @@ type LocationViewerPrecision string
 // LocationViewers defines model for LocationViewers.
 type LocationViewers struct {
 	Viewers []LocationViewer `json:"viewers"`
+}
+
+// LocationVisit defines model for LocationVisit.
+type LocationVisit struct {
+	ArrivedAt string `json:"arrivedAt"`
+	Icon      string `json:"icon"`
+	Id        string `json:"id"`
+
+	// LeftAt Empty while the stay goes on.
+	LeftAt    string `json:"leftAt"`
+	Minutes   int    `json:"minutes"`
+	PlaceId   string `json:"placeId"`
+	PlaceName string `json:"placeName"`
+}
+
+// LocationVisits defines model for LocationVisits.
+type LocationVisits struct {
+	Visits []LocationVisit `json:"visits"`
 }
 
 // LogFillUpRequest defines model for LogFillUpRequest.
@@ -12557,6 +12735,9 @@ type Tracker struct {
 	OwnerId    string                 `json:"ownerId"`
 	Reached    bool                   `json:"reached"`
 
+	// Routine The routine this count follows: each finished run adds one for the day. Left out when it is filled by hand.
+	Routine *string `json:"routine,omitempty"`
+
 	// SharedWith The people a private goal is shared with, in member order.
 	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
 
@@ -12632,7 +12813,10 @@ type TrackerRequest struct {
 	// Milestones Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them.
 	Milestones *[]TrackerMilestone `json:"milestones,omitempty"`
 	Name       string              `json:"name"`
-	Shared     *bool               `json:"shared,omitempty"`
+
+	// Routine Follow one of the group's routines (counts only). Leaving it out keeps what is there; an empty string stops following.
+	Routine *string `json:"routine,omitempty"`
+	Shared  *bool   `json:"shared,omitempty"`
 
 	// SharedWith Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it.
 	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
@@ -13193,6 +13377,27 @@ type GetLocationHistoryParams struct {
 	Day string `form:"day" json:"day"`
 }
 
+// ExportLocationHistoryParams defines parameters for ExportLocationHistory.
+type ExportLocationHistoryParams struct {
+	// From First day as 2026-12-01, in UTC.
+	From string `form:"from" json:"from"`
+
+	// To Last day as 2026-12-22, in UTC.
+	To     string                            `form:"to" json:"to"`
+	Format ExportLocationHistoryParamsFormat `form:"format" json:"format"`
+}
+
+// ExportLocationHistoryParamsFormat defines parameters for ExportLocationHistory.
+type ExportLocationHistoryParamsFormat string
+
+// GetLocationVisitsParams defines parameters for GetLocationVisits.
+type GetLocationVisitsParams struct {
+	Person string `form:"person" json:"person"`
+
+	// Day A day as 2026-12-22, in UTC.
+	Day string `form:"day" json:"day"`
+}
+
 // ListMaintenanceDocumentsParams defines parameters for ListMaintenanceDocuments.
 type ListMaintenanceDocumentsParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
@@ -13478,6 +13683,9 @@ type SendChatMessageJSONRequestBody = ChatSend
 // AddChatPeopleJSONRequestBody defines body for AddChatPeople for application/json ContentType.
 type AddChatPeopleJSONRequestBody = ChatAddPeople
 
+// AskChatPollJSONRequestBody defines body for AskChatPoll for application/json ContentType.
+type AskChatPollJSONRequestBody = ChatPollNew
+
 // SetChatFileKindsJSONRequestBody defines body for SetChatFileKinds for application/json ContentType.
 type SetChatFileKindsJSONRequestBody = ChatFileKindsSet
 
@@ -13672,6 +13880,12 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
+
+// AddHealthConditionJSONRequestBody defines body for AddHealthCondition for application/json ContentType.
+type AddHealthConditionJSONRequestBody = AddHealthConditionRequest
+
+// EditHealthConditionJSONRequestBody defines body for EditHealthCondition for application/json ContentType.
+type EditHealthConditionJSONRequestBody = EditHealthConditionRequest
 
 // AddHealthEntryJSONRequestBody defines body for AddHealthEntry for application/json ContentType.
 type AddHealthEntryJSONRequestBody = AddHealthEntryRequest

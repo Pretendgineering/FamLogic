@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/places"
+	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 var base = places.Point{Lat: 10, Lng: 20}
@@ -159,5 +160,27 @@ func TestASettledArrivalTellsWhatWaitsForIt(t *testing.T) {
 	f.see(t, 20)
 	if len(told) != 1 || told[0] != "acc_robin "+home.ID {
 		t.Fatalf("a settled arrival is told once, with no reminder needed: %v", told)
+	}
+}
+
+func TestEverySettledArrivalAndDepartureIsToldToTheMap(t *testing.T) {
+	f, _ := newFx(t)
+	home := f.home(t)
+	var seen []string
+	f.c.OnVisit = func(_ context.Context, _ records.Actor, member, place, dir string, _ places.Point) error {
+		seen = append(seen, member+" "+place+" "+dir)
+		return nil
+	}
+	f.see(t, 500)
+	f.see(t, 30)
+	if len(seen) != 0 {
+		t.Fatalf("one reading settles nothing: %v", seen)
+	}
+	f.see(t, 20)
+	f.see(t, 400)
+	f.see(t, 400)
+	want := []string{f.robinMem + " " + home.ID + " arrive", f.robinMem + " " + home.ID + " leave"}
+	if len(seen) != 2 || seen[0] != want[0] || seen[1] != want[1] {
+		t.Fatalf("an arrival then a departure, each once: %v", seen)
 	}
 }

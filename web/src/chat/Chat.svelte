@@ -3,6 +3,9 @@
   // conversation. A guardian who reads through supervision cannot write.
   import { onMount } from 'svelte';
   import { Api, ApiError, type ChatConversation, type ChatMessage, type ChatPin, type ChatReport, type ChatScheduled, type ChatReview, type ChatSupervision, type GroupMembership, type Member } from '../api/client';
+  import Polls from '../polls/Polls.svelte';
+  import { newChangeId } from '../lib/ids';
+  import QuickAdd from '../quickadd/QuickAdd.svelte';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -16,6 +19,16 @@
   let messages = $state<ChatMessage[]>([]);
   let text = $state('');
   let picked = $state<File[]>([]);
+  let asking = $state(false);
+  let pollQuestion = $state('');
+  let pollOptions = $state(['', '']);
+  let pollMultiple = $state(false);
+  let pollAnonymous = $state(false);
+  let pollAllowAdd = $state(false);
+  let pollResults = $state<'always' | 'after_vote' | 'after_close'>('after_vote');
+  let supervisedPolls = $state<{ messageId: string; sentAt: string; poll: { id: string; question: string; closed: boolean; resultsVisible: boolean; anonymous: boolean; options: { id: string; text: string; votes?: number }[] } }[]>([]);
+  let makeOpen = $state(false);
+  let makeText = $state('');
   let recording = $state(false);
   let recSeconds = $state(0);
   let recUrl = $state('');
@@ -65,8 +78,19 @@
   const others = $derived(members.filter((m) => m.membershipId !== group.membershipId));
   const current = $derived(conversations.find((c) => c.id === openId));
 
+  async function loadSupervisedPolls() {
+    supervisedPolls = [];
+    if (!openId || !current?.viaSupervision) return;
+    try {
+      supervisedPolls = (await api.supervisedChatPolls(group.groupId, openId)).polls;
+    } catch {
+      supervisedPolls = [];
+    }
+  }
+
   async function loadMessages() {
     if (!openId) return;
+    void loadSupervisedPolls();
     try {
       messages = (await api.chatMessages(group.groupId, openId)).messages.slice().reverse();
       pins = (await api.chatPins(group.groupId, openId).catch(() => ({ pins: [] }))).pins;
@@ -211,6 +235,22 @@
       await api.leaveChat(group.groupId, openId);
       openId = '';
     }, 'You left the conversation.');
+  // Turn a message, or the part of it that is selected, into a task or an event. Only that text goes into the
+  // starting line; the person reads the preview and decides. Nothing links the new item back to the conversation.
+  const makeFrom = (m: ChatMessage) => {
+    const picked = (typeof window !== 'undefined' ? window.getSelection()?.toString().trim() : '') ?? '';
+    makeText = picked !== '' && m.text.includes(picked) ? picked : m.text;
+    makeOpen = true;
+  };
+  const askPoll = () =>
+    act('ask', async () => {
+      const options = pollOptions.map((o) => o.trim()).filter((o) => o !== '');
+      await api.askChatPoll(group.groupId, openId, { question: pollQuestion.trim(), options, multiple: pollMultiple, anonymous: pollAnonymous, allowAdd: pollAllowAdd, results: pollResults, changeId: newChangeId() });
+      pollQuestion = '';
+      pollOptions = ['', ''];
+      pollMultiple = pollAnonymous = pollAllowAdd = false;
+      asking = false;
+    }, 'Poll asked. Only the people in this conversation now can see it.');
   const stopTimer = () => {
     if (recTimer) clearInterval(recTimer);
     recTimer = undefined;
@@ -310,6 +350,14 @@
           <Button variant="secondary" onclick={() => (adding = !adding)}>Add people</Button>
           {#if current.kind === 'multi'}<Button variant="secondary" busy={busy === 'leave'} onclick={() => void leave()}>Leave conversation</Button>{/if}
         </div>
+        {#if current.canRemove}
+          <div class="stack" role="group" aria-label="Remove someone">
+            <p class="quiet">You started this conversation, so you can remove someone. A notice tells everyone. They see nothing sent after that. Chat Supervision of a child is not changed by it.</p>
+            {#each current.participants.filter((p) => p.membershipId !== group.membershipId) as p (p.membershipId)}
+              <div class="acts"><span>{p.name}</span><Button variant="secondary" busy={busy === `rm${p.membershipId}`} onclick={() => void act(`rm${p.membershipId}`, () => api.removeChatPerson(group.groupId, openId, p.membershipId), `${p.name} was removed. A notice tells everyone.`)}>Remove {p.name}</Button></div>
+            {/each}
+          </div>
+        {/if}
         {#if adding}
           <fieldset class="stack">
             <legend>Add to this conversation</legend>
@@ -355,8 +403,12 @@
                   <Button variant="secondary" onclick={() => { deleting = m.id; editing = ''; }}>Delete</Button>
                   {#if !m.mine}<Button variant="secondary" onclick={() => { reporting = m.id; reason = ''; deleting = ''; editing = ''; }}>Report</Button>{/if}
                   {#if !m.deleted}<Button variant="secondary" onclick={() => { pinning = pinning === m.id ? '' : m.id; pinDays = ''; }}>Pin</Button>{/if}
+                  {#if !m.deleted && m.text.trim() !== '' && !current.viaSupervision}<Button variant="secondary" onclick={() => makeFrom(m)}>Make a task or event</Button>{/if}
                   {#if !m.mine && m.senderId}<Button variant="secondary" busy={busy === `b${m.senderId}`} onclick={() => void blockPerson(m.senderId, m.sender)}>Block {m.sender}</Button>{/if}
                 </span>
+              {/if}
+              {#if m.kind === 'poll' && !m.deleted && !current.viaSupervision}
+                <Polls {api} group={{ groupId: group.groupId }} hostId={m.id} hostKind="chat" {members} canAsk={false} />
               {/if}
               {#if m.attachments && m.attachments.length > 0}
                 <ul class="plain" aria-label="Files on this message">
@@ -445,6 +497,24 @@
             {/each}
           </ul>
         {/if}
+        {#if asking}
+          <fieldset>
+            <legend>Ask a poll</legend>
+            <label class="f">Question <input bind:value={pollQuestion} maxlength="200" /></label>
+            {#each pollOptions as _, i (i)}
+              <label class="f">Option {i + 1} <input bind:value={pollOptions[i]} maxlength="100" /></label>
+            {/each}
+            {#if pollOptions.length < 20}<div class="acts"><Button variant="secondary" onclick={() => (pollOptions = [...pollOptions, ''])}>Add an option</Button></div>{/if}
+            <label class="check"><input type="checkbox" bind:checked={pollMultiple} /> People can choose more than one</label>
+            <label class="check"><input type="checkbox" bind:checked={pollAnonymous} /> Nobody sees who voted for what</label>
+            <label class="check"><input type="checkbox" bind:checked={pollAllowAdd} /> People can add options</label>
+            <label class="f">Results <select bind:value={pollResults}><option value="after_vote">After a person has voted</option><option value="always">Always</option><option value="after_close">After the poll closes</option></select></label>
+            <p class="quiet">Only the people in this conversation now can see the poll and vote. Someone who joins later does not see it. A guardian who supervises a child here can read polls asked while supervision is on, but never who voted in an anonymous one.</p>
+            <div class="acts"><Button busy={busy === 'ask'} disabled={pollQuestion.trim() === '' || pollOptions.filter((o) => o.trim() !== '').length < 2} onclick={() => void askPoll()}>Ask the poll</Button><Button variant="secondary" onclick={() => (asking = false)}>Cancel</Button></div>
+          </fieldset>
+        {:else}
+          <div class="acts"><Button variant="secondary" onclick={() => (asking = true)}>Ask a poll</Button></div>
+        {/if}
         <label class="f">Send later (optional) <input type="datetime-local" bind:value={later} /></label>
         {#if later}
           <p class="quiet">{scheduleExplainer}</p>
@@ -507,6 +577,22 @@
     <div class="acts"><Button busy={busy === 'start'} onclick={() => void start()}>Start</Button></div>
   </div>
 </Card>
+
+{#if current?.viaSupervision && supervisedPolls.length > 0}
+  <Card title="Polls in this conversation">
+    <p class="quiet">Polls asked while supervision was on. You can read them, not vote. Who voted in an anonymous poll is never shown.</p>
+    <ul class="plain stack">
+      {#each supervisedPolls as x (x.poll.id)}
+        <li class="stack">
+          <strong>{x.poll.question}</strong>{x.poll.closed ? ' (closed)' : ''}
+          <ul class="plain">
+            {#each x.poll.options as o (o.id)}<li>{o.text}{x.poll.resultsVisible ? `: ${o.votes ?? 0}` : ''}</li>{/each}
+          </ul>
+        </li>
+      {/each}
+    </ul>
+  </Card>
+{/if}
 
 {#if scheduled.length > 0}
   <Card title="Scheduled messages">
@@ -598,6 +684,8 @@
     </div>
   </Card>
 {/if}
+
+<QuickAdd {api} groupId={group.groupId} open={makeOpen} initial={makeText} title="Make a task or event" onclose={() => (makeOpen = false)} onsaved={(t) => { makeOpen = false; note = t; }} />
 
 <style>
   .f { display: grid; gap: var(--s1); min-width: 0; }

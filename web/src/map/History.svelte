@@ -6,7 +6,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
-  import { historyKeepChoices, historyLine } from './words';
+  import { historyKeepChoices, historyLine, visitLine } from './words';
 
   let { api, group, members }: { api: Api; group: GroupMembership; members: Member[] } = $props();
 
@@ -15,7 +15,10 @@
   let person = $state('');
   let day = $state(new Date().toISOString().slice(0, 10));
   let lines = $state<string[] | null>(null);
+  let stays = $state<string[]>([]);
   let deleteFrom = $state('');
+  let exportFrom = $state(new Date(Date.now() - 6 * 86400000).toISOString().slice(0, 10));
+  let exportTo = $state(new Date().toISOString().slice(0, 10));
   let busy = $state('');
   let note = $state('');
   let error = $state('');
@@ -53,14 +56,31 @@
     error = '';
     note = '';
     lines = null;
+    stays = [];
     try {
       const r = await api.locationHistory(group.groupId, person, day);
       lines = r.points.map(historyLine);
+      // Arrivals and departures follow the same grant and are simply absent where they are not shared.
+      try {
+        stays = (await api.locationVisits(group.groupId, person, day)).visits.map(visitLine);
+      } catch {
+        stays = [];
+      }
     } catch (e) {
       lines = null;
       error = e instanceof ApiError && e.status === 404 ? 'No history is shared with you for that person on that day.' : e instanceof ApiError ? e.message : 'That did not load.';
     }
   }
+  const download = (format: 'gpx' | 'kml' | 'csv') =>
+    act(`x${format}`, async () => {
+      const blob = await api.exportLocationHistory(group.groupId, exportFrom, exportTo, format);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `famlogic-history-${exportFrom}-to-${exportTo}.${format}`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }, 'The file was made. It holds only your own history.');
 </script>
 
 <Card title="Location history">
@@ -84,7 +104,20 @@
     {#if lines !== null}
       {#if lines.length === 0}<p class="quiet">No points on that day.</p>
       {:else}<ul class="plain">{#each lines as l, i (i)}<li>{l}</li>{/each}</ul>{/if}
+      {#if stays.length > 0}
+        <p class="quiet">Arrivals and departures at saved places, kept 90 days.</p>
+        <ul class="plain">{#each stays as l, i (i)}<li>{l}</li>{/each}</ul>
+      {/if}
     {/if}
+
+    <p class="quiet">Download my own history, up to 93 days at a time. It is exact, so keep the file private. Someone else's history cannot be downloaded, even with the history grant.</p>
+    <label class="f">From (UTC) <input type="date" bind:value={exportFrom} /></label>
+    <label class="f">To (UTC) <input type="date" bind:value={exportTo} /></label>
+    <div class="acts">
+      <Button variant="secondary" busy={busy === 'xcsv'} onclick={() => void download('csv')}>Download CSV</Button>
+      <Button variant="secondary" busy={busy === 'xgpx'} onclick={() => void download('gpx')}>Download GPX</Button>
+      <Button variant="secondary" busy={busy === 'xkml'} onclick={() => void download('kml')}>Download KML</Button>
+    </div>
 
     <label class="f">Delete my history from this day on, or leave empty for all of it <input type="date" bind:value={deleteFrom} /></label>
     <div class="acts"><Button variant="danger" busy={busy === 'del'} onclick={() => void act('del', () => api.deleteLocationHistory(group.groupId, deleteFrom), deleteFrom ? 'Deleted from that day on.' : 'All of my history is deleted.')}>Delete my history</Button></div>

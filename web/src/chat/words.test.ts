@@ -10,7 +10,7 @@ describe('chat words', () => {
   });
   it('says plainly that supervision is on and by whom, and when it is read-only', () => {
     expect(supervisedLine({ supervised: false, supervisedBy: [], viaSupervision: false })).toBe('');
-    expect(supervisedLine({ supervised: true, supervisedBy: ['Jules'], viaSupervision: false })).toContain('Jules can read messages sent while it is on');
+    expect(supervisedLine({ supervised: true, supervisedBy: ['Jules'], viaSupervision: false })).toContain('Jules can read messages and polls sent while it is on');
     expect(supervisedLine({ supervised: true, supervisedBy: ['Jules'], viaSupervision: true })).toContain('cannot write');
   });
   it('does not claim end-to-end encryption', () => {

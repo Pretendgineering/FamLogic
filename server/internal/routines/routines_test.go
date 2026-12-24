@@ -342,3 +342,26 @@ func TestARoutineLimitedToAKindOfDayStartsOnlyOnThatKind(t *testing.T) {
 		t.Fatal("except keeps it off that kind only")
 	}
 }
+
+func TestFinishingEveryStepTellsTheDoneHookOnce(t *testing.T) {
+	f, ctx := newFx(t)
+	var told []string
+	f.c.Done = func(_ context.Context, group, member, routine, run string, _ time.Time) error {
+		told = append(told, group+"|"+member+"|"+run)
+		return errors.New("a failing hook never stops a person ticking")
+	}
+	f.bedtime(t, nil)
+	f.tick(t, time.Date(2026, 12, 20, 19, 1, 0, 0, time.UTC))
+	run := mustOne(t, f)
+	for i := 0; i < 3; i++ {
+		if _, err := f.c.CompleteStep(ctx, f.casey, run.ID, i); err != nil {
+			t.Fatalf("step %d: %v", i, err)
+		}
+		if i < 2 && len(told) != 0 {
+			t.Fatalf("told before the last step: %v", told)
+		}
+	}
+	if len(told) != 1 || told[0] != f.group+"|"+f.caseyMem+"|"+run.ID {
+		t.Fatalf("hook calls: %v", told)
+	}
+}

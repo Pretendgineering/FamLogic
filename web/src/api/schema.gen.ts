@@ -8219,6 +8219,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/health/conditions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * My own conditions and allergies
+         * @description Only yours. They are private to you and are not on the emergency card, a Care Card or a profile.
+         */
+        get: operations["listHealthConditions"];
+        put?: never;
+        /** Keep a condition or an allergy */
+        post: operations["addHealthCondition"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/health/conditions/{conditionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conditionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete one of my conditions or allergies */
+        delete: operations["deleteHealthCondition"];
+        options?: never;
+        head?: never;
+        /**
+         * Change one of my conditions or allergies
+         * @description Name only what changes. An empty day clears it.
+         */
+        patch: operations["editHealthCondition"];
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -10052,6 +10099,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/location/history/visits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One person's arrivals and departures for one day
+         * @description Stays at saved places that began on the day. Mine in full. Someone else's only with the history grant, only while they still share with me, only when they share exactly, and only at places I can see. Anything else is not found. Kept 90 days, and never recorded from inside a private zone.
+         */
+        get: operations["getLocationVisits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/location/history/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download my own history as GPX, KML or CSV
+         * @description Only the caller's own history, at full precision, for up to 93 days, of what the keep period still holds. Someone else's history is never exported, even with the history grant.
+         */
+        get: operations["exportLocationHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/location/history": {
         parameters: {
             query?: never;
@@ -11367,6 +11458,57 @@ export interface paths {
          */
         post: operations["leaveChatConversation"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/polls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Polls a guardian may read in a supervised conversation
+         * @description Only for a guardian reading through Chat Supervision: the polls made while supervision was on, read-only, and an anonymous poll stays anonymous. The reading is put on the audit log. People in the conversation use the shared polls routes instead.
+         */
+        get: operations["listSupervisedChatPolls"];
+        put?: never;
+        /**
+         * Ask a poll in a conversation
+         * @description The poll is a message in the conversation and a poll on the shared polls service. Only the people in the conversation now can see and vote on it; people who join later do not see it. Voting, adding an option and closing use the shared polls routes with host kind chat and the message id.
+         */
+        post: operations["askChatPoll"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/chat/conversations/{conversationId}/people/{membershipId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove someone from a group conversation
+         * @description Only the person who started the group conversation, never themselves (they leave instead), and at least two people stay. A notice says who was removed and by whom. The person sees nothing sent from then on. Chat Supervision of a child is not affected.
+         */
+        delete: operations["removeChatPerson"];
         options?: never;
         head?: never;
         patch?: never;
@@ -12718,6 +12860,39 @@ export interface components {
             dose: components["schemas"]["HealthDose"];
             /** @description Present when another dose taken is nearer than the time between doses the person set. The dose is kept either way. */
             warning?: string;
+        };
+        HealthCondition: {
+            id: string;
+            revision: number;
+            /** @enum {string} */
+            kind: "condition" | "allergy";
+            name: string;
+            /** @description As typed, for example the reaction to an allergy. */
+            detail: string;
+            /** @description A day, or empty. */
+            since: string;
+            /** @description A day, or empty. */
+            endedOn: string;
+        };
+        HealthConditionList: {
+            conditions: components["schemas"]["HealthCondition"][];
+        };
+        AddHealthConditionRequest: {
+            /** @enum {string} */
+            kind: "condition" | "allergy";
+            name: string;
+            detail?: string;
+            since?: string;
+            endedOn?: string;
+            changeId: string;
+        };
+        EditHealthConditionRequest: {
+            baseRevision: number;
+            name?: string;
+            detail?: string;
+            since?: string;
+            endedOn?: string;
+            changeId: string;
         };
         ProfileSection: {
             id: string;
@@ -15871,6 +16046,8 @@ export interface components {
             milestones?: components["schemas"]["TrackerMilestoneRow"][];
             /** @description Each person's own total on a count goal, only with the breakdown on, in member order and never ranked. */
             contributions?: components["schemas"]["TrackerContribution"][];
+            /** @description The routine this count follows: each finished run adds one for the day. Left out when it is filled by hand. */
+            routine?: string;
         };
         TrackerShare: {
             member: string;
@@ -16178,6 +16355,8 @@ export interface components {
             breakdown?: boolean;
             /** @description Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them. */
             milestones?: components["schemas"]["TrackerMilestone"][];
+            /** @description Follow one of the group's routines (counts only). Leaving it out keeps what is there; an empty string stops following. */
+            routine?: string;
         };
         TrackerEntryRequest: {
             day?: string;
@@ -16928,6 +17107,19 @@ export interface components {
         LocationViewers: {
             viewers: components["schemas"]["LocationViewer"][];
         };
+        LocationVisits: {
+            visits: components["schemas"]["LocationVisit"][];
+        };
+        LocationVisit: {
+            id: string;
+            placeId: string;
+            placeName: string;
+            icon: string;
+            arrivedAt: string;
+            /** @description Empty while the stay goes on. */
+            leftAt: string;
+            minutes: number;
+        };
         LocationHistoryPoint: {
             at: string;
             /** Format: double */
@@ -17588,6 +17780,8 @@ export interface components {
             lastAt: string;
             /** @description Messages from others, readable by me, after I last read. */
             unread?: number;
+            /** @description True when I started this group conversation and may remove someone from it. */
+            canRemove?: boolean;
         };
         ChatConversationList: {
             conversations: components["schemas"]["ChatConversation"][];
@@ -17747,6 +17941,30 @@ export interface components {
         };
         ChatPinList: {
             pins: components["schemas"]["ChatPin"][];
+        };
+        ChatPollNew: {
+            question: string;
+            options: string[];
+            multiple?: boolean;
+            anonymous?: boolean;
+            /** @enum {string} */
+            results?: "always" | "after_vote" | "after_close";
+            allowAdd?: boolean;
+            /** Format: date-time */
+            closes?: string;
+            changeId: string;
+        };
+        ChatPollMade: {
+            message: components["schemas"]["ChatMessage"];
+            poll: components["schemas"]["Poll"];
+        };
+        ChatSupervisedPoll: {
+            messageId: string;
+            sentAt: string;
+            poll: components["schemas"]["Poll"];
+        };
+        ChatSupervisedPollList: {
+            polls: components["schemas"]["ChatSupervisedPoll"][];
         };
         ChatScheduleNew: {
             text: string;
@@ -44786,6 +45004,246 @@ export interface operations {
             };
         };
     };
+    listHealthConditions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthConditionList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addHealthCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddHealthConditionRequest"];
+            };
+        };
+        responses: {
+            /** @description Kept. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCondition"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteHealthCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conditionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    editHealthCondition: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conditionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditHealthConditionRequest"];
+            };
+        };
+        responses: {
+            /** @description After the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCondition"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Someone changed this since your version. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     listTrackers: {
         parameters: {
             query?: never;
@@ -50792,6 +51250,125 @@ export interface operations {
             };
         };
     };
+    getLocationVisits: {
+        parameters: {
+            query: {
+                person: string;
+                /** @description A day as 2026-12-22, in UTC. */
+                day: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationVisits"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    exportLocationHistory: {
+        parameters: {
+            query: {
+                /** @description First day as 2026-12-01, in UTC. */
+                from: string;
+                /** @description Last day as 2026-12-22, in UTC. */
+                to: string;
+                format: "gpx" | "kml" | "csv";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/gpx+xml": string;
+                    "application/vnd.google-earth.kml+xml": string;
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     getLocationHistory: {
         parameters: {
             query: {
@@ -54919,6 +55496,168 @@ export interface operations {
             };
             /** @description Not signed in. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listSupervisedChatPolls: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The polls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatSupervisedPollList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    askChatPoll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChatPollNew"];
+            };
+        };
+        responses: {
+            /** @description Asked. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatPollMade"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    removeChatPerson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                conversationId: string;
+                membershipId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

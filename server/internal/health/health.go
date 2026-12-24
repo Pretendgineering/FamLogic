@@ -7,6 +7,7 @@ package health
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"math"
@@ -93,6 +94,10 @@ type Service struct {
 	Records *records.Service
 	Allow   Authorize
 	Clock   func() time.Time
+	// DB, Notify and Settings serve the refill reminders. Without Notify the sweep does nothing.
+	DB       *sql.DB
+	Notify   Notifier
+	Settings SettingsReader
 }
 
 func (s *Service) now() time.Time {
