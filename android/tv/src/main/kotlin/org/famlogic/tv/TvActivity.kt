@@ -16,11 +16,9 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
-import android.widget.TextView
 
 /**
  * FamLogic on a TV: the same shared screen as `#/screen` in a browser, full screen, with the remote's
@@ -37,7 +35,7 @@ class TvActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
+        root = FrameLayout(this).apply { setBackgroundColor(TvLook.BACKGROUND) }
         setContentView(root)
         address = getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_SERVER, null)
             ?.let { ServerAddress.parse(it, BuildConfig.DEBUG) }
@@ -76,50 +74,39 @@ class TvActivity : Activity() {
         web = null
     }
 
-    private fun label(text: String, size: Float, color: Int = Color.WHITE) = TextView(this).apply {
-        this.text = text
-        textSize = size
-        setTextColor(color)
-        gravity = Gravity.CENTER
-    }
-
     private fun showSetup(error: String?) {
         clearWeb()
         root.removeAllViews()
-        val field = EditText(this).apply {
-            hint = "famlogic.home"
-            setText(address ?: "")
-            setSingleLine()
-            textSize = 28f
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.GRAY)
-            imeOptions = EditorInfo.IME_ACTION_DONE
-            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-        }
-        val problem = label(error ?: "", 20f, Color.rgb(0xe2, 0x7f, 0x86))
-        val go = Button(this).apply {
-            text = "Connect"
-            textSize = 24f
-            setOnClickListener { connect(field.text.toString()) }
-        }
+        val field = TvLook.field(
+            this,
+            EditText(this).apply {
+                hint = "famlogic.home"
+                setText(address ?: "")
+                setSingleLine()
+                imeOptions = EditorInfo.IME_ACTION_DONE
+                inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            },
+        )
         field.setOnEditorActionListener { _, _, _ ->
             connect(field.text.toString())
             true
         }
-        root.addView(
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(120, 60, 120, 60)
-                addView(label("FamLogic", 40f))
-                addView(label("Type the address of your FamLogic server", 24f).apply { setPadding(0, 24, 0, 24) })
-                addView(field, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-                addView(problem)
-                addView(go)
-            },
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        val card = TvLook.card(
+            this,
+            TvLook.title(this, "FamLogic"),
+            TvLook.line(this, "Type the address of your FamLogic server", muted = true).apply { setPadding(0, 16, 0, 24) },
+            field.also { it.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) },
+            TvLook.line(this, error ?: "", problem = true).apply { setPadding(0, 16, 0, 0) },
+            TvLook.button(this, "Connect", main = true) { connect(field.text.toString()) },
         )
+        centred(card)
         field.requestFocus()
+    }
+
+    /** Puts a card in the middle of the screen, at most 1100 wide, with room round it. */
+    private fun centred(card: View) {
+        val width = minOf((resources.displayMetrics.widthPixels * 0.8f).toInt(), (1100 * resources.displayMetrics.density).toInt())
+        root.addView(card, FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
     }
 
     private fun connect(raw: String) {
@@ -174,25 +161,15 @@ class TvActivity : Activity() {
     private fun showFailure(base: String) {
         clearWeb()
         root.removeAllViews()
-        val retry = Button(this).apply {
-            text = "Try again"
-            textSize = 24f
-            setOnClickListener { showScreen(base) }
-        }
-        val change = Button(this).apply {
-            text = "Change server"
-            textSize = 24f
-            setOnClickListener { showSetup(null) }
-        }
-        root.addView(
-            LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                addView(label("Cannot reach the server. Check the connection and try again.", 28f))
-                addView(retry)
-                addView(change)
-            },
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
+        val retry = TvLook.button(this, "Try again", main = true) { showScreen(base) }
+        centred(
+            TvLook.card(
+                this,
+                TvLook.title(this, "FamLogic"),
+                TvLook.line(this, "Cannot reach the server. Check the connection and try again.").apply { setPadding(0, 16, 0, 16) },
+                retry,
+                TvLook.button(this, "Change server", main = false) { showSetup(null) },
+            ),
         )
         retry.requestFocus()
     }

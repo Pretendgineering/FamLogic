@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -84,6 +88,7 @@ internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExpl
     val shape = RoundedCornerShape(Fam.radius("field"))
     Row(
         Modifier.fillMaxWidth()
+            .shadow(1.dp, shape, clip = false)
             .border(BorderStroke(if (entry.locked) 2.dp else 1.dp, if (entry.locked) c.secondary else c.line), shape)
             .background(c.surface, shape)
             .clickable { if (entry.locked) onExplain() else onOpen() }
@@ -92,7 +97,7 @@ internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExpl
         horizontalArrangement = Arrangement.spacedBy(Fam.space(3)),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.background(c.accentSoft, RoundedCornerShape(Fam.radius("tile"))).padding(Fam.space(3))) {
+        Box(Modifier.size(40.dp).background(c.accentSoft, CircleShape), contentAlignment = Alignment.Center) {
             FamText(entry.app.label.take(1).uppercase(), weight = FontWeight.Bold)
         }
         Column(Modifier.weight(1f)) {
@@ -100,7 +105,10 @@ internal fun AppRow(entry: Entry, favourite: Boolean, onOpen: () -> Unit, onExpl
             if (entry.locked) FamText("Closed: " + entry.reason, style = FamTextStyle.Hint, color = c.muted)
             else entry.decision.remainingMinutes?.let { FamText("$it minutes left today", style = FamTextStyle.Hint, color = c.muted) }
         }
-        FamText(if (favourite) "Favourite" else "", style = FamTextStyle.Hint, color = c.muted, modifier = Modifier.clickable(onClick = onFavourite))
+        Box(
+            Modifier.defaultMinSize(Fam.sizes.controlMin, Fam.sizes.controlMin).clickable(onClickLabel = if (favourite) "Take off favourites" else "Add to favourites", onClick = onFavourite),
+            contentAlignment = Alignment.Center,
+        ) { FamText(if (favourite) "Favourite" else "Pin", style = FamTextStyle.Hint, color = if (favourite) c.secondary else c.muted, weight = FontWeight.SemiBold) }
     }
 }
 
@@ -124,20 +132,25 @@ fun AppDrawer(
     val favs = if (query.isEmpty()) Drawer.favourites(s.apps, prefs, decide) else emptyList()
     val recents = if (query.isEmpty()) Drawer.recents(s.apps, prefs, decide).take(4) else emptyList()
     LazyColumn(modifier.fillMaxSize().padding(Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
-        item { FamText("Apps", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() }) }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+                FamText("Apps", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
+                FamText("Tap an app to open it. A closed app says why.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+            }
+        }
         item { StateBanners(model) }
         if (s.snapshot?.managed == true) item { LevelNote(model.level) }
         item { FamField("Search apps", query, { query = it }) }
         open?.let { e -> item { Closed(e, model) { open = null } } }
         if (favs.isNotEmpty()) {
-            item { FamText("Favourites", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() }) }
+            item { FamText("Favourites", style = FamTextStyle.Section, color = Fam.colors.muted, modifier = Modifier.semantics { heading() }) }
             items(favs, key = { "f" + it.app.id }) { e -> AppRow(e, true, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(prefs, e.app.id)) }) }
         }
         if (recents.isNotEmpty()) {
-            item { FamText("Recent", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() }) }
+            item { FamText("Recent", style = FamTextStyle.Section, color = Fam.colors.muted, modifier = Modifier.semantics { heading() }) }
             items(recents, key = { "r" + it.app.id }) { e -> AppRow(e, e.app.id in prefs.favourites, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(prefs, e.app.id)) }) }
         }
-        item { FamText(if (query.isEmpty()) "All apps" else "Matches", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() }) }
+        item { FamText(if (query.isEmpty()) "All apps" else "Matches", style = FamTextStyle.Section, color = Fam.colors.muted, modifier = Modifier.semantics { heading() }) }
         if (all.isEmpty()) item { FamText(if (query.isEmpty()) "No apps to show." else "Nothing matches that.", color = Fam.colors.muted) }
         items(all, key = { "a" + it.app.id }) { e -> AppRow(e, e.app.id in prefs.favourites, { onOpen(e.app) }, { open = e }, { onPrefs(Drawer.toggleFavourite(prefs, e.app.id)) }) }
     }
