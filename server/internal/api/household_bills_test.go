@@ -79,60 +79,60 @@ func TestHouseholdBillsAPI(t *testing.T) {
 		return map[string]any{"name": name, "currency": "USD", "amount": 8000, "start": "2026-12-20", "rule": "FREQ=MONTHLY", "changeId": id}
 	}
 
-	if rec := do(h, "GET", hb+"/bills", "", nil); rec.Code != 401 {
+	if rec := do(h, "GET", hb, "", nil); rec.Code != 401 {
 		t.Fatalf("no sign-in: %d", rec.Code)
 	}
 	var b LedgerBill
-	rec := do(h, "POST", hb+"/bills", jt.Token, bill("Electric", "hb1"))
+	rec := do(h, "POST", hb, jt.Token, bill("Electric", "hb1"))
 	_ = json.Unmarshal(rec.Body.Bytes(), &b)
 	if rec.Code != 201 || b.Id == "" {
 		t.Fatalf("a Group Admin adding: %d %s", rec.Code, rec.Body)
 	}
 	// a grown-up sees it and notes a payment by hand
 	var list LedgerBillList
-	rec = do(h, "GET", hb+"/bills", pt.Token, nil)
+	rec = do(h, "GET", hb, pt.Token, nil)
 	_ = json.Unmarshal(rec.Body.Bytes(), &list)
 	if rec.Code != 200 || len(list.Bills) != 1 {
 		t.Fatalf("an adult should see the family's bill: %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(h, "POST", hb+"/bills/"+b.Id+"/payments", pt.Token, map[string]any{"occurrence": "2026-12-20", "amount": 3000, "date": "2026-12-21", "changeId": "hp1"}); rec.Code != 201 {
+	if rec := do(h, "POST", hb+"/"+b.Id+"/payments", pt.Token, map[string]any{"occurrence": "2026-12-20", "amount": 3000, "date": "2026-12-21", "changeId": "hp1"}); rec.Code != 201 {
 		t.Fatalf("an adult noting a payment: %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(h, "PUT", hb+"/bills/"+b.Id, pt.Token, map[string]any{"name": "Electric", "amount": 9000, "start": "2026-12-20", "rule": "FREQ=MONTHLY", "effectiveFrom": "2027-01-01", "changeId": "hb2"}); rec.Code != 200 {
+	if rec := do(h, "PUT", hb+"/"+b.Id, pt.Token, map[string]any{"name": "Electric", "amount": 9000, "start": "2026-12-20", "rule": "FREQ=MONTHLY", "effectiveFrom": "2027-01-01", "changeId": "hb2"}); rec.Code != 200 {
 		t.Fatalf("an adult changing a bill: %d %s", rec.Code, rec.Body)
 	}
 	// nobody's accounts are reachable from a family bill
-	if rec := do(h, "POST", hb+"/bills/"+b.Id+"/payments", pt.Token, map[string]any{"occurrence": "2026-12-20", "amount": 100, "date": "2026-12-21", "newEntry": map[string]any{"accountId": "x"}, "changeId": "hp2"}); rec.Code != 400 {
+	if rec := do(h, "POST", hb+"/"+b.Id+"/payments", pt.Token, map[string]any{"occurrence": "2026-12-20", "amount": 100, "date": "2026-12-21", "newEntry": map[string]any{"accountId": "x"}, "changeId": "hp2"}); rec.Code != 400 {
 		t.Fatalf("a family bill added an expense: %d", rec.Code)
 	}
 	// a teenager sees nothing and cannot add
-	rec = do(h, "GET", hb+"/bills", mt.Token, nil)
+	rec = do(h, "GET", hb, mt.Token, nil)
 	if rec.Code != 200 || strings.Contains(rec.Body.String(), "Electric") {
 		t.Fatalf("a teenager saw the family's bills: %d %s", rec.Code, rec.Body)
 	}
-	rec = do(h, "GET", hb+"/bills/occurrences", mt.Token, nil)
+	rec = do(h, "GET", hb+"/occurrences", mt.Token, nil)
 	if rec.Code != 200 || strings.Contains(rec.Body.String(), "Electric") {
 		t.Fatalf("a teenager saw a due date: %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(h, "POST", hb+"/bills", mt.Token, bill("Sneaky", "hb3")); rec.Code != 403 {
+	if rec := do(h, "POST", hb, mt.Token, bill("Sneaky", "hb3")); rec.Code != 403 {
 		t.Fatalf("a teenager added a family bill: %d", rec.Code)
 	}
 	// deleting: Pat cannot remove Jules's bill; Jules, a Group Admin, can remove anything
-	if rec := do(h, "DELETE", hb+"/bills/"+b.Id, pt.Token, nil); rec.Code == 204 {
+	if rec := do(h, "DELETE", hb+"/"+b.Id, pt.Token, nil); rec.Code == 204 {
 		t.Fatal("an adult removed a bill someone else added")
 	}
 	// a chore ahead of each due date: family bills may name people, personal bills may not, and the lead is checked
 	ch := bill("Water", "hb4")
 	ch["choreLead"], ch["choreAssignees"] = 3, []string{mp.MembershipID}
 	var cb LedgerBill
-	rec = do(h, "POST", hb+"/bills", jt.Token, ch)
+	rec = do(h, "POST", hb, jt.Token, ch)
 	_ = json.Unmarshal(rec.Body.Bytes(), &cb)
 	if rec.Code != 201 || cb.ChoreLead == nil || *cb.ChoreLead != 3 || cb.ChoreAssignees == nil || len(*cb.ChoreAssignees) != 1 {
 		t.Fatalf("a family bill with a chore: %d %s", rec.Code, rec.Body)
 	}
 	bad := bill("Gas", "hb5")
 	bad["choreLead"] = 2
-	if rec := do(h, "POST", hb+"/bills", jt.Token, bad); rec.Code != 400 {
+	if rec := do(h, "POST", hb, jt.Token, bad); rec.Code != 400 {
 		t.Fatalf("a lead of two days: %d", rec.Code)
 	}
 	own := bill("Own water", "pb2")
@@ -144,7 +144,7 @@ func TestHouseholdBillsAPI(t *testing.T) {
 	if rec := do(h, "POST", pb, jt.Token, own); rec.Code != 201 || !strings.Contains(rec.Body.String(), `"choreLead":3`) {
 		t.Fatalf("a personal bill with a private chore: %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(h, "DELETE", hb+"/bills/"+cb.Id, jt.Token, nil); rec.Code != 204 {
+	if rec := do(h, "DELETE", hb+"/"+cb.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("removing the chore bill: %d", rec.Code)
 	}
 	// the personal ledger and the family's bills stay apart, in both directions
@@ -154,11 +154,11 @@ func TestHouseholdBillsAPI(t *testing.T) {
 	if rec := do(h, "POST", pb, jt.Token, bill("Own phone", "pb1")); rec.Code != 201 {
 		t.Fatalf("a personal bill: %d %s", rec.Code, rec.Body)
 	}
-	rec = do(h, "GET", hb+"/bills", jt.Token, nil)
+	rec = do(h, "GET", hb, jt.Token, nil)
 	if rec.Code != 200 || strings.Contains(rec.Body.String(), "Own phone") {
 		t.Fatalf("a personal bill showed among the family's: %d %s", rec.Code, rec.Body)
 	}
-	if rec := do(h, "DELETE", hb+"/bills/"+b.Id, jt.Token, nil); rec.Code != 204 {
+	if rec := do(h, "DELETE", hb+"/"+b.Id, jt.Token, nil); rec.Code != 204 {
 		t.Fatalf("a Group Admin removing: %d", rec.Code)
 	}
 

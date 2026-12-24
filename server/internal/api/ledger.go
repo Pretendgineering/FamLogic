@@ -651,8 +651,10 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 		}
 		writeJSON(w, http.StatusCreated, LedgerImportResult{Added: n})
 	})
-	billRoutes := func(base string, ls LedgerService) {
-		route("GET "+base+"/bills", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+	// billRoutes serves the bills at bills and the subscriptions under base. A person's own bills live at
+	// <ledger>/bills; the family's are the collection itself at <household-bills>, as the contract says.
+	billRoutes := func(base, bills string, ls LedgerService) {
+		route("GET "+bills, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			list, err := ls.Bills(r.Context(), a)
 			if err != nil {
 				fail(w, err)
@@ -664,7 +666,7 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			}
 			writeJSON(w, http.StatusOK, out)
 		})
-		route("POST "+base+"/bills", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		route("POST "+bills, true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			var in LedgerBillRequest
 			if !decode(w, r, &in) {
 				return
@@ -676,7 +678,7 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			}
 			writeJSON(w, http.StatusCreated, apiBill(b))
 		})
-		route("GET "+base+"/bills/occurrences", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		route("GET "+bills+"/occurrences", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			list, err := ls.BillOccurrences(r.Context(), a, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
 			if err != nil {
 				fail(w, err)
@@ -688,7 +690,7 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			}
 			writeJSON(w, http.StatusOK, out)
 		})
-		route("PUT "+base+"/bills/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		route("PUT "+bills+"/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			var in LedgerBillRequest
 			if !decode(w, r, &in) {
 				return
@@ -700,14 +702,14 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			}
 			writeJSON(w, http.StatusOK, apiBill(b))
 		})
-		route("DELETE "+base+"/bills/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		route("DELETE "+bills+"/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			if err := ls.DeleteBill(r.Context(), a, r.PathValue("billId")); err != nil {
 				fail(w, err)
 				return
 			}
 			w.WriteHeader(http.StatusNoContent)
 		})
-		route("POST "+base+"/bills/{billId}/payments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		route("POST "+bills+"/{billId}/payments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			var in LedgerBillPaymentRequest
 			if !decode(w, r, &in) {
 				return
@@ -732,7 +734,7 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			}
 			writeJSON(w, http.StatusCreated, apiBillOccurrence(o))
 		})
-		route("DELETE "+base+"/bills/{billId}/payments/{paymentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		route("DELETE "+bills+"/{billId}/payments/{paymentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			o, err := ls.DeletePayment(r.Context(), a, r.PathValue("billId"), r.PathValue("paymentId"))
 			if err != nil {
 				fail(w, err)
@@ -740,7 +742,7 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			}
 			writeJSON(w, http.StatusOK, apiBillOccurrence(o))
 		})
-		route("PUT "+base+"/bills/{billId}/occurrences/{date}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		route("PUT "+bills+"/{billId}/occurrences/{date}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 			var in LedgerBillMarkRequest
 			if !decode(w, r, &in) {
 				return
@@ -807,8 +809,9 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, 
 			w.WriteHeader(http.StatusNoContent)
 		})
 	}
-	billRoutes(base, ls)
+	billRoutes(base, base+"/bills", ls)
 	if hs != nil {
-		billRoutes("/v1/groups/{groupId}/household-bills", hs)
+		hb := "/v1/groups/{groupId}/household-bills"
+		billRoutes(hb, hb, hs)
 	}
 }
