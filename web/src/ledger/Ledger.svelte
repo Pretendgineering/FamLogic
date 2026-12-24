@@ -13,6 +13,7 @@
   import Tabs from '../ui/Tabs.svelte';
   import Budgets from './Budgets.svelte';
   import Goals from './Goals.svelte';
+  import Import from './Import.svelte';
   import { editableMinor, formatMinor, parseMinor } from './money';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -193,6 +194,8 @@
   const removeTxn = (t: LedgerTransaction) => act('del' + t.id, () => api.deleteLedgerTransaction(group.groupId, t.id));
 
   // Transfer
+  let importing = $state(false);
+
   let xfer = $state(false);
   let xFrom = $state('');
   let xTo = $state('');
@@ -285,6 +288,7 @@
       <p class="h"><strong>{current.name}</strong></p>
       <div class="acts">
         {#if !current.archived}<Button onclick={() => startTxn('new')}>Add a transaction</Button>{/if}
+        {#if !current.archived}<Button variant="secondary" onclick={() => (importing = true)}>Import a statement</Button>{/if}
         {#if !current.archived && open.some((a) => a.id !== current.id && a.currency === current.currency)}
           <Button variant="secondary" onclick={startTransfer}>Move money between accounts</Button>
         {/if}
@@ -392,6 +396,10 @@
       <Button variant="secondary" onclick={() => (txnForm = null)}>Cancel</Button>
     {/snippet}
   </Dialog>
+{/if}
+
+{#if importing && current}
+  <Import {api} {group} account={current} digits={digitsOf(current.currency)} onclose={() => (importing = false)} ondone={() => { importing = false; void loadAll(); }} />
 {/if}
 
 {#if xfer}

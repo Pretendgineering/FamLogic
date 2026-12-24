@@ -2428,6 +2428,87 @@ func (e LedgerCategoryRequestFlow) Valid() bool {
 	}
 }
 
+// Defines values for LedgerCsvMappingDateOrder.
+const (
+	Dmy LedgerCsvMappingDateOrder = "dmy"
+	Iso LedgerCsvMappingDateOrder = "iso"
+	Mdy LedgerCsvMappingDateOrder = "mdy"
+)
+
+// Valid indicates whether the value is a known member of the LedgerCsvMappingDateOrder enum.
+func (e LedgerCsvMappingDateOrder) Valid() bool {
+	switch e {
+	case Dmy:
+		return true
+	case Iso:
+		return true
+	case Mdy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerCsvMappingDecimal.
+const (
+	Dot   LedgerCsvMappingDecimal = "."
+	Empty LedgerCsvMappingDecimal = ","
+)
+
+// Valid indicates whether the value is a known member of the LedgerCsvMappingDecimal enum.
+func (e LedgerCsvMappingDecimal) Valid() bool {
+	switch e {
+	case Dot:
+		return true
+	case Empty:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerImportPreviewRequestFormat.
+const (
+	Csv LedgerImportPreviewRequestFormat = "csv"
+	Ofx LedgerImportPreviewRequestFormat = "ofx"
+	Qfx LedgerImportPreviewRequestFormat = "qfx"
+)
+
+// Valid indicates whether the value is a known member of the LedgerImportPreviewRequestFormat enum.
+func (e LedgerImportPreviewRequestFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case Ofx:
+		return true
+	case Qfx:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerPreviewRowStatus.
+const (
+	Duplicate LedgerPreviewRowStatus = "duplicate"
+	New       LedgerPreviewRowStatus = "new"
+	Possible  LedgerPreviewRowStatus = "possible"
+)
+
+// Valid indicates whether the value is a known member of the LedgerPreviewRowStatus enum.
+func (e LedgerPreviewRowStatus) Valid() bool {
+	switch e {
+	case Duplicate:
+		return true
+	case New:
+		return true
+	case Possible:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LedgerReportLineFlow.
 const (
 	LedgerReportLineFlowExpense LedgerReportLineFlow = "expense"
@@ -9094,6 +9175,30 @@ type LedgerContributionRequest struct {
 	Note     *string `json:"note,omitempty"`
 }
 
+// LedgerCsvMapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+type LedgerCsvMapping struct {
+	Amount int `json:"amount"`
+	Credit int `json:"credit"`
+	Date   int `json:"date"`
+
+	// DateOrder Needed when the dates are slashed and the file does not show which comes first.
+	DateOrder *LedgerCsvMappingDateOrder `json:"dateOrder,omitempty"`
+	Debit     int                        `json:"debit"`
+
+	// Decimal Left out to work it out from each number.
+	Decimal   *LedgerCsvMappingDecimal `json:"decimal,omitempty"`
+	Delimiter *string                  `json:"delimiter,omitempty"`
+	HasHeader bool                     `json:"hasHeader"`
+	Note      int                      `json:"note"`
+	Payee     int                      `json:"payee"`
+}
+
+// LedgerCsvMappingDateOrder Needed when the dates are slashed and the file does not show which comes first.
+type LedgerCsvMappingDateOrder string
+
+// LedgerCsvMappingDecimal Left out to work it out from each number.
+type LedgerCsvMappingDecimal string
+
 // LedgerCurrency defines model for LedgerCurrency.
 type LedgerCurrency struct {
 	Code string `json:"code"`
@@ -9150,6 +9255,77 @@ type LedgerGoalRequest struct {
 	Name     string  `json:"name"`
 	Target   int64   `json:"target"`
 }
+
+// LedgerImportChosenRow defines model for LedgerImportChosenRow.
+type LedgerImportChosenRow struct {
+	Amount     int64   `json:"amount"`
+	CategoryId *string `json:"categoryId,omitempty"`
+	Date       string  `json:"date"`
+	Fitid      *string `json:"fitid,omitempty"`
+	Note       *string `json:"note,omitempty"`
+	Payee      *string `json:"payee,omitempty"`
+}
+
+// LedgerImportPreview defines model for LedgerImportPreview.
+type LedgerImportPreview struct {
+	Currency string    `json:"currency"`
+	Format   string    `json:"format"`
+	Headers  *[]string `json:"headers,omitempty"`
+
+	// Mapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+	Mapping *LedgerCsvMapping `json:"mapping,omitempty"`
+
+	// Problem Set, with no rows, when a CSV file could not be read yet: the headers and mapping are returned so the person can choose the columns, the date order or the number style.
+	Problem *string            `json:"problem,omitempty"`
+	Rows    []LedgerPreviewRow `json:"rows"`
+
+	// Warnings Lines that were left out and why; they never repeat what the file said.
+	Warnings []string `json:"warnings"`
+}
+
+// LedgerImportPreviewRequest defines model for LedgerImportPreviewRequest.
+type LedgerImportPreviewRequest struct {
+	AccountId string `json:"accountId"`
+
+	// Content The text of the file, at most 1 MB.
+	Content string                           `json:"content"`
+	Format  LedgerImportPreviewRequestFormat `json:"format"`
+
+	// Mapping Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit.
+	Mapping *LedgerCsvMapping `json:"mapping,omitempty"`
+}
+
+// LedgerImportPreviewRequestFormat defines model for LedgerImportPreviewRequest.Format.
+type LedgerImportPreviewRequestFormat string
+
+// LedgerImportRequest defines model for LedgerImportRequest.
+type LedgerImportRequest struct {
+	AccountId string                  `json:"accountId"`
+	ChangeId  string                  `json:"changeId"`
+	Rows      []LedgerImportChosenRow `json:"rows"`
+}
+
+// LedgerImportResult defines model for LedgerImportResult.
+type LedgerImportResult struct {
+	Added int `json:"added"`
+}
+
+// LedgerPreviewRow defines model for LedgerPreviewRow.
+type LedgerPreviewRow struct {
+	Amount int64   `json:"amount"`
+	Date   string  `json:"date"`
+	Fitid  *string `json:"fitid,omitempty"`
+	Index  int     `json:"index"`
+
+	// MatchId The transaction already in the account that this row matched.
+	MatchId *string                `json:"matchId,omitempty"`
+	Note    *string                `json:"note,omitempty"`
+	Payee   *string                `json:"payee,omitempty"`
+	Status  LedgerPreviewRowStatus `json:"status"`
+}
+
+// LedgerPreviewRowStatus defines model for LedgerPreviewRow.Status.
+type LedgerPreviewRowStatus string
 
 // LedgerReportLine defines model for LedgerReportLine.
 type LedgerReportLine struct {
@@ -13619,6 +13795,12 @@ type UpdateLedgerGoalJSONRequestBody = LedgerGoalRequest
 
 // AddLedgerContributionJSONRequestBody defines body for AddLedgerContribution for application/json ContentType.
 type AddLedgerContributionJSONRequestBody = LedgerContributionRequest
+
+// ImportLedgerRowsJSONRequestBody defines body for ImportLedgerRows for application/json ContentType.
+type ImportLedgerRowsJSONRequestBody = LedgerImportRequest
+
+// PreviewLedgerImportJSONRequestBody defines body for PreviewLedgerImport for application/json ContentType.
+type PreviewLedgerImportJSONRequestBody = LedgerImportPreviewRequest
 
 // AddLedgerTransactionJSONRequestBody defines body for AddLedgerTransaction for application/json ContentType.
 type AddLedgerTransactionJSONRequestBody = LedgerTransactionRequest

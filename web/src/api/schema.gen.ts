@@ -8122,6 +8122,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/ledger/imports/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read a statement file and flag what is already there
+         * @description Reads the text of a CSV, OFX or QFX file for one of my accounts and lays each row against what the account holds: new, an exact duplicate (the bank's id, or the same day, amount and payee), or a possible duplicate (the same day and amount under another name). Each existing transaction answers at most one row, so two identical coffees in a file are two transactions. Nothing is stored. For a CSV file the columns are worked out from the header row unless a mapping is sent; the mapping used is returned. The file stays on this server and never goes anywhere else. At most 1 MB and 2000 rows.
+         */
+        post: operations["previewLedgerImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/ledger/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the chosen rows to an account
+         * @description Adds the rows the person chose, as cleared transactions in the account, each with an optional category. Every row is checked before any is stored. A retry with the same change id adds each row once. No bank is contacted and no money moves.
+         */
+        post: operations["importLedgerRows"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/progress": {
         parameters: {
             query?: never;
@@ -15866,6 +15910,88 @@ export interface components {
             amount: number;
             note?: string;
             changeId: string;
+        };
+        /** @description Which column holds what: a zero-based index, or -1 for none. The money is in amount, or in debit and credit. */
+        LedgerCsvMapping: {
+            delimiter?: string;
+            hasHeader: boolean;
+            date: number;
+            amount: number;
+            debit: number;
+            credit: number;
+            payee: number;
+            note: number;
+            /**
+             * @description Needed when the dates are slashed and the file does not show which comes first.
+             * @enum {string}
+             */
+            dateOrder?: "iso" | "mdy" | "dmy";
+            /**
+             * @description Left out to work it out from each number.
+             * @enum {string}
+             */
+            decimal?: "." | ",";
+        };
+        LedgerImportPreviewRequest: {
+            accountId: string;
+            /** @enum {string} */
+            format: "csv" | "ofx" | "qfx";
+            /** @description The text of the file, at most 1 MB. */
+            content: string;
+            mapping?: components["schemas"]["LedgerCsvMapping"];
+        };
+        LedgerImportRow: {
+            date: string;
+            /**
+             * Format: int64
+             * @description Signed minor units: money out is negative.
+             */
+            amount: number;
+            payee?: string;
+            note?: string;
+            /** @description The bank's own id for the transaction, when the file has one. */
+            fitid?: string;
+        };
+        LedgerPreviewRow: {
+            index: number;
+            /** @enum {string} */
+            status: "new" | "duplicate" | "possible";
+            /** @description The transaction already in the account that this row matched. */
+            matchId?: string;
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            payee?: string;
+            note?: string;
+            fitid?: string;
+        };
+        LedgerImportPreview: {
+            format: string;
+            currency: string;
+            rows: components["schemas"]["LedgerPreviewRow"][];
+            /** @description Lines that were left out and why; they never repeat what the file said. */
+            warnings: string[];
+            headers?: string[];
+            mapping?: components["schemas"]["LedgerCsvMapping"];
+            /** @description Set, with no rows, when a CSV file could not be read yet: the headers and mapping are returned so the person can choose the columns, the date order or the number style. */
+            problem?: string;
+        };
+        LedgerImportChosenRow: {
+            date: string;
+            /** Format: int64 */
+            amount: number;
+            payee?: string;
+            note?: string;
+            fitid?: string;
+            categoryId?: string;
+        };
+        LedgerImportRequest: {
+            accountId: string;
+            rows: components["schemas"]["LedgerImportChosenRow"][];
+            changeId: string;
+        };
+        LedgerImportResult: {
+            added: number;
         };
         LedgerAccount: {
             id: string;
@@ -44163,6 +44289,130 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LedgerGoal"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    previewLedgerImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerImportPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerImportPreview"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed, or Budget is off for this group. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or it is not mine to see. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    importLedgerRows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerImportRequest"];
+            };
+        };
+        responses: {
+            /** @description How many rows were added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerImportResult"];
                 };
             };
             /** @description Not valid. */
