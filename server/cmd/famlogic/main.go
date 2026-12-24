@@ -355,7 +355,21 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	zoneSvc := &privacyzones.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring}
 	safetySvc.Zones = zoneInside{zoneSvc}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc, Places: placeSvc}
-	fenceSvc.OnVisit = locationSvc.RecordVisit
+	// A settled arrival is kept as a stay, and ends a Safe Journey headed there, and only from a reading outside every private zone.
+	fenceSvc.OnVisit = func(ctx context.Context, a records.Actor, member, place, dir string, pt places.Point) error {
+		if err := locationSvc.RecordVisit(ctx, a, member, place, dir, pt); err != nil {
+			return err
+		}
+		if dir != fences.Arrive {
+			return nil
+		}
+		_, err := safetySvc.ArrivedAt(ctx, a.GroupID, member, place, pt.Lat, pt.Lng)
+		return err
+	}
+	safetySvc.PlaceName = func(ctx context.Context, a records.Actor, place string) (string, bool) {
+		pl, err := placeSvc.Get(ctx, a, place)
+		return pl.Name, err == nil
+	}
 	healthSvc := &health.Service{Records: recordsSvc, Allow: recordsSvc.Allow}
 	ledgerSvc := &ledger.Service{Records: recordsSvc, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled}
 	progressSvc := &progress.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Away: awaySvc.At, Zone: placeSvc.HomeZone}

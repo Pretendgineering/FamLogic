@@ -40102,6 +40102,7 @@ components:
         watchers: {type: array, items: {type: string}, description: "Membership ids asked to watch."}
         practice: {type: boolean}
         shareLocation: {type: boolean, description: "Let the people who acknowledge watching see where I am while the journey is active."}
+        destinationPlaceId: {type: string, description: "Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers."}
     SafeJourneyExtend:
       type: object
       required: [minutes]
@@ -40138,6 +40139,7 @@ components:
         watchers: {type: array, items: {$ref: '#/components/schemas/SafeJourneyWatcher'}}
         shareLocation: {type: boolean}
         position: {$ref: '#/components/schemas/SafetyPosition'}
+        detectsArrival: {type: boolean, description: "True on my own journey when arriving at its place ends it by itself."}
     SafeJourneyList:
       type: object
       required: [journeys]

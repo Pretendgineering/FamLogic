@@ -17834,6 +17834,8 @@ export interface components {
             practice?: boolean;
             /** @description Let the people who acknowledge watching see where I am while the journey is active. */
             shareLocation?: boolean;
+            /** @description Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers. */
+            destinationPlaceId?: string;
         };
         SafeJourneyExtend: {
             minutes: number;
@@ -17867,6 +17869,8 @@ export interface components {
             watchers: components["schemas"]["SafeJourneyWatcher"][];
             shareLocation?: boolean;
             position?: components["schemas"]["SafetyPosition"];
+            /** @description True on my own journey when arriving at its place ends it by itself. */
+            detectsArrival?: boolean;
         };
         SafeJourneyList: {
             journeys: components["schemas"]["SafeJourney"][];

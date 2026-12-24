@@ -1011,7 +1011,7 @@ export class Api {
   setChatSupervision = (groupId: string, membershipId: string, on: boolean) => this.call<unknown>('PUT', `${this.chatPath(groupId)}/supervision/${encodeURIComponent(membershipId)}`, { supervised: on });
   setChatContact = (groupId: string, membershipId: string, contactId: string, approved: boolean) => this.call<void>('PUT', `${this.chatPath(groupId)}/contacts`, { membershipId, contactId, approved });
   safeJourneys = (groupId: string) => this.call<{ journeys: SafeJourney[] }>('GET', `${this.safetyPath(groupId)}/journeys`);
-  startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean; shareLocation?: boolean }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);
+  startSafeJourney = (groupId: string, body: { destination: string; durationMin: number; checkInEveryMin: number; watchers: string[]; practice: boolean; shareLocation?: boolean; destinationPlaceId?: string }) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys`, body);
   safeJourneyAction = (groupId: string, id: string, action: 'watch' | 'checkin' | 'arrived' | 'end') => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/${action}`);
   extendSafeJourney = (groupId: string, id: string, minutes: number) => this.call<SafeJourney>('POST', `${this.safetyPath(groupId)}/journeys/${encodeURIComponent(id)}/extend`, { minutes });
   safetySos = (groupId: string) => this.call<{ sos: SafetySos[] }>('GET', `${this.safetyPath(groupId)}/sos`);

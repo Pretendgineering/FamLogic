@@ -11518,19 +11518,22 @@ type RoutineStepDurationKind string
 
 // SafeJourney defines model for SafeJourney.
 type SafeJourney struct {
-	CheckInEveryMin int             `json:"checkInEveryMin"`
-	ClosedAt        string          `json:"closedAt"`
-	Destination     string          `json:"destination"`
-	ExpiresAt       string          `json:"expiresAt"`
-	Extensions      int             `json:"extensions"`
-	GraceMin        int             `json:"graceMin"`
-	Id              string          `json:"id"`
-	Mine            bool            `json:"mine"`
-	NextCheckInAt   string          `json:"nextCheckInAt"`
-	Position        *SafetyPosition `json:"position,omitempty"`
-	Practice        bool            `json:"practice"`
-	ShareLocation   *bool           `json:"shareLocation,omitempty"`
-	StartedAt       string          `json:"startedAt"`
+	CheckInEveryMin int    `json:"checkInEveryMin"`
+	ClosedAt        string `json:"closedAt"`
+	Destination     string `json:"destination"`
+
+	// DetectsArrival True on my own journey when arriving at its place ends it by itself.
+	DetectsArrival *bool           `json:"detectsArrival,omitempty"`
+	ExpiresAt      string          `json:"expiresAt"`
+	Extensions     int             `json:"extensions"`
+	GraceMin       int             `json:"graceMin"`
+	Id             string          `json:"id"`
+	Mine           bool            `json:"mine"`
+	NextCheckInAt  string          `json:"nextCheckInAt"`
+	Position       *SafetyPosition `json:"position,omitempty"`
+	Practice       bool            `json:"practice"`
+	ShareLocation  *bool           `json:"shareLocation,omitempty"`
+	StartedAt      string          `json:"startedAt"`
 
 	// State active, arrived, ended or missed.
 	State     string               `json:"state"`
@@ -11554,7 +11557,10 @@ type SafeJourneyInput struct {
 
 	// Destination A label of up to 80 characters; never coordinates.
 	Destination *string `json:"destination,omitempty"`
-	DurationMin int     `json:"durationMin"`
+
+	// DestinationPlaceId Optional. A saved place the person can see. Settling in there, outside every private zone, ends the journey as arrived and tells the watchers.
+	DestinationPlaceId *string `json:"destinationPlaceId,omitempty"`
+	DurationMin        int     `json:"durationMin"`
 
 	// GraceMin 0 for the default of 10, up to 60.
 	GraceMin *int  `json:"graceMin,omitempty"`
