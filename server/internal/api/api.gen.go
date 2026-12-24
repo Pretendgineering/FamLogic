@@ -9676,6 +9676,24 @@ type LocationViewers struct {
 	Viewers []LocationViewer `json:"viewers"`
 }
 
+// LocationVisit defines model for LocationVisit.
+type LocationVisit struct {
+	ArrivedAt string `json:"arrivedAt"`
+	Icon      string `json:"icon"`
+	Id        string `json:"id"`
+
+	// LeftAt Empty while the stay goes on.
+	LeftAt    string `json:"leftAt"`
+	Minutes   int    `json:"minutes"`
+	PlaceId   string `json:"placeId"`
+	PlaceName string `json:"placeName"`
+}
+
+// LocationVisits defines model for LocationVisits.
+type LocationVisits struct {
+	Visits []LocationVisit `json:"visits"`
+}
+
 // LogFillUpRequest defines model for LogFillUpRequest.
 type LogFillUpRequest struct {
 	ChangeId   string               `json:"changeId"`
@@ -13371,6 +13389,14 @@ type ExportLocationHistoryParams struct {
 
 // ExportLocationHistoryParamsFormat defines parameters for ExportLocationHistory.
 type ExportLocationHistoryParamsFormat string
+
+// GetLocationVisitsParams defines parameters for GetLocationVisits.
+type GetLocationVisitsParams struct {
+	Person string `form:"person" json:"person"`
+
+	// Day A day as 2026-12-22, in UTC.
+	Day string `form:"day" json:"day"`
+}
 
 // ListMaintenanceDocumentsParams defines parameters for ListMaintenanceDocuments.
 type ListMaintenanceDocumentsParams struct {

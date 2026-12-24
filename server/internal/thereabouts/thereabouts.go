@@ -166,7 +166,9 @@ type Service struct {
 	Near Nearby
 	// Zones applies private zones before anything is kept for history or shown. Nil means none.
 	Zones Zones
-	Clock func() time.Time
+	// Places names the places a reader of arrival history can see. Nil means none are named.
+	Places PlaceList
+	Clock  func() time.Time
 }
 
 // Nearby is told of a reading outside every restricting zone.
@@ -711,7 +713,7 @@ func (s *Service) Purge(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	return s.PurgeVisits(ctx)
 }
 
 // Point is one point of history as a reader may see it: blurred to the owner's precision.
@@ -805,12 +807,18 @@ func (s *Service) DeleteHistory(ctx context.Context, a records.Actor, from strin
 		return err
 	}
 	if from == "" {
+		if _, err = s.DB.ExecContext(ctx, `DELETE FROM place_visits WHERE membership_id = ?`, me); err != nil {
+			return err
+		}
 		_, err = s.DB.ExecContext(ctx, `DELETE FROM location_history WHERE membership_id = ?`, me)
 		return err
 	}
 	d, err := time.Parse("2006-01-02", from)
 	if err != nil {
 		return ErrBad
+	}
+	if _, err = s.DB.ExecContext(ctx, `DELETE FROM place_visits WHERE membership_id = ? AND arrived_at >= ?`, me, stamp(d)); err != nil {
+		return err
 	}
 	_, err = s.DB.ExecContext(ctx, `DELETE FROM location_history WHERE membership_id = ? AND at >= ?`, me, stamp(d))
 	return err
