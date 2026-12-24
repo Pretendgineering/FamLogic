@@ -1128,6 +1128,14 @@ class ServerRoundTripTest {
         b.chat.delete(gid, sent.id, true)
         assertEquals(true, b.chat.messages(gid, channel.id).first { it.id == sent.id }.deleted)
         assertEquals(true, b.chat.supervision(gid) != null)
+        val at = java.time.Instant.now().plusSeconds(86400).toString()
+        b.chat.schedule(gid, channel.id, "Happy birthday", at)
+        val later = b.chat.scheduled(gid).single { it.text == "Happy birthday" }
+        assertEquals("pending", later.state)
+        b.chat.changeScheduled(gid, later.id, "Happy birthday again", at)
+        assertEquals("Happy birthday again", b.chat.scheduled(gid).single().text)
+        b.chat.cancelScheduled(gid, later.id)
+        assertEquals(true, b.chat.scheduled(gid).isEmpty())
     }
 
     private suspend fun snoozeRoundTrip(b: ApiBackend, gid: String) {
