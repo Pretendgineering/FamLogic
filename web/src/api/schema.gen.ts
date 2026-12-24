@@ -14786,6 +14786,8 @@ export interface components {
             photo?: string;
             /** @description Goes up with each new photo, so a client fetches it once and keeps it until this changes. */
             photoRevision?: number;
+            /** @description A picture shown when there is no photo. Absent when none is set. */
+            emoji?: string;
         };
         ContactList: {
             contacts: components["schemas"]["Contact"][];
@@ -14814,6 +14816,8 @@ export interface components {
             /** @description Add it although a similar contact is visible. */
             confirm?: boolean;
             changeId: string;
+            /** @description A picture shown when there is no photo, one emoji. Left out, it stays as it is; an empty string clears it. */
+            emoji?: string;
         };
         EditContactRequest: {
             baseRevision: number;

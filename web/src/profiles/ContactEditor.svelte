@@ -31,6 +31,7 @@
   let name = $state(init?.name ?? '');
   let organization = $state(init?.organization ?? '');
   let relationship = $state(init?.relationship ?? '');
+  let emoji = $state(init?.emoji ?? '');
   let emergency = $state(init?.emergency ?? false);
   let shared = $state(init?.shared ?? false);
   let notes = $state(init?.notes ?? '');
@@ -47,6 +48,8 @@
     return {
       name: name.trim(), organization, relationship, emergency, notes: mine ? notes : undefined,
       links, shared, confirm, changeId,
+      // Left out when it has not changed, so saving never touches a picture someone else set.
+      emoji: emoji.trim() === (init?.emoji ?? '') ? undefined : emoji.trim(),
       details: rows.filter((r) => r.value.trim()).map((r) => ({ kind: r.kind, label: r.label, value: r.value.trim() })),
     };
   }
@@ -111,7 +114,7 @@
   <form hidden={!!cropping} onsubmit={(e) => { e.preventDefault(); void save(); }}>
     {#if cur}
       <div class="photo">
-        <Avatar {api} {groupId} profile={{ photo: cur.photo ?? '', color: '', emoji: '', name: cur.name, preferredName: cur.nickname }} size={5} />
+        <Avatar {api} {groupId} profile={{ photo: cur.photo ?? '', color: '', emoji: emoji.trim(), name: cur.name, preferredName: cur.nickname }} size={5} />
         <div class="photoActions">
           <label class="pick">{cur.photo ? 'Change photo' : 'Add a photo'}
             <input type="file" accept="image/*" onchange={(e) => { cropping = e.currentTarget.files?.[0] ?? null; e.currentTarget.value = ''; }} />
@@ -122,6 +125,9 @@
     {/if}
     <label class="f">Name
       <input bind:value={name} required maxlength="100" />
+    </label>
+    <label class="f">Icon, shown when there is no photo (one emoji)
+      <input bind:value={emoji} maxlength="16" />
     </label>
     <div class="row">
       <label class="f">Organisation
