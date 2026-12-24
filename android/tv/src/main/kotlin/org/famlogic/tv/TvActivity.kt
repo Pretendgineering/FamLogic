@@ -92,7 +92,8 @@ class TvActivity : Activity() {
         web = null
     }
 
-    private fun showSetup(error: String?) {
+    /** The first thing a new TV shows. Used by the screenshot test too. */
+    internal fun showSetup(error: String?) {
         clearWeb()
         root.removeAllViews()
         val field = TvLook.field(
@@ -111,11 +112,13 @@ class TvActivity : Activity() {
         }
         val card = TvLook.card(
             this,
-            TvLook.title(this, "FamLogic"),
-            TvLook.line(this, "Type the address of your FamLogic server", muted = true).apply { setPadding(0, 16, 0, 24) },
+            TvLook.title(this, TvSetup.TITLE),
+            TvLook.line(this, TvSetup.STEP_ONE, muted = true).apply { setPadding(0, 16, 0, 8) },
+            TvLook.line(this, TvSetup.STEP_TWO, muted = true).apply { setPadding(0, 0, 0, 24) },
             field.also { it.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT) },
             TvLook.line(this, error ?: "", problem = true).apply { setPadding(0, 16, 0, 0) },
-            TvLook.button(this, "Connect", main = true) { connect(field.text.toString()) },
+            TvLook.button(this, TvSetup.CONNECT, main = true) { connect(field.text.toString()) },
+            TvLook.line(this, TvSetup.REMOTE_HINT, muted = true).apply { setPadding(0, 24, 0, 0) },
         )
         centred(card)
         field.requestFocus()
