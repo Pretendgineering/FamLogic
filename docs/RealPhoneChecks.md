@@ -13,6 +13,7 @@ Use a spare Android phone or tablet and a test group with a child account (the C
 5. Turn on airplane mode. Check that the last rules still hold, and that minutes used while offline are counted once the phone is back online.
 6. Check true screen time: use an allowed app for ten minutes and compare the minutes shown with the phone's own Digital Wellbeing figure. A difference of more than a minute is a bug (usage is estimated from launch times today).
 7. Ask for more time on the child's phone and approve it from a guardian's. Check that it opens within a minute and ends on time.
+8. Look (style guide, 24 December 2026): the app list rows are raised with a faint shadow, Pin and Favourite are easy to hit with a thumb, section headings read as small capitals, and the Apps and Folder tiles on Home have the round icon and serif name like the other tiles. Check in light, dark and one other theme, and in the big view.
 
 ## Shared screens (S24, QA-DISPLAY, TV-01)
 
@@ -24,6 +25,7 @@ Use a TV with a browser or an Android TV, and a Group Admin account.
 4. Set a time rule and a night mode for ten minutes ahead. Check the page switch and the dimming happen on time in the TV's own time zone.
 5. Choose Lock and unpair. Check the TV goes back to a code within a minute and shows nothing private.
 6. Turn the server off for ten minutes. Check the TV keeps running its pages and shows a quiet note, then recovers.
+7. Look (style guide, 24 December 2026): from across the room the page text is easy to read, the tiles are raised cards, "Who is here?" and the page name sit under the tiles and not over them, and dates read like "Sun, Dec 27". On an Android TV also open the server address screen with the remote: the field and the buttons show a clear outline on whatever is selected, and Cannot reach the server shows two buttons.
 
 ## Immich on a picture frame (S24, QA-MEDIA)
 

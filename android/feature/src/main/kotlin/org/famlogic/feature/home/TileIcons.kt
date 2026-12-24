@@ -17,6 +17,7 @@ internal object TileIcons {
         "shopping" to "M3 4h2l2.5 11h10L20 7H6M9 20h.01M17 20h.01",
         "family_members" to "M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5",
         "wake_up_clock" to "M12 21a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM12 8v5l3 2M4 5l3-2M20 5l-3-2",
+        "folder" to "M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z",
         "tasks.mine" to "M5 13l4 4L19 7",
     )
     private const val GRID = "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"

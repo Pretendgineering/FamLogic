@@ -28,6 +28,7 @@ import org.famlogic.core.ui.BannerKind
 import org.famlogic.core.ui.ButtonKind
 import org.famlogic.core.ui.Fam
 import org.famlogic.core.ui.FamBanner
+import org.famlogic.core.ui.FamCard
 import org.famlogic.core.ui.FamButton
 import org.famlogic.core.ui.FamText
 import org.famlogic.core.ui.FamTextStyle
@@ -84,13 +85,17 @@ internal fun CarHomeContent(
     onFamLogic: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize().background(Fam.colors.bg).verticalScroll(rememberScrollState()).padding(Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
-        FamText(if (car.effective == DriveState.Parked) "Parked" else "Driving", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
+        Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+            FamText(if (car.effective == DriveState.Parked) "Parked" else "Driving", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
+            FamText(if (car.effective == DriveState.Parked) "The car is parked." else "Most things are closed while the car is moving.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        }
         car.notificationLine()?.let { FamBanner(BannerKind.Info, it) }
         val driver = car.driver
         if (driver == null) {
-            FamText("Who is driving?")
-            if (drivers.isEmpty()) FamBanner(BannerKind.Warn, "No one has been chosen to drive this car. Ask an adult to set it up in FamLogic.")
-            drivers.forEach { (id, name) -> FamButton(name, { onDriver(id) }, Modifier.fillMaxWidth().heightIn(min = 72.dp), kind = ButtonKind.Secondary) }
+            FamCard(title = "Who is driving?") {
+                if (drivers.isEmpty()) FamBanner(BannerKind.Warn, "No one has been chosen to drive this car. Ask an adult to set it up in FamLogic.")
+                drivers.forEach { (id, name) -> FamButton(name, { onDriver(id) }, Modifier.fillMaxWidth().heightIn(min = 72.dp), kind = ButtonKind.Secondary) }
+            }
         } else {
             FamText("Driver: ${driver.name}", color = Fam.colors.muted)
         }
@@ -121,8 +126,9 @@ internal fun CarHomeContent(
 
 @Composable
 internal fun ParkedSection(title: String, lines: List<ParkedLine>) {
-    FamText(title, style = FamTextStyle.Title)
-    lines.forEach { FamText(it.label + ": " + it.value) }
+    FamCard(title = title) {
+        lines.forEach { FamText(it.label + ": " + it.value) }
+    }
 }
 
 /**
@@ -134,8 +140,14 @@ internal fun ParkedSection(title: String, lines: List<ParkedLine>) {
 internal fun TripsSection(car: CarState, trips: CarTripState, onQuiet: (String) -> Unit, onTell: (String) -> Unit, onArrived: (String) -> Unit, onCancel: (String) -> Unit) {
     if (car.driver == null || (trips.saved.isEmpty() && trips.going.isEmpty())) return
     val gate = car.gate(CarFunction.Rides)
-    FamText("Trips", style = FamTextStyle.Title)
-    if (!gate.allowed) { FamText(gate.words, color = Fam.colors.muted); return }
+    FamCard(title = "Trips") {
+        if (!gate.allowed) { FamText(gate.words, color = Fam.colors.muted); return@FamCard }
+        TripLines(trips, onQuiet, onTell, onArrived, onCancel)
+    }
+}
+
+@Composable
+private fun TripLines(trips: CarTripState, onQuiet: (String) -> Unit, onTell: (String) -> Unit, onArrived: (String) -> Unit, onCancel: (String) -> Unit) {
     if (trips.error.isNotEmpty()) FamBanner(BannerKind.Warn, trips.error)
     if (trips.note.isNotEmpty()) FamBanner(BannerKind.Info, trips.note)
     trips.going.forEach { g ->
