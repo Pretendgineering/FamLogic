@@ -4,7 +4,7 @@
   import { activeBlock, minuteIn, segments } from './daybar';
   import { ScreenApi } from './screenApi';
   import { clearToken, clearWaiting, pageIndex, readToken, readWaiting, saveToken, saveWaiting, type Waiting } from '../lib/screen';
-  import { isNight, pinnedIndex } from './schedule';
+  import { isNight, pinnedIndex, schemeNow } from './schedule';
   import Clock from '../home/tiles/Clock.svelte';
   import UpcomingEvents from '../home/tiles/UpcomingEvents.svelte';
   import MealsToday from '../home/tiles/MealsToday.svelte';
@@ -142,6 +142,17 @@
   const page = $derived(profile?.pages[index]);
   const night = $derived(profile ? isNight(profile.dimming, now, zone) : false);
   const nightMode = $derived(night ? (profile?.dimming.nightMode ?? 'dim') : '');
+  // The profile may fix light or dark, or make the screen light by day; the screen follows it on its own page only.
+  const scheme = $derived(profile ? schemeNow(profile.appearance, now, zone) : '');
+  $effect(() => {
+    const root = document.documentElement;
+    const own = root.dataset.scheme;
+    if (scheme) root.dataset.scheme = scheme;
+    return () => {
+      if (own === undefined) delete root.dataset.scheme;
+      else root.dataset.scheme = own;
+    };
+  });
   const dim = $derived(nightMode === 'dim' || (idle && !night));
 
   function touch() {

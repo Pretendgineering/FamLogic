@@ -7854,6 +7854,18 @@ type Display struct {
 	Viewer DisplayViewer `json:"viewer"`
 }
 
+// DisplayAppearance Light or dark on this screen. By day is light between two times and dark outside them (Proposed: hours the household chooses; real sunrise and sunset need a home place for the whole group).
+type DisplayAppearance struct {
+	// LightFrom Minutes after midnight the light look starts, for day.
+	LightFrom *int `json:"lightFrom,omitempty"`
+
+	// LightUntil Minutes after midnight the dark look starts, for day.
+	LightUntil *int `json:"lightUntil,omitempty"`
+
+	// Scheme light, dark or day.
+	Scheme string `json:"scheme"`
+}
+
 // DisplayClaim defines model for DisplayClaim.
 type DisplayClaim struct {
 	Status DisplayClaimStatus `json:"status"`
@@ -7932,15 +7944,17 @@ type DisplayPreviewPage struct {
 
 // DisplayProfile defines model for DisplayProfile.
 type DisplayProfile struct {
-	CanEdit     bool            `json:"canEdit"`
-	Dimming     DisplayDimming  `json:"dimming"`
-	Id          string          `json:"id"`
-	Name        string          `json:"name"`
-	Orientation string          `json:"orientation"`
-	Pages       []DisplayPage   `json:"pages"`
-	Rotation    DisplayRotation `json:"rotation"`
-	Schedule    []DisplayRule   `json:"schedule"`
-	TextScale   int             `json:"textScale"`
+	// Appearance Light or dark on this screen. By day is light between two times and dark outside them (Proposed: hours the household chooses; real sunrise and sunset need a home place for the whole group).
+	Appearance  *DisplayAppearance `json:"appearance,omitempty"`
+	CanEdit     bool               `json:"canEdit"`
+	Dimming     DisplayDimming     `json:"dimming"`
+	Id          string             `json:"id"`
+	Name        string             `json:"name"`
+	Orientation string             `json:"orientation"`
+	Pages       []DisplayPage      `json:"pages"`
+	Rotation    DisplayRotation    `json:"rotation"`
+	Schedule    []DisplayRule      `json:"schedule"`
+	TextScale   int                `json:"textScale"`
 
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`
@@ -7984,13 +7998,15 @@ type DisplayScreen struct {
 
 // DisplayScreenProfile defines model for DisplayScreenProfile.
 type DisplayScreenProfile struct {
-	Dimming     DisplayDimming  `json:"dimming"`
-	Id          string          `json:"id"`
-	Orientation string          `json:"orientation"`
-	Pages       []DisplayPage   `json:"pages"`
-	Rotation    DisplayRotation `json:"rotation"`
-	Schedule    []DisplayRule   `json:"schedule"`
-	TextScale   int             `json:"textScale"`
+	// Appearance Light or dark on this screen. By day is light between two times and dark outside them (Proposed: hours the household chooses; real sunrise and sunset need a home place for the whole group).
+	Appearance  *DisplayAppearance `json:"appearance,omitempty"`
+	Dimming     DisplayDimming     `json:"dimming"`
+	Id          string             `json:"id"`
+	Orientation string             `json:"orientation"`
+	Pages       []DisplayPage      `json:"pages"`
+	Rotation    DisplayRotation    `json:"rotation"`
+	Schedule    []DisplayRule      `json:"schedule"`
+	TextScale   int                `json:"textScale"`
 
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`
@@ -12341,13 +12357,15 @@ type SafetySosRespondRequestResponse string
 
 // SaveDisplayProfileRequest defines model for SaveDisplayProfileRequest.
 type SaveDisplayProfileRequest struct {
-	Dimming     DisplayDimming  `json:"dimming"`
-	Name        string          `json:"name"`
-	Orientation string          `json:"orientation"`
-	Pages       []DisplayPage   `json:"pages"`
-	Rotation    DisplayRotation `json:"rotation"`
-	Schedule    []DisplayRule   `json:"schedule"`
-	TextScale   int             `json:"textScale"`
+	// Appearance Light or dark on this screen. By day is light between two times and dark outside them (Proposed: hours the household chooses; real sunrise and sunset need a home place for the whole group).
+	Appearance  *DisplayAppearance `json:"appearance,omitempty"`
+	Dimming     DisplayDimming     `json:"dimming"`
+	Name        string             `json:"name"`
+	Orientation string             `json:"orientation"`
+	Pages       []DisplayPage      `json:"pages"`
+	Rotation    DisplayRotation    `json:"rotation"`
+	Schedule    []DisplayRule      `json:"schedule"`
+	TextScale   int                `json:"textScale"`
 
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`
