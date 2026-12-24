@@ -13,21 +13,21 @@ tools/docs/status.sh
 A new slice adds a new file named `Snn-short-name.md` (alphabetical order is the table's order). `zz-not-started.md` lists the slices nobody has begun; remove a slice from it when you start that slice.
 
 
-Nothing is released. The only server is the test build; no end user can install it yet.
+Test releases only, all marked pre-release on GitHub: `v1.0.0-alpha.3` (22 December 2026) and `v1.0.0-alpha.5` (23 December 2026). Taylor is trying alpha.5 now. Nothing is a full release and nothing is signed for the public; the Android app IDs end in `.dev`. Each new test release needs Taylor's yes; the release thread publishes it.
 
 ## Can it be tried yet?
 
-Partly. A home install is described in [`Install.md`](Install.md), with backup and a tried restore. The container serves the web app, and in a browser you can already do first-run setup and sign in and out (S08 task 2). A Group Admin can now invite a second person with a link; they create their own account and join, and the admin sets their role. You can also see your groups, create one and switch between them (S08 task 3). There is still nothing to do inside a group. The Android app now has the same screens (server address, setup, sign in, groups, Appearance, Home display); the `android` CI job uploads a debug APK (`famlogic-foss-debug-apk`) and the screenshots as run artifacts, and it has not yet been run on a real phone. To try it then: `FAMLOGIC_SETUP_PASSWORD=<12 or more characters> docker compose -f deploy/docker-compose.yml up --build`, then open `http://localhost:8090`. There is nothing for a family to use day to day (no calendar, tasks or messages) until the module slices from S11 on; S08 to S10 give the app shell, design system and Home. Taylor asked for screenshots where relevant and a short "how close are we" note in each update.
+Yes, as a test. A home install is described in [`Install.md`](Install.md) (one-line installer, daily sealed backups, a tried restore, an upgrade from the earlier alpha checked in CI). A demo server with made-up people runs with `FAMLOGIC_DEMO=1`. In a browser you can set up, sign in, make a group, invite people and use the group tools: tasks, chores, routines, calendar and day profiles, chat, meals, recipes and pantry, feed and board, maps and places, safety, profiles, maintenance, trips, cameras, displays and the launcher, polls, search and quick add, and early versions of Budget and Health. Slice by slice detail is in [`status/`](status/), and each slice file says what is not built. The Android app has the same first screens and more are in progress (see `status/xc-android.md`). Known gaps that matter to a first user: neither the web app nor the Android app can alert someone while it is closed (the server has push; a plan is in the shared folder under `plans/`), Android is behind the web, and the web look is being reworked to match the prototype.
 
 ## What to do next
 
 1. Check that `main` is green (the `ci` workflow) and read open issues labelled `owner-question`.
-2. A slice may start only after Taylor's go-ahead, noted on its first issue as "Approved by Taylor, <date>". S11 and later are drafts waiting for that. Do not start one without it.
+2. A slice may start only after Taylor's go-ahead. Taylor's "continue with whatever is next" messages (22 to 24 December 2026) have been passed on by the project coordinator as go-aheads for the slices now built. Slices S31, S34, S36 and S37 have not started: S31 and S34 would send data to model providers and need Taylor first.
 3. Split the approved slice into task issues (labels `slice`, `agent:claude`, `milestone:M1`, `status:ready`), build one task per branch and pull request, merge each when all `ci` jobs pass, then update this file and `Decisions.md`.
 
 ## What exists in the server (`server/internal`)
 
-`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, the files in `server/internal/migrate/sql` are the list, and 0032 is skipped on purpose and stays unused, because the migrator only applies versions above a database's highest); **the next free number is the one after the highest file in `server/internal/migrate/sql`; check open pull requests for a claimed number before using one**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `routines` (S15: routine bank, runs, help requests), `rewards` (S14: star ledger, catalog, redemptions), `calendar` (S17: calendars, events, occurrences), `profiles` (S23: cards and sections), `jobs` (S13: RRULE engine, durable job table, leases, catch-up), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). Clients: only skeletons (`web/`, `android/`, `pebble/`).
+`config`, `datadir`, `store` (SQLite), `migrate` (forward-only SQL, the files in `server/internal/migrate/sql` are the list, and 0032 is skipped on purpose and stays unused, because the migrator only applies versions above a database's highest); **the next free number is the one after the highest file in `server/internal/migrate/sql`; check open pull requests for a claimed number before using one**), `journal`, `crypto` (S02), `identity` (accounts, sessions, setup, pairing, elevation and audit), `groups` (groups, invitations, admins, closing, leaving, suspension), `routines` (S15: routine bank, runs, help requests), `rewards` (S14: star ledger, catalog, redemptions), `calendar` (S17: calendars, events, occurrences), `profiles` (S23: cards and sections), `jobs` (S13: RRULE engine, durable job table, leases, catch-up), `policy` (catalog, presets, overrides, `Decide`, audience, sharing and history rules), `api` (handlers for `contracts/openapi.yaml`). The directory `server/internal` is the full list of packages and is kept current by the code itself; this paragraph names only the first ones. Clients: `web/` (Svelte), `android/` (Compose, with launcher and TV modules) and `pebble/`; their state is in the slice files.
 
 ## Priorities and order (Taylor, 21 December 2026)
 
@@ -38,7 +38,7 @@ Partly. A home install is described in [`Install.md`](Install.md), with backup a
 
 ## Open items for the owner
 
-- S11 and later slices need a go-ahead before they start.
+- S31, S34 (outside model providers), S36 and S37 have not started; S31 and S34 need Taylor's yes first.
 - The preset matrix is approved but can still be edited at any time.
 - GRP-02 follow-ups that wait on other slices: moving a leaver's private records to a Personal Archive (02P), member notification on deletion, Server Admin intervention in an inaccessible group.
 - ISO-01, ADM-02, ADM-03, AUD-01 to AUD-03, GRP-01, QA-GROUPS and GRP-02 are not marked passed: they need records and clients that do not exist yet.
