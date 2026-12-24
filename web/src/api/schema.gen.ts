@@ -16048,6 +16048,8 @@ export interface components {
             contributions?: components["schemas"]["TrackerContribution"][];
             /** @description The routine this count follows: each finished run adds one for the day. Left out when it is filled by hand. */
             routine?: string;
+            /** @description The chore this count follows: each completion by its owner adds one for the day, and undoing the completion takes it away. Left out when it is filled by hand. */
+            chore?: string;
         };
         TrackerShare: {
             member: string;
@@ -16357,6 +16359,8 @@ export interface components {
             milestones?: components["schemas"]["TrackerMilestone"][];
             /** @description Follow one of the group's routines (counts only). Leaving it out keeps what is there; an empty string stops following. */
             routine?: string;
+            /** @description Follow one of the group's chores (counts only, not together with a routine). Leaving it out keeps what is there; an empty string stops following. */
+            chore?: string;
         };
         TrackerEntryRequest: {
             day?: string;
