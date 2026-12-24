@@ -27,6 +27,9 @@
   import SearchTile from './tiles/SearchTile.svelte';
   import UpcomingEvents from './tiles/UpcomingEvents.svelte';
   import ChoresMine from './tiles/ChoresMine.svelte';
+  import MapTile from './tiles/MapTile.svelte';
+  import Locations from './tiles/Locations.svelte';
+  import Today from './tiles/Today.svelte';
   import StarsMine from './tiles/StarsMine.svelte';
   import MealsToday from './tiles/MealsToday.svelte';
   import RoutinesMine from './tiles/RoutinesMine.svelte';
@@ -574,6 +577,12 @@
               <UpcomingEvents {api} sources={sourcesOf(item)} w={item.w} h={item.h} days={Number(item.settings?.days) || 14} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'calendar')?.empty ?? ''} title={label('calendar')} />
             {:else if item.tile === 'chores'}
               <ChoresMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'chores')?.empty ?? ''} title={label('chores')} />
+            {:else if item.tile === 'map'}
+              <MapTile {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'map')?.empty ?? ''} title={label('map')} />
+            {:else if item.tile === 'locations'}
+              <Locations {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'locations')?.empty ?? ''} title={label('locations')} />
+            {:else if item.tile === 'today'}
+              <Today {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'today')?.empty ?? ''} title={label('today')} />
             {:else if item.tile === 'rewards'}
               <StarsMine {api} sources={sourcesOf(item)} w={item.w} h={item.h} refresh={refresh + bump} empty={catalog.find((t) => t.id === 'rewards')?.empty ?? ''} title={label('rewards')} />
             {:else if item.tile === 'countdown'}
