@@ -36,6 +36,7 @@
   let exceptKinds = $state<string[]>([...(init?.exceptKinds ?? [])]);
   let dayKinds = $state<{ id: string; name: string }[]>([]);
   let leaving = $state(init?.endsOnLeaving ?? '');
+  let arriving = $state(init?.startsOnArriving ?? '');
   let placeList = $state<{ id: string; name: string }[]>([]);
   $effect(() => {
     void api.places(group.groupId).then((l) => (placeList = l.places.map((p) => ({ id: p.id, name: p.name })))).catch(() => (placeList = []));
@@ -81,6 +82,7 @@
         onlyKinds,
         exceptKinds,
         endsOnLeaving: leaving,
+        startsOnArriving: arriving,
         steps: filled.map((r) => ({
           id: r.id,
           text: r.text.trim(),
@@ -139,6 +141,12 @@
     <label class="check"><input type="checkbox" bind:checked={endWhenDone} /> Ends when every step is done</label>
     <label class="check"><input type="checkbox" bind:checked={carryover} /> Bring steps left undone to the next time</label>
     {#if placeList.length > 0}
+      <label class="f">Starts when they arrive at
+        <select bind:value={arriving}>
+          <option value="">No place</option>
+          {#each placeList as pl (pl.id)}<option value={pl.id}>{pl.name}</option>{/each}
+        </select>
+      </label>
       <label class="f">Ends when they leave
         <select bind:value={leaving}>
           <option value="">No place</option>

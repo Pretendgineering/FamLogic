@@ -53,6 +53,7 @@ await page.route('**/v1/**', (route) => {
     places = [...places, { id: 'p2', ownerId: 'm1', shared: !!b.shared, name: b.name, icon: '', color: 'blue', shape: 'circle', centre: b.centre, radiusM: b.radiusM, corners: [], address: '', canEdit: true, updatedAt: '' }];
     return json(places[places.length - 1], 201);
   }
+  if (u.pathname === '/v1/groups/g1/location/history/days') { calls.push(`DAYS ${u.searchParams.get('person')} ${u.searchParams.get('month')}`); return json(u.searchParams.get('person') === 'm1' ? { days: [{ day: '2026-12-22', points: 2, distanceM: 1100, stays: 1, placeMinutes: 45 }] } : {}, u.searchParams.get('person') === 'm1' ? 200 : 404); }
   if (u.pathname === '/v1/groups/g1/location/history' && req.method() === 'GET') { calls.push(`HISTORY ${u.searchParams.get('person')} ${u.searchParams.get('day')}`); if (u.searchParams.get('person') === 'm3') return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'Not found.' }) }); return json({ points: [{ at: '2026-12-22T08:15:00Z', lat: 10.5, lng: 20.25, accuracyM: 8, precision: 'exact' }] }); }
   if (u.pathname === '/v1/groups/g1/location/history') { calls.push(`HISTORY DELETE ${u.searchParams.get('from') ?? 'all'}`); return route.fulfill({ status: 204 }); }
   if (u.pathname === '/v1/groups/g1/location/settings' && req.method() === 'GET') return json(settings);
@@ -177,8 +178,11 @@ await hist.getByLabel('Keep my detailed history for').selectOption('90');
 await hist.getByRole('button', { name: 'Save how long to keep it' }).click();
 await page.waitForSelector('text=Older points are removed each night.');
 check(calls.some((c) => c.startsWith('SET') && c.endsWith('keep90')), 'the keep period was saved with the sharing choices: ' + calls.join('|'));
-await hist.getByLabel('Day (UTC)').first().fill('2026-12-22');
-await hist.getByRole('button', { name: 'Show that day' }).click();
+await hist.getByLabel('Month (UTC)').fill('2026-12');
+await hist.getByRole('button', { name: 'Show the days with history' }).click();
+await page.waitForSelector('text=Tue, Dec 22: 2 readings, 1.1 km, 1 stay, 45 min at saved places');
+check(calls.includes('DAYS m1 2026-12'), 'the month was asked for');
+await hist.getByRole('button', { name: /^Tue, Dec 22/ }).click();
 await page.waitForSelector(`text=08:15 UTC, ${(10.5).toFixed(5)}, ${(20.25).toFixed(5)} (exact)`);
 check(calls.includes('HISTORY m1 2026-12-22'), 'my own day was replayed');
 await hist.getByLabel('Whose day').selectOption({ label: 'Sam' });

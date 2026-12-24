@@ -83,6 +83,8 @@ interface ChatBackend {
     suspend fun sendFiles(groupId: String, conversationId: String, text: String, files: List<PickedFile>) { throw ShellProblem("This cannot be done yet.") }
     /** The bytes of a file on a message, read with the person's sign-in; null when it cannot be opened. */
     suspend fun attachment(groupId: String, messageId: String, fileId: String): ByteArray? = null
+    /** Polls in a conversation a guardian reads through supervision. */
+    suspend fun supervisedPolls(groupId: String, conversationId: String): List<org.famlogic.core.api.models.ChatSupervisedPoll> = emptyList()
     /** Which kinds of file each member may send (Group Admins). */
     suspend fun fileKinds(groupId: String): List<org.famlogic.core.api.models.ChatFileKinds> = emptyList()
     suspend fun setFileKinds(groupId: String, membershipId: String, images: Boolean, pdfs: Boolean, voice: Boolean) { throw ShellProblem("This cannot be done yet.") }
@@ -142,6 +144,7 @@ class ApiChatBackend(baseUrl: String, client: Call.Factory = ApiClient.defaultCl
             try { f.readBytes() } finally { f.delete() }
         }
     } catch (e: ShellProblem) { if (e.offline || e.signedOut) throw e else null }
+    override suspend fun supervisedPolls(groupId: String, conversationId: String) = guarded { api.listSupervisedChatPolls(groupId, conversationId).polls }
     override suspend fun fileKinds(groupId: String) = guarded { api.listChatFileKinds(groupId).members }
     override suspend fun setFileKinds(groupId: String, membershipId: String, images: Boolean, pdfs: Boolean, voice: Boolean) {
         guarded { api.setChatFileKinds(groupId, membershipId, org.famlogic.core.api.models.ChatFileKindsSet(images, pdfs, voice)) }
@@ -177,8 +180,14 @@ sealed interface ChatAction {
 
 data class ChatScheduleEdit(val id: String, val text: String, val when_: String)
 
+/** Which Chat page is showing: the list of conversations (or the open one), starting a conversation, or Chat's settings. */
+enum class ChatPage { List, New, Settings }
+
 data class ChatState(
     val loaded: Boolean = false,
+    val page: ChatPage = ChatPage.List,
+    /** The message whose actions (react, edit, delete, pin, report) are showing; empty when none. */
+    val selected: String = "",
     val members: List<Member> = emptyList(),
     val conversations: List<ChatConversation> = emptyList(),
     val openId: String = "",
@@ -206,6 +215,8 @@ data class ChatState(
     val recording: Int = 0,
     /** Files read from messages in this conversation, by file id; never kept past leaving the screen. */
     val opened: Map<String, ByteArray> = emptyMap(),
+    /** Polls a guardian may read in a conversation read through supervision; read only, never anonymous voters. */
+    val supervisedPolls: List<org.famlogic.core.api.models.ChatSupervisedPoll> = emptyList(),
     /** Which kinds of file each member may send, for Group Admins. */
     val fileKinds: List<org.famlogic.core.api.models.ChatFileKinds> = emptyList(),
     /** The poll being asked in the open conversation, or null. */
@@ -233,7 +244,7 @@ class ChatModel(
     private val scope: CoroutineScope,
     private val onSignedOut: () -> Unit = {},
     private val clock: () -> Instant = Instant::now,
-    private val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
+    val zone: java.time.ZoneId = java.time.ZoneId.systemDefault(),
 ) {
     private val _state = MutableStateFlow(ChatState())
     val state: StateFlow<ChatState> = _state
@@ -276,7 +287,6 @@ class ChatModel(
             _state.update { s ->
                 s.copy(
                     loaded = true, members = members, conversations = conversations, supervision = sup, scheduled = scheduled, blocked = blocked, fileKinds = kinds, canModerate = moderator, reports = reports,
-                    openId = s.openId.ifEmpty { conversations.firstOrNull()?.id.orEmpty() },
                 )
             }
             loadMessages()
@@ -293,8 +303,9 @@ class ChatModel(
         try {
             val list = b.messages(g, id).reversed()
             val pins = runCatching { b.pins(g, id) }.getOrDefault(emptyList())
-            _state.update { it.copy(messages = list, pins = pins, error = "") }
             val here = _state.value.conversations.firstOrNull { it.id == id }
+            val read = if (here?.viaSupervision == true) runCatching { b.supervisedPolls(g, id) }.getOrDefault(emptyList()) else emptyList()
+            _state.update { it.copy(messages = list, pins = pins, supervisedPolls = read, error = "") }
             if (here != null && !here.viaSupervision && (here.unread ?: 0) > 0) {
                 b.markRead(g, id)
                 _state.update { s -> s.copy(conversations = s.conversations.map { if (it.id == id) it.copy(unread = 0) else it }) }
@@ -320,8 +331,12 @@ class ChatModel(
         }
     }
 
+    fun showPage(p: ChatPage) = _state.update { it.copy(page = p, error = "", note = "") }
+    fun closeConversation() = _state.update { it.copy(openId = "", messages = emptyList(), pins = emptyList(), action = null, poll = null, selected = "", adding = false, note = "") }
+    fun select(id: String) = _state.update { it.copy(selected = if (it.selected == id) "" else id) }
+
     fun openConversation(id: String) {
-        _state.update { it.copy(openId = id, messages = emptyList(), action = null, poll = null, adding = false, addIds = emptySet(), opened = emptyMap(), note = "") }
+        _state.update { it.copy(page = ChatPage.List, selected = "", openId = id, messages = emptyList(), action = null, poll = null, adding = false, addIds = emptySet(), opened = emptyMap(), note = "") }
         scope.launch { loadMessages() }
     }
 
@@ -446,7 +461,7 @@ class ChatModel(
         if (s.withIds.isEmpty()) return
         act("start", "Started.", "Could not start this conversation.") { b, g ->
             val c = b.start(g, s.withIds.toList(), if (s.withIds.size > 1) s.title.trim() else "")
-            _state.update { it.copy(openId = c.id, withIds = emptySet(), title = "") }
+            _state.update { it.copy(page = ChatPage.List, openId = c.id, withIds = emptySet(), title = "") }
         }
     }
 

@@ -204,11 +204,14 @@ export type LocationPerson = components['schemas']['LocationPerson'];
 export type LocationViewer = components['schemas']['LocationViewer'];
 export type MealCookable = components['schemas']['MealCookable'];
 export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
+export type DietarySwap = components['schemas']['DietarySwap'];
 export type MealSuggestion = components['schemas']['MealSuggestion'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
 export type PantryLot = components['schemas']['PantryLot'];
 export type AddPantryLotRequest = components['schemas']['AddPantryLotRequest'];
+export type ShopStore = components['schemas']['ShopStore'];
+export type AisleGrouping = components['schemas']['AisleGrouping'];
 export type PantryAdjustment = components['schemas']['PantryAdjustment'];
 export type PantryReason = components['schemas']['AdjustPantryRequest']['reason'];
 export type PurchaseLine = components['schemas']['PurchaseLine'];
@@ -867,6 +870,8 @@ export class Api {
   planMeal = (groupId: string, body: { day: string; slot: string; title?: string; recipeId?: string; servings?: number; leftoverOf?: string }) => this.call<Meal>('POST', this.mealPath(groupId), body);
   changeMeal = (groupId: string, id: string, body: { day?: string; slot?: string; servings?: number; useLatestRecipe?: boolean; cookId?: string }) =>
     this.call<Meal>('PATCH', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`, body);
+  setMealSwap = (groupId: string, id: string, insteadOf: string, use: string) => this.call<Meal>('POST', `${this.mealPath(groupId)}/${encodeURIComponent(id)}/swaps`, { insteadOf, use });
+  clearMealSwap = (groupId: string, id: string, insteadOf: string) => this.call<Meal>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}/swaps?insteadOf=${encodeURIComponent(insteadOf)}`);
   removeMeal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`);
   mealShopping = (groupId: string, from: string, days: number) => this.call<{ lines: MealPreviewLine[] }>('GET', `${this.mealPath(groupId)}/shopping-preview?from=${from}&days=${days}`);
   mealSuggestions = (groupId: string, day: string) => this.call<{ suggestions: MealSuggestion[] }>('GET', `${this.mealPath(groupId)}/suggestions?day=${day}`);
@@ -983,6 +988,9 @@ export class Api {
     this.call<Tracker>('POST', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries`, body);
   removeTrackerEntry = (groupId: string, id: string, entryId: string) =>
     this.call<Tracker>('DELETE', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`);
+  dietarySwaps = (groupId: string) => this.call<{ swaps: DietarySwap[]; note: string }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/dietary-swaps`);
+  addDietarySwap = (groupId: string, insteadOf: string, use: string, note: string) => this.call<DietarySwap>('POST', `/v1/groups/${encodeURIComponent(groupId)}/dietary-swaps`, { insteadOf, use, note });
+  deleteDietarySwap = (groupId: string, swapId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/dietary-swaps/${encodeURIComponent(swapId)}`);
   dietaryCheck = (groupId: string, diners: string[], ingredients: string[]) => this.call<DietaryCheckResult>('POST', `/v1/groups/${encodeURIComponent(groupId)}/dietary-check`, { diners, ingredients });
   private pantryPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/pantry`;
   pantry = (groupId: string) => this.call<{ items: PantryItem[] }>('GET', this.pantryPath(groupId));
@@ -991,6 +999,13 @@ export class Api {
   pantryLots = (groupId: string) => this.call<{ lots: PantryLot[] }>('GET', `${this.pantryPath(groupId)}/lots`);
   addPantryLot = (groupId: string, itemId: string, body: AddPantryLotRequest) => this.call<PantryLot>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(itemId)}/lots`, body);
   closePantryLot = (groupId: string, lotId: string, how: 'used' | 'discarded' | 'donated' | 'frozen') => this.call<{ lot: PantryLot; item: PantryItem }>('POST', `${this.pantryPath(groupId)}/lots/${encodeURIComponent(lotId)}/close`, { how });
+  shopStores = (groupId: string) => this.call<{ stores: ShopStore[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/stores`);
+  addShopStore = (groupId: string, name: string) => this.call<ShopStore>('POST', `/v1/groups/${encodeURIComponent(groupId)}/stores`, { name });
+  updateShopStore = (groupId: string, id: string, name: string, aisles: string[]) => this.call<ShopStore>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/stores/${encodeURIComponent(id)}`, { name, aisles });
+  deleteShopStore = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/stores/${encodeURIComponent(id)}`);
+  setShopStoreItem = (groupId: string, id: string, name: string, aisle: string) => this.call<ShopStore>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/stores/${encodeURIComponent(id)}/items`, { name, aisle });
+  checklistAisles = (groupId: string, taskId: string) => this.call<AisleGrouping>('GET', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/aisles`);
+  linkChecklistStore = (groupId: string, taskId: string, storeId: string) => this.call<AisleGrouping>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/tasks/${encodeURIComponent(taskId)}/store`, { storeId });
   pantryHistory = (groupId: string, id: string) => this.call<{ adjustments: PantryAdjustment[] }>('GET', `${this.pantryPath(groupId)}/${encodeURIComponent(id)}/adjustments`);
   mapServices = (groupId: string) => this.call<MapServices>('GET', `/v1/groups/${encodeURIComponent(groupId)}/map-services`);
   mapSearch = (groupId: string, q: string) => this.call<{ results: MapSearchResult[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/map-search?q=${encodeURIComponent(q)}`);
@@ -1098,6 +1113,7 @@ export class Api {
   removePrivacyZone = (groupId: string, id: string) => this.call<void>('DELETE', `${this.zonePath(groupId)}/${encodeURIComponent(id)}`);
   previewPrivacyZones = (groupId: string, lat: number, lng: number, precision: string) => this.call<{ text: string }>('GET', `${this.zonePath(groupId)}/preview?lat=${lat}&lng=${lng}&precision=${encodeURIComponent(precision)}`);
   locationHistory = (groupId: string, person: string, day: string) => this.call<{ points: { at: string; lat: number; lng: number; accuracyM: number; precision: 'exact' | 'approximate' | 'city' }[] }>('GET', `${this.locationPath(groupId)}/history?person=${encodeURIComponent(person)}&day=${encodeURIComponent(day)}`);
+  locationHistoryDays = (groupId: string, person: string, month: string) => this.call<{ days: { day: string; points: number; distanceM: number; stays: number; placeMinutes: number }[] }>('GET', `${this.locationPath(groupId)}/history/days?person=${encodeURIComponent(person)}&month=${encodeURIComponent(month)}`);
   locationVisits = (groupId: string, person: string, day: string) => this.call<{ visits: { id: string; placeId: string; placeName: string; icon: string; arrivedAt: string; leftAt: string; minutes: number }[] }>('GET', `${this.locationPath(groupId)}/history/visits?person=${encodeURIComponent(person)}&day=${encodeURIComponent(day)}`);
   async exportLocationHistory(groupId: string, from: string, to: string, format: 'gpx' | 'kml' | 'csv'): Promise<Blob> {
     const t = this.token();

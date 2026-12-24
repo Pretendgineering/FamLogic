@@ -61,6 +61,28 @@ class PeopleTest {
         rule.onAllNodesWithText("Adult", substring = true).onFirst().assertExists()
     }
 
+    @Test fun `people are grouped by kind with a coloured badge and a role pill and a row opens in place`() {
+        val m = model(FakePeople())
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Adults").assertExists()
+        rule.onNodeWithText("Older children").assertExists()
+        rule.onNodeWithText("Friends and others").assertExists()
+        rule.onNodeWithText("Younger children").assertDoesNotExist()
+        rule.onNodeWithText("Group admin").assertExists()
+        rule.onNodeWithText("Only a Group admin changes a role.").assertDoesNotExist()
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Jonas", substring = true) and hasClickAction()).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Only a Group admin changes a role.").assertDoesNotExist()
+        rule.onNodeWithContentDescription("Change role of Jonas").assertExists()
+        assertEquals("#26c6da", m.state.value.colors["m-3"])
+        assertEquals("A", org.famlogic.core.people.PeopleWords.letter("ada"))
+        assertTrue(org.famlogic.core.people.PeopleWords.lightInk("#ffff00"))
+        assertEquals(false, org.famlogic.core.people.PeopleWords.lightInk("#1565c0"))
+        assertEquals("#8e24aa", org.famlogic.core.people.PeopleWords.colorOf(null, 0))
+        assertEquals("#123456", org.famlogic.core.people.PeopleWords.colorOf("#123456", 0))
+    }
+
     @Test fun `a plain member sees names only`() {
         val m = model(FakePeople(), plain)
         show(m, plain)
@@ -96,6 +118,8 @@ class PeopleTest {
         val b = FakePeople()
         val m = model(b)
         show(m)
+        rule.waitForIdle()
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Ada", substring = true) and hasClickAction()).performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("Change role of Ada").performClick()
         rule.waitForIdle()

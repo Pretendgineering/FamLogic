@@ -188,7 +188,9 @@ type Deps struct {
 	// Trips serves the trip planner. Nil leaves it off.
 	Trips TripService
 	// Pantry serves stock. Nil leaves it off. MealHandoff adds the plan's ingredients to a checklist.
-	Pantry      PantryService
+	Pantry PantryService
+	// Stores keeps each store's aisle order and groups a checklist by it. Nil leaves it off.
+	Stores      StoreService
 	MealHandoff MealHandoff
 	// Tools serves the tool catalog and shortcuts. Nil leaves them off.
 	Tools ToolService
@@ -415,6 +417,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.Trips != nil && d.Groups != nil {
 			tripRoutes(mux, d.Identity, d.Groups, d.Trips)
+		}
+		if d.Stores != nil && d.Groups != nil {
+			storeRoutes(mux, d.Identity, d.Groups, d.Stores)
 		}
 		if d.Pantry != nil && d.Groups != nil {
 			pantryRoutes(mux, d.Identity, d.Groups, d.Pantry, d.MealHandoff)

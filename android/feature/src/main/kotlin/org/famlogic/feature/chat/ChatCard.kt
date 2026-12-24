@@ -1,7 +1,30 @@
 package org.famlogic.feature.chat
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.unit.dp
+import org.famlogic.core.chat.ChatPage
+import org.famlogic.core.ui.FamIcon
+import org.famlogic.core.ui.FamPageHead
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -45,51 +68,160 @@ import org.famlogic.core.ui.FamTextStyle
 @Composable
 fun ChatCard(model: ChatModel, polls: (() -> org.famlogic.core.polls.PollsModel)? = null) {
     val s by model.state.collectAsState()
-    val c = Fam.colors
-    Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
-        FamCard(title = "Chat") {
-            FamText(ChatWords.SEALED, style = FamTextStyle.Hint, color = c.muted)
-            if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
-            if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
-            val watchers = s.supervision?.of.orEmpty()
-            if (watchers.isNotEmpty()) FamBanner(BannerKind.Info, "${watchers.joinToString(" and ") { it.guardian.name }} can read your messages sent while Chat Supervision is on.")
-            if (!s.loaded) FamSkeleton(lines = 3)
-            for (cv in s.conversations) {
-                val label = ChatWords.name(cv, model.myId) + (if (cv.supervised) " (supervised)" else "") + (if (cv.viaSupervision) " (read only)" else "") + ChatWords.unread(cv.unread ?: 0)
-                FamChoice(label, cv.id == s.openId, { model.openConversation(cv.id) })
-            }
-        }
+    Column(Modifier.fillMaxSize()) {
         val cur = s.current
-        if (cur != null) Conversation(model, s, cur, polls)
-        if (s.scheduled.isNotEmpty()) Scheduled(model, s)
-        if (s.blocked.isNotEmpty()) Blocked(model, s)
-        if (s.canModerate) Reports(model, s)
-        StartConversation(model, s)
-        if (model.admin && s.fileKinds.isNotEmpty()) FileKinds(model, s)
-        if (model.admin && s.supervision != null) Supervision(model, s)
+        when {
+            s.page == ChatPage.New -> SubPage("New chat", model) { StartConversation(model, s) }
+            s.page == ChatPage.Settings -> SubPage("Chat settings", model) { SettingsPage(model, s) }
+            cur != null -> ConversationScreen(model, s, cur, polls)
+            else -> ListScreen(model, s)
+        }
+    }
+}
+
+/** A small round button with an icon; its words are for screen readers. */
+@Composable
+private fun RoundIcon(label: String, icon: List<String>, onClick: () -> Unit) {
+    val c = Fam.colors
+    Box(
+        Modifier.size(maxOf(Fam.sizes.controlMin, 48.dp)).background(c.accentSoft, CircleShape)
+            .semantics { contentDescription = label; role = Role.Button }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { FamIcon(icon, size = 24.dp, color = c.secondary) }
+}
+
+private val PLUS = listOf("M12 5v14", "M5 12h14")
+private val DOTS = listOf("M5 12h.01M12 12h.01M19 12h.01")
+
+@Composable
+private fun ColumnScope.SubPage(title: String, model: ChatModel, content: @Composable () -> Unit) {
+    FamPageHead(title, onBack = { model.showPage(ChatPage.List) }, backLabel = "Back to Chat")
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(3))) { content() }
+}
+
+/** Everything about Chat that is not reading and writing: what is held for later, who is blocked, reports, which files may be sent, supervision. */
+@Composable
+private fun SettingsPage(model: ChatModel, s: ChatState) {
+    FamText(ChatWords.SEALED, style = FamTextStyle.Hint, color = Fam.colors.muted)
+    if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+    if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
+    if (s.scheduled.isNotEmpty()) Scheduled(model, s)
+    if (s.blocked.isNotEmpty()) Blocked(model, s)
+    if (s.canModerate) Reports(model, s)
+    if (model.admin && s.fileKinds.isNotEmpty()) FileKinds(model, s)
+    if (model.admin && s.supervision != null) Supervision(model, s)
+    if (s.scheduled.isEmpty() && s.blocked.isEmpty() && !s.canModerate && !(model.admin && (s.fileKinds.isNotEmpty() || s.supervision != null))) {
+        FamText("Nothing to set here.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+    }
+}
+
+@Composable
+private fun ColumnScope.ListScreen(model: ChatModel, s: ChatState) {
+    val c = Fam.colors
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamPageHead("Chat", modifier = Modifier.weight(1f))
+        RoundIcon("New chat", PLUS) { model.showPage(ChatPage.New) }
+        RoundIcon("Chat settings", DOTS) { model.showPage(ChatPage.Settings) }
+    }
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(top = Fam.space(3)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+        if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
+        val watchers = s.supervision?.of.orEmpty()
+        if (watchers.isNotEmpty()) FamBanner(BannerKind.Info, "${watchers.joinToString(" and ") { it.guardian.name }} can read your messages sent while Chat Supervision is on.")
+        if (!s.loaded) FamSkeleton(lines = 3)
+        if (s.loaded && s.conversations.isEmpty()) FamText("No conversations yet. Use New chat to start one.", style = FamTextStyle.Hint, color = c.muted)
+        for (cv in s.conversations) ConversationRow(model, cv)
+    }
+}
+
+@Composable
+private fun ConversationRow(model: ChatModel, cv: org.famlogic.core.api.models.ChatConversation) {
+    val c = Fam.colors
+    val shape = RoundedCornerShape(Fam.radius("tile"))
+    val unread = cv.unread ?: 0
+    val tags = listOfNotNull("supervised".takeIf { cv.supervised }, "read only".takeIf { cv.viaSupervision }).joinToString(", ")
+    Row(
+        Modifier.fillMaxWidth().background(c.surface, shape).border(1.dp, c.line, shape)
+            .semantics(mergeDescendants = true) { contentDescription = ChatWords.name(cv, model.myId) + (if (tags.isNotEmpty()) " ($tags)" else "") + ChatWords.unread(unread) }
+            .clickable(role = Role.Button, onClickLabel = "Open") { model.openConversation(cv.id) }
+            .padding(Fam.space(3)),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2)),
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+            FamText(ChatWords.name(cv, model.myId), weight = FontWeight.Bold)
+            if (tags.isNotEmpty()) FamText(tags, style = FamTextStyle.Hint, color = c.muted)
+        }
+        if (unread > 0) FamText(unread.toString(), style = FamTextStyle.Hint, color = c.onAccent, modifier = Modifier.background(c.accent, CircleShape).padding(horizontal = Fam.space(2), vertical = Fam.space(1)))
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Conversation(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation, polls: (() -> org.famlogic.core.polls.PollsModel)?) {
+private fun ColumnScope.ConversationScreen(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation, polls: (() -> org.famlogic.core.polls.PollsModel)?) {
     val c = Fam.colors
-    FamCard(title = ChatWords.name(cur, model.myId)) {
+    var people by rememberSaveable { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        FamPageHead(ChatWords.name(cur, model.myId), onBack = model::closeConversation, backLabel = "Back to conversations", modifier = Modifier.weight(1f))
+        if (cur.kind != "channel" && !cur.viaSupervision) RoundIcon(if (people) "Close people options" else "People options", DOTS) { people = !people }
+    }
+    val scroll = rememberScrollState()
+    androidx.compose.runtime.LaunchedEffect(s.messages.size, s.openId) { scroll.scrollTo(scroll.maxValue) }
+    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).padding(vertical = Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        // The supervision notice stays in the conversation, where the people in it can see it.
         val line = ChatWords.supervisedLine(cur)
         if (line.isNotEmpty()) FamBanner(BannerKind.Info, line)
-        if (s.messages.isEmpty()) FamText("No messages you can read yet.", style = FamTextStyle.Hint, color = c.muted)
-        if (cur.kind != "channel" && !cur.viaSupervision) People(model, s, cur)
+        if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
+        if (s.note.isNotEmpty()) FamBanner(BannerKind.Info, s.note)
+        if (cur.viaSupervision && s.supervisedPolls.isNotEmpty()) SupervisedPollsCard(s)
+        if (people && cur.kind != "channel" && !cur.viaSupervision) People(model, s, cur)
         if (s.pins.isNotEmpty()) Pinned(model, s)
-        for (m in s.messages) Message(model, s, cur, m, polls)
-        if (!cur.viaSupervision) {
-            FamField("Message", s.text, model::editText, singleLine = false)
-            LocalChatDevice.current?.let { Attach(model, s, it) }
+        if (s.messages.isEmpty()) FamText("No messages you can read yet.", style = FamTextStyle.Hint, color = c.muted)
+        var lastDay = ""
+        for (m in s.messages) {
+            val day = ChatWords.dayHeading(m.sentAt, model.now, model.zone)
+            if (day.isNotEmpty() && day != lastDay) {
+                FamText(day, style = FamTextStyle.Hint, color = c.muted, modifier = Modifier.fillMaxWidth().padding(top = Fam.space(1)).semantics { heading() })
+                lastDay = day
+            }
+            Message(model, s, cur, m, polls)
+        }
+    }
+    if (!cur.viaSupervision) Composer(model, s)
+}
+
+/** The message box, fixed at the bottom. Pictures, voice, send later and polls sit behind the plus button. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Composer(model: ChatModel, s: ChatState) {
+    val c = Fam.colors
+    val device = LocalChatDevice.current
+    var more by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().background(c.bg).imePadding().padding(vertical = Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        if (device != null) AttachStatus(model, s, device)
+        val pollForm = s.poll
+        if (pollForm != null) AskPoll(model, s, pollForm)
+        if (more) FamCard {
+            if (device != null) {
+                FamButton("Add pictures or PDFs", { device.pickFiles(model::addFiles) }, kind = ButtonKind.Secondary)
+                FamText(ChatFiles.EXPLAINER, style = FamTextStyle.Hint, color = c.muted)
+                if (device.canRecord() && s.recording == 0 && s.files.none { it.isVoice }) {
+                    FamButton("Record a voice message", {
+                        model.recordingSeconds(1)
+                        device.startRecording(model::recordingSeconds) { f, problem -> if (f != null) model.setVoice(f) else model.recordingProblem(problem) }
+                    }, kind = ButtonKind.Secondary)
+                    FamText(ChatFiles.VOICE, style = FamTextStyle.Hint, color = c.muted)
+                }
+            }
             org.famlogic.core.ui.FamDateTimeField("Send later (optional)", s.later, model::editLater)
             if (s.later.isNotEmpty()) FamText(ChatWords.SCHEDULE_EXPLAINER, style = FamTextStyle.Hint, color = c.muted)
+            if (pollForm == null) FamButton("Ask a poll", model::startPoll, kind = ButtonKind.Secondary)
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            RoundIcon(if (more) "Close more options" else "More options", PLUS) { more = !more }
+            FamField("Message", s.text, model::editText, modifier = Modifier.weight(1f), singleLine = false)
             if (s.later.isEmpty()) FamButton("Send", model::send, busy = s.busy == "send", enabled = (s.text.isNotBlank() || s.files.isNotEmpty()) && s.busy != "send")
             else FamButton("Schedule", model::schedule, busy = s.busy == "schedule", enabled = s.text.isNotBlank() && s.busy != "schedule")
-            val pollForm = s.poll
-            if (pollForm == null) FamButton("Ask a poll", model::startPoll, kind = ButtonKind.Secondary) else AskPoll(model, s, pollForm)
         }
     }
 }
@@ -127,15 +259,29 @@ private fun Scheduled(model: ChatModel, s: ChatState) {
 @Composable
 private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.models.ChatConversation, m: ChatMessage, polls: (() -> org.famlogic.core.polls.PollsModel)?) {
     val c = Fam.colors
-    Column(verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
-        when {
-            m.kind == "system" -> FamText(m.text, color = c.muted)
-            m.deleted == true -> FamText(ChatWords.DELETED, color = c.muted)
-            else -> FamText((if (m.mine) "You" else m.sender) + ": " + m.text + (if (m.edited == true) " (Edited)" else ""))
+    val selected = s.selected == m.id
+    val system = m.kind == "system"
+    val gone = m.deleted == true
+    val shape = RoundedCornerShape(18.dp)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Fam.space(1)), horizontalAlignment = if (system) Alignment.CenterHorizontally else if (m.mine) Alignment.End else Alignment.Start) {
+        Column(
+            Modifier.widthIn(max = 320.dp)
+                .background(if (system) c.bg else if (m.mine) c.accentSoft else c.surface, shape)
+                .then(if (system) Modifier else Modifier.border(1.dp, if (selected) c.accent else c.line, shape))
+                .then(if (system || gone) Modifier else Modifier.clickable(role = Role.Button, onClickLabel = if (selected) "Hide actions" else "Show actions") { model.select(m.id) })
+                .padding(horizontal = Fam.space(3), vertical = Fam.space(2)),
+            verticalArrangement = Arrangement.spacedBy(Fam.space(1)),
+        ) {
+            if (!system && !gone && !m.mine) FamText(m.sender, style = FamTextStyle.Hint, weight = FontWeight.Bold, color = c.secondary)
+            when {
+                system -> FamText(m.text, color = c.muted)
+                gone -> FamText(ChatWords.DELETED, color = c.muted)
+                else -> FamText(m.text + (if (m.edited == true) " (Edited)" else ""))
+            }
+            FamText(ChatWords.timeOfDay(m.sentAt, model.zone), style = FamTextStyle.Hint, color = c.muted)
+            if (!system && !gone) for (at in m.attachments.orEmpty()) Attachment(model, s, m, at)
         }
-        FamText(ChatWords.sentAt(m.sentAt), style = FamTextStyle.Hint, color = c.muted)
-        if (m.kind == "system" || m.deleted == true) return@Column
-        for (at in m.attachments.orEmpty()) Attachment(model, s, m, at)
+        if (system || gone) return@Column
         if (m.kind == "poll" && polls != null && !cur.viaSupervision) {
             val pm = androidx.compose.runtime.remember(m.id) { polls() }
             androidx.compose.runtime.LaunchedEffect(m.id, model.group) { pm.open(model.group, m.id, "chat") }
@@ -148,7 +294,7 @@ private fun Message(model: ChatModel, s: ChatState, cur: org.famlogic.core.api.m
                 modifier = Modifier.semantics { contentDescription = "${r.emoji} from ${r.count} ${if (r.count == 1) "person" else "people"}${if (r.mine) ", including you" else ""}" },
             )
         }
-        if (!cur.viaSupervision) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(1)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+        if (!cur.viaSupervision && selected) FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(1)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
             for ((emoji, label) in ChatWords.REACTIONS) FamButton(emoji, { model.react(m, emoji) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "React with $label" })
             if (ChatWords.canEditNow(m, model.now)) FamButton("Edit", { model.startEdit(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Edit message from ${if (m.mine) "you" else m.sender}" })
             FamButton("Delete", { model.askDelete(m) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Delete message from ${if (m.mine) "you" else m.sender}" })
@@ -342,23 +488,13 @@ private fun AskPoll(model: ChatModel, s: ChatState, f: org.famlogic.core.polls.P
     }
 }
 
+/** What is being recorded or is waiting to be sent, shown above the message box. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Attach(model: ChatModel, s: ChatState, device: ChatDevice) {
-    val c = Fam.colors
-    FamButton("Add pictures or PDFs", { device.pickFiles(model::addFiles) }, kind = ButtonKind.Secondary)
-    FamText(ChatFiles.EXPLAINER, style = FamTextStyle.Hint, color = c.muted)
-    if (device.canRecord()) {
-        if (s.recording > 0) {
-            FamText("Recording ${ChatFiles.clock(s.recording)}", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-            FamButton("Stop", device::stopRecording)
-        } else if (s.files.none { it.isVoice }) {
-            FamButton("Record a voice message", {
-                model.recordingSeconds(1)
-                device.startRecording(model::recordingSeconds) { f, problem -> if (f != null) model.setVoice(f) else model.recordingProblem(problem) }
-            }, kind = ButtonKind.Secondary)
-            FamText(ChatFiles.VOICE, style = FamTextStyle.Hint, color = c.muted)
-        }
+private fun AttachStatus(model: ChatModel, s: ChatState, device: ChatDevice) {
+    if (s.recording > 0) {
+        FamText("Recording ${ChatFiles.clock(s.recording)}", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        FamButton("Stop", device::stopRecording)
     }
     s.files.forEachIndexed { i, f ->
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -418,6 +554,17 @@ private fun FileKinds(model: ChatModel, s: ChatState) {
             org.famlogic.core.ui.FamCheckLine(k.images, { model.setFileKinds(k, images = it) }, "Pictures for ${k.name}", "Pictures")
             org.famlogic.core.ui.FamCheckLine(k.pdfs, { model.setFileKinds(k, pdfs = it) }, "PDFs for ${k.name}", "PDFs")
             org.famlogic.core.ui.FamCheckLine(k.voice != false, { model.setFileKinds(k, voice = it) }, "Voice messages for ${k.name}", "Voice messages")
+        }
+    }
+}
+
+@Composable
+private fun SupervisedPollsCard(s: ChatState) {
+    FamCard(title = org.famlogic.core.chat.SupervisedPolls.TITLE) {
+        FamText(org.famlogic.core.chat.SupervisedPolls.EXPLAINER, style = FamTextStyle.Hint, color = Fam.colors.muted)
+        for (x in s.supervisedPolls) {
+            FamText(x.poll.question + if (x.poll.closed) " (closed)" else "", weight = FontWeight.SemiBold)
+            for (o in x.poll.options) FamText(o.text + if (x.poll.resultsVisible) ": ${o.votes ?: 0}" else "")
         }
     }
 }

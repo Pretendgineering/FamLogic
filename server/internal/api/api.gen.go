@@ -5528,6 +5528,13 @@ type AddChoreAbsenceRequest struct {
 	Until    string  `json:"until"`
 }
 
+// AddDietarySwapRequest defines model for AddDietarySwapRequest.
+type AddDietarySwapRequest struct {
+	InsteadOf string  `json:"insteadOf"`
+	Note      *string `json:"note,omitempty"`
+	Use       string  `json:"use"`
+}
+
 // AddHabitRequest defines model for AddHabitRequest.
 type AddHabitRequest struct {
 	Explanation *string             `json:"explanation,omitempty"`
@@ -5699,6 +5706,11 @@ type AddRewardRequest struct {
 // AddRewardRequestApproval Default required.
 type AddRewardRequestApproval string
 
+// AddShopStoreRequest defines model for AddShopStoreRequest.
+type AddShopStoreRequest struct {
+	Name string `json:"name"`
+}
+
 // AdjustPantryRequest defines model for AdjustPantryRequest.
 type AdjustPantryRequest struct {
 	Delta  float64                   `json:"delta"`
@@ -5788,6 +5800,19 @@ type AgentScope struct {
 type AgentSecret struct {
 	// Secret Shown once.
 	Secret string `json:"secret"`
+}
+
+// AisleGroup defines model for AisleGroup.
+type AisleGroup struct {
+	Aisle   string   `json:"aisle"`
+	ItemIds []string `json:"itemIds"`
+}
+
+// AisleGrouping defines model for AisleGrouping.
+type AisleGrouping struct {
+	Groups  []AisleGroup `json:"groups"`
+	Store   string       `json:"store"`
+	StoreId string       `json:"storeId"`
 }
 
 // Album defines model for Album.
@@ -8211,7 +8236,10 @@ type DietaryCheckResult struct {
 	Conflicts []DietaryConflict `json:"conflicts"`
 	Diners    int               `json:"diners"`
 	Note      string            `json:"note"`
-	Unchecked []string          `json:"unchecked"`
+
+	// SwapNote Set when any conflict carries swaps: says a swap is from the group's own list and does not make a meal safe.
+	SwapNote  *string  `json:"swapNote,omitempty"`
+	Unchecked []string `json:"unchecked"`
 }
 
 // DietaryConflict defines model for DietaryConflict.
@@ -8221,7 +8249,25 @@ type DietaryConflict struct {
 	Label      string `json:"label"`
 	Level      string `json:"level"`
 	Person     string `json:"person"`
-	Tag        string `json:"tag"`
+
+	// Swaps The group's own swaps for this ingredient, from its swap list. They sit beside the conflict and never clear it.
+	Swaps *[]DietarySwap `json:"swaps,omitempty"`
+	Tag   string         `json:"tag"`
+}
+
+// DietarySwap defines model for DietarySwap.
+type DietarySwap struct {
+	By        string `json:"by"`
+	Id        string `json:"id"`
+	InsteadOf string `json:"insteadOf"`
+	Note      string `json:"note"`
+	Use       string `json:"use"`
+}
+
+// DietarySwapList defines model for DietarySwapList.
+type DietarySwapList struct {
+	Note  string        `json:"note"`
+	Swaps []DietarySwap `json:"swaps"`
 }
 
 // DietaryTag defines model for DietaryTag.
@@ -10853,6 +10899,11 @@ type LedgerTransferRequest struct {
 	ToAccountId   string  `json:"toAccountId"`
 }
 
+// LinkChecklistStoreRequest defines model for LinkChecklistStoreRequest.
+type LinkChecklistStoreRequest struct {
+	StoreId string `json:"storeId"`
+}
+
 // LinkMaintenanceDocumentRequest defines model for LinkMaintenanceDocumentRequest.
 type LinkMaintenanceDocumentRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -10877,6 +10928,22 @@ type LocationBattery struct {
 // LocationHistory defines model for LocationHistory.
 type LocationHistory struct {
 	Points []LocationHistoryPoint `json:"points"`
+}
+
+// LocationHistoryDay defines model for LocationHistoryDay.
+type LocationHistoryDay struct {
+	Day string `json:"day"`
+
+	// DistanceM Rounded to ten metres, and as blurred as the readings you may see.
+	DistanceM    int `json:"distanceM"`
+	PlaceMinutes int `json:"placeMinutes"`
+	Points       int `json:"points"`
+	Stays        int `json:"stays"`
+}
+
+// LocationHistoryDays defines model for LocationHistoryDays.
+type LocationHistoryDays struct {
+	Days []LocationHistoryDay `json:"days"`
 }
 
 // LocationHistoryPoint defines model for LocationHistoryPoint.
@@ -11357,7 +11424,10 @@ type Meal struct {
 	RecipeRev *int    `json:"recipeRev,omitempty"`
 	Servings  int     `json:"servings"`
 	Slot      string  `json:"slot"`
-	Title     string  `json:"title"`
+
+	// Swaps Ingredients this one meal uses instead of the recipe's. They change this meal's shopping lines only and never clear a dietary warning.
+	Swaps *[]MealSwap `json:"swaps,omitempty"`
+	Title string      `json:"title"`
 }
 
 // MealCookChore defines model for MealCookChore.
@@ -11400,8 +11470,11 @@ type MealPreviewLine struct {
 	Meals    []string `json:"meals"`
 	Name     string   `json:"name"`
 	Quantity *float64 `json:"quantity,omitempty"`
-	ToTaste  *bool    `json:"toTaste,omitempty"`
-	Unit     *string  `json:"unit,omitempty"`
+
+	// SwappedFor The recipe's own ingredient, when a meal swaps it for this one
+	SwappedFor *string `json:"swappedFor,omitempty"`
+	ToTaste    *bool   `json:"toTaste,omitempty"`
+	Unit       *string `json:"unit,omitempty"`
 }
 
 // MealShoppingPreview defines model for MealShoppingPreview.
@@ -11428,6 +11501,12 @@ type MealSuggestion struct {
 // MealSuggestions defines model for MealSuggestions.
 type MealSuggestions struct {
 	Suggestions []MealSuggestion `json:"suggestions"`
+}
+
+// MealSwap defines model for MealSwap.
+type MealSwap struct {
+	InsteadOf string `json:"insteadOf"`
+	Use       string `json:"use"`
 }
 
 // Meeting defines model for Meeting.
@@ -12592,20 +12671,23 @@ type Routine struct {
 	EndsAfterMin int     `json:"endsAfterMin"`
 
 	// EndsOnLeaving A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored.
-	EndsOnLeaving *string       `json:"endsOnLeaving,omitempty"`
-	Essential     *bool         `json:"essential,omitempty"`
-	ExceptKinds   *[]string     `json:"exceptKinds,omitempty"`
-	Guided        bool          `json:"guided"`
-	Id            string        `json:"id"`
-	Kind          RoutineKind   `json:"kind"`
-	Members       []string      `json:"members"`
-	OnlyKinds     *[]string     `json:"onlyKinds,omitempty"`
-	Retired       bool          `json:"retired"`
-	Rule          *string       `json:"rule,omitempty"`
-	Start         *string       `json:"start,omitempty"`
-	Steps         []RoutineStep `json:"steps"`
-	Title         string        `json:"title"`
-	Zone          *string       `json:"zone,omitempty"`
+	EndsOnLeaving *string     `json:"endsOnLeaving,omitempty"`
+	Essential     *bool       `json:"essential,omitempty"`
+	ExceptKinds   *[]string   `json:"exceptKinds,omitempty"`
+	Guided        bool        `json:"guided"`
+	Id            string      `json:"id"`
+	Kind          RoutineKind `json:"kind"`
+	Members       []string    `json:"members"`
+	OnlyKinds     *[]string   `json:"onlyKinds,omitempty"`
+	Retired       bool        `json:"retired"`
+	Rule          *string     `json:"rule,omitempty"`
+	Start         *string     `json:"start,omitempty"`
+
+	// StartsOnArriving A saved place: when a person this routine is for arrives there, a run starts for them. Empty or left out: no such rule. Left out on a save keeps what is stored.
+	StartsOnArriving *string       `json:"startsOnArriving,omitempty"`
+	Steps            []RoutineStep `json:"steps"`
+	Title            string        `json:"title"`
+	Zone             *string       `json:"zone,omitempty"`
 }
 
 // RoutineKind defines model for Routine.Kind.
@@ -12671,10 +12753,13 @@ type RoutineInput struct {
 	Rule *string `json:"rule,omitempty"`
 
 	// Start Local date and time of the first start. Empty for a routine started by hand only.
-	Start *string       `json:"start,omitempty"`
-	Steps []RoutineStep `json:"steps"`
-	Title string        `json:"title"`
-	Zone  *string       `json:"zone,omitempty"`
+	Start *string `json:"start,omitempty"`
+
+	// StartsOnArriving A saved place: when a person this routine is for arrives there, a run starts for them. Empty clears it; left out keeps what is stored.
+	StartsOnArriving *string       `json:"startsOnArriving,omitempty"`
+	Steps            []RoutineStep `json:"steps"`
+	Title            string        `json:"title"`
+	Zone             *string       `json:"zone,omitempty"`
 }
 
 // RoutineInputKind defines model for RoutineInput.Kind.
@@ -13710,6 +13795,12 @@ type SetMaintenanceRuleEnabledRequest struct {
 	Enabled      bool   `json:"enabled"`
 }
 
+// SetMealSwapRequest defines model for SetMealSwapRequest.
+type SetMealSwapRequest struct {
+	InsteadOf string `json:"insteadOf"`
+	Use       string `json:"use"`
+}
+
 // SetMySettingRequest defines model for SetMySettingRequest.
 type SetMySettingRequest struct {
 	// Value A boolean, a string or a number, as the setting's type says.
@@ -13758,6 +13849,12 @@ type SetScreenPinRequest struct {
 
 // SetScreenPinRequestStyle Defaults to digits.
 type SetScreenPinRequestStyle string
+
+// SetShopStoreItemRequest defines model for SetShopStoreItemRequest.
+type SetShopStoreItemRequest struct {
+	Aisle string `json:"aisle"`
+	Name  string `json:"name"`
+}
 
 // SetSuspensionRequest defines model for SetSuspensionRequest.
 type SetSuspensionRequest struct {
@@ -13841,6 +13938,25 @@ type ShareTimerRequest struct {
 
 // ShareTimerRequestLevel defines model for ShareTimerRequest.Level.
 type ShareTimerRequestLevel string
+
+// ShopKnownItem defines model for ShopKnownItem.
+type ShopKnownItem struct {
+	Aisle string `json:"aisle"`
+	Name  string `json:"name"`
+}
+
+// ShopStore defines model for ShopStore.
+type ShopStore struct {
+	Aisles []string        `json:"aisles"`
+	Id     string          `json:"id"`
+	Items  []ShopKnownItem `json:"items"`
+	Name   string          `json:"name"`
+}
+
+// ShopStoreList defines model for ShopStoreList.
+type ShopStoreList struct {
+	Stores []ShopStore `json:"stores"`
+}
 
 // SkipChoreRequest defines model for SkipChoreRequest.
 type SkipChoreRequest struct {
@@ -14514,6 +14630,12 @@ type UpdateMeetingRequest struct {
 	Title     *string             `json:"title,omitempty"`
 }
 
+// UpdateShopStoreRequest defines model for UpdateShopStoreRequest.
+type UpdateShopStoreRequest struct {
+	Aisles []string `json:"aisles"`
+	Name   string   `json:"name"`
+}
+
 // VaultEditorRequest defines model for VaultEditorRequest.
 type VaultEditorRequest struct {
 	MembershipId string `json:"membershipId"`
@@ -14937,6 +15059,14 @@ type GetLocationHistoryParams struct {
 	Day string `form:"day" json:"day"`
 }
 
+// GetLocationHistoryDaysParams defines parameters for GetLocationHistoryDays.
+type GetLocationHistoryDaysParams struct {
+	Person string `form:"person" json:"person"`
+
+	// Month A month as 2026-12, in UTC.
+	Month string `form:"month" json:"month"`
+}
+
 // ExportLocationHistoryParams defines parameters for ExportLocationHistory.
 type ExportLocationHistoryParams struct {
 	// From First day as 2026-12-01, in UTC.
@@ -15007,6 +15137,12 @@ type SuggestMealsParams struct {
 type WhatCanIMakeParams struct {
 	// Servings Work out every recipe for this many servings. Left out means each recipe as saved.
 	Servings *int `form:"servings,omitempty" json:"servings,omitempty"`
+}
+
+// ClearMealSwapParams defines parameters for ClearMealSwap.
+type ClearMealSwapParams struct {
+	// InsteadOf The recipe's own ingredient that was swapped.
+	InsteadOf string `form:"insteadOf" json:"insteadOf"`
 }
 
 // GetMemberHomeParams defines parameters for GetMemberHome.
@@ -15379,6 +15515,9 @@ type CancelGroupDeletionJSONRequestBody = ConfirmRequest
 // CheckDietaryJSONRequestBody defines body for CheckDietary for application/json ContentType.
 type CheckDietaryJSONRequestBody = DietaryCheckRequest
 
+// AddDietarySwapJSONRequestBody defines body for AddDietarySwap for application/json ContentType.
+type AddDietarySwapJSONRequestBody = AddDietarySwapRequest
+
 // CreateDietaryTagJSONRequestBody defines body for CreateDietaryTag for application/json ContentType.
 type CreateDietaryTagJSONRequestBody = CreateDietaryTagRequest
 
@@ -15712,6 +15851,9 @@ type SetMealSlotsJSONRequestBody = MealSlots
 // ChangeMealJSONRequestBody defines body for ChangeMeal for application/json ContentType.
 type ChangeMealJSONRequestBody = ChangeMealRequest
 
+// SetMealSwapJSONRequestBody defines body for SetMealSwap for application/json ContentType.
+type SetMealSwapJSONRequestBody = SetMealSwapRequest
+
 // CreateMeetingJSONRequestBody defines body for CreateMeeting for application/json ContentType.
 type CreateMeetingJSONRequestBody = CreateMeetingRequest
 
@@ -15955,6 +16097,15 @@ type SetScreenPinJSONRequestBody = SetScreenPinRequest
 // SnoozeReminderJSONRequestBody defines body for SnoozeReminder for application/json ContentType.
 type SnoozeReminderJSONRequestBody = SnoozeReminderRequest
 
+// AddShopStoreJSONRequestBody defines body for AddShopStore for application/json ContentType.
+type AddShopStoreJSONRequestBody = AddShopStoreRequest
+
+// UpdateShopStoreJSONRequestBody defines body for UpdateShopStore for application/json ContentType.
+type UpdateShopStoreJSONRequestBody = UpdateShopStoreRequest
+
+// SetShopStoreItemJSONRequestBody defines body for SetShopStoreItem for application/json ContentType.
+type SetShopStoreItemJSONRequestBody = SetShopStoreItemRequest
+
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest
 
@@ -15984,6 +16135,9 @@ type SetTaskPrerequisitesJSONRequestBody = SetPrerequisitesRequest
 
 // ReopenTaskJSONRequestBody defines body for ReopenTask for application/json ContentType.
 type ReopenTaskJSONRequestBody = TaskChangeRequest
+
+// LinkChecklistStoreJSONRequestBody defines body for LinkChecklistStore for application/json ContentType.
+type LinkChecklistStoreJSONRequestBody = LinkChecklistStoreRequest
 
 // UncheckAllTaskItemsJSONRequestBody defines body for UncheckAllTaskItems for application/json ContentType.
 type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest

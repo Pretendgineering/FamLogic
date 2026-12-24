@@ -2140,6 +2140,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/dietary-swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The group's food swap list
+         * @description The group's own list of instead-of-X-use-Y swaps. It starts empty; FamLogic ships none. Anyone who may view dietary information sees it.
+         */
+        get: operations["listDietarySwaps"];
+        put?: never;
+        /**
+         * Add a swap
+         * @description Needs the right to change shared dietary information. A swap is only a suggestion beside a flagged ingredient: it never clears a conflict or makes a meal safe.
+         */
+        post: operations["addDietarySwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/dietary-swaps/{swapId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                swapId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a swap
+         * @description Meals that already record the swap keep what they recorded.
+         */
+        delete: operations["deleteDietarySwap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The group's stores and their aisle order
+         * @description Each store has its aisles in walking order and the item names remembered for it. It starts empty.
+         */
+        get: operations["listShopStores"];
+        put?: never;
+        /** Add a store */
+        post: operations["addShopStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/stores/{storeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a store and set its aisle order
+         * @description Replaces the aisle list. An aisle that is dropped forgets the items remembered in it, so they show under Other.
+         */
+        put: operations["updateShopStore"];
+        post?: never;
+        /**
+         * Remove a store
+         * @description Checklists linked to it are kept and show as they did before.
+         */
+        delete: operations["deleteShopStore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/stores/{storeId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Remember which aisle an item is in
+         * @description An empty aisle forgets the item. The aisle must be one of the store's aisles.
+         */
+        put: operations["setShopStoreItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name the store a checklist is shopped at
+         * @description An empty storeId unlinks it. This changes only how the list is shown; its items and their order are untouched.
+         */
+        put: operations["linkChecklistStore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/aisles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A checklist shown by its store's aisle order
+         * @description Item ids grouped by aisle in the store's order, unknown items last under Other. A list with no store returns no groups and is shown as it always was.
+         */
+        get: operations["getChecklistAisles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/dietary-tags/{tagId}": {
         parameters: {
             query?: never;
@@ -7678,6 +7846,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meals/{mealId}/swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use one ingredient instead of another on this meal
+         * @description Records on this one meal that an ingredient of its recipe is swapped for another. It changes this meal's shopping lines only; the recipe is not edited and a dietary warning on the meal is not cleared. A second swap for the same ingredient replaces the first.
+         */
+        post: operations["setMealSwap"];
+        /** Take a swap off this meal */
+        delete: operations["clearMealSwap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meals/{mealId}": {
         parameters: {
             query?: never;
@@ -11214,6 +11406,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/location/history/days": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One person's month of history, a line for each day that has any
+         * @description The History calendar. Each day gives how many readings there are, roughly how far they go, and the stays and minutes at saved places. It is built from exactly what opening each day would show you, so it follows the same rules as a single day (mine in full; someone else's only with the history grant, only while they still share with me, at the precision they share) and anything else is not found. Stays are counted only where you may see them.
+         */
+        get: operations["getLocationHistoryDays"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/location/history": {
         parameters: {
             query?: never;
@@ -14362,6 +14576,42 @@ export interface components {
             diners: string[];
             ingredients: string[];
         };
+        ShopKnownItem: {
+            name: string;
+            aisle: string;
+        };
+        ShopStore: {
+            id: string;
+            name: string;
+            aisles: string[];
+            items: components["schemas"]["ShopKnownItem"][];
+        };
+        ShopStoreList: {
+            stores: components["schemas"]["ShopStore"][];
+        };
+        AddShopStoreRequest: {
+            name: string;
+        };
+        UpdateShopStoreRequest: {
+            name: string;
+            aisles: string[];
+        };
+        SetShopStoreItemRequest: {
+            name: string;
+            aisle: string;
+        };
+        LinkChecklistStoreRequest: {
+            storeId: string;
+        };
+        AisleGroup: {
+            aisle: string;
+            itemIds: string[];
+        };
+        AisleGrouping: {
+            storeId: string;
+            store: string;
+            groups: components["schemas"]["AisleGroup"][];
+        };
         DietaryConflict: {
             ingredient: string;
             person: string;
@@ -14369,12 +14619,32 @@ export interface components {
             label: string;
             kind: string;
             level: string;
+            /** @description The group's own swaps for this ingredient, from its swap list. They sit beside the conflict and never clear it. */
+            swaps?: components["schemas"]["DietarySwap"][];
+        };
+        DietarySwap: {
+            id: string;
+            insteadOf: string;
+            use: string;
+            note: string;
+            by: string;
+        };
+        DietarySwapList: {
+            swaps: components["schemas"]["DietarySwap"][];
+            note: string;
+        };
+        AddDietarySwapRequest: {
+            insteadOf: string;
+            use: string;
+            note?: string;
         };
         DietaryCheckResult: {
             conflicts: components["schemas"]["DietaryConflict"][];
             unchecked: string[];
             diners: number;
             note: string;
+            /** @description Set when any conflict carries swaps: says a swap is from the group's own list and does not make a meal safe. */
+            swapNote?: string;
         };
         MaintenanceRule: {
             id: string;
@@ -16661,6 +16931,8 @@ export interface components {
             steps: components["schemas"]["RoutineStep"][];
             /** @description A saved place: when the person leaves it, their run of this routine closes. Empty clears it; left out keeps what is stored. */
             endsOnLeaving?: string;
+            /** @description A saved place: when a person this routine is for arrives there, a run starts for them. Empty clears it; left out keeps what is stored. */
+            startsOnArriving?: string;
         };
         Routine: {
             id: string;
@@ -16683,6 +16955,8 @@ export interface components {
             steps: components["schemas"]["RoutineStep"][];
             /** @description A saved place: when the person leaves it, their run of this routine closes. Empty or left out: no such rule. Left out on a save keeps what is stored. */
             endsOnLeaving?: string;
+            /** @description A saved place: when a person this routine is for arrives there, a run starts for them. Empty or left out: no such rule. Left out on a save keeps what is stored. */
+            startsOnArriving?: string;
         };
         RoutineScheduleEntry: {
             routineId: string;
@@ -16970,6 +17244,16 @@ export interface components {
             cookId?: string;
             /** @description A later revision of the recipe exists */
             newerRev?: number;
+            /** @description Ingredients this one meal uses instead of the recipe's. They change this meal's shopping lines only and never clear a dietary warning. */
+            swaps?: components["schemas"]["MealSwap"][];
+        };
+        MealSwap: {
+            insteadOf: string;
+            use: string;
+        };
+        SetMealSwapRequest: {
+            insteadOf: string;
+            use: string;
         };
         MealList: {
             meals: components["schemas"]["Meal"][];
@@ -17000,6 +17284,8 @@ export interface components {
             unit?: string;
             toTaste?: boolean;
             meals: string[];
+            /** @description The recipe's own ingredient, when a meal swaps it for this one */
+            swappedFor?: string;
         };
         MealShoppingPreview: {
             lines: components["schemas"]["MealPreviewLine"][];
@@ -18883,6 +19169,17 @@ export interface components {
             /** @description Empty while the stay goes on. */
             leftAt: string;
             minutes: number;
+        };
+        LocationHistoryDays: {
+            days: components["schemas"]["LocationHistoryDay"][];
+        };
+        LocationHistoryDay: {
+            day: string;
+            points: number;
+            /** @description Rounded to ten metres, and as blurred as the readings you may see. */
+            distanceM: number;
+            stays: number;
+            placeMinutes: number;
         };
         LocationHistoryPoint: {
             at: string;
@@ -25867,6 +26164,563 @@ export interface operations {
                 };
             };
             /** @description No such group, person or tag, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDietarySwaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swaps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietarySwapList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addDietarySwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDietarySwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The swap. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietarySwap"];
+                };
+            };
+            /** @description Not valid, or already on the list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDietarySwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                swapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or swap, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listShopStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stores. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStoreList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addShopStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddShopStoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The store. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStore"];
+                };
+            };
+            /** @description Not valid, or the name is already used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateShopStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateShopStoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStore"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteShopStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setShopStoreItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetShopStoreItemRequest"];
+            };
+        };
+        responses: {
+            /** @description The store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStore"];
+                };
+            };
+            /** @description Not valid, or not one of the store aisles. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    linkChecklistStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkChecklistStoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The list grouped by the store, or an empty grouping when unlinked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AisleGrouping"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getChecklistAisles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grouping. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AisleGrouping"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44361,6 +45215,122 @@ export interface operations {
             };
         };
     };
+    setMealSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMealSwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The meal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Not valid, or the ingredient is not in the recipe. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or meal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clearMealSwap: {
+        parameters: {
+            query: {
+                /** @description The recipe's own ingredient that was swapped. */
+                insteadOf: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or meal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     removeMeal: {
         parameters: {
             query?: never;
@@ -56251,6 +57221,68 @@ export interface operations {
             };
             /** @description Not allowed. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getLocationHistoryDays: {
+        parameters: {
+            query: {
+                person: string;
+                /** @description A month as 2026-12, in UTC. */
+                month: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LocationHistoryDays"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

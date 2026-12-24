@@ -36,25 +36,84 @@ func (s *Service) handle(ctx context.Context, r jobs.Run) error {
 		loc = l
 	}
 	for _, m := range rt.Members {
-		if !rt.Essential && s.Away != nil && s.Away(ctx, r.GroupID, m, r.Start.In(loc)) {
+		if !s.eligible(ctx, r.GroupID, rt, m, r.Start.In(loc)) {
 			continue
-		}
-		if len(rt.OnlyKinds) > 0 || len(rt.ExceptKinds) > 0 {
-			kind := ""
-			if s.Kind != nil {
-				if k, _, err := s.Kind(ctx, r.GroupID, m, r.Start.In(loc).Format("2006-01-02")); err == nil {
-					kind = k
-				}
-			}
-			if !rt.followsDay(kind) {
-				continue
-			}
 		}
 		if err := s.begin(ctx, r.GroupID, rt, m, r.OccurrenceKey, SourceScheduled, r.Start); err != nil {
 			return err
 		}
 	}
 	return s.Sweep(ctx)
+}
+
+// eligible says whether a person's run of the routine should begin at that moment: not while they are away (unless the routine is
+// essential), and only on the kinds of day the routine follows.
+func (s *Service) eligible(ctx context.Context, group string, rt Routine, member string, at time.Time) bool {
+	if !rt.Essential && s.Away != nil && s.Away(ctx, group, member, at) {
+		return false
+	}
+	if len(rt.OnlyKinds) > 0 || len(rt.ExceptKinds) > 0 {
+		kind := ""
+		if s.Kind != nil {
+			if k, _, err := s.Kind(ctx, group, member, at.Format("2006-01-02")); err == nil {
+				kind = k
+			}
+		}
+		if !rt.followsDay(kind) {
+			return false
+		}
+	}
+	return true
+}
+
+// ArriveAgainAfter is the least time between two runs started by arriving, so standing at the edge of a place never restarts a routine.
+const ArriveAgainAfter = 30 * time.Minute
+
+// Arrived starts, for a person who has just settled at a saved place, each routine set to begin there that is for them. It does not
+// start one while they are away (unless it is essential), when it does not follow their kind of day, while a run of it is still going, or
+// within half an hour of their last run of it. The run is a one-off, so it never closes or carries over a scheduled run.
+func (s *Service) Arrived(ctx context.Context, group, member, place string) error {
+	if place == "" {
+		return nil
+	}
+	rows, err := s.DB.QueryContext(ctx, `SELECT `+routineCols+` FROM routines WHERE group_id = ? AND starts_on_arriving = ? AND kind = ? AND retired_at IS NULL ORDER BY id`, group, place, KindRoutine)
+	if err != nil {
+		return err
+	}
+	var found []Routine
+	for rows.Next() {
+		rt, err := scanRoutine(rows)
+		if err != nil {
+			rows.Close()
+			return err
+		}
+		found = append(found, rt)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	now := s.now()
+	for _, rt := range found {
+		if !contains(rt.Members, member) || !s.eligible(ctx, group, rt, member, now) {
+			continue
+		}
+		var recent int
+		if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM routine_runs WHERE routine_id = ? AND member_id = ? AND (closed_at = '' OR started_at > ?)`,
+			rt.ID, member, ts(now.Add(-ArriveAgainAfter))).Scan(&recent); err != nil {
+			return err
+		}
+		if recent > 0 {
+			continue
+		}
+		if rt.Steps, err = s.steps(ctx, rt.ID); err != nil {
+			return err
+		}
+		if err := s.begin(ctx, group, rt, member, SourceOnce+":"+ids.New("k", now), SourceOnce, now); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // begin makes one run with its own copy of the steps. The next scheduled start
@@ -538,4 +597,13 @@ func (s *Service) Departed(ctx context.Context, group, member, place string) err
 	_, err := s.DB.ExecContext(ctx, `UPDATE routine_runs SET closed_at = ?, close_reason = 'left_place'
 		WHERE closed_at = '' AND member_id = ? AND routine_id IN (SELECT id FROM routines WHERE group_id = ? AND ends_on_leaving = ?)`, ts(s.now()), member, group, place)
 	return err
+}
+
+func contains(list []string, x string) bool {
+	for _, v := range list {
+		if v == x {
+			return true
+		}
+	}
+	return false
 }

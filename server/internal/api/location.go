@@ -20,6 +20,7 @@ type LocationService interface {
 	People(ctx context.Context, a records.Actor) ([]thereabouts.Person, error)
 	Viewers(ctx context.Context, a records.Actor) ([]thereabouts.Viewer, error)
 	Visits(ctx context.Context, a records.Actor, person, day string) ([]thereabouts.Visit, error)
+	Days(ctx context.Context, a records.Actor, person, month string) ([]thereabouts.Day, error)
 	History(ctx context.Context, a records.Actor, person, day string) ([]thereabouts.Point, error)
 	DeleteHistory(ctx context.Context, a records.Actor, from string) error
 	Export(ctx context.Context, a records.Actor, from, to, format string) ([]byte, string, string, error)
@@ -149,6 +150,18 @@ func locationRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LocationServi
 		out := LocationHistory{Points: make([]LocationHistoryPoint, 0, len(pts))}
 		for _, p := range pts {
 			out.Points = append(out.Points, LocationHistoryPoint{At: p.At, Lat: p.Lat, Lng: p.Lng, AccuracyM: p.AccuracyM, Precision: LocationHistoryPointPrecision(p.Precision)})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("GET "+base+"/history/days", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		ds, err := ls.Days(r.Context(), a, r.URL.Query().Get("person"), r.URL.Query().Get("month"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LocationHistoryDays{Days: make([]LocationHistoryDay, 0, len(ds))}
+		for _, d := range ds {
+			out.Days = append(out.Days, LocationHistoryDay{Day: d.Day, Points: d.Points, DistanceM: d.DistanceM, Stays: d.Stays, PlaceMinutes: d.PlaceMinute})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})

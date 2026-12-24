@@ -10,6 +10,7 @@ package dietary
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"sort"
@@ -79,6 +80,7 @@ type Service struct {
 	Allow   records.Authorize
 	Now     func() time.Time
 	Events  EventGate // optional: lets a planner tag a guest of an event
+	DB      *sql.DB   // optional: keeps the group's food swap list; nil leaves swaps off
 }
 
 func (s *Service) now() time.Time {
@@ -241,6 +243,9 @@ type Conflict struct {
 	Label      string `json:"label"`
 	Kind       string `json:"kind"`
 	Level      string `json:"level"`
+	// Swaps are the group's own suggestions for this ingredient. They are shown beside the conflict
+	// and never remove it.
+	Swaps []Swap `json:"swaps"`
 }
 
 // Result is what checking a meal finds. Conflicts are ordered required first.
@@ -251,6 +256,8 @@ type Result struct {
 	Unchecked []string   `json:"unchecked"`
 	Diners    int        `json:"diners"`
 	Note      string     `json:"note"`
+	// SwapNote is set when any conflict carries swaps from the group's list.
+	SwapNote string `json:"swapNote"`
 }
 
 // Note is shown with every result.
@@ -272,6 +279,10 @@ func (s *Service) Check(ctx context.Context, a records.Actor, diners, ingredient
 		return Result{}, err
 	}
 	res := Result{Conflicts: []Conflict{}, Unchecked: []string{}, Diners: len(want), Note: Note}
+	listed, err := s.swaps(ctx, a.GroupID)
+	if err != nil {
+		return Result{}, err
+	}
 	for _, ing := range ingredients {
 		name := strings.TrimSpace(ing)
 		if name == "" {
@@ -288,7 +299,7 @@ func (s *Service) Check(ctx context.Context, a records.Actor, diners, ingredient
 			}
 			if matches(name, t.Label) {
 				hit = true
-				res.Conflicts = append(res.Conflicts, Conflict{Ingredient: name, Person: who, Tag: t.ID, Label: t.Label, Kind: t.Kind, Level: t.Level})
+				res.Conflicts = append(res.Conflicts, Conflict{Ingredient: name, Person: who, Tag: t.ID, Label: t.Label, Kind: t.Kind, Level: t.Level, Swaps: swapsFor(listed, name)})
 			}
 		}
 		if !hit && !known {
@@ -296,6 +307,12 @@ func (s *Service) Check(ctx context.Context, a records.Actor, diners, ingredient
 		}
 	}
 	sort.SliceStable(res.Conflicts, func(i, j int) bool { return levels[res.Conflicts[i].Level] > levels[res.Conflicts[j].Level] })
+	for _, c := range res.Conflicts {
+		if len(c.Swaps) > 0 {
+			res.SwapNote = SwapNote
+			break
+		}
+	}
 	return res, nil
 }
 

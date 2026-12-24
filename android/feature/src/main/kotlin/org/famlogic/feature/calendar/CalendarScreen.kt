@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.role
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
@@ -94,25 +95,30 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
     Column(verticalArrangement = Arrangement.spacedBy(Fam.space(3))) {
         org.famlogic.core.ui.FamPageHead("Calendar", groupName)
         FamTabs(calendarViews, state.view.id, { id -> model.chooseView(CalView.of(id)) })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-            FamButton("Previous", { model.move(-1) }, kind = ButtonKind.Secondary)
+        // One compact row: back, the month's name, forward, Today and the calendars' settings. The month grid starts right below.
+        var settings by rememberSaveable { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Fam.space(1)), verticalAlignment = Alignment.CenterVertically) {
+            RoundIcon("Previous", listOf("M15 5l-7 7 7 7")) { model.move(-1) }
+            FamText(CalDates.title(state.view, state.anchor, model.firstDay), style = FamTextStyle.Card, modifier = Modifier.weight(1f).semantics { heading() })
+            RoundIcon("Next", listOf("M9 5l7 7-7 7")) { model.move(1) }
             FamButton("Today", { model.goToday() }, kind = ButtonKind.Secondary)
-            FamButton("Next", { model.move(1) }, kind = ButtonKind.Secondary)
+            RoundIcon(if (settings) "Close calendar settings" else "Calendar settings", listOf("M5 12h.01M12 12h.01M19 12h.01")) { settings = !settings }
         }
-        FamText(CalDates.title(state.view, state.anchor, model.firstDay), style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
         if (state.invitations.isNotEmpty()) Invitations(state.invitations, model, viewer)
-        if (state.calendars.isNotEmpty() || state.hasBirthdays) Layers(state, model)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-            if (state.addable) {
-                org.famlogic.core.ui.FamCornerAdd("Add event") {
-                    val day = if (state.view == CalView.Month || state.view == CalView.Agenda) today() else state.anchor
-                    model.edit(EventTarget(null, day))
-                }
+        if (state.addable) {
+            org.famlogic.core.ui.FamCornerAdd("Add event") {
+                val day = if (state.view == CalView.Month || state.view == CalView.Agenda) today() else state.anchor
+                model.edit(EventTarget(null, day))
             }
-            if (may("calendar", "create_personal")) FamButton(if (state.addingCalendar) "Cancel" else "New calendar", { model.showNewCalendar(!state.addingCalendar) }, kind = ButtonKind.Secondary)
-            FamButton("Connect other calendars", model::openConnect, kind = ButtonKind.Secondary)
-            if (state.view != CalView.Month) FamButton(if (state.showHints) "Hide heads-ups" else "Show heads-ups", model::toggleHints, kind = ButtonKind.Secondary)
-            if (state.view == CalView.Day) FamButton(if (state.showRoutines) "Hide routines" else "Show routines", model::toggleRoutines, kind = ButtonKind.Secondary)
+        }
+        if (settings || state.addingCalendar) FamCard(title = "Calendars and settings") {
+            if (state.calendars.isNotEmpty() || state.hasBirthdays) Layers(state, model)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                if (may("calendar", "create_personal")) FamButton(if (state.addingCalendar) "Cancel" else "New calendar", { model.showNewCalendar(!state.addingCalendar) }, kind = ButtonKind.Secondary)
+                FamButton("Connect other calendars", model::openConnect, kind = ButtonKind.Secondary)
+                if (state.view != CalView.Month) FamButton(if (state.showHints) "Hide heads-ups" else "Show heads-ups", model::toggleHints, kind = ButtonKind.Secondary)
+                if (state.view == CalView.Day) FamButton(if (state.showRoutines) "Hide routines" else "Show routines", model::toggleRoutines, kind = ButtonKind.Secondary)
+            }
         }
         if (state.addingCalendar) NewCalendar(state, model)
         if (state.error.isNotEmpty()) FamBanner(BannerKind.Error, state.error)
@@ -123,6 +129,19 @@ fun CalendarScreen(state: CalendarState, model: CalendarModel, groupName: String
             else -> DayList(state, model, today())
         }
     }
+}
+
+/** A small round button with an icon; its words are for screen readers. */
+@Composable
+private fun RoundIcon(label: String, icon: List<String>, onClick: () -> Unit) {
+    val c = Fam.colors
+    Box(
+        Modifier.size(maxOf(Fam.sizes.controlMin, 48.dp))
+            .background(c.accentSoft, CircleShape)
+            .semantics { contentDescription = label; role = androidx.compose.ui.semantics.Role.Button }
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { org.famlogic.core.ui.FamIcon(icon, size = 24.dp, color = c.secondary) }
 }
 
 @Composable
