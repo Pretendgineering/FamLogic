@@ -20,7 +20,7 @@ const COLORS = { background: '#5b4a9e', front: '#ffffff', back: '#ddd9ec' };
 const HOUSE = { peak: [44, 32], eaveL: [18, 53.3], eaveR: [70, 53.3], wallL: [22, 50], wallR: [66, 50], baseL: [22, 80], baseR: [66, 80] };
 const BACK_OFFSET = [-14, 11];
 // Full mark (home screen, install icon): every corner joined. Tab mark: bolder, three joins, for 16 to 48 pixels.
-const FULL = { front: 3.4, back: 2, join: 1.6, joins: ['peak', 'eaveL', 'baseL', 'eaveR', 'baseR'] };
+const FULL = { front: 4.2, back: 2.2, join: 1.6, joins: ['peak', 'eaveL', 'baseL', 'eaveR', 'baseR'] };
 const TAB = { front: 5.6, back: 3.4, join: 3, joins: ['peak', 'eaveL', 'baseL'] };
 // ---- end of design ----
 
@@ -152,7 +152,7 @@ await png(
   out('android', 'tv', 'src', 'main', 'res', 'drawable-xhdpi', 'banner.png'),
   320,
   180,
-  `<div style="width:320px;height:180px;background:${COLORS.background};display:flex;align-items:center;justify-content:center;gap:2px;font:700 30px system-ui,sans-serif;color:#fff">${mark}<span>FamLogic</span></div>`,
+  `<div style="width:320px;height:180px;background:${COLORS.background};display:flex;align-items:center;justify-content:center;gap:2px;font:700 34px 'Liberation Serif',Georgia,serif;color:#fff">${mark}<span>FamLogic</span></div>`,
 );
 await browser.close();
 console.log('icons written');
