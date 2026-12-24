@@ -535,6 +535,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Groups:       groupSvc,
 			Policy:       policySvc,
 			Live:         live.Source{DB: db},
+			Outbox:       outbox,
 			Push:         pushSvc,
 			Unread:       outbox,
 			Changes:      recordsSvc,

@@ -3322,6 +3322,27 @@ func (e NotReadyStatus) Valid() bool {
 	}
 }
 
+// Defines values for NotificationItemPriority.
+const (
+	NotificationItemPriorityImportant NotificationItemPriority = "important"
+	NotificationItemPriorityNormal    NotificationItemPriority = "normal"
+	NotificationItemPriorityUrgent    NotificationItemPriority = "urgent"
+)
+
+// Valid indicates whether the value is a known member of the NotificationItemPriority enum.
+func (e NotificationItemPriority) Valid() bool {
+	switch e {
+	case NotificationItemPriorityImportant:
+		return true
+	case NotificationItemPriorityNormal:
+		return true
+	case NotificationItemPriorityUrgent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for PermissionEntrySource.
 const (
 	SourceGroupAdmin   PermissionEntrySource = "group_admin"
@@ -10865,6 +10886,37 @@ type NotReady struct {
 // NotReadyStatus defines model for NotReady.Status.
 type NotReadyStatus string
 
+// NotificationConfirm defines model for NotificationConfirm.
+type NotificationConfirm struct {
+	Ids []string `json:"ids"`
+}
+
+// NotificationConfirmed defines model for NotificationConfirmed.
+type NotificationConfirmed struct {
+	Confirmed int `json:"confirmed"`
+}
+
+// NotificationItem defines model for NotificationItem.
+type NotificationItem struct {
+	// Category The area the alert came from. Left out at the hidden preview level.
+	Category  *string                  `json:"category,omitempty"`
+	CreatedAt time.Time                `json:"createdAt"`
+	GroupId   string                   `json:"groupId"`
+	Id        string                   `json:"id"`
+	Priority  NotificationItemPriority `json:"priority"`
+
+	// RecordRef The record the alert is about. Left out unless the preview level is full.
+	RecordRef *string `json:"recordRef,omitempty"`
+}
+
+// NotificationItemPriority defines model for NotificationItem.Priority.
+type NotificationItemPriority string
+
+// NotificationList defines model for NotificationList.
+type NotificationList struct {
+	Items []NotificationItem `json:"items"`
+}
+
 // OfferChoreTradeRequest defines model for OfferChoreTradeRequest.
 type OfferChoreTradeRequest struct {
 	Amount    *int    `json:"amount,omitempty"`
@@ -14138,6 +14190,11 @@ type McpCallJSONBody struct {
 // McpCallJSONBodyJsonrpc defines model for McpCallJSONBody.Jsonrpc.
 type McpCallJSONBodyJsonrpc string
 
+// ListNotificationsParams defines parameters for ListNotifications.
+type ListNotificationsParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // SearchParams defines parameters for Search.
 type SearchParams struct {
 	Q string `form:"q" json:"q"`
@@ -15034,6 +15091,9 @@ type TotpConfirmJSONRequestBody = TotpCodeRequest
 
 // TotpDisableJSONRequestBody defines body for TotpDisable for application/json ContentType.
 type TotpDisableJSONRequestBody = PasswordRequest
+
+// ConfirmNotificationsJSONRequestBody defines body for ConfirmNotifications for application/json ContentType.
+type ConfirmNotificationsJSONRequestBody = NotificationConfirm
 
 // RedeemPairingCodeJSONRequestBody defines body for RedeemPairingCode for application/json ContentType.
 type RedeemPairingCodeJSONRequestBody = RedeemPairingCodeRequest

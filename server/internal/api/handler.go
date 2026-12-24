@@ -99,6 +99,8 @@ type Deps struct {
 	Policy   Policy
 	// Live gives the event stream the heads of a person's groups. Nil leaves the stream off.
 	Live Live
+	// Outbox serves a device its waiting alerts and adds a notice event to the stream. Nil leaves both off.
+	Outbox Outbox
 	// Changes serves the change feed. Nil leaves it off.
 	Changes Changes
 	// Home serves saved Home layouts. Nil leaves them off.
@@ -458,7 +460,10 @@ func Handler(d Deps) http.Handler {
 			pushRoutes(mux, d.Identity, d.Push)
 		}
 		if d.Live != nil {
-			eventRoutes(mux, d.Identity, d.Live, d.StreamTick)
+			eventRoutes(mux, d.Identity, d.Live, d.Outbox, d.StreamTick)
+		}
+		if d.Outbox != nil {
+			notificationRoutes(mux, d.Identity, d.Outbox)
 		}
 	}
 	if d.CalDAV != nil {
