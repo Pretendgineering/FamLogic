@@ -17136,6 +17136,15 @@ export interface components {
             /** @description dim, clock or off. */
             nightMode: string;
         };
+        /** @description Light or dark on this screen. By day is light between two times and dark outside them (Proposed: hours the household chooses; real sunrise and sunset need a home place for the whole group). */
+        DisplayAppearance: {
+            /** @description light, dark or day. */
+            scheme: string;
+            /** @description Minutes after midnight the light look starts, for day. */
+            lightFrom?: number;
+            /** @description Minutes after midnight the dark look starts, for day. */
+            lightUntil?: number;
+        };
         /** @description The persistent daily bar. A clock showing time passing, never a measure of tasks done. */
         DisplayTimelineBar: {
             enabled: boolean;
@@ -17160,6 +17169,7 @@ export interface components {
             schedule: components["schemas"]["DisplayRule"][];
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
+            appearance?: components["schemas"]["DisplayAppearance"];
         };
         DisplayProfileList: {
             profiles: components["schemas"]["DisplayProfile"][];
@@ -17178,6 +17188,7 @@ export interface components {
             schedule: components["schemas"]["DisplayRule"][];
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
+            appearance?: components["schemas"]["DisplayAppearance"];
         };
         DuplicateDisplayProfileRequest: {
             name: string;
@@ -17245,6 +17256,7 @@ export interface components {
             schedule: components["schemas"]["DisplayRule"][];
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
+            appearance?: components["schemas"]["DisplayAppearance"];
         };
         DisplayScreen: {
             display: components["schemas"]["DisplayScreened"];

@@ -94,6 +94,16 @@ type TimelineBar struct {
 	Ticks bool `json:"ticks"`
 }
 
+// Appearance is light or dark on a screen: always light, always dark, or light by day
+// (between LightFrom and LightUntil, minutes after midnight) and dark outside it.
+// Left out, the screen keeps its own. The hours are the household's choice (Proposed);
+// following the real sun needs a home place for the whole group, which does not exist yet.
+type Appearance struct {
+	Scheme     string `json:"scheme"`
+	LightFrom  int    `json:"lightFrom,omitempty"`
+	LightUntil int    `json:"lightUntil,omitempty"`
+}
+
 // Body is everything a profile holds besides its name.
 type Body struct {
 	Orientation string      `json:"orientation"`
@@ -103,6 +113,7 @@ type Body struct {
 	Schedule    []Rule      `json:"schedule"`
 	Dimming     Dimming     `json:"dimming"`
 	Timeline    TimelineBar `json:"timeline"`
+	Appearance  *Appearance `json:"appearance,omitempty"`
 }
 
 // Profile is a saved display profile.
@@ -288,6 +299,14 @@ func (s *Service) Validate(ctx context.Context, groupID string, b Body) error {
 	nightOff := d.NightStart == -1 && d.NightEnd == -1
 	if !nightOff && (d.NightStart < 0 || d.NightStart > 1439 || d.NightEnd < 0 || d.NightEnd > 1439 || d.NightStart == d.NightEnd) {
 		return bad("night mode needs a start and a different end, or both left off")
+	}
+	if a := b.Appearance; a != nil {
+		if a.Scheme != "light" && a.Scheme != "dark" && a.Scheme != "day" {
+			return bad("a screen is light, dark or light by day")
+		}
+		if a.Scheme == "day" && (a.LightFrom < 0 || a.LightFrom > 1439 || a.LightUntil < 0 || a.LightUntil > 1439 || a.LightFrom == a.LightUntil) {
+			return bad("light by day needs a start and a different end within one day")
+		}
 	}
 	t := b.Timeline
 	if t.Edge != "top" && t.Edge != "bottom" && t.Edge != "left" && t.Edge != "right" {
