@@ -360,9 +360,17 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	safetySvc.Zones = zoneInside{zoneSvc}
 	locationSvc := &thereabouts.Service{DB: db, Allow: taskSvc.Allow, Seal: keyring, Observer: fenceSvc, Zones: zoneSvc, Near: journeySvc, Places: placeSvc}
 	// A settled arrival is kept as a stay, and ends a Safe Journey headed there, and only from a reading outside every private zone.
+	var routineDeparted func(ctx context.Context, group, member, place string) error // set once the routines service exists
 	fenceSvc.OnVisit = func(ctx context.Context, a records.Actor, member, place, dir string, pt places.Point) error {
 		if err := locationSvc.RecordVisit(ctx, a, member, place, dir, pt); err != nil {
 			return err
+		}
+		if dir == fences.Leave {
+			// A routine set to end when its person leaves this place closes now.
+			if routineDeparted == nil {
+				return nil
+			}
+			return routineDeparted(ctx, a.GroupID, member, place)
 		}
 		if dir != fences.Arrive {
 			return nil
@@ -404,6 +412,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 		return nil
 	}
 	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow, Away: awaySvc.At, Kind: dayProfileSvc.KindOn}
+	routineDeparted = routineSvc.Departed
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
 	routineSvc.Done = progressSvc.RoutineDone
 	routineSvc.Register()
