@@ -3,6 +3,7 @@
   // conversation. A guardian who reads through supervision cannot write.
   import { onMount } from 'svelte';
   import { Api, ApiError, type ChatConversation, type ChatMessage, type ChatPin, type ChatReport, type ChatScheduled, type ChatReview, type ChatSupervision, type GroupMembership, type Member } from '../api/client';
+  import QuickAdd from '../quickadd/QuickAdd.svelte';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Card from '../ui/Card.svelte';
@@ -16,6 +17,8 @@
   let messages = $state<ChatMessage[]>([]);
   let text = $state('');
   let picked = $state<File[]>([]);
+  let makeOpen = $state(false);
+  let makeText = $state('');
   let recording = $state(false);
   let recSeconds = $state(0);
   let recUrl = $state('');
@@ -211,6 +214,13 @@
       await api.leaveChat(group.groupId, openId);
       openId = '';
     }, 'You left the conversation.');
+  // Turn a message, or the part of it that is selected, into a task or an event. Only that text goes into the
+  // starting line; the person reads the preview and decides. Nothing links the new item back to the conversation.
+  const makeFrom = (m: ChatMessage) => {
+    const picked = (typeof window !== 'undefined' ? window.getSelection()?.toString().trim() : '') ?? '';
+    makeText = picked !== '' && m.text.includes(picked) ? picked : m.text;
+    makeOpen = true;
+  };
   const stopTimer = () => {
     if (recTimer) clearInterval(recTimer);
     recTimer = undefined;
@@ -355,6 +365,7 @@
                   <Button variant="secondary" onclick={() => { deleting = m.id; editing = ''; }}>Delete</Button>
                   {#if !m.mine}<Button variant="secondary" onclick={() => { reporting = m.id; reason = ''; deleting = ''; editing = ''; }}>Report</Button>{/if}
                   {#if !m.deleted}<Button variant="secondary" onclick={() => { pinning = pinning === m.id ? '' : m.id; pinDays = ''; }}>Pin</Button>{/if}
+                  {#if !m.deleted && m.text.trim() !== '' && !current.viaSupervision}<Button variant="secondary" onclick={() => makeFrom(m)}>Make a task or event</Button>{/if}
                   {#if !m.mine && m.senderId}<Button variant="secondary" busy={busy === `b${m.senderId}`} onclick={() => void blockPerson(m.senderId, m.sender)}>Block {m.sender}</Button>{/if}
                 </span>
               {/if}
@@ -598,6 +609,8 @@
     </div>
   </Card>
 {/if}
+
+<QuickAdd {api} groupId={group.groupId} open={makeOpen} initial={makeText} title="Make a task or event" onclose={() => (makeOpen = false)} onsaved={(t) => { makeOpen = false; note = t; }} />
 
 <style>
   .f { display: grid; gap: var(--s1); min-width: 0; }
