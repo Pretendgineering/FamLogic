@@ -63,7 +63,7 @@ Every surface takes its colour from the theme's tokens, never a fixed value (exc
 
 - 24 unit square, 1.8 stroke, round caps and joins, one family. Material shapes where one fits; FamLogic's own for SOS (a round beacon with an exclamation mark and waves), Chores (a small scroll with two lines) and Steward (two sparkles). It must read at 16px.
 - Colour: `secondary` (or `muted`); in a selected rail or bar item, the on-`accent-soft` text colour.
-- **Picture icons** for children who can't read yet and for grandparents: literal, colourful drawings. Every new section needs one. Easy Viewing shows them large.
+- **Picture icons** for children who can't read yet and for grandparents: literal, colourful drawings. Every new section needs one (`web/src/shell/pictures.ts`; Easy Viewing's rail and bar show them large in place of the line icon).
 - Icon-only buttons carry a label for screen readers.
 
 ## 6. Components
