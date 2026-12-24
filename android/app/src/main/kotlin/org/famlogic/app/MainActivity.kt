@@ -61,7 +61,30 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null) asked(intent)
-        setContent { ShellRoot(vm.model) }
+        org.famlogic.app.alerts.AlertsController.resume(this)
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.notices.LocalDeviceAlerts provides deviceAlerts) {
+                ShellRoot(vm.model)
+            }
+        }
+    }
+
+    private var permissionDone: ((Boolean) -> Unit)? = null
+    private val permissionAsk = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        permissionDone?.invoke(ok)
+        permissionDone = null
+    }
+
+    /** Alerts while the app is closed: the switch on the notifications screen calls these. */
+    private val deviceAlerts = object : org.famlogic.feature.notices.DeviceAlerts {
+        override fun isOn() = org.famlogic.app.alerts.AlertsController.isOn(this@MainActivity)
+        override fun turnOn() = org.famlogic.app.alerts.AlertsController.turnOn(this@MainActivity)
+        override fun turnOff() = org.famlogic.app.alerts.AlertsController.turnOff(this@MainActivity)
+        override fun needsPermission() = org.famlogic.app.alerts.AlertsController.needsPermission(this@MainActivity)
+        override fun requestPermission(done: (Boolean) -> Unit) {
+            permissionDone = done
+            permissionAsk.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {

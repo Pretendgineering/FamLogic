@@ -41,6 +41,7 @@ fun NoticesCard(model: NoticesModel, groupName: String) {
         val busy = s.busy
         FamText(NoticeWords.own(groupName), style = FamTextStyle.Hint, color = c.muted)
         FamText(NoticeWords.URGENT)
+        LocalDeviceAlerts.current?.let { DeviceAlertsBlock(it) }
 
         FamText("How much to hear", weight = FontWeight.SemiBold)
         for ((id, label, hint) in NoticeWords.modes) {
