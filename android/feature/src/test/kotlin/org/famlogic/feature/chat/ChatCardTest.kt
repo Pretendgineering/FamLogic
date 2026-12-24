@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -74,6 +76,13 @@ internal class FakeChat : ChatBackend {
     override suspend fun changeScheduled(groupId: String, id: String, text: String, sendAt: String) { log += "change $id $text $sendAt" }
     override suspend fun cancelScheduled(groupId: String, id: String) { log += "cancel $id" }
     override suspend fun sendScheduledNow(groupId: String, id: String) { log += "sendnow $id" }
+    var blocked = emptyList<org.famlogic.core.api.models.ChatPerson>()
+    var pins = emptyList<org.famlogic.core.api.models.ChatPin>()
+    override suspend fun blocks(groupId: String) = blocked
+    override suspend fun setBlock(groupId: String, membershipId: String, blocked: Boolean) { log += "block $membershipId $blocked"; this.blocked = if (blocked) listOf(org.famlogic.core.api.models.ChatPerson(membershipId, "Birch Cedar")) else emptyList() }
+    override suspend fun pins(groupId: String, conversationId: String) = pins
+    override suspend fun pin(groupId: String, messageId: String, shared: Boolean, expiresAt: String?) { log += "pin $messageId $shared $expiresAt" }
+    override suspend fun unpin(groupId: String, pinId: String) { log += "unpin $pinId" }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -107,6 +116,33 @@ class ChatCardTest {
         org.junit.Assert.assertTrue(b.log.contains("schedule c1 Good morning 2026-12-24T07:30:00Z"))
         m.editText("Late"); m.editLater("not a time"); m.schedule(); rule.waitForIdle()
         rule.onNodeWithText("Choose a date and time for it to go.").assertExists()
+    }
+
+    @Test fun aPersonCanBeBlockedFromTheirMessageAndUnblockedFromTheList() {
+        val b = FakeChat()
+        show(b)
+        rule.onNodeWithText("Block Birch Cedar").performClick(); rule.waitForIdle()
+        assertEquals("block m2 true", b.log.last())
+        rule.onNodeWithText("Birch Cedar is blocked. You will not see what they send you, and they are not told.").assertExists()
+        rule.onNodeWithText("People you blocked").assertExists()
+        rule.onNodeWithContentDescription("Unblock Birch Cedar").performClick(); rule.waitForIdle()
+        assertEquals("block m2 false", b.log.last())
+    }
+
+    @Test fun aMessageCanBePinnedForMeOrForEveryoneWithAnEndAndUnpinned() {
+        val b = FakeChat()
+        b.pins = listOf(org.famlogic.core.api.models.ChatPin("p1", b.messages.first(), true, "m1", "2026-12-23T09:30:00Z"))
+        val m = show(b, now = "2026-12-23T10:10:00Z")
+        rule.onNodeWithText("Pinned", ignoreCase = true).assertExists()
+        rule.onNodeWithText("For everyone", substring = true).assertExists()
+        rule.onNodeWithContentDescription("Unpin message from Birch Cedar").performClick(); rule.waitForIdle()
+        assertEquals("unpin p1", b.log.last())
+        rule.onAllNodesWithContentDescription("Pin message from Birch Cedar").onFirst().performClick(); rule.waitForIdle()
+        m.pinDays("3"); rule.waitForIdle()
+        rule.onNodeWithText("Pin for everyone").performClick(); rule.waitForIdle()
+        assertEquals("pin a true 2026-12-26T10:10:00Z", b.log.last())
+        m.askPin(b.messages.first()); m.pinDays("400"); m.pin(b.messages.first(), false); rule.waitForIdle()
+        rule.onNodeWithText("Choose up to 365 days, or leave it empty for no end.").assertExists()
     }
 
     @Test fun theScreenSaysHowMessagesAreKeptAndOpensTheFirstConversationAsRead() {
