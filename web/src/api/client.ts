@@ -203,6 +203,7 @@ export type LocationPerson = components['schemas']['LocationPerson'];
 export type LocationViewer = components['schemas']['LocationViewer'];
 export type MealCookable = components['schemas']['MealCookable'];
 export type DietaryCheckResult = components['schemas']['DietaryCheckResult'];
+export type DietarySwap = components['schemas']['DietarySwap'];
 export type MealSuggestion = components['schemas']['MealSuggestion'];
 export type MealPreviewLine = components['schemas']['MealPreviewLine'];
 export type PantryItem = components['schemas']['PantryItem'];
@@ -866,6 +867,8 @@ export class Api {
   planMeal = (groupId: string, body: { day: string; slot: string; title?: string; recipeId?: string; servings?: number; leftoverOf?: string }) => this.call<Meal>('POST', this.mealPath(groupId), body);
   changeMeal = (groupId: string, id: string, body: { day?: string; slot?: string; servings?: number; useLatestRecipe?: boolean; cookId?: string }) =>
     this.call<Meal>('PATCH', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`, body);
+  setMealSwap = (groupId: string, id: string, insteadOf: string, use: string) => this.call<Meal>('POST', `${this.mealPath(groupId)}/${encodeURIComponent(id)}/swaps`, { insteadOf, use });
+  clearMealSwap = (groupId: string, id: string, insteadOf: string) => this.call<Meal>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}/swaps?insteadOf=${encodeURIComponent(insteadOf)}`);
   removeMeal = (groupId: string, id: string) => this.call<void>('DELETE', `${this.mealPath(groupId)}/${encodeURIComponent(id)}`);
   mealShopping = (groupId: string, from: string, days: number) => this.call<{ lines: MealPreviewLine[] }>('GET', `${this.mealPath(groupId)}/shopping-preview?from=${from}&days=${days}`);
   mealSuggestions = (groupId: string, day: string) => this.call<{ suggestions: MealSuggestion[] }>('GET', `${this.mealPath(groupId)}/suggestions?day=${day}`);
@@ -980,6 +983,9 @@ export class Api {
     this.call<Tracker>('POST', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries`, body);
   removeTrackerEntry = (groupId: string, id: string, entryId: string) =>
     this.call<Tracker>('DELETE', `${this.progressPath(groupId)}/${encodeURIComponent(id)}/entries/${encodeURIComponent(entryId)}`);
+  dietarySwaps = (groupId: string) => this.call<{ swaps: DietarySwap[]; note: string }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/dietary-swaps`);
+  addDietarySwap = (groupId: string, insteadOf: string, use: string, note: string) => this.call<DietarySwap>('POST', `/v1/groups/${encodeURIComponent(groupId)}/dietary-swaps`, { insteadOf, use, note });
+  deleteDietarySwap = (groupId: string, swapId: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/dietary-swaps/${encodeURIComponent(swapId)}`);
   dietaryCheck = (groupId: string, diners: string[], ingredients: string[]) => this.call<DietaryCheckResult>('POST', `/v1/groups/${encodeURIComponent(groupId)}/dietary-check`, { diners, ingredients });
   private pantryPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/pantry`;
   pantry = (groupId: string) => this.call<{ items: PantryItem[] }>('GET', this.pantryPath(groupId));
