@@ -220,6 +220,22 @@ fun FamBanner(kind: BannerKind, text: String, modifier: Modifier = Modifier) {
     }
 }
 
+/** True inside a [FamChoiceRow]: short options sit side by side as chips instead of one to a line. */
+val LocalCompactChoices = androidx.compose.runtime.compositionLocalOf { false }
+
+/** A wrapping row of short choices (names, numbers, kinds), shown as compact chips, as the web does. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun FamChoiceRow(
+    horizontalArrangement: Arrangement.Horizontal = Arrangement.spacedBy(Fam.space(2)),
+    verticalArrangement: Arrangement.Vertical = Arrangement.spacedBy(Fam.space(2)),
+    content: @Composable androidx.compose.foundation.layout.FlowRowScope.() -> Unit,
+) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalCompactChoices provides true) {
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = horizontalArrangement, verticalArrangement = verticalArrangement, content = content)
+    }
+}
+
 /** One option in a short list of choices (a View, a Theme), shown as selected with a tick and an accent edge. */
 @Composable
 fun FamChoice(
@@ -232,9 +248,10 @@ fun FamChoice(
 ) {
     val c = Fam.colors
     val shape = RoundedCornerShape(Fam.radius("tile"))
+    val compact = LocalCompactChoices.current && hint == null && leading == null
     Row(
         modifier = modifier
-            .fillMaxWidth()
+            .then(if (compact) Modifier else Modifier.fillMaxWidth())
             .defaultMinSize(minHeight = Fam.sizes.controlMin)
             .background(if (selected) c.accentSoft else c.surface, shape)
             .edge(2f, if (selected) c.accent else c.line, 22f, dashed = false)
@@ -245,7 +262,8 @@ fun FamChoice(
         horizontalArrangement = Arrangement.spacedBy(Fam.space(3)),
     ) {
         if (leading != null) leading()
-        Column(Modifier.weight(1f)) {
+        if (compact) FamText((if (selected) "\u2713  " else "") + label, weight = FontWeight.Bold)
+        else Column(Modifier.weight(1f)) {
             FamText((if (selected) "\u2713  " else "") + label, weight = FontWeight.Bold)
             if (hint != null) FamText(hint, style = FamTextStyle.Hint, color = c.muted)
         }

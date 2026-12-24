@@ -50,15 +50,15 @@ fun ManagedHomeCard(model: ManagedHomeModel) {
         if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
         if (s.notice.isNotEmpty()) FamBanner(BannerKind.Info, s.notice)
         FamText("Member", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for ((id, name) in s.members) FamChoice(name, id == s.who, { model.chooseMember(id) })
         }
         FamText("Screen", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (sf in Surface.entries) FamChoice(sf.name, sf == s.surface, { model.chooseSurface(sf) })
         }
         FamText("Viewing", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamChoice("Standard", s.mode == UiMode.Standard, { model.chooseMode(UiMode.Standard) })
             FamChoice("Easy Viewing", s.mode == UiMode.Easy, { model.chooseMode(UiMode.Easy) })
         }
@@ -75,7 +75,7 @@ fun ManagedHomeCard(model: ManagedHomeModel) {
             }
         }
         FamText("Add a tile", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (t in addable) FamChoice(TileCatalog.find(t)?.label ?: t, t == addTile, { addTile = t })
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {

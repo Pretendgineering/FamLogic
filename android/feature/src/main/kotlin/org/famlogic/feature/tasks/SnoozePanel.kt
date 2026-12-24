@@ -54,7 +54,7 @@ fun SnoozePanel(s: SnoozeState, model: TasksModel, zone: java.time.ZoneId = java
             FamDateTimeField("Pick a date and time", s.custom, model::snoozeCustom)
             if (s.places.isNotEmpty()) {
                 FamText("Until I get to", weight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     for ((id, name) in s.places) org.famlogic.core.ui.FamChoice(name, s.placeId == id, { model.snoozePlace(id) })
                 }
                 FamButton("Snooze until I get there", model::snoozeAtPlace, kind = ButtonKind.Secondary, enabled = s.placeId.isNotEmpty() && !s.busy)

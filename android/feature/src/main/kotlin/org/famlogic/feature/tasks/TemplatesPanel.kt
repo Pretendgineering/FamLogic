@@ -52,7 +52,7 @@ fun TemplatesPanel(model: TemplatesModel, members: List<Member>) {
             FamText("Start ${starting.name}", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
             if (s.error.isNotEmpty()) FamBanner(BannerKind.Error, s.error)
             FamText("For", weight = androidx.compose.ui.text.font.FontWeight.SemiBold)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+            org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                 FamChoice("Me, only me", s.forWho.isEmpty(), { model.forWho("") })
                 for (m in members) FamChoice(m.displayName, s.forWho == m.membershipId, { model.forWho(m.membershipId) })
             }

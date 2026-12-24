@@ -68,7 +68,7 @@ fun FeedScreen(
             s.view == FeedView.Activity -> {
                 s.window?.takeIf { it.canChange }?.let { w ->
                     FamText("Show activity from the last", weight = FontWeight.SemiBold)
-                    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                         for (d in w.options) FamChoice("$d days", w.activityDays == d, { model.chooseWindow(d) })
                     }
                     FamText("This only changes this list. The tasks, events and notices themselves are never deleted.", style = FamTextStyle.Hint, color = c.muted)
@@ -119,12 +119,12 @@ private fun ActivityRow(a: FeedActivity, s: org.famlogic.core.feed.FeedState, zo
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun FeedFilter(s: org.famlogic.core.feed.FeedState, model: FeedModel) {
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+    org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         if (s.view != FeedView.Posts) for (k in FeedActivity.Kind.entries) FamChoice(FeedWords.kindLabel(k), k in s.kinds, { model.toggleKind(k) })
     }
     org.famlogic.core.ui.FamDateTimeField("From", s.from, model::from, dateOnly = true)
     FamText("From person", weight = FontWeight.SemiBold)
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+    org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
         FamChoice("Everyone", s.by.isEmpty(), { model.by("") })
         for ((id, name) in s.names) FamChoice(name, s.by == id, { model.by(id) })
     }

@@ -268,4 +268,4 @@ class ApiBackend(
 }
 
 /** Something the screens can show a person, in plain words. */
-class ShellProblem(message: String, val signedOut: Boolean = false, val conflict: Boolean = false, val offline: Boolean = false) : Exception(message)
+class ShellProblem(message: String, val signedOut: Boolean = false, val conflict: Boolean = false, val offline: Boolean = false, val notFound: Boolean = false) : Exception(message)

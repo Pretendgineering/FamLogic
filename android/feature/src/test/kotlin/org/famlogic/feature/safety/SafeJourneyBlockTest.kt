@@ -28,13 +28,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-private fun journey(id: String, mine: Boolean, state: String = "active", watching: String = "waiting", watchers: List<SafeJourneyWatcher> = emptyList(), every: Int = 0) =
+internal fun journey(id: String, mine: Boolean, state: String = "active", watching: String = "waiting", watchers: List<SafeJourneyWatcher> = emptyList(), every: Int = 0) =
     SafeJourney(id = id, subject = "Birch Cedar", subjectId = "m2", destination = "the library", practice = false, state = state, startedAt = "2026-12-23T08:00:00Z", expiresAt = "2026-12-23T08:30:00Z",
         checkInEveryMin = every, nextCheckInAt = "", graceMin = 10, extensions = 0, closedAt = "", mine = mine, watching = watching, watchers = watchers)
 
-private fun watcher(id: String, name: String, state: String) = SafeJourneyWatcher(id, name, state, "2026-12-23T08:00:00Z", "")
+internal fun watcher(id: String, name: String, state: String) = SafeJourneyWatcher(id, name, state, "2026-12-23T08:00:00Z", "")
 
-private class FakeJourney(var all: List<SafeJourney>) : SafeJourneyBackend {
+internal class FakeJourney(var all: List<SafeJourney>) : SafeJourneyBackend {
     val log = mutableListOf<String>()
     var started: SafeJourneyInput? = null
     override suspend fun list(groupId: String) = all

@@ -97,7 +97,7 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
         else {
             for (m in others) {
                 FamText(m.displayName, weight = FontWeight.SemiBold)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
                     val now = s.roles[m.membershipId].orEmpty()
                     for ((value, text) in SafetyWords.roleChoices) FamChoice(text, now == value, { model.role(m.membershipId, value) }, modifier = Modifier.semantics { contentDescription = "$text, ${m.displayName}" })
                 }
@@ -116,7 +116,7 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
         FamText("Add an arrival window", weight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
         FamField("Name", s.label, model::label)
         FamText("For", style = FamTextStyle.Hint, color = c.muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamChoice("Me", s.subject.isEmpty(), { model.subject("") })
             for (m in others) FamChoice(m.displayName, s.subject == m.membershipId, { model.subject(m.membershipId) })
         }
@@ -137,7 +137,7 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
 
         FamText("Nudges", style = FamTextStyle.Card, modifier = Modifier.semantics { heading() })
         FamText("Send to", style = FamTextStyle.Hint, color = c.muted)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (m in others) FamChoice(m.displayName, s.nudgeTo == m.membershipId, { model.nudgeTo(m.membershipId) }, modifier = Modifier.semantics { contentDescription = "Nudge ${m.displayName}" })
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {

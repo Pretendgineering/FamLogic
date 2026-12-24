@@ -35,7 +35,7 @@ fun VetVisitForm(model: VetVisitModel, onRecorded: () -> Unit) {
     FamField("What happened", f.note, { model.edit(f.copy(note = it.take(400))) }, singleLine = false)
     if (s.contacts.isNotEmpty()) {
         FamText("Which vet", weight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             FamChoice("Not saying", f.contact.isEmpty(), { model.edit(f.copy(contact = "")) })
             for (k in s.contacts) FamChoice(k.name, f.contact == k.id, { model.edit(f.copy(contact = k.id)) })
         }
@@ -47,11 +47,11 @@ fun VetVisitForm(model: VetVisitModel, onRecorded: () -> Unit) {
         FamDateTimeField("Date", f.date, { model.edit(f.copy(date = it)) }, dateOnly = true)
         FamField("Time, if you know it", f.time, { model.edit(f.copy(time = it.take(5))) }, placeholder = "14:30")
         FamText("Calendar", weight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for (k in s.calendars) FamChoice(k.name, f.calendar == k.id, { model.edit(f.copy(calendar = k.id)) })
         }
         FamText("Remind me", weight = FontWeight.SemiBold)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+        org.famlogic.core.ui.FamChoiceRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
             for ((minutes, label) in VetVisitWords.reminders) FamChoice(label, f.remindMinutes == minutes, { model.edit(f.copy(remindMinutes = minutes)) })
         }
     }

@@ -49,6 +49,10 @@ interface MapBackend {
     suspend fun removeZone(groupId: String, zoneId: String): Unit = error("no server")
     /** In plain words, what people would see of me from this point. */
     suspend fun previewZones(groupId: String, lat: Double, lng: Double): String = ""
+    /** One day (yyyy-MM-dd, UTC) of someone's history; a [ShellProblem.notFound] when it is not shared with me. */
+    suspend fun history(groupId: String, person: String, day: String): List<org.famlogic.core.api.models.LocationHistoryPoint> = emptyList()
+    /** Deletes my own history from a day (yyyy-MM-dd) on, or all of it when empty. */
+    suspend fun deleteHistory(groupId: String, from: String): Unit = error("no server")
 }
 
 object NoMapBackend : MapBackend {
@@ -87,12 +91,15 @@ class ApiMapBackend(private val baseUrl: String, client: Call.Factory = ApiClien
     override suspend fun removeZone(groupId: String, zoneId: String) { guarded { api.removePrivacyZone(groupId, zoneId) } }
     override suspend fun previewZones(groupId: String, lat: Double, lng: Double) = guarded { api.previewPrivacyZones(groupId, lat, lng, org.famlogic.core.api.apis.MapApi.PrecisionPreviewPrivacyZones.exact).text }
 
+    override suspend fun history(groupId: String, person: String, day: String) = guarded { api.getLocationHistory(groupId, person, day).points }
+    override suspend fun deleteHistory(groupId: String, from: String) { guarded { api.deleteLocationHistory(groupId, from.ifEmpty { null }) } }
+
     private suspend fun <T> guarded(block: suspend () -> T): T = try {
         block()
     } catch (e: java.io.IOException) {
         throw ShellProblem("Cannot reach the server. Check the connection and try again.", offline = true)
     } catch (e: ClientException) {
-        throw if (e.statusCode == 401) ShellProblem("You were signed out. Sign in again.", signedOut = true) else ShellProblem(ApiProblem.message(e), conflict = e.statusCode == 409)
+        throw if (e.statusCode == 401) ShellProblem("You were signed out. Sign in again.", signedOut = true) else ShellProblem(ApiProblem.message(e), conflict = e.statusCode == 409, notFound = e.statusCode == 404)
     }
 }
 
