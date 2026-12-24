@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.safeDrawing
@@ -86,10 +87,12 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
     val surface = Surface.forWidthDp(widthDp)
     val sync by model.sync.state.collectAsState()
     androidx.compose.runtime.CompositionLocalProvider(LocalChangesSeen provides sync.changesSeen) {
-    Box(
-        Modifier.fillMaxSize().background(Fam.colors.bg).windowInsetsPadding(WindowInsets.safeDrawing),
-        contentAlignment = Alignment.TopCenter,
-    ) {
+    // Phones (under 600) get the bar at the bottom; tablets get a rail on the right, where thumbs rest.
+    val wide = widthDp >= 600
+    val mayChat = state.active?.let { it.isGroupAdmin || "chat" in state.viewable } == true
+    val places = sectionItems.filter { it.id != Section.Chat.name || mayChat }
+    Row(Modifier.fillMaxSize().background(Fam.colors.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
+      Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = Fam.space(4), vertical = Fam.space(3)),
@@ -135,10 +138,12 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
                     is Screen.Main -> MainScreen(state, home, model, surface, systemDark)
                 }
             }
-            if (state.screen is Screen.Main) {
-                FamBottomBar(sectionItems, state.section.name, { id -> model.go(Section.valueOf(id)) })
+            if (state.screen is Screen.Main && !wide) {
+                FamBottomBar(places, state.section.name, { id -> model.go(Section.valueOf(id)) })
             }
         }
+      }
+      if (state.screen is Screen.Main && wide) org.famlogic.core.ui.FamRail(places, state.section.name, { id -> model.go(Section.valueOf(id)) })
     }
     }
 }
@@ -147,6 +152,7 @@ private val sectionItems = listOf(
     NavItem(Section.Home.name, "Home", listOf("M3 11l9-8 9 8v10h-6v-6H9v6H3V11z")),
     NavItem(Section.Calendar.name, "Calendar", listOf("M3 5h18v16H3zM3 10h18M8 3v4M16 3v4")),
     NavItem(Section.Tasks.name, "Tasks", listOf("M5 13l4 4L19 7")),
+    NavItem(Section.Chat.name, "Chat", listOf("M4 5h16v11H9l-5 4z")),
     NavItem(Section.Groups.name, "Groups", listOf("M16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M2 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 8 1 8 5")),
 )
 
@@ -189,6 +195,13 @@ private fun MainScreen(state: ShellState, home: HomeState, model: ShellModel, su
             if (active == null) NoGroupYet() else {
                 val tasks by model.tasks.state.collectAsState()
                 TasksScreen(tasks, model.tasks, active.groupName, chores = { org.famlogic.feature.tasks.ChoresPanel(model.chores, model.rewards, model.fairness) }, routines = { org.famlogic.feature.tasks.RoutinesPanel(model.routines) }, templates = { org.famlogic.feature.tasks.TemplatesPanel(model.templates, tasks.members) })
+            }
+        }
+        Section.Chat -> {
+            if (active == null) NoGroupYet() else {
+                val mayModerate = state.permitted?.contains("chat.moderate") == true
+                LaunchedEffect(active.groupId, LocalChangesSeen.current, mayModerate) { model.chat.open(active.groupId, active.membershipId, active.isGroupAdmin, mayModerate) }
+                org.famlogic.feature.chat.ChatCard(model.chat)
             }
         }
         Section.Groups -> GroupsSection(state, model, me.username, systemDark)
@@ -275,8 +288,8 @@ private fun HomeSection(state: ShellState, home: HomeState, model: ShellModel, u
             LaunchedEffect(active.groupId) { model.quickAdd.open(active.groupId) }
             org.famlogic.feature.quickadd.QuickAddCard(model.quickAdd, onClose = { quickOpen = false })
         } else androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Fam.space(2))) {
-            FamButton("Search", { searchOpen = true }, kind = ButtonKind.Secondary)
-            FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Secondary)
+            FamButton("Search", { searchOpen = true }, kind = ButtonKind.Tonal)
+            FamButton("Quick add", { quickOpen = true }, kind = ButtonKind.Tonal)
         }
         HomeView(home, model.home, active, state.unread[active.groupId] ?: 0, mine = mine, feed = feed, onOpenFeed = { feedOpen = true }, board = board, onOpenBoard = { boardOpen = true }, tiles = tiles, onSearch = { searchWords = it; searchOpen = true }, pictures = model.pictures, cameraTile = model.cameraTile)
         // A Group Admin can arrange and lock another member's Home (the server checks who may).

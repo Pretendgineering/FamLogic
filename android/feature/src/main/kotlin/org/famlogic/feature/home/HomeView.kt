@@ -83,6 +83,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.text.font.FontWeight
@@ -503,6 +504,9 @@ private data class Geo(val cellW: Float, val cellH: Float, val breakH: Float, va
     }
 }
 
+/** A tile is a soft raised surface: a small shadow under it. */
+private fun Modifier.raised(shape: RoundedCornerShape) = this.shadow(3.dp, shape, clip = false)
+
 @Composable
 private fun Placeholder() {
     val c = Fam.colors
@@ -526,6 +530,7 @@ private fun Tile(item: TileItem, group: GroupMembership, unread: Int, mine: Mine
     Box(
         Modifier
             .fillMaxSize()
+            .raised(shape)
             .background(c.surface, shape)
             .border(1.dp, c.line, shape)
             .padding(Fam.space(3)),
