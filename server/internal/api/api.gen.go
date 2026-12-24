@@ -5221,6 +5221,15 @@ type AddHabitRequest struct {
 // AddHabitRequestKind defines model for AddHabitRequest.Kind.
 type AddHabitRequestKind string
 
+// AddHealthAppointmentRequest defines model for AddHealthAppointmentRequest.
+type AddHealthAppointmentRequest struct {
+	ChangeId  string    `json:"changeId"`
+	Day       *string   `json:"day,omitempty"`
+	Notes     *string   `json:"notes,omitempty"`
+	Questions *[]string `json:"questions,omitempty"`
+	Title     string    `json:"title"`
+}
+
 // AddHealthConditionRequest defines model for AddHealthConditionRequest.
 type AddHealthConditionRequest struct {
 	ChangeId string                        `json:"changeId"`
@@ -5267,6 +5276,15 @@ type AddHealthEntryRequestKind string
 
 // AddHealthEntryRequestSource defines model for AddHealthEntryRequest.Source.
 type AddHealthEntryRequestSource string
+
+// AddHealthIllnessRequest defines model for AddHealthIllnessRequest.
+type AddHealthIllnessRequest struct {
+	ChangeId string               `json:"changeId"`
+	Ended    *string              `json:"ended,omitempty"`
+	Log      *[]HealthIllnessLine `json:"log,omitempty"`
+	Started  string               `json:"started"`
+	Title    string               `json:"title"`
+}
 
 // AddHealthMedicineRequest defines model for AddHealthMedicineRequest.
 type AddHealthMedicineRequest struct {
@@ -8197,6 +8215,17 @@ type EditContactRequest struct {
 	Contact      ContactRequest `json:"contact"`
 }
 
+// EditHealthAppointmentRequest defines model for EditHealthAppointmentRequest.
+type EditHealthAppointmentRequest struct {
+	BaseRevision int       `json:"baseRevision"`
+	ChangeId     string    `json:"changeId"`
+	Day          *string   `json:"day,omitempty"`
+	Done         *bool     `json:"done,omitempty"`
+	Notes        *string   `json:"notes,omitempty"`
+	Questions    *[]string `json:"questions,omitempty"`
+	Title        *string   `json:"title,omitempty"`
+}
+
 // EditHealthConditionRequest defines model for EditHealthConditionRequest.
 type EditHealthConditionRequest struct {
 	BaseRevision int     `json:"baseRevision"`
@@ -8224,6 +8253,16 @@ type EditHealthEntryRequest struct {
 
 // EditHealthEntryRequestSource defines model for EditHealthEntryRequest.Source.
 type EditHealthEntryRequestSource string
+
+// EditHealthIllnessRequest defines model for EditHealthIllnessRequest.
+type EditHealthIllnessRequest struct {
+	BaseRevision int                  `json:"baseRevision"`
+	ChangeId     string               `json:"changeId"`
+	Ended        *string              `json:"ended,omitempty"`
+	Log          *[]HealthIllnessLine `json:"log,omitempty"`
+	Started      *string              `json:"started,omitempty"`
+	Title        *string              `json:"title,omitempty"`
+}
 
 // EditHealthMedicineRequest defines model for EditHealthMedicineRequest.
 type EditHealthMedicineRequest struct {
@@ -8849,6 +8888,23 @@ type Health struct {
 // HealthStatus defines model for Health.Status.
 type HealthStatus string
 
+// HealthAppointment defines model for HealthAppointment.
+type HealthAppointment struct {
+	// Day The day of the visit, or empty.
+	Day       string   `json:"day"`
+	Done      bool     `json:"done"`
+	Id        string   `json:"id"`
+	Notes     string   `json:"notes"`
+	Questions []string `json:"questions"`
+	Revision  int      `json:"revision"`
+	Title     string   `json:"title"`
+}
+
+// HealthAppointmentList defines model for HealthAppointmentList.
+type HealthAppointmentList struct {
+	Appointments []HealthAppointment `json:"appointments"`
+}
+
 // HealthCareGrant defines model for HealthCareGrant.
 type HealthCareGrant struct {
 	// CanEnd I may end this access now.
@@ -8985,6 +9041,28 @@ type HealthEntrySource string
 // HealthEntryList defines model for HealthEntryList.
 type HealthEntryList struct {
 	Entries []HealthEntry `json:"entries"`
+}
+
+// HealthIllness defines model for HealthIllness.
+type HealthIllness struct {
+	// Ended A day, or empty while it goes on.
+	Ended    string              `json:"ended"`
+	Id       string              `json:"id"`
+	Log      []HealthIllnessLine `json:"log"`
+	Revision int                 `json:"revision"`
+	Started  string              `json:"started"`
+	Title    string              `json:"title"`
+}
+
+// HealthIllnessLine defines model for HealthIllnessLine.
+type HealthIllnessLine struct {
+	Day  string `json:"day"`
+	Text string `json:"text"`
+}
+
+// HealthIllnessList defines model for HealthIllnessList.
+type HealthIllnessList struct {
+	Illnesses []HealthIllness `json:"illnesses"`
 }
 
 // HealthMedicine defines model for HealthMedicine.
@@ -14673,6 +14751,12 @@ type CreateFeedCommentJSONRequestBody = CreateFeedCommentRequest
 // SetFeedSettingsJSONRequestBody defines body for SetFeedSettings for application/json ContentType.
 type SetFeedSettingsJSONRequestBody = SetFeedSettingsRequest
 
+// AddHealthAppointmentJSONRequestBody defines body for AddHealthAppointment for application/json ContentType.
+type AddHealthAppointmentJSONRequestBody = AddHealthAppointmentRequest
+
+// EditHealthAppointmentJSONRequestBody defines body for EditHealthAppointment for application/json ContentType.
+type EditHealthAppointmentJSONRequestBody = EditHealthAppointmentRequest
+
 // NameHealthCarerJSONRequestBody defines body for NameHealthCarer for application/json ContentType.
 type NameHealthCarerJSONRequestBody = NameHealthCarerRequest
 
@@ -14690,6 +14774,12 @@ type AddHealthEntryJSONRequestBody = AddHealthEntryRequest
 
 // EditHealthEntryJSONRequestBody defines body for EditHealthEntry for application/json ContentType.
 type EditHealthEntryJSONRequestBody = EditHealthEntryRequest
+
+// AddHealthIllnessJSONRequestBody defines body for AddHealthIllness for application/json ContentType.
+type AddHealthIllnessJSONRequestBody = AddHealthIllnessRequest
+
+// EditHealthIllnessJSONRequestBody defines body for EditHealthIllness for application/json ContentType.
+type EditHealthIllnessJSONRequestBody = EditHealthIllnessRequest
 
 // AddHealthMedicineJSONRequestBody defines body for AddHealthMedicine for application/json ContentType.
 type AddHealthMedicineJSONRequestBody = AddHealthMedicineRequest

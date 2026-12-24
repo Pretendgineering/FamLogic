@@ -197,6 +197,40 @@ func TestHealthEntriesAPI(t *testing.T) {
 	if rec := do(h, "DELETE", cd+"/"+cond.Id, rt1.Token, nil); rec.Code != 204 {
 		t.Fatalf("delete: %d", rec.Code)
 	}
+	// Visit notes and illness episodes: private the same way.
+	ap := g[:len(g)-len("/entries")] + "/appointments"
+	var visit HealthAppointment
+	rec = do(h, "POST", ap, rt1.Token, map[string]any{"title": "Dr Okafor", "day": "2027-01-12", "questions": []string{"Is the cough normal?"}, "changeId": "ap1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &visit)
+	if rec.Code != 201 || visit.Day != "2027-01-12" || len(visit.Questions) != 1 {
+		t.Fatalf("add a visit note: %d %s", rec.Code, rec.Body.String())
+	}
+	il := g[:len(g)-len("/entries")] + "/illnesses"
+	var ep HealthIllness
+	rec = do(h, "POST", il, rt1.Token, map[string]any{"title": "Chest cold", "started": "2026-12-10", "log": []map[string]any{{"day": "2026-12-11", "text": "fever"}}, "changeId": "il1"})
+	_ = json.Unmarshal(rec.Body.Bytes(), &ep)
+	if rec.Code != 201 || ep.Title != "Chest cold" || len(ep.Log) != 1 {
+		t.Fatalf("add an episode: %d %s", rec.Code, rec.Body.String())
+	}
+	for name, tok := range map[string]string{"admin": jt.Token, "child": ct.Token} {
+		for _, u := range []string{ap, il} {
+			if rec := do(h, "GET", u, tok, nil); rec.Code != 200 || strings.Contains(rec.Body.String(), "Chest cold") || strings.Contains(rec.Body.String(), "Okafor") {
+				t.Fatalf("%s sees someone else's note: %d %s", name, rec.Code, rec.Body.String())
+			}
+		}
+		if rec := do(h, "DELETE", il+"/"+ep.Id, tok, nil); rec.Code != 404 {
+			t.Fatalf("%s removes an episode: %d", name, rec.Code)
+		}
+	}
+	if rec := do(h, "PATCH", ap+"/"+visit.Id, rt1.Token, map[string]any{"baseRevision": visit.Revision, "done": true, "changeId": "ap2"}); rec.Code != 200 {
+		t.Fatalf("tick a visit done: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "DELETE", ap+"/"+visit.Id, rt1.Token, nil); rec.Code != 204 {
+		t.Fatalf("delete a visit note: %d", rec.Code)
+	}
+	if rec := do(h, "DELETE", il+"/"+ep.Id, rt1.Token, nil); rec.Code != 204 {
+		t.Fatalf("delete an episode: %d", rec.Code)
+	}
 }
 
 func TestHealthCareGrantsAPI(t *testing.T) {

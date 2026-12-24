@@ -136,6 +136,7 @@ func TestTheTestsNamedAsProofOfAnAdminLimitStillExist(t *testing.T) {
 		"TestAGroupAdminWhoIsNotTheMakerReadsNoHealthEntry",
 		"TestAGroupAdminWhoIsNotTheMakerReadsNoMedicine",
 		"TestAGroupAdminWhoIsNotTheMakerReadsNoCondition",
+		"TestAGroupAdminOrACarerReadsNoVisitNoteOrIllnessEpisode",
 		"TestAGroupAdminNamesCarersForAYoungerChildWhoCannotEndThem",
 		"TestATeenagerNamesAndEndsTheirOwnCarersAndNobodyCanOverrideThem",
 		"TestACarerAllowedToLogDosesRecordsThemInThePersonsHistory",
