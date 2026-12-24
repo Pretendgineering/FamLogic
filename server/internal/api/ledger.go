@@ -36,6 +36,8 @@ type LedgerService interface {
 	DeleteGoal(ctx context.Context, a records.Actor, id string) error
 	Contribute(ctx context.Context, a records.Actor, goalID, date string, amount int64, note, changeID string) (ledger.Goal, error)
 	Contributions(ctx context.Context, a records.Actor, goalID string) ([]ledger.Contribution, error)
+	PreviewImport(ctx context.Context, a records.Actor, accountID, format, content string, mapping *ledger.CSVMapping) (ledger.Preview, error)
+	Import(ctx context.Context, a records.Actor, in ledger.ImportInput) (int, error)
 }
 
 func apiLedgerAccount(a ledger.Account) LedgerAccount {
@@ -126,6 +128,39 @@ func apiGoal(g ledger.Goal) LedgerGoal {
 	return out
 }
 
+func apiMapping(m *ledger.CSVMapping) *LedgerCsvMapping {
+	if m == nil {
+		return nil
+	}
+	out := &LedgerCsvMapping{Delimiter: optional(m.Delimiter), HasHeader: m.HasHeader, Date: m.Date, Amount: m.Amount, Debit: m.Debit, Credit: m.Credit, Payee: m.Payee, Note: m.Note}
+	if m.DateOrder != "" {
+		d := LedgerCsvMappingDateOrder(m.DateOrder)
+		out.DateOrder = &d
+	}
+	if m.Decimal != "" {
+		d := LedgerCsvMappingDecimal(m.Decimal)
+		out.Decimal = &d
+	}
+	return out
+}
+
+func csvMapping(m *LedgerCsvMapping) *ledger.CSVMapping {
+	if m == nil {
+		return nil
+	}
+	out := &ledger.CSVMapping{HasHeader: m.HasHeader, Date: m.Date, Amount: m.Amount, Debit: m.Debit, Credit: m.Credit, Payee: m.Payee, Note: m.Note}
+	if m.Delimiter != nil {
+		out.Delimiter = *m.Delimiter
+	}
+	if m.DateOrder != nil {
+		out.DateOrder = string(*m.DateOrder)
+	}
+	if m.Decimal != nil {
+		out.Decimal = string(*m.Decimal)
+	}
+	return out
+}
+
 func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
@@ -142,13 +177,14 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService) 
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 		}
 	}
-	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
+	decodeN := func(w http.ResponseWriter, r *http.Request, v any, limit int64) bool {
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit)).Decode(v); err != nil {
 			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
 			return false
 		}
 		return true
 	}
+	decode := func(w http.ResponseWriter, r *http.Request, v any) bool { return decodeN(w, r, v, 1<<20) }
 	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
 		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 			a, ok := resolve(w, r, p, write)
@@ -456,5 +492,56 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService) 
 			return
 		}
 		writeJSON(w, http.StatusCreated, apiGoal(g))
+	})
+	route("POST "+base+"/imports/preview", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerImportPreviewRequest
+		if !decodeN(w, r, &in, 2<<20) {
+			return
+		}
+		pv, err := ls.PreviewImport(r.Context(), a, in.AccountId, string(in.Format), in.Content, csvMapping(in.Mapping))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerImportPreview{Format: pv.Format, Currency: pv.Currency, Rows: make([]LedgerPreviewRow, 0, len(pv.Rows)), Warnings: append([]string{}, pv.Warnings...),
+			Mapping: apiMapping(pv.Mapping), Problem: optional(pv.Problem)}
+		if len(pv.Headers) > 0 {
+			h := pv.Headers
+			out.Headers = &h
+		}
+		for _, x := range pv.Rows {
+			out.Rows = append(out.Rows, LedgerPreviewRow{Index: x.Index, Status: LedgerPreviewRowStatus(x.Status), MatchId: optional(x.MatchID), Date: x.Date, Amount: x.Amount,
+				Payee: optional(x.Payee), Note: optional(x.Note), Fitid: optional(x.FITID)})
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/imports", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerImportRequest
+		if !decodeN(w, r, &in, 4<<20) {
+			return
+		}
+		li := ledger.ImportInput{AccountID: in.AccountId, ChangeID: in.ChangeId}
+		for _, x := range in.Rows {
+			row := ledger.ImportRow{Row: ledger.Row{Date: x.Date, Amount: x.Amount}}
+			if x.Payee != nil {
+				row.Payee = *x.Payee
+			}
+			if x.Note != nil {
+				row.Note = *x.Note
+			}
+			if x.Fitid != nil {
+				row.FITID = *x.Fitid
+			}
+			if x.CategoryId != nil {
+				row.CategoryID = *x.CategoryId
+			}
+			li.Rows = append(li.Rows, row)
+		}
+		n, err := ls.Import(r.Context(), a, li)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, LedgerImportResult{Added: n})
 	})
 }
