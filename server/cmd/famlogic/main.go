@@ -497,7 +497,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	pollSvc.Notify = outbox
 	pollSvc.Destinations = map[string]polls.Destination{"meal": mealDestination{mealSvc}, "meal_servings": servingsDestination{mealSvc}, "calendar": calendarDestination{calendarSvc}}
 	if demoMade != nil {
-		_ = seedDemoMore(ctx, demoMade, taskSvc, mealSvc, feedSvc, boardSvc, time.Now)
+		_ = seedDemoMore(ctx, demoMade, taskSvc, mealSvc, feedSvc, boardSvc, choreSvc, profileSvc, placeSvc, locationSvc, time.Now)
 	}
 	choreSvc.Register() // before the loop starts, so no run is ever handed to an unknown kind
 	go choreSvc.Loop(ctx, time.Minute, func(err error) { fmt.Fprintf(errOut, "chores: %s\n", err) })

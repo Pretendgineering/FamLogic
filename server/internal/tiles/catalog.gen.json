@@ -199,6 +199,62 @@
       "source": true
     },
     {
+      "id": "map",
+      "label": "Map",
+      "module": "map",
+      "sizes": [
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x2",
+      "essential": {
+        "2x2": "How many people are sharing with you and a way into the map",
+        "4x2": "How many people are sharing with you, the saved places and a way into the map"
+      },
+      "empty": "Nobody is sharing with you yet",
+      "denied": "You cannot see the map in this group",
+      "easy": true,
+      "source": true
+    },
+    {
+      "id": "locations",
+      "label": "Locations",
+      "module": "map",
+      "sizes": [
+        "2x1",
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x1",
+      "essential": {
+        "2x1": "How many people are sharing and the first one's place in words",
+        "2x2": "Each person sharing with you and where they are in words",
+        "4x2": "Each person sharing with you, where they are in words and how fresh it is"
+      },
+      "empty": "Nobody is sharing with you yet",
+      "denied": "You cannot see the map in this group",
+      "easy": true,
+      "source": true
+    },
+    {
+      "id": "today",
+      "label": "Today",
+      "module": "calendar",
+      "sizes": [
+        "2x2",
+        "4x2"
+      ],
+      "minimum": "2x2",
+      "essential": {
+        "2x2": "What is on today, in time order",
+        "4x2": "What is on today, in time order, with who it is for"
+      },
+      "empty": "Nothing on today",
+      "denied": "You cannot see the calendar in this group",
+      "easy": true,
+      "source": true
+    },
+    {
       "id": "rewards",
       "label": "My stars",
       "module": "rewards",

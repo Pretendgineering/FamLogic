@@ -448,6 +448,17 @@ func (s *Service) Retire(ctx context.Context, a Actor, taskID string) error {
 	return s.Jobs.SetEnabled(ctx, sourceKey(taskID), false)
 }
 
+// MakeNow makes the occurrence for a chore at a start time in its own zone's wall clock, without
+// waiting for the schedule. The demo family uses it, because a demo holds scheduled work back and
+// would otherwise show no chores. It is safe to call twice for the same time.
+func (s *Service) MakeNow(ctx context.Context, groupID, choreID string, start time.Time) error {
+	payload, err := json.Marshal(map[string]string{"choreId": choreID})
+	if err != nil {
+		return err
+	}
+	return s.handle(ctx, jobs.Run{SourceKey: sourceKey(choreID), OccurrenceKey: start.Format("2006-01-02T15:04:05"), Kind: JobKind, GroupID: groupID, Start: start, Payload: payload})
+}
+
 // handle makes the occurrence rows for one scheduled time. It may be called
 // again for the same run, so every insert ignores what already exists.
 func (s *Service) handle(ctx context.Context, r jobs.Run) error {
