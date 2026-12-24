@@ -8,7 +8,7 @@ package org.famlogic.core.launcher
 enum class DeviceKind(val id: String, val title: String, val words: String, val button: String) {
     Personal("personal", "My phone or tablet", "Your own home screen, with your tasks, calendar and apps.", "This is my phone or tablet"),
     Easy("easy", "My phone or tablet, easy to read", "The same, with bigger buttons and simpler pages.", "Make it easy to read"),
-    Kids("kids", "A child's tablet", "A grown-up sets which apps open and when. The tablet must be added under Screen time first.", "This is a child's tablet"),
+    Kids("kids", "A child's tablet", "A grown-up sets which apps open and when. A grown-up can add the tablet right here.", "This is a child's tablet"),
     Display("display", "A TV or shared family screen", "Shows the family's day for everyone in the room, without anyone signing in.", "This is a TV or family screen");
 
     companion object {
