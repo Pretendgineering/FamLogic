@@ -11,6 +11,7 @@ import (
 
 	"github.com/pretendgineering/famlogic/server/internal/agents"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
+	"github.com/pretendgineering/famlogic/server/internal/meals"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
@@ -47,7 +48,7 @@ func argString(args map[string]any, k string) string { v, _ := args[k].(string);
 
 // mcpTools are the operations a credential may use over MCP. A tool appears for a credential only when it
 // was given the tool's grant. Adding a route to the HTTP side means adding its tool here, never the reverse.
-func mcpTools(ts TaskService, cs CalendarService) []mcpTool {
+func mcpTools(ts TaskService, cs CalendarService, ms MealService) []mcpTool {
 	tools := []mcpTool{
 		{Name: "list_tasks", Description: "List the tasks, checklists, chores or routines the key's owner may see. Open ones come first.",
 			InputSchema: obj(map[string]any{"tab": map[string]any{"type": "string", "enum": []string{"tasks", "checklists", "chores", "routines"}}}),
@@ -104,6 +105,9 @@ func mcpTools(ts TaskService, cs CalendarService) []mcpTool {
 	if cs != nil {
 		tools = append(tools, calendarTools(cs)...)
 	}
+	if ms != nil {
+		tools = append(tools, mealTools(ms)...)
+	}
 	return tools
 }
 
@@ -150,6 +154,37 @@ func calendarTools(cs CalendarService) []mcpTool {
 	}
 }
 
+func mealTools(ms MealService) []mcpTool {
+	return []mcpTool{
+		{Name: "list_meals", Description: "List the planned meals for some days, starting at a day (default today, 7 days, at most 60). from looks like 2026-12-25.",
+			InputSchema: obj(map[string]any{"from": map[string]any{"type": "string"}, "days": map[string]any{"type": "integer"}}),
+			area:        "meals", action: "view",
+			run: func(ctx context.Context, a records.Actor, args map[string]any) (any, error) {
+				from, days := argString(args, "from"), argInt(args, "days")
+				if from == "" {
+					from = time.Now().Format("2006-01-02")
+				} else if _, err := time.Parse("2006-01-02", from); err != nil {
+					return nil, fmt.Errorf("%w: from must look like 2026-12-25", records.ErrBadInput)
+				}
+				if days <= 0 {
+					days = 7
+				}
+				if days > 60 {
+					return nil, fmt.Errorf("%w: ask for at most 60 days at a time", records.ErrBadInput)
+				}
+				list, err := ms.Week(ctx, a, from, days)
+				if err != nil {
+					return nil, err
+				}
+				out := make([]Meal, 0, len(list))
+				for _, e := range list {
+					out = append(out, apiMeal(e))
+				}
+				return map[string]any{"meals": out}, nil
+			}},
+	}
+}
+
 func argInt(args map[string]any, k string) int { v, _ := args[k].(float64); return int(v) }
 
 type rpcRequest struct {
@@ -167,8 +202,8 @@ func rpcResult(w http.ResponseWriter, id json.RawMessage, result any) {
 	writeJSON(w, http.StatusOK, map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-func mcpRoutes(mux *http.ServeMux, gs Groups, ag MCPGroups, ts TaskService, cs CalendarService) {
-	tools := mcpTools(ts, cs)
+func mcpRoutes(mux *http.ServeMux, gs Groups, ag MCPGroups, ts TaskService, cs CalendarService, ms MealService) {
+	tools := mcpTools(ts, cs, ms)
 	mux.HandleFunc("POST /v1/mcp", func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		token = strings.TrimSpace(token)
@@ -287,7 +322,7 @@ func mcpFailure(err error) string {
 		return "you cannot do that here"
 	case isErr(err, tasks.ErrBad), isErr(err, records.ErrBadInput):
 		return err.Error()
-	case isErr(err, calendar.ErrNotAllowed):
+	case isErr(err, calendar.ErrNotAllowed), isErr(err, meals.ErrNotAllowed):
 		return "you cannot do that here"
 	default:
 		return "something went wrong"
