@@ -4998,6 +4998,328 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/stores:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listShopStores
+      summary: The group's stores and their aisle order
+      description: "Each store has its aisles in walking order and the item names remembered for it. It starts empty."
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The stores.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopStoreList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, store or list, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: addShopStore
+      summary: Add a store
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddShopStoreRequest'
+      responses:
+        '201':
+          description: The store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopStore'
+        '400':
+          description: Not valid, or the name is already used.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, store or list, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/stores/{storeId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateShopStore
+      summary: Rename a store and set its aisle order
+      description: "Replaces the aisle list. An aisle that is dropped forgets the items remembered in it, so they show under Other."
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateShopStoreRequest'
+      responses:
+        '200':
+          description: The store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopStore'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, store or list, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteShopStore
+      summary: Remove a store
+      description: "Checklists linked to it are kept and show as they did before."
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, store or list, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/stores/{storeId}/items:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: storeId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: setShopStoreItem
+      summary: Remember which aisle an item is in
+      description: "An empty aisle forgets the item. The aisle must be one of the store's aisles."
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetShopStoreItemRequest'
+      responses:
+        '200':
+          description: The store.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShopStore'
+        '400':
+          description: Not valid, or not one of the store aisles.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, store or list, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/store:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: linkChecklistStore
+      summary: Name the store a checklist is shopped at
+      description: "An empty storeId unlinks it. This changes only how the list is shown; its items and their order are untouched."
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LinkChecklistStoreRequest'
+      responses:
+        '200':
+          description: The list grouped by the store, or an empty grouping when unlinked.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisleGrouping'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, store or list, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/tasks/{taskId}/aisles:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getChecklistAisles
+      summary: A checklist shown by its store's aisle order
+      description: "Item ids grouped by aisle in the store's order, unknown items last under Other. A list with no store returns no groups and is shown as it always was."
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The grouping.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AisleGrouping'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: No such group, store or list, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/dietary-tags/{tagId}:
     parameters:
       - name: groupId
@@ -36219,6 +36541,75 @@ components:
         ingredients:
           type: array
           items: {type: string}
+    ShopKnownItem:
+      type: object
+      required: [name, aisle]
+      properties:
+        name: {type: string}
+        aisle: {type: string}
+    ShopStore:
+      type: object
+      required: [id, name, aisles, items]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        aisles:
+          type: array
+          items: {type: string}
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShopKnownItem'
+    ShopStoreList:
+      type: object
+      required: [stores]
+      properties:
+        stores:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShopStore'
+    AddShopStoreRequest:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+    UpdateShopStoreRequest:
+      type: object
+      required: [name, aisles]
+      properties:
+        name: {type: string}
+        aisles:
+          type: array
+          items: {type: string}
+    SetShopStoreItemRequest:
+      type: object
+      required: [name, aisle]
+      properties:
+        name: {type: string}
+        aisle: {type: string}
+    LinkChecklistStoreRequest:
+      type: object
+      required: [storeId]
+      properties:
+        storeId: {type: string}
+    AisleGroup:
+      type: object
+      required: [aisle, itemIds]
+      properties:
+        aisle: {type: string}
+        itemIds:
+          type: array
+          items: {type: string}
+    AisleGrouping:
+      type: object
+      required: [storeId, store, groups]
+      properties:
+        storeId: {type: string}
+        store: {type: string}
+        groups:
+          type: array
+          items:
+            $ref: '#/components/schemas/AisleGroup'
     DietaryConflict:
       type: object
       required: [ingredient, person, tag, label, kind, level]

@@ -28,6 +28,7 @@ page.on('console', (m) => lines.push(m.text()));
 const monday = (() => { const d = new Date(); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; })();
 const dayOf = (n) => { const d = new Date(monday); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let lots = [{ id: 'pl1', itemId: 'pi1', name: 'Flour', unit: 'g', quantity: 200, bestBefore: '2026-12-01', due: '2026-12-01', dueKind: 'best_before', days: -20 }];
+let stores = [];
 let items = [{ id: 'pi1', name: 'Flour', unit: 'g', location: 'Cupboard', quantity: 500 }];
 const sends = [];
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
@@ -67,6 +68,15 @@ await page.route('**/v1/**', (route) => {
     const [l] = lots.splice(i, 1);
     items[0].quantity -= l.quantity;
     return json({ lot: l, item: items[0] });
+  if (u.pathname === '/v1/groups/g1/stores' && req.method() === 'GET') return json({ stores });
+  if (u.pathname === '/v1/groups/g1/stores' && req.method() === 'POST') { const b = req.postDataJSON(); calls.push(`STORE ${b.name}`); stores.push({ id: 'st1', name: b.name, aisles: [], items: [] }); return json(stores[0], 201); }
+  const sto = u.pathname.match(/^\/v1\/groups\/g1\/stores\/(st\d)(\/items)?$/);
+  if (sto && req.method() === 'PUT') {
+    const b = req.postDataJSON();
+    const x = stores.find((y) => y.id === sto[1]);
+    if (sto[2]) { calls.push(`ITEM ${b.name}>${b.aisle}`); x.items = b.aisle ? [...x.items.filter((k) => k.name !== b.name), { name: b.name, aisle: b.aisle }] : x.items.filter((k) => k.name !== b.name); }
+    else { calls.push(`AISLES ${b.aisles.join('|')}`); x.aisles = b.aisles; }
+    return json(x);
   }
   if (u.pathname === '/v1/groups/g1/meals/what-can-i-make') {
     return json({ recipes: [
@@ -110,6 +120,27 @@ await page.waitForSelector('dialog[open] .row-card >> text=Use by');
 check(calls.includes('LOT 100 2027-01-15 '), 'a batch with its use-by day was sent: ' + calls.join('|'));
 await page.click('dialog[open] button:has-text("Close")').catch(() => {});
 await page.keyboard.press('Escape');
+// Stores and aisles: add a store, its aisles, move one with the keyboard, remember where an item is.
+await page.click('.pantry button:has-text("Stores and aisles")');
+await page.fill('dialog[open] label:has-text("New store") input', 'Corner Market');
+await page.click('dialog[open] button:has-text("Add the store")');
+await page.waitForSelector('dialog[open] h4:has-text("Aisles in walking order")');
+for (const a of ['Dairy', 'Produce', 'Bakery']) {
+  await page.fill('dialog[open] label:has-text("New aisle") input', a);
+  await page.click('dialog[open] button:has-text("Add the aisle")');
+  await page.waitForSelector(`dialog[open] [data-testid=aisles] li:has-text("${a}")`);
+}
+check(calls.includes('AISLES Dairy|Produce|Bakery'), 'aisles were saved in order: ' + calls.join('|'));
+await page.locator('dialog[open] [data-testid=aisles] li', { hasText: 'Dairy' }).focus();
+await page.keyboard.press('Alt+ArrowDown');
+await page.waitForFunction(() => document.querySelector('dialog[open] [data-testid=aisles] li')?.textContent.includes('Produce'));
+check(calls.includes('AISLES Produce|Dairy|Bakery'), 'Alt and an arrow moves an aisle: ' + calls.join('|'));
+await page.fill('dialog[open] label:has-text("Item") input', 'milk');
+await page.selectOption('dialog[open] label:has-text("Aisle") select', 'Dairy');
+await page.click('dialog[open] button:has-text("Remember it")');
+await page.waitForSelector('dialog[open] >> text=milk: Dairy');
+check(calls.includes('ITEM milk>Dairy'), 'an item was remembered in an aisle');
+await page.click('dialog[open] button:has-text("Close")');
 await page.click('.pantry button:has-text("Record a purchase")');
 await page.fill('dialog[open] label:has-text("What") input', 'Flour');
 await page.fill('dialog[open] label:has-text("How much") input', '250');
