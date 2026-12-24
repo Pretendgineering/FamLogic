@@ -25,7 +25,7 @@
 
   // The dialog is opened fresh for one tile, so its starting values are read once.
   const init = untrack(() => ({ tile, groups, settings, group }));
-  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board' && d.key !== 'list' && d.key !== 'notice' && d.key !== 'camera');
+  const own = (init.tile.settings ?? []).filter((d) => d.key !== 'board' && d.key !== 'list' && d.key !== 'notice' && d.key !== 'camera' && d.key !== 'album');
   const hasBoard = (init.tile.settings ?? []).some((d) => d.key === 'board');
   const hasNotice = (init.tile.settings ?? []).some((d) => d.key === 'notice');
   const hasCamera = (init.tile.settings ?? []).some((d) => d.key === 'camera');
