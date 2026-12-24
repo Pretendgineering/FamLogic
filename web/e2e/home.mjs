@@ -167,6 +167,8 @@ const placed = (state, tile) => state.layout?.items.find((i) => i.tile === tile)
 // --- starter picker, Blank kept empty, managed Home -----------------------------
 {
   const { ctx, page, state } = await start(false, false);
+  // The Home section is drawn before the starters arrive, so wait for the picker instead of counting at once.
+  await page.waitForSelector('text=Start from', { timeout: 10000 }).catch(() => {});
   check(await page.locator('text=Start from').count() === 1, 'first run did not offer a starter');
   check(await page.locator('.starter select').inputValue() === 'family-overview', 'the suggested starter was not preselected');
   check(await page.locator('button:has-text("Arrange")').count() === 0, 'Arrange was offered while choosing a starter');

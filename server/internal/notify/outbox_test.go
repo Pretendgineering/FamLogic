@@ -251,3 +251,95 @@ func TestSomeoneAwayIsCountedNotAlertedExceptForAnUrgentNotice(t *testing.T) {
 		t.Fatalf("not away, alerted as before: %v", out)
 	}
 }
+
+func chatNotice(f *fx, conv string) Notice {
+	return Notice{GroupID: f.group, AccountID: "acc_robin", Category: "chat", RecordRef: conv, Priority: Normal}
+}
+
+func TestChatAlertsJoinThePendingOneAndCarryTheUnreadCount(t *testing.T) {
+	f, ctx := newFx(t)
+	unread := 1
+	f.s.ChatUnread = func(ctx context.Context, group, account, conv string) (int, error) { return unread, nil }
+	for i := 0; i < 3; i++ {
+		unread = i + 1
+		if _, err := f.s.Enqueue(ctx, chatNotice(f, "conv_1")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := f.s.Enqueue(ctx, chatNotice(f, "conv_2")); err != nil {
+		t.Fatal(err)
+	}
+	items, _ := f.s.Next(ctx, "dev_phone", 10)
+	if len(items) != 2 {
+		t.Fatalf("one alert per conversation, got %+v", items)
+	}
+	if items[0].RecordRef != "conv_1" || items[0].Count != 3 {
+		t.Fatalf("the first conversation's count is read when the device asks: %+v", items[0])
+	}
+}
+
+func TestChatAlertForMessagesAlreadyReadIsDropped(t *testing.T) {
+	f, ctx := newFx(t)
+	unread := 1
+	f.s.ChatUnread = func(ctx context.Context, group, account, conv string) (int, error) { return unread, nil }
+	if _, err := f.s.Enqueue(ctx, chatNotice(f, "conv_1")); err != nil {
+		t.Fatal(err)
+	}
+	unread = 0 // the person read them on another device
+	if items, _ := f.s.Next(ctx, "dev_phone", 10); len(items) != 0 {
+		t.Fatalf("an alert for messages already read: %+v", items)
+	}
+}
+
+func TestAChatBurstGoesQuietAfterFiveUnreadUntilThePause(t *testing.T) {
+	f, ctx := newFx(t)
+	unread := 1
+	f.s.ChatUnread = func(ctx context.Context, group, account, conv string) (int, error) { return unread, nil }
+	if _, err := f.s.Enqueue(ctx, chatNotice(f, "conv_1")); err != nil {
+		t.Fatal(err)
+	}
+	items, _ := f.s.Next(ctx, "dev_phone", 10)
+	if _, err := f.s.Confirm(ctx, "dev_phone", []string{items[0].ID}); err != nil {
+		t.Fatal(err)
+	}
+	// Six unread now, and the phone was alerted a moment ago: stay quiet.
+	unread = 6
+	*f.now = f.now.Add(time.Minute)
+	if _, err := f.s.Enqueue(ctx, chatNotice(f, "conv_1")); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := f.s.Next(ctx, "dev_phone", 10); len(again) != 0 {
+		t.Fatalf("a burst should be quiet: %+v", again)
+	}
+	// After the pause, the next message alerts again.
+	*f.now = f.now.Add(BurstQuiet + time.Minute)
+	unread = 7
+	if _, err := f.s.Enqueue(ctx, chatNotice(f, "conv_1")); err != nil {
+		t.Fatal(err)
+	}
+	again, _ := f.s.Next(ctx, "dev_phone", 10)
+	if len(again) != 1 || again[0].Count != 7 {
+		t.Fatalf("after the pause: %+v", again)
+	}
+}
+
+func TestUrgentAndImportantNoticesAreNeverGatheredOrHeld(t *testing.T) {
+	f, ctx := newFx(t)
+	f.s.ChatUnread = func(ctx context.Context, group, account, conv string) (int, error) { return 50, nil }
+	for _, p := range []string{Urgent, Important, Urgent} {
+		n := chatNotice(f, "conv_1")
+		n.Priority = p
+		if _, err := f.s.Enqueue(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	items, _ := f.s.Next(ctx, "dev_phone", 10)
+	if len(items) != 3 {
+		t.Fatalf("each urgent or important notice stands alone: %+v", items)
+	}
+	for _, it := range items {
+		if it.Count != 0 {
+			t.Fatalf("only a normal chat alert carries a count: %+v", it)
+		}
+	}
+}

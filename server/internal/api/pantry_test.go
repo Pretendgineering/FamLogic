@@ -100,6 +100,38 @@ func TestPantryAndHandoffAPI(t *testing.T) {
 	if rec.Code != 200 || len(h2.Adjustments) != 1 || h2.Adjustments[0].Reason != "purchase" {
 		t.Fatalf("a child can read the history: %d %s", rec.Code, rec.Body.String())
 	}
+	// A batch carries its dates, a child can read the use-soon list, and closing one adjusts stock with its reason.
+	flour := l.Items[0].Id
+	if rec := do(h, "POST", g+"/"+flour+"/lots", rt1.Token, map[string]any{"quantity": 200}); rec.Code != 400 {
+		t.Fatalf("a batch without a date: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/"+flour+"/lots", ct.Token, map[string]any{"quantity": 200, "bestBefore": "2099-01-01"}); rec.Code != 403 {
+		t.Fatalf("a child adds a batch: %d", rec.Code)
+	}
+	rec = do(h, "POST", g+"/"+flour+"/lots", rt1.Token, map[string]any{"quantity": 200, "bestBefore": "2000-01-01"})
+	var lot PantryLot
+	read(rec.Body.Bytes(), &lot)
+	if rec.Code != 201 || lot.DueKind == nil || *lot.DueKind != PantryLotDueKind("best_before") || lot.Days >= 0 {
+		t.Fatalf("add a batch: %d %s", rec.Code, rec.Body.String())
+	}
+	var lots PantryLotList
+	rec = do(h, "GET", g+"/lots?within=7", ct.Token, nil)
+	read(rec.Body.Bytes(), &lots)
+	if rec.Code != 200 || len(lots.Lots) != 1 {
+		t.Fatalf("use soon: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := do(h, "GET", g+"/lots?within=x", ct.Token, nil); rec.Code != 400 {
+		t.Fatalf("a bad within: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/lots/"+lot.Id+"/close", rt1.Token, map[string]any{"how": "expired"}); rec.Code != 400 {
+		t.Fatalf("a reason from the list: %d", rec.Code)
+	}
+	rec = do(h, "POST", g+"/lots/"+lot.Id+"/close", rt1.Token, map[string]any{"how": "discarded"})
+	var closed PantryLotClosed
+	read(rec.Body.Bytes(), &closed)
+	if rec.Code != 200 || closed.Item.Quantity != 300 {
+		t.Fatalf("close a batch: %d %s", rec.Code, rec.Body.String())
+	}
 	if rec := do(h, "DELETE", g+"/"+it.Id, ct.Token, nil); rec.Code != 403 {
 		t.Fatalf("a child removed stock: %d", rec.Code)
 	}

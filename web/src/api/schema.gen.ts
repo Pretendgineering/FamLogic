@@ -2140,6 +2140,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/dietary-swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The group's food swap list
+         * @description The group's own list of instead-of-X-use-Y swaps. It starts empty; FamLogic ships none. Anyone who may view dietary information sees it.
+         */
+        get: operations["listDietarySwaps"];
+        put?: never;
+        /**
+         * Add a swap
+         * @description Needs the right to change shared dietary information. A swap is only a suggestion beside a flagged ingredient: it never clears a conflict or makes a meal safe.
+         */
+        post: operations["addDietarySwap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/dietary-swaps/{swapId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                swapId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a swap
+         * @description Meals that already record the swap keep what they recorded.
+         */
+        delete: operations["deleteDietarySwap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/dietary-tags/{tagId}": {
         parameters: {
             query?: never;
@@ -7678,6 +7727,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/meals/{mealId}/swaps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use one ingredient instead of another on this meal
+         * @description Records on this one meal that an ingredient of its recipe is swapped for another. It changes this meal's shopping lines only; the recipe is not edited and a dietary warning on the meal is not cleared. A second swap for the same ingredient replaces the first.
+         */
+        post: operations["setMealSwap"];
+        /** Take a swap off this meal */
+        delete: operations["clearMealSwap"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/meals/{mealId}": {
         parameters: {
             query?: never;
@@ -7771,6 +7844,74 @@ export interface paths {
          * @description Keeps its history. Needs edit_shared.
          */
         delete: operations["retirePantryItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/pantry/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Batches with their dates, soonest first
+         * @description Open batches only. A use-by day and a best-before day are kept apart. Use within to keep only those due in that many days or already past. A day passing never removes stock. Needs view on pantry.
+         */
+        get: operations["listPantryLots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/pantry/{itemId}/lots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a batch of an item with its dates
+         * @description Adds no stock; record the purchase separately. Needs a quantity and a use-by or best-before day. Needs edit_shared.
+         */
+        post: operations["addPantryLot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/pantry/lots/{lotId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                lotId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a batch on purpose
+         * @description Used, discarded, donated or frozen. Stock goes down by the batch's quantity, or by what is left if that is less, with the same reason. Needs edit_shared.
+         */
+        post: operations["closePantryLot"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -13578,6 +13719,8 @@ export interface components {
             category?: string;
             /** @description The record the alert is about. Left out unless the preview level is full. */
             recordRef?: string;
+            /** @description For a chat alert, how many messages in that conversation are still unread when the device asks. Left out when the category is hidden and for every other kind of alert. */
+            count?: number;
         };
         NotificationList: {
             items: components["schemas"]["NotificationItem"][];
@@ -14255,12 +14398,32 @@ export interface components {
             label: string;
             kind: string;
             level: string;
+            /** @description The group's own swaps for this ingredient, from its swap list. They sit beside the conflict and never clear it. */
+            swaps?: components["schemas"]["DietarySwap"][];
+        };
+        DietarySwap: {
+            id: string;
+            insteadOf: string;
+            use: string;
+            note: string;
+            by: string;
+        };
+        DietarySwapList: {
+            swaps: components["schemas"]["DietarySwap"][];
+            note: string;
+        };
+        AddDietarySwapRequest: {
+            insteadOf: string;
+            use: string;
+            note?: string;
         };
         DietaryCheckResult: {
             conflicts: components["schemas"]["DietaryConflict"][];
             unchecked: string[];
             diners: number;
             note: string;
+            /** @description Set when any conflict carries swaps: says a swap is from the group's own list and does not make a meal safe. */
+            swapNote?: string;
         };
         MaintenanceRule: {
             id: string;
@@ -14966,7 +15129,7 @@ export interface components {
         };
         ChecklistTemplateLink: {
             /** @enum {string} */
-            kind: "event_series" | "event_calendar" | "event_category";
+            kind: "event_series" | "event_calendar" | "event_category" | "arrival_place";
             value: string;
         };
         ChecklistTemplate: {
@@ -16856,6 +17019,16 @@ export interface components {
             cookId?: string;
             /** @description A later revision of the recipe exists */
             newerRev?: number;
+            /** @description Ingredients this one meal uses instead of the recipe's. They change this meal's shopping lines only and never clear a dietary warning. */
+            swaps?: components["schemas"]["MealSwap"][];
+        };
+        MealSwap: {
+            insteadOf: string;
+            use: string;
+        };
+        SetMealSwapRequest: {
+            insteadOf: string;
+            use: string;
         };
         MealList: {
             meals: components["schemas"]["Meal"][];
@@ -16886,6 +17059,8 @@ export interface components {
             unit?: string;
             toTaste?: boolean;
             meals: string[];
+            /** @description The recipe's own ingredient, when a meal swaps it for this one */
+            swappedFor?: string;
         };
         MealShoppingPreview: {
             lines: components["schemas"]["MealPreviewLine"][];
@@ -17098,6 +17273,54 @@ export interface components {
             category?: string;
             /** Format: double */
             quantity: number;
+        };
+        PantryLot: {
+            id: string;
+            itemId: string;
+            /** @description The item's name. */
+            name: string;
+            unit?: string;
+            /** Format: double */
+            quantity: number;
+            /** @description A day. A use-by day, kept apart from best before. */
+            useBy?: string;
+            /** @description A day. */
+            bestBefore?: string;
+            boughtOn?: string;
+            openedOn?: string;
+            note?: string;
+            /** @description The earlier of the two days. Left out when there is none. */
+            due?: string;
+            /**
+             * @description Which of the two the due day is.
+             * @enum {string}
+             */
+            dueKind?: "use_by" | "best_before";
+            /** @description Days from today to the due day; below zero is past. */
+            days: number;
+        };
+        PantryLotList: {
+            lots: components["schemas"]["PantryLot"][];
+        };
+        AddPantryLotRequest: {
+            /**
+             * Format: double
+             * @description More than zero.
+             */
+            quantity: number;
+            useBy?: string;
+            bestBefore?: string;
+            boughtOn?: string;
+            openedOn?: string;
+            note?: string;
+        };
+        ClosePantryLotRequest: {
+            /** @enum {string} */
+            how: "used" | "discarded" | "donated" | "frozen";
+        };
+        PantryLotClosed: {
+            lot: components["schemas"]["PantryLot"];
+            item: components["schemas"]["PantryItem"];
         };
         PantryList: {
             items: components["schemas"]["PantryItem"][];
@@ -18051,6 +18274,8 @@ export interface components {
             identifySeconds?: number;
             /** @description The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify. */
             identifyComplete?: boolean;
+            /** @description Only these members are offered at this screen, such as the children of a kids tablet. Left out or empty means everyone who has a PIN. Needs identify. */
+            identifyPeople?: string[];
         };
         Display: {
             id: string;
@@ -25628,6 +25853,165 @@ export interface operations {
                 };
             };
             /** @description No such group, person or tag, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listDietarySwaps: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The swaps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietarySwapList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addDietarySwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddDietarySwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The swap. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DietarySwap"];
+                };
+            };
+            /** @description Not valid, or already on the list. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteDietarySwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                swapId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or swap, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -44122,6 +44506,122 @@ export interface operations {
             };
         };
     };
+    setMealSwap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMealSwapRequest"];
+            };
+        };
+        responses: {
+            /** @description The meal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Not valid, or the ingredient is not in the recipe. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or meal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    clearMealSwap: {
+        parameters: {
+            query: {
+                /** @description The recipe's own ingredient that was swapped. */
+                insteadOf: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+                mealId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meal"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group or meal, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     removeMeal: {
         parameters: {
             query?: never;
@@ -44442,6 +44942,192 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listPantryLots: {
+        parameters: {
+            query?: {
+                within?: number;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantryLotList"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addPantryLot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddPantryLotRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantryLot"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not found, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    closePantryLot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                lotId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClosePantryLotRequest"];
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PantryLotClosed"];
+                };
             };
             /** @description Not valid. */
             400: {

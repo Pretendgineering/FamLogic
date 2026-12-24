@@ -115,6 +115,9 @@ type Service struct {
 	Zone func(ctx context.Context, group, member string) string
 	// PlaceKnown says whether a person may see a saved place, so a task is only tied to one they can. Nil accepts none.
 	PlaceKnown func(ctx context.Context, a records.Actor, place string) bool
+	// ChoreFor says whether a task is a chore and whether it is still to do for a person right now. A chore tied to a place is
+	// reminded on arrival only for the person who has an open occurrence to do. Nil treats every task as an ordinary one.
+	ChoreFor func(ctx context.Context, group, taskID, member string) (isChore, mine bool)
 	// Events hears that a task was made or finished, by id and kind only; nil turns it off.
 	Events interface {
 		Emit(ctx context.Context, groupID, kind, recordID string)
