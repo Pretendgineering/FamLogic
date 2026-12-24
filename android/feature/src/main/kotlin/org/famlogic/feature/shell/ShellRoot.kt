@@ -97,18 +97,20 @@ fun ShellContent(state: ShellState, home: HomeState, model: ShellModel, systemDa
     Row(Modifier.fillMaxSize().background(Fam.colors.bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
       Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-            Row(
+            // Before sign-in the app's name sits at the top; once signed in every screen has its own title, so nothing crowds it.
+            if (state.screen !is Screen.Main) Row(
                 Modifier.fillMaxWidth().padding(horizontal = Fam.space(4), vertical = Fam.space(3)),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 FamText("FamLogic", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
-                // Once signed in, Appearance is a part of Groups; before that it is here.
-                if (state.screen !is Screen.Main) FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
+                FamButton(if (showAppearance) "Done" else "Appearance", onClick = { showAppearance = !showAppearance }, kind = ButtonKind.Secondary)
             }
             if (state.screen is Screen.Main) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = Fam.space(4)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
-                    if (sync.offline) OfflineBanner(sync.pending) else LiveLine(sync)
+                // Live updates are only mentioned when they are not working; a plain working connection says nothing.
+                val quiet = sync.live == org.famlogic.core.sync.LiveState.Live || (sync.live == org.famlogic.core.sync.LiveState.Connecting && !sync.offline)
+                if (sync.offline || !quiet || sync.rejected > 0) Column(Modifier.fillMaxWidth().padding(start = Fam.space(4), end = Fam.space(4), top = Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(1))) {
+                    if (sync.offline) OfflineBanner(sync.pending) else if (!quiet) LiveLine(sync)
                     if (sync.rejected > 0) RejectedChanges(model.sync.rejectedChanges(), model.sync::dismiss)
                 }
             }
