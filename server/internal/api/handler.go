@@ -298,7 +298,7 @@ func Handler(d Deps) http.Handler {
 		if d.Tasks != nil && d.Groups != nil {
 			taskRoutes(mux, d.Identity, d.Groups, d.Tasks, d.AgentAuth)
 			if d.MCP != nil {
-				mcpRoutes(mux, d.Groups, d.MCP, d.Tasks, d.Calendar, d.Meals)
+				mcpRoutes(mux, d.Groups, d.MCP, d.Tasks, d.Calendar, d.Meals, d.Recipes, d.Pantry)
 			}
 			if tt, ok := d.Tasks.(TemplateService); ok {
 				templateRoutes(mux, d.Identity, d.Groups, tt)
@@ -415,7 +415,7 @@ func Handler(d Deps) http.Handler {
 			displayRoutes(mux, d.Identity, d.Groups, d.Displays)
 		}
 		if d.Recipes != nil && d.Groups != nil {
-			recipeRoutes(mux, d.Identity, d.Groups, d.Recipes)
+			recipeRoutes(mux, d.Identity, d.Groups, d.Recipes, d.AgentAuth)
 		}
 		if d.Meals != nil && d.Groups != nil {
 			mealRoutes(mux, d.Identity, d.Groups, d.Meals, d.AgentAuth)
@@ -427,7 +427,7 @@ func Handler(d Deps) http.Handler {
 			storeRoutes(mux, d.Identity, d.Groups, d.Stores)
 		}
 		if d.Pantry != nil && d.Groups != nil {
-			pantryRoutes(mux, d.Identity, d.Groups, d.Pantry, d.MealHandoff)
+			pantryRoutes(mux, d.Identity, d.Groups, d.Pantry, d.MealHandoff, d.AgentAuth)
 		}
 		if d.Tools != nil && d.Groups != nil {
 			toolRoutes(mux, d.Identity, d.Groups, d.Tools)
