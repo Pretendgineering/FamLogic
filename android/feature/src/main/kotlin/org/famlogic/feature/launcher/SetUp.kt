@@ -1,5 +1,6 @@
 package org.famlogic.feature.launcher
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,11 +13,21 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -36,7 +47,6 @@ import org.famlogic.core.ui.FamTextStyle
 
 /** Line icons on the 24 grid, in the same style as the rest of the app. */
 private object SetupIcons {
-    val house = listOf("M3 11l9-8 9 8", "M5 10v10h14V10", "M10 20v-6h4v6")
     val phone = listOf("M7 3h10a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z", "M11 18h2")
     val bigText = listOf("M3 19l5-14 5 14", "M4.8 14h6.4", "M15 19l3-8 3 8", "M16 17h4")
     val child = listOf("M12 7m-3 0a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M6 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2")
@@ -46,6 +56,28 @@ private object SetupIcons {
         DeviceKind.Easy -> bigText
         DeviceKind.Kids -> child
         DeviceKind.Display -> tv
+    }
+}
+
+/**
+ * FamLogic's own mark: a house with a second house behind it at the upper right, see-through, white on the brand
+ * purple. The same drawing as the app icon (tools/icons/generate.mjs), in its 64 by 64 box.
+ */
+@Composable
+fun FamLogicMark(size: androidx.compose.ui.unit.Dp, modifier: Modifier = Modifier) {
+    val front = remember { PathParser().parsePathString("M11 34L27 20L43 34M15 31V50H39V31").toPath() }
+    val back = remember { PathParser().parsePathString("M21 26L37 12L53 26M25 23V42H49V23").toPath() }
+    val join = remember { PathParser().parsePathString("M27 20L37 12M15 50L25 42M39 50L49 42M43 34L53 26M11 34L21 26").toPath() }
+    Canvas(modifier.size(size).semantics { contentDescription = "FamLogic" }) {
+        val k = this.size.width / 64f
+        drawCircle(Color(0xFF6F5AA8))
+        withTransform({ scale(k, k, pivot = Offset.Zero) }) {
+            fun line(p: androidx.compose.ui.graphics.Path, w: Float, a: Float) =
+                drawPath(p, Color.White.copy(alpha = a), style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            line(join, 1.4f, 0.6f)
+            line(back, 2f, 0.7f)
+            line(front, 2.6f, 1f)
+        }
     }
 }
 
@@ -61,7 +93,7 @@ fun SetupFrame(step: Int, of: Int, modifier: Modifier = Modifier, maxWidth: Int 
             verticalArrangement = Arrangement.spacedBy(Fam.space(3)),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
-                FamIcon(SetupIcons.house, size = 32.dp, color = Fam.colors.accent)
+                FamLogicMark(40.dp)
                 FamText("FamLogic", style = FamTextStyle.Title, modifier = Modifier.semantics { heading() })
             }
             FamText("Step $step of $of", style = FamTextStyle.Hint, color = Fam.colors.muted)
@@ -93,7 +125,7 @@ fun SetUpDevice(onChoose: (DeviceKind) -> Unit, modifier: Modifier = Modifier, s
                 }
             }
         }
-        FamText("You can change this later at the top of Groups.", style = FamTextStyle.Hint, color = Fam.colors.muted)
+        FamText("You can change this later. Open Groups and look for This device at the top.", style = FamTextStyle.Hint, color = Fam.colors.muted)
     }
 }
 

@@ -30,7 +30,7 @@ import org.famlogic.core.ui.FamText
 fun ChooseDevice(
     model: LauncherModel, groupId: String, apps: List<AppInfo>, onSkip: () -> Unit, modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null, zone: String = java.util.TimeZone.getDefault().id, defaultName: String = "Tablet",
-    step: Int = 3, of: Int = 4, onBeforeAdd: () -> Unit = {}, onAdded: () -> Unit = {}, onAddFailed: () -> Unit = {},
+    step: Int = 3, of: Int = 4, onBeforeAdd: () -> Unit = {}, onAdded: () -> Unit = {}, onAddFailed: () -> Unit = {}, canSkip: Boolean = false,
 ) {
     val s by model.state.collectAsState()
     LaunchedEffect(groupId) { model.chooseFrom(groupId); model.loadPeople(groupId) }
@@ -53,7 +53,9 @@ fun ChooseDevice(
         } else if (s.choices.isEmpty()) FamCard(title = "Add this tablet") {
             FamText("A grown-up signs in on this tablet to add it. If you are the grown-up, go back and sign in with your own account.", color = Fam.colors.muted)
         }
-        FamButton("None of these. Use this device without rules.", onSkip, kind = ButtonKind.Secondary)
+        // Only a Group Admin may drop the rules: a child who is signed in here must not be able to skip them.
+        if (canSkip) FamButton("None of these. Use this device without rules.", onSkip, kind = ButtonKind.Secondary)
+        else FamText("To use this tablet without rules, ask a grown-up to sign in and choose that.", color = Fam.colors.muted)
         onBack?.let { FamButton("Back to what this device is", it, kind = ButtonKind.Secondary) }
     }
 }

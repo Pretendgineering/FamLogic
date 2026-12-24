@@ -281,6 +281,7 @@ class LauncherActivity : ComponentActivity() {
                         SetupStep.ChooseChildDevice -> ChooseDevice(vm.launcher, shell.activeGroupId!!, installed.list(),
                             onSkip = { skipped = true; kindStore.setKind(DeviceKind.Personal); kind = DeviceKind.Personal },
                             onBack = { kindStore.clear(); kind = null; homeAsked = false },
+                            canSkip = shell.groups.firstOrNull { it.groupId == shell.activeGroupId }?.isGroupAdmin == true,
                             defaultName = android.os.Build.MODEL ?: "Tablet",
                             onBeforeAdd = { kindStore.setHandOver(HandOver.Adding) },
                             onAdded = { kindStore.setHandOver(HandOver.SignOut); hand = HandOver.SignOut },
