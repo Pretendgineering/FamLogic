@@ -11,6 +11,7 @@
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import AlbumsPanel from './AlbumsPanel.svelte';
+  import NoticesPanel from './NoticesPanel.svelte';
   import PinCard from './PinCard.svelte';
   import { hhmm, minutes, weekdayNames } from '../timelines/words';
   import { moduleWords, parseSize, placeable, ruleWords, viewerModules, type Offered } from './words';
@@ -294,6 +295,8 @@
     </ul>
   {/if}
   {#if canManage}<div class="top"><Button onclick={newScreen}>Add a screen</Button></div>{/if}
+
+  {#if screens.length > 0 && canMake}<NoticesPanel {api} {group} {screens} />{/if}
 
   <PinCard {api} {group} />
   <AlbumsPanel {api} {group} {albums} {sources} canMake={canMakeAlbum} onchange={() => void load()} />

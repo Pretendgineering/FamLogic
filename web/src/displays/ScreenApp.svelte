@@ -85,6 +85,20 @@
     }
   }
 
+  // Messages and quiet time sent to this screen from someone's phone. Checked often, since they last only minutes.
+  let notices = $state<{ id: string; kind: string; text?: string; endsAt: string }[]>([]);
+  async function loadNotices() {
+    if (!token) return;
+    try {
+      notices = (await api.screenNotices()).notices;
+    } catch {
+      // Keep what is showing; the expiry time still ends it.
+    }
+  }
+  const live = $derived(notices.filter((n) => new Date(n.endsAt) > now));
+  const messages = $derived(live.filter((n) => n.kind === 'message'));
+  const quiet = $derived(live.some((n) => n.kind === 'quiet'));
+
   let announcements = $state<BoardNotice[]>([]);
   let announceAt = $state(0);
   async function loadAnnouncements(sc: DisplayScreen) {
@@ -118,6 +132,7 @@
       screen = await api.displayScreen();
       await loadDayBar(screen);
       await loadAnnouncements(screen);
+      await loadNotices();
       refreshNo += 1;
       message = '';
     } catch (e) {
@@ -141,7 +156,7 @@
   );
   const page = $derived(profile?.pages[index]);
   const night = $derived(profile ? isNight(profile.dimming, now, zone) : false);
-  const nightMode = $derived(night ? (profile?.dimming.nightMode ?? 'dim') : '');
+  const nightMode = $derived(quiet ? 'clock' : night ? (profile?.dimming.nightMode ?? 'dim') : '');
   // The profile may fix light or dark, or make the screen light by day; the screen follows it on its own page only.
   const scheme = $derived(profile ? schemeNow(profile.appearance, now, zone) : '');
   $effect(() => {
@@ -180,6 +195,7 @@
     timers.push(setInterval(() => (now = new Date()), 1000));
     timers.push(setInterval(() => void poll(), 3000));
     timers.push(setInterval(() => void refresh(), 60_000));
+    timers.push(setInterval(() => void loadNotices(), 10_000));
     timers.push(setInterval(() => (announceAt += 1), 12_000));
     timers.push(
       setInterval(() => {
@@ -285,6 +301,11 @@
       {/if}
     </div>
   {/if}
+  {#if token && messages.length > 0}
+    <aside class="message" role="alert" aria-live="assertive">
+      {#each messages as m (m.id)}<p>{m.text}</p>{/each}
+    </aside>
+  {/if}
   {#if token && screen?.viewer.identify && profile}<WhoIsHere {api} canComplete={screen.viewer.identifyComplete === true} />{/if}
   {#if dim && profile && nightMode !== 'off'}<div class="dim" aria-hidden="true"></div>{/if}
   {#if message && token}<p class="note" role="status">{message}</p>{/if}
@@ -319,6 +340,8 @@
   .frame[data-size='large'] .bar { height: 1.4em; }
   .fill { position: absolute; inset: 0 auto 0 0; background: var(--c-accent, var(--c-text)); }
   .tick { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--c-line); }
+  .message { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 8; width: min(80vw, 1100px); display: grid; gap: var(--s3); text-align: center; background: var(--c-surface); border: 3px solid var(--c-accent); border-radius: var(--r-tile); box-shadow: var(--shadow-lg); padding: var(--s5); overflow-wrap: anywhere; }
+  .message p { margin: 0; font-family: var(--serif); font-weight: 700; font-size: 2.4em; line-height: 1.2; }
   .announce { z-index: 6; position: absolute; left: var(--s3); right: var(--s3); top: var(--s3); display: grid; gap: var(--s1); background: var(--c-surface); border: 3px solid var(--c-text); border-radius: var(--r-tile); padding: var(--s3); font-size: 1.6em; box-shadow: var(--shadow-lg); overflow-wrap: anywhere; }
   .announce[data-urgent='true'] { border-width: 6px; }
   .announce small { color: var(--c-muted); font-size: 0.6em; }
