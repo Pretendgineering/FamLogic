@@ -8243,6 +8243,9 @@ type DisplayProfile struct {
 	Schedule    []DisplayRule      `json:"schedule"`
 	TextScale   int                `json:"textScale"`
 
+	// Theme The colour theme this screen wears, by the ids in the design tokens. Left out means Default.
+	Theme *string `json:"theme,omitempty"`
+
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`
 	Version  int64              `json:"version"`
@@ -8294,6 +8297,9 @@ type DisplayScreenProfile struct {
 	Rotation    DisplayRotation    `json:"rotation"`
 	Schedule    []DisplayRule      `json:"schedule"`
 	TextScale   int                `json:"textScale"`
+
+	// Theme The colour theme this screen wears, by the ids in the design tokens. Left out means Default.
+	Theme *string `json:"theme,omitempty"`
 
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`
@@ -12888,6 +12894,9 @@ type SaveDisplayProfileRequest struct {
 	Rotation    DisplayRotation    `json:"rotation"`
 	Schedule    []DisplayRule      `json:"schedule"`
 	TextScale   int                `json:"textScale"`
+
+	// Theme The colour theme this screen wears, by the ids in the design tokens. Left out means Default.
+	Theme *string `json:"theme,omitempty"`
 
 	// Timeline The persistent daily bar. A clock showing time passing, never a measure of tasks done.
 	Timeline DisplayTimelineBar `json:"timeline"`

@@ -14,23 +14,59 @@ import android.widget.TextView
 
 /**
  * How the TV app's own two screens (the server address and "cannot reach the server") look, from the master
- * style guide (docs/Style-Guide.md, sections 2 to 4 and 10): the Default theme's dark colours, serif headings,
+ * style guide (docs/Style-Guide.md, sections 2 to 4 and 10): the chosen theme's colours (the Default dark until a paired screen has shown another), serif headings,
  * round buttons, soft fields, a raised card, text one and a half to two times the phone sizes, and a clear
  * accent outline on whatever the remote has selected. The paired screen itself is the web page, which draws
  * its own look. The colours are the Default dark values in `contracts/design/tokens.yaml`.
  */
 internal object TvLook {
-    private const val BG = 0xFF302D3C.toInt()
-    private const val SURFACE = 0xFF3A364A.toInt()
-    private const val SURFACE_2 = 0xFF49455D.toInt()
-    private const val TEXT = 0xFFECEBF3.toInt()
-    private const val MUTED = 0xFFB9B6CA.toInt()
-    private const val LINE = 0xFF5A5573.toInt()
-    private const val ACCENT = 0xFFB8A3E3.toInt()
-    private const val ON_ACCENT = 0xFF231B3A.toInt()
-    private const val DANGER = 0xFFE8869A.toInt()
+    /** The colours of one theme and scheme, from `contracts/design/tokens.yaml` through the generated tokens. */
+    class Palette(val bg: Int, val surface: Int, val surface2: Int, val text: Int, val muted: Int, val line: Int, val accent: Int, val onAccent: Int, val danger: Int)
 
-    const val BACKGROUND = BG
+    const val DEFAULT_THEME = "dracula"
+    const val DEFAULT_SCHEME = "dark"
+
+    /** The palette for a theme id and a scheme (light or dark). An id nobody knows falls back to the default, never to a guess. */
+    fun paletteOf(theme: String?, scheme: String?): Palette {
+        val t = org.famlogic.core.design.Tokens.themes[theme] ?: org.famlogic.core.design.Tokens.themes.getValue(DEFAULT_THEME)
+        val c = t[scheme] ?: t.getValue(DEFAULT_SCHEME)
+        fun v(name: String) = c.getValue(name).toInt()
+        return Palette(v("bg"), v("surface"), v("surface-2"), v("text"), v("muted"), v("line"), v("accent"), v("on-accent"), v("danger"))
+    }
+
+    /** The script that asks the paired page which theme and scheme it is wearing. */
+    const val ASK_PAGE = "(function(){var d=document.documentElement.dataset;return (d.theme||'')+'|'+(d.scheme||'')})()"
+
+    /**
+     * What the page answered, as `theme` and `scheme`, or null when it is not a known theme with light or dark.
+     * The answer comes back as a quoted JSON string, and only ids from the design tokens are ever kept.
+     */
+    fun parseLook(answer: String?): Pair<String, String>? {
+        val raw = answer?.trim()?.removeSurrounding("\"") ?: return null
+        val parts = raw.split('|')
+        if (parts.size != 2) return null
+        val (theme, scheme) = parts
+        if (theme !in org.famlogic.core.design.Tokens.themes || (scheme != "light" && scheme != "dark")) return null
+        return theme to scheme
+    }
+
+    private var p = paletteOf(DEFAULT_THEME, DEFAULT_SCHEME)
+
+    /** Choose the look for the screens drawn from here on: what the paired screen last wore, or the Default dark. */
+    fun use(theme: String?, scheme: String?) {
+        p = paletteOf(theme, scheme)
+    }
+
+    val background get() = p.bg
+    private val BG get() = p.bg
+    private val SURFACE get() = p.surface
+    private val SURFACE_2 get() = p.surface2
+    private val TEXT get() = p.text
+    private val MUTED get() = p.muted
+    private val LINE get() = p.line
+    private val ACCENT get() = p.accent
+    private val ON_ACCENT get() = p.onAccent
+    private val DANGER get() = p.danger
 
     private fun Context.px(dp: Int) = (dp * resources.displayMetrics.density).toInt()
 
