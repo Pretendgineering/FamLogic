@@ -37840,6 +37840,7 @@ components:
           type: array
           description: "Each person's own total on a count goal, only with the breakdown on, in member order and never ranked."
           items: {$ref: '#/components/schemas/TrackerContribution'}
+        routine: {type: string, description: "The routine this count follows: each finished run adds one for the day. Left out when it is filled by hand."}
     TrackerShare:
       type: object
       required: [member, canAdd]
@@ -38174,6 +38175,7 @@ components:
           type: array
           description: "Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them."
           items: {$ref: '#/components/schemas/TrackerMilestone'}
+        routine: {type: string, description: "Follow one of the group's routines (counts only). Leaving it out keeps what is there; an empty string stops following."}
     TrackerEntryRequest:
       type: object
       required: [value]

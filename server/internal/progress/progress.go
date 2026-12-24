@@ -70,7 +70,9 @@ type Tracker struct {
 	Breakdown     bool           `json:"breakdown,omitempty"`
 	Milestones    []MilestoneRow `json:"milestones,omitempty"`
 	Contributions []Contribution `json:"contributions,omitempty"`
-	mine          *Share         // the viewer's own share of a private goal, when it is shared with them
+	// Routine is the routine this count follows (S26 task 6, Proposed): each finished run adds one for the day.
+	Routine string `json:"routine,omitempty"`
+	mine    *Share // the viewer's own share of a private goal, when it is shared with them
 }
 
 // Share is a person a goal is shared with and whether they may add to it.
@@ -124,6 +126,8 @@ type Input struct {
 	Contribute string
 	Breakdown  *bool
 	Milestones []Milestone
+	// Routine links a count to one of the maker's routines. On an update, nil keeps it and an empty string unlinks.
+	Routine *string
 }
 
 // Service runs the tracker.
@@ -199,6 +203,9 @@ func (in *Input) check() error {
 	if in.Deadline != "" && !validDay(in.Deadline) {
 		return fmt.Errorf("%w: the deadline is a date", ErrBad)
 	}
+	if in.Routine != nil && *in.Routine != "" && in.Kind != KindCount {
+		return fmt.Errorf("%w: only a count can follow a routine", ErrBad)
+	}
 	if in.Contribute == "" {
 		in.Contribute = "editors"
 	}
@@ -264,6 +271,13 @@ func (s *Service) Create(ctx context.Context, a records.Actor, in Input) (Tracke
 			return Tracker{}, err
 		}
 	}
+	routine := ""
+	if in.Routine != nil {
+		routine = *in.Routine
+	}
+	if err := s.checkRoutine(ctx, a.GroupID, routine); err != nil {
+		return Tracker{}, err
+	}
 	id := ids.New("pt", s.now())
 	var target any
 	if in.Target != nil {
@@ -274,8 +288,8 @@ func (s *Service) Create(ctx context.Context, a records.Actor, in Input) (Tracke
 		return Tracker{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO progress_trackers (id, group_id, owner_id, name, unit, kind, target, direction, deadline, audience, created_at, contribute, breakdown) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		id, a.GroupID, me, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, aud, s.now().UTC().Format(time.RFC3339), in.Contribute, b2i(in.Breakdown != nil && *in.Breakdown)); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO progress_trackers (id, group_id, owner_id, name, unit, kind, target, direction, deadline, audience, created_at, contribute, breakdown, routine_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		id, a.GroupID, me, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, aud, s.now().UTC().Format(time.RFC3339), in.Contribute, b2i(in.Breakdown != nil && *in.Breakdown), routine); err != nil {
 		return Tracker{}, err
 	}
 	if err := s.writeGoal(ctx, tx, id, in); err != nil {
@@ -335,8 +349,8 @@ func (s *Service) load(ctx context.Context, a records.Actor, me, id string) (Tra
 	var t Tracker
 	var target sql.NullFloat64
 	var breakdown int
-	err := s.DB.QueryRowContext(ctx, `SELECT id, owner_id, name, unit, kind, target, direction, deadline, audience, contribute, breakdown FROM progress_trackers WHERE id = ? AND group_id = ? AND archived_at IS NULL`, id, a.GroupID).
-		Scan(&t.ID, &t.OwnerID, &t.Name, &t.Unit, &t.Kind, &target, &t.Direction, &t.Deadline, &t.Audience, &t.Contribute, &breakdown)
+	err := s.DB.QueryRowContext(ctx, `SELECT id, owner_id, name, unit, kind, target, direction, deadline, audience, contribute, breakdown, routine_id FROM progress_trackers WHERE id = ? AND group_id = ? AND archived_at IS NULL`, id, a.GroupID).
+		Scan(&t.ID, &t.OwnerID, &t.Name, &t.Unit, &t.Kind, &target, &t.Direction, &t.Deadline, &t.Audience, &t.Contribute, &breakdown, &t.Routine)
 	t.Breakdown = breakdown == 1
 	if errors.Is(err, sql.ErrNoRows) {
 		return Tracker{}, ErrNotFound
@@ -649,6 +663,12 @@ func (s *Service) Update(ctx context.Context, a records.Actor, id string, in Inp
 	if in.Breakdown == nil {
 		in.Breakdown = &t.Breakdown
 	}
+	if in.Routine == nil {
+		in.Routine = &t.Routine
+	}
+	if err := s.checkRoutine(ctx, a.GroupID, *in.Routine); err != nil {
+		return Tracker{}, err
+	}
 	if err := in.check(); err != nil {
 		return Tracker{}, err
 	}
@@ -671,7 +691,7 @@ func (s *Service) Update(ctx context.Context, a records.Actor, id string, in Inp
 		return Tracker{}, err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE progress_trackers SET name = ?, unit = ?, kind = ?, target = ?, direction = ?, deadline = ?, contribute = ?, breakdown = ? WHERE id = ?`, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, in.Contribute, b2i(*in.Breakdown), id); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE progress_trackers SET name = ?, unit = ?, kind = ?, target = ?, direction = ?, deadline = ?, contribute = ?, breakdown = ?, routine_id = ? WHERE id = ?`, in.Name, in.Unit, in.Kind, target, in.Direction, in.Deadline, in.Contribute, b2i(*in.Breakdown), *in.Routine, id); err != nil {
 		return Tracker{}, err
 	}
 	if err := s.writeGoal(ctx, tx, id, in); err != nil {
@@ -750,4 +770,49 @@ func (s *Service) today(ctx context.Context, group, member string) string {
 		}
 	}
 	return s.now().In(loc).Format("2006-01-02")
+}
+
+// checkRoutine says a linked routine exists in the group. Empty means no link.
+func (s *Service) checkRoutine(ctx context.Context, group, routine string) error {
+	if routine == "" {
+		return nil
+	}
+	var n int
+	if err := s.DB.QueryRowContext(ctx, `SELECT COUNT(*) FROM routines WHERE id = ? AND group_id = ? AND kind = 'routine' AND retired_at IS NULL`, routine, group).Scan(&n); err != nil {
+		return err
+	}
+	if n == 0 {
+		return fmt.Errorf("%w: choose a routine of this group", ErrBad)
+	}
+	return nil
+}
+
+// RoutineDone adds one for the day to each of the member's count trackers that follow the routine. A run counts
+// once however often it is ticked and unticked, and nothing is taken away later: a gentle count has no penalty.
+func (s *Service) RoutineDone(ctx context.Context, group, member, routineID, runID string, at time.Time) error {
+	rows, err := s.DB.QueryContext(ctx, `SELECT id FROM progress_trackers WHERE group_id = ? AND owner_id = ? AND routine_id = ? AND kind = 'count' AND archived_at IS NULL`, group, member, routineID)
+	if err != nil {
+		return err
+	}
+	var tids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return err
+		}
+		tids = append(tids, id)
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	day := s.today(ctx, group, member)
+	for _, id := range tids {
+		if _, err := s.DB.ExecContext(ctx, `INSERT OR IGNORE INTO progress_entries (id, tracker_id, day, value, note, by_member, at) VALUES (?, ?, ?, 1, 'Routine done', ?, ?)`,
+			"pe-run-"+runID+"-"+id, id, day, member, at.UTC().Format(time.RFC3339)); err != nil {
+			return err
+		}
+	}
+	return nil
 }

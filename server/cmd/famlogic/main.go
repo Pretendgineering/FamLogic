@@ -366,6 +366,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}
 	routineSvc := &routines.Service{DB: db, Jobs: jobEngine, Allow: taskSvc.Allow, Away: awaySvc.At, Kind: dayProfileSvc.KindOn}
 	launcherSvc := &launcher.Service{DB: db, Allow: taskSvc.Allow, Enabled: toolSvc.Enabled, Day: dayProfileSvc.KindOn, Sources: &launcher.Live{DB: db, Timelines: timelineSvc, WakeClock: wakeSvc, Routines: routineSvc}}
+	routineSvc.Done = progressSvc.RoutineDone
 	routineSvc.Register()
 	calendarSvc.Routines = routineSvc
 	calendarSvc.Days = calendarDays{dayProfileSvc}

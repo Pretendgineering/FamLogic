@@ -12694,6 +12694,9 @@ type Tracker struct {
 	OwnerId    string                 `json:"ownerId"`
 	Reached    bool                   `json:"reached"`
 
+	// Routine The routine this count follows: each finished run adds one for the day. Left out when it is filled by hand.
+	Routine *string `json:"routine,omitempty"`
+
 	// SharedWith The people a private goal is shared with, in member order.
 	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`
 
@@ -12769,7 +12772,10 @@ type TrackerRequest struct {
 	// Milestones Up to ten labelled values along the way. Leaving it out keeps them; an empty list clears them.
 	Milestones *[]TrackerMilestone `json:"milestones,omitempty"`
 	Name       string              `json:"name"`
-	Shared     *bool               `json:"shared,omitempty"`
+
+	// Routine Follow one of the group's routines (counts only). Leaving it out keeps what is there; an empty string stops following.
+	Routine *string `json:"routine,omitempty"`
+	Shared  *bool   `json:"shared,omitempty"`
 
 	// SharedWith Share a private goal with these people. Needs the right to share. On a change, leaving it out keeps who it is shared with; an empty list clears it.
 	SharedWith *[]TrackerShare `json:"sharedWith,omitempty"`

@@ -32,6 +32,9 @@
   let picked = $state<Record<string, 'view' | 'add'>>({});
   let contribute = $state<'editors' | 'members'>('editors');
   let breakdown = $state(false);
+  // A count can follow one of the group's routines: each finished run adds one for the day.
+  let routines = $state<{ id: string; title: string }[]>([]);
+  let follows = $state('');
   let marks = $state<{ label: string; at: string }[]>([]);
   const named = (id: string) => members.find((m) => m.membershipId === id)?.displayName ?? 'Someone';
   let adding = $state<Tracker | null>(null);
@@ -51,6 +54,7 @@
   onMount(() => {
     void load();
     api.members(group.groupId).then((r) => (members = r.members)).catch(() => {});
+    api.routines(group.groupId).then((r) => (routines = r.routines.filter((x) => x.kind === 'routine' && !x.retired).map((x) => ({ id: x.id, title: x.title })))).catch(() => {});
   });
   $effect(() => {
     void refresh;
@@ -86,6 +90,7 @@
     picked = Object.fromEntries((t?.sharedWith ?? []).map((s) => [s.member, s.canAdd ? 'add' : 'view'])) as Record<string, 'view' | 'add'>;
     contribute = t?.contribute ?? 'editors';
     breakdown = t?.breakdown ?? false;
+    follows = t?.routine ?? '';
     marks = (t?.milestones ?? []).map((m) => ({ label: m.label, at: String(m.at) }));
   }
   function pick(id: string, to: '' | 'view' | 'add') {
@@ -112,7 +117,7 @@
     const isGroup = editing ? editing.audience === 'group' : who === 'group';
     const sharedWith = isGroup ? undefined : who === 'chosen' ? Object.entries(picked).map(([member, how]) => ({ member, canAdd: how === 'add' })) : [];
     const body = { name: name.trim(), unit: unit.trim() || undefined, kind, direction: kind === 'count' ? 'up' : direction, target: n, deadline: deadline || undefined, shared: isGroup,
-      sharedWith, contribute: isGroup ? contribute : undefined, breakdown: kind === 'count' ? breakdown : false, milestones } as const;
+      sharedWith, contribute: isGroup ? contribute : undefined, breakdown: kind === 'count' ? breakdown : false, milestones, routine: kind === 'count' ? follows : '' } as const;
     const e = editing;
     if (await act('save', () => api.saveTracker(group.groupId, e?.id ?? null, body as never))) making = false;
   }
@@ -222,6 +227,15 @@
           <option value="members">Every member who can see it</option>
         </select>
       </label>
+    {/if}
+    {#if kind === 'count' && routines.length}
+      <label class="f">Counts finished runs of a routine
+        <select bind:value={follows}>
+          <option value="">None, I add to it myself</option>
+          {#each routines as r (r.id)}<option value={r.id}>{r.title}</option>{/each}
+        </select>
+      </label>
+      <p class="quiet">Each time you finish every step of the routine, one is added for that day. Days you are away are skipped, not missed.</p>
     {/if}
     {#if kind === 'count'}
       <label class="check"><input type="checkbox" bind:checked={breakdown} /> Show what each person has added</label>
