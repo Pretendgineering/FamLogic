@@ -22,12 +22,14 @@
   import EventEditor from './EventEditor.svelte';
   import { wantedRecord } from '../search/plan';
   import { hintText, hintsOn } from './hints';
-  import { addDays, byDay, dayLabel, localFirstDay, localMidnight, monthGrid, monthLabel, moveAnchor, range, timeLabel, todayKey, weekDays, type View } from './dates';
+  import { addDays, byDay, dayLabel, listDays, localFirstDay, localMidnight, monthGrid, monthLabel, moveAnchor, range, timeLabel, todayKey, weekDays, type View } from './dates';
 
   let { api, group, refresh }: { api: Api; group: GroupMembership; refresh: number } = $props();
 
   const viewTabs = [
     { id: 'month', label: 'Month' },
+    { id: 'threeday', label: '3 days' },
+    { id: 'workweek', label: 'Work week' },
     { id: 'week', label: 'Week' },
     { id: 'day', label: 'Day' },
     { id: 'agenda', label: 'Agenda' },
@@ -36,7 +38,7 @@
   const firstDay = localFirstDay();
   const saved = localStorage.getItem('famlogic.calendar.view');
 
-  let view = $state<View>(saved === 'week' || saved === 'day' || saved === 'agenda' || saved === 'month' ? saved : 'month');
+  let view = $state<View>(saved === 'week' || saved === 'workweek' || saved === 'threeday' || saved === 'day' || saved === 'agenda' || saved === 'month' ? saved : 'month');
   let anchor = $state(todayKey());
   let calendars = $state<Calendar[]>([]);
   let hidden = $state<string[]>([]);
@@ -77,7 +79,7 @@
   const days = $derived(byDay(visible));
   const today = todayKey();
   const dayList = (k: string) => days.get(k) ?? [];
-  const shownDays = $derived(view === 'week' ? weekDays(anchor, firstDay) : view === 'day' ? [anchor] : Array.from({ length: 31 }, (_, i) => addDays(anchor, i)));
+  const shownDays = $derived(listDays(view, anchor, firstDay));
   const withEvents = $derived(shownDays.filter((d) => view !== 'agenda' || dayList(d).length > 0));
 
   const title = $derived.by(() => {

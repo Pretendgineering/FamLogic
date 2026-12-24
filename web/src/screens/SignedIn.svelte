@@ -32,13 +32,11 @@
   import MapScreen from '../map/Map.svelte';
   import SafetyScreen from '../safety/Safety.svelte';
   import ChatScreen from '../chat/Chat.svelte';
-  import Pantry from '../pantry/Pantry.svelte';
-  import Recipes from '../recipes/Recipes.svelte';
-  import Meals from '../meals/Meals.svelte';
   import Maintenance from '../maintenance/Maintenance.svelte';
   import Trips from '../trips/Trips.svelte';
   import Health from '../health/Health.svelte';
   import Ledger from '../ledger/Ledger.svelte';
+  import MealBook from '../meals/MealBook.svelte';
   import ProfileBook from '../profiles/ProfileBook.svelte';
   import Vault from '../profiles/Vault.svelte';
   import Appearance from './Appearance.svelte';
@@ -322,12 +320,12 @@
     {#key active.groupId}
       {#if openFeature === 'people'}<People {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'tools'}<Tools {api} group={active} refresh={changesSeen} />
-      {:else if openFeature === 'meals'}<Meals {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'meals'}<MealBook {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'map'}<MapScreen {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'chat'}<ChatScreen {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'safety'}<SafetyScreen {api} group={active} refresh={changesSeen} />
-      {:else if openFeature === 'pantry'}<Pantry {api} group={active} refresh={changesSeen} />
-      {:else if openFeature === 'recipes'}<Recipes {api} group={active} refresh={changesSeen} />
+      {:else if openFeature === 'pantry'}<MealBook {api} group={active} refresh={changesSeen} start="stock" />
+      {:else if openFeature === 'recipes'}<MealBook {api} group={active} refresh={changesSeen} start="recipes" />
       {:else if openFeature === 'profiles'}<ProfileBook {api} group={active} refresh={changesSeen} />
       {:else if openFeature === 'contacts'}<ProfileBook {api} group={active} refresh={changesSeen} start="contacts" />
       {:else if openFeature === 'health'}<Health {api} group={active} refresh={changesSeen} />
@@ -420,9 +418,9 @@
     .frame { display: flex; align-items: flex-start; }
     .content { flex: 1 1 0; padding: var(--s5) var(--s5) var(--s5) var(--s2); }
   }
-  .measure { max-width: 46rem; }
+  .measure { max-width: 64rem; }
   .back { display: inline-flex; align-items: center; min-height: var(--control-min); color: var(--c-text); text-decoration: underline; }
-  .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+  .features { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr)); }
   .feature { display: grid; gap: var(--s1); min-height: var(--control-min); padding: var(--s3) var(--s4); background: var(--c-surface-2); border-radius: var(--r-field); text-decoration: none; color: inherit; min-width: 0; overflow-wrap: anywhere; }
   .fhead { margin: var(--s4) 0 var(--s2); font-family: inherit; font-size: var(--font-hint); color: var(--c-muted); font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; }
   .feature:hover { background: var(--c-accent-soft); }

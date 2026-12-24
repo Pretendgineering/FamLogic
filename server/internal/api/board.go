@@ -27,6 +27,12 @@ type BoardService interface {
 	CanMake(ctx context.Context, a records.Actor) (shared, private bool, err error)
 }
 
+// BoardTakenDownService lists the notices taken down in the last 30 days and puts them back.
+type BoardTakenDownService interface {
+	TakenDown(ctx context.Context, a records.Actor, boardID string) ([]board.Notice, error)
+	PutBack(ctx context.Context, a records.Actor, id string) error
+}
+
 // BoardArchiveService lists the expired notices of a board. A board service that has it gets the archive route.
 type BoardArchiveService interface {
 	Archived(ctx context.Context, a records.Actor, boardID string) ([]board.Notice, error)
@@ -194,12 +200,38 @@ func boardRoutes(mux *http.ServeMux, id Identity, gs Groups, bs BoardService) {
 			writeJSON(w, http.StatusOK, out)
 		})
 	}
+	if td, ok := bs.(BoardTakenDownService); ok {
+		route("GET "+g+"/boards/{boardId}/notices/taken-down", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			list, err := td.TakenDown(r.Context(), a, r.PathValue("boardId"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			can, err := bs.CanInteract(r.Context(), a)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := BoardNoticeList{Notices: make([]BoardNotice, 0, len(list)), CanInteract: can}
+			for _, n := range list {
+				out.Notices = append(out.Notices, apiNotice(n))
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
+		route("POST "+g+"/notices/{noticeId}/restore", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			if err := td.PutBack(r.Context(), a, r.PathValue("noticeId")); err != nil {
+				fail(w, err)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
 	route("POST "+g+"/boards/{boardId}/notices", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		var in CreateBoardNoticeRequest
 		if !decode(w, r, &in) {
 			return
 		}
-		ni := board.NoticeInput{BoardID: r.PathValue("boardId"), Text: in.Text, ChangeID: in.ChangeId}
+		ni := board.NoticeInput{BoardID: r.PathValue("boardId"), Text: in.Text, ChangeID: in.ChangeId, Notify: in.Notify == nil || *in.Notify}
 		if in.Title != nil {
 			ni.Title = *in.Title
 		}

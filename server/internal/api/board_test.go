@@ -73,6 +73,25 @@ func TestBoardAPI(t *testing.T) {
 	if rec := do(h, "DELETE", g+"/notices/"+n.Id, fx.rt.Token, nil); rec.Code != 204 {
 		t.Fatalf("%d", rec.Code)
 	}
+	// taken down, listed for the author, not for a child, and put back
+	var td BoardNoticeList
+	rec = do(h, "GET", g+"/boards/"+b.Id+"/notices/taken-down", fx.rt.Token, nil)
+	_ = json.Unmarshal(rec.Body.Bytes(), &td)
+	if rec.Code != 200 || len(td.Notices) != 1 || td.Notices[0].Id != n.Id {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "GET", g+"/boards/"+b.Id+"/notices/taken-down", fx.ct.Token, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"notices":[]`) {
+		t.Fatalf("a child saw taken-down notices: %d %s", rec.Code, rec.Body)
+	}
+	if rec := do(h, "POST", g+"/notices/"+n.Id+"/restore", fx.ct.Token, nil); rec.Code != 404 && rec.Code != 403 {
+		t.Fatalf("a child put a notice back: %d", rec.Code)
+	}
+	if rec := do(h, "POST", g+"/notices/"+n.Id+"/restore", fx.rt.Token, nil); rec.Code != 204 {
+		t.Fatalf("%d", rec.Code)
+	}
+	if rec := do(h, "GET", g+"/boards/"+b.Id+"/notices", fx.ct.Token, nil); !strings.Contains(rec.Body.String(), n.Id) {
+		t.Fatalf("not back: %s", rec.Body)
+	}
 	if rec := do(h, "DELETE", g+"/boards/"+b.Id, fx.rt.Token, nil); rec.Code != 204 {
 		t.Fatalf("%d", rec.Code)
 	}

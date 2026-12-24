@@ -75,7 +75,8 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/safety/emergency/m2') { calls.push('OPEN_CARD'); return json({ membershipId: 'm2', name: 'Casey', mine: false, exists: true, conditions: [], allergies: ['Peanuts'], medications: ['Inhaler'], notes: 'Blue bag', lockScreen: false, updatedAt: '' }); }
   if (u.pathname === '/v1/groups/g1/safety/emergency' && req.method() === 'PUT') { const b = req.postDataJSON(); calls.push(`CARD ${b.allergies.join('+')} ${b.viewers.join(',')} ${b.lockScreen}`); card = { ...card, allergies: b.allergies, exists: true, viewers: b.viewers.map((v) => ({ membershipId: v, name: 'Casey' })) }; return json(card); }
   if (u.pathname === '/v1/groups/g1/safety/emergency') return json(card);
-  if (u.pathname === '/v1/groups/g1/safety/sos' && req.method() === 'GET') return json({ sos: [{ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [{ membershipId: 'm2', name: 'Casey', state: 'sent', sentAt: '', response: '', etaMin: 0, answeredAt: '' }] }] });
+  if (u.pathname === '/v1/groups/g1/safety/sos' && req.method() === 'GET') return json({ sos: [{ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [{ membershipId: 'm2', name: 'Casey', state: 'sent', sentAt: '', response: '', etaMin: 0, answeredAt: '' }] }, { id: 's2', subject: 'Casey', subjectId: 'm2', note: '', practice: false, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [], position: { lat: 10.5, lng: 20.25, accuracyM: 20, at: '2026-12-24T10:00:00Z', live: true } }] });
+  if (u.pathname === '/v1/groups/g1/contacts') return json({ contacts: [{ id: 'c1', member: 'm2', name: 'Casey', details: [{ kind: 'phone', label: 'Mobile', value: '(555) 010-0199' }] }] });
   if (u.pathname === '/v1/groups/g1/safety/sos') { const b = req.postDataJSON(); calls.push(`SOS ${b.practice}`); if (b.position) calls.push(`SOS_POSITION ${b.position.lat}`); return json({ id: 's2', subject: 'Robin', subjectId: 'm1', note: '', practice: b.practice, state: 'active', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }, 201); }
   if (u.pathname === '/v1/groups/g1/safety/sos/s1/resolve') { calls.push('SOS_OK'); return json({ id: 's1', subject: 'Robin', subjectId: 'm1', note: 'Lost', practice: false, state: 'resolved', at: '', lastSentAt: '', resolvedAt: '', recipients: [] }); }
   if (u.pathname === '/v1/groups/g1/safety/rides' && req.method() === 'GET') return json({ rides: [{ id: 'r1', asker: 'Casey', askerId: 'm2', note: 'At the pool', status: 'open', at: '', expiresAt: '', answers: [{ membershipId: 'm1', name: 'Robin', answer: '', etaMin: 0, etaState: 'unavailable', answeredAt: '' }] }] });
@@ -141,13 +142,29 @@ check(calls.includes('RIDE Outside the gym m2'), 'a ride request was sent with n
 await tab('Now');
 check((await text()).includes('Casey: Sent, no answer yet'), 'an SOS row keeps sent apart from answered');
 check((await text()).includes('your latest position from outside your private places goes with it'), 'the SOS card says what it shares');
-await safety.getByRole('button', { name: 'SOS', exact: true }).click();
-await page.waitForSelector('text=Sending in');
+check(await safety.getByRole('button', { name: 'Call Casey' }).count() === 1, 'an SOS from someone with a phone number on their linked card offers Call');
+check(await safety.getByRole('button', { name: 'Directions to Casey' }).count() === 1, 'an SOS with a position offers Directions');
+check(await safety.getByRole('button', { name: /Call Robin|Directions to Robin/ }).count() === 0, 'my own SOS offers neither');
+const sosButton = safety.getByRole('button', { name: 'Hold for SOS' });
+// A short press (a tap) sends nothing and does not even start the countdown.
+let box = await sosButton.boundingBox();
+await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+await page.mouse.down();
+await page.waitForTimeout(300);
+await page.mouse.up();
+await page.waitForTimeout(1500);
+check(!(await text()).includes('Sending in'), 'a short press does not start an SOS');
+// Holding it until it fills starts the cancel countdown.
+await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+await page.mouse.down();
+await page.waitForSelector('text=Sending in', { timeout: 5000 });
+await page.mouse.up();
 await safety.getByRole('button', { name: 'Cancel' }).click();
 await page.waitForTimeout(1500);
 check(!calls.some((c) => c.startsWith('SOS ')), 'cancelling the countdown sends nothing: ' + calls.join('|'));
 await safety.getByLabel('Practice SOS: send nothing').check();
-await safety.getByRole('button', { name: 'SOS', exact: true }).click();
+await sosButton.focus();
+await page.keyboard.press('Enter');
 await page.waitForSelector('text=Practice SOS: nothing was sent.', { timeout: 15000 });
 check(calls.includes('SOS true'), 'a practice SOS is sent as practice after the countdown: ' + calls.join('|'));
 await safety.getByRole('button', { name: 'I am OK' }).click();
@@ -155,7 +172,8 @@ await page.waitForSelector('text=Ended. Your contacts were told.');
 check(calls.includes('SOS_OK'), 'I am OK ends my SOS');
 check(!calls.includes('SOS_POSITION 10.5'), 'a practice SOS sends no position: ' + calls.join('|'));
 await safety.getByLabel('Practice SOS: send nothing').uncheck();
-await safety.getByRole('button', { name: 'SOS', exact: true }).click();
+await sosButton.focus();
+await page.keyboard.press('Enter');
 for (let i = 0; i < 40 && !calls.includes('SOS false'); i++) await page.waitForTimeout(500);
 check(calls.includes('SOS false') && calls.includes('SOS_POSITION 10.5'), 'a real SOS carries the device reading: ' + calls.join('|'));
 await tab('Watch over me');

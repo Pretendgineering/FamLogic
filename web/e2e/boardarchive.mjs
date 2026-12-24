@@ -56,7 +56,7 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
     if (archived) {
       await page.getByText('Pizza night is over').waitFor();
       check(await page.getByText(/Expired .*(15 December|December 15)/).count() === 1, `${label}: the expiry date is missing`);
-      check(await page.getByRole('button', { name: /Remove notice/ }).count() === 0, `${label}: an archived notice offered Remove to someone who may not`);
+      check(await page.getByRole('button', { name: /Take down notice/ }).count() === 0, `${label}: an archived notice offered Take down to someone who may not`);
       if (shots) await page.screenshot({ path: path.join(shots, `${label}-archive.png`), fullPage: true });
     } else {
       await page.getByText('No expired notices').waitFor();

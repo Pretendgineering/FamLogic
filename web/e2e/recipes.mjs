@@ -62,7 +62,7 @@ await page.fill('dialog fieldset input[maxlength="24"]', 'g');
 await page.fill('dialog textarea', 'Boil the water.\nCook the pasta for 10 minutes.');
 await page.click('dialog button:has-text("Save recipe")');
 await page.waitForSelector('.recipes .card >> text=Pasta');
-await page.click('button:has-text("Open Pasta")');
+await page.click('button[aria-label="Open Pasta"]');
 await page.waitForSelector('text=200 g Pasta');
 await page.fill('.recipes .body input[type="number"]', '6');
 await page.dispatchEvent('.recipes .body input[type="number"]', 'change');

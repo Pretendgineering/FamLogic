@@ -11,6 +11,8 @@
   import EmptyState from '../ui/EmptyState.svelte';
   import Field from '../ui/Field.svelte';
   import Tabs from '../ui/Tabs.svelte';
+  import { allowed } from '../chores/stars';
+  import Bills from './Bills.svelte';
   import Budgets from './Budgets.svelte';
   import Goals from './Goals.svelte';
   import Import from './Import.svelte';
@@ -30,9 +32,18 @@
   const kindLabel = (k: string) => kinds.find((x) => x.id === k)?.label ?? k;
 
   let view = $state('accounts');
+  // The family's bills are their own area: shown only to people it reaches.
+  let familyView = $state(false);
+  let familyAdd = $state(false);
+  let billView = $state('mine');
+  const billViews = [
+    { id: 'mine', label: 'Mine' },
+    { id: 'family', label: "The family's" },
+  ];
   const views = [
     { id: 'accounts', label: 'Accounts' },
     { id: 'budgets', label: 'Budgets' },
+    { id: 'bills', label: 'Bills' },
     { id: 'goals', label: 'Goals' },
   ];
 
@@ -65,7 +76,13 @@
       loaded = true;
     }
   }
-  onMount(() => void loadAll());
+  onMount(() => {
+    void loadAll();
+    void api.permissions(group.groupId, group.membershipId).then((p) => {
+      familyView = allowed(p.entries, 'householdbills', 'view');
+      familyAdd = allowed(p.entries, 'householdbills', 'create_shared');
+    }).catch(() => {});
+  });
   $effect(() => {
     void refresh;
     void loadAll();
@@ -243,11 +260,20 @@
 </script>
 
 <section class="ledger" aria-label="Budget">
-  <p class="quiet">Only you can see this ledger. Nobody else can see it, or that it exists, whatever their role.</p>
+  {#if !(view === 'bills' && billView === 'family' && familyView)}
+    <p class="quiet">Only you can see this ledger. Nobody else can see it, or that it exists, whatever their role.</p>
+  {/if}
   <Tabs tabs={views} bind:selected={view} />
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if view === 'budgets'}
     <Budgets {api} {group} {categories} currencies={data.currencies} {refresh} />
+  {:else if view === 'bills'}
+    {#if familyView}<Tabs tabs={billViews} bind:selected={billView} />{/if}
+    {#if billView === 'family' && familyView}
+      {#key 'family'}<Bills {api} {group} accounts={[]} currencies={data.currencies} {refresh} shared canAdd={familyAdd} />{/key}
+    {:else}
+      {#key 'mine'}<Bills {api} {group} accounts={data.accounts} currencies={data.currencies} {refresh} />{/key}
+    {/if}
   {:else if view === 'goals'}
     <Goals {api} {group} currencies={data.currencies} {refresh} />
   {:else}

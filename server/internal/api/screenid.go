@@ -20,6 +20,8 @@ type ScreenPins interface {
 	SetPIN(ctx context.Context, membershipID, pin string) error
 	ClearPIN(ctx context.Context, membershipID string) error
 	HasPIN(ctx context.Context, membershipID string) (bool, error)
+	SetPicturePIN(ctx context.Context, membershipID, pin string) error
+	PINStyle(ctx context.Context, membershipID string) (string, error)
 }
 
 // ScreenIdentityService is the whole PIN and identification service.
@@ -54,7 +56,13 @@ func screenPinRoutes(mux *http.ServeMux, id Identity, gs Groups, pins ScreenPins
 			writeError(w, http.StatusInternalServerError, "something went wrong")
 			return
 		}
-		writeJSON(w, http.StatusOK, ScreenPinStatus{Set: set})
+		out := ScreenPinStatus{Set: set}
+		if set {
+			if st, err := pins.PINStyle(r.Context(), m); err == nil && st != "" {
+				out.Style = (*ScreenPinStatusStyle)(&st)
+			}
+		}
+		writeJSON(w, http.StatusOK, out)
 	}
 	mux.HandleFunc("GET "+p, member(status))
 	mux.HandleFunc("PUT "+p, member(func(w http.ResponseWriter, r *http.Request, m string) {
@@ -63,7 +71,11 @@ func screenPinRoutes(mux *http.ServeMux, id Identity, gs Groups, pins ScreenPins
 			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
 			return
 		}
-		if err := pins.SetPIN(r.Context(), m, in.Pin); errors.Is(err, screenid.ErrBad) {
+		set := pins.SetPIN
+		if in.Style != nil && string(*in.Style) == screenid.StylePictures {
+			set = pins.SetPicturePIN
+		}
+		if err := set(r.Context(), m, in.Pin); errors.Is(err, screenid.ErrBad) || errors.Is(err, screenid.ErrBadPictures) {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
 		} else if err != nil {
@@ -120,7 +132,7 @@ func screenIdentityRoutes(mux *http.ServeMux, si screenIdentity, tk myDayLister,
 		}
 		out := ScreenPeopleList{People: make([]ScreenPerson, 0, len(list))}
 		for _, p := range list {
-			out.People = append(out.People, ScreenPerson{MembershipId: p.MembershipID, FirstName: p.FirstName})
+			out.People = append(out.People, ScreenPerson{MembershipId: p.MembershipID, FirstName: p.FirstName, Style: personStyle(p.Style)})
 		}
 		writeJSON(w, http.StatusOK, out)
 	})
@@ -258,4 +270,13 @@ func screenIdentityRoutes(mux *http.ServeMux, si screenIdentity, tk myDayLister,
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+}
+
+// personStyle is a keypad style for the contract; empty means the default, so it is left out.
+func personStyle(s string) *ScreenPersonStyle {
+	if s == "" {
+		return nil
+	}
+	v := ScreenPersonStyle(s)
+	return &v
 }

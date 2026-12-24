@@ -203,6 +203,18 @@ func TestOwnScreenPinRoutes(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"set":true`) || strings.Contains(rec.Body.String(), "2580") {
 		t.Fatalf("set: %d %s", rec.Code, rec.Body)
 	}
+	if !strings.Contains(rec.Body.String(), `"style":"digits"`) {
+		t.Fatalf("a digit PIN says so: %s", rec.Body)
+	}
+	for _, bad := range []string{"1111", "1239", "123"} {
+		if rec := do(h, "PUT", p, tok, map[string]string{"pin": bad, "style": "pictures"}); rec.Code != 400 {
+			t.Fatalf("pictures %q: %d", bad, rec.Code)
+		}
+	}
+	rec = do(h, "PUT", p, tok, map[string]string{"pin": "1352", "style": "pictures"})
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"style":"pictures"`) || strings.Contains(rec.Body.String(), "1352") {
+		t.Fatalf("pictures: %d %s", rec.Code, rec.Body)
+	}
 	if rec := do(h, "DELETE", p, tok, nil); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"set":false`) {
 		t.Fatalf("clear: %d %s", rec.Code, rec.Body)
 	}

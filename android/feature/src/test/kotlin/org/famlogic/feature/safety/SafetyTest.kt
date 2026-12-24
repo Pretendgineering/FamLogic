@@ -12,6 +12,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -212,10 +215,28 @@ class SafetyTest {
         show(m)
         rule.waitForIdle()
         rule.onNodeWithText(SafetyWords.SOS_ABOUT).performScrollTo().assertExists()
-        rule.onAllNodesWithText("SOS").onLast().performScrollTo().performClick()
+        rule.onNodeWithText("Hold for SOS").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(true, b.log.isEmpty())
+        rule.onNodeWithText("Hold for SOS").performScrollTo().performTouchInput { down(center); advanceEventTime(SOS_HOLD_MS + 200) }
+        rule.mainClock.advanceTimeBy(SOS_HOLD_MS + 200)
+        rule.onNodeWithText("Hold for SOS").performTouchInput { up() }
         rule.waitForIdle()
         assertEquals("sos '' true", b.log.last())
         rule.onNodeWithText("Practice SOS: nothing was sent.").assertExists()
+    }
+
+    @Test fun `a screen reader activates the SOS button without holding and a short press does nothing`() {
+        val b = FakeSafety()
+        val m = model(b)
+        show(m)
+        rule.waitForIdle()
+        rule.onNodeWithText("Hold for SOS").performScrollTo().performTouchInput { down(center); advanceEventTime(300); up() }
+        rule.waitForIdle()
+        assertEquals(0, m.state.value.counting)
+        rule.onNodeWithText("Hold for SOS").performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        assertEquals("sos '' false", b.log.last())
     }
 
     @Test fun `my own SOS can end or be sent again and a contact answers one`() {

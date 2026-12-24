@@ -4324,6 +4324,42 @@ func (e SafetySosRespondRequestResponse) Valid() bool {
 	}
 }
 
+// Defines values for ScreenPersonStyle.
+const (
+	ScreenPersonStyleDigits   ScreenPersonStyle = "digits"
+	ScreenPersonStylePictures ScreenPersonStyle = "pictures"
+)
+
+// Valid indicates whether the value is a known member of the ScreenPersonStyle enum.
+func (e ScreenPersonStyle) Valid() bool {
+	switch e {
+	case ScreenPersonStyleDigits:
+		return true
+	case ScreenPersonStylePictures:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ScreenPinStatusStyle.
+const (
+	ScreenPinStatusStyleDigits   ScreenPinStatusStyle = "digits"
+	ScreenPinStatusStylePictures ScreenPinStatusStyle = "pictures"
+)
+
+// Valid indicates whether the value is a known member of the ScreenPinStatusStyle enum.
+func (e ScreenPinStatusStyle) Valid() bool {
+	switch e {
+	case ScreenPinStatusStyleDigits:
+		return true
+	case ScreenPinStatusStylePictures:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SendPollRequestDestination.
 const (
 	SendPollRequestDestinationCalendar     SendPollRequestDestination = "calendar"
@@ -4378,6 +4414,24 @@ func (e SetOverrideRequestState) Valid() bool {
 	case OverrideDeny:
 		return true
 	case OverrideInherit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SetScreenPinRequestStyle.
+const (
+	SetScreenPinRequestStyleDigits   SetScreenPinRequestStyle = "digits"
+	SetScreenPinRequestStylePictures SetScreenPinRequestStyle = "pictures"
+)
+
+// Valid indicates whether the value is a known member of the SetScreenPinRequestStyle enum.
+func (e SetScreenPinRequestStyle) Valid() bool {
+	switch e {
+	case SetScreenPinRequestStyleDigits:
+		return true
+	case SetScreenPinRequestStylePictures:
 		return true
 	default:
 		return false
@@ -7250,10 +7304,13 @@ type CreateBoardNoticeRequest struct {
 	EventAt *CreateBoardNoticeRequestEventAt `json:"eventAt,omitempty"`
 
 	// EventOffsetMinutes Minutes after (or, negative, before) the event's start or end.
-	EventOffsetMinutes *int                              `json:"eventOffsetMinutes,omitempty"`
-	Expires            *time.Time                        `json:"expires,omitempty"`
-	Pinned             *bool                             `json:"pinned,omitempty"`
-	Priority           *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
+	EventOffsetMinutes *int       `json:"eventOffsetMinutes,omitempty"`
+	Expires            *time.Time `json:"expires,omitempty"`
+
+	// Notify Tell the other people who can read the board that there is a new notice. The usual is yes; left out means yes.
+	Notify   *bool                             `json:"notify,omitempty"`
+	Pinned   *bool                             `json:"pinned,omitempty"`
+	Priority *CreateBoardNoticeRequestPriority `json:"priority,omitempty"`
 
 	// Required Ask people to acknowledge the notice.
 	Required *bool   `json:"required,omitempty"`
@@ -12667,12 +12724,24 @@ type ScreenPeopleList struct {
 type ScreenPerson struct {
 	FirstName    string `json:"firstName"`
 	MembershipId string `json:"membershipId"`
+
+	// Style The keypad this person uses. Left out means digits.
+	Style *ScreenPersonStyle `json:"style,omitempty"`
 }
+
+// ScreenPersonStyle The keypad this person uses. Left out means digits.
+type ScreenPersonStyle string
 
 // ScreenPinStatus defines model for ScreenPinStatus.
 type ScreenPinStatus struct {
 	Set bool `json:"set"`
+
+	// Style Which keypad the PIN uses at a screen. Left out when none is set.
+	Style *ScreenPinStatusStyle `json:"style,omitempty"`
 }
+
+// ScreenPinStatusStyle Which keypad the PIN uses at a screen. Left out when none is set.
+type ScreenPinStatusStyle string
 
 // SearchFilters defines model for SearchFilters.
 type SearchFilters struct {
@@ -12928,9 +12997,15 @@ type SetProfilePhotoRequest struct {
 
 // SetScreenPinRequest defines model for SetScreenPinRequest.
 type SetScreenPinRequest struct {
-	// Pin Digits only.
+	// Pin Digits only. For style pictures, the digits 1 to 8 that the pictures stand for (4 to 6).
 	Pin string `json:"pin"`
+
+	// Style Defaults to digits.
+	Style *SetScreenPinRequestStyle `json:"style,omitempty"`
 }
+
+// SetScreenPinRequestStyle Defaults to digits.
+type SetScreenPinRequestStyle string
 
 // SetSuspensionRequest defines model for SetSuspensionRequest.
 type SetSuspensionRequest struct {
@@ -14021,6 +14096,15 @@ type ListHomeOffersParams struct {
 // ListHomeOffersParamsBox defines parameters for ListHomeOffers.
 type ListHomeOffersParamsBox string
 
+// ListHouseholdBillOccurrencesParams defines parameters for ListHouseholdBillOccurrences.
+type ListHouseholdBillOccurrencesParams struct {
+	// From First day, such as 2026-12-01.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last day, inclusive.
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // ListKudosParams defines parameters for ListKudos.
 type ListKudosParams struct {
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
@@ -14627,6 +14711,18 @@ type AnswerHomeOfferJSONRequestBody = AnswerHomeOfferRequest
 
 // SaveHomeTemplateJSONRequestBody defines body for SaveHomeTemplate for application/json ContentType.
 type SaveHomeTemplateJSONRequestBody = SaveHomeTemplateRequest
+
+// CreateHouseholdBillJSONRequestBody defines body for CreateHouseholdBill for application/json ContentType.
+type CreateHouseholdBillJSONRequestBody = LedgerBillRequest
+
+// UpdateHouseholdBillJSONRequestBody defines body for UpdateHouseholdBill for application/json ContentType.
+type UpdateHouseholdBillJSONRequestBody = LedgerBillRequest
+
+// MarkHouseholdBillOccurrenceJSONRequestBody defines body for MarkHouseholdBillOccurrence for application/json ContentType.
+type MarkHouseholdBillOccurrenceJSONRequestBody = LedgerBillMarkRequest
+
+// AddHouseholdBillPaymentJSONRequestBody defines body for AddHouseholdBillPayment for application/json ContentType.
+type AddHouseholdBillPaymentJSONRequestBody = LedgerBillPaymentRequest
 
 // AddImmichSourceJSONRequestBody defines body for AddImmichSource for application/json ContentType.
 type AddImmichSourceJSONRequestBody = AddImmichSourceRequest

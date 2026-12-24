@@ -134,4 +134,50 @@ class NoticesCardTest {
         rule.onNodeWithContentDescription(DeviceAlertsWords.SOS).performClick()
         assertEquals(1, a.sosOpened)
     }
+
+    private class FakeLocation(var allowed: Boolean, val allow: Boolean) : DeviceLocation {
+        var on = false
+        var opened = 0
+        override fun isOn() = on
+        override fun turnOn(): Boolean { if (!allowed) return false; on = true; return true }
+        override fun turnOff() { on = false }
+        override fun hasLocation() = allowed
+        override fun needsAllTheTime() = true
+        override fun requestLocation(done: (Boolean) -> Unit) { if (allow) allowed = true; done(allow) }
+        override fun openAllTheTime() { opened++ }
+    }
+
+    private fun showLocation(l: DeviceLocation) {
+        val model = NoticesModel({ FakeSettings() }, CoroutineScope(Dispatchers.Unconfined), deviceZone = { "UTC" })
+        model.open("g1")
+        rule.setContent {
+            FamTheme(UiPrefs(), systemDark = false) {
+                androidx.compose.runtime.CompositionLocalProvider(LocalDeviceLocation provides l) { NoticesCard(model, "Cedar family") }
+            }
+        }
+    }
+
+    @Test fun locationSharingAsksFirstThenPointsToAllowAllTheTime() {
+        val l = FakeLocation(allowed = false, allow = true)
+        showLocation(l)
+        rule.onNodeWithText(DeviceLocationWords.HELP).assertExists()
+        rule.onNodeWithContentDescription(DeviceLocationWords.LABEL).performClick()
+        rule.onNodeWithText(DeviceLocationWords.ASK).assertExists()
+        rule.onNodeWithText("Continue").performClick()
+        rule.waitForIdle()
+        assertEquals(true, l.on)
+        rule.onNodeWithText(DeviceLocationWords.ALL_TIME).assertExists()
+        rule.onNodeWithText("Allow all the time").performClick()
+        assertEquals(1, l.opened)
+    }
+
+    @Test fun refusingLocationKeepsSharingOff() {
+        val l = FakeLocation(allowed = false, allow = false)
+        showLocation(l)
+        rule.onNodeWithContentDescription(DeviceLocationWords.LABEL).performClick()
+        rule.onNodeWithText("Continue").performClick()
+        rule.waitForIdle()
+        assertEquals(false, l.on)
+        rule.onNodeWithText(DeviceLocationWords.DENIED).assertExists()
+    }
 }

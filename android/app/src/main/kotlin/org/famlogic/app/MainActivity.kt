@@ -62,8 +62,9 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         if (savedInstanceState == null) asked(intent)
         org.famlogic.app.alerts.AlertsController.resume(this)
+        org.famlogic.app.location.LocationShareController.resume(this)
         setContent {
-            androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.notices.LocalDeviceAlerts provides deviceAlerts) {
+            androidx.compose.runtime.CompositionLocalProvider(org.famlogic.feature.notices.LocalDeviceAlerts provides deviceAlerts, org.famlogic.feature.notices.LocalDeviceLocation provides deviceLocation) {
                 ShellRoot(vm.model)
             }
         }
@@ -73,6 +74,28 @@ class MainActivity : ComponentActivity() {
     private val permissionAsk = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         permissionDone?.invoke(ok)
         permissionDone = null
+    }
+
+    private var locationDone: ((Boolean) -> Unit)? = null
+    private val locationAsk = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        locationDone?.invoke(r.values.any { it })
+        locationDone = null
+    }
+
+    /** Sharing the position while the app is closed: the switch on the notifications screen calls these. */
+    private val deviceLocation = object : org.famlogic.feature.notices.DeviceLocation {
+        override fun isOn() = org.famlogic.app.location.LocationShareController.isOn(this@MainActivity)
+        override fun turnOn() = org.famlogic.app.location.LocationShareController.turnOn(this@MainActivity)
+        override fun turnOff() = org.famlogic.app.location.LocationShareController.turnOff(this@MainActivity)
+        override fun hasLocation() = org.famlogic.app.location.LocationShareController.hasLocation(this@MainActivity)
+        override fun needsAllTheTime() = org.famlogic.app.location.LocationShareController.needsAllTheTime(this@MainActivity)
+        override fun requestLocation(done: (Boolean) -> Unit) {
+            locationDone = done
+            locationAsk.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+        override fun openAllTheTime() {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName")))
+        }
     }
 
     /** Alerts while the app is closed: the switch on the notifications screen calls these. */
