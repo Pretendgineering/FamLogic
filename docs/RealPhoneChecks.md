@@ -168,3 +168,5 @@ Trips: save a trip on a phone with one person told. On the car screen, parked wi
 - Picture icons in the app list (S25-T12): on a real phone with a child's launcher, open the app list and see each app's own icon, bigger in Easy Viewing; a closed app is dimmed and says Closed in words; the list scrolls smoothly with 100 or more apps. Not yet done on real hardware.
 
 - App placement (S25-T13): on a real managed phone, hide an app and put another on Home from Screen time; check the hidden app leaves the app list and search, the Home app leads the list with "On Home", the dialer stays reachable even if hidden, and taking the placement away returns the person's own choices. Not yet done on real hardware.
+
+- Kids' tablet screen (S24-T25): on a real tablet paired as a shared screen that names two children, check each child sees only their own name and their own tasks after their PIN or pictures, a grown-up and the other child are not offered, and the tablet returns to its shared view when left alone. Not yet done on real hardware.

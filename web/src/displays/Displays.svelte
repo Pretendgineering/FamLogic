@@ -3,7 +3,7 @@
   // show to someone who has not signed in. The server decides every save and
   // every preview; this screen only lays them out.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type Album, type ImmichSource, type DisplayPage, type DisplayPreview, type DisplayProfile, type GroupMembership, type SharedScreen, type Timeline } from '../api/client';
+  import { Api, ApiError, type Album, type ImmichSource, type DisplayPage, type DisplayPreview, type DisplayProfile, type GroupMembership, type Member, type SharedScreen, type Timeline } from '../api/client';
   import catalogFile from '../home/catalog.gen.json';
   import { add, remove, type Layout } from '../home/grid';
   import Banner from '../ui/Banner.svelte';
@@ -23,6 +23,7 @@
 
   let profiles = $state<DisplayProfile[]>([]);
   let screens = $state<SharedScreen[]>([]);
+  let members = $state<Member[]>([]);
   let timelines = $state<Timeline[]>([]);
   let albums = $state<Album[]>([]);
   let sources = $state<ImmichSource[]>([]);
@@ -35,7 +36,8 @@
 
   async function load() {
     try {
-      const [p, s, t, al, im] = await Promise.all([api.displayProfiles(group.groupId), api.sharedScreens(group.groupId), api.timelines(group.groupId).catch(() => ({ timelines: [] as Timeline[] })), api.albums(group.groupId).catch(() => ({ albums: [] as Album[], canMakeShared: false, canMakePrivate: false })), api.immichSources(group.groupId).catch(() => ({ sources: [] as ImmichSource[] }))]);
+      const [p, s, t, al, im, mb] = await Promise.all([api.displayProfiles(group.groupId), api.sharedScreens(group.groupId), api.timelines(group.groupId).catch(() => ({ timelines: [] as Timeline[] })), api.albums(group.groupId).catch(() => ({ albums: [] as Album[], canMakeShared: false, canMakePrivate: false })), api.immichSources(group.groupId).catch(() => ({ sources: [] as ImmichSource[] })), api.members(group.groupId).catch(() => ({ members: [] as Member[] }))]);
+      members = mb.members;
       albums = al.albums;
       sources = im.sources;
       canMakeAlbum = al.canMakeShared;
@@ -199,17 +201,21 @@
   }
 
   // ---- Screens ----
-  type ScreenDraft = { id: string | null; name: string; room: string; profileId: string; modules: string[]; albums: string[]; addGroceries: boolean; timers: boolean; identify: boolean; identifySeconds: number; identifyComplete: boolean };
+  type ScreenDraft = { id: string | null; name: string; room: string; profileId: string; modules: string[]; albums: string[]; addGroceries: boolean; timers: boolean; identify: boolean; identifySeconds: number; identifyComplete: boolean; people: string[] };
   let screen = $state<ScreenDraft | null>(null);
   function newScreen() {
-    screen = { id: null, name: '', room: '', profileId: profiles[0]?.id ?? '', modules: ['calendar', 'meals', 'weather', 'timers'], albums: [], addGroceries: false, timers: true, identify: false, identifySeconds: 60, identifyComplete: false };
+    screen = { id: null, name: '', room: '', profileId: profiles[0]?.id ?? '', modules: ['calendar', 'meals', 'weather', 'timers'], albums: [], addGroceries: false, timers: true, identify: false, identifySeconds: 60, identifyComplete: false, people: [] };
   }
   function editScreen(s: SharedScreen) {
-    screen = { id: s.id, name: s.name, room: s.room, profileId: s.profileId ?? '', modules: [...s.viewer.modules], albums: [...(s.viewer.albums ?? [])], addGroceries: s.viewer.addGroceries, timers: s.viewer.timers, identify: s.viewer.identify ?? false, identifySeconds: s.viewer.identifySeconds ?? 60, identifyComplete: s.viewer.identifyComplete ?? false };
+    screen = { id: s.id, name: s.name, room: s.room, profileId: s.profileId ?? '', modules: [...s.viewer.modules], albums: [...(s.viewer.albums ?? [])], addGroceries: s.viewer.addGroceries, timers: s.viewer.timers, identify: s.viewer.identify ?? false, identifySeconds: s.viewer.identifySeconds ?? 60, identifyComplete: s.viewer.identifyComplete ?? false, people: [...(s.viewer.identifyPeople ?? [])] };
   }
   function toggleModule(m: string) {
     if (!screen) return;
     screen.modules = screen.modules.includes(m) ? screen.modules.filter((x) => x !== m) : [...screen.modules, m];
+  }
+  function togglePerson(id: string) {
+    if (!screen) return;
+    screen.people = screen.people.includes(id) ? screen.people.filter((x) => x !== id) : [...screen.people, id];
   }
   function toggleAlbum(id: string) {
     if (!screen) return;
@@ -218,7 +224,7 @@
   async function saveScreen() {
     const s = screen;
     if (!s) return;
-    const body = { name: s.name.trim(), room: s.room.trim() || undefined, profileId: s.profileId || undefined, viewer: { modules: s.modules, albums: s.modules.includes('photos') ? s.albums : [], addGroceries: s.addGroceries, timers: s.timers, identify: s.identify, identifySeconds: s.identifySeconds, identifyComplete: s.identify && s.identifyComplete } };
+    const body = { name: s.name.trim(), room: s.room.trim() || undefined, profileId: s.profileId || undefined, viewer: { modules: s.modules, albums: s.modules.includes('photos') ? s.albums : [], addGroceries: s.addGroceries, timers: s.timers, identify: s.identify, identifySeconds: s.identifySeconds, identifyComplete: s.identify && s.identifyComplete, identifyPeople: s.identify ? s.people : [] } };
     if (await act('screen', () => api.saveSharedScreen(group.groupId, s.id, body))) screen = null;
   }
 
@@ -516,6 +522,15 @@
           <input type="number" min="15" max="300" bind:value={screen.identifySeconds} />
         </label>
         <label class="check"><input type="checkbox" bind:checked={screen.identifyComplete} /> They can mark their own tasks done here, as themselves</label>
+        {#if members.length > 0}
+          <fieldset class="row">
+            <legend>Who is offered here</legend>
+            <p class="quiet">Tick the people this screen offers, such as the children who share a kids' tablet. Leave all unticked to offer everyone who has a PIN. Anyone not ticked cannot identify at this screen.</p>
+            {#each members as m (m.membershipId)}
+              <label class="check"><input type="checkbox" checked={screen.people.includes(m.membershipId)} onchange={() => togglePerson(m.membershipId)} /> {m.displayName}</label>
+            {/each}
+          </fieldset>
+        {/if}
       {/if}
       <p class="quiet">Private details, chores for one person, stars, messages and settings stay off every shared screen.</p>
     </fieldset>

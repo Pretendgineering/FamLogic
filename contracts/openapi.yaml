@@ -40726,6 +40726,7 @@ components:
         identify: {type: boolean, description: 'People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.'}
         identifySeconds: {type: integer, minimum: 15, maximum: 300, description: 'How long the screen stays identified with nobody touching it. 60 when left out.'}
         identifyComplete: {type: boolean, description: 'The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.'}
+        identifyPeople: {type: array, items: {type: string}, description: 'Only these members are offered at this screen, such as the children of a kids tablet. Left out or empty means everyone who has a PIN. Needs identify.'}
     Display:
       type: object
       required: [id, name, room, viewer, canEdit, paired]

@@ -102,6 +102,10 @@ func apiDisplayViewer(v displays.Viewer) DisplayViewer {
 		c := true
 		out.IdentifyComplete = &c
 	}
+	if len(v.IdentifyPeople) > 0 {
+		ppl := append([]string{}, v.IdentifyPeople...)
+		out.IdentifyPeople = &ppl
+	}
 	if v.IdentifySeconds > 0 {
 		n := v.IdentifySeconds
 		out.IdentifySeconds = &n
@@ -222,6 +226,9 @@ func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService
 		}
 		if in.Viewer.IdentifyComplete != nil {
 			x.Viewer.IdentifyComplete = *in.Viewer.IdentifyComplete
+		}
+		if in.Viewer.IdentifyPeople != nil {
+			x.Viewer.IdentifyPeople = *in.Viewer.IdentifyPeople
 		}
 		if in.Viewer.IdentifySeconds != nil {
 			x.Viewer.IdentifySeconds = *in.Viewer.IdentifySeconds
