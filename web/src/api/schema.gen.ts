@@ -9376,6 +9376,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/display/me/tasks/{taskId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of my own open tasks done from this screen
+         * @description Only for the person identified at this screen, only on a screen an admin allowed it for, and only for an open task assigned to that person that they may complete on their own device. It is done as that person, with their own permissions, and answers with the screen's identity as it now stands.
+         */
+        post: operations["completeScreenTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/albums": {
         parameters: {
             query?: never;
@@ -16534,6 +16556,8 @@ export interface components {
             identify?: boolean;
             /** @description How long the screen stays identified with nobody touching it. 60 when left out. */
             identifySeconds?: number;
+            /** @description The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify. */
+            identifyComplete?: boolean;
         };
         Display: {
             id: string;
@@ -48678,6 +48702,55 @@ export interface operations {
             };
             /** @description This screen does not identify people. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    completeScreenTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScreenIdentity"];
+                };
+            };
+            /** @description This screen is not paired, or nobody is identified at it. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description This screen does not do that, or that is not one of the person's open tasks. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description The task is waiting on something else. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

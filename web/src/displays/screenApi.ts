@@ -47,6 +47,7 @@ export class ScreenApi extends Api {
   displayAnnouncements = () => this.call<{ notices: BoardNotice[]; canInteract: boolean }>('GET', '/v1/display/announcements');
   displayPeople = () => this.call<{ people: { membershipId: string; firstName: string }[] }>('GET', '/v1/display/people');
   identifyAtScreen = (membershipId: string, pin: string) => this.call<ScreenIdentity>('POST', '/v1/display/identify', { membershipId, pin });
+  completeScreenTask = (id: string) => this.call<ScreenIdentity>('POST', `/v1/display/me/tasks/${encodeURIComponent(id)}/complete`);
   screenIdentity = (active: boolean) => this.call<ScreenIdentity>('GET', `/v1/display/me${active ? '?active=true' : ''}`);
   leaveScreen = () => this.call<void>('DELETE', '/v1/display/identify');
 }

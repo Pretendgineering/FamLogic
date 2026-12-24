@@ -190,13 +190,13 @@
   }
 
   // ---- Screens ----
-  type ScreenDraft = { id: string | null; name: string; room: string; profileId: string; modules: string[]; albums: string[]; addGroceries: boolean; timers: boolean; identify: boolean; identifySeconds: number };
+  type ScreenDraft = { id: string | null; name: string; room: string; profileId: string; modules: string[]; albums: string[]; addGroceries: boolean; timers: boolean; identify: boolean; identifySeconds: number; identifyComplete: boolean };
   let screen = $state<ScreenDraft | null>(null);
   function newScreen() {
-    screen = { id: null, name: '', room: '', profileId: profiles[0]?.id ?? '', modules: ['calendar', 'meals', 'weather', 'timers'], albums: [], addGroceries: false, timers: true, identify: false, identifySeconds: 60 };
+    screen = { id: null, name: '', room: '', profileId: profiles[0]?.id ?? '', modules: ['calendar', 'meals', 'weather', 'timers'], albums: [], addGroceries: false, timers: true, identify: false, identifySeconds: 60, identifyComplete: false };
   }
   function editScreen(s: SharedScreen) {
-    screen = { id: s.id, name: s.name, room: s.room, profileId: s.profileId ?? '', modules: [...s.viewer.modules], albums: [...(s.viewer.albums ?? [])], addGroceries: s.viewer.addGroceries, timers: s.viewer.timers, identify: s.viewer.identify ?? false, identifySeconds: s.viewer.identifySeconds ?? 60 };
+    screen = { id: s.id, name: s.name, room: s.room, profileId: s.profileId ?? '', modules: [...s.viewer.modules], albums: [...(s.viewer.albums ?? [])], addGroceries: s.viewer.addGroceries, timers: s.viewer.timers, identify: s.viewer.identify ?? false, identifySeconds: s.viewer.identifySeconds ?? 60, identifyComplete: s.viewer.identifyComplete ?? false };
   }
   function toggleModule(m: string) {
     if (!screen) return;
@@ -209,7 +209,7 @@
   async function saveScreen() {
     const s = screen;
     if (!s) return;
-    const body = { name: s.name.trim(), room: s.room.trim() || undefined, profileId: s.profileId || undefined, viewer: { modules: s.modules, albums: s.modules.includes('photos') ? s.albums : [], addGroceries: s.addGroceries, timers: s.timers, identify: s.identify, identifySeconds: s.identifySeconds } };
+    const body = { name: s.name.trim(), room: s.room.trim() || undefined, profileId: s.profileId || undefined, viewer: { modules: s.modules, albums: s.modules.includes('photos') ? s.albums : [], addGroceries: s.addGroceries, timers: s.timers, identify: s.identify, identifySeconds: s.identifySeconds, identifyComplete: s.identify && s.identifyComplete } };
     if (await act('screen', () => api.saveSharedScreen(group.groupId, s.id, body))) screen = null;
   }
 
@@ -491,6 +491,7 @@
         <label class="f">Back to the shared view after (seconds, 15 to 300)
           <input type="number" min="15" max="300" bind:value={screen.identifySeconds} />
         </label>
+        <label class="check"><input type="checkbox" bind:checked={screen.identifyComplete} /> They can mark their own tasks done here, as themselves</label>
       {/if}
       <p class="quiet">Private details, chores for one person, stars, messages and settings stay off every shared screen.</p>
     </fieldset>

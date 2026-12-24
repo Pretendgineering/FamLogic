@@ -24707,6 +24707,48 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/display/me/tasks/{taskId}/complete:
+    parameters:
+      - name: taskId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: completeScreenTask
+      summary: Mark one of my own open tasks done from this screen
+      description: >-
+        Only for the person identified at this screen, only on a screen an admin allowed it for, and only
+        for an open task assigned to that person that they may complete on their own device. It is done as
+        that person, with their own permissions, and answers with the screen's identity as it now stands.
+      tags: [display]
+      security:
+        - displayAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScreenIdentity'
+        '401':
+          description: This screen is not paired, or nobody is identified at it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This screen does not do that, or that is not one of the person's open tasks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: The task is waiting on something else.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/albums:
     parameters:
       - name: groupId
@@ -38547,6 +38589,7 @@ components:
         albums: {type: array, items: {type: string}, description: 'Photo albums this screen may show, in the order to play them. A screen sees no album that is not listed.'}
         identify: {type: boolean, description: 'People may identify themselves at this screen with a personal PIN to see their own tasks for a short time. Off by default.'}
         identifySeconds: {type: integer, minimum: 15, maximum: 300, description: 'How long the screen stays identified with nobody touching it. 60 when left out.'}
+        identifyComplete: {type: boolean, description: 'The person identified at this screen may mark their own open tasks done from it. Off by default; needs identify.'}
     Display:
       type: object
       required: [id, name, room, viewer, canEdit, paired]
