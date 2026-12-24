@@ -100,3 +100,13 @@ export function windowLabel(minutes: number): string {
   return minutes === 1 ? '1 minute' : `${minutes} minutes`;
 }
 export const settingsExplainer = 'How long after sending a person can edit a message or delete it for everyone. Anyone can always hide a message from their own view.';
+
+export const repeatChoices: { value: string; label: string }[] = [
+  { value: '', label: 'Send once' },
+  { value: 'daily', label: 'Every day' },
+  { value: 'weekly', label: 'Every week' },
+  { value: 'monthly', label: 'Every month' }
+];
+export const repeatLabel = (repeat?: string): string => repeatChoices.find((c) => c.value === (repeat ?? ''))?.label ?? 'Send once';
+export const repeatExplainer =
+  'A repeating message goes out at the same time each day, week or month until the date you choose, and for a year at most. A message on the 31st goes on the last day of shorter months. If a time was missed, the missed ones are skipped. A repeating message cannot carry files. Cancelling it stops every one still to come.';
