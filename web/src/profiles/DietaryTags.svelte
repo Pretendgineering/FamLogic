@@ -66,7 +66,7 @@
 
 {#if visible}
   <section class="food" aria-label="Food">
-    <h4>Food</h4>
+    <h4 class="section-label">Food</h4>
     <p class="hint">Shared with the people who plan meals. It says what to avoid, never why.</p>
     {#if error}<Banner kind="error">{error}</Banner>{/if}
     {#if tags.length === 0}
@@ -110,7 +110,7 @@
   ul { list-style: none; margin: 0 0 var(--s2); padding: 0; display: grid; gap: var(--s1); }
   .row { display: flex; gap: var(--s2); margin-top: var(--s2); }
   .f { display: block; font-weight: 600; margin: var(--s2) 0 var(--s1); }
-  select { font: inherit; width: 100%; box-sizing: border-box; min-height: var(--control-min); padding: 0 var(--s3); border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); }
+  select { font: inherit; width: 100%; box-sizing: border-box; }
   .link { font: inherit; background: none; border: 0; padding: 0 var(--s1); color: var(--c-accent, inherit); text-decoration: underline; cursor: pointer; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 </style>

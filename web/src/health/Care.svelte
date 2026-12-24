@@ -3,11 +3,12 @@
   // person who may read chosen sections, read-only, until the access is ended or its end day passes. The server
   // decides who may name and end carers; this screen says plainly who can read what.
   import { onMount } from 'svelte';
-  import { Api, ApiError, type GroupMembership, type HealthCareGrant, type HealthCareRecords, type Member } from '../api/client';
+  import { Api, ApiError, type GroupMembership, type HealthCareGrant, type HealthCareRecords, type HealthMedicine, type Member } from '../api/client';
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
+  import { newChangeId } from '../lib/ids';
   import { allSections, headline, sectionLabels, sectionWords, when, whoReads } from './words';
 
   let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
@@ -24,8 +25,9 @@
   let carer = $state('');
   let picked = $state<string[]>([...allSections]);
   let endsOn = $state('');
+  let logDoses = $state(false);
 
-  let reading = $state<{ who: string; data: HealthCareRecords } | null>(null);
+  let reading = $state<{ who: string; subject: string; data: HealthCareRecords } | null>(null);
 
   async function load() {
     try {
@@ -58,6 +60,7 @@
     carer = '';
     picked = [...allSections];
     endsOn = '';
+    logDoses = false;
   }
   function toggle(id: string) {
     picked = picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id];
@@ -70,6 +73,7 @@
         subject: forWho === group.membershipId ? undefined : forWho,
         sections: picked as never,
         endsOn: endsOn || undefined,
+        logDoses: logDoses && picked.includes('medicines') ? true : undefined,
       });
       open = false;
       await load();
@@ -93,7 +97,7 @@
   async function read(g: HealthCareGrant) {
     busy = 'r' + g.id;
     try {
-      reading = { who: named(g.subject), data: await api.healthCareRecords(group.groupId, g.subject) };
+      reading = { who: named(g.subject), subject: g.subject, data: await api.healthCareRecords(group.groupId, g.subject) };
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not read these records.';
@@ -101,12 +105,36 @@
       busy = '';
     }
   }
-  const endWords = (g: HealthCareGrant) => (g.endsOn ? ` until ${g.endsOn}` : '');
+  const endWords = (g: HealthCareGrant) => (g.endsOn ? ` until ${g.endsOn}` : '') + (g.logDoses ? ', and can record doses' : '');
+
+  // A carer allowed to record doses logs one for the person's medicine. The dose is always kept; a warning only
+  // says another dose is closer than the time the person typed. The app never suggests a dose or a time.
+  let giving = $state<{ subject: string; medicine: HealthMedicine } | null>(null);
+  let outcome = $state<'taken' | 'skipped'>('taken');
+  let doseNote = $state('');
+  let warning = $state('');
+  async function giveDose() {
+    const g = giving;
+    if (!g || !reading) return;
+    busy = 'dose';
+    try {
+      const r = await api.addHealthCareDose(group.groupId, g.subject, g.medicine.id, { outcome, note: doseNote.trim() || undefined, changeId: newChangeId() });
+      warning = r.warning ?? '';
+      giving = null;
+      doseNote = '';
+      const who = reading.who;
+      reading = { who, subject: g.subject, data: await api.healthCareRecords(group.groupId, g.subject) };
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not record this dose.';
+    } finally {
+      busy = '';
+    }
+  }
 </script>
 
 <section class="care" aria-label="Who can read health records">
   {#if error && !open}<Banner kind="error">{error}</Banner>{/if}
-  <h3>Who can read my records</h3>
+  <h3 class="section-label">Who can read my records</h3>
   {#each whoReads(mineGrants, named) as line (line)}<p class="line">{line}</p>{/each}
   {#if loaded && mineGrants.length}
     <ul class="plain">
@@ -125,7 +153,7 @@
   <div class="acts"><Button onclick={start}>Name a carer</Button></div>
 
   {#if others.length}
-    <h3>Carers I look after for others</h3>
+    <h3 class="section-label">Carers I look after for others</h3>
     <ul class="plain">
       {#each others as g (g.id)}
         <li class="card">
@@ -136,9 +164,9 @@
     </ul>
   {/if}
 
-  <h3>People I care for</h3>
+  <h3 class="section-label">People I care for</h3>
   {#if loaded && iCare.length === 0}
-    <EmptyState what="No one has named you as a carer. When someone does, you can read the sections they chose here." />
+    <EmptyState what="No one has named you as a carer." />
   {:else}
     <ul class="plain">
       {#each iCare as g (g.id)}
@@ -177,6 +205,9 @@
       {/each}
       <button type="button" class="link" onclick={() => (picked = [...allSections])}>Choose everything</button>
     </fieldset>
+    {#if picked.includes('medicines')}
+      <label class="check"><input type="checkbox" bind:checked={logDoses} /> Let them record that a dose was given</label>
+    {/if}
     <label class="f">Until, if it should end by itself <input type="date" bind:value={endsOn} /></label>
     {#snippet actions()}
       <Button disabled={!carer || picked.length === 0 || busy === 'name'} onclick={() => void name()}>Let them read</Button>
@@ -185,19 +216,46 @@
   </Dialog>
 {/if}
 
+{#if giving}
+  <Dialog open={true} title={`Record a dose of ${giving.medicine.name}`} onclose={() => (giving = null)}>
+    <label class="f">What happened
+      <select bind:value={outcome}>
+        <option value="taken">It was given</option>
+        <option value="skipped">It was skipped</option>
+      </select>
+    </label>
+    <label class="f">Note, if any <input bind:value={doseNote} maxlength="500" /></label>
+    {#snippet actions()}
+      <Button disabled={busy === 'dose'} onclick={() => void giveDose()}>Record it</Button>
+      <Button variant="secondary" onclick={() => (giving = null)}>Cancel</Button>
+    {/snippet}
+  </Dialog>
+{/if}
+
 {#if reading}
   <Dialog open={true} title={`${reading.who}'s records`} onclose={() => (reading = null)}>
     <p class="quiet">Read only. You see {sectionWords(reading.data.sections)}. Each time you read these is written to the audit log.</p>
     {#if reading.data.entries.length}
-      <h4>Measurements, water and sleep</h4>
+      <h4 class="section-label">Measurements, water and sleep</h4>
       <ul class="plain">{#each reading.data.entries as e (e.id)}<li class="card"><strong>{headline(e)}</strong><span class="quiet">{when(e.at)}</span></li>{/each}</ul>
     {/if}
     {#if reading.data.medicines.length}
-      <h4>Medicines</h4>
-      <ul class="plain">{#each reading.data.medicines as m (m.id)}<li class="card"><strong>{m.name}</strong>{#if m.dose}<span class="quiet">{m.dose}</span>{/if}{#if m.note}<span>{m.note}</span>{/if}</li>{/each}</ul>
+      <h4 class="section-label">Medicines</h4>
+      {#if warning}<Banner kind="warn">{warning} The dose is kept.</Banner>{/if}
+      <ul class="plain">
+        {#each reading.data.medicines as m (m.id)}
+          <li class="card">
+            <strong>{m.name}</strong>{#if m.dose}<span class="quiet">{m.dose}</span>{/if}{#if m.note}<span>{m.note}</span>{/if}
+            {#each (reading.data.doses ?? []).filter((d) => d.medicineId === m.id).slice(0, 3) as d (d.id)}
+              <span class="quiet">{d.outcome === 'taken' ? 'Taken' : 'Skipped'} {when(d.at)}{d.by ? `, recorded by ${named(d.by)}` : ''}</span>
+            {/each}
+            {#if reading.data.canLog}<div class="acts"><Button variant="secondary" onclick={() => { giving = { subject: reading?.subject ?? '', medicine: m }; outcome = 'taken'; warning = ''; }}>Record a dose of {m.name}</Button></div>{/if}
+          </li>
+        {/each}
+      </ul>
     {/if}
     {#if reading.data.conditions.length}
-      <h4>Allergies and conditions</h4>
+      <h4 class="section-label">Allergies and conditions</h4>
       <ul class="plain">{#each reading.data.conditions as c (c.id)}<li class="card"><strong>{c.name}</strong><span class="quiet">{c.kind === 'allergy' ? 'Allergy' : 'Condition'}</span>{#if c.detail}<span>{c.detail}</span>{/if}</li>{/each}</ul>
     {/if}
     {#if !reading.data.entries.length && !reading.data.medicines.length && !reading.data.conditions.length}
@@ -212,12 +270,12 @@
   h3, h4 { margin: 0; }
   .line { margin: 0; }
   .plain { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--s2); }
-  .card { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
+  .card { border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s2); min-width: 0; overflow-wrap: anywhere; }
   .head { display: flex; flex-wrap: wrap; gap: var(--s2); justify-content: space-between; }
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); margin-bottom: var(--s3); min-width: 0; border: 0; padding: 0; }
   .check { display: flex; gap: var(--s2); align-items: center; min-height: var(--control-min); }
   .link { background: none; border: 0; color: inherit; text-decoration: underline; text-align: left; padding: 0; font: inherit; min-height: var(--control-min); }
-  input:not([type='checkbox']), select { font: inherit; min-height: var(--control-min); width: 100%; box-sizing: border-box; border: 2px solid var(--c-line); border-radius: var(--r-field); background: var(--c-surface); color: var(--c-text); padding: 0 var(--s2); }
+  input:not([type='checkbox']), select { font: inherit; width: 100%; box-sizing: border-box; }
 </style>

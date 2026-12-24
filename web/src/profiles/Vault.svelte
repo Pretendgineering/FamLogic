@@ -84,7 +84,7 @@
     {#if status.editorMembershipId}
       <p class="hint">Currently {who.get(status.editorMembershipId) ?? 'a member'}.</p>
     {/if}
-    <h3>Edits waiting for review</h3>
+    <h3 class="section-label">Edits waiting for review</h3>
     {#if status.reviews.length === 0}
       <p class="hint">Nothing is waiting.</p>
     {:else}
@@ -103,7 +103,7 @@
 </Card>
 
 <style>
-  h3 { margin: var(--s3) 0 var(--s2); font-size: var(--font-body); }
+  h3 { margin: var(--s3) 0 var(--s2); }
   .hint { margin: 0 0 var(--s2); color: var(--c-muted); font-size: var(--font-hint); }
   .f { display: grid; gap: var(--s1); margin: var(--s3) 0; }
   select {
@@ -111,15 +111,10 @@
     width: 100%;
     box-sizing: border-box;
     min-height: var(--control-min);
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-field);
-    background: var(--c-surface);
-    color: var(--c-text);
-    padding: 0 var(--s2);
   }
   .row { display: flex; gap: var(--s2); margin-bottom: var(--s2); }
   .reviews { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); }
-  .reviews li { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
+  .reviews li { border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2) var(--s3); display: grid; gap: var(--s1); }
   .reviews p { margin: 0; overflow-wrap: anywhere; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 </style>

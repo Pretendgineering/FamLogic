@@ -348,7 +348,7 @@
     <p class="hint">{kindLabel[detail.asset.kind]}{detail.asset.parent && homeName(detail.asset.parent) ? ` · at ${homeName(detail.asset.parent)}` : ''}{detail.asset.location ? ` · ${detail.asset.location}` : ''}</p>
     <Button variant="secondary" onclick={() => { name = detail!.asset.name; location = detail!.asset.location; parent = detail!.asset.parent; dialog = 'edit'; }}>Change</Button>
     <Button variant="secondary" onclick={() => void showQr()}>QR code</Button>
-    <h4>Due</h4>
+    <h4 class="section-label">Due</h4>
     {#if detail.due.length === 0}
       <p class="hint">Nothing planned yet.</p>
     {:else}
@@ -367,7 +367,7 @@
       </ul>
     {/if}
     {#if detail.asset.kind === 'home'}
-      <h4>What the home has</h4>
+      <h4 class="section-label">What the home has</h4>
       <p class="hint">Ticking something plans its upkeep once. Unticking stops new reminders and keeps the history.</p>
       <ul>
         {#each features as f (f.id)}
@@ -376,7 +376,7 @@
       </ul>
     {/if}
     {#if detail.asset.kind === 'home'}
-      <h4>Collection days</h4>
+      <h4 class="section-label">Collection days</h4>
       {#if binDays.length === 0}
         <p class="hint">Add trash, recycling or garden waste days to keep them on the calendar.</p>
       {:else}
@@ -388,7 +388,7 @@
       {/if}
       <Button variant="secondary" onclick={openBinDay}>Add a collection day</Button>
     {/if}
-    <h4>Expires</h4>
+    <h4 class="section-label">Expires</h4>
     {#if renewals.length === 0}
       <p class="hint">Nothing recorded. Add registration, insurance, a warranty or an inspection to be reminded before it runs out.</p>
     {:else}
@@ -400,7 +400,7 @@
     {/if}
     <Button variant="secondary" onclick={() => (dialog = 'renewal')}>Add something that expires</Button>
     {#if detail.asset.kind === 'vehicle' && fuel}
-      <h4>Fuel and mileage</h4>
+      <h4 class="section-label">Fuel and mileage</h4>
       {#if fuel.intervals.length === 0}
         <p class="hint">{fuel.note}</p>
       {:else}
@@ -416,7 +416,7 @@
       <Button variant="secondary" onclick={() => (dialog = 'fill')}>Log a fill-up</Button>
     {/if}
     {#if detail.asset.kind === 'vehicle' && card}
-      <h4>Driver card and glovebox sheet</h4>
+      <h4 class="section-label">Driver card and glovebox sheet</h4>
       {#if card.fields.length === 0}
         <p class="hint">Nothing on the card yet. Choose what a driver sees offline and what prints for the glovebox.</p>
       {:else}
@@ -440,7 +440,7 @@
         </section>
       {/if}
     {/if}
-    <h4>Documents</h4>
+    <h4 class="section-label">Documents</h4>
     <Field label="Search documents" bind:value={docQuery} />
     <Button variant="secondary" onclick={searchDocuments}>Search</Button>
     {#if docs.length === 0}
@@ -458,7 +458,7 @@
       </ul>
     {/if}
     <Button variant="secondary" onclick={() => { title = ''; dialog = 'document'; }}>Add a document</Button>
-    <h4>History</h4>
+    <h4 class="section-label">History</h4>
     {#if detail.history.length === 0}
       <p class="hint">No service logged yet.</p>
     {:else}
@@ -498,7 +498,7 @@
       {/if}
     {/if}
     {#if library}
-      <h4>All documents</h4>
+      <h4 class="section-label">All documents</h4>
       <Field label="Search all documents" bind:value={libQuery} />
       <Button variant="secondary" onclick={() => void showLibrary()}>Search</Button>
       {#if library.length === 0}
@@ -742,7 +742,7 @@
 
 <style>
   .preview { max-width: 100%; max-height: 70vh; display: block; margin: 0 auto; border-radius: var(--r-tile); }
-  .line { border: 1px solid var(--c-line); border-radius: var(--r-tile); padding: var(--s2); margin: 0 0 var(--s2); display: grid; gap: var(--s1); }
+  .line { border: 1px solid var(--c-line); box-shadow: var(--shadow); background: var(--c-surface); border-radius: var(--r-field); padding: var(--s2); margin: 0 0 var(--s2); display: grid; gap: var(--s1); }
   .sheet { display: none; }
   dt { font-weight: 700; }
   dd { margin: 0 0 var(--s2); }
@@ -773,8 +773,9 @@
     text-align: left;
     background: var(--c-surface);
     color: var(--c-text);
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-tile);
+    border: 1px solid var(--c-line);
+    box-shadow: var(--shadow);
+    border-radius: var(--r-field);
     padding: var(--s2) var(--s3);
     cursor: pointer;
   }

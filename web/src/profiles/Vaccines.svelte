@@ -80,7 +80,7 @@
 </script>
 
 <section class="vac">
-  <h4>Vaccinations</h4>
+  <h4 class="section-label">Vaccinations</h4>
   <p class="hint">Kept sealed. The people who can read these are reminded two weeks before a dose is due, and again if it is overdue.</p>
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if vaccines.length === 0}

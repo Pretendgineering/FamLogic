@@ -178,11 +178,6 @@
     min-height: var(--control-min);
     width: 100%;
     box-sizing: border-box;
-    border: 2px solid var(--c-line);
-    border-radius: var(--r-field);
-    background: var(--c-surface);
-    color: var(--c-text);
-    padding: 0 var(--s2);
   }
   input[type='color'] { padding: var(--s1); }
   .check { display: flex; align-items: center; gap: var(--s2); min-height: var(--control-min); }
