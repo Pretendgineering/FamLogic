@@ -47,6 +47,16 @@ type Item struct {
 	CreatedAt                                           time.Time
 }
 
+// PreviewOf is the preview level a row is shown at. An urgent SOS is always shown as one, whatever the person's
+// preview level: a hidden level would otherwise turn it into an unnamed alert that cannot open its page or be
+// answered (Taylor, 24 December 2026). It reveals the kind and the SOS's own id and nothing about who or where.
+func PreviewOf(category, priority, preview string) string {
+	if category == "sos" && priority == Urgent {
+		return "full"
+	}
+	return preview
+}
+
 // Service is the outbox.
 type Service struct {
 	DB       *sql.DB

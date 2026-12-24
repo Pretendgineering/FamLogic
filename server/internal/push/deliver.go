@@ -23,7 +23,7 @@ func Deliver(ctx context.Context, out *notify.Service, p *Service, deviceID stri
 	sent := 0
 	var done []string
 	for _, it := range items {
-		err := p.Send(ctx, deviceID, PayloadFor(it.GroupID, it.Category, it.RecordRef, it.Preview), urgency[it.Priority])
+		err := p.Send(ctx, deviceID, PayloadFor(it.GroupID, it.Category, it.RecordRef, notify.PreviewOf(it.Category, it.Priority, it.Preview)), urgency[it.Priority])
 		if errors.Is(err, ErrGone) {
 			break
 		}

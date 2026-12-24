@@ -272,3 +272,16 @@ func TestDeliverSendsOutboxRowsAndSkipsRevokedDevices(t *testing.T) {
 		t.Fatalf("revoked device was sent %d", n)
 	}
 }
+
+func TestAHiddenUrgentSosStillSaysItIsOneInThePayload(t *testing.T) {
+	var p Payload
+	_ = json.Unmarshal(PayloadFor("g", "sos", "sos_1", notify.PreviewOf("sos", notify.Urgent, "hidden")), &p)
+	if p.Category != "sos" || p.Ref != "sos_1" {
+		t.Fatalf("%+v", p)
+	}
+	var q Payload
+	_ = json.Unmarshal(PayloadFor("g", "chat", "c1", notify.PreviewOf("chat", notify.Urgent, "hidden")), &q)
+	if q.Category != "" || q.Ref != "" {
+		t.Fatalf("%+v", q)
+	}
+}
