@@ -35,6 +35,12 @@ android {
         }
     }
 
+    // The design tokens are one generated file of plain Kotlin, shared with the other apps, so the TV's own
+    // screens wear the same themes without pulling in the rest of the core library.
+    sourceSets {
+        getByName("main") { java.srcDir("../core/src/main/kotlin/org/famlogic/core/design") }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

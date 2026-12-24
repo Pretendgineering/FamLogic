@@ -17484,6 +17484,8 @@ export interface components {
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
             appearance?: components["schemas"]["DisplayAppearance"];
+            /** @description The colour theme this screen wears, by the ids in the design tokens. Left out means Default. */
+            theme?: string;
         };
         DisplayProfileList: {
             profiles: components["schemas"]["DisplayProfile"][];
@@ -17503,6 +17505,8 @@ export interface components {
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
             appearance?: components["schemas"]["DisplayAppearance"];
+            /** @description The colour theme this screen wears, by the ids in the design tokens. Left out means Default. */
+            theme?: string;
         };
         DuplicateDisplayProfileRequest: {
             name: string;
@@ -17571,6 +17575,8 @@ export interface components {
             dimming: components["schemas"]["DisplayDimming"];
             timeline: components["schemas"]["DisplayTimelineBar"];
             appearance?: components["schemas"]["DisplayAppearance"];
+            /** @description The colour theme this screen wears, by the ids in the design tokens. Left out means Default. */
+            theme?: string;
         };
         DisplayScreen: {
             display: components["schemas"]["DisplayScreened"];

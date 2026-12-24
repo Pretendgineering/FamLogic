@@ -166,3 +166,5 @@ Trips: save a trip on a phone with one person told. On the car screen, parked wi
 - Picture PIN (S24-T23): set a picture PIN under My PIN for shared screens, then on a real TV or tablet choose that person and press the pictures with a finger and with the TV remote; check the pictures are big and distinct across a room and the wrong-tries lock still applies. Not yet done on real hardware.
 
 - Picture icons in the app list (S25-T12): on a real phone with a child's launcher, open the app list and see each app's own icon, bigger in Easy Viewing; a closed app is dimmed and says Closed in words; the list scrolls smoothly with 100 or more apps. Not yet done on real hardware.
+
+- Screen theme on a TV (S24-T24): on a real TV, choose a theme and light or dark for a profile, see the paired screen wear it, then press Menu and see the server-address screen wear the same theme; unplug the network and see the cannot-reach-server screen wear it too. Read both from across the room. Not yet done on real hardware.

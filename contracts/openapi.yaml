@@ -40303,6 +40303,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DisplayProfileList:
       type: object
       required: [profiles]
@@ -40322,6 +40323,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DuplicateDisplayProfileRequest:
       type: object
       required: [name]
@@ -40396,6 +40398,7 @@ components:
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
         appearance: {$ref: '#/components/schemas/DisplayAppearance'}
+        theme: {type: string, description: 'The colour theme this screen wears, by the ids in the design tokens. Left out means Default.'}
     DisplayScreen:
       type: object
       required: [display, viewer, at]
