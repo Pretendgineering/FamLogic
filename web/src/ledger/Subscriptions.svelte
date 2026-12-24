@@ -227,7 +227,7 @@
   .acts { display: flex; flex-wrap: wrap; gap: var(--s2); min-width: 0; }
   .quiet { margin: 0; color: var(--c-muted); font-size: var(--font-hint); }
   .flags { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: var(--s1); }
-  .badge { background: var(--c-accent-soft); border-radius: var(--r-pill, 999px); padding: 2px var(--s2); font-size: var(--font-hint); }
+  .badge { background: var(--c-accent-soft); border-radius: var(--r-badge); padding: 0 var(--s2); font-size: var(--font-hint); }
   .prices { gap: 2px; }
   .ext { display: inline-flex; align-items: center; min-height: var(--control-min); width: fit-content; color: var(--c-accent); font-weight: 500; padding: 0 var(--s3); text-decoration: underline; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
