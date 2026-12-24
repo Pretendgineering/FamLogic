@@ -92,9 +92,13 @@ for (const [label, viewport] of [['phone', { width: 390, height: 844 }], ['deskt
   await page.getByRole('button', { name: 'Add a bill' }).click();
   await page.getByLabel('Name').fill('Water');
   await page.getByLabel(/^Amount in/).fill('45.50');
+  await page.getByLabel('Make a chore ahead of each due date').selectOption('3');
+  await page.getByText('The chore is private to you.').waitFor();
+  check((await page.getByText('Who the chore is for').count()) === 0, `${label}: a personal bill offered to name people`);
   await page.getByRole('button', { name: 'Save' }).click();
   await page.getByRole('button', { name: 'Add a bill' }).waitFor();
   check(st.saved.length === 1 && st.saved[0].name === 'Water' && st.saved[0].amount === 4550 && st.saved[0].rule === 'FREQ=MONTHLY', `${label}: the new bill was not sent right: ${JSON.stringify(st.saved)}`);
+  check(st.saved[0].choreLead === 3 && st.saved[0].choreAssignees.length === 0, `${label}: the chore setting was not sent: ${JSON.stringify(st.saved[0])}`);
   // The family's bills: their own tab, their own address, a note about sharing, no expense option.
   await page.getByRole('tab', { name: "The family's" }).click();
   await page.getByText('Rent').first().waitFor();

@@ -17149,6 +17149,10 @@ export interface components {
             dueSoonDays: number;
             archived: boolean;
             terms: components["schemas"]["LedgerBillTerms"][];
+            /** @description Days before each due date that a chore is made for it: 0 (none), 1, 3, 7 or 14. Completing the chore never marks the bill paid. */
+            choreLead?: number;
+            /** @description Membership ids the chore is for (the family's bills only; a personal bill's chore is private to its owner). */
+            choreAssignees?: string[];
         };
         LedgerBillList: {
             bills: components["schemas"]["LedgerBill"][];
@@ -17178,6 +17182,10 @@ export interface components {
             /** @description When changing: the day the new amount or schedule starts. */
             effectiveFrom?: string;
             changeId: string;
+            /** @description 0 (none), 1, 3, 7 or 14 days ahead; left out means none. */
+            choreLead?: number;
+            /** @description The family's bills only: who the chore is for. Only people who may see the family's bills are kept. */
+            choreAssignees?: string[];
         };
         LedgerBillPayment: {
             id: string;

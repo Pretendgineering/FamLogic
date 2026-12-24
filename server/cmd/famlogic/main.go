@@ -455,6 +455,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	tripSvc.Notify = outbox
 	// Subscription reminders (trial, cancel-by, renewal, review), for the personal ledger and the family's bills.
 	ledgerSvc.Notify, householdBillsSvc.Notify = outbox, outbox
+	ledgerSvc.Tasks, householdBillsSvc.Tasks = billTasks{DB: db, Tasks: taskSvc}, billTasks{DB: db, Tasks: taskSvc}
 	ledgerSvc.Register(jobEngine)
 	householdBillsSvc.Register(jobEngine)
 	if err := ledgerSvc.EnsureSource(ctx, jobEngine); err != nil {
