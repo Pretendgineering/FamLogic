@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,6 +54,7 @@ fun ChatCard(model: ChatModel) {
         }
         val cur = s.current
         if (cur != null) Conversation(model, s, cur)
+        if (s.scheduled.isNotEmpty()) Scheduled(model, s)
         if (s.canModerate) Reports(model, s)
         StartConversation(model, s)
         if (model.admin && s.supervision != null) Supervision(model, s)
@@ -70,7 +72,39 @@ private fun Conversation(model: ChatModel, s: ChatState, cur: org.famlogic.core.
         for (m in s.messages) Message(model, s, cur, m)
         if (!cur.viaSupervision) {
             FamField("Message", s.text, model::editText, singleLine = false)
-            FamButton("Send", model::send, busy = s.busy == "send", enabled = s.text.isNotBlank() && s.busy != "send")
+            org.famlogic.core.ui.FamDateTimeField("Send later (optional)", s.later, model::editLater)
+            if (s.later.isNotEmpty()) FamText(ChatWords.SCHEDULE_EXPLAINER, style = FamTextStyle.Hint, color = c.muted)
+            if (s.later.isEmpty()) FamButton("Send", model::send, busy = s.busy == "send", enabled = s.text.isNotBlank() && s.busy != "send")
+            else FamButton("Schedule", model::schedule, busy = s.busy == "schedule", enabled = s.text.isNotBlank() && s.busy != "schedule")
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Scheduled(model: ChatModel, s: ChatState) {
+    val c = Fam.colors
+    FamCard(title = "Scheduled messages") {
+        for (x in s.scheduled) {
+            val where = s.conversations.firstOrNull { it.id == x.conversationId }?.let { ChatWords.name(it, model.myId) } ?: "a conversation"
+            FamText("$where · ${ChatWords.sentAt(x.sendAt)} · ${ChatWords.scheduledState(x.state)}", weight = androidx.compose.ui.text.font.FontWeight.Bold)
+            if (!x.reason.isNullOrEmpty()) FamText(x.reason!!, style = FamTextStyle.Hint, color = c.muted)
+            val ch = s.changing
+            if (ch != null && ch.id == x.id) {
+                FamField("Message", ch.text, model::changingText, singleLine = false)
+                org.famlogic.core.ui.FamDateTimeField("Send at", ch.when_, model::changingWhen)
+                Row(horizontalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    FamButton("Save", model::saveChange, busy = s.busy == "es${x.id}")
+                    FamButton("Cancel editing", model::stopChange, kind = ButtonKind.Secondary)
+                }
+            } else {
+                FamText(x.text)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Fam.space(2)), verticalArrangement = Arrangement.spacedBy(Fam.space(2))) {
+                    if (x.state != "failed") FamButton("Change", { model.startChange(x) }, kind = ButtonKind.Secondary, modifier = Modifier.semantics { contentDescription = "Change the message to $where" })
+                    if (x.state == "held") FamButton("Send now", { model.sendScheduledNow(x) }, busy = s.busy == "sh${x.id}")
+                    FamButton("Cancel this message", { model.cancelScheduled(x) }, kind = ButtonKind.Secondary, busy = s.busy == "cs${x.id}", modifier = Modifier.semantics { contentDescription = "Cancel the message to $where" })
+                }
+            }
         }
     }
 }
