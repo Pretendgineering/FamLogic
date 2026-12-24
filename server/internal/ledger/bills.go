@@ -64,6 +64,10 @@ type Bill struct {
 	DueSoonDays int     `json:"dueSoonDays"`
 	Archived    bool    `json:"archived"`
 	Terms       []Terms `json:"terms"`
+	// ChoreLead is how many days before each due date a chore is made for it; 0 makes none. ChoreAssignees are
+	// the members it is for (the family's bills only; a personal bill's chore is private to its owner).
+	ChoreLead      int      `json:"choreLead"`
+	ChoreAssignees []string `json:"choreAssignees,omitempty"`
 }
 
 // BillInput makes or changes a bill. Amount, Variable, Start and Rule are the terms; on a change that alters them
@@ -87,6 +91,9 @@ type BillInput struct {
 	Rule          string
 	EffectiveFrom string
 	ChangeID      string
+	ChoreLead     int
+	// ChoreAssignees is only for the family's bills.
+	ChoreAssignees []string
 }
 
 // Payment is money recorded toward one occurrence. TransactionID links it to a ledger transaction; Linked is
@@ -176,6 +183,14 @@ func (in *BillInput) check(sn snapshot, existing string) error {
 			return bad("the day a change applies from is a date")
 		}
 	}
+	switch in.ChoreLead {
+	case 0, 1, 3, 7, 14:
+	default:
+		return bad("a chore made 1, 3, 7 or 14 days ahead, or none")
+	}
+	if len(in.ChoreAssignees) > 10 || (in.ChoreLead == 0 && len(in.ChoreAssignees) > 0) {
+		return bad("up to 10 people for the chore, and only when it is switched on")
+	}
 	return nil
 }
 
@@ -205,7 +220,7 @@ func billOf(r records.Record) Bill {
 		AccountID: str(r.Payload, "accountId"), CategoryID: str(r.Payload, "categoryId"), Reference: str(r.Payload, "reference"),
 		PortalURL: str(r.Payload, "portalUrl"), Notes: str(r.Payload, "notes"), Autopay: flag(r.Payload, "autopay"),
 		GraceDays: int(num(r.Payload, "graceDays")), DueSoonDays: int(num(r.Payload, "dueSoonDays")), Archived: flag(r.Payload, "archived"),
-		Terms: termsOf(r.Payload)}
+		Terms: termsOf(r.Payload), ChoreLead: int(num(r.Payload, "choreLead")), ChoreAssignees: strList(r.Payload, "choreAssignees")}
 	if b.DueSoonDays == 0 {
 		b.DueSoonDays = defaultSoon
 	}
@@ -227,6 +242,9 @@ func (s *Service) CreateBill(ctx context.Context, a records.Actor, in BillInput)
 	if err := in.check(sn, ""); err != nil {
 		return Bill{}, err
 	}
+	if !s.Household && len(in.ChoreAssignees) > 0 {
+		return Bill{}, bad("a personal bill's chore is private to you; naming people is for the family's bills")
+	}
 	if len(sn.bills) >= MaxBills {
 		return Bill{}, bad("a ledger holds up to %d bills", MaxBills)
 	}
@@ -234,7 +252,8 @@ func (s *Service) CreateBill(ctx context.Context, a records.Actor, in BillInput)
 	res, err := s.create(ctx, a, in.ChangeID,
 		map[string]any{"type": typeBill, "name": in.Name, "payee": in.Payee, "currency": in.Currency, "accountId": in.AccountID,
 			"categoryId": in.CategoryID, "reference": in.Reference, "portalUrl": in.PortalURL, "notes": in.Notes, "autopay": in.Autopay,
-			"graceDays": in.GraceDays, "dueSoonDays": in.DueSoonDays, "archived": false, "terms": termsPayload(ts)})
+			"graceDays": in.GraceDays, "dueSoonDays": in.DueSoonDays, "archived": false, "terms": termsPayload(ts),
+			"choreLead": in.ChoreLead, "choreAssignees": anyList(in.ChoreAssignees)})
 	if err != nil {
 		return Bill{}, err
 	}
@@ -261,6 +280,9 @@ func (s *Service) UpdateBill(ctx context.Context, a records.Actor, id string, in
 	in.Currency = str(r.Payload, "currency")
 	if err := in.check(sn, id); err != nil {
 		return Bill{}, err
+	}
+	if !s.Household && len(in.ChoreAssignees) > 0 {
+		return Bill{}, bad("a personal bill's chore is private to you; naming people is for the family's bills")
 	}
 	old := termsOf(r.Payload)
 	next := Terms{From: in.EffectiveFrom, Start: in.Start, Rule: in.Rule, Amount: in.Amount, Variable: in.Variable}
@@ -291,7 +313,8 @@ func (s *Service) UpdateBill(ctx context.Context, a records.Actor, id string, in
 	}
 	res, err := s.Records.Update(ctx, a, id, r.Revision, map[string]any{"name": in.Name, "payee": in.Payee, "accountId": in.AccountID,
 		"categoryId": in.CategoryID, "reference": in.Reference, "portalUrl": in.PortalURL, "notes": in.Notes, "autopay": in.Autopay,
-		"graceDays": in.GraceDays, "dueSoonDays": in.DueSoonDays, "archived": in.Archived, "terms": termsPayload(ts)}, in.ChangeID)
+		"graceDays": in.GraceDays, "dueSoonDays": in.DueSoonDays, "archived": in.Archived, "terms": termsPayload(ts),
+		"choreLead": in.ChoreLead, "choreAssignees": anyList(in.ChoreAssignees)}, in.ChangeID)
 	if err != nil {
 		return Bill{}, err
 	}
@@ -716,6 +739,7 @@ func (s *Service) AddPayment(ctx context.Context, a records.Actor, billID string
 			"transactionId": txnID, "note": in.Note}); err != nil {
 		return BillOccurrence{}, err
 	}
+	s.settled(ctx, a, billID, in.Occurrence)
 	return s.one(ctx, a, billID, in.Occurrence)
 }
 
@@ -798,5 +822,26 @@ func (s *Service) MarkOccurrence(ctx context.Context, a records.Actor, billID, o
 			return BillOccurrence{}, err
 		}
 	}
+	s.settled(ctx, a, billID, occ)
 	return s.one(ctx, a, billID, occ)
+}
+
+func strList(p map[string]any, k string) []string {
+	var out []string
+	if arr, ok := p[k].([]any); ok {
+		for _, x := range arr {
+			if v, ok := x.(string); ok && v != "" {
+				out = append(out, v)
+			}
+		}
+	}
+	return out
+}
+
+func anyList(l []string) []any {
+	out := make([]any, 0, len(l))
+	for _, v := range l {
+		out = append(out, v)
+	}
+	return out
 }
