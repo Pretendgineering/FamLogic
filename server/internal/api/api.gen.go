@@ -11197,6 +11197,21 @@ type MyDayTask struct {
 	Title    string  `json:"title"`
 }
 
+// MyDevice defines model for MyDevice.
+type MyDevice struct {
+	AddedAt    time.Time `json:"addedAt"`
+	Id         string    `json:"id"`
+	Kind       string    `json:"kind"`
+	LastSeenAt time.Time `json:"lastSeenAt"`
+	Name       string    `json:"name"`
+	ThisDevice bool      `json:"thisDevice"`
+}
+
+// MyDeviceList defines model for MyDeviceList.
+type MyDeviceList struct {
+	Items []MyDevice `json:"items"`
+}
+
 // MySetting defines model for MySetting.
 type MySetting struct {
 	// Allowed The choices, for an enum setting.

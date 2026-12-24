@@ -179,3 +179,38 @@ func revokeSessions(ctx context.Context, db execer, now time.Time, where string,
 	_, err := db.ExecContext(ctx, `UPDATE sessions AS s SET revoked_at = ? WHERE `+where+` AND s.revoked_at IS NULL`, stamp, arg)
 	return err
 }
+
+// MyDevice is one device an account is signed in on.
+type MyDevice struct {
+	ID       string
+	Name     string
+	Kind     string
+	Added    time.Time
+	LastSeen time.Time
+}
+
+// MyDevices lists the account's devices that are still signed in, most
+// recently used first. It never lists another account's devices.
+func (s *Service) MyDevices(ctx context.Context, accountID string) ([]MyDevice, error) {
+	rows, err := s.DB.QueryContext(ctx,
+		`SELECT d.id, d.name, d.kind, d.created_at, COALESCE(MAX(s.last_seen_at), d.created_at)
+		   FROM devices d LEFT JOIN sessions s ON s.device_id = d.id AND s.revoked_at IS NULL
+		  WHERE d.account_id = ? AND d.revoked_at IS NULL
+		  GROUP BY d.id ORDER BY 5 DESC, d.id`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []MyDevice
+	for rows.Next() {
+		var d MyDevice
+		var added, seen string
+		if err := rows.Scan(&d.ID, &d.Name, &d.Kind, &added, &seen); err != nil {
+			return nil, err
+		}
+		d.Added, _ = time.Parse(time.RFC3339Nano, added)
+		d.LastSeen, _ = time.Parse(time.RFC3339Nano, seen)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
