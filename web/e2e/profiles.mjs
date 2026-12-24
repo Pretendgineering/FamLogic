@@ -159,9 +159,13 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
 {
   const { ctx, page, db, secs, calls } = await start(390, 'light');
   const names = await box(page).locator('.person .name').allInnerTexts();
-  check(names.join() === 'Robin,Casey,Pip,Rex', `people and pets were ${names}`);
+  check(names.join() === 'Robin,Casey,Pip', `people were ${names}`);
+  check((await page.getByRole('tab', { name: /^Pets 1/ }).count()) === 1, 'the Pets tab did not show its count');
+  await page.getByRole('tab', { name: /^Pets/ }).click();
+  await page.waitForSelector('ul[aria-label=Pets]');
   check((await box(page).locator('ul[aria-label=Pets]').innerText()).includes('Dog'), 'the pet list did not name the species');
-  check((await box(page).locator('ul[aria-label=People] .person').count()) === 3, 'a pet was listed with the people');
+  check((await box(page).locator('ul[aria-label=People] .person').count()) === 0, 'people were listed on the pets tab');
+  await page.getByRole('tab', { name: /^People/ }).click();
   const pip = box(page).locator('.person', { hasText: 'Pip' });
   check((await pip.innerText()).includes('No account'), 'a card with no account did not say so');
   check((await box(page).locator('.person', { hasText: 'Robin' }).innerText()).includes('You'), 'my own card was not marked');
@@ -258,6 +262,7 @@ const shot = async (page, name) => { if (shots) await box(page).screenshot({ pat
 {
   // Pets: one tap to say it is fed, a warning if someone just did, and a memorial.
   const { ctx, page, db, calls } = await start(390, 'light');
+  await page.getByRole('tab', { name: /^Pets/ }).click();
   await box(page).locator('.person', { hasText: 'Rex' }).click();
   await page.waitForSelector('.care');
   await box(page).getByRole('button', { name: 'Fed', exact: true }).click();

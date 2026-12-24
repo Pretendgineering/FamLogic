@@ -7,6 +7,7 @@
   import Card from '../ui/Card.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
   import Skeleton from '../ui/Skeleton.svelte';
+  import TwoPane from '../ui/TwoPane.svelte';
   import Avatar from './Avatar.svelte';
   import ProfileEditor from './ProfileEditor.svelte';
   import SectionEditor from './SectionEditor.svelte';
@@ -17,7 +18,7 @@
   import { newChangeId } from '../lib/ids';
   import { ageOn, birthdayText, missingKinds, sectionTitle, shownName, updatedAgo, type SectionKind } from './kinds';
 
-  let { api, group, refresh = 0 }: { api: Api; group: GroupMembership; refresh?: number } = $props();
+  let { api, group, refresh = 0, only = 'all', onloaded }: { api: Api; group: GroupMembership; refresh?: number; only?: 'all' | 'people' | 'pets'; onloaded?: (people: number, pets: number) => void } = $props();
 
   let list = $state<Profile[]>([]);
   let members = $state<Member[]>([]);
@@ -30,14 +31,15 @@
 
   const who = $derived(new Map(members.map((m) => [m.membershipId, m.displayName])));
   const awayUntil = $derived(new Map(members.filter((m) => m.awayUntil).map((m) => [m.membershipId, m.awayUntil as string])));
-  const people = $derived(list.filter((p) => !p.species));
-  const pets = $derived(list.filter((p) => p.species));
+  const people = $derived(only === 'pets' ? [] : list.filter((p) => !p.species));
+  const pets = $derived(only === 'people' ? [] : list.filter((p) => p.species));
   const taken = $derived(list.map((p) => p.member).filter(Boolean));
   const now = new Date();
 
   async function load() {
     try {
       list = (await api.profiles(group.groupId)).profiles;
+      onloaded?.(list.filter((x) => !x.species).length, list.filter((x) => x.species).length);
       if (open) open = await api.profile(group.groupId, open.profile.id).catch(() => null);
       error = '';
     } catch (e) {
@@ -111,7 +113,44 @@
   {#if error}<Banner kind="error">{error}</Banner>{/if}
   {#if loading}
     <Skeleton lines={3} />
-  {:else if open}
+  {:else if list.length === 0}
+    <EmptyState what="No profiles yet. Add one for each person, including anyone who does not use the app.">
+      {#snippet add()}<Button onclick={() => (editingCard = 'new')}>New profile</Button>{/snippet}
+    </EmptyState>
+  {:else}
+    <TwoPane showDetail={!!open} empty="Pick someone on the left.">
+      {#snippet list()}
+    <ul class="people" aria-label="People">
+      {#each people as p (p.id)}
+        <li>
+          <button type="button" class={["person", { selected: open?.profile.id === p.id }]} onclick={() => void show(p)}>
+            <Avatar {api} groupId={group.groupId} profile={p} />
+            <span class="name">{shownName(p)}</span>
+            {#if p.mine}<span class="tag">You</span>{/if}
+            {#if !p.member}<span class="tag">No account</span>{/if}
+          </button>
+        </li>
+      {/each}
+    </ul>
+    {#if pets.length > 0}
+      <h3 class="sub section-label">Pets</h3>
+      <ul class="people" aria-label="Pets">
+        {#each pets as p (p.id)}
+          <li>
+            <button type="button" class={["person", { selected: open?.profile.id === p.id }]} onclick={() => void show(p)}>
+              <Avatar {api} groupId={group.groupId} profile={p} />
+              <span class="name">{shownName(p)}</span>
+              <span class="tag">{p.species}</span>
+              {#if p.memorial}<span class="tag">In memory</span>{/if}
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+        <Button onclick={() => (editingCard = 'new')}>New profile</Button>
+      {/snippet}
+      {#snippet detail()}
+        {#if open}
     <div class="head">
       <Avatar {api} groupId={group.groupId} profile={p} />
       <div class="who">
@@ -127,7 +166,7 @@
     <div class="row">
       <Button variant="secondary" onclick={() => (editingCard = p)}>Change</Button>
       {#if p.species}<Button variant="secondary" onclick={() => void remember(p)}>{p.memorial ? 'Bring back from memorial' : 'Make a memorial'}</Button>{/if}
-      <Button variant="secondary" onclick={() => (open = null)}>All profiles</Button>
+      <span class="back"><Button variant="secondary" onclick={() => (open = null)}>All profiles</Button></span>
     </div>
 
     {#if p.species}{#key p.id}<PetCare {api} groupId={group.groupId} pet={p} {members} {refresh} />{/key}{/if}
@@ -173,39 +212,9 @@
     {:else}
       <Button onclick={() => (adding = true)}>Add a section</Button>
     {/if}
-  {:else if list.length === 0}
-    <EmptyState what="No profiles yet. Add one for each person, including anyone who does not use the app.">
-      {#snippet add()}<Button onclick={() => (editingCard = 'new')}>New profile</Button>{/snippet}
-    </EmptyState>
-  {:else}
-    <ul class="people" aria-label="People">
-      {#each people as p (p.id)}
-        <li>
-          <button type="button" class="person" onclick={() => void show(p)}>
-            <Avatar {api} groupId={group.groupId} profile={p} />
-            <span class="name">{shownName(p)}</span>
-            {#if p.mine}<span class="tag">You</span>{/if}
-            {#if !p.member}<span class="tag">No account</span>{/if}
-          </button>
-        </li>
-      {/each}
-    </ul>
-    {#if pets.length > 0}
-      <h3 class="sub section-label">Pets</h3>
-      <ul class="people" aria-label="Pets">
-        {#each pets as p (p.id)}
-          <li>
-            <button type="button" class="person" onclick={() => void show(p)}>
-              <Avatar {api} groupId={group.groupId} profile={p} />
-              <span class="name">{shownName(p)}</span>
-              <span class="tag">{p.species}</span>
-              {#if p.memorial}<span class="tag">In memory</span>{/if}
-            </button>
-          </li>
-        {/each}
-      </ul>
-    {/if}
-    <Button onclick={() => (editingCard = 'new')}>New profile</Button>
+        {/if}
+      {/snippet}
+    </TwoPane>
   {/if}
 </Card>
 
@@ -260,6 +269,7 @@
     padding: var(--s2) var(--s3);
     cursor: pointer;
   }
+  .person.selected { background: var(--c-accent-soft); }
   .sub { margin: var(--s3) 0 var(--s2); }
   .name { font-weight: 700; overflow-wrap: anywhere; }
   .tag {
