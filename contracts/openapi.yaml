@@ -39632,6 +39632,14 @@ components:
         nightStart: {type: integer, minimum: -1, maximum: 1439}
         nightEnd: {type: integer, minimum: -1, maximum: 1439, description: 'Both night times -1 means no night mode.'}
         nightMode: {type: string, description: 'dim, clock or off.'}
+    DisplayAppearance:
+      type: object
+      required: [scheme]
+      description: 'Light or dark on this screen. By day is light between two times and dark outside them (Proposed: hours the household chooses; real sunrise and sunset need a home place for the whole group).'
+      properties:
+        scheme: {type: string, description: 'light, dark or day.'}
+        lightFrom: {type: integer, minimum: 0, maximum: 1439, description: 'Minutes after midnight the light look starts, for day.'}
+        lightUntil: {type: integer, minimum: 0, maximum: 1439, description: 'Minutes after midnight the dark look starts, for day.'}
     DisplayTimelineBar:
       type: object
       required: [enabled, edge, size, ticks]
@@ -39657,6 +39665,7 @@ components:
         schedule: {type: array, items: {$ref: '#/components/schemas/DisplayRule'}}
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
+        appearance: {$ref: '#/components/schemas/DisplayAppearance'}
     DisplayProfileList:
       type: object
       required: [profiles]
@@ -39675,6 +39684,7 @@ components:
         schedule: {type: array, items: {$ref: '#/components/schemas/DisplayRule'}}
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
+        appearance: {$ref: '#/components/schemas/DisplayAppearance'}
     DuplicateDisplayProfileRequest:
       type: object
       required: [name]
@@ -39748,6 +39758,7 @@ components:
         schedule: {type: array, items: {$ref: '#/components/schemas/DisplayRule'}}
         dimming: {$ref: '#/components/schemas/DisplayDimming'}
         timeline: {$ref: '#/components/schemas/DisplayTimelineBar'}
+        appearance: {$ref: '#/components/schemas/DisplayAppearance'}
     DisplayScreen:
       type: object
       required: [display, viewer, at]

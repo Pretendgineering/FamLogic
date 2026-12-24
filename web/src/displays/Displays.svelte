@@ -85,6 +85,9 @@
     nightStart: string;
     nightEnd: string;
     nightMode: string;
+    scheme: string;
+    lightFrom: string;
+    lightUntil: string;
     bar: { enabled: boolean; timelineId: string; edge: string; size: string; ticks: boolean };
   };
   let draft = $state<Draft | null>(null);
@@ -103,6 +106,7 @@
       pages: [{ id: 'p-' + rid(), name: 'Today', columns: 6, pageRows: 4, items: [] }],
       rotation: { enabled: false, seconds: 30 }, schedule: [],
       dimAfter: 0, night: false, nightStart: '22:00', nightEnd: '06:00', nightMode: 'dim',
+      scheme: 'own', lightFrom: '07:00', lightUntil: '19:00',
       bar: { enabled: false, timelineId: '', edge: 'bottom', size: 'medium', ticks: true },
     };
   }
@@ -116,6 +120,9 @@
       nightStart: p.dimming.nightStart === -1 ? '22:00' : hhmm(p.dimming.nightStart),
       nightEnd: p.dimming.nightEnd === -1 ? '06:00' : hhmm(p.dimming.nightEnd),
       nightMode: p.dimming.nightMode,
+      scheme: p.appearance?.scheme ?? 'own',
+      lightFrom: hhmm(p.appearance?.lightFrom ?? 7 * 60),
+      lightUntil: hhmm(p.appearance?.lightUntil ?? 19 * 60),
       bar: { enabled: p.timeline.enabled, timelineId: p.timeline.timelineId ?? '', edge: p.timeline.edge, size: p.timeline.size, ticks: p.timeline.ticks },
     };
   }
@@ -184,6 +191,7 @@
       rotation: { enabled: d.rotation.enabled, seconds: d.rotation.enabled ? d.rotation.seconds : 0 },
       schedule: d.schedule.map((r) => ({ id: r.id, days: r.days, start: minutes(r.start), end: minutes(r.end), pageId: r.pageId })),
       dimming: { dimAfterMinutes: d.dimAfter, nightStart: d.night ? minutes(d.nightStart) : -1, nightEnd: d.night ? minutes(d.nightEnd) : -1, nightMode: d.nightMode },
+      appearance: d.scheme === 'own' ? undefined : d.scheme === 'day' ? { scheme: 'day', lightFrom: minutes(d.lightFrom), lightUntil: minutes(d.lightUntil) } : { scheme: d.scheme },
       timeline: { enabled: d.bar.enabled, timelineId: d.bar.timelineId || undefined, edge: d.bar.edge, size: d.bar.size, ticks: d.bar.ticks },
     };
     if (await act('save', () => api.saveDisplayProfile(group.groupId, d.id, body))) draft = null;
@@ -407,6 +415,19 @@
       {/each}
       <Button variant="secondary" onclick={addRule}>Add a time rule</Button>
       <p class="quiet">The first rule that fits wins. Outside every rule the first page shows.</p>
+    </fieldset>
+
+    <fieldset class="row">
+      <legend>Light or dark</legend>
+      <label class="f">This screen is
+        <select bind:value={draft.scheme}><option value="own">As the screen is set</option><option value="light">Always light</option><option value="dark">Always dark</option><option value="day">Light by day, dark at night</option></select>
+      </label>
+      {#if draft.scheme === 'day'}
+        <div class="pair">
+          <label class="f">Light from<input type="time" bind:value={draft.lightFrom} /></label>
+          <label class="f">Dark from<input type="time" bind:value={draft.lightUntil} /></label>
+        </div>
+      {/if}
     </fieldset>
 
     <fieldset class="row">

@@ -42,3 +42,13 @@ export function pinnedIndex(pages: { id: string }[], schedule: Rule[], at: Date,
   }
   return -1;
 }
+
+export type Appearance = { scheme: string; lightFrom?: number; lightUntil?: number };
+
+/** Light or dark on a screen now: the profile's choice, with "day" light between its two times and dark outside them. Empty when the profile leaves it to the screen. */
+export function schemeNow(a: Appearance | undefined, at: Date, zone?: string): 'light' | 'dark' | '' {
+  if (!a) return '';
+  if (a.scheme === 'light' || a.scheme === 'dark') return a.scheme;
+  if (a.scheme !== 'day' || a.lightFrom === undefined || a.lightUntil === undefined) return '';
+  return within(localParts(at, zone).minute, a.lightFrom, a.lightUntil) ? 'light' : 'dark';
+}

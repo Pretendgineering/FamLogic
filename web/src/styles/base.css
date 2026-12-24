@@ -189,3 +189,18 @@ select {
 .row-card.selected {
   background: var(--c-accent-soft);
 }
+
+/* Every field is a soft fill with no outline until focused, whatever a screen once drew
+   for itself (the style guide's Fields rule). An invalid field keeps its own colour. */
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='submit'], [type='button']):not([aria-invalid='true']),
+textarea:not([aria-invalid='true']),
+select:not([aria-invalid='true']) {
+  border-color: transparent !important;
+  background-color: var(--c-surface-2) !important;
+}
+input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color']):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  border-color: var(--c-accent) !important;
+  outline: none;
+}

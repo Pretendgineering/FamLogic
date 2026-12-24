@@ -85,6 +85,8 @@ func TestBadProfilesAreRefused(t *testing.T) {
 		"night half":       func(b *Body) { b.Dimming.NightEnd = -1 },
 		"night mode":       func(b *Body) { b.Dimming.NightMode = "strobe" },
 		"edge":             func(b *Body) { b.Timeline.Edge = "middle" },
+		"scheme":           func(b *Body) { b.Appearance = &Appearance{Scheme: "neon"} },
+		"day without span": func(b *Body) { b.Appearance = &Appearance{Scheme: "day", LightFrom: 420, LightUntil: 420} },
 		"private timeline": func(b *Body) { b.Timeline.TimelineID = "tl_missing" },
 	}
 	for name, mutate := range cases {
@@ -256,5 +258,15 @@ func TestMarkingTasksDoneAtAScreenNeedsIdentifying(t *testing.T) {
 	}
 	if v, err := cleanViewer(Viewer{Modules: []string{"calendar"}, Identify: true, IdentifyComplete: true}); err != nil || !v.IdentifyComplete {
 		t.Fatalf("allowed once people can identify: %+v %v", v, err)
+	}
+}
+
+func TestAScreenCanBeLightByDay(t *testing.T) {
+	f, ctx := newFx(t)
+	b := body()
+	b.Appearance = &Appearance{Scheme: "day", LightFrom: 7 * 60, LightUntil: 19 * 60}
+	p, err := f.c.SaveProfile(ctx, f.jules, Input{Name: "Kitchen", Body: b})
+	if err != nil || p.Appearance == nil || p.Appearance.LightUntil != 19*60 {
+		t.Fatalf("light by day is kept: %+v %v", p.Appearance, err)
 	}
 }

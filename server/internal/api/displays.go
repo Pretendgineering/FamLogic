@@ -72,6 +72,13 @@ func apiDisplayProfile(p displays.Profile) DisplayProfile {
 		Dimming:  DisplayDimming{DimAfterMinutes: p.Dimming.DimAfterMinutes, NightStart: p.Dimming.NightStart, NightEnd: p.Dimming.NightEnd, NightMode: p.Dimming.NightMode},
 		Timeline: DisplayTimelineBar{Enabled: p.Timeline.Enabled, TimelineId: optional(p.Timeline.TimelineID), Edge: p.Timeline.Edge, Size: p.Timeline.Size, Ticks: p.Timeline.Ticks},
 	}
+	if a := p.Appearance; a != nil {
+		out.Appearance = &DisplayAppearance{Scheme: a.Scheme}
+		if a.Scheme == "day" {
+			from, until := a.LightFrom, a.LightUntil
+			out.Appearance.LightFrom, out.Appearance.LightUntil = &from, &until
+		}
+	}
 	for _, pg := range p.Pages {
 		out.Pages = append(out.Pages, DisplayPage{Id: pg.ID, Name: pg.Name, Columns: pg.Columns, PageRows: pg.PageRows, Items: toHomeItems(pg.Items)})
 	}
@@ -158,6 +165,15 @@ func displayRoutes(mux *http.ServeMux, id Identity, gs Groups, ds DisplayService
 		}}
 		if in.Timeline.TimelineId != nil {
 			x.Timeline.TimelineID = *in.Timeline.TimelineId
+		}
+		if in.Appearance != nil {
+			x.Appearance = &displays.Appearance{Scheme: in.Appearance.Scheme}
+			if in.Appearance.LightFrom != nil {
+				x.Appearance.LightFrom = *in.Appearance.LightFrom
+			}
+			if in.Appearance.LightUntil != nil {
+				x.Appearance.LightUntil = *in.Appearance.LightUntil
+			}
 		}
 		if in.Version != nil {
 			x.Version = *in.Version
@@ -373,7 +389,7 @@ func apiScreen(sc displays.Screen) DisplayScreen {
 		p := apiDisplayProfile(displays.Profile{ID: sc.Profile.ID, Version: sc.Profile.Version, Body: sc.Profile.Body})
 		out.Profile = &DisplayScreenProfile{
 			Id: p.Id, Version: p.Version, Orientation: p.Orientation, TextScale: p.TextScale,
-			Pages: p.Pages, Rotation: p.Rotation, Schedule: p.Schedule, Dimming: p.Dimming, Timeline: p.Timeline,
+			Pages: p.Pages, Rotation: p.Rotation, Schedule: p.Schedule, Dimming: p.Dimming, Timeline: p.Timeline, Appearance: p.Appearance,
 		}
 	}
 	return out
