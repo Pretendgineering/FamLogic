@@ -290,9 +290,9 @@
     min-height: var(--control-min);
     width: 100%;
     box-sizing: border-box;
-    border: 2px solid var(--c-line);
+    border: 2px solid transparent;
     border-radius: var(--r-field);
-    background: var(--c-surface);
+    background: var(--c-surface-2);
     color: var(--c-text);
     padding: 0 var(--s2);
   }
@@ -303,8 +303,9 @@
     gap: var(--s2);
     align-items: flex-start;
     background: var(--c-surface);
-    border: 1px solid var(--c-line);
+    border: 1px solid color-mix(in srgb, var(--c-line) 60%, transparent);
     border-radius: var(--r-tile);
+    box-shadow: var(--shadow);
     padding: var(--s2) var(--s3);
   }
   .main { flex: 1; min-width: 0; padding-top: var(--s2); }
