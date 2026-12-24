@@ -1510,6 +1510,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The devices I am signed in on
+         * @description Only the signed-in account's own devices, most recently used first.
+         */
+        get: operations["listMyDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/me/devices/{deviceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Sign one of my devices out */
+        delete: operations["signOutMyDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ping": {
         parameters: {
             query?: never;
@@ -12841,6 +12878,19 @@ export interface components {
             accountId: string;
             deviceId: string;
         };
+        MyDevice: {
+            id: string;
+            name: string;
+            kind: string;
+            /** Format: date-time */
+            addedAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            thisDevice: boolean;
+        };
+        MyDeviceList: {
+            items: components["schemas"]["MyDevice"][];
+        };
         LogoutOthersResponse: {
             revoked: number;
         };
@@ -19069,6 +19119,8 @@ export interface components {
             response: "seen" | "on_my_way";
             /** @description My own estimate in minutes, 1 to 120, for on my way. */
             etaMin?: number;
+            /** @description With on my way: let the person who sent the SOS see roughly how far away I am, for 90 minutes. Off unless true. Needs me to be sharing my position with them. */
+            shareDistance?: boolean;
         };
         SafetySosRecipient: {
             membershipId: string;
@@ -19083,6 +19135,12 @@ export interface components {
             response: string;
             etaMin: number;
             answeredAt: string;
+            /** @description True when this contact chose to show how far away they are. */
+            sharingDistance?: boolean;
+            /** @description Only for the person who sent the SOS: rough distance in metres, rounded to 100, while the SOS is active, for 90 minutes after the answer, until within 150 metres. */
+            distanceM?: number;
+            /** @description True once they are within 150 metres. */
+            close?: boolean;
         };
         SafetySos: {
             id: string;
@@ -23631,6 +23689,73 @@ export interface operations {
             };
             /** @description Not signed in, or the session was revoked or has expired. */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listMyDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description My devices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDeviceList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    signOutMyDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                deviceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The device is signed out. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not one of my devices, or already signed out. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

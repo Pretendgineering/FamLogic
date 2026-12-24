@@ -3337,6 +3337,55 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/me/devices:
+    get:
+      operationId: listMyDevices
+      summary: The devices I am signed in on
+      description: Only the signed-in account's own devices, most recently used first.
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: My devices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyDeviceList'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/me/devices/{deviceId}:
+    delete:
+      operationId: signOutMyDevice
+      summary: Sign one of my devices out
+      tags: [identity]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: deviceId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: The device is signed out.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not one of my devices, or already signed out.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/ping:
     get:
       operationId: ping
@@ -33438,6 +33487,32 @@ components:
           type: string
         deviceId:
           type: string
+    MyDevice:
+      type: object
+      required: [id, name, kind, addedAt, lastSeenAt, thisDevice]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          type: string
+        addedAt:
+          type: string
+          format: date-time
+        lastSeenAt:
+          type: string
+          format: date-time
+        thisDevice:
+          type: boolean
+    MyDeviceList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MyDevice'
     LogoutOthersResponse:
       type: object
       required: [revoked]
@@ -42664,6 +42739,7 @@ components:
       properties:
         response: {type: string, enum: [seen, on_my_way]}
         etaMin: {type: integer, description: "My own estimate in minutes, 1 to 120, for on my way."}
+        shareDistance: {type: boolean, description: "With on my way: let the person who sent the SOS see roughly how far away I am, for 90 minutes. Off unless true. Needs me to be sharing my position with them."}
     SafetySosRecipient:
       type: object
       required: [membershipId, name, state, sentAt, response, etaMin, answeredAt]
@@ -42675,6 +42751,9 @@ components:
         response: {type: string, description: "Empty until answered, then seen or on_my_way."}
         etaMin: {type: integer}
         answeredAt: {type: string}
+        sharingDistance: {type: boolean, description: "True when this contact chose to show how far away they are."}
+        distanceM: {type: integer, description: "Only for the person who sent the SOS: rough distance in metres, rounded to 100, while the SOS is active, for 90 minutes after the answer, until within 150 metres."}
+        close: {type: boolean, description: "True once they are within 150 metres."}
     SafetySos:
       type: object
       required: [id, subject, subjectId, note, practice, state, at, lastSentAt, resolvedAt, recipients]

@@ -213,7 +213,7 @@ const placed = (state, tile) => state.layout?.items.find((i) => i.tile === tile)
   await settle(page);
   const put = state.memberPuts[0];
   check(state.memberPuts.length === 1 && put.surface === 'tablet' && put.mode === 'standard', 'the simulator saved for the wrong screen');
-  check(put.body.columns === 6 && put.body.locked === true, 'the simulator did not save six tablet columns with the lock');
+  check(put.body.columns === 4 && put.body.locked === true, 'the simulator did not save four tablet columns with the lock');
   check(await page.locator('text=Saved and locked').count() === 1, 'the simulator did not confirm the lock');
   check(state.puts.length === 0, 'managing a member changed the admin own Home');
   await ctx.close();

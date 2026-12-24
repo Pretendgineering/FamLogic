@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -23,6 +24,8 @@ type Identity interface {
 	Authenticate(ctx context.Context, token string) (identity.Principal, error)
 	Logout(ctx context.Context, p identity.Principal) error
 	LogoutOthers(ctx context.Context, p identity.Principal) (int, error)
+	MyDevices(ctx context.Context, accountID string) ([]identity.MyDevice, error)
+	RevokeDevice(ctx context.Context, accountID, deviceID string) error
 	CreatePairingCode(ctx context.Context, creator identity.Principal, targetAccountID string) (identity.PairingCode, error)
 	RevokePairingCode(ctx context.Context, p identity.Principal, id string) error
 	RedeemPairingCode(ctx context.Context, code, deviceName, deviceKind string) (identity.Session, error)
@@ -583,6 +586,30 @@ func identityRoutes(mux *http.ServeMux, id Identity, guard *setupGuard, gs Group
 			return
 		}
 		writeJSON(w, http.StatusOK, LogoutOthersResponse{Revoked: n})
+	}))
+	mux.HandleFunc("GET /v1/me/devices", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		list, err := id.MyDevices(r.Context(), p.AccountID)
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		out := make([]MyDevice, 0, len(list))
+		for _, d := range list {
+			out = append(out, MyDevice{Id: d.ID, Name: d.Name, Kind: d.Kind, AddedAt: d.Added, LastSeenAt: d.LastSeen, ThisDevice: d.ID == p.DeviceID})
+		}
+		writeJSON(w, http.StatusOK, MyDeviceList{Items: out})
+	}))
+	mux.HandleFunc("DELETE /v1/me/devices/{deviceId}", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+		err := id.RevokeDevice(r.Context(), p.AccountID, r.PathValue("deviceId"))
+		if errors.Is(err, sql.ErrNoRows) {
+			writeError(w, http.StatusNotFound, "that device was not found")
+			return
+		}
+		if err != nil {
+			writeError(w, http.StatusInternalServerError, "something went wrong")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
 	}))
 	mux.HandleFunc("POST /v1/pairing-codes", authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 		var req CreatePairingCodeRequest

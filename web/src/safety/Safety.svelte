@@ -37,6 +37,7 @@
   let timer: ReturnType<typeof setInterval> | undefined;
   let sosPractice = $state(false);
   let sosEta = $state<Record<string, string>>({});
+  let sosShare = $state<Record<string, boolean>>({});
   let nudgeTo = $state('');
   let rideNote = $state('');
   let rideTo = $state<string[]>([]);
@@ -246,7 +247,8 @@
                 {/if}
                 <Button variant="secondary" busy={busy === `se${x.id}`} onclick={() => void act(`se${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'seen', 0), 'Marked as seen.')}>I have seen it</Button>
                 <label class="f">Minutes until you get there <input inputmode="numeric" bind:value={sosEta[x.id]} /></label>
-                <Button busy={busy === `om${x.id}`} onclick={() => void act(`om${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'on_my_way', Number(sosEta[x.id] ?? 0)), 'Answered.')}>On my way</Button>
+                <label class="check"><input type="checkbox" bind:checked={sosShare[x.id]} /> Show {x.subject} roughly how far away I am for the next 90 minutes (only if I am sharing my position with them)</label>
+                <Button busy={busy === `om${x.id}`} onclick={() => void act(`om${x.id}`, () => api.respondSafetySos(group.groupId, x.id, 'on_my_way', Number(sosEta[x.id] ?? 0), sosShare[x.id] === true), 'Answered.')}>On my way</Button>
               </div>
             {/if}
           </li>
