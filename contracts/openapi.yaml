@@ -22068,6 +22068,375 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/bills:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerBills
+      summary: My bills
+      description: "My bills, open ones first. Each carries the terms that apply from each day, so earlier months keep the amount and schedule they had."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The bills.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    post:
+      operationId: createLedgerBill
+      summary: Add a bill
+      description: "Adds a bill: something owed on a schedule. FamLogic tracks it and never pays it. A retry with the same change id adds it once."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBillRequest'
+      responses:
+        '201':
+          description: The new bill.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBill'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/bills/occurrences:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: listLedgerBillOccurrences
+      summary: Due dates with where each stands
+      description: "Every due date of my open bills from one day to another, at most 400 days apart (by default 90 days back and 60 ahead). Each has its expected amount, what has been paid, what is left, its status (upcoming, due_soon, due_today, grace, overdue, partial, scheduled, paid, skipped, disputed) and up to three suggested transactions whose amount is exactly what is left. Autopay and a scheduled payment never count as paid."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      parameters:
+        - {name: from, in: query, schema: {type: string}, description: "First day, such as 2026-12-01."}
+        - {name: to, in: query, schema: {type: string}, description: "Last day, inclusive."}
+      responses:
+        '200':
+          description: The due dates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillOccurrenceList'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/bills/{billId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: billId
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: updateLedgerBill
+      summary: Change a bill
+      description: "Changes a bill. A new amount, schedule or first due date applies from effectiveFrom (today when left out) and earlier due dates keep what they had. The currency stays."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBillRequest'
+      responses:
+        '200':
+          description: The bill.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBill'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      operationId: deleteLedgerBill
+      summary: Delete a bill
+      description: "Moves the bill with its payments and notes to my recycle bin. Transactions stay."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/bills/{billId}/payments:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: billId
+        in: path
+        required: true
+        schema:
+          type: string
+    post:
+      operationId: addLedgerBillPayment
+      summary: Record a payment toward a due date
+      description: "Notes that money was paid toward one due date, in full or in part: against an existing expense (transactionId), with a new ledger entry added from it (newEntry), or by hand with neither. It never pays anything. It cannot be more than what is left, and one transaction pays one bill once."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBillPaymentRequest'
+      responses:
+        '201':
+          description: The due date as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillOccurrence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/bills/{billId}/payments/{paymentId}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: billId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: deleteLedgerBillPayment
+      summary: Take a payment back
+      description: "Removes a payment, as a correction. A transaction it pointed to stays in the ledger."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The due date as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillOccurrence'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/ledger/bills/{billId}/occurrences/{date}:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: billId
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: date
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      operationId: markLedgerBillOccurrence
+      summary: Skip, dispute or schedule a due date, or set its amount
+      description: "Sets what is known about one due date besides its payments: skipped, disputed or scheduled (a scheduled payment is not a paid one), and the amount when it is not the bill's. Both empty clears them."
+      tags: [ledger]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LedgerBillMarkRequest'
+      responses:
+        '200':
+          description: The due date as it now stands.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerBillOccurrence'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed, or Budget is off for this group.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or it is not mine to see.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/progress:
     parameters:
       - name: groupId
@@ -38381,6 +38750,131 @@ components:
       required: [added]
       properties:
         added: {type: integer}
+    LedgerBillTerms:
+      type: object
+      required: [from, start, amount, variable]
+      properties:
+        from: {type: string, description: "The first day these terms apply."}
+        start: {type: string, description: "A due date the schedule counts from."}
+        rule: {type: string, description: "A repeat rule such as FREQ=MONTHLY. Left out for a single due date."}
+        amount: {type: integer, format: int64, description: "Expected amount in minor units; 0 when it varies."}
+        variable: {type: boolean}
+    LedgerBill:
+      type: object
+      required: [id, name, currency, autopay, graceDays, dueSoonDays, archived, terms]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        payee: {type: string}
+        currency: {type: string}
+        accountId: {type: string, description: "The account it is usually paid from."}
+        categoryId: {type: string}
+        reference: {type: string}
+        portalUrl: {type: string, description: "A link to pay or see the bill; https only."}
+        notes: {type: string}
+        autopay: {type: boolean, description: "A note that it is paid automatically. It never marks anything paid."}
+        graceDays: {type: integer}
+        dueSoonDays: {type: integer}
+        archived: {type: boolean}
+        terms:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBillTerms'}
+    LedgerBillList:
+      type: object
+      required: [bills]
+      properties:
+        bills:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBill'}
+    LedgerBillRequest:
+      type: object
+      required: [name, amount, start, changeId]
+      properties:
+        name: {type: string}
+        payee: {type: string}
+        currency: {type: string, description: "Needed to make a bill; ignored when changing."}
+        accountId: {type: string}
+        categoryId: {type: string}
+        reference: {type: string}
+        portalUrl: {type: string}
+        notes: {type: string}
+        autopay: {type: boolean}
+        graceDays: {type: integer}
+        dueSoonDays: {type: integer}
+        archived: {type: boolean}
+        amount: {type: integer, format: int64, description: "Expected amount in minor units; 0 only with variable."}
+        variable: {type: boolean}
+        start: {type: string}
+        rule: {type: string}
+        effectiveFrom: {type: string, description: "When changing: the day the new amount or schedule starts."}
+        changeId: {type: string}
+    LedgerBillPayment:
+      type: object
+      required: [id, billId, occurrence, date, amount, linked]
+      properties:
+        id: {type: string}
+        billId: {type: string}
+        occurrence: {type: string}
+        date: {type: string}
+        amount: {type: integer, format: int64}
+        transactionId: {type: string}
+        linked: {type: boolean, description: "False when the transaction it pointed to has been deleted; the payment still counts."}
+        note: {type: string}
+    LedgerBillOccurrence:
+      type: object
+      required: [billId, name, currency, date, expected, variable, paid, outstanding, status, overdue, autopay, payments]
+      properties:
+        billId: {type: string}
+        name: {type: string}
+        payee: {type: string}
+        currency: {type: string}
+        date: {type: string}
+        expected: {type: integer, format: int64}
+        variable: {type: boolean}
+        paid: {type: integer, format: int64}
+        outstanding: {type: integer, format: int64}
+        status: {type: string, enum: [upcoming, due_soon, due_today, grace, overdue, partial, scheduled, paid, skipped, disputed]}
+        overdue: {type: boolean}
+        autopay: {type: boolean}
+        mark: {type: string}
+        payments:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBillPayment'}
+        matches:
+          type: array
+          items: {type: string}
+          description: "Ids of unlinked expenses that are exactly what is left or what was expected."
+    LedgerBillOccurrenceList:
+      type: object
+      required: [occurrences]
+      properties:
+        occurrences:
+          type: array
+          items: {$ref: '#/components/schemas/LedgerBillOccurrence'}
+    LedgerBillNewEntry:
+      type: object
+      required: [accountId]
+      properties:
+        accountId: {type: string}
+        categoryId: {type: string}
+    LedgerBillPaymentRequest:
+      type: object
+      required: [occurrence, amount, date, changeId]
+      properties:
+        occurrence: {type: string, description: "The due date being paid toward."}
+        amount: {type: integer, format: int64}
+        date: {type: string}
+        transactionId: {type: string}
+        newEntry: {$ref: '#/components/schemas/LedgerBillNewEntry'}
+        note: {type: string}
+        changeId: {type: string}
+    LedgerBillMarkRequest:
+      type: object
+      required: [changeId]
+      properties:
+        state: {type: string, enum: [skipped, disputed, scheduled], description: "Left out to clear."}
+        expected: {type: integer, format: int64, description: "The amount for this due date when it is not the bill's."}
+        changeId: {type: string}
     LedgerAccount:
       type: object
       required: [id, name, kind, currency, opening, archived, balance, cleared, count]

@@ -38,6 +38,14 @@ type LedgerService interface {
 	Contributions(ctx context.Context, a records.Actor, goalID string) ([]ledger.Contribution, error)
 	PreviewImport(ctx context.Context, a records.Actor, accountID, format, content string, mapping *ledger.CSVMapping) (ledger.Preview, error)
 	Import(ctx context.Context, a records.Actor, in ledger.ImportInput) (int, error)
+	Bills(ctx context.Context, a records.Actor) ([]ledger.Bill, error)
+	CreateBill(ctx context.Context, a records.Actor, in ledger.BillInput) (ledger.Bill, error)
+	UpdateBill(ctx context.Context, a records.Actor, id string, in ledger.BillInput) (ledger.Bill, error)
+	DeleteBill(ctx context.Context, a records.Actor, id string) error
+	BillOccurrences(ctx context.Context, a records.Actor, from, to string) ([]ledger.BillOccurrence, error)
+	AddPayment(ctx context.Context, a records.Actor, billID string, in ledger.PaymentInput) (ledger.BillOccurrence, error)
+	DeletePayment(ctx context.Context, a records.Actor, billID, paymentID string) (ledger.BillOccurrence, error)
+	MarkOccurrence(ctx context.Context, a records.Actor, billID, occ string, in ledger.MarkInput) (ledger.BillOccurrence, error)
 }
 
 func apiLedgerAccount(a ledger.Account) LedgerAccount {
@@ -116,6 +124,54 @@ func budgetInput(r LedgerBudgetRequest) ledger.BudgetInput {
 		in.Lines = append(in.Lines, ledger.Line{CategoryID: l.CategoryId, Limit: l.Limit})
 	}
 	return in
+}
+
+func apiBill(b ledger.Bill) LedgerBill {
+	ts := make([]LedgerBillTerms, 0, len(b.Terms))
+	for _, t := range b.Terms {
+		ts = append(ts, LedgerBillTerms{From: t.From, Start: t.Start, Rule: optional(t.Rule), Amount: t.Amount, Variable: t.Variable})
+	}
+	return LedgerBill{Id: b.ID, Name: b.Name, Payee: optional(b.Payee), Currency: b.Currency, AccountId: optional(b.AccountID), CategoryId: optional(b.CategoryID),
+		Reference: optional(b.Reference), PortalUrl: optional(b.PortalURL), Notes: optional(b.Notes), Autopay: b.Autopay, GraceDays: b.GraceDays,
+		DueSoonDays: b.DueSoonDays, Archived: b.Archived, Terms: ts}
+}
+
+func apiBillOccurrence(o ledger.BillOccurrence) LedgerBillOccurrence {
+	ps := make([]LedgerBillPayment, 0, len(o.Payments))
+	for _, p := range o.Payments {
+		ps = append(ps, LedgerBillPayment{Id: p.ID, BillId: p.BillID, Occurrence: p.Occurrence, Date: p.Date, Amount: p.Amount,
+			TransactionId: optional(p.TransactionID), Linked: p.Linked, Note: optional(p.Note)})
+	}
+	out := LedgerBillOccurrence{BillId: o.BillID, Name: o.Name, Payee: optional(o.Payee), Currency: o.Currency, Date: o.Date, Expected: o.Expected,
+		Variable: o.Variable, Paid: o.Paid, Outstanding: o.Outstanding, Status: LedgerBillOccurrenceStatus(o.Status), Overdue: o.Overdue,
+		Autopay: o.Autopay, Mark: optional(o.Mark), Payments: ps}
+	if len(o.Matches) > 0 {
+		m := o.Matches
+		out.Matches = &m
+	}
+	return out
+}
+
+func billInput(in LedgerBillRequest) ledger.BillInput {
+	b := ledger.BillInput{Name: in.Name, Amount: in.Amount, Start: in.Start, ChangeID: in.ChangeId}
+	str := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	b.Payee, b.Currency, b.AccountID, b.CategoryID = str(in.Payee), str(in.Currency), str(in.AccountId), str(in.CategoryId)
+	b.Reference, b.PortalURL, b.Notes, b.Rule, b.EffectiveFrom = str(in.Reference), str(in.PortalUrl), str(in.Notes), str(in.Rule), str(in.EffectiveFrom)
+	b.Autopay = in.Autopay != nil && *in.Autopay
+	b.Archived = in.Archived != nil && *in.Archived
+	b.Variable = in.Variable != nil && *in.Variable
+	if in.GraceDays != nil {
+		b.GraceDays = *in.GraceDays
+	}
+	if in.DueSoonDays != nil {
+		b.DueSoonDays = *in.DueSoonDays
+	}
+	return b
 }
 
 func apiGoal(g ledger.Goal) LedgerGoal {
@@ -543,5 +599,112 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService) 
 			return
 		}
 		writeJSON(w, http.StatusCreated, LedgerImportResult{Added: n})
+	})
+	route("GET "+base+"/bills", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ls.Bills(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerBillList{Bills: make([]LedgerBill, 0, len(list))}
+		for _, b := range list {
+			out.Bills = append(out.Bills, apiBill(b))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST "+base+"/bills", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerBillRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		b, err := ls.CreateBill(r.Context(), a, billInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiBill(b))
+	})
+	route("GET "+base+"/bills/occurrences", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := ls.BillOccurrences(r.Context(), a, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := LedgerBillOccurrenceList{Occurrences: make([]LedgerBillOccurrence, 0, len(list))}
+		for _, o := range list {
+			out.Occurrences = append(out.Occurrences, apiBillOccurrence(o))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("PUT "+base+"/bills/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerBillRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		b, err := ls.UpdateBill(r.Context(), a, r.PathValue("billId"), billInput(in))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiBill(b))
+	})
+	route("DELETE "+base+"/bills/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := ls.DeleteBill(r.Context(), a, r.PathValue("billId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("POST "+base+"/bills/{billId}/payments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerBillPaymentRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		p := ledger.PaymentInput{Occurrence: in.Occurrence, Amount: in.Amount, Date: in.Date, ChangeID: in.ChangeId}
+		if in.TransactionId != nil {
+			p.TransactionID = *in.TransactionId
+		}
+		if in.Note != nil {
+			p.Note = *in.Note
+		}
+		if in.NewEntry != nil {
+			p.NewEntry = &ledger.NewEntry{AccountID: in.NewEntry.AccountId}
+			if in.NewEntry.CategoryId != nil {
+				p.NewEntry.CategoryID = *in.NewEntry.CategoryId
+			}
+		}
+		o, err := ls.AddPayment(r.Context(), a, r.PathValue("billId"), p)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiBillOccurrence(o))
+	})
+	route("DELETE "+base+"/bills/{billId}/payments/{paymentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		o, err := ls.DeletePayment(r.Context(), a, r.PathValue("billId"), r.PathValue("paymentId"))
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiBillOccurrence(o))
+	})
+	route("PUT "+base+"/bills/{billId}/occurrences/{date}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in LedgerBillMarkRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		m := ledger.MarkInput{ChangeID: in.ChangeId}
+		if in.State != nil {
+			m.State = string(*in.State)
+		}
+		if in.Expected != nil {
+			m.Expected = *in.Expected
+		}
+		o, err := ls.MarkOccurrence(r.Context(), a, r.PathValue("billId"), r.PathValue("date"), m)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiBillOccurrence(o))
 	})
 }

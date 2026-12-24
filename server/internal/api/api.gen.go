@@ -2446,6 +2446,69 @@ func (e LedgerAccountRequestKind) Valid() bool {
 	}
 }
 
+// Defines values for LedgerBillMarkRequestState.
+const (
+	LedgerBillMarkRequestStateDisputed  LedgerBillMarkRequestState = "disputed"
+	LedgerBillMarkRequestStateScheduled LedgerBillMarkRequestState = "scheduled"
+	LedgerBillMarkRequestStateSkipped   LedgerBillMarkRequestState = "skipped"
+)
+
+// Valid indicates whether the value is a known member of the LedgerBillMarkRequestState enum.
+func (e LedgerBillMarkRequestState) Valid() bool {
+	switch e {
+	case LedgerBillMarkRequestStateDisputed:
+		return true
+	case LedgerBillMarkRequestStateScheduled:
+		return true
+	case LedgerBillMarkRequestStateSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LedgerBillOccurrenceStatus.
+const (
+	LedgerBillOccurrenceStatusDisputed  LedgerBillOccurrenceStatus = "disputed"
+	LedgerBillOccurrenceStatusDueSoon   LedgerBillOccurrenceStatus = "due_soon"
+	LedgerBillOccurrenceStatusDueToday  LedgerBillOccurrenceStatus = "due_today"
+	LedgerBillOccurrenceStatusGrace     LedgerBillOccurrenceStatus = "grace"
+	LedgerBillOccurrenceStatusOverdue   LedgerBillOccurrenceStatus = "overdue"
+	LedgerBillOccurrenceStatusPaid      LedgerBillOccurrenceStatus = "paid"
+	LedgerBillOccurrenceStatusPartial   LedgerBillOccurrenceStatus = "partial"
+	LedgerBillOccurrenceStatusScheduled LedgerBillOccurrenceStatus = "scheduled"
+	LedgerBillOccurrenceStatusSkipped   LedgerBillOccurrenceStatus = "skipped"
+	LedgerBillOccurrenceStatusUpcoming  LedgerBillOccurrenceStatus = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the LedgerBillOccurrenceStatus enum.
+func (e LedgerBillOccurrenceStatus) Valid() bool {
+	switch e {
+	case LedgerBillOccurrenceStatusDisputed:
+		return true
+	case LedgerBillOccurrenceStatusDueSoon:
+		return true
+	case LedgerBillOccurrenceStatusDueToday:
+		return true
+	case LedgerBillOccurrenceStatusGrace:
+		return true
+	case LedgerBillOccurrenceStatusOverdue:
+		return true
+	case LedgerBillOccurrenceStatusPaid:
+		return true
+	case LedgerBillOccurrenceStatusPartial:
+		return true
+	case LedgerBillOccurrenceStatusScheduled:
+		return true
+	case LedgerBillOccurrenceStatusSkipped:
+		return true
+	case LedgerBillOccurrenceStatusUpcoming:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LedgerBudgetPeriod.
 const (
 	LedgerBudgetPeriodCustom LedgerBudgetPeriod = "custom"
@@ -9369,6 +9432,154 @@ type LedgerAccountUpdate struct {
 	Name     string `json:"name"`
 }
 
+// LedgerBill defines model for LedgerBill.
+type LedgerBill struct {
+	// AccountId The account it is usually paid from.
+	AccountId *string `json:"accountId,omitempty"`
+	Archived  bool    `json:"archived"`
+
+	// Autopay A note that it is paid automatically. It never marks anything paid.
+	Autopay     bool    `json:"autopay"`
+	CategoryId  *string `json:"categoryId,omitempty"`
+	Currency    string  `json:"currency"`
+	DueSoonDays int     `json:"dueSoonDays"`
+	GraceDays   int     `json:"graceDays"`
+	Id          string  `json:"id"`
+	Name        string  `json:"name"`
+	Notes       *string `json:"notes,omitempty"`
+	Payee       *string `json:"payee,omitempty"`
+
+	// PortalUrl A link to pay or see the bill; https only.
+	PortalUrl *string           `json:"portalUrl,omitempty"`
+	Reference *string           `json:"reference,omitempty"`
+	Terms     []LedgerBillTerms `json:"terms"`
+}
+
+// LedgerBillList defines model for LedgerBillList.
+type LedgerBillList struct {
+	Bills []LedgerBill `json:"bills"`
+}
+
+// LedgerBillMarkRequest defines model for LedgerBillMarkRequest.
+type LedgerBillMarkRequest struct {
+	ChangeId string `json:"changeId"`
+
+	// Expected The amount for this due date when it is not the bill's.
+	Expected *int64 `json:"expected,omitempty"`
+
+	// State Left out to clear.
+	State *LedgerBillMarkRequestState `json:"state,omitempty"`
+}
+
+// LedgerBillMarkRequestState Left out to clear.
+type LedgerBillMarkRequestState string
+
+// LedgerBillNewEntry defines model for LedgerBillNewEntry.
+type LedgerBillNewEntry struct {
+	AccountId  string  `json:"accountId"`
+	CategoryId *string `json:"categoryId,omitempty"`
+}
+
+// LedgerBillOccurrence defines model for LedgerBillOccurrence.
+type LedgerBillOccurrence struct {
+	Autopay  bool    `json:"autopay"`
+	BillId   string  `json:"billId"`
+	Currency string  `json:"currency"`
+	Date     string  `json:"date"`
+	Expected int64   `json:"expected"`
+	Mark     *string `json:"mark,omitempty"`
+
+	// Matches Ids of unlinked expenses that are exactly what is left or what was expected.
+	Matches     *[]string                  `json:"matches,omitempty"`
+	Name        string                     `json:"name"`
+	Outstanding int64                      `json:"outstanding"`
+	Overdue     bool                       `json:"overdue"`
+	Paid        int64                      `json:"paid"`
+	Payee       *string                    `json:"payee,omitempty"`
+	Payments    []LedgerBillPayment        `json:"payments"`
+	Status      LedgerBillOccurrenceStatus `json:"status"`
+	Variable    bool                       `json:"variable"`
+}
+
+// LedgerBillOccurrenceStatus defines model for LedgerBillOccurrence.Status.
+type LedgerBillOccurrenceStatus string
+
+// LedgerBillOccurrenceList defines model for LedgerBillOccurrenceList.
+type LedgerBillOccurrenceList struct {
+	Occurrences []LedgerBillOccurrence `json:"occurrences"`
+}
+
+// LedgerBillPayment defines model for LedgerBillPayment.
+type LedgerBillPayment struct {
+	Amount int64  `json:"amount"`
+	BillId string `json:"billId"`
+	Date   string `json:"date"`
+	Id     string `json:"id"`
+
+	// Linked False when the transaction it pointed to has been deleted; the payment still counts.
+	Linked        bool    `json:"linked"`
+	Note          *string `json:"note,omitempty"`
+	Occurrence    string  `json:"occurrence"`
+	TransactionId *string `json:"transactionId,omitempty"`
+}
+
+// LedgerBillPaymentRequest defines model for LedgerBillPaymentRequest.
+type LedgerBillPaymentRequest struct {
+	Amount   int64               `json:"amount"`
+	ChangeId string              `json:"changeId"`
+	Date     string              `json:"date"`
+	NewEntry *LedgerBillNewEntry `json:"newEntry,omitempty"`
+	Note     *string             `json:"note,omitempty"`
+
+	// Occurrence The due date being paid toward.
+	Occurrence    string  `json:"occurrence"`
+	TransactionId *string `json:"transactionId,omitempty"`
+}
+
+// LedgerBillRequest defines model for LedgerBillRequest.
+type LedgerBillRequest struct {
+	AccountId *string `json:"accountId,omitempty"`
+
+	// Amount Expected amount in minor units; 0 only with variable.
+	Amount     int64   `json:"amount"`
+	Archived   *bool   `json:"archived,omitempty"`
+	Autopay    *bool   `json:"autopay,omitempty"`
+	CategoryId *string `json:"categoryId,omitempty"`
+	ChangeId   string  `json:"changeId"`
+
+	// Currency Needed to make a bill; ignored when changing.
+	Currency    *string `json:"currency,omitempty"`
+	DueSoonDays *int    `json:"dueSoonDays,omitempty"`
+
+	// EffectiveFrom When changing: the day the new amount or schedule starts.
+	EffectiveFrom *string `json:"effectiveFrom,omitempty"`
+	GraceDays     *int    `json:"graceDays,omitempty"`
+	Name          string  `json:"name"`
+	Notes         *string `json:"notes,omitempty"`
+	Payee         *string `json:"payee,omitempty"`
+	PortalUrl     *string `json:"portalUrl,omitempty"`
+	Reference     *string `json:"reference,omitempty"`
+	Rule          *string `json:"rule,omitempty"`
+	Start         string  `json:"start"`
+	Variable      *bool   `json:"variable,omitempty"`
+}
+
+// LedgerBillTerms defines model for LedgerBillTerms.
+type LedgerBillTerms struct {
+	// Amount Expected amount in minor units; 0 when it varies.
+	Amount int64 `json:"amount"`
+
+	// From The first day these terms apply.
+	From string `json:"from"`
+
+	// Rule A repeat rule such as FREQ=MONTHLY. Left out for a single due date.
+	Rule *string `json:"rule,omitempty"`
+
+	// Start A due date the schedule counts from.
+	Start    string `json:"start"`
+	Variable bool   `json:"variable"`
+}
+
 // LedgerBudget defines model for LedgerBudget.
 type LedgerBudget struct {
 	Archived bool               `json:"archived"`
@@ -13539,6 +13750,15 @@ type ListLauncherRequestsParams struct {
 	Open *bool `form:"open,omitempty" json:"open,omitempty"`
 }
 
+// ListLedgerBillOccurrencesParams defines parameters for ListLedgerBillOccurrences.
+type ListLedgerBillOccurrencesParams struct {
+	// From First day, such as 2026-12-01.
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To Last day, inclusive.
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+}
+
 // GetLedgerBudgetReportParams defines parameters for GetLedgerBudgetReport.
 type GetLedgerBudgetReportParams struct {
 	// Day Any day in the period, such as 2026-12-24.
@@ -14158,6 +14378,18 @@ type CreateLedgerAccountJSONRequestBody = LedgerAccountRequest
 
 // UpdateLedgerAccountJSONRequestBody defines body for UpdateLedgerAccount for application/json ContentType.
 type UpdateLedgerAccountJSONRequestBody = LedgerAccountUpdate
+
+// CreateLedgerBillJSONRequestBody defines body for CreateLedgerBill for application/json ContentType.
+type CreateLedgerBillJSONRequestBody = LedgerBillRequest
+
+// UpdateLedgerBillJSONRequestBody defines body for UpdateLedgerBill for application/json ContentType.
+type UpdateLedgerBillJSONRequestBody = LedgerBillRequest
+
+// MarkLedgerBillOccurrenceJSONRequestBody defines body for MarkLedgerBillOccurrence for application/json ContentType.
+type MarkLedgerBillOccurrenceJSONRequestBody = LedgerBillMarkRequest
+
+// AddLedgerBillPaymentJSONRequestBody defines body for AddLedgerBillPayment for application/json ContentType.
+type AddLedgerBillPaymentJSONRequestBody = LedgerBillPaymentRequest
 
 // CreateLedgerBudgetJSONRequestBody defines body for CreateLedgerBudget for application/json ContentType.
 type CreateLedgerBudgetJSONRequestBody = LedgerBudgetRequest
