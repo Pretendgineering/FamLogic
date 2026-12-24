@@ -20,6 +20,10 @@ type HealthService interface {
 	ReadFor(ctx context.Context, a records.Actor, subject string) (health.CareRecords, error)
 	CareDose(ctx context.Context, a records.Actor, subject, medicine string, in health.DoseInput) (health.Dose, string, error)
 	RemoveCareDose(ctx context.Context, a records.Actor, id string) error
+	CareAddAppointment(ctx context.Context, a records.Actor, subject string, in health.AppointmentInput) (health.Appointment, error)
+	CareAddIllness(ctx context.Context, a records.Actor, subject string, in health.IllnessInput) (health.Illness, error)
+	CareRemoveAppointment(ctx context.Context, a records.Actor, id string) error
+	CareRemoveIllness(ctx context.Context, a records.Actor, id string) error
 	Add(ctx context.Context, a records.Actor, in health.Input) (health.Entry, error)
 	List(ctx context.Context, a records.Actor, f health.Filter) ([]health.Entry, error)
 	Edit(ctx context.Context, a records.Actor, id string, base int, in health.Edit, changeID string) (health.Entry, error)
@@ -35,6 +39,14 @@ type HealthService interface {
 	ListConditions(ctx context.Context, a records.Actor) ([]health.Condition, error)
 	EditCondition(ctx context.Context, a records.Actor, id string, base int, in health.ConditionEdit, changeID string) (health.Condition, error)
 	RemoveCondition(ctx context.Context, a records.Actor, id string) error
+	AddAppointment(ctx context.Context, a records.Actor, in health.AppointmentInput) (health.Appointment, error)
+	ListAppointments(ctx context.Context, a records.Actor) ([]health.Appointment, error)
+	EditAppointment(ctx context.Context, a records.Actor, id string, base int, in health.AppointmentEdit, changeID string) (health.Appointment, error)
+	RemoveAppointment(ctx context.Context, a records.Actor, id string) error
+	AddIllness(ctx context.Context, a records.Actor, in health.IllnessInput) (health.Illness, error)
+	ListIllnesses(ctx context.Context, a records.Actor) ([]health.Illness, error)
+	EditIllness(ctx context.Context, a records.Actor, id string, base int, in health.IllnessEdit, changeID string) (health.Illness, error)
+	RemoveIllness(ctx context.Context, a records.Actor, id string) error
 }
 
 func apiHealthEntry(e health.Entry) HealthEntry {
@@ -61,6 +73,26 @@ func apiDose(d health.Dose) HealthDose {
 
 func apiCondition(c health.Condition) HealthCondition {
 	return HealthCondition{Id: c.ID, Revision: c.Revision, Kind: HealthConditionKind(c.Kind), Name: c.Name, Detail: c.Detail, Since: c.Since, EndedOn: c.EndedOn}
+}
+
+func apiAppointment(a health.Appointment) HealthAppointment {
+	return HealthAppointment{Id: a.ID, Revision: a.Revision, Title: a.Title, Day: a.On, Questions: a.Questions, Notes: a.Notes, Done: a.Done, By: optional(a.By)}
+}
+
+func apiIllness(i health.Illness) HealthIllness {
+	log := make([]HealthIllnessLine, 0, len(i.Log))
+	for _, l := range i.Log {
+		log = append(log, HealthIllnessLine{Day: l.On, Text: l.Text})
+	}
+	return HealthIllness{Id: i.ID, Revision: i.Revision, Title: i.Title, Started: i.Started, Ended: i.Ended, Log: log, By: optional(i.By)}
+}
+
+func illnessLines(in []HealthIllnessLine) []health.IllnessLine {
+	out := make([]health.IllnessLine, 0, len(in))
+	for _, l := range in {
+		out = append(out, health.IllnessLine{On: l.Day, Text: l.Text})
+	}
+	return out
 }
 
 func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) {
@@ -298,6 +330,105 @@ func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) 
 		}
 		w.WriteHeader(http.StatusNoContent)
 	})
+	route("GET /v1/groups/{groupId}/health/appointments", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := hs.ListAppointments(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := HealthAppointmentList{Appointments: make([]HealthAppointment, 0, len(list))}
+		for _, v := range list {
+			out.Appointments = append(out.Appointments, apiAppointment(v))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST /v1/groups/{groupId}/health/appointments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddHealthAppointmentRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		qs := []string{}
+		if in.Questions != nil {
+			qs = *in.Questions
+		}
+		v, err := hs.AddAppointment(r.Context(), a, health.AppointmentInput{Title: in.Title, On: str(in.Day), Notes: str(in.Notes), Questions: qs, ChangeID: in.ChangeId})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiAppointment(v))
+	})
+	route("PATCH /v1/groups/{groupId}/health/appointments/{appointmentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in EditHealthAppointmentRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		v, err := hs.EditAppointment(r.Context(), a, r.PathValue("appointmentId"), in.BaseRevision, health.AppointmentEdit{Title: in.Title, On: in.Day, Notes: in.Notes, Questions: in.Questions, Done: in.Done}, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiAppointment(v))
+	})
+	route("DELETE /v1/groups/{groupId}/health/appointments/{appointmentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := hs.RemoveAppointment(r.Context(), a, r.PathValue("appointmentId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("GET /v1/groups/{groupId}/health/illnesses", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		list, err := hs.ListIllnesses(r.Context(), a)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		out := HealthIllnessList{Illnesses: make([]HealthIllness, 0, len(list))}
+		for _, v := range list {
+			out.Illnesses = append(out.Illnesses, apiIllness(v))
+		}
+		writeJSON(w, http.StatusOK, out)
+	})
+	route("POST /v1/groups/{groupId}/health/illnesses", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddHealthIllnessRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		var log []health.IllnessLine
+		if in.Log != nil {
+			log = illnessLines(*in.Log)
+		}
+		v, err := hs.AddIllness(r.Context(), a, health.IllnessInput{Title: in.Title, Started: in.Started, Ended: str(in.Ended), Log: log, ChangeID: in.ChangeId})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiIllness(v))
+	})
+	route("PATCH /v1/groups/{groupId}/health/illnesses/{illnessId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in EditHealthIllnessRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		ed := health.IllnessEdit{Title: in.Title, Started: in.Started, Ended: in.Ended}
+		if in.Log != nil {
+			l := illnessLines(*in.Log)
+			ed.Log = &l
+		}
+		v, err := hs.EditIllness(r.Context(), a, r.PathValue("illnessId"), in.BaseRevision, ed, in.ChangeId)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, apiIllness(v))
+	})
+	route("DELETE /v1/groups/{groupId}/health/illnesses/{illnessId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := hs.RemoveIllness(r.Context(), a, r.PathValue("illnessId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	route("GET /v1/groups/{groupId}/health/care", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := hs.Care(r.Context(), a)
 		if err != nil {
@@ -315,7 +446,8 @@ func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) 
 		if !decode(w, r, &in) {
 			return
 		}
-		ci := health.CareInput{Carer: in.Carer, Subject: str(in.Subject), EndsOn: str(in.EndsOn), LogDoses: in.LogDoses != nil && *in.LogDoses}
+		ci := health.CareInput{Carer: in.Carer, Subject: str(in.Subject), EndsOn: str(in.EndsOn), LogDoses: in.LogDoses != nil && *in.LogDoses,
+			ReadEpisodes: in.ReadEpisodes != nil && *in.ReadEpisodes, AddEpisodes: in.AddEpisodes != nil && *in.AddEpisodes}
 		if in.Sections != nil {
 			for _, x := range *in.Sections {
 				ci.Sections = append(ci.Sections, string(x))
@@ -365,6 +497,22 @@ func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) 
 			t := true
 			out.CanLog = &t
 		}
+		if got.ReadEpisodes {
+			t := true
+			out.ReadEpisodes = &t
+			if got.CanAddEpisodes {
+				out.CanAddEpisodes = &t
+			}
+			aps := make([]HealthAppointment, 0, len(got.Appointments))
+			for _, x := range got.Appointments {
+				aps = append(aps, apiAppointment(x))
+			}
+			ills := make([]HealthIllness, 0, len(got.Illnesses))
+			for _, x := range got.Illnesses {
+				ills = append(ills, apiIllness(x))
+			}
+			out.Appointments, out.Illnesses = &aps, &ills
+		}
 		writeJSON(w, http.StatusOK, out)
 	})
 	route("POST /v1/groups/{groupId}/health/care/{memberId}/medicines/{medicineId}/doses", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
@@ -383,6 +531,52 @@ func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) 
 		}
 		writeJSON(w, http.StatusCreated, HealthDoseAdded{Dose: apiDose(d), Warning: optional(warn)})
 	})
+	route("POST /v1/groups/{groupId}/health/care/{memberId}/appointments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddHealthAppointmentRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		qs := []string{}
+		if in.Questions != nil {
+			qs = *in.Questions
+		}
+		v, err := hs.CareAddAppointment(r.Context(), a, r.PathValue("memberId"), health.AppointmentInput{Title: in.Title, On: str(in.Day), Notes: str(in.Notes), Questions: qs, ChangeID: in.ChangeId})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiAppointment(v))
+	})
+	route("POST /v1/groups/{groupId}/health/care/{memberId}/illnesses", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		var in AddHealthIllnessRequest
+		if !decode(w, r, &in) {
+			return
+		}
+		var log []health.IllnessLine
+		if in.Log != nil {
+			log = illnessLines(*in.Log)
+		}
+		v, err := hs.CareAddIllness(r.Context(), a, r.PathValue("memberId"), health.IllnessInput{Title: in.Title, Started: in.Started, Ended: str(in.Ended), Log: log, ChangeID: in.ChangeId})
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusCreated, apiIllness(v))
+	})
+	route("DELETE /v1/groups/{groupId}/health/care/appointments/{appointmentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := hs.CareRemoveAppointment(r.Context(), a, r.PathValue("appointmentId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	route("DELETE /v1/groups/{groupId}/health/care/illnesses/{illnessId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+		if err := hs.CareRemoveIllness(r.Context(), a, r.PathValue("illnessId")); err != nil {
+			fail(w, err)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
 	route("DELETE /v1/groups/{groupId}/health/care/doses/{doseId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		if err := hs.RemoveCareDose(r.Context(), a, r.PathValue("doseId")); err != nil {
 			fail(w, err)
@@ -393,7 +587,7 @@ func healthRoutes(mux *http.ServeMux, id Identity, gs Groups, hs HealthService) 
 }
 
 func apiCareGrant(g health.CareGrant) HealthCareGrant {
-	out := HealthCareGrant{Id: g.ID, Subject: g.SubjectID, Carer: g.CarerID, NamedBy: g.NamedBy, CreatedAt: g.CreatedAt, Mine: g.Mine, CanEnd: g.CanEnd, LogDoses: boolPtr(g.LogDoses), Sections: make([]HealthCareGrantSections, 0, len(g.Sections))}
+	out := HealthCareGrant{Id: g.ID, Subject: g.SubjectID, Carer: g.CarerID, NamedBy: g.NamedBy, CreatedAt: g.CreatedAt, Mine: g.Mine, CanEnd: g.CanEnd, LogDoses: boolPtr(g.LogDoses), ReadEpisodes: boolPtr(g.ReadEpisodes), AddEpisodes: boolPtr(g.AddEpisodes), Sections: make([]HealthCareGrantSections, 0, len(g.Sections))}
 	for _, x := range g.Sections {
 		out.Sections = append(out.Sections, HealthCareGrantSections(x))
 	}
