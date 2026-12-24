@@ -37503,9 +37503,6 @@ components:
       type: object
       required: [text, changeId]
       properties:
-        notify:
-          type: boolean
-          description: "Tell the other people who can read the board that there is a new notice. The usual is yes; left out means yes."
         title:
           type: string
           maxLength: 120
@@ -37539,6 +37536,9 @@ components:
           description: Ask people to acknowledge the notice.
         changeId:
           type: string
+        notify:
+          type: boolean
+          description: "Tell the other people who can read the board that there is a new notice. The usual is yes; left out means yes."
     CalendarShareRule:
       type: object
       required: [member]

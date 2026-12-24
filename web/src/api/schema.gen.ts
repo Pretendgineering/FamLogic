@@ -15439,8 +15439,6 @@ export interface components {
             notices: components["schemas"]["BoardNotice"][];
         };
         CreateBoardNoticeRequest: {
-            /** @description Tell the other people who can read the board that there is a new notice. The usual is yes; left out means yes. */
-            notify?: boolean;
             title?: string;
             text: string;
             /** @enum {string} */
@@ -15462,6 +15460,8 @@ export interface components {
             /** @description Ask people to acknowledge the notice. */
             required?: boolean;
             changeId: string;
+            /** @description Tell the other people who can read the board that there is a new notice. The usual is yes; left out means yes. */
+            notify?: boolean;
         };
         CalendarShareRule: {
             /** @description A membership id, or "*" for everyone the calendar reaches. A person's own rule replaces the "*" rule. */
