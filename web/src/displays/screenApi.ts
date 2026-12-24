@@ -26,7 +26,7 @@ export class ScreenApi extends Api {
   // The albums this screen was given, and their pictures. A picture is fetched with the
   // screen's own token; if it was taken off the screen the server answers not found.
   displayAlbums = () => this.call<{ albums: Album[] }>('GET', '/v1/display/albums');
-  displayPhotos = () => this.call<{ photos: AlbumPhoto[] }>('GET', '/v1/display/photos');
+  displayPhotos = (album = '') => this.call<{ photos: AlbumPhoto[] }>('GET', '/v1/display/photos' + (album ? `?album=${encodeURIComponent(album)}` : ''));
   async pictureFile(fileId: string): Promise<Blob> {
     const t = this.token();
     const res = await this.fetcher(`/v1/display/photos/${encodeURIComponent(fileId)}/file`, { headers: t ? { Authorization: `Bearer ${t}` } : {} });

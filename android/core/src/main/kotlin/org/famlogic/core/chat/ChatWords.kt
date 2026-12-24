@@ -50,6 +50,8 @@ object ChatWords {
     }
 
     /** The time a message was sent, for a line of text. */
+    const val SCHEDULE_EXPLAINER = "The message is kept sealed on the server and sent at that time. Just before it goes, the server checks again that you may send it there; if the people who would receive it have changed, it waits for you to look at it first."
+    fun scheduledState(state: String) = when (state) { "held" -> "Waiting for you to look at it"; "failed" -> "Could not be sent"; else -> "Waiting for its time" }
     fun sentAt(iso: String): String = iso.take(16).replace('T', ' ') + " UTC"
 
     fun unread(n: Int) = if (n > 0) " ($n unread)" else ""

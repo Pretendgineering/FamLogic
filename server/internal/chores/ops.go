@@ -269,7 +269,13 @@ func (s *Service) Complete(ctx context.Context, a Actor, occID string, in Comple
 	if err := s.note(ctx, tx, occID, me, "completed", note); err != nil {
 		return Occurrence{}, err
 	}
-	return s.commitGet(ctx, a, tx, occID)
+	res, err := s.commitGet(ctx, a, tx, occID)
+	if err == nil && s.Done != nil {
+		for _, p := range perf {
+			_ = s.Done(ctx, a.GroupID, p, cur.ChoreID, cid, now)
+		}
+	}
+	return res, err
 }
 
 func (s *Service) commitGet(ctx context.Context, a Actor, tx *sql.Tx, occID string) (Occurrence, error) {
@@ -376,6 +382,9 @@ func (s *Service) Undo(ctx context.Context, a Actor, occID string) (Occurrence, 
 	}
 	if err := tx.Commit(); err != nil {
 		return Occurrence{}, err
+	}
+	if s.Undone != nil {
+		_ = s.Undone(ctx, cid)
 	}
 	if err := s.Sweep(ctx); err != nil {
 		return Occurrence{}, err

@@ -68,6 +68,12 @@ internal class FakeChat : ChatBackend {
     override suspend fun supervision(groupId: String) = supervision
     override suspend fun setSupervision(groupId: String, membershipId: String, on: Boolean) { log += "supervise $membershipId $on" }
     override suspend fun approveContact(groupId: String, membershipId: String, contactId: String) { log += "approve $membershipId $contactId" }
+    var scheduled = emptyList<org.famlogic.core.api.models.ChatScheduled>()
+    override suspend fun scheduled(groupId: String) = scheduled
+    override suspend fun schedule(groupId: String, conversationId: String, text: String, sendAt: String) { log += "schedule $conversationId $text $sendAt" }
+    override suspend fun changeScheduled(groupId: String, id: String, text: String, sendAt: String) { log += "change $id $text $sendAt" }
+    override suspend fun cancelScheduled(groupId: String, id: String) { log += "cancel $id" }
+    override suspend fun sendScheduledNow(groupId: String, id: String) { log += "sendnow $id" }
 }
 
 @RunWith(RobolectricTestRunner::class)
@@ -82,6 +88,25 @@ class ChatCardTest {
         rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChatCard(m) } } }
         rule.waitForIdle()
         return m
+    }
+
+    @Test fun aMessageCanBeScheduledAndAHeldOneLookedAtThenSent() {
+        val b = FakeChat()
+        b.scheduled = listOf(org.famlogic.core.api.models.ChatScheduled("s1", "c1", "Happy birthday", "2026-12-25T08:00:00Z", "held", "The people who would receive it changed."))
+        val m = ChatModel({ b }, CoroutineScope(Dispatchers.Unconfined), clock = { Instant.parse("2026-12-23T10:10:00Z") }, zone = java.time.ZoneOffset.UTC)
+        m.open("g1", "m1", false, false)
+        rule.setContent { FamTheme(UiPrefs()) { Column(Modifier.padding(16.dp)) { ChatCard(m) } } }
+        rule.waitForIdle()
+        rule.onNodeWithText("Scheduled messages").assertExists()
+        rule.onNodeWithText("Waiting for you to look at it", substring = true).assertExists()
+        rule.onNodeWithText("The people who would receive it changed.").assertExists()
+        rule.onNodeWithText("Send now").performClick(); rule.waitForIdle()
+        org.junit.Assert.assertTrue(b.log.contains("sendnow s1"))
+        m.editText("Good morning"); m.editLater("2026-12-24 07:30"); rule.waitForIdle()
+        rule.onNodeWithText("Schedule").performClick(); rule.waitForIdle()
+        org.junit.Assert.assertTrue(b.log.contains("schedule c1 Good morning 2026-12-24T07:30:00Z"))
+        m.editText("Late"); m.editLater("not a time"); m.schedule(); rule.waitForIdle()
+        rule.onNodeWithText("Choose a date and time for it to go.").assertExists()
     }
 
     @Test fun theScreenSaysHowMessagesAreKeptAndOpensTheFirstConversationAsRead() {

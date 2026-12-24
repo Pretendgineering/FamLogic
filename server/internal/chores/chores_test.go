@@ -1,6 +1,7 @@
 package chores
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"sync"
@@ -357,5 +358,39 @@ func TestSimultaneousCompletionsMakeOne(t *testing.T) {
 		if e != nil && !errors.Is(e, ErrTaken) {
 			t.Fatalf("unexpected error %v", e)
 		}
+	}
+}
+
+func TestTheDoneAndUndoneHooksFireOncePerCompletionAndNeverBlockIt(t *testing.T) {
+	f, ctx := newFx(t)
+	var done, undone []string
+	f.c.Done = func(_ context.Context, group, member, choreID, cid string, _ time.Time) error {
+		done = append(done, member+"|"+cid)
+		return errors.New("a failing hook never stops a completion")
+	}
+	f.c.Undone = func(_ context.Context, cid string) error {
+		undone = append(undone, cid)
+		return errors.New("nor an undo")
+	}
+	f.daily(t, "Dishes", ModeShared, nil)
+	f.tick(t, at(9, 30))
+	occ := f.open(t, f.robin)[0]
+	r1, err := f.c.Complete(ctx, f.robin, occ.ID, CompleteInput{ChangeID: "phone-1"})
+	if err != nil || r1.Status != StatusCompleted {
+		t.Fatalf("completion: %+v %v", r1, err)
+	}
+	for _, id := range []string{"phone-1", "tablet-1"} {
+		if _, err := f.c.Complete(ctx, f.robin, occ.ID, CompleteInput{ChangeID: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(done) != 1 || done[0] != f.robinMem+"|"+r1.Completion.ID {
+		t.Fatalf("done hook: %v", done)
+	}
+	if _, err := f.c.Undo(ctx, f.robin, occ.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(undone) != 1 || undone[0] != r1.Completion.ID {
+		t.Fatalf("undone hook: %v", undone)
 	}
 }

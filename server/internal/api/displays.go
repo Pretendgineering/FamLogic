@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"slices"
 	"time"
 
 	"github.com/pretendgineering/famlogic/server/internal/albums"
@@ -696,7 +697,13 @@ func displayScreenRoutes(mux *http.ServeMux, ds DisplayService, rd ScreenReaders
 			writeJSON(w, http.StatusOK, out)
 		}))
 		mux.HandleFunc("GET /v1/display/photos", guard("photos", func(w http.ResponseWriter, r *http.Request, sc displays.Screen) {
-			list, err := al.ScreenPhotos(r.Context(), sc.GroupID, sc.Viewer.Albums)
+			// One tile may name one album, but only one this screen is already given; any
+			// other id is ignored and the tile plays everything the screen may show.
+			ids := sc.Viewer.Albums
+			if one := r.URL.Query().Get("album"); one != "" && slices.Contains(ids, one) {
+				ids = []string{one}
+			}
+			list, err := al.ScreenPhotos(r.Context(), sc.GroupID, ids)
 			if err != nil {
 				fail(w, err)
 				return
