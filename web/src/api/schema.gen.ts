@@ -2189,6 +2189,125 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/groups/{groupId}/stores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The group's stores and their aisle order
+         * @description Each store has its aisles in walking order and the item names remembered for it. It starts empty.
+         */
+        get: operations["listShopStores"];
+        put?: never;
+        /** Add a store */
+        post: operations["addShopStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/stores/{storeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename a store and set its aisle order
+         * @description Replaces the aisle list. An aisle that is dropped forgets the items remembered in it, so they show under Other.
+         */
+        put: operations["updateShopStore"];
+        post?: never;
+        /**
+         * Remove a store
+         * @description Checklists linked to it are kept and show as they did before.
+         */
+        delete: operations["deleteShopStore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/stores/{storeId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Remember which aisle an item is in
+         * @description An empty aisle forgets the item. The aisle must be one of the store's aisles.
+         */
+        put: operations["setShopStoreItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/store": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Name the store a checklist is shopped at
+         * @description An empty storeId unlinks it. This changes only how the list is shown; its items and their order are untouched.
+         */
+        put: operations["linkChecklistStore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/groups/{groupId}/tasks/{taskId}/aisles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A checklist shown by its store's aisle order
+         * @description Item ids grouped by aisle in the store's order, unknown items last under Other. A list with no store returns no groups and is shown as it always was.
+         */
+        get: operations["getChecklistAisles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/groups/{groupId}/dietary-tags/{tagId}": {
         parameters: {
             query?: never;
@@ -14391,6 +14510,42 @@ export interface components {
             diners: string[];
             ingredients: string[];
         };
+        ShopKnownItem: {
+            name: string;
+            aisle: string;
+        };
+        ShopStore: {
+            id: string;
+            name: string;
+            aisles: string[];
+            items: components["schemas"]["ShopKnownItem"][];
+        };
+        ShopStoreList: {
+            stores: components["schemas"]["ShopStore"][];
+        };
+        AddShopStoreRequest: {
+            name: string;
+        };
+        UpdateShopStoreRequest: {
+            name: string;
+            aisles: string[];
+        };
+        SetShopStoreItemRequest: {
+            name: string;
+            aisle: string;
+        };
+        LinkChecklistStoreRequest: {
+            storeId: string;
+        };
+        AisleGroup: {
+            aisle: string;
+            itemIds: string[];
+        };
+        AisleGrouping: {
+            storeId: string;
+            store: string;
+            groups: components["schemas"]["AisleGroup"][];
+        };
         DietaryConflict: {
             ingredient: string;
             person: string;
@@ -26012,6 +26167,404 @@ export interface operations {
                 };
             };
             /** @description No such group or swap, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    listShopStores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stores. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStoreList"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    addShopStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddShopStoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The store. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStore"];
+                };
+            };
+            /** @description Not valid, or the name is already used. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    updateShopStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateShopStoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStore"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    deleteShopStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    setShopStoreItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                storeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetShopStoreItemRequest"];
+            };
+        };
+        responses: {
+            /** @description The store. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShopStore"];
+                };
+            };
+            /** @description Not valid, or not one of the store aisles. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    linkChecklistStore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkChecklistStoreRequest"];
+            };
+        };
+        responses: {
+            /** @description The list grouped by the store, or an empty grouping when unlinked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AisleGrouping"];
+                };
+            };
+            /** @description Not valid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    getChecklistAisles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The grouping. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AisleGrouping"];
+                };
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Not allowed. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description No such group, store or list, or I may not see it. */
             404: {
                 headers: {
                     [name: string]: unknown;

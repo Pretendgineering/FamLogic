@@ -7,6 +7,7 @@
   import Banner from '../ui/Banner.svelte';
   import Button from '../ui/Button.svelte';
   import CanMake from './CanMake.svelte';
+  import Stores from './Stores.svelte';
   import Card from '../ui/Card.svelte';
   import Dialog from '../ui/Dialog.svelte';
   import EmptyState from '../ui/EmptyState.svelte';
@@ -46,6 +47,7 @@
   let lotBest = $state('');
   let lotBought = $state('');
   let lotOpened = $state('');
+  let storing = $state(false);
 
   let making = $state(false);
   let adding = $state(false);
@@ -165,6 +167,7 @@
       <Button variant="secondary" onclick={() => (buying = true)}>Record a purchase</Button>
       <Button variant="secondary" onclick={() => (adding = true)}>Add a stock item</Button>
       <Button variant="secondary" onclick={() => (making = true)}>What can I make</Button>
+      <Button variant="secondary" onclick={() => (storing = true)}>Stores and aisles</Button>
     </div>
     {#if soon.length > 0}
       <h3 class="h section-label">Use soon</h3>
@@ -207,6 +210,8 @@
     {/snippet}
   </Dialog>
 {/if}
+
+{#if storing}<Stores {api} {group} onclose={() => (storing = false)} />{/if}
 
 {#if buying}
   <Dialog open={true} title="Record a purchase" onclose={() => (buying = false)}>

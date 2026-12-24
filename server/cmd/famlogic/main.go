@@ -81,6 +81,7 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/settings"
 	"github.com/pretendgineering/famlogic/server/internal/snooze"
 	"github.com/pretendgineering/famlogic/server/internal/store"
+	"github.com/pretendgineering/famlogic/server/internal/stores"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 	"github.com/pretendgineering/famlogic/server/internal/thereabouts"
 	"github.com/pretendgineering/famlogic/server/internal/tiles"
@@ -329,6 +330,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 	}}
 	searchHistory := &search.History{DB: db}
 	pantrySvc := &pantry.Service{DB: db, Allow: taskSvc.Allow}
+	storeSvc := &stores.Service{DB: db, Allow: taskSvc.Allow, Lists: taskSvc}
 	agentSvc := &agents.Service{DB: db, Allow: agents.Allow(recordsSvc.Allow)}
 	hookSvc := &webhooks.Service{DB: db, Seal: keyring, Gate: hookGate{agentSvc, taskSvc}}
 	taskSvc.Events = hookSvc
@@ -634,6 +636,7 @@ func run(ctx context.Context, out, errOut io.Writer, args []string, getenv func(
 			Safety:             safetySvc,
 			MapServices:        mapSvc,
 			Pantry:             pantrySvc,
+			Stores:             storeSvc,
 			MealHandoff:        mealSvc,
 			Timelines:          timelineSvc,
 			WakeClock:          wakeSvc,

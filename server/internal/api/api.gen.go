@@ -5625,6 +5625,11 @@ type AddRewardRequest struct {
 // AddRewardRequestApproval Default required.
 type AddRewardRequestApproval string
 
+// AddShopStoreRequest defines model for AddShopStoreRequest.
+type AddShopStoreRequest struct {
+	Name string `json:"name"`
+}
+
 // AdjustPantryRequest defines model for AdjustPantryRequest.
 type AdjustPantryRequest struct {
 	Delta  float64                   `json:"delta"`
@@ -5714,6 +5719,19 @@ type AgentScope struct {
 type AgentSecret struct {
 	// Secret Shown once.
 	Secret string `json:"secret"`
+}
+
+// AisleGroup defines model for AisleGroup.
+type AisleGroup struct {
+	Aisle   string   `json:"aisle"`
+	ItemIds []string `json:"itemIds"`
+}
+
+// AisleGrouping defines model for AisleGrouping.
+type AisleGrouping struct {
+	Groups  []AisleGroup `json:"groups"`
+	Store   string       `json:"store"`
+	StoreId string       `json:"storeId"`
 }
 
 // Album defines model for Album.
@@ -10720,6 +10738,11 @@ type LedgerTransferRequest struct {
 	ToAccountId   string  `json:"toAccountId"`
 }
 
+// LinkChecklistStoreRequest defines model for LinkChecklistStoreRequest.
+type LinkChecklistStoreRequest struct {
+	StoreId string `json:"storeId"`
+}
+
 // LinkMaintenanceDocumentRequest defines model for LinkMaintenanceDocumentRequest.
 type LinkMaintenanceDocumentRequest struct {
 	BaseRevision int    `json:"baseRevision"`
@@ -13644,6 +13667,12 @@ type SetScreenPinRequest struct {
 // SetScreenPinRequestStyle Defaults to digits.
 type SetScreenPinRequestStyle string
 
+// SetShopStoreItemRequest defines model for SetShopStoreItemRequest.
+type SetShopStoreItemRequest struct {
+	Aisle string `json:"aisle"`
+	Name  string `json:"name"`
+}
+
 // SetSuspensionRequest defines model for SetSuspensionRequest.
 type SetSuspensionRequest struct {
 	Confirmed bool    `json:"confirmed"`
@@ -13726,6 +13755,25 @@ type ShareTimerRequest struct {
 
 // ShareTimerRequestLevel defines model for ShareTimerRequest.Level.
 type ShareTimerRequestLevel string
+
+// ShopKnownItem defines model for ShopKnownItem.
+type ShopKnownItem struct {
+	Aisle string `json:"aisle"`
+	Name  string `json:"name"`
+}
+
+// ShopStore defines model for ShopStore.
+type ShopStore struct {
+	Aisles []string        `json:"aisles"`
+	Id     string          `json:"id"`
+	Items  []ShopKnownItem `json:"items"`
+	Name   string          `json:"name"`
+}
+
+// ShopStoreList defines model for ShopStoreList.
+type ShopStoreList struct {
+	Stores []ShopStore `json:"stores"`
+}
 
 // SkipChoreRequest defines model for SkipChoreRequest.
 type SkipChoreRequest struct {
@@ -14397,6 +14445,12 @@ type UpdateMeetingRequest struct {
 	Minutes   *string             `json:"minutes,omitempty"`
 	Scheduled *string             `json:"scheduled,omitempty"`
 	Title     *string             `json:"title,omitempty"`
+}
+
+// UpdateShopStoreRequest defines model for UpdateShopStoreRequest.
+type UpdateShopStoreRequest struct {
+	Aisles []string `json:"aisles"`
+	Name   string   `json:"name"`
 }
 
 // VaultEditorRequest defines model for VaultEditorRequest.
@@ -15828,6 +15882,15 @@ type SetScreenPinJSONRequestBody = SetScreenPinRequest
 // SnoozeReminderJSONRequestBody defines body for SnoozeReminder for application/json ContentType.
 type SnoozeReminderJSONRequestBody = SnoozeReminderRequest
 
+// AddShopStoreJSONRequestBody defines body for AddShopStore for application/json ContentType.
+type AddShopStoreJSONRequestBody = AddShopStoreRequest
+
+// UpdateShopStoreJSONRequestBody defines body for UpdateShopStore for application/json ContentType.
+type UpdateShopStoreJSONRequestBody = UpdateShopStoreRequest
+
+// SetShopStoreItemJSONRequestBody defines body for SetShopStoreItem for application/json ContentType.
+type SetShopStoreItemJSONRequestBody = SetShopStoreItemRequest
+
 // CreateTaskJSONRequestBody defines body for CreateTask for application/json ContentType.
 type CreateTaskJSONRequestBody = CreateTaskRequest
 
@@ -15857,6 +15920,9 @@ type SetTaskPrerequisitesJSONRequestBody = SetPrerequisitesRequest
 
 // ReopenTaskJSONRequestBody defines body for ReopenTask for application/json ContentType.
 type ReopenTaskJSONRequestBody = TaskChangeRequest
+
+// LinkChecklistStoreJSONRequestBody defines body for LinkChecklistStore for application/json ContentType.
+type LinkChecklistStoreJSONRequestBody = LinkChecklistStoreRequest
 
 // UncheckAllTaskItemsJSONRequestBody defines body for UncheckAllTaskItems for application/json ContentType.
 type UncheckAllTaskItemsJSONRequestBody = TaskChangeRequest
