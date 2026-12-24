@@ -16,14 +16,18 @@ import (
 	"strings"
 	"time"
 
+	"github.com/pretendgineering/famlogic/server/internal/policy"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 )
 
 // Family is the record family; Area is the permission area; Tool is the id in the Tools catalog.
 const (
 	Family = "ledger"
-	Area   = "ledger"
-	Tool   = "ledger"
+	// HouseholdFamily is the record family, and permission area, of the family's shared bills: only bills,
+	// the payments noted against them and their per-date marks. It never holds an account or a transaction.
+	HouseholdFamily = "householdbills"
+	Area            = "ledger"
+	Tool            = "ledger"
 )
 
 // Record types inside the family.
@@ -121,6 +125,28 @@ type Service struct {
 	// Enabled says whether the group has switched Budget on. Nil means yes.
 	Enabled func(ctx context.Context, groupID, toolID string) (bool, error)
 	Clock   func() time.Time
+	// Household makes this the family's shared bills instead of a personal ledger: the records are sealed but
+	// readable by whoever the area's view grant reaches, and only bills are kept.
+	Household bool
+}
+
+// family is the record family this service keeps.
+func (s *Service) family() string {
+	if s.Household {
+		return HouseholdFamily
+	}
+	return Family
+}
+
+// create stores one record of this service's family: private to its owner for a personal ledger, sealed and
+// shared with the group (read and written by the area's grants) for the family's bills.
+func (s *Service) create(ctx context.Context, a records.Actor, changeID string, payload map[string]any) (records.Result, error) {
+	in := records.CreateInput{Family: s.family(), Schema: 1, Class: records.ClassPrivate, ChangeID: changeID, Payload: payload}
+	if s.Household {
+		in.Class = records.ClassSensitive
+		in.Audience = policy.Audience{Kind: policy.AudienceEveryone}
+	}
+	return s.Records.Create(ctx, a, in)
 }
 
 func (s *Service) now() time.Time {
@@ -153,7 +179,11 @@ func (s *Service) writer(ctx context.Context, a records.Actor) error {
 			return ErrOff
 		}
 	}
-	ok, err := s.Allow(ctx, a.AccountID, a.GroupID, Area, "create_personal")
+	area, action := Area, "create_personal"
+	if s.Household {
+		area, action = HouseholdFamily, "create_shared"
+	}
+	ok, err := s.Allow(ctx, a.AccountID, a.GroupID, area, action)
 	if err != nil {
 		return err
 	}
@@ -209,7 +239,7 @@ type snapshot struct {
 }
 
 func (s *Service) load(ctx context.Context, a records.Actor) (snapshot, error) {
-	list, err := s.Records.List(ctx, a, Family)
+	list, err := s.Records.List(ctx, a, s.family())
 	if err != nil {
 		return snapshot{}, err
 	}
@@ -318,7 +348,7 @@ func (s *Service) UpdateAccount(ctx context.Context, a records.Actor, id, name s
 		return Account{}, bad("an account name of up to 80 characters")
 	}
 	r, err := s.Records.Get(ctx, a, id)
-	if err != nil || r.Family != Family || str(r.Payload, "type") != typeAccount {
+	if err != nil || r.Family != s.family() || str(r.Payload, "type") != typeAccount {
 		return Account{}, ErrNotFound
 	}
 	res, err := s.Records.Update(ctx, a, id, r.Revision, map[string]any{"name": name, "archived": archived}, changeID)
@@ -444,7 +474,7 @@ func (s *Service) UpdateCategory(ctx context.Context, a records.Actor, id, name 
 		return Category{}, bad("a category name of up to 60 characters")
 	}
 	r, err := s.Records.Get(ctx, a, id)
-	if err != nil || r.Family != Family || str(r.Payload, "type") != typeCategory {
+	if err != nil || r.Family != s.family() || str(r.Payload, "type") != typeCategory {
 		return Category{}, ErrNotFound
 	}
 	res, err := s.Records.Update(ctx, a, id, r.Revision, map[string]any{"name": name, "archived": archived}, changeID)
@@ -636,7 +666,7 @@ func (s *Service) UpdateTransaction(ctx context.Context, a records.Actor, id str
 		return Transaction{}, err
 	}
 	r, err := s.Records.Get(ctx, a, id)
-	if err != nil || r.Family != Family || str(r.Payload, "type") != typeTransaction {
+	if err != nil || r.Family != s.family() || str(r.Payload, "type") != typeTransaction {
 		return Transaction{}, ErrNotFound
 	}
 	if str(r.Payload, "transferId") != "" {
@@ -665,7 +695,7 @@ func (s *Service) DeleteTransaction(ctx context.Context, a records.Actor, id str
 		return err
 	}
 	r, err := s.Records.Get(ctx, a, id)
-	if err != nil || r.Family != Family || str(r.Payload, "type") != typeTransaction {
+	if err != nil || r.Family != s.family() || str(r.Payload, "type") != typeTransaction {
 		return ErrNotFound
 	}
 	peers := []string{id}

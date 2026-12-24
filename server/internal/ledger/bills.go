@@ -231,10 +231,10 @@ func (s *Service) CreateBill(ctx context.Context, a records.Actor, in BillInput)
 		return Bill{}, bad("a ledger holds up to %d bills", MaxBills)
 	}
 	ts := []Terms{{From: in.Start, Start: in.Start, Rule: in.Rule, Amount: in.Amount, Variable: in.Variable}}
-	res, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassPrivate, ChangeID: in.ChangeID,
-		Payload: map[string]any{"type": typeBill, "name": in.Name, "payee": in.Payee, "currency": in.Currency, "accountId": in.AccountID,
+	res, err := s.create(ctx, a, in.ChangeID,
+		map[string]any{"type": typeBill, "name": in.Name, "payee": in.Payee, "currency": in.Currency, "accountId": in.AccountID,
 			"categoryId": in.CategoryID, "reference": in.Reference, "portalUrl": in.PortalURL, "notes": in.Notes, "autopay": in.Autopay,
-			"graceDays": in.GraceDays, "dueSoonDays": in.DueSoonDays, "archived": false, "terms": termsPayload(ts)}})
+			"graceDays": in.GraceDays, "dueSoonDays": in.DueSoonDays, "archived": false, "terms": termsPayload(ts)})
 	if err != nil {
 		return Bill{}, err
 	}
@@ -652,6 +652,10 @@ func (s *Service) AddPayment(ctx context.Context, a records.Actor, billID string
 	if in.TransactionID != "" && in.NewEntry != nil {
 		return BillOccurrence{}, bad("link a transaction or add a new one, not both")
 	}
+	if s.Household && (in.TransactionID != "" || in.NewEntry != nil) {
+		// Nobody's own accounts are reachable from the family's bills.
+		return BillOccurrence{}, bad("a family bill is noted by hand; it cannot link or add an expense")
+	}
 	o, err := s.one(ctx, a, billID, in.Occurrence)
 	if err != nil {
 		return BillOccurrence{}, err
@@ -707,9 +711,9 @@ func (s *Service) AddPayment(ctx context.Context, a records.Actor, billID string
 		}
 		txnID = t.ID
 	}
-	if _, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassPrivate, ChangeID: in.ChangeID,
-		Payload: map[string]any{"type": typePayment, "billId": billID, "occurrence": in.Occurrence, "date": in.Date, "amount": in.Amount,
-			"transactionId": txnID, "note": in.Note}}); err != nil {
+	if _, err := s.create(ctx, a, in.ChangeID,
+		map[string]any{"type": typePayment, "billId": billID, "occurrence": in.Occurrence, "date": in.Date, "amount": in.Amount,
+			"transactionId": txnID, "note": in.Note}); err != nil {
 		return BillOccurrence{}, err
 	}
 	return s.one(ctx, a, billID, in.Occurrence)
@@ -789,8 +793,8 @@ func (s *Service) MarkOccurrence(ctx context.Context, a records.Actor, billID, o
 			return BillOccurrence{}, err
 		}
 	default:
-		if _, err := s.Records.Create(ctx, a, records.CreateInput{Family: Family, Schema: 1, Class: records.ClassPrivate, ChangeID: in.ChangeID,
-			Payload: map[string]any{"type": typeMark, "billId": billID, "occurrence": occ, "state": in.State, "expected": in.Expected}}); err != nil {
+		if _, err := s.create(ctx, a, in.ChangeID,
+			map[string]any{"type": typeMark, "billId": billID, "occurrence": occ, "state": in.State, "expected": in.Expected}); err != nil {
 			return BillOccurrence{}, err
 		}
 	}

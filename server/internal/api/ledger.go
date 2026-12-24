@@ -217,7 +217,7 @@ func csvMapping(m *LedgerCsvMapping) *ledger.CSVMapping {
 	return out
 }
 
-func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService) {
+func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService, hs LedgerService) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
 		switch {
@@ -600,111 +600,117 @@ func ledgerRoutes(mux *http.ServeMux, id Identity, gs Groups, ls LedgerService) 
 		}
 		writeJSON(w, http.StatusCreated, LedgerImportResult{Added: n})
 	})
-	route("GET "+base+"/bills", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		list, err := ls.Bills(r.Context(), a)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		out := LedgerBillList{Bills: make([]LedgerBill, 0, len(list))}
-		for _, b := range list {
-			out.Bills = append(out.Bills, apiBill(b))
-		}
-		writeJSON(w, http.StatusOK, out)
-	})
-	route("POST "+base+"/bills", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		var in LedgerBillRequest
-		if !decode(w, r, &in) {
-			return
-		}
-		b, err := ls.CreateBill(r.Context(), a, billInput(in))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		writeJSON(w, http.StatusCreated, apiBill(b))
-	})
-	route("GET "+base+"/bills/occurrences", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		list, err := ls.BillOccurrences(r.Context(), a, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		out := LedgerBillOccurrenceList{Occurrences: make([]LedgerBillOccurrence, 0, len(list))}
-		for _, o := range list {
-			out.Occurrences = append(out.Occurrences, apiBillOccurrence(o))
-		}
-		writeJSON(w, http.StatusOK, out)
-	})
-	route("PUT "+base+"/bills/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		var in LedgerBillRequest
-		if !decode(w, r, &in) {
-			return
-		}
-		b, err := ls.UpdateBill(r.Context(), a, r.PathValue("billId"), billInput(in))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, apiBill(b))
-	})
-	route("DELETE "+base+"/bills/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		if err := ls.DeleteBill(r.Context(), a, r.PathValue("billId")); err != nil {
-			fail(w, err)
-			return
-		}
-		w.WriteHeader(http.StatusNoContent)
-	})
-	route("POST "+base+"/bills/{billId}/payments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		var in LedgerBillPaymentRequest
-		if !decode(w, r, &in) {
-			return
-		}
-		p := ledger.PaymentInput{Occurrence: in.Occurrence, Amount: in.Amount, Date: in.Date, ChangeID: in.ChangeId}
-		if in.TransactionId != nil {
-			p.TransactionID = *in.TransactionId
-		}
-		if in.Note != nil {
-			p.Note = *in.Note
-		}
-		if in.NewEntry != nil {
-			p.NewEntry = &ledger.NewEntry{AccountID: in.NewEntry.AccountId}
-			if in.NewEntry.CategoryId != nil {
-				p.NewEntry.CategoryID = *in.NewEntry.CategoryId
+	billRoutes := func(base string, ls LedgerService) {
+		route("GET "+base+"/bills", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			list, err := ls.Bills(r.Context(), a)
+			if err != nil {
+				fail(w, err)
+				return
 			}
-		}
-		o, err := ls.AddPayment(r.Context(), a, r.PathValue("billId"), p)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		writeJSON(w, http.StatusCreated, apiBillOccurrence(o))
-	})
-	route("DELETE "+base+"/bills/{billId}/payments/{paymentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		o, err := ls.DeletePayment(r.Context(), a, r.PathValue("billId"), r.PathValue("paymentId"))
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, apiBillOccurrence(o))
-	})
-	route("PUT "+base+"/bills/{billId}/occurrences/{date}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
-		var in LedgerBillMarkRequest
-		if !decode(w, r, &in) {
-			return
-		}
-		m := ledger.MarkInput{ChangeID: in.ChangeId}
-		if in.State != nil {
-			m.State = string(*in.State)
-		}
-		if in.Expected != nil {
-			m.Expected = *in.Expected
-		}
-		o, err := ls.MarkOccurrence(r.Context(), a, r.PathValue("billId"), r.PathValue("date"), m)
-		if err != nil {
-			fail(w, err)
-			return
-		}
-		writeJSON(w, http.StatusOK, apiBillOccurrence(o))
-	})
+			out := LedgerBillList{Bills: make([]LedgerBill, 0, len(list))}
+			for _, b := range list {
+				out.Bills = append(out.Bills, apiBill(b))
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
+		route("POST "+base+"/bills", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in LedgerBillRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			b, err := ls.CreateBill(r.Context(), a, billInput(in))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusCreated, apiBill(b))
+		})
+		route("GET "+base+"/bills/occurrences", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			list, err := ls.BillOccurrences(r.Context(), a, r.URL.Query().Get("from"), r.URL.Query().Get("to"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			out := LedgerBillOccurrenceList{Occurrences: make([]LedgerBillOccurrence, 0, len(list))}
+			for _, o := range list {
+				out.Occurrences = append(out.Occurrences, apiBillOccurrence(o))
+			}
+			writeJSON(w, http.StatusOK, out)
+		})
+		route("PUT "+base+"/bills/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in LedgerBillRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			b, err := ls.UpdateBill(r.Context(), a, r.PathValue("billId"), billInput(in))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, apiBill(b))
+		})
+		route("DELETE "+base+"/bills/{billId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			if err := ls.DeleteBill(r.Context(), a, r.PathValue("billId")); err != nil {
+				fail(w, err)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+		})
+		route("POST "+base+"/bills/{billId}/payments", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in LedgerBillPaymentRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			p := ledger.PaymentInput{Occurrence: in.Occurrence, Amount: in.Amount, Date: in.Date, ChangeID: in.ChangeId}
+			if in.TransactionId != nil {
+				p.TransactionID = *in.TransactionId
+			}
+			if in.Note != nil {
+				p.Note = *in.Note
+			}
+			if in.NewEntry != nil {
+				p.NewEntry = &ledger.NewEntry{AccountID: in.NewEntry.AccountId}
+				if in.NewEntry.CategoryId != nil {
+					p.NewEntry.CategoryID = *in.NewEntry.CategoryId
+				}
+			}
+			o, err := ls.AddPayment(r.Context(), a, r.PathValue("billId"), p)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusCreated, apiBillOccurrence(o))
+		})
+		route("DELETE "+base+"/bills/{billId}/payments/{paymentId}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			o, err := ls.DeletePayment(r.Context(), a, r.PathValue("billId"), r.PathValue("paymentId"))
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, apiBillOccurrence(o))
+		})
+		route("PUT "+base+"/bills/{billId}/occurrences/{date}", true, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+			var in LedgerBillMarkRequest
+			if !decode(w, r, &in) {
+				return
+			}
+			m := ledger.MarkInput{ChangeID: in.ChangeId}
+			if in.State != nil {
+				m.State = string(*in.State)
+			}
+			if in.Expected != nil {
+				m.Expected = *in.Expected
+			}
+			o, err := ls.MarkOccurrence(r.Context(), a, r.PathValue("billId"), r.PathValue("date"), m)
+			if err != nil {
+				fail(w, err)
+				return
+			}
+			writeJSON(w, http.StatusOK, apiBillOccurrence(o))
+		})
+	}
+	billRoutes(base, ls)
+	if hs != nil {
+		billRoutes("/v1/groups/{groupId}/household-bills", hs)
+	}
 }

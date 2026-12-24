@@ -6,13 +6,16 @@
   import { ApiError } from '../api/client';
   import type { ScreenApi, ScreenIdentity } from './screenApi';
   import { dayText } from '../home/maintenanceDue';
+  import PictureKeypad from './PictureKeypad.svelte';
 
   let { api, onopen, canComplete = false }: { api: ScreenApi; onopen?: (open: boolean) => void; canComplete?: boolean } = $props();
 
   type Mode = 'closed' | 'people' | 'pin' | 'day';
   let mode = $state<Mode>('closed');
-  let people = $state<{ membershipId: string; firstName: string }[]>([]);
-  let chosen = $state<{ membershipId: string; firstName: string } | null>(null);
+  type Who = { membershipId: string; firstName: string; style?: 'digits' | 'pictures' };
+  let people = $state<Who[]>([]);
+  let chosen = $state<Who | null>(null);
+  const pictures = $derived(chosen?.style === 'pictures');
   let pin = $state('');
   let error = $state('');
   let busy = $state(false);
@@ -48,7 +51,7 @@
     }
   }
 
-  function pick(p: { membershipId: string; firstName: string }) {
+  function pick(p: Who) {
     chosen = p;
     pin = '';
     error = '';
@@ -150,9 +153,16 @@
         </div>
         <button type="button" class="plain" onclick={reset}>Cancel</button>
       {:else if mode === 'pin' && chosen}
-        <h2>{chosen.firstName}, enter your PIN</h2>
-        <p class="dots" aria-live="polite" aria-label="{pin.length} digits entered">{'•'.repeat(pin.length) || ' '}</p>
+        <h2>{chosen.firstName}, {pictures ? 'press your pictures' : 'enter your PIN'}</h2>
+        <p class="dots" aria-live="polite" aria-label="{pin.length} {pictures ? 'pictures' : 'digits'} entered">{'•'.repeat(pin.length) || ' '}</p>
         {#if error}<p class="err" role="alert">{error}</p>{/if}
+        {#if pictures}
+          <PictureKeypad size={72} onpress={(d) => { if (pin.length < 6) pin += d; }} />
+          <div class="row">
+            <button type="button" class="plain" onclick={() => (pin = pin.slice(0, -1))} aria-label="Delete the last picture">Delete</button>
+            <button type="button" class="go" disabled={pin.length < 4 || busy} onclick={() => void submit()}>OK</button>
+          </div>
+        {:else}
         <div class="pad">
           {#each ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as d (d)}
             <button type="button" onclick={() => press(d)}>{d}</button>
@@ -161,6 +171,7 @@
           <button type="button" onclick={() => press('0')}>0</button>
           <button type="button" class="go" disabled={pin.length < 4 || busy} onclick={() => void submit()}>OK</button>
         </div>
+        {/if}
         <button type="button" class="plain" onclick={reset}>Cancel</button>
       {:else if mode === 'day' && me}
         <h2>{me.firstName}'s tasks</h2>
@@ -192,6 +203,7 @@
   button.go { background: var(--c-accent); color: var(--c-on-accent); }
   button:disabled { opacity: 0.5; }
   .pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
+  .row { display: flex; gap: var(--s2); }
   .dots { margin: 0; min-height: 1.5em; letter-spacing: 0.3em; font-size: 1.4em; }
   .err { margin: 0; color: var(--c-danger); }
   .quiet { margin: 0; color: var(--c-muted); font-size: 0.8em; text-align: center; }

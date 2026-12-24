@@ -577,6 +577,19 @@
       ]
     },
     {
+      "id": "householdbills",
+      "label": "Family bills",
+      "actions": [
+        "view",
+        "create_shared",
+        "edit_shared",
+        "delete_own",
+        "delete_shared",
+        "restore",
+        "manage_area"
+      ]
+    },
+    {
       "id": "health",
       "label": "Health",
       "actions": [
@@ -844,6 +857,13 @@
           "view",
           "create_personal",
           "edit_own",
+          "delete_own",
+          "restore"
+        ],
+        "householdbills": [
+          "view",
+          "create_shared",
+          "edit_shared",
           "delete_own",
           "restore"
         ],
