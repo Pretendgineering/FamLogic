@@ -11651,6 +11651,20 @@ type MealSwap struct {
 	Use       string `json:"use"`
 }
 
+// MealUseSoon defines model for MealUseSoon.
+type MealUseSoon struct {
+	RecipeId string `json:"recipeId"`
+	Title    string `json:"title"`
+
+	// Uses The food due soon that this recipe uses
+	Uses []string `json:"uses"`
+}
+
+// MealUseSoonList defines model for MealUseSoonList.
+type MealUseSoonList struct {
+	Recipes []MealUseSoon `json:"recipes"`
+}
+
 // Meeting defines model for Meeting.
 type Meeting struct {
 	Can []string `json:"can"`
@@ -15287,6 +15301,12 @@ type SuggestMealsParams struct {
 
 	// Limit How many to return, 8 if left out, at most 20
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMealsUsingFoodDueSoonParams defines parameters for ListMealsUsingFoodDueSoon.
+type ListMealsUsingFoodDueSoonParams struct {
+	// Within Days ahead, 7 if left out, at most 30
+	Within *int `form:"within,omitempty" json:"within,omitempty"`
 }
 
 // WhatCanIMakeParams defines parameters for WhatCanIMake.

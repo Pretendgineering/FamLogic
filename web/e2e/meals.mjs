@@ -51,6 +51,7 @@ await page.route('**/v1/**', (route) => {
   if (u.pathname === '/v1/groups/g1/dietary-swaps' && req.method() === 'GET') return json({ swaps, note: 'From your own swap list. Check the label: a swap does not make a meal safe.' });
   if (u.pathname === '/v1/groups/g1/dietary-swaps' && req.method() === 'POST') { const b = req.postDataJSON(); calls.push(`SWAP ${b.insteadOf}>${b.use}`); swaps.push({ id: 'sw1', insteadOf: b.insteadOf, use: b.use, note: b.note, by: 'm1' }); return json(swaps[0], 201); }
   if (u.pathname === '/v1/groups/g1/meals/slots') return json({ slots: ['Breakfast', 'Lunch', 'Dinner'] });
+  if (u.pathname === '/v1/groups/g1/meals/use-soon') return json({ recipes: [{ recipeId: 'rc1', title: 'Satay', uses: ['rice'] }] });
   if (u.pathname === '/v1/groups/g1/meals/suggestions') { calls.push(`IDEAS ${u.searchParams.get('day')}`); return json({ suggestions: [{ title: 'Tacos', times: 3, lastPlanned: '2026-11-16' }] }); }
   if (u.pathname === '/v1/groups/g1/meals/shopping-preview') return json({ lines: [] });
   if (u.pathname === '/v1/groups/g1/meals' && req.method() === 'GET') return json({ meals });
@@ -151,9 +152,12 @@ await page.waitForSelector('.meals [role=status] >> text=Chose a cook for 1 meal
 check(calls.includes('FILL'), 'filling cooks was sent');
 // ideas from past weeks fill the description
 await page.locator('.meals button:has-text("Plan Lunch on")').first().click();
-await page.waitForSelector('dialog[open] button.idea');
-check((await page.locator('dialog[open] button.idea').first().innerText()).includes('Tacos (3)'), 'an idea shows how often it was planned');
-await page.click('dialog[open] button.idea');
+await page.waitForSelector('dialog[open] [aria-label="Meals you have had before"] button.idea');
+check((await page.locator('dialog[open] [aria-label="Meals you have had before"] button.idea').first().innerText()).includes('Tacos (3)'), 'an idea shows how often it was planned');
+check((await page.locator('dialog[open] [aria-label="Meals that use food due soon"] button.idea').first().innerText()).includes('Satay (uses rice)'), 'food due soon names the recipe and what it uses');
+await page.click('dialog[open] [aria-label="Meals that use food due soon"] button.idea');
+check((await page.inputValue('dialog[open] select')) === 'rc1', 'choosing one picks the recipe');
+await page.click('dialog[open] [aria-label="Meals you have had before"] button.idea');
 check((await page.inputValue('dialog[open] input[maxlength="160"]')) === 'Tacos', 'choosing an idea fills the description');
 check(calls.some((c) => c.startsWith('IDEAS ')), 'ideas were asked for the day');
 await browser.close();
