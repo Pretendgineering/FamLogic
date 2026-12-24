@@ -72,3 +72,10 @@ actions:
   - id: supervise
     meaning: "Read supervised conversations for a designated member, only while on, and only as a Group Admin (02B to 02D)"
     presets: "adults, and only a Group Admin can use it"
+  # Health care grants (S29 task 5). Proposed presets, the coordinator's pick and not the owner's.
+  - id: care_for
+    meaning: "Be named as a carer who may read chosen sections of someone else's health records; naming is never automatic"
+    presets: "adults"
+  - id: end_care
+    meaning: "End anyone's access to one's own health records at once, and name one's own carers; for a person whose preset lacks it, a Group Admin names and ends their carers instead"
+    presets: "everyone but younger children"

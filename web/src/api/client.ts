@@ -125,6 +125,9 @@ export type EditHealthEntryRequest = components['schemas']['EditHealthEntryReque
 export type HealthMedicine = components['schemas']['HealthMedicine'];
 export type HealthDose = components['schemas']['HealthDose'];
 export type HealthCondition = components['schemas']['HealthCondition'];
+export type HealthCareGrant = components['schemas']['HealthCareGrant'];
+export type HealthCareRecords = components['schemas']['HealthCareRecords'];
+export type NameHealthCarerRequest = components['schemas']['NameHealthCarerRequest'];
 export type AddHealthConditionRequest = components['schemas']['AddHealthConditionRequest'];
 export type EditHealthConditionRequest = components['schemas']['EditHealthConditionRequest'];
 export type AddHealthMedicineRequest = components['schemas']['AddHealthMedicineRequest'];
@@ -866,6 +869,11 @@ export class Api {
   healthDoses = (groupId: string, medicineId: string) => this.call<{ doses: HealthDose[] }>('GET', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`);
   addHealthDose = (groupId: string, medicineId: string, body: AddHealthDoseRequest) => this.call<HealthDoseAdded>('POST', `${this.medicinePath(groupId)}/${encodeURIComponent(medicineId)}/doses`, body);
   deleteHealthDose = (groupId: string, id: string) => this.call<void>('DELETE', `/v1/groups/${encodeURIComponent(groupId)}/health/doses/${encodeURIComponent(id)}`);
+  private carePath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/care`;
+  healthCare = (groupId: string) => this.call<{ grants: HealthCareGrant[] }>('GET', this.carePath(groupId));
+  nameHealthCarer = (groupId: string, body: NameHealthCarerRequest) => this.call<HealthCareGrant>('POST', this.carePath(groupId), body);
+  endHealthCare = (groupId: string, grantId: string) => this.call<void>('DELETE', `${this.carePath(groupId)}/${encodeURIComponent(grantId)}`);
+  healthCareRecords = (groupId: string, memberId: string) => this.call<HealthCareRecords>('GET', `${this.carePath(groupId)}/${encodeURIComponent(memberId)}/records`);
   private conditionPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/health/conditions`;
   healthConditions = (groupId: string) => this.call<{ conditions: HealthCondition[] }>('GET', this.conditionPath(groupId));
   addHealthCondition = (groupId: string, body: AddHealthConditionRequest) => this.call<HealthCondition>('POST', this.conditionPath(groupId), body);
