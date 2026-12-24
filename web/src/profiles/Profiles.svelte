@@ -47,11 +47,18 @@
   const taken = $derived(list.map((p) => p.member).filter(Boolean));
   const now = new Date();
 
+  let asked = false;
   async function load() {
     try {
       list = (await api.profiles(group.groupId)).profiles;
       onloaded?.(list.filter((x) => !x.species).length, list.filter((x) => x.species).length);
       if (open) open = await api.profile(group.groupId, open.profile.id).catch(() => null);
+      // Two panes side by side: open the first card, so the right pane is not blank. On a phone the list stays first.
+      else if (!asked && list.length > 0 && !window.matchMedia('(max-width: 59.99rem)').matches) {
+        asked = true;
+        const first = people[0] ?? list[0];
+        open = await api.profile(group.groupId, first.id).catch(() => null);
+      }
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load profiles.';
