@@ -53,7 +53,7 @@ interface SafetyBackend {
     suspend fun startSos(groupId: String, note: String, practice: Boolean, position: SafetyPositionReport? = null): SafetySos = error("no server")
     suspend fun shareSosPosition(groupId: String, sosId: String, report: SafetyPositionReport): SafetySos = error("no server")
     suspend fun resolveSos(groupId: String, sosId: String): SafetySos = error("no server")
-    suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int): SafetySos = error("no server")
+    suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int, shareDistance: Boolean = false): SafetySos = error("no server")
     suspend fun nudges(groupId: String): List<SafetyNudge> = emptyList()
     suspend fun sendNudge(groupId: String, to: String, kind: SafetyNudgeRequest.Kind): SafetyNudge = error("no server")
     suspend fun seeNudge(groupId: String, nudgeId: String) { error("no server") }
@@ -81,7 +81,7 @@ class ApiSafetyBackend(baseUrl: String, client: Call.Factory = ApiClient.default
     override suspend fun startSos(groupId: String, note: String, practice: Boolean, position: SafetyPositionReport?) = guarded { api.startSafetySos(groupId, SafetySosRequest(note.ifEmpty { null }, practice, position?.position, position?.lastKnown)) }
     override suspend fun shareSosPosition(groupId: String, sosId: String, report: SafetyPositionReport) = guarded { api.shareSafetySosPosition(groupId, sosId, report) }
     override suspend fun resolveSos(groupId: String, sosId: String) = guarded { api.resolveSafetySos(groupId, sosId) }
-    override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int) = guarded { api.respondSafetySos(groupId, sosId, SafetySosRespondRequest(response, etaMin)) }
+    override suspend fun respondSos(groupId: String, sosId: String, response: SafetySosRespondRequest.Response, etaMin: Int, shareDistance: Boolean) = guarded { api.respondSafetySos(groupId, sosId, SafetySosRespondRequest(response, etaMin, if (shareDistance) true else null)) }
     override suspend fun nudges(groupId: String) = guarded { api.listSafetyNudges(groupId).nudges }
     override suspend fun sendNudge(groupId: String, to: String, kind: SafetyNudgeRequest.Kind) = guarded { api.sendSafetyNudge(groupId, SafetyNudgeRequest(to, kind)) }
     override suspend fun seeNudge(groupId: String, nudgeId: String) { guarded { api.seeSafetyNudge(groupId, nudgeId) } }
@@ -152,6 +152,21 @@ object SafetyWords {
         SafetyNudge.Kind.where_are_you -> "${n.from} asks where you are"
     }
 
+    /** Metres in words, in miles where the person's region uses them (the United States, the United Kingdom) and kilometres elsewhere. Always rounded, never exact. */
+    fun distanceWords(metres: Int, locale: java.util.Locale = java.util.Locale.getDefault()): String {
+        if (locale.country.uppercase() in setOf("US", "GB", "LR", "MM")) {
+            val miles = metres / 1609.344
+            if (miles < 0.2) return "${maxOf(1, Math.round(metres * 3.28084 / 100).toInt()) * 100} feet"
+            val one = Math.round(miles * 10) / 10.0
+            return "${if (one == one.toInt().toDouble()) one.toInt().toString() else one.toString()} ${if (one == 1.0) "mile" else "miles"}"
+        }
+        if (metres < 1000) return "${Math.round(metres / 100.0) * 100} metres"
+        val km = Math.round(metres / 100.0) / 10.0
+        return "${if (km == km.toInt().toDouble()) km.toInt().toString() else km.toString()} km"
+    }
+
+    const val SHARE_DISTANCE = "Show %s roughly how far away I am for the next 90 minutes (only if I am sharing my position with them)"
+
     private fun minutesWord(n: Int) = "$n ${if (n == 1) "minute" else "minutes"}"
 
     fun rideAnswerLine(a: SafetyRideAnswer): String {
@@ -166,10 +181,16 @@ object SafetyWords {
     }
 
     /** A contact's row: how the notice went, and separately whether and how they answered. */
-    fun sosRecipientLine(r: SafetySosRecipient): String {
+    fun sosRecipientLine(r: SafetySosRecipient, locale: java.util.Locale = java.util.Locale.getDefault()): String {
         val sent = when (r.state) { SafetySosRecipient.State.simulated -> "Would have been sent"; SafetySosRecipient.State.failed -> "Could not be sent"; else -> "Sent" }
         val answer = when (r.response) { "on_my_way" -> "on the way, about ${minutesWord(r.etaMin)}"; "seen" -> "has seen it"; else -> "no answer yet" }
-        return "${r.name}: $sent, $answer"
+        val far = when {
+            r.response != "on_my_way" -> ""
+            r.close == true -> ", close by now"
+            (r.distanceM ?: 0) > 0 -> ", about ${distanceWords(r.distanceM ?: 0, locale)} away"
+            else -> ""
+        }
+        return "${r.name}: $sent, $answer$far"
     }
 
     const val SOS_HOW = "Press and hold the button until it fills. With a screen reader or a switch, activate it. Either way you get a few seconds to cancel."
@@ -212,6 +233,8 @@ data class SafetyState(
     val rideTo: Set<String> = emptySet(),
     /** Minutes until I get there, typed per SOS or ride id. */
     val eta: Map<String, String> = emptyMap(),
+    /** Which SOS answers will also show the sender roughly how far away I am; off unless chosen. */
+    val shareDistance: Set<String> = emptySet(),
     val busy: String = "",
     val error: String = "",
     val note: String = "",
@@ -277,6 +300,7 @@ class SafetyModel(
     fun rideNote(v: String) = _state.update { it.copy(rideNote = v.take(200)) }
     fun rideTo(id: String, on: Boolean) = _state.update { it.copy(rideTo = if (on) it.rideTo + id else it.rideTo - id) }
     fun eta(id: String, v: String) = _state.update { it.copy(eta = it.eta + (id to v.filter(Char::isDigit).take(3))) }
+    fun shareDistance(id: String, on: Boolean) = _state.update { it.copy(shareDistance = if (on) it.shareDistance + id else it.shareDistance - id) }
     private fun etaOf(id: String) = _state.value.eta[id]?.toIntOrNull() ?: 0
 
     private var counter: kotlinx.coroutines.Job? = null
@@ -324,7 +348,7 @@ class SafetyModel(
     fun sosAgain(x: SafetySos) = act("sos", "Could not send the SOS.") { b, g -> b.startSos(g, _state.value.checkNote.trim(), x.practice, if (x.practice) null else positions.next()); "Sent again to anyone who has not answered." }
     fun endSos(x: SafetySos) = act("ok${x.id}", "Could not end the SOS.") { b, g -> b.resolveSos(g, x.id); "Ended. Your contacts were told." }
     fun seeSos(x: SafetySos) = act("se${x.id}", "Could not answer.") { b, g -> b.respondSos(g, x.id, SafetySosRespondRequest.Response.seen, 0); "Marked as seen." }
-    fun onMyWaySos(x: SafetySos) = act("om${x.id}", "Could not answer.") { b, g -> b.respondSos(g, x.id, SafetySosRespondRequest.Response.on_my_way, etaOf(x.id)); "Answered." }
+    fun onMyWaySos(x: SafetySos) = act("om${x.id}", "Could not answer.") { b, g -> b.respondSos(g, x.id, SafetySosRespondRequest.Response.on_my_way, etaOf(x.id), x.id in _state.value.shareDistance); "Answered." }
 
     fun nudge(kind: SafetyNudgeRequest.Kind) {
         val to = _state.value.nudgeTo.ifEmpty { return }

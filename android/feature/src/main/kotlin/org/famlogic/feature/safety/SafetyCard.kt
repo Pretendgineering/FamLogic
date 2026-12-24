@@ -78,6 +78,7 @@ fun SafetyCard(model: SafetyModel, location: org.famlogic.feature.map.PhoneLocat
             } else if (x.state == SafetySos.State.active) {
                 FamButton("I have seen it", { model.seeSos(x) }, kind = ButtonKind.Secondary, busy = s.busy == "se${x.id}", modifier = Modifier.semantics { contentDescription = "I have seen it, ${x.subject}" })
                 FamField("Minutes until you get there", s.eta[x.id].orEmpty(), { model.eta(x.id, it) })
+                org.famlogic.core.ui.FamCheckLine(x.id in s.shareDistance, { model.shareDistance(x.id, it) }, "Show ${x.subject} how far away I am", SafetyWords.SHARE_DISTANCE.format(x.subject))
                 FamButton("On my way", { model.onMyWaySos(x) }, busy = s.busy == "om${x.id}", modifier = Modifier.semantics { contentDescription = "On my way, ${x.subject}" })
             }
         }
