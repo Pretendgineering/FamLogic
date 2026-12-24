@@ -39,7 +39,7 @@ func apiRecipe(r recipes.Recipe) Recipe {
 		Ingredients: apiIngredients(r.Ingredients), Steps: r.Steps, Source: optional(r.Source), Notes: optional(r.Notes), CanEdit: r.CanEdit}
 }
 
-func recipeRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RecipeService) {
+func recipeRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RecipeService, ag AgentAuth) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
 		switch {
@@ -56,6 +56,17 @@ func recipeRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RecipeService) 
 	route := func(pattern string, write bool, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
 		mux.HandleFunc(pattern, authed(id, func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
 			a, ok := resolve(w, r, p, write)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
+	// readRoute is a read an agent credential may also make, when it was given Recipes Read. The handler runs as the
+	// credential's maker, so what comes back is what the maker may see and nothing more.
+	readRoute := func(pattern string, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, agentOr(id, ag, "recipes", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, false)
 			if !ok {
 				return
 			}
@@ -101,7 +112,7 @@ func recipeRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RecipeService) 
 		return x, true
 	}
 	base := "/v1/groups/{groupId}/recipes"
-	route("GET "+base, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+	readRoute("GET "+base, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		list, err := rs.List(r.Context(), a)
 		if err != nil {
 			fail(w, err)
@@ -125,7 +136,7 @@ func recipeRoutes(mux *http.ServeMux, id Identity, gs Groups, rs RecipeService) 
 		}
 		writeJSON(w, http.StatusCreated, apiRecipe(rc))
 	})
-	route("GET "+base+"/{recipeId}", false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+	readRoute("GET "+base+"/{recipeId}", func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		rc, err := rs.Get(r.Context(), a, r.PathValue("recipeId"), num(r, "rev"))
 		if err != nil {
 			fail(w, err)

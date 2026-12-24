@@ -52,7 +52,7 @@ func apiPantryLot(l pantry.Lot) PantryLot {
 	return out
 }
 
-func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, mh MealHandoff) {
+func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, mh MealHandoff, ag AgentAuth) {
 	resolve := groupActor(gs)
 	fail := func(w http.ResponseWriter, err error) {
 		switch {
@@ -75,6 +75,17 @@ func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, 
 			h(w, r, a)
 		}))
 	}
+	// readRoute is a read an agent credential may also make, when it was given Pantry Read. The handler runs as the
+	// credential's maker, so what comes back is what the maker may see and nothing more.
+	readRoute := func(pattern string, h func(w http.ResponseWriter, r *http.Request, a records.Actor)) {
+		mux.HandleFunc(pattern, agentOr(id, ag, "pantry", "view", func(w http.ResponseWriter, r *http.Request, p identity.Principal) {
+			a, ok := resolve(w, r, p, false)
+			if !ok {
+				return
+			}
+			h(w, r, a)
+		}))
+	}
 	decode := func(w http.ResponseWriter, r *http.Request, v any) bool {
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(v); err != nil {
 			writeError(w, http.StatusBadRequest, "send valid JSON with the fields the contract names")
@@ -90,7 +101,7 @@ func pantryRoutes(mux *http.ServeMux, id Identity, gs Groups, ps PantryService, 
 		writeJSON(w, http.StatusOK, out)
 	}
 	base := "/v1/groups/{groupId}/pantry"
-	route("GET "+base, false, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
+	readRoute("GET "+base, func(w http.ResponseWriter, r *http.Request, a records.Actor) {
 		items, err := ps.Items(r.Context(), a)
 		if err != nil {
 			fail(w, err)

@@ -12,6 +12,8 @@ import (
 	"github.com/pretendgineering/famlogic/server/internal/agents"
 	"github.com/pretendgineering/famlogic/server/internal/calendar"
 	"github.com/pretendgineering/famlogic/server/internal/meals"
+	"github.com/pretendgineering/famlogic/server/internal/pantry"
+	"github.com/pretendgineering/famlogic/server/internal/recipes"
 	"github.com/pretendgineering/famlogic/server/internal/records"
 	"github.com/pretendgineering/famlogic/server/internal/tasks"
 )
@@ -48,7 +50,7 @@ func argString(args map[string]any, k string) string { v, _ := args[k].(string);
 
 // mcpTools are the operations a credential may use over MCP. A tool appears for a credential only when it
 // was given the tool's grant. Adding a route to the HTTP side means adding its tool here, never the reverse.
-func mcpTools(ts TaskService, cs CalendarService, ms MealService) []mcpTool {
+func mcpTools(ts TaskService, cs CalendarService, ms MealService, rs RecipeService, ps PantryService) []mcpTool {
 	tools := []mcpTool{
 		{Name: "list_tasks", Description: "List the tasks, checklists, chores or routines the key's owner may see. Open ones come first.",
 			InputSchema: obj(map[string]any{"tab": map[string]any{"type": "string", "enum": []string{"tasks", "checklists", "chores", "routines"}}}),
@@ -107,6 +109,12 @@ func mcpTools(ts TaskService, cs CalendarService, ms MealService) []mcpTool {
 	}
 	if ms != nil {
 		tools = append(tools, mealTools(ms)...)
+	}
+	if rs != nil {
+		tools = append(tools, recipeTools(rs)...)
+	}
+	if ps != nil {
+		tools = append(tools, pantryTools(ps)...)
 	}
 	return tools
 }
@@ -185,6 +193,44 @@ func mealTools(ms MealService) []mcpTool {
 	}
 }
 
+func recipeTools(rs RecipeService) []mcpTool {
+	return []mcpTool{
+		{Name: "list_recipes", Description: "List the recipes the key's owner may see, with their ingredients and steps.",
+			InputSchema: obj(map[string]any{}),
+			area:        "recipes", action: "view",
+			run: func(ctx context.Context, a records.Actor, args map[string]any) (any, error) {
+				list, err := rs.List(ctx, a)
+				if err != nil {
+					return nil, err
+				}
+				out := make([]Recipe, 0, len(list))
+				for _, x := range list {
+					out = append(out, apiRecipe(x))
+				}
+				return map[string]any{"recipes": out}, nil
+			}},
+	}
+}
+
+func pantryTools(ps PantryService) []mcpTool {
+	return []mcpTool{
+		{Name: "list_pantry", Description: "List what is in the pantry, with how much of each.",
+			InputSchema: obj(map[string]any{}),
+			area:        "pantry", action: "view",
+			run: func(ctx context.Context, a records.Actor, args map[string]any) (any, error) {
+				items, err := ps.Items(ctx, a)
+				if err != nil {
+					return nil, err
+				}
+				out := make([]PantryItem, 0, len(items))
+				for _, i := range items {
+					out = append(out, apiPantryItem(i))
+				}
+				return map[string]any{"items": out}, nil
+			}},
+	}
+}
+
 func argInt(args map[string]any, k string) int { v, _ := args[k].(float64); return int(v) }
 
 type rpcRequest struct {
@@ -202,8 +248,8 @@ func rpcResult(w http.ResponseWriter, id json.RawMessage, result any) {
 	writeJSON(w, http.StatusOK, map[string]any{"jsonrpc": "2.0", "id": id, "result": result})
 }
 
-func mcpRoutes(mux *http.ServeMux, gs Groups, ag MCPGroups, ts TaskService, cs CalendarService, ms MealService) {
-	tools := mcpTools(ts, cs, ms)
+func mcpRoutes(mux *http.ServeMux, gs Groups, ag MCPGroups, ts TaskService, cs CalendarService, ms MealService, rs RecipeService, ps PantryService) {
+	tools := mcpTools(ts, cs, ms, rs, ps)
 	mux.HandleFunc("POST /v1/mcp", func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		token = strings.TrimSpace(token)
@@ -322,7 +368,7 @@ func mcpFailure(err error) string {
 		return "you cannot do that here"
 	case isErr(err, tasks.ErrBad), isErr(err, records.ErrBadInput):
 		return err.Error()
-	case isErr(err, calendar.ErrNotAllowed), isErr(err, meals.ErrNotAllowed):
+	case isErr(err, calendar.ErrNotAllowed), isErr(err, meals.ErrNotAllowed), isErr(err, recipes.ErrNotAllowed), isErr(err, pantry.ErrNotAllowed):
 		return "you cannot do that here"
 	default:
 		return "something went wrong"
