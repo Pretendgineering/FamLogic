@@ -8,6 +8,7 @@
   import AuditLog from './AuditLog.svelte';
   import BackupDestinations from './BackupDestinations.svelte';
   import MapServicesAdmin from './MapServicesAdmin.svelte';
+  import AppUpdatesAdmin from './AppUpdatesAdmin.svelte';
   import OutboundHosts from './OutboundHosts.svelte';
   import WebhookHosts from './WebhookHosts.svelte';
 
@@ -102,6 +103,7 @@
 {#if status}
   <BackupDestinations {api} changed={() => api.serverStatus().then((s) => (status = s)).catch(() => {})} />
   <MapServicesAdmin {api} />
+  <AppUpdatesAdmin {api} />
   <AuditLog {api} />
 {/if}
 

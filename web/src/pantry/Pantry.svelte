@@ -27,6 +27,7 @@
   let busy = $state('');
   let loaded = $state(false);
   let lots = $state<PantryLot[]>([]);
+  let remind = $state(0);
   // A batch is due soon when its date is within a week or already past. A date passing removes nothing.
   const soon = $derived(lots.filter((l) => l.due && l.days <= 7));
   const dateWords = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
@@ -69,11 +70,20 @@
     try {
       items = (await api.pantry(group.groupId)).items;
       lots = (await api.pantryLots(group.groupId)).lots;
+      remind = (await api.pantryReminder(group.groupId)).days;
       error = '';
     } catch (e) {
       error = e instanceof ApiError ? e.message : 'Could not load the pantry.';
     } finally {
       loaded = true;
+    }
+  }
+  async function setRemind(days: number) {
+    try {
+      remind = (await api.setPantryReminder(group.groupId, days)).days;
+      error = '';
+    } catch (e) {
+      error = e instanceof ApiError ? e.message : 'Could not save the reminder.';
     }
   }
   onMount(() => void load());
@@ -169,6 +179,13 @@
       <Button variant="secondary" onclick={() => (making = true)}>What can I make</Button>
       <Button variant="secondary" onclick={() => (storing = true)}>Stores and aisles</Button>
     </div>
+    <label class="remind">Remind me when food is due
+      <select value={remind} onchange={(e) => void setRemind(Number(e.currentTarget.value))}>
+        <option value={0}>Never</option>
+        {#each [1, 2, 3, 5, 7, 14] as d (d)}<option value={d}>{d === 1 ? 'Within 1 day' : `Within ${d} days`}</option>{/each}
+      </select>
+    </label>
+    <p class="quiet">One notice a day at most. It says only that some food is due soon.</p>
     {#if soon.length > 0}
       <h3 class="h section-label">Use soon</h3>
       <ul class="plain cards">
@@ -273,4 +290,18 @@
   .h { margin: var(--s3) 0 var(--s1); }
   .cards { gap: var(--s2); }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .remind {
+    display: flex;
+    gap: var(--s2);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .remind select {
+    min-height: var(--control-min);
+    border-radius: var(--r-field);
+    border: 1px solid var(--c-line);
+    background: var(--c-surface);
+    color: var(--c-text);
+    padding: 0 var(--s2);
+  }
 </style>

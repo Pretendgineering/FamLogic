@@ -165,6 +165,7 @@ export type LedgerTransactionRequest = components['schemas']['LedgerTransactionR
 export type TrackerRequest = components['schemas']['TrackerRequest'];
 export type Place = components['schemas']['Place'];
 export type MapServices = components['schemas']['MapServices'];
+export type AppUpdatesAdmin = components['schemas']['AppUpdatesAdmin'];
 export type MapSearchResult = components['schemas']['MapSearchResult'];
 export type Journey = components['schemas']['Journey'];
 export type SafetyContact = components['schemas']['SafetyContact'];
@@ -999,6 +1000,8 @@ export class Api {
   pantryLots = (groupId: string) => this.call<{ lots: PantryLot[] }>('GET', `${this.pantryPath(groupId)}/lots`);
   addPantryLot = (groupId: string, itemId: string, body: AddPantryLotRequest) => this.call<PantryLot>('POST', `${this.pantryPath(groupId)}/${encodeURIComponent(itemId)}/lots`, body);
   closePantryLot = (groupId: string, lotId: string, how: 'used' | 'discarded' | 'donated' | 'frozen') => this.call<{ lot: PantryLot; item: PantryItem }>('POST', `${this.pantryPath(groupId)}/lots/${encodeURIComponent(lotId)}/close`, { how });
+  pantryReminder = (groupId: string) => this.call<{ days: number }>('GET', `${this.pantryPath(groupId)}/reminder`);
+  setPantryReminder = (groupId: string, days: number) => this.call<{ days: number }>('PUT', `${this.pantryPath(groupId)}/reminder`, { days });
   shopStores = (groupId: string) => this.call<{ stores: ShopStore[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/stores`);
   addShopStore = (groupId: string, name: string) => this.call<ShopStore>('POST', `/v1/groups/${encodeURIComponent(groupId)}/stores`, { name });
   updateShopStore = (groupId: string, id: string, name: string, aisles: string[]) => this.call<ShopStore>('PUT', `/v1/groups/${encodeURIComponent(groupId)}/stores/${encodeURIComponent(id)}`, { name, aisles });
@@ -1011,6 +1014,8 @@ export class Api {
   mapSearch = (groupId: string, q: string) => this.call<{ results: MapSearchResult[] }>('GET', `/v1/groups/${encodeURIComponent(groupId)}/map-search?q=${encodeURIComponent(q)}`);
   adminMapServices = () => this.call<MapServices>('GET', '/v1/server/map-services');
   setMapServices = (body: { tiles?: boolean; search?: boolean }) => this.call<MapServices>('PUT', '/v1/server/map-services', body);
+  adminAppUpdates = () => this.call<AppUpdatesAdmin>('GET', '/v1/server/app-updates');
+  setAppUpdatesServing = (serving: boolean) => this.call<AppUpdatesAdmin>('PUT', '/v1/server/app-updates', { serving });
   private journeyPath = (groupId: string) => `/v1/groups/${encodeURIComponent(groupId)}/journeys`;
   myJourneys = (groupId: string) => this.call<{ journeys: Journey[] }>('GET', this.journeyPath(groupId));
   incomingJourneys = (groupId: string) => this.call<{ journeys: IncomingJourney[] }>('GET', `${this.journeyPath(groupId)}/incoming`);

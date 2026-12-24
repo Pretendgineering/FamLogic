@@ -20736,6 +20736,95 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+  /v1/groups/{groupId}/pantry/reminder:
+    parameters:
+      - name: groupId
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getPantryReminder
+      summary: My use-by reminder
+      description: How many days ahead I want one daily notice that food is due, or 0 for none. Off by default. Needs view on pantry.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryReminder'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setPantryReminder
+      summary: Set my use-by reminder
+      description: 0 to 30 days ahead; 0 switches it off. It tells only that some food is due soon, never what. Needs view on pantry.
+      tags: [pantry]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PantryReminder'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PantryReminder'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Not found, or I may not see it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
   /v1/groups/{groupId}/pantry/lots:
     parameters:
       - name: groupId
@@ -30670,6 +30759,162 @@ paths:
                 $ref: '#/components/schemas/Error'
         '409':
           description: That journey has already ended.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/app-update:
+    get:
+      operationId: checkAppUpdate
+      summary: Does this server carry a newer build of this app
+      description: |
+        Any signed-in device. Asks about one package id only, and answers only for that package, so an app is never offered another edition or another app. The answer is a hint: the app checks the file's SHA-256, package id, version and signing certificate itself before asking Android to install it. Nothing here installs anything. A server whose image has no app files answers state none with reason no_files, and a Server Admin can switch serving off (reason switched_off).
+      tags: [server]
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: package
+          in: query
+          required: true
+          schema: {type: string}
+          description: The application id of the asking app, for example org.famlogic.app.dev.
+        - name: versionCode
+          in: query
+          required: true
+          schema: {type: integer, format: int64, minimum: 0}
+          description: The versionCode the asking app has installed.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUpdateAnswer'
+        '400':
+          description: Not a valid package id or version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/app-update/file/{package}:
+    parameters:
+      - name: package
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      operationId: downloadAppUpdate
+      summary: Download the app file for one package id
+      description: Any signed-in device. Only a package that apps.json lists is served, under the name apps.json gives. Supports byte ranges. At most four downloads run at once; more are told to try again in a moment.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/vnd.android.package-archive:
+              schema:
+                type: string
+                format: binary
+        '206':
+          description: Part of the file, for a byte range.
+          content:
+            application/vnd.android.package-archive:
+              schema:
+                type: string
+                format: binary
+        '400':
+          description: Not a valid package id.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: This server has no file for that package, or serving is off.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          description: Other downloads are running; try again in a moment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+  /v1/server/app-updates:
+    get:
+      operationId: getAppUpdatesAdmin
+      summary: Which app builds this server carries and whether it serves them
+      description: Needs Server Admin Mode.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUpdatesAdmin'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      operationId: setAppUpdatesServing
+      summary: Switch serving the apps on or off
+      description: Needs Server Admin Mode. On by default when the image carries the apps.
+      tags: [server]
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AppUpdatesServingRequest'
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUpdatesAdmin'
+        '400':
+          description: Not valid.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Not signed in.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: Not allowed.
           content:
             application/json:
               schema:
@@ -41498,6 +41743,11 @@ components:
       required: [how]
       properties:
         how: {type: string, enum: [used, discarded, donated, frozen]}
+    PantryReminder:
+      type: object
+      required: [days]
+      properties:
+        days: {type: integer, minimum: 0, maximum: 30}
     PantryLotClosed:
       type: object
       required: [lot, item]
@@ -43445,6 +43695,54 @@ components:
       required: [journeys]
       properties:
         journeys: {type: array, items: {$ref: '#/components/schemas/SavedJourney'}}
+    AppBuild:
+      type: object
+      required: [package, product, edition, versionName, versionCode, size, sha256, signerSha256]
+      properties:
+        package: {type: string}
+        product: {type: string, enum: [app, launcher]}
+        edition: {type: string, enum: [foss, google]}
+        versionName: {type: string}
+        versionCode: {type: integer, format: int64}
+        size: {type: integer, format: int64}
+        sha256: {type: string, description: "SHA-256 of the file, lower-case hex."}
+        signerSha256: {type: string, description: "SHA-256 of the signing certificate, lower-case hex."}
+    AppUpdateAnswer:
+      type: object
+      required: [state]
+      properties:
+        state:
+          type: string
+          enum: [newer, current, older, none]
+          x-enum-varnames: [AppUpdateNewer, AppUpdateCurrent, AppUpdateOlder, AppUpdateNone]
+          description: newer means the server carries a higher build of this package. older means the server's build is lower than the one installed, so the server is the one to update; it is never offered. none means nothing is offered, and reason says why.
+        reason:
+          type: string
+          enum: [no_files, switched_off, unknown_package]
+          x-enum-varnames: [AppUpdateNoFiles, AppUpdateSwitchedOff, AppUpdateUnknownPackage]
+        release: {type: string, description: "The release version the server's apps were built with."}
+        notes: {type: string, description: "Release notes in plain words, when the release has them."}
+        build:
+          $ref: '#/components/schemas/AppBuild'
+        downloadPath:
+          type: string
+          description: "Where to download the file on this same server. Only when state is newer."
+    AppUpdatesAdmin:
+      type: object
+      required: [serving, hasFiles, builds]
+      properties:
+        serving: {type: boolean}
+        hasFiles: {type: boolean, description: "False when the image carries no app files, for example a build from source."}
+        release: {type: string}
+        builds:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppBuild'
+    AppUpdatesServingRequest:
+      type: object
+      required: [serving]
+      properties:
+        serving: {type: boolean}
     MapServices:
       type: object
       required: [tiles, tileUrl, attribution, search]

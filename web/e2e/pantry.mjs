@@ -31,6 +31,7 @@ let lots = [{ id: 'pl1', itemId: 'pi1', name: 'Flour', unit: 'g', quantity: 200,
 let stores = [];
 let items = [{ id: 'pi1', name: 'Flour', unit: 'g', location: 'Cupboard', quantity: 500 }];
 const sends = [];
+let remindDays = 0;
 await page.addInitScript(() => localStorage.setItem('famlogic.session', JSON.stringify({ token: 't', deviceId: 'd', accountId: 'a' })));
 await page.route('**/v1/**', (route) => {
   const req = route.request();
@@ -52,6 +53,10 @@ await page.route('**/v1/**', (route) => {
     return json({ added: sends.length === 1 ? 1 : 0, skipped: sends.length === 1 ? 0 : 1 });
   }
   if (u.pathname === '/v1/groups/g1/pantry' && req.method() === 'GET') return json({ items });
+  if (u.pathname === '/v1/groups/g1/pantry/reminder') {
+    if (req.method() === 'PUT') remindDays = req.postDataJSON().days;
+    return json({ days: remindDays });
+  }
   if (u.pathname === '/v1/groups/g1/pantry/lots') return json({ lots });
   if (u.pathname === '/v1/groups/g1/pantry/pi1/lots') {
     const b = req.postDataJSON();
@@ -104,6 +109,11 @@ await page.route('**/v1/**', (route) => {
 await page.goto(base + '#/groups/pantry');
 await page.waitForSelector('.pantry .row >> text=Flour');
 check((await page.locator('.pantry .row').first().textContent()).includes('500 g'), 'the stock list shows 500 g');
+// The reminder is off until chosen, and the choice is saved.
+check((await page.locator('.pantry .remind select').inputValue()) === '0', 'the reminder starts off');
+await page.locator('.pantry .remind select').selectOption('3');
+await page.waitForFunction(() => true);
+check(remindDays === 3, 'the reminder is saved');
 // Use soon: a batch past its date is listed with the date kind named, and nothing is taken off by itself.
 await page.waitForSelector('.pantry h3:has-text("Use soon")');
 const soonText = await page.locator('.pantry .row-card').first().textContent();

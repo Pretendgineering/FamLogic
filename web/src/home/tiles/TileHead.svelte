@@ -11,6 +11,7 @@
     note: 'M5 4h14v12l-4 4H5zM15 20v-4h4M8 9h8M8 13h4',
     feed: 'M4 5h16v11H9l-5 4V5z',
     board: 'M5 4h14v16H5zM8 9h8M8 13h5',
+    budget: 'M3 7h18v12H3zM3 11h18M16 15h2',
     map: 'M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5',
     locations: 'M3 11l18-8-8 18-2-8-8-2z',
     today: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4M8 14h3',

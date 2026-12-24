@@ -163,6 +163,8 @@ type Deps struct {
 	PlaceReminders PlaceReminderService
 	// MapServices serves the outside map services, off until a server admin switches them on. Nil leaves them off.
 	MapServices MapServicesService
+	// AppUpdates offers the signed Android apps this server was built with. Nil leaves the routes out.
+	AppUpdates AppUpdateService
 	// Journeys serves "I'm leaving now" and ETA sharing. Nil leaves them off.
 	Journeys JourneyService
 	// Chat serves conversations and messages. Nil leaves them off.
@@ -341,6 +343,9 @@ func Handler(d Deps) http.Handler {
 		}
 		if d.MapServices != nil && d.Groups != nil {
 			mapServiceRoutes(mux, d.Identity, d.Groups, d.MapServices)
+		}
+		if d.AppUpdates != nil {
+			appUpdateRoutes(mux, d.Identity, d.AppUpdates)
 		}
 		if d.Journeys != nil && d.Groups != nil {
 			journeyRoutes(mux, d.Identity, d.Groups, d.Journeys)
