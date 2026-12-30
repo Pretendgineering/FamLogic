@@ -1,0 +1,93 @@
+# 1. Accounts and roles: one account type, roles as preset bundles
+
+> **Names.** "FamLogic" means the original app, today the repository `Pretendgineering/famlogic-prototype`. "FamLogic Rebuild" means the clean rebuild, today the repository `Pretendgineering/FamLogic`. The repositories are not renamed yet; use their real names for all git and GitHub work. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
+
+Written 30 December 2026 for a session that has never seen this project. Marks: **[fact]** read in code or a decision record; **[inferred]** my reading, check it; **[proposal]** my suggestion, not decided.
+
+Repos: the prototype is `Pretendgineering/famlogic-prototype` (Go server in `server/`, Android in `android/`, becomes the main FamLogic). The rebuild is `Pretendgineering/FamLogic` (reference only; never copy code, read it to learn what was decided). Rebuild spec §4–§6 and §12.4 in `docs/FamLogic-Rebuild.md` (a copy also sits in the prototype's `docs/`).
+
+## What the owner asked for (30 Dec 2026, 22:52)
+"The same account system, where an account is just an account, and roles are basically preset combinations of settings." Earlier, same idea: 21 Dec ("roles are just preset combinations of settings, everything is highly configurable") and 22 Dec ("permissions like that are almost always just user role variables that make up our role presets. Every account is the same at its core").
+
+## A. What the prototype does today [fact, from `server/roles.go`, `kids.go`, `accounts.go`, `store.go`, `modules.go`]
+
+- **Data**: everything is one Go struct `data` saved as `famlogic.json` (atomic write, whole file under one mutex) plus a Markdown vault. `Member` has: `Role` (parent | child | dependent | grandparent), `Admin` bool, `PasswordAllowed` bool, `Display` bool, `Kid *KidSettings`, `Circles`, `Devices[]`, `Username`, `PasswordHash`, `Big`, `Pictures`, and many feature fields.
+- **Roles are hard-coded types**. The console shows one choice per person (`access()`): Admin, Parent, Older child, Younger child, Grandparent, Doesn't use the app (dependent, a person with no login, e.g. a baby), Display (a TV or wall tablet, stored as a Member with `Display=true`).
+  - Code checks `m.role() == RoleChild`, `m.Admin`, `m.Display` directly all over the server (`grep "role()"`), so the role name IS the permission. Adults get `LevelFull` for everything (`level()` returns full for non-children).
+- **Per-child switches exist already** (`kids.go`): `KidSettings{Preset: younger|older|teen, Modules map[module]level, Features map[feature]bool}`. Levels: `off < view < add < full`. Presets fill defaults (`kidModules` table, `kidFeatures` table), parents then fine-tune. Missing key = follow preset. This is the nearest thing to the rebuild's presets and overrides, but only for children.
+- **Admin**: `Admin` flag on a parent; only the main admin (logged in with `ADMIN_PASSWORD`, `owner.go`) can grant or remove it (`ErrNeedsOwner`). Admin opens the console's admin pages (modules, devices, invites, server).
+- **Sign in**: username and password (Argon2-ish hashing in `password.go`) for parents, grandparents and older children; younger children and displays use a one-time code (`RedeemDeviceCode`). Up to 6 devices per person (`maxDevices`), tokens stored hashed, oldest device dropped, reset link signs out all. Console uses a signed session cookie; `device()` accepts either a Bearer device token, an agent API key, or a console session.
+- **Groups**: called **circles** (`circles.go`). A person can be in several; you see someone only if you share a circle. Invites carry a circle and an access level. Permissions are NOT per circle: one role per person for the whole server. [fact]
+- **Modules and permissions** are separate: family-wide module switches (`modules.go`), per-child module level. No per-adult permissions at all except Admin. Grandparent role = "whole app for themselves, no admin pages, no view of children's chats".
+- Only parts of the server check the module switch (grep shows many handlers do, e.g. chat_http, lists, chores, budget; none found for `thereabouts` (Map) or `screentime`) [inferred from grep; worth a proper audit].
+
+## B. What the rebuild decided [fact, spec §4, §12.4, `contracts/capabilities/`, `server/internal/policy/`]
+
+1. **One account type.** A role is a named preset, not a category. "Adult", "Teenager", "Older Child", "Younger Child", "Grandparent", "Friend". Presets are editable per group; groups can create, name and copy custom presets.
+2. **A grant = area × action.** Areas are modules (tasks, calendar, chat, map, budget...). Each area is one YAML file (`contracts/capabilities/areas/<area>.yaml`) listing its legal actions and what each preset gets, e.g. tasks: adult gets view, complete, create_personal, create_shared, edit_own, edit_shared, assign, delete_own, restore; teenager: view, complete, create_personal, edit_own, delete_own, restore; older/younger child: view, complete; grandparent like teenager minus nothing important. Actions (`actions.yaml`): view, interact, complete, create_personal, create_shared, edit_own, edit_shared, assign, share, delete_own, delete_shared, restore, export, manage_area, operate_device (some modules add their own, e.g. rewards).
+3. **Linked presets with three states per permission (03H)**: *Inherit* (follow the preset), *Allow*, *Deny*. Changing a preset changes only inherited values; explicit overrides are kept, even when equal to the new preset value. Admin sees a preview of who is affected, can reset single overrides to Inherit, reset a person fully, or save edits as a new custom preset.
+4. **One decision function** (`policy.Decide`): (1) not in catalog -> deny; (2) suspended -> deny; (3) Group Admin -> allow in their own group; (4) explicit override wins; (5) otherwise preset (the group's edited copy if any). Returns the decision AND the source ("group_admin", "override", "preset", "not_granted", "suspended") for an "effective permissions" preview. It is called in every handler, every background job (before acting and before delivery), search, previews and exports. API tests per action as each persona assert allow/deny; "a hidden button is not authorization".
+5. **Admin authority is separate from presets (03I, 02A)**: a preset or override can never confer admin, bypass privacy or exceed the configuring admin's own authority. Three modes: Standard (everyday, even for admins), Group Admin Mode (manage members, settings, shared content in that group; no reading others' private records), Server Admin Mode (rare, re-enter password to elevate, expires after idle (15 min proposed), every private read audited and disclosed to the person). Floors: always at least one Server Admin and one Group Admin per group (AUTH-01). First-run creates the first server admin, first group and membership in one transaction.
+6. **Groups and memberships**: one account, many groups; each membership has its own preset, overrides, settings, notification mode, Home layout. Switching group retargets nothing pending. Departure archives the person's private records; suspension (GRP-02) is its own state that pauses access.
+7. **Approved defaults table (preset -> may create groups, may delete own account, chat supervision)**: Adult yes/yes/off; Teenager yes/no/off; Older Child no/no/configurable; Younger Child no/no/on; Grandparent yes/yes/off; Friend no/yes/off. Preset matrix per area approved by the owner 20 Dec 2026 ("approved as they stand; groups can edit their copies"). New areas need their preset values approved the same way.
+8. **Sharing model** (03C–03G): audience `private | everyone | selected | select_all`; Everyone = dynamic, Select all = fixed list; Tag (reference only) vs Share (4 tiers: View, Contribute, Edit, Manage, plus custom) vs Assign (responsibility, grants View + Complete). Most specific rule wins; admin restrictions beat sharing. Shared/private/sensitive classes decide storage encryption.
+9. **Other account rules the owner approved**: setup protected by `FAMLOGIC_SETUP_PASSWORD`; recovery kit passphrase min 12 chars; TOTP is an optional extra, never required; devices list with sign-out; younger children join with codes not passwords; display = a device, not a person; teen can hide health data from parents, parents keep it for younger children; only adults post in Feed and Board by default (a role variable).
+
+## C. What to build in the prototype
+
+Goal: keep every existing person, device and setting working; replace "role name = permission" with "preset + overrides + Decide()".
+
+### C1. The target model (prototype-sized) [proposal]
+- `Member` keeps its fields. Add `Preset string` (adult, teenager, older_child, younger_child, grandparent, friend, or a custom preset id), `Overrides map[string]string` ("area/action" -> "allow"|"deny"), `GroupAdmin` stays as the existing `Admin`, plus `ServerAdmin` (see C4). Keep `Role`/`access()` as a derived label for old apps for a while (they send and read `access`).
+- New file `server/policy.go` (flat `package main` like the rest): a catalog (Go table or embedded YAML) of area × action, preset grants, `Decide(m *Member, area, action) Decision{Allowed, Source}`, and `Effective(m)` for the preview. Copy the *semantics* above, not the rebuild's code.
+- Areas = the prototype's module ids (`allModules` in `modules.go`; ids are stored and must stay). Action vocabulary starts small (view, create, edit_own, edit_shared, complete, assign, delete, manage) and widens as modules need.
+
+### C2. Mapping existing data (no loss) [proposal, mapping inferred from `roles.go`]
+| Today | Becomes |
+|---|---|
+| Parent | Adult |
+| Parent + Admin | Adult + Admin (Group Admin) |
+| Grandparent | Grandparent |
+| Child, `PasswordAllowed`, Kid.Preset "teen" | Teenager |
+| Child, `PasswordAllowed`, other | Older Child |
+| Child, no password | Younger Child |
+| Dependent | A profile with no login (keep as is; cannot receive a grant) |
+| Display | Stays a device-like member; gets no personal preset, uses display policy (see writeup 3) |
+| `Kid.Modules[m]` level off/view/add/full | per-area overrides: off = deny view; view = allow view only; add = create_personal/own edit; full = all that area's actions. Only write an override where the child's value differs from the new preset's default, so later preset edits still flow through. |
+| `Kid.Features[f]` | overrides on the matching area action (e.g. `chat_photos` -> chat/send_photo) |
+Run the mapping once in a store migration (the prototype's `data` has no schema version; add `PolicyVersion int` and migrate when 0). (Simplified by the owner's 22:54 decision: back up the file first, migrate once; keeping old `Kid` data for downgrade is optional.) Write a test with a fixture of today's `famlogic.json` shapes (made-up family only).
+
+### C3. Preset matrix [fact + proposal]
+Start from the rebuild's approved matrix (`contracts/capabilities/areas/*.yaml`, 39 area files) but check it against the prototype's `kidModules` defaults first: they differ in places (the prototype lets older children edit Chores/To-dos fully; the rebuild gives older children view + complete). The owner approved the rebuild matrix on 20 Dec, but on 30 Dec decided older children keep the prototype's wider chore and to-do rights (section F). For any other difference, keep the prototype behaviour and list it for the owner rather than silently tightening. [inferred]
+
+### C4. Admin modes [proposal, from decisions 02A, AUTH-02]
+- Today the owner (`ADMIN_PASSWORD`) is the only super user. Map it to Server Admin. Make a real Server Admin a member flag so recovery doesn't depend on one shared password.
+- Admin stays one tap away but is a *mode*: re-enter password to enter, expires, banner shown. Do this after C1–C2; it is not needed to deliver presets.
+- Admins read children's chats today (roadmap principle 6). **DECIDED (the owner, 30 Dec 22:55):** parents can read chats by default for a Younger Child; for Older Child and Teenager it is a per-child setting, off by default; the child is always told when it is on. Model it as a supervision grant (an override on chat/supervise), not as the role name.
+
+### C5. Groups [proposal]
+The prototype's circles are visibility groups on one server with one role per person. The rebuild's groups carry a membership per group. Step one is only to keep circles but allow `Preset`/`Overrides` per (member, circle), defaulting to the member-level value. Don't do multi-group permission scoping until the single-group presets work. The owner already answered that "Show my other groups" in the calendar is a read-only switch, off by default.
+
+### C6. Settings that follow the same pattern
+Easy Viewing (`Big`, `Pictures` already per member, nil = role default), Home locks, notification modes per group, Start from presets: each setting = preset default, member override, admin lock. The rebuild's typed settings catalog is in `contracts/settings.yaml` and spec §6. Take its scopes (server, group, membership, device, session) and precedence; implement only what a module needs.
+
+## D. How to test it [fact on method, proposal on size]
+1. **Permission matrix test, generated**: for every area × action × preset, call the real HTTP handler as a fixture person (Cedar and Lake test families, made-up) and assert allow/deny against an expected table written separately from the policy code (rebuild: `server/cmd/famlogic/permissions_test.go`, `permissions_writes_test.go`; idea IDEA-402).
+2. **Override tests**: Inherit/Allow/Deny, preset edit keeps overrides, reset one area leaves others, preview lists affected people.
+3. **Migration test**: old `famlogic.json` fixtures -> same effective access for every person before and after (compute `effective(old)` with the old code path and `effective(new)`; they must match, or the diff must be on an explicit list the owner approves).
+4. **Indirect leaks**: counts, search, exports, Steward, MCP keys and agent keys act with the same `Decide` (the owner 23 Dec: "whatever permissions a given user has, that's the control an AI tool has").
+5. **No escalation**: preset/override can't grant admin; last admin can't be removed or deleted.
+
+## E. Order inside this piece (each step ships and leaves the prototype working)
+1. Add `policy.go` + catalog + `Decide`, with tests, used by nothing yet.
+2. Add `Preset`/`Overrides` fields; migrate; keep reading old fields; compute effective rights both ways and assert equal in tests.
+3. Route one module through `Decide` (suggest Chores, it has kid levels and stars). Then the rest, module by module, deleting `role() ==` checks as each goes.
+4. Admin console: preset picker per person, "What can Sam do?" preview, override editor, custom presets.
+5. Admin modes and server-admin member flag.
+6. Per-group memberships.
+
+## F. Choices (all decided by the owner, 30 Dec 2026 22:55: "Yes your 3 suggestions there are good")
+1. Chat reading by parents: on by default for Younger Child; a setting, off by default, for Older Child and Teenager; the child is always told when it is on.
+2. Older children **keep the prototype's wider chore and to-do rights** (they can edit, not only view and complete). So C3's migration default is the prototype's behaviour, and the rebuild matrix is NOT applied where it is tighter for older children.
+3. **Add a Friend preset**: sees little, changes almost nothing by default (rebuild matrix has it; narrow, mostly read-only, e.g. permitted location sharing and selected chats).
+Also decided 30 Dec 22:54: the family's prototype data is light test use, so migration = backup first, then a plain one-time migration; if keeping old data would complicate the design, choose the cleaner design and say what is lost. This simplifies C2: the table is still the intended mapping, but no downgrade copy of `Kid` data or long compatibility period is required.
