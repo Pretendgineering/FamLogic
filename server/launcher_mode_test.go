@@ -123,3 +123,24 @@ func TestLauncherKidsTablet(t *testing.T) {
 		t.Fatalf("back to a display: %d %v", st, v)
 	}
 }
+
+// A Launcher says what kind of device it is, and its version is kept whole: the Google Edition's
+// is the longest there is.
+func TestLauncherReportsItsKindAndVersion(t *testing.T) {
+	const version = "0.100.0-launcher-google"
+	for _, kind := range []string{"tablet", "display", "tv"} {
+		s := &Store{path: t.TempDir() + "/famlogic.json"}
+		s.d.Members = map[string]*Member{"d": {ID: "d", Display: true, Devices: []Device{{ID: "one"}}}}
+		s.SetDeviceStatus("d", "one", kind, version)
+		if err := s.SetStatus("d", version, kind, nil); err != nil {
+			t.Fatal(err)
+		}
+		m := s.d.Members["d"]
+		if m.Device != kind || m.App != version {
+			t.Errorf("%s: the display says %q %q", kind, m.Device, m.App)
+		}
+		if m.Devices[0].Kind != kind || m.Devices[0].App != version {
+			t.Errorf("%s: its device says %q %q", kind, m.Devices[0].Kind, m.Devices[0].App)
+		}
+	}
+}

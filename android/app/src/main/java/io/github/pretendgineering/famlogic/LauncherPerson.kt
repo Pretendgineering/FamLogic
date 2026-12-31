@@ -82,7 +82,7 @@ object LauncherPerson {
     val isLauncherBuild get() = BuildConfig.FLAVOR_app == "launcher"
 
     fun mode(context: Context): LauncherMode? =
-        LauncherMode.of(context.getSharedPreferences("launcher", Context.MODE_PRIVATE).getString("mode", null))
+        LauncherMode.of(LauncherDevice.settings(context).getString("mode", null))
 
     /** The Launcher running as one person's phone or tablet. */
     fun active(context: Context) = isLauncherBuild && mode(context)?.display == false

@@ -23,6 +23,10 @@ var knownIssues = []string{
 	"location_off",  // location turned off in the phone's settings
 }
 
+// maxAppVersion is how long an app's version may be. The longest are the Launcher's Google
+// Edition's ("0.100.0-launcher-google").
+const maxAppVersion = 40
+
 // SetStatus records what a phone reports about itself.
 func (s *Store) SetStatus(id, app, device string, issues []string) error {
 	s.mu.Lock()
@@ -37,12 +41,12 @@ func (s *Store) SetStatus(id, app, device string, issues []string) error {
 			clean = append(clean, i)
 		}
 	}
-	if len(app) > 20 {
-		app = app[:20]
+	if len(app) > maxAppVersion {
+		app = app[:maxAppVersion]
 	}
 	m.App, m.Issues = app, clean
 	switch device {
-	case "phone", "tablet", "display":
+	case "phone", "tablet", "display", "tv":
 		m.Device = device
 	}
 	m.StatusAt = time.Now().UnixMilli()

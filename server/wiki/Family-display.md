@@ -46,8 +46,8 @@ the web console. With more than one display, the tile asks which one first (or a
 
 1. Switch on **Family display** in Settings → Modules.
 2. Install FamLogic Launcher (`famlogic-launcher.apk`) on the TV, from the release page (Obtainium works: point it at the
-   FamLogic releases and pick `famlogic-launcher.apk`, or `famlogic-launcher-google.apk` for the Google Edition). On first start it asks what the device is for: choose **TV**, or **Display** for a
-   counter or wall screen. A TV that already had FamLogic TV updates in place and stays a TV.
+   FamLogic releases and pick `famlogic-launcher.apk`, or `famlogic-launcher-google.apk` for the Google Edition). On first start it asks what the device is for: choose **Android TV**, **Family display** for a
+   counter or wall screen, or **Kids' tablet**. A TV that already had FamLogic TV updates in place and stays a TV.
 3. In the web console, open **Devices → Pair a family display**. It shows a code.
 4. Open FamLogic on the TV, type your server's address and that code, and choose Connect.
 
@@ -55,6 +55,12 @@ The TV signs in as a family display: it shows the family's day but never shares 
 can't post. On the console's Devices page it's listed by its own name ("Living room TV"). The name is
 what tells displays apart: pair a TV again with the same name (after a reset, say) and it takes
 over its old listing and settings. Signing a display out removes it from the list.
+
+## Which way up
+
+A kids' tablet or a family display can stand or hang either way. The board follows how it's held: panels
+side by side when it's wide, stacked when it's upright. To keep it one way, use Android's own rotation
+lock. A TV is always wide.
 
 ## FamLogic Launcher as your own phone or tablet
 

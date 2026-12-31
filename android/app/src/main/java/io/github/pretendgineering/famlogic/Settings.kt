@@ -351,7 +351,7 @@ private fun LauncherModeCard() {
     if (ask) AlertDialog(
         onDismissRequest = { ask = false },
         title = { Text("Change this device's mode?") },
-        text = { Text("This device leaves the family and forgets everything on it: your sign-in, settings and hidden apps. Then setup starts again, so you can choose TV, Display, Kids' tablet, My tablet or My phone.") },
+        text = { Text("This device leaves the family and forgets everything on it: your sign-in, settings and hidden apps. Then setup starts again, so you can choose what this device is for.") },
         confirmButton = {
             TextButton(onClick = {
                 ask = false
