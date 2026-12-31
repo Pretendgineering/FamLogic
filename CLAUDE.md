@@ -25,3 +25,8 @@ Standing design preferences from the project owner. Follow them without being as
 
 - Tests and checks use made-up families and accounts only. Never real family data.
 - Server-side checks enforce every permission; the screen hiding something isn't enough.
+
+## Releases
+
+- When a new release is ready and its checks pass, publish it without asking first.
+- The middle version number goes past 99 (0.100.0, 0.101.0...). 1.0 means ready for anyone to use.
