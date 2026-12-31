@@ -50,12 +50,13 @@ object LauncherDevice {
     fun clearMode(context: Context) { settings(context).edit().clear().apply() }
 
     /**
-     * Changing mode: tell the server to remove this device, then forget everything kept on
-     * it (sign-in, settings, the launcher's tiles, cached pictures), so setup starts afresh.
+     * Changing mode: forget everything kept on this device (sign-in, settings, the launcher's
+     * tiles, cached pictures), so setup starts afresh. A shared device is only its listing, so it
+     * leaves the family too. A person never does: leaving would delete their whole account.
      */
     suspend fun forgetEverything(context: Context) {
         val prefs = Prefs(context)
-        if (prefs.joined) runCatching { Api(prefs.serverUrl, prefs.token).leave() }
+        if (prefs.joined && mode(context)?.display == true) runCatching { Api(prefs.serverUrl, prefs.token).leave() }
         val dir = File(context.applicationInfo.dataDir, "shared_prefs")
         dir.listFiles()?.forEach { f ->
             val name = f.name.removeSuffix(".xml")
