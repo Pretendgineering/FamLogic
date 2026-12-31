@@ -145,8 +145,9 @@ func (s *Store) EventsFor(memberID string, since int64) ([]Event, int64) {
 	if !ok {
 		return out, cursor
 	}
+	on := s.modulesLocked().Enabled
 	for _, e := range s.d.Events {
-		if e.ID > since && s.eventVisibleLocked(e, viewer) {
+		if e.ID > since && anyOn(on, eventModules[e.Type]) && s.eventVisibleLocked(e, viewer) {
 			out = append(out, e)
 		}
 	}

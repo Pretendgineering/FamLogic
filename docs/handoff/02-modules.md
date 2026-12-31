@@ -118,4 +118,15 @@ Recommendation: step 1 immediately, step 2 gradually, starting with the smallest
 - The older checks inside modules stay for now: they also hold each child's levels, which move to `Decide` in step 5.
 - Map and Screen Time are closed. Also closed: the console's chat pages, chat photos, and saving which calendars are shown.
 - Not gated: `/api/display` and `/api/launcher`. A paired TV or tablet works today whether or not Family Display is on; changing that is the owner's decision.
-- Section D's points 1 (that a module's own routes refuse) and 5 (routes) are tested. Tiles, jobs, Steward tools and the round trip for each module are step 4.
+- Section D's points 1 (that a module's own routes refuse) and 5 (routes) are tested. The rest came with step 4.
+
+## H. What step 4 built (31 Dec 2026)
+- `module_matrix_test.go` uses every module as a parent would: with each module off, with each module on alone, and off and on again. Home care, Vehicles and Maintenance go off together because each switches Maintenance on.
+- The main routes already held up. What failed was what an off module left behind, now fixed and tested in `module_leftovers_test.go`:
+  - `Module` also lists its `Events` and `Tools`. An off module's alerts and timeline items aren't delivered or shown, and Steward and outside agents aren't offered its actions. An event or action with no owner fails a test.
+  - Upkeep saved while Tasks or Calendar is off waits (`module_waiting.go`) and is made when that module is on again. This is the family's own data, so it's kept; alerts are never saved up.
+  - Meeting jobs and points wait on the slides while Tasks is off. Adding a recipe to Shopping is refused.
+  - Outside calendars aren't fetched while Calendar is off, and chat summaries aren't sent while Chat is off.
+  - Chores and routines aren't marked missed or ended for the time they were off.
+- Left as it was: Steward can still read and write notes in an off module's folder, because notes are the family's own files (existing tests say so). Marking an upkeep chore done still logs the service while Vehicles or Maintenance is off.
+- Not built from section D: the dependency scan (point 4) and the check of the apps against the registry (point 6).

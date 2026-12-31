@@ -12,8 +12,9 @@ import (
 // If this fails, something grew; trim it or move it into a skill.
 func TestAssistantPromptBudget(t *testing.T) {
 	f := newChatFamily(t)
+	allModulesOn(t, f.e) // the most it can be
 	s := f.e.app
-	tools, _ := json.Marshal(skillTools())
+	tools, _ := json.Marshal(s.skillTools())
 	every := len(s.assistantCore(false)) + len(tools)
 	if every > 3600 { // about 900 tokens
 		t.Errorf("the prompt sent every time is %d characters (budget 3600)", every)
@@ -47,6 +48,9 @@ func TestAssistantPromptBudget(t *testing.T) {
 }
 
 func TestGuessSkills(t *testing.T) {
+	f := newChatFamily(t)
+	allModulesOn(t, f.e)
+	guessSkills := f.e.app.guessSkills
 	cases := map[string]string{
 		"add milk to the shopping list":        "lists",
 		"I unloaded the dishwasher":            "chores",

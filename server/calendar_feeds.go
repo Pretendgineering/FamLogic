@@ -149,6 +149,9 @@ func (s *Server) KeepFeeds(ctx context.Context) {
 	defer t.Stop()
 	for {
 		for _, f := range s.store.Feeds() {
+			if !s.store.ModuleOn("calendar") {
+				break // nobody sees them, so nothing is fetched
+			}
 			if time.Since(time.UnixMilli(f.Fetched)) >= feedEvery || (f.Error != "" && time.Since(time.UnixMilli(f.Fetched)) >= time.Hour) {
 				s.refreshFeed(ctx, f.ID)
 			}

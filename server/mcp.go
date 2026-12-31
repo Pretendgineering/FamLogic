@@ -57,9 +57,9 @@ func rpcError(id json.RawMessage, code int, msg string) map[string]any {
 }
 
 // skillIndex: the skills a key may use, one line each.
-func skillIndex(scopes []string) string {
+func (s *Server) skillIndex(scopes []string) string {
 	var b strings.Builder
-	for _, sk := range assistantSkills {
+	for _, sk := range s.skillsOn() {
 		ok := false
 		for _, a := range sk.Actions {
 			ok = ok || slices.Contains(scopes, actionScope[a])
@@ -151,13 +151,13 @@ func (s *Server) mcpOne(k *APIKey, req rpcReq) map[string]any {
 			"protocolVersion": pv,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
 			"serverInfo":      map[string]any{"name": "famlogic", "title": "FamLogic", "version": version},
-			"instructions":    mcpInstructions + s.mcpActingAs(k) + "\nSkills:\n" + skillIndex(k.Scopes),
+			"instructions":    mcpInstructions + s.mcpActingAs(k) + "\nSkills:\n" + s.skillIndex(k.Scopes),
 		})
 	case "ping":
 		return rpcResult(req.ID, map[string]any{})
 	case "tools/list":
 		tools := []map[string]any{}
-		for _, t := range skillTools() {
+		for _, t := range s.skillTools() {
 			fn := t["function"].(map[string]any)
 			tools = append(tools, map[string]any{"name": fn["name"], "description": fn["description"], "inputSchema": fn["parameters"]})
 		}
@@ -181,7 +181,7 @@ func (s *Server) mcpOne(k *APIKey, req rpcReq) map[string]any {
 // mcpCall runs one tool for an agent, within its key's scopes.
 func (s *Server) mcpCall(k *APIKey, name string, args map[string]any) (string, bool) {
 	if name == "list_skills" {
-		return "Skills:\n" + skillIndex(k.Scopes), false
+		return "Skills:\n" + s.skillIndex(k.Scopes), false
 	}
 	action := name
 	if name == "act" {

@@ -140,6 +140,35 @@ func skillByName(name string) *assistantSkill {
 	return nil
 }
 
+// skillsOn: the skills with something to do now, each with only the actions of modules that are on.
+func (s *Server) skillsOn() []assistantSkill {
+	on := s.store.Modules().Enabled
+	out := []assistantSkill{}
+	for _, sk := range assistantSkills {
+		acts := []string{}
+		for _, a := range sk.Actions {
+			if anyOn(on, toolModules[a]) {
+				acts = append(acts, a)
+			}
+		}
+		if len(acts) > 0 {
+			sk.Actions = acts
+			out = append(out, sk)
+		}
+	}
+	return out
+}
+
+func (s *Server) skillOn(name string) *assistantSkill {
+	name = strings.ToLower(strings.TrimSpace(name))
+	for _, sk := range s.skillsOn() {
+		if sk.Name == name {
+			return &sk
+		}
+	}
+	return nil
+}
+
 func toolByName(name string) *assistantTool {
 	for i := range assistantTools {
 		if assistantTools[i].name == name {
@@ -150,9 +179,10 @@ func toolByName(name string) *assistantTool {
 }
 
 // guessSkills: the skills a request (and the page it came from) most likely needs, at most two.
-func guessSkills(text, page string) []string {
+func (s *Server) guessSkills(text, page string) []string {
+	skills := s.skillsOn()
 	out := []string{}
-	if sk, ok := pageSkill[strings.ToLower(page)]; ok {
+	if sk, ok := pageSkill[strings.ToLower(page)]; ok && slices.ContainsFunc(skills, func(x assistantSkill) bool { return x.Name == sk }) {
 		out = append(out, sk)
 	}
 	t := " " + strings.ToLower(text) + " "
@@ -161,7 +191,7 @@ func guessSkills(text, page string) []string {
 		n    int
 	}
 	hits := []hit{}
-	for _, sk := range assistantSkills {
+	for _, sk := range skills {
 		n := 0
 		for _, w := range sk.Words {
 			if strings.Contains(t, w) {
@@ -277,7 +307,7 @@ Each message starts with a note in square brackets: the time, who's talking and 
 `, fam, strings.Join(people, ", "))
 	if full {
 		b.WriteString("\nRules for each part of the app:\n")
-		for _, sk := range assistantSkills {
+		for _, sk := range s.skillsOn() {
 			if sk.Rules != "" {
 				b.WriteString(sk.Name + ":\n" + sk.Rules + "\n")
 			}
@@ -289,7 +319,7 @@ Chore: a job done again and again. Routine: steps in order at a time of day. Lis
 How to work: open the skill you need with open_skill (it gives you its rules and actions), then use act with an action's name and its arguments. A skill shown in the note is already open.
 Skills:
 `)
-	for _, sk := range assistantSkills {
+	for _, sk := range s.skillsOn() {
 		if sk.Name == "web" && s.store.Assistant().SearchURL == "" {
 			continue // no search server set up
 		}
@@ -310,7 +340,7 @@ func (s *Server) assistantNote(me *Member, page string, open []string) string {
 	}
 	note := fmt.Sprintf("[%s. Talking: %s%s]", time.Now().Format("Monday 2 January 2006, 15:04"), who, where)
 	for _, name := range open {
-		if sk := skillByName(name); sk != nil {
+		if sk := s.skillOn(name); sk != nil {
 			note += "\n[" + skillText(sk) + "]"
 		}
 	}
@@ -318,13 +348,16 @@ func (s *Server) assistantNote(me *Member, page string, open []string) string {
 }
 
 // The two tools in skills mode. The names are listed, so a model's grammar can't make one up.
-func skillTools() []map[string]any {
+func (s *Server) skillTools() []map[string]any {
 	skills, actions := []string{}, []string{}
-	for _, sk := range assistantSkills {
+	for _, sk := range s.skillsOn() {
 		skills = append(skills, sk.Name)
 	}
+	on := s.store.Modules().Enabled
 	for _, t := range assistantTools {
-		actions = append(actions, t.name)
+		if anyOn(on, toolModules[t.name]) {
+			actions = append(actions, t.name)
+		}
 	}
 	sort.Strings(actions)
 	return []map[string]any{
@@ -341,9 +374,13 @@ func skillTools() []map[string]any {
 }
 
 // fullTools: every action as its own typed tool (the old way, for big models).
-func fullTools() []map[string]any {
+func (s *Server) fullTools() []map[string]any {
+	on := s.store.Modules().Enabled
 	tools := []map[string]any{}
 	for _, t := range assistantTools {
+		if !anyOn(on, toolModules[t.name]) {
+			continue
+		}
 		tools = append(tools, map[string]any{"type": "function", "function": map[string]any{"name": t.name, "description": t.desc, "parameters": t.params}})
 	}
 	return tools
@@ -365,7 +402,7 @@ func (s *Server) runCall(me *Member, name, rawArgs string) (result any, action s
 	}
 	switch name {
 	case "open_skill":
-		sk := skillByName(argStr(args, "name"))
+		sk := s.skillOn(argStr(args, "name"))
 		if sk == nil {
 			return map[string]any{"error": "no such skill; the skills are listed in your instructions"}, ""
 		}
@@ -389,6 +426,10 @@ func (s *Server) runCall(me *Member, name, rawArgs string) (result any, action s
 	t := toolByName(action)
 	if t == nil {
 		return map[string]any{"error": "no such action: " + action}, ""
+	}
+	if mods := toolModules[action]; !anyOn(s.store.Modules().Enabled, mods) {
+		m, _ := moduleCatalogByID(mods[0])
+		return map[string]any{"error": m.Name + " is switched off for this family"}, ""
 	}
 	if missing := missingArgs(t, args); len(missing) > 0 {
 		return map[string]any{"error": "missing " + strings.Join(missing, ", "), "usage": signature(t)}, ""

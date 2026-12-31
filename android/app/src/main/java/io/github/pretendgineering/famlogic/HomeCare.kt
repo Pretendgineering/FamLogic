@@ -134,7 +134,7 @@ fun HomeCareScreen(prefs: Prefs, onBack: () -> Unit) {
                             Text(listOf(everyText(j.every), if (j.due <= today) "due now" else "next ${j.due}", if (j.lastDone.isNotEmpty()) "last done ${j.lastDone}" else "not done yet").joinToString(" · "),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        FilledTonalButton(onClick = {
+                        if (Modules.has(prefs.serverFeatures, Modules.CHORES)) FilledTonalButton(onClick = {
                             scope.launch {
                                 runCatching { Api(prefs.serverUrl, prefs.token).choreDone(j.id) }
                                     .onSuccess { Toast.makeText(context, "Done: ${j.title}", Toast.LENGTH_SHORT).show() }

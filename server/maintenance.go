@@ -490,9 +490,13 @@ func (s *Server) handleAssetService(w http.ResponseWriter, r *http.Request, me *
 }
 
 // keepUpkeep makes (or moves on) the one chore for a job that comes round: never a second one
-// for the same source.
+// for the same source. While Chores is off it waits (module_waiting.go).
 func (s *Server) keepUpkeep(src, title, forName, every, from string, have []Chore) {
 	if every == "" || s.chores == nil {
+		return
+	}
+	if !s.store.ModuleOn("chores") {
+		_ = s.store.addJobWaiting(JobWaiting{Source: src, Title: title, For: forName, Every: every, From: from})
 		return
 	}
 	due := nextDue(every, from)

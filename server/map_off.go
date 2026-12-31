@@ -22,6 +22,3 @@ func withoutWhereabouts(m *Member) {
 	}
 	m.TrailHours, m.TripDays, m.Presence = 0, 0, nil
 }
-
-// mapTimeline are the timeline's items that belong to Map.
-var mapTimeline = map[string]bool{EventArrived: true, EventLeft: true, EventCheckIn: true, EventTrip: true, EventDriveStart: true}

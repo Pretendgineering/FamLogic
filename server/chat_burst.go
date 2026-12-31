@@ -150,6 +150,9 @@ func (s *Server) sendChatSummaries(now time.Time) {
 		return
 	}
 	for _, d := range s.bursts.due(now) {
+		if !s.store.ModuleOn("chat") {
+			continue
+		}
 		reads, _ := s.chat.Reads(d.conv)
 		unread := slices.DeleteFunc(d.held, func(h heldChat) bool { return h.id <= reads[d.to] })
 		if len(unread) == 0 {

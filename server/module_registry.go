@@ -2,6 +2,7 @@ package main
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 )
 
@@ -9,6 +10,7 @@ import (
 // belongs to a module here or to the core list below, never to neither (TestEveryRouteHasAnOwner),
 // and one gate (moduleOff) refuses a module's routes while it's off, whoever asks: the app, the
 // console, an agent's key, Steward or a display. A module's own code doesn't have to remember to.
+// Its alerts and Steward's actions go the same way.
 //
 // Off keeps the module's data; turning it on again shows it as it was.
 
@@ -35,63 +37,106 @@ type Module struct {
 	// Routes are the path prefixes it owns ("{id}" matches any one segment). The longest prefix
 	// wins. A path two modules share (vehicles) answers while either is on.
 	Routes []string
+	// Events are the alerts and timeline items it makes; they aren't delivered or shown while it's off.
+	Events []string
+	// Tools are the actions it gives Steward and outside agents. An action two modules share is
+	// there while either is on.
+	Tools []string
 }
 
 // Modules, in the order the console shows them. Keep ids stable: they're stored.
 var allModules = []Module{
-	{ModuleInfo{"thereabouts", "Map", "Family map, SOS, check-ins, fences and trips.", true, true, "", ""},
-		[]string{"/api/members/{id}/trail", "/api/members/{id}/trips", "/api/geocode", "/api/places", "/api/reminders", "/api/checkin", "/api/checkplans", "/api/admin/members/{id}/trail", "/api/admin/members/{id}/trips", "/api/admin/geocode", "/api/admin/places"}},
-	{ModuleInfo{"chat", "Chat", "Family, group and one-to-one chat.", true, true, "", ""},
-		[]string{"/api/chat", "/api/chat-media", "/api/admin/chat"}},
-	{ModuleInfo{"calendar", "Calendar", "The family's shared calendar, with outside calendars too.", true, true, "", ""},
-		[]string{"/api/events", "/api/calendar", "/api/me/calendars"}},
-	{ModuleInfo{"tasks", "Tasks", "Everything to do in one place: to-dos and checklists, chores with points, and routines that come round at their times.", true, true, "", ""},
-		nil},
-	{ModuleInfo{"todos", "Checklists", "One-off jobs, errands and projects, and shared lists.", true, true, "tasks", ""},
-		[]string{"/api/lists", "/api/me/list-order", "/api/tasks/changes"}},
-	{ModuleInfo{"chores", "Chores", "Chores, with optional stars.", true, true, "tasks", ""},
-		[]string{"/api/chores", "/api/rewards", "/api/habits", "/api/barters", "/api/members/{id}/stars", "/api/tasks/changes"}},
-	{ModuleInfo{"routines", "Routines", "Checklists that change with the day.", true, true, "tasks", ""},
-		[]string{"/api/routines", "/api/tasks/changes"}},
-	{ModuleInfo{"meals", "Meals", "Meal plans and recipes.", true, false, "", ""},
-		[]string{"/api/meals", "/api/recipes", "/api/pantry"}},
-	{ModuleInfo{"display", "Family Display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false, "", ""},
-		nil},
-	{ModuleInfo{"agents", "Steward", "Your family's built-in AI helper: tell it what to add, change or remove.", true, false, "", ""},
-		[]string{"/api/steward"}},
+	{ModuleInfo: ModuleInfo{"thereabouts", "Map", "Family map, SOS, check-ins, fences and trips.", true, true, "", ""},
+		Routes: []string{"/api/members/{id}/trail", "/api/members/{id}/trips", "/api/geocode", "/api/places", "/api/reminders", "/api/checkin", "/api/checkplans", "/api/admin/members/{id}/trail", "/api/admin/members/{id}/trips", "/api/admin/geocode", "/api/admin/places"},
+		Events: []string{EventArrived, EventLeft, EventCheckIn, EventTrip, EventDriveStart, EventBatteryLow, EventSilent, EventReminder, EventCheckRemind, EventCheckinMissed, EventPlacePrompt, EventRideHere},
+		Tools:  []string{"list_reminders", "add_reminder"},
+	},
+	{ModuleInfo: ModuleInfo{"chat", "Chat", "Family, group and one-to-one chat.", true, true, "", ""},
+		Routes: []string{"/api/chat", "/api/chat-media", "/api/admin/chat"},
+		Events: []string{EventChat, EventChatUpdate},
+		Tools:  []string{"send_message", "read_chat"},
+	},
+	{ModuleInfo: ModuleInfo{"calendar", "Calendar", "The family's shared calendar, with outside calendars too.", true, true, "", ""},
+		Routes: []string{"/api/events", "/api/calendar", "/api/me/calendars"},
+		Tools:  []string{"list_events", "add_event", "edit_event", "delete_event"},
+	},
+	{ModuleInfo: ModuleInfo{"tasks", "Tasks", "Everything to do in one place: to-dos and checklists, chores with points, and routines that come round at their times.", true, true, "", ""}},
+	{ModuleInfo: ModuleInfo{"todos", "Checklists", "One-off jobs, errands and projects, and shared lists.", true, true, "tasks", ""},
+		Routes: []string{"/api/lists", "/api/me/list-order", "/api/tasks/changes"},
+		Tools:  []string{"list_lists", "add_to_list", "make_list", "tick_list_item", "edit_list_item", "remove_list_item"},
+	},
+	{ModuleInfo: ModuleInfo{"chores", "Chores", "Chores, with optional stars.", true, true, "tasks", ""},
+		Routes: []string{"/api/chores", "/api/rewards", "/api/habits", "/api/barters", "/api/members/{id}/stars", "/api/tasks/changes"},
+		Events: []string{EventChore, EventChoreDone, EventReward, EventRewarded, EventPointsTaken, EventBarter, EventStars},
+		Tools:  []string{"list_chores", "add_chore", "complete_chore", "update_chore", "list_rewards"},
+	},
+	{ModuleInfo: ModuleInfo{"routines", "Routines", "Checklists that change with the day.", true, true, "tasks", ""},
+		Routes: []string{"/api/routines", "/api/tasks/changes"},
+		Events: []string{EventRoutineStart, EventRoutineEnd},
+		Tools:  []string{"list_routines", "add_routine", "start_routine", "stop_routine", "update_routine"},
+	},
+	{ModuleInfo: ModuleInfo{"meals", "Meals", "Meal plans and recipes.", true, false, "", ""},
+		Routes: []string{"/api/meals", "/api/recipes", "/api/pantry"},
+		Tools:  []string{"list_meals", "plan_meal", "add_recipe", "shop_recipe", "list_pantry", "add_pantry"},
+	},
+	{ModuleInfo: ModuleInfo{"display", "Family Display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false, "", ""},
+		Tools: []string{"tv_quiet", "tv_message"},
+	},
+	{ModuleInfo: ModuleInfo{"agents", "Steward", "Your family's built-in AI helper: tell it what to add, change or remove.", true, false, "", ""},
+		Routes: []string{"/api/steward"},
+	},
 	// 0.93: keys for an agent of your own (Hermes, OpenClaw, Claude Desktop…) over MCP and the
 	// HTTP API, on their own switch, so they work with Steward off.
-	{ModuleInfo{"api", "AI & API access", "Keys for your own AI agent (Hermes, OpenClaw, Claude Desktop, any MCP client) or scripts, with or without Steward.", true, false, "", ""},
-		[]string{"/api/me/keys", "/mcp"}},
+	{ModuleInfo: ModuleInfo{"api", "AI & API access", "Keys for your own AI agent (Hermes, OpenClaw, Claude Desktop, any MCP client) or scripts, with or without Steward.", true, false, "", ""},
+		Routes: []string{"/api/me/keys", "/mcp"},
+	},
 	// Coming soon: they can be switched on now (a placeholder, and Assistant can keep
 	// their notes in the vault already) and fill in as each is built.
-	{ModuleInfo{"outings", "Health", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false, "", ""},
-		nil},
-	{ModuleInfo{"garage", "Vehicles", "Each vehicle, RV, boat or trailer: its services, costs and reminders.", true, false, "", "maintenance"},
-		[]string{"/api/vehicles"}},
-	{ModuleInfo{"ledger", "Budget", "Bills, spending, groceries and paying off debt.", false, false, "", ""},
-		[]string{"/api/budget"}},
-	{ModuleInfo{"profiles", "Profiles", "Everyone's allergies, medicines, sleep, likes and emergency contacts, the pets, and the family's address book; a page for sitters.", true, false, "", ""},
-		[]string{"/api/profiles"}},
-	{ModuleInfo{"meetings", "Family Meetings", "Family meetings: a short agenda to click through together on the TV, handing out jobs (or asking for volunteers) and keeping notes.", true, false, "", "tools"},
-		[]string{"/api/meetings"}},
-	{ModuleInfo{"homestead", "Home Care", "What your home has, and the upkeep it needs: trash day, filters, alarms, gutters, as chores and on the calendar.", true, false, "", "maintenance"},
-		[]string{"/api/home"}},
+	{ModuleInfo: ModuleInfo{"outings", "Health", "Walks, runs and rides, steps, meals and macros, and health data from phones and watches.", false, false, "", ""}},
+	{ModuleInfo: ModuleInfo{"garage", "Vehicles", "Each vehicle, RV, boat or trailer: its services, costs and reminders.", true, false, "", "maintenance"},
+		Routes: []string{"/api/vehicles"},
+		Tools:  []string{"list_vehicles", "log_fuel", "log_service"},
+	},
+	{ModuleInfo: ModuleInfo{"ledger", "Budget", "Bills, spending, groceries and paying off debt.", false, false, "", ""},
+		Routes: []string{"/api/budget"},
+		Tools:  []string{"bills"},
+	},
+	{ModuleInfo: ModuleInfo{"profiles", "Profiles", "Everyone's allergies, medicines, sleep, likes and emergency contacts, the pets, and the family's address book; a page for sitters.", true, false, "", ""},
+		Routes: []string{"/api/profiles"},
+		Tools:  []string{"list_profiles", "set_profile"},
+	},
+	{ModuleInfo: ModuleInfo{"meetings", "Family Meetings", "Family meetings: a short agenda to click through together on the TV, handing out jobs (or asking for volunteers) and keeping notes.", true, false, "", "tools"},
+		Routes: []string{"/api/meetings"},
+		Tools:  []string{"list_meetings", "create_meeting", "update_meeting", "end_meeting"},
+	},
+	{ModuleInfo: ModuleInfo{"homestead", "Home Care", "What your home has, and the upkeep it needs: trash day, filters, alarms, gutters, as chores and on the calendar.", true, false, "", "maintenance"},
+		Routes: []string{"/api/home"},
+		Tools:  []string{"get_home", "set_home"},
+	},
 	// 0.91: Maintenance gathers Home care, Vehicles and everything else the family looks after
 	// (appliances, computers, servers, their own kinds). It's on whenever either of those is.
-	{ModuleInfo{"maintenance", "Maintenance", "Everything the family looks after in one place: homes, vehicles, appliances, computers and more, with what's coming up, costs and history.", true, false, "", ""},
-		[]string{"/api/maintenance", "/api/assets"}},
+	{ModuleInfo: ModuleInfo{"maintenance", "Maintenance", "Everything the family looks after in one place: homes, vehicles, appliances, computers and more, with what's coming up, costs and history.", true, false, "", ""},
+		Routes: []string{"/api/maintenance", "/api/assets"},
+		Tools:  []string{"upkeep"},
+	},
 	// Tools: small things opened on their own.
-	{ModuleInfo{"fuel", "Fuel & Mileage", "Log fill-ups and see mileage, economy and fuel spending for each vehicle.", true, false, "", "tools"},
-		[]string{"/api/vehicles"}},
-	{ModuleInfo{"progress", "Progress Tracker", "Track numbers over time toward a goal: savings, reading minutes, weight, practice.", true, false, "", "tools"},
-		[]string{"/api/progress"}},
+	{ModuleInfo: ModuleInfo{"fuel", "Fuel & Mileage", "Log fill-ups and see mileage, economy and fuel spending for each vehicle.", true, false, "", "tools"},
+		Routes: []string{"/api/vehicles"},
+		Tools:  []string{"list_vehicles", "log_fuel", "log_service"},
+	},
+	{ModuleInfo: ModuleInfo{"progress", "Progress Tracker", "Track numbers over time toward a goal: savings, reading minutes, weight, practice.", true, false, "", "tools"},
+		Routes: []string{"/api/progress"},
+		Tools:  []string{"progress"},
+	},
 	// 0.99.7: alerts from the US National Weather Service for places each person chooses.
-	{ModuleInfo{"weatheralerts", "Weather Alerts", "Official weather warnings for where you are, your places and family who share their location with you (United States).", true, false, "", "tools"},
-		[]string{"/api/weather/alerts"}},
+	{ModuleInfo: ModuleInfo{"weatheralerts", "Weather Alerts", "Official weather warnings for where you are, your places and family who share their location with you (United States).", true, false, "", "tools"},
+		Routes: []string{"/api/weather/alerts"},
+		Tools:  []string{"weather"},
+	},
 	// 0.99.14: how long each kids' tablet's apps were used, and questions for more time (parents).
-	{ModuleInfo{"screentime", "Screen Time", "Each kids' tablet's minutes per app, the last 30 days, and answering \"Ask for more time\".", true, false, "", "tools"},
-		[]string{"/api/launcher/usage", "/api/launcher/ask", "/api/launcher/{id}/asks", "/api/launcher/screen-report"}},
+	{ModuleInfo: ModuleInfo{"screentime", "Screen Time", "Each kids' tablet's minutes per app, the last 30 days, and answering \"Ask for more time\".", true, false, "", "tools"},
+		Routes: []string{"/api/launcher/usage", "/api/launcher/ask", "/api/launcher/{id}/asks", "/api/launcher/screen-report"},
+	},
 }
 
 func moduleCatalogByID(id string) (ModuleInfo, bool) {
@@ -119,6 +164,39 @@ var coreRoutes = []string{
 	"/api/admin/login", "/api/admin/logout", "/api/admin/session", "/api/admin/owner", "/api/admin/members", "/api/admin/dependents",
 	"/api/admin/circles", "/api/admin/invites", "/api/admin/modules", "/api/admin/backup", "/api/admin/restore", "/api/admin/reports",
 	"/api/admin/logs.md", "/api/admin/family", "/api/admin/pin", "/api/admin/vault", "/api/admin/keys", "/api/admin/steward", "/api/admin/chatgpt",
+}
+
+// coreEvents reach people whatever is on.
+var coreEvents = []string{EventSOS, EventSOSEnd, EventSOSRemote, EventSOSSeen, EventRequest, EventUnlock, EventBoard, EventAskParent, EventWrapUp}
+
+// coreTools are the actions Steward always has.
+var coreTools = []string{"ask_a_parent", "list_people", "read_feed", "bulletin_board", "famlogic_help", "web_search",
+	"read_vault_guide", "list_notes", "read_note", "write_note", "edit_note"} // notes are the family's own files, whatever is on
+
+// eventModules and toolModules: the modules each event and action belongs to.
+var eventModules, toolModules = map[string][]string{}, map[string][]string{}
+
+func init() {
+	for _, m := range allModules {
+		for _, e := range m.Events {
+			eventModules[e] = append(eventModules[e], m.ID)
+		}
+		for _, t := range m.Tools {
+			toolModules[t] = append(toolModules[t], m.ID)
+		}
+	}
+}
+
+// anyOn: one of a thing's modules is on, or it has none (it's core).
+func anyOn(on map[string]bool, modules []string) bool {
+	return len(modules) == 0 || slices.ContainsFunc(modules, func(id string) bool { return on[id] })
+}
+
+// writeModuleOff is the answer for a module that's switched off.
+func writeModuleOff(w http.ResponseWriter, id string) {
+	m, _ := moduleCatalogByID(id)
+	writeJSON(w, http.StatusForbidden, map[string]string{
+		"error": m.Name + " is switched off for your family", "reason": "module_off", "module": id})
 }
 
 // pathUnder reports whether path is at or under a prefix, and how many segments that prefix has.
@@ -170,8 +248,7 @@ func (s *Server) moduleOff(w http.ResponseWriter, r *http.Request) bool {
 			return false
 		}
 	}
-	writeJSON(w, http.StatusForbidden, map[string]string{
-		"error": owners[0].Name + " is switched off for your family", "reason": "module_off", "module": owners[0].ID})
+	writeModuleOff(w, owners[0].ID)
 	return true
 }
 

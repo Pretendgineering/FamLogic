@@ -574,19 +574,7 @@ func (s *Server) handleAddService(w http.ResponseWriter, r *http.Request, me *Me
 		return
 	}
 	// A job that comes round again: a reminder chore for the vehicle (one per job).
-	if body.Every != "" && s.chores != nil {
-		src := "vehicle/" + v.ID + ":" + homeSlug(body.What)
-		due := nextDue(body.Every, body.Date)
-		members := s.store.Members()
-		existing := slices.IndexFunc(v.Reminders, func(c Chore) bool { return c.Source == src })
-		if existing >= 0 {
-			every := body.Every
-			s.chores.update(v.Reminders[existing].ID, ChoreInput{Every: &every, Due: &due}, members)
-		} else {
-			title, every, forName := body.What+" ("+v.Name+")", body.Every, v.Name
-			s.chores.create(ChoreInput{Title: &title, Every: &every, Due: &due, Source: &src, For: &forName, Who: &[]string{}}, members)
-		}
-	}
+	s.keepUpkeep("vehicle/"+v.ID+":"+homeSlug(body.What), body.What+" ("+v.Name+")", v.Name, body.Every, body.Date, v.Reminders)
 	out, _ := s.findVehicle(v.ID)
 	writeJSON(w, http.StatusOK, out)
 }

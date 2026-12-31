@@ -167,7 +167,7 @@ func (s *Server) handleAdminSetModules(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if err := s.store.SetModules(body.Enabled, body.SetupDone); err != nil {
+	if err := s.setModules(body.Enabled, body.SetupDone); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save")
 		return
 	}
@@ -200,7 +200,7 @@ func (s *Server) handleDeviceSetModules(w http.ResponseWriter, r *http.Request, 
 			merged["tasks"] = on // a part switches Tasks, and so the others
 		}
 	}
-	if err := s.store.SetModules(merged, true); err != nil {
+	if err := s.setModules(merged, true); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not save")
 		return
 	}

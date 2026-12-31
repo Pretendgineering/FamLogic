@@ -93,7 +93,7 @@ func (s *Store) Timeline(viewerID string, from, to int64) []Event {
 	if !ok && !everything {
 		return out
 	}
-	mapOn := s.mapOnLocked()
+	on := s.modulesLocked().Enabled
 	for d := time.UnixMilli(from).UTC().Truncate(24 * time.Hour); !d.After(time.UnixMilli(to).UTC()); d = d.AddDate(0, 0, 1) {
 		f, err := os.Open(filepath.Join(s.timelineDir(), d.Format("2006-01-02")+".jsonl"))
 		if err != nil {
@@ -106,7 +106,7 @@ func (s *Store) Timeline(viewerID string, from, to int64) []Event {
 			if json.Unmarshal(sc.Bytes(), &e) != nil || e.Time < from || e.Time > to {
 				continue
 			}
-			if !mapOn && mapTimeline[e.Type] {
+			if !anyOn(on, eventModules[e.Type]) {
 				continue
 			}
 			// Your own things, and others' as alerts allow (and only while they're still in the family).

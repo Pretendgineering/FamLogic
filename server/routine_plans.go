@@ -770,6 +770,10 @@ func (s *Server) handleShopRecipe(w http.ResponseWriter, r *http.Request, me *Me
 		writeError(w, http.StatusNotFound, "no such recipe")
 		return
 	}
+	if !s.store.ModuleOn("todos") {
+		writeModuleOff(w, "todos") // a list nobody could see
+		return
+	}
 	members := s.store.Members()
 	var shop *List
 	for _, l := range s.lists.all(members) {

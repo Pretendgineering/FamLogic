@@ -247,6 +247,8 @@ type data struct {
 
 	// Which FamLogic modules are on (see modules.go); nil = from before modules.
 	Modules *ModuleSettings `json:"modules,omitempty"`
+	// Waiting: upkeep owed to Chores or Calendar while they were off (module_waiting.go).
+	Waiting UpkeepWaiting `json:"upkeepWaiting,omitzero"`
 
 	// The parent PIN (hashed like a password) that unlocks settings on children's
 	// devices and family displays; "" = not set.

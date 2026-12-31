@@ -11,6 +11,7 @@ package main
 // other modules (and Assistant) can see what belongs to the home.
 
 import (
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -322,11 +323,15 @@ func nextWeekday(day string) time.Time {
 // syncHome brings Chores and Calendar in line with the profile: makes what's
 // missing, updates what changed, retires what's no longer wanted. lastDone
 // (optional, by job key) sets when a new job is next due; otherwise it's due one
-// interval from today, so a new home doesn't flood today's chores.
+// interval from today, so a new home doesn't flood today's chores. While Chores or Calendar is off
+// its part waits (module_waiting.go).
 func (s *Server) syncHome(p HomeProfile, lastDone, startOn map[string]string) error {
 	members := s.store.Members()
+	waited := s.store.homeWaiting(p.ID)
+	lastDone, startOn = withDates(waited.LastDone, lastDone), withDates(waited.StartOn, startOn)
+	choresOn, calendarOn := s.store.ModuleOn("chores"), s.store.ModuleOn("calendar")
 	have := map[string]Chore{}
-	if s.chores != nil {
+	if s.chores != nil && choresOn {
 		all, err := s.chores.list(members, false)
 		if err != nil {
 			return err
@@ -363,7 +368,7 @@ func (s *Server) syncHome(p HomeProfile, lastDone, startOn map[string]string) er
 			wanted[w.Source] = false
 			continue
 		}
-		if s.chores != nil {
+		if s.chores != nil && choresOn {
 			if c, ok := have[w.Source]; ok {
 				key := strings.TrimPrefix(w.Source, homeSource(p.ID))
 				_, starting := startOn[key]
@@ -394,7 +399,29 @@ func (s *Server) syncHome(p HomeProfile, lastDone, startOn map[string]string) er
 			}
 		}
 	}
-	return s.syncHomeEvents(p, members, forName)
+	if calendarOn {
+		if err := s.syncHomeEvents(p, members, forName); err != nil {
+			return err
+		}
+	}
+	if choresOn && calendarOn {
+		return s.store.setHomeWaiting(p.ID, nil)
+	}
+	owed := HomeWaiting{}
+	if !choresOn {
+		owed = HomeWaiting{LastDone: lastDone, StartOn: startOn}
+	}
+	return s.store.setHomeWaiting(p.ID, &owed)
+}
+
+// withDates: the dates given before, and now (a new one wins).
+func withDates(before, now map[string]string) map[string]string {
+	out := maps.Clone(before)
+	if out == nil {
+		out = map[string]string{}
+	}
+	maps.Copy(out, now)
+	return out
 }
 
 // syncHomeEvents keeps trash days on the calendar (re-made when the day changes).

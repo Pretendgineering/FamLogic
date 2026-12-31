@@ -118,6 +118,33 @@ func (s *Server) choreEndsAt(now time.Time) bool {
 	return changed
 }
 
+// skipChoreDays moves chores with a cutoff on to their next day that isn't over, without marking
+// the ones gone by as missed. For when Chores was off, so nobody could have done them.
+func (s *Server) skipChoreDays(now time.Time) {
+	members := s.store.Members()
+	all, err := s.chores.list(members, false)
+	if err != nil {
+		return
+	}
+	day := familyDay(now).Format("2006-01-02")
+	for _, ch := range all {
+		if ch.Every == "" || !clockOnly.MatchString(ch.Ends) || ch.Due == "" {
+			continue
+		}
+		due := ch.Due
+		for due != "" && (due < day || (due == day && dayMinutes(now) >= endsMinutes(ch.Ends))) {
+			next := nextDue(ch.Every, due)
+			if next <= due {
+				break
+			}
+			due = next
+		}
+		if due != ch.Due && due != "" {
+			_, _ = s.chores.update(ch.ID, ChoreInput{Due: &due}, members)
+		}
+	}
+}
+
 // KeepChoreEnds looks once a minute for chores whose cutoff has passed (and to-dos and lists
 // whose end time has: task_conditions.go).
 func (s *Server) KeepChoreEnds(ctx context.Context) {

@@ -512,7 +512,7 @@ fun MealsScreen(prefs: Prefs) {
                             Column(Modifier.padding(14.dp)) {
                                 Text(r.title, style = MaterialTheme.typography.titleMedium)
                                 Text(r.ingredients.joinToString(", "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                TextButton(onClick = {
+                                if (Modules.has(prefs.serverFeatures, Modules.TODOS)) TextButton(onClick = {
                                     scope.launch {
                                         runCatching { Api(prefs.serverUrl, prefs.token).call("POST", "/api/recipes/${r.id}/shop") }
                                             .onSuccess { Toast.makeText(context, "Added ${it.optInt("added")} to Shopping", Toast.LENGTH_SHORT).show(); OddsEnds.refresh(prefs) }

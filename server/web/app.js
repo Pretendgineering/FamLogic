@@ -6722,7 +6722,7 @@ function recipeBook(d, redraw) {
     right = el("div", { class: "panel recipe-right" },
       el("div", { class: "profile-head" }, el("div", { class: "name grow" }, open.title),
         el("button", { type: "button", class: "secondary", onclick: () => printRecipes([open]) }, "Print"),
-        el("button", { type: "button", class: "secondary", onclick: async () => { try { const x = await api("POST", `/api/recipes/${open.id}/shop`); toast(`Added ${x.added} to Shopping`); } catch (err) { alert(err.message); } } }, "Add to Shopping"),
+        moduleOn("todos") ? el("button", { type: "button", class: "secondary", onclick: async () => { try { const x = await api("POST", `/api/recipes/${open.id}/shop`); toast(`Added ${x.added} to Shopping`); } catch (err) { alert(err.message); } } }, "Add to Shopping") : null,
         d.canEdit ? el("button", { type: "button", class: "tonal", onclick: () => { recipeEditing = true; redraw(); } }, "Change") : null),
       el("div", { class: "muted small" }, [open.serves && "Serves " + open.serves, (open.tags || []).join(", "), open.locked ? "Locked" : ""].filter(Boolean).join(" · ")),
       el("h3", {}, "Ingredients"), el("ul", { class: "plain recipe-ings" }, ...open.ingredients.map((i) => el("li", {}, i))),
@@ -7606,7 +7606,7 @@ async function renderHomeCare(box, force = false) {
     done.addEventListener("click", async () => { try { await api("POST", `/api/chores/${c.id}/done`, {}); redraw(); } catch (err) { alert(err.message); } });
     const last = c.done[0];
     return el("li", {}, el("div", { class: "grow" }, el("div", { class: "title" }, c.title),
-      el("div", { class: "sub" }, [EVERY_TEXT(c.every), c.due && (c.due <= new Date().toISOString().slice(0, 10) ? "due now" : "next " + c.due), last ? "last done " + last.date : "not done yet"].filter(Boolean).join(" · "))), done);
+      el("div", { class: "sub" }, [EVERY_TEXT(c.every), c.due && (c.due <= new Date().toISOString().slice(0, 10) ? "due now" : "next " + c.due), last ? "last done " + last.date : "not done yet"].filter(Boolean).join(" · "))), moduleOn("chores") ? done : null);
   });
   const left = [el("h2", {}, "Chores for " + (p.id === "home" ? "the home" : p.name)), jobRows.length ? el("ul", { class: "list" }, ...jobRows)
     : el("p", { class: "muted small" }, d.canEdit ? "Tick what it has, and its upkeep appears here, in Chores and on the calendar." : "Nothing set up yet.")];
