@@ -63,9 +63,9 @@ If the secret is missing or wrong, the build warns about a throwaway key (or fai
 
 ## Making a release
 
-1. Bump `versionCode` (by 1) and `versionName` in `android/app/build.gradle.kts`. Android uses `versionCode` to decide what counts as an update.
+1. Bump `versionCode` (by 1) and `versionName` in `android/app/build.gradle.kts`. New features raise the middle number (0.99.20 → 0.100.0 → 0.101.0) and fixes the last one. The middle number goes as high as it needs to: 1.0 is for when FamLogic is ready for anyone to use. Android uses `versionCode` to decide what counts as an update.
 2. Merge to `main`.
-3. CI builds, signs and publishes a GitHub release `v<versionName>` with `famlogic.apk` and `famlogic-google.apk` attached.
+3. CI builds, signs and publishes a GitHub release `v<versionName>` with the two apps in both editions attached: `famlogic.apk`, `famlogic-google.apk`, `famlogic-launcher.apk` and `famlogic-launcher-google.apk`. (`famlogic-tv.apk` is `famlogic-launcher.apk` under its old name, for TVs that update by it.)
 
 ## Getting updates on your phone automatically
 
@@ -85,9 +85,9 @@ The plan for which stores to try, and for serving the apps from your own FamLogi
 **Recommended path:** keep one key (above) → list on IzzyOnDroid when the app feels ready → apply to F-Droid with reproducible builds so everyone keeps the same signature.
 
 Already in place for F-Droid:
-- 100% free-software dependencies in the `foss` flavour, with no Google Play Services (only the `google` flavour adds them; F-Droid builds `foss`)
+- 100% free-software dependencies in the `foss` edition of each app, with no Google Play Services (only the `google` edition adds them; F-Droid builds `foss`)
 - the Google "dependency info" blob is disabled in the APK
-- builds from source with a plain `./gradlew assembleFossRelease`
+- builds from source with a plain `./gradlew assemblePhoneFossRelease` (or `assembleLauncherFossRelease`)
 
 Still to do when we get there:
 - store listing text and screenshots in `fastlane/metadata/android/`

@@ -67,6 +67,11 @@ This must happen **before sign-in** and persist what the user chose, so clearing
 - Server tests for mode PUT permissions (parents only), reset/re-pair restoring settings, kids-tablet visibility rules (never another child's or grown-up's data).
 - **Needs a real phone/tablet/TV** (nothing in either repo proves these): HOME-app handover, rotation, remote keys, kids' app blocking and screen time, wake/sleep, recovery after server off. The rebuild's checklist is `docs/RealPhoneChecks.md` (in the rebuild repo).
 
-## E. Decided (30 Dec 2026, owner said yes)
+## E. Decided (31 Dec 2026)
+1. **Four builds from two apps**: FamLogic and FamLogic Launcher, each in a standard edition and a Google Edition. In the build these are two independent choices (`app`: phone or launcher; `edition`: foss or google), so section A's three flavors no longer apply.
+2. The Launcher is set up as a **Kids' tablet**, a **Family Display** or **Android TV**.
+3. **Version numbers**: the middle number goes past 99 (0.100.0, 0.101.0...). 1.0 means ready for anyone to use.
+
+## E2. Decided (30 Dec 2026, owner said yes)
 1. **Tablet / Display / TV**, with the kids' tablet as part of Tablet mode (the "whose is it?" question). Keep the stored `kids` value on the server.
 2. **Device modes live only in the Launcher.** The main app has no mode setup, only a hint to get the Launcher for this device.

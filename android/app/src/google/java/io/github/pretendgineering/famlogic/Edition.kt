@@ -21,8 +21,8 @@ import com.google.android.gms.location.LocationRequest
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 
-/** The Google edition: Google Play services extras, used only when Play services works. */
-object Flavor {
+/** The Google Edition of either app: Google Play services extras, used only when Play services works. */
+object Edition {
     const val GOOGLE = true
 
     fun playServicesAvailable(context: Context) = runCatching {
@@ -77,7 +77,7 @@ private class PlayMotion(private val context: Context) : MotionSensing {
         PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0),
     )
 
-    @SuppressLint("MissingPermission") // Flavor only creates this when permitted
+    @SuppressLint("MissingPermission") // Edition only creates this when permitted
     override fun start(onVehicle: (Boolean) -> Unit, onFailed: () -> Unit): Boolean {
         val transitions = listOf(ActivityTransition.ACTIVITY_TRANSITION_ENTER, ActivityTransition.ACTIVITY_TRANSITION_EXIT).map {
             ActivityTransition.Builder().setActivityType(DetectedActivity.IN_VEHICLE).setActivityTransition(it).build()

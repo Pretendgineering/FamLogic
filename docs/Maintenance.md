@@ -11,9 +11,9 @@ what couldn't be checked.
 ## 1. Code
 
 - `cd server && gofmt -l . && go vet . && go test ./...` (all must be clean).
-- Android: compile both flavours and read the compiler warnings
-  (`./gradlew --offline :app:compileFossDebugKotlin :app:compileGoogleDebugKotlin`), then
-  `:app:lintFossDebug`.
+- Android: compile both apps in both editions and read the compiler warnings
+  (`./gradlew --offline :app:assembleDebug`), then
+  `:app:lintPhoneFossDebug :app:lintLauncherFossDebug`.
 - Pebble: `pebble build` in `pebble/app` and `pebble/face` if they changed.
 - Look for: logic written out twice (make one helper), dead code (functions, styles and data
   nothing uses), work repeated on every redraw or refresh, things that can crash on bad input,

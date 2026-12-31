@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The TV build (Family display): FamLogic as the family's TV home screen. -->
+<!-- FamLogic Launcher, both editions: the home screen of a kids' tablet, a family display or a TV. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 

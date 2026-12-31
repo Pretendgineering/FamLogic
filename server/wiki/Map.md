@@ -17,6 +17,8 @@ GrapheneOS and other phones without Google work as-is, because the app uses Andr
   - **quicker, better location fixes** (Google's fused location, which also uses Wi-Fi and cell towers, so it's better indoors);
   - **driving from motion sensors** (Google's activity recognition): more accurate than GPS speed and notices sooner. It asks for the "Physical activity" permission once; Settings → Sharing → **Google Play services** has the switch.
 
+  FamLogic Launcher has a Google Edition too, `famlogic-launcher-google.apk`.
+
   If Play services is missing or stops working, the Google edition quietly does what the FOSS build does. Settings → Sharing shows which is in use, and the console shows "-google" after the app version.
 
 Both are signed with the same key and are the same app to Android, so you can switch by installing one over the other: you stay signed in and keep your settings. You can't have both installed at once.

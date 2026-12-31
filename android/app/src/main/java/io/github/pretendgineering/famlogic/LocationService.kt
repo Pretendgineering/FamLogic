@@ -243,7 +243,7 @@ class LocationService : Service() {
 
         startMotion()
         // Google edition: Google's fused location when Play services works; otherwise Android's own below.
-        if (fused == null && !fusedFailed) fused = Flavor.fusedLocation(this)
+        if (fused == null && !fusedFailed) fused = Edition.fusedLocation(this)
         val f = fused
         if (f != null && f.start(intervalMs, highAccuracy = prefs.sosActive, onFix = { onFix(it) }, onFailed = {
                 fusedFailed = true
@@ -296,7 +296,7 @@ class LocationService : Service() {
     private fun startMotion() {
         if (!prefs.motionDriving || motionFailed) { stopMotion(); return }
         if (motion != null) return
-        val m = Flavor.motionSensing(this) ?: return
+        val m = Edition.motionSensing(this) ?: return
         val started = m.start(onVehicle = ::onVehicle, onFailed = {
             motionFailed = true
             stopMotion()

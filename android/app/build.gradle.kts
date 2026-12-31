@@ -34,32 +34,35 @@ android {
         }
     }
 
-    // Two builds from the same code (see ROADMAP item 10):
-    //  - foss: no Google dependencies (the default; for F-Droid and de-Googled phones).
-    //  - google ("Google edition"): adds Google Play services for better location and driving detection,
-    //    falling back to the FOSS behaviour when Play services is missing.
-    // Same application ID and signing key, so one installs over the other as an update.
-    flavorDimensions += "build"
+    // Four builds from two independent choices:
+    //  - app: "phone" is FamLogic, a person's own app. "launcher" is FamLogic Launcher, the home
+    //    screen of a kids' tablet, a family display or a TV. Its code is in src/launcher, which
+    //    the FamLogic app never includes; both share src/main.
+    //  - edition: "foss" is the standard edition, with no Google code (the default; for F-Droid
+    //    and de-Googled devices). "google" adds Google Play services for better location and
+    //    driving detection, and falls back to the standard behaviour without them.
+    // An app's two editions share its application id and signing key, so one installs over the
+    // other as an update. The two apps have different ids and can both be installed.
+    flavorDimensions += listOf("app", "edition")
     productFlavors {
-        create("foss") {
-            dimension = "build"
+        create("phone") {
+            dimension = "app"
             isDefault = true
         }
-        create("google") {
-            dimension = "build"
-            versionNameSuffix = "-google"
-        }
-        // FamLogic Launcher (was FamLogic TV): a device's home screen, as a TV, a shared display
-        // and more. Its own app id (still ".tv", so TVs update in place), so it installs beside
-        // the phone app; shares the FOSS build's code.
-        create("tv") {
-            dimension = "build"
+        create("launcher") {
+            dimension = "app"
+            // Keep ".tv": it's the id the Launcher has always had, so installed ones update in place.
             applicationIdSuffix = ".tv"
             versionNameSuffix = "-launcher"
         }
-    }
-    sourceSets {
-        getByName("tv") { java.srcDirs("src/foss/java", "src/tv/java") }
+        create("foss") {
+            dimension = "edition"
+            isDefault = true
+        }
+        create("google") {
+            dimension = "edition"
+            versionNameSuffix = "-google"
+        }
     }
 
     buildTypes {
@@ -119,7 +122,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
-    // Google edition only: Google's fused location and activity recognition.
+    // Google Edition of either app: Google's fused location and activity recognition.
     "googleImplementation"("com.google.android.gms:play-services-location:21.3.0")
 
     // OpenStreetMap map view (Apache 2.0).

@@ -90,4 +90,8 @@ Easy Viewing (`Big`, `Pictures` already per member, nil = role default), Home lo
 1. Chat reading by parents: on by default for Younger Child; a setting, off by default, for Older Child and Teenager; the child is always told when it is on.
 2. Older children **keep the prototype's wider chore and to-do rights** (they can edit, not only view and complete). So C3's migration default is the prototype's behaviour, and the rebuild matrix is NOT applied where it is tighter for older children.
 3. **Add a Friend preset**: sees little, changes almost nothing by default (rebuild matrix has it; narrow, mostly read-only, e.g. permitted location sharing and selected chats).
+Decided 31 Dec 2026:
+4. **What a Friend can do:** see the map, the chats they're in and the calendar, nothing else. They can't send chat messages, check in or send an SOS. (As built in `server/policy.go`.)
+5. Older children **keep control of rewards and chore points**, as part of choice 2.
+6. **A child's SOS always gets through.** A child's SOS switch only hides the button; the server never refuses a child's SOS because of it. The policy core must follow this before anything calls it: an override can't deny a child `thereabouts/sos`.
 Also decided 30 Dec 22:54: the family's prototype data is light test use, so migration = backup first, then a plain one-time migration; if keeping old data would complicate the design, choose the cleaner design and say what is lost. This simplifies C2: the table is still the intended mapping, but no downgrade copy of `Kid` data or long compatibility period is required.

@@ -300,7 +300,7 @@ private fun VoiceCard(prefs: Prefs) {
         Hint("Where your talking is turned into words, and where things are read aloud, on this device. It doesn't change anyone's voice.")
         // Each choice falls back to the other when its first choice can't do it (Voice.kt).
         listOf(
-            "auto" to ("Automatic" to (if (BuildConfig.FLAVOR == "google") "Listening: this phone's own speech when it has it (usually quickest), otherwise your family's server. "
+            "auto" to ("Automatic" to (if (Edition.GOOGLE) "Listening: this phone's own speech when it has it (usually quickest), otherwise your family's server. "
                 else "Listening: your family's server, otherwise this phone's own speech. ") +
                 "Reading aloud: your family's server when it has a voice, otherwise this phone."),
             "phone" to ("This phone first" to "Android's own speech, often Google's, which may send what you say to Google. If this phone can't, your family's server is used."),
@@ -667,7 +667,7 @@ private fun SharingPage(prefs: Prefs, sharing: Boolean, onSharingChange: (Boolea
             },
         )
     }
-    if (Flavor.GOOGLE) GoogleCard(prefs)
+    if (Edition.GOOGLE) GoogleCard(prefs)
     SettingsCard("Wi-Fi Positioning") {
         SwitchRow(
             title = "Find my location from Wi-Fi",

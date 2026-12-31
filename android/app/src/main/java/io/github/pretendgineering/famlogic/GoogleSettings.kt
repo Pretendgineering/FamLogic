@@ -18,7 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 @Composable
 internal fun GoogleCard(prefs: Prefs) {
     val context = LocalContext.current
-    val play = remember { Flavor.playServicesAvailable(context) }
+    val play = remember { Edition.playServicesAvailable(context) }
     var motionOn by remember { mutableStateOf(prefs.motionDriving) }
     var permitted by remember { mutableStateOf(Motion.permitted(context)) }
     var denied by remember { mutableStateOf(false) }

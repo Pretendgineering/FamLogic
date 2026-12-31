@@ -78,8 +78,8 @@ import kotlinx.coroutines.withContext
  * device; an app put on Home is a tile ("app.<package>") in the person's own layout.
  */
 object LauncherPerson {
-    /** This build is FamLogic Launcher (the phone app's builds never act as a home screen). */
-    val isLauncherBuild get() = BuildConfig.FLAVOR == "tv"
+    /** This is FamLogic Launcher, in either edition (the FamLogic app never acts as a home screen). */
+    val isLauncherBuild get() = BuildConfig.FLAVOR_app == "launcher"
 
     fun mode(context: Context): LauncherMode? =
         LauncherMode.of(context.getSharedPreferences("launcher", Context.MODE_PRIVATE).getString("mode", null))
