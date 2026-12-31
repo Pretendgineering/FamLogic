@@ -35,15 +35,16 @@ class ForgetEverythingTest {
     }
     @After fun stop() = server.close()
 
-    private fun forget(mode: LauncherMode): List<String> {
+    private fun forget(mode: LauncherMode, access: String): List<String> {
         LauncherDevice.setMode(context, mode)
-        Prefs(context).apply { serverUrl = "http://127.0.0.1:${server.localPort}"; token = "made-up"; memberId = "m1" }
+        Prefs(context).apply { serverUrl = "http://127.0.0.1:${server.localPort}"; token = "made-up"; memberId = "m1"; this.access = access }
         runBlocking { LauncherDevice.forgetEverything(context) }
         assertFalse(Prefs(context).joined)
         return asked.toList()
     }
 
-    @Test fun aSharedDeviceLeaves() = assertEquals(listOf("DELETE /api/me"), forget(LauncherMode.Kids))
-    @Test fun aPersonOnTheirTabletStaysInTheFamily() = assertEquals(emptyList<String>(), forget(LauncherMode.Tablet))
-    @Test fun aPersonOnTheirPhoneStaysInTheFamily() = assertEquals(emptyList<String>(), forget(LauncherMode.Phone))
+    @Test fun aSharedDeviceLeaves() = assertEquals(listOf("DELETE /api/me"), forget(LauncherMode.Kids, "display"))
+    @Test fun aChildSignedInOnAKidsTabletStaysInTheFamily() = assertEquals(emptyList<String>(), forget(LauncherMode.Kids, "younger_child"))
+    @Test fun aPersonOnTheirTabletStaysInTheFamily() = assertEquals(emptyList<String>(), forget(LauncherMode.Tablet, "parent"))
+    @Test fun aPersonOnTheirPhoneStaysInTheFamily() = assertEquals(emptyList<String>(), forget(LauncherMode.Phone, "parent"))
 }
