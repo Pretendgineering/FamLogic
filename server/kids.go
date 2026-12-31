@@ -331,8 +331,9 @@ func (s *Store) SetKidSettings(id string, preset string, modules map[string]stri
 	if home != nil {
 		m.Home = home
 	}
+	err := s.saveLocked() // before the copy: saving brings their preset and overrides up to date
 	cp := *m
-	return &cp, s.saveLocked()
+	return &cp, err
 }
 
 // SetHome stores someone's own home screen (adults arrange their own).

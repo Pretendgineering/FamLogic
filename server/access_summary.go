@@ -43,6 +43,7 @@ func (s *Server) accessSummary(m *Member) []string {
 	case AccessYoungerChild:
 		out = append(out, name+" is a younger child: signed in on their own device with a code from a parent, with the switches below.")
 	}
+	out = append(out, presetLines(m)...)
 	if isAdult(m) || m.role() == RoleGrandparent {
 		out = append(out, "Their own To-Do list and place reminders are theirs: nobody else sees them, admins included and in Admin Mode too, unless they share a list with someone (to look at, or to look and change).")
 		if on["ledger"] {
