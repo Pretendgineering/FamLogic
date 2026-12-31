@@ -35,7 +35,7 @@ import java.util.Locale
 object Voice {
     enum class Engine { Phone, Server }
 
-    private fun google() = BuildConfig.FLAVOR == "google"
+    private fun google() = Edition.GOOGLE
 
     fun phoneCanListen(context: Context) = SpeechRecognizer.isRecognitionAvailable(context)
 

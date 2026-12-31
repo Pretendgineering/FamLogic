@@ -46,7 +46,7 @@ the web console. With more than one display, the tile asks which one first (or a
 
 1. Switch on **Family display** in Settings → Modules.
 2. Install FamLogic Launcher (`famlogic-launcher.apk`) on the TV, from the release page (Obtainium works: point it at the
-   FamLogic releases and pick the `famlogic-launcher` file). On first start it asks what the device is for: choose **TV**, or **Display** for a
+   FamLogic releases and pick `famlogic-launcher.apk`, or `famlogic-launcher-google.apk` for the Google Edition). On first start it asks what the device is for: choose **TV**, or **Display** for a
    counter or wall screen. A TV that already had FamLogic TV updates in place and stays a TV.
 3. In the web console, open **Devices → Pair a family display**. It shows a code.
 4. Open FamLogic on the TV, type your server's address and that code, and choose Connect.

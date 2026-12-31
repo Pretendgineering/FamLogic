@@ -365,8 +365,8 @@ fun MapScreen(
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         perms = PermissionState.read(context)
         LocationService.start(context)
-        if (Flavor.GOOGLE && perms.location && prefs.motionDriving && !prefs.motionAsked &&
-            !Motion.permitted(context) && Flavor.playServicesAvailable(context)
+        if (Edition.GOOGLE && perms.location && prefs.motionDriving && !prefs.motionAsked &&
+            !Motion.permitted(context) && Edition.playServicesAvailable(context)
         ) {
             prefs.motionAsked = true
             askMotion.launch(Motion.PERMISSION)
@@ -379,8 +379,8 @@ fun MapScreen(
     // First time on this screen: ask for location straight away.
     LaunchedEffect(Unit) {
         if (!perms.location && LauncherPerson.mayShareLocation(context)) askLocation.launch(PermissionState.foregroundPermissions())
-        else if (Flavor.GOOGLE && prefs.motionDriving && !prefs.motionAsked && !Motion.permitted(context) &&
-            Flavor.playServicesAvailable(context)
+        else if (Edition.GOOGLE && prefs.motionDriving && !prefs.motionAsked && !Motion.permitted(context) &&
+            Edition.playServicesAvailable(context)
         ) {
             prefs.motionAsked = true
             askMotion.launch(Motion.PERMISSION)

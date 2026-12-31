@@ -83,17 +83,18 @@ jobs:
           FAMLOGIC_KEYSTORE_PASSWORD: ${{ secrets.FAMLOGIC_KEYSTORE_PASSWORD }}
           FAMLOGIC_KEY_PASSWORD: ${{ secrets.FAMLOGIC_KEY_PASSWORD }}
           # FAMLOGIC_KEY_ALIAS comes from the "Check signing key" step.
-        run: ./gradlew --no-daemon assembleFossRelease assembleGoogleRelease assembleTvRelease lintFossDebug lintGoogleDebug testFossDebugUnitTest
+        run: ./gradlew --no-daemon assembleRelease lintDebug testPhoneFossDebugUnitTest testLauncherFossDebugUnitTest
 
       - name: Show signing certificate
         id: cert
         run: |
-          # famlogic.apk is the FOSS build (no Google); famlogic-google.apk adds Google Play services.
-          mv app/build/outputs/apk/foss/release/app-foss-release.apk famlogic.apk
-          mv app/build/outputs/apk/google/release/app-google-release.apk famlogic-google.apk
-          # famlogic-launcher.apk is FamLogic Launcher (was the TV app): installs beside the phone app.
-          # famlogic-tv.apk is the same file under its old name, so TVs updating by that name keep updating.
-          mv app/build/outputs/apk/tv/release/app-tv-release.apk famlogic-launcher.apk
+          # Two apps, FamLogic and FamLogic Launcher, each in a standard and a Google Edition.
+          out=app/build/outputs/apk
+          mv $out/phoneFoss/release/app-phone-foss-release.apk famlogic.apk
+          mv $out/phoneGoogle/release/app-phone-google-release.apk famlogic-google.apk
+          mv $out/launcherFoss/release/app-launcher-foss-release.apk famlogic-launcher.apk
+          mv $out/launcherGoogle/release/app-launcher-google-release.apk famlogic-launcher-google.apk
+          # famlogic-tv.apk is famlogic-launcher.apk under its old name, so TVs updating by that name keep updating.
           cp famlogic-launcher.apk famlogic-tv.apk
           apksigner="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)/apksigner"
           "$apksigner" verify --print-certs famlogic.apk | tee certs.txt
@@ -108,6 +109,7 @@ jobs:
             android/famlogic.apk
             android/famlogic-google.apk
             android/famlogic-launcher.apk
+            android/famlogic-launcher-google.apk
             android/famlogic-tv.apk
 
       # Every build on main whose versionName has no release yet becomes a GitHub release
@@ -126,12 +128,12 @@ jobs:
             exit 0
           fi
           cat > notes.md <<NOTES
-          Two apps: \`famlogic.apk\` is the FamLogic app for phones and tablets (\`famlogic-google.apk\` is the same app with Google Play services for quicker location fixes and driving detection; either installs over the other as an update). \`famlogic-launcher.apk\` is FamLogic Launcher, the home screen for a TV, a wall or counter display, or a kids' tablet; it installs beside the phone app. (\`famlogic-tv.apk\` is a copy of the Launcher kept only so TVs that installed the old TV app keep updating.) The server image is \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/famlogic:latest\`. See the README for setup.
+          Two apps, each in a standard edition and a Google Edition. \`famlogic.apk\` is FamLogic, a person's own app for their phone or tablet. \`famlogic-launcher.apk\` is FamLogic Launcher, the home screen for a kids' tablet, a family display or a TV; it installs beside FamLogic. The Google Editions, \`famlogic-google.apk\` and \`famlogic-launcher-google.apk\`, add Google Play services for quicker location fixes and driving detection. An app's two editions install over each other as an update. (\`famlogic-tv.apk\` is a copy of the Launcher kept only so TVs that installed the old TV app keep updating.) The server image is \`ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/famlogic:latest\`. See the README for setup.
 
           Signing certificate SHA-256 (every official FamLogic APK has this same fingerprint):
           \`$CERT_SHA256\`
           NOTES
-          gh release create "$tag" famlogic.apk famlogic-google.apk famlogic-launcher.apk famlogic-tv.apk --target "$GITHUB_SHA" --title "FamLogic $version" --notes-file notes.md
+          gh release create "$tag" famlogic.apk famlogic-google.apk famlogic-launcher.apk famlogic-launcher-google.apk famlogic-tv.apk --target "$GITHUB_SHA" --title "FamLogic $version" --notes-file notes.md
 
   # The Pebble watchapp and watchface (.pbw files), attached to the same release.
   # Kept separate from the APK so a Pebble SDK hiccup never blocks a phone release.
