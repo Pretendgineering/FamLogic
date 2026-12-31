@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 	"testing"
+	"time"
 )
 
 // Admin Mode: an admin's usual To-Do is their own; Admin Mode shows children's own lists too,
@@ -110,8 +111,9 @@ func TestAdminModeStopsAtTeens(t *testing.T) {
 	if id == "" {
 		t.Fatal("Admin Mode should reach an older child's own list")
 	}
+	nextWeek := time.Now().AddDate(0, 0, 7).Format("2006-01-02") // the calendar answers with today and the next 30 days
 	seesEvent := func() bool {
-		_, got := e.status("GET", "/api/events?adminMode=1&from=2026-12-01&to=2027-01-01", f.gran, nil)
+		_, got := e.status("GET", "/api/events?adminMode=1", f.gran, nil)
 		for _, x := range got["events"].([]any) {
 			if x.(map[string]any)["title"] == "Sleepover" {
 				return true
@@ -124,7 +126,7 @@ func TestAdminModeStopsAtTeens(t *testing.T) {
 	if st, _ := e.status("PUT", "/api/members/"+f.teenID+"/kid", f.mom, map[string]any{"preset": "teen"}); st != 200 {
 		t.Fatalf("teen preset: %d", st)
 	}
-	if st, ev := e.status("POST", "/api/events", f.teen, map[string]any{"title": "Sleepover", "start": "2026-12-20", "personal": true}); st != 200 && st != 201 {
+	if st, ev := e.status("POST", "/api/events", f.teen, map[string]any{"title": "Sleepover", "start": nextWeek, "personal": true}); st != 200 && st != 201 {
 		t.Fatalf("teen's personal event: %d %v", st, ev)
 	}
 	if ownList(f.gran) != "" {
