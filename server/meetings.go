@@ -661,6 +661,10 @@ func (s *Server) handleMeetingSend(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusServiceUnavailable, "To-Do isn't available")
 		return
 	}
+	if !s.store.ModuleOn("todos") {
+		writeModuleOff(w, "todos")
+		return
+	}
 	members := s.store.Members()
 	sent := 0
 	m, err := s.meetings.change(r.PathValue("id"), members, func(m *Meeting) error {

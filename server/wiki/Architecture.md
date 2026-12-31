@@ -27,6 +27,8 @@ Registered in `server/module_registry.go`. Each module has an id (stable, stored
 
 - **Off means off.** One gate (`moduleOff`) answers every route of a module that's off with 403 `{error, reason: "module_off", module}`, for the app, the console, agents' keys, Steward and displays. Routes two modules share (vehicles) answer while either is on. Its data stays, and is back when it's switched on.
 - **Every route has an owner**: a module, or the core list in the same file. A new route in neither fails `TestEveryRouteHasAnOwner`, and `TestOffModulesRefuseEveryRoute` tries every route with each module off.
+- **Alerts and Steward's actions have an owner too**, in the same file. An off module's alerts aren't delivered and Steward isn't offered its actions.
+- **Modules that hand things to each other** (Home care, Vehicles and Maintenance to Chores and Calendar) leave an off module alone: what's owed waits in `server/module_waiting.go` until it's on. `module_matrix_test.go` uses the rest of FamLogic with each module off.
 - **Map off** (`server/map_off.go`): locations sent by phones aren't kept, nobody's place, trail or trips are shown, and arrival, missed check-in and quiet-phone alerts stop. An SOS always gets through and shows where that person is until it ends. The list of fences stays readable, since to-dos and weather alerts name them; changing them needs Map.
 - **Screen Time off**: no minutes are kept and a tablet can't ask for more time. Limits and bedtime a parent set on a kids' tablet still hold.
 - **Family Display off** doesn't stop paired displays and tablets: `/api/display` and `/api/launcher` are core.

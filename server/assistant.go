@@ -741,7 +741,7 @@ func (s *Server) assistantAnswer(ctx context.Context, me *Member, history []Assi
 			break
 		}
 	}
-	eps, only := c.route(guessSkills(lastText, page))
+	eps, only := c.route(s.guessSkills(lastText, page))
 	if len(eps) == 0 {
 		err := fmt.Errorf("this part of Steward is set to use only %s models, and none is set up", only)
 		st := turnStats{Time: time.Now().UnixMilli(), OK: false, Error: err.Error()}
@@ -795,15 +795,15 @@ func (s *Server) converse(ctx context.Context, ep AssistantEndpoint, mode string
 		if i == len(history)-1 && h.Role == "user" {
 			open := []string{}
 			if !full {
-				open = guessSkills(text, page)
+				open = s.guessSkills(text, page)
 			}
 			text = s.assistantNote(me, page, open) + "\n" + text
 		}
 		msgs = append(msgs, llmMsg{Role: h.Role, Content: text})
 	}
-	tools := skillTools()
+	tools := s.skillTools()
 	if full {
-		tools = fullTools()
+		tools = s.fullTools()
 	}
 	if handOff {
 		tools = append(tools, map[string]any{"type": "function", "function": map[string]any{

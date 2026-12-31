@@ -305,8 +305,11 @@ func (s *Store) SetRoutinesOn(on map[string]map[string]time.Time) {
 }
 
 func (s *Server) noticeRoutineEnds(prev map[string]map[string]time.Time, now time.Time) map[string]map[string]time.Time {
-	if s.routines == nil || !s.store.Modules().Enabled["routines"] {
+	if s.routines == nil {
 		return prev
+	}
+	if !s.store.ModuleOn("routines") {
+		return nil // what was on is let go, so switching Routines on again ends nothing days late
 	}
 	members := s.store.Members()
 	all := s.routines.all(members)

@@ -109,9 +109,9 @@ func meetingPending(m Meeting) MeetingPending {
 }
 
 // sendMeetingJobs puts the meeting's assigned, unsent jobs onto the "From family meetings"
-// to-dos, marking each sent. Returns how many went.
+// to-dos, marking each sent. Returns how many went (none while Checklists is off: they wait).
 func (s *Server) sendMeetingJobs(m *Meeting, members []Member) (int, error) {
-	if s.lists == nil {
+	if s.lists == nil || !s.store.ModuleOn("todos") {
 		return 0, nil
 	}
 	var listID string
@@ -240,6 +240,7 @@ func (s *Server) handleEndMeeting(w http.ResponseWriter, r *http.Request, me *Me
 	members := s.store.Members()
 	applied := map[string]int{"jobs": 0, "stars": 0, "votes": 0}
 	var waiting []string
+	choresOn := s.store.ModuleOn("chores")
 	m, err := s.meetings.change(r.PathValue("id"), members, func(m *Meeting) error {
 		n, err := s.sendMeetingJobs(m, members)
 		applied["jobs"] = n
@@ -250,7 +251,7 @@ func (s *Server) handleEndMeeting(w http.ResponseWriter, r *http.Request, me *Me
 			sl := &m.Slides[i]
 			for k := range sl.Stars {
 				st := &sl.Stars[k]
-				if st.Given {
+				if st.Given || !choresOn {
 					continue
 				}
 				if _, err := s.store.AddStars(st.Who, st.Stars); err != nil {
@@ -281,6 +282,9 @@ func (s *Server) handleEndMeeting(w http.ResponseWriter, r *http.Request, me *Me
 		waiting = []string{waiting[0]}
 	}
 	p := meetingPending(m)
+	if len(p.Jobs)+len(p.Stars) > 0 && !choresOn { // Checklists and Chores go together, as Tasks
+		waiting = append(waiting, "jobs and points wait on the slides: Tasks is switched off")
+	}
 	if p.Unassigned > 0 {
 		waiting = append(waiting, fmt.Sprintf("%d job(s) nobody took stay on the slides", p.Unassigned))
 	}
