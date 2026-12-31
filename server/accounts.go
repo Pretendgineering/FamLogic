@@ -133,7 +133,7 @@ func (s *Store) SetDeviceStatus(memberID, deviceID, kind, app string) {
 			if kind == "phone" || kind == "tablet" || kind == "display" || kind == "tv" {
 				m.Devices[i].Kind = kind
 			}
-			if len(app) <= 20 {
+			if len(app) <= maxAppVersion {
 				m.Devices[i].App = app
 			}
 		}

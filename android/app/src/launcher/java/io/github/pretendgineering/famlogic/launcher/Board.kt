@@ -111,8 +111,8 @@ internal fun TvBoard(prefs: Prefs, config: TvConfig) {
     LaunchedEffect(Unit) {
         // What the server can do (its voices, for Assistant's answers).
         runCatching { api.members(0) }.onSuccess { prefs.serverFeatures = it.features }
-        // So the console knows this is a TV (and names it "Living room", not someone's phone).
-        runCatching { api.sendStatus(BuildConfig.VERSION_NAME, emptyList(), "tv") }
+        // So the console knows what this is, and doesn't take it for someone's phone.
+        runCatching { api.sendStatus(BuildConfig.VERSION_NAME, emptyList(), (LauncherDevice.mode(context) ?: LauncherMode.Tv).device) }
         while (true) { load(); delay(20_000) }
     }
     // Home (with the remote helper) closes whatever is open; a remapped button can ask Assistant.
@@ -262,35 +262,7 @@ internal fun TvBoard(prefs: Prefs, config: TvConfig) {
                     TvButton("OK", look) { ScreenGuard.stopped = "" }
                 }
                 Spacer(Modifier.height(12.dp))
-                // Routines, Chores and the Lists: the family's day at a glance. A kids' tablet shows
-                // its child's day in larger type, with what's coming up in place of the lists.
-                val kidsHome = config.serverMode == "kids"
-                val density = LocalDensity.current
-                CompositionLocalProvider(LocalDensity provides if (kidsHome) Density(density.density, density.fontScale * 1.2f) else density) {
-                Row(Modifier.fillMaxWidth().weight(1f), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    if (b != null && kidsHome) {
-                        val routines = b.optJSONObject("routines")
-                        val chores = b.optJSONObject("chores")
-                        val events = b.optJSONObject("events")
-                        if (routines != null) Panel("Routines", look, 1.2f, onOpen = { nav.view = "routines" }) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
-                        if (chores != null) Panel("Chores", look, onOpen = { nav.view = "chores" }) { ChoreLines(chores, names, look) }
-                        if (events != null) Panel("Coming up", look, onOpen = { nav.view = "calendar" }) { EventLines(events, look) }
-                        val posts = objs(b.optJSONObject("bulletin")?.optJSONArray("posts"))
-                        if (posts.isNotEmpty()) Panel("Bulletin Board", look) { BulletinLines(posts, look) }
-                        if (routines == null && chores == null && events == null && posts.isEmpty()) Panel("Today", look, onOpen = { nav.view = "feed" }) { FeedLines(b.optJSONObject("feed"), look) }
-                    } else if (b != null) {
-                        val routines = b.optJSONObject("routines")
-                        val chores = b.optJSONObject("chores")
-                        val lists = b.optJSONObject("lists")
-                        if (routines != null) Panel("Routines", look, 1.35f, onOpen = { nav.view = "routines" }) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
-                        if (chores != null) Panel("Chores", look, onOpen = { nav.view = "chores" }) { ChoreLines(chores, names, look) }
-                        if (lists != null) Panel(Access.name("todos"), look, onOpen = { nav.view = "lists" }) { TodosLines(lists, names, look) }
-                        if (routines == null && chores == null && lists == null) Panel("Today", look, onOpen = { nav.view = "feed" }) { FeedLines(b.optJSONObject("feed"), look) }
-                        val posts = objs(b.optJSONObject("bulletin")?.optJSONArray("posts"))
-                        if (posts.isNotEmpty()) Panel("Bulletin Board", look) { BulletinLines(posts, look) }
-                    }
-                }
-                }
+                DayPanels(b, kidsHome = config.serverMode == "kids", names, look, Modifier.fillMaxWidth().weight(1f)) { nav.view = it }
                 Spacer(Modifier.height(14.dp))
                 Launcher(api, config, installed, b?.optJSONArray("apps"), look, onMenu = { nav.menuFor = it })
             }

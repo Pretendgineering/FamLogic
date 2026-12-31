@@ -90,7 +90,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, me *Member
 	subject := "FamLogic " + map[string]string{"bug": "problem", "feature": "idea"}[kind] + ": " + oneLine(text, 60)
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s\n\n--\nServer %s\nApp %s\nDevice %s\nAndroid %s\nSent %s\n", text, version,
-		oneLine(body.App, 20), oneLine(body.Device, 60), oneLine(body.Android, 10), now.UTC().Format(time.RFC3339))
+		oneLine(body.App, maxAppVersion), oneLine(body.Device, 60), oneLine(body.Android, 10), now.UTC().Format(time.RFC3339))
 	// The note kept here says who sent it (the email doesn't).
 	note := fmt.Sprintf("# %s\n\n%sFrom %s\n", subject, b.String(), oneLine(me.Name, 60))
 

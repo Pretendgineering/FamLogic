@@ -2,6 +2,7 @@ package io.github.pretendgineering.famlogic
 
 import android.app.UiModeManager
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import java.io.File
@@ -9,6 +10,11 @@ import java.io.File
 /** What this device is, and which mode the Launcher runs in (kept on the device). */
 object LauncherDevice {
     private const val FILE = "launcher"
+
+    /** Where the mode is kept, for a screen that follows it as it changes. */
+    fun settings(context: Context): SharedPreferences = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+
+    fun turns(context: Context) = LauncherMode.turns(mode(context), isTv(context))
 
     fun isTv(context: Context): Boolean {
         val ui = context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
@@ -22,14 +28,12 @@ object LauncherDevice {
 
     fun suggest(context: Context) = LauncherMode.suggest(isTv(context), hasTouch(context), smallestWidthDp(context))
 
-    fun isTablet(context: Context) = LauncherMode.isTablet(isTv(context), hasTouch(context), smallestWidthDp(context))
-
     /**
      * The chosen mode, or null before first-time setup. A TV that was set up before the
      * Launcher had modes is a TV: it keeps working without going through setup again.
      */
     fun mode(context: Context): LauncherMode? {
-        val sp = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+        val sp = settings(context)
         LauncherMode.of(sp.getString("mode", null))?.let { return it }
         if (Prefs(context).joined) {
             sp.edit().putString("mode", LauncherMode.Tv.id).apply()
@@ -39,8 +43,11 @@ object LauncherDevice {
     }
 
     fun setMode(context: Context, mode: LauncherMode) {
-        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("mode", mode.id).apply()
+        settings(context).edit().putString("mode", mode.id).apply()
     }
+
+    /** Back to the question of what this device is for (before it has joined a family). */
+    fun clearMode(context: Context) { settings(context).edit().clear().apply() }
 
     /**
      * Changing mode: tell the server to remove this device, then forget everything kept on

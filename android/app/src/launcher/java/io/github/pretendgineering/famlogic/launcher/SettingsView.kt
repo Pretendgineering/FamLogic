@@ -193,8 +193,8 @@ internal fun SettingsView(config: TvConfig, installed: List<TvApp>, modules: Set
             val now = LauncherDevice.mode(context) ?: LauncherMode.Tv
             LauncherMode.offered(now).forEachIndexed { i, m ->
                 item(key = m.id) {
-                    val sub = when { m == now -> "This device now. " + m.blurb; !m.ready -> m.blurb + " Still being built."; else -> m.blurb }
-                    OpenRow(m.title, sub, look, enabled = m.ready && m != now, modifier = if (i == 1) Modifier.focusRequester(first) else Modifier) { sheet = "mode:" + m.id }
+                    val sub = if (m == now) "This device now. " + m.blurb else m.blurb
+                    OpenRow(m.title, sub, look, enabled = m != now, modifier = if (i == 1) Modifier.focusRequester(first) else Modifier) { sheet = "mode:" + m.id }
                 }
             }
         }

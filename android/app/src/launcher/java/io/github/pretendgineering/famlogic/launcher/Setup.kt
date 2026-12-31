@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.OutlinedTextField
@@ -37,22 +38,17 @@ import kotlinx.coroutines.launch
 internal fun ModePicker(onPick: (LauncherMode) -> Unit) {
     val context = LocalContext.current
     val suggested = remember { LauncherDevice.suggest(context) }
-    val tablet = remember { LauncherDevice.isTablet(context) }
     val first = remember { FocusRequester() }
     val look = QUIET_LOOK
     Box(Modifier.fillMaxSize().background(Color(0xFF1E1B2C)), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 32.dp).widthIn(max = 720.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("FamLogic Launcher", color = Color(0xFFCFC8E6), fontSize = 18.sp)
-            Text(if (tablet) "Whose tablet is this?" else "What is this device for?", color = Color.White, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 36.sp)
+            Text("What is this device for?", color = Color.White, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 36.sp)
             Text("You can change this later in Settings. Changing it starts setup again.", color = Color(0xFFCFC8E6), fontSize = 16.sp)
             Spacer(Modifier.height(4.dp))
             LauncherMode.offered(suggested).forEachIndexed { i, m ->
-                val sub = when {
-                    !m.ready -> m.blurb + " Still being built."
-                    m == suggested -> "Suggested for this device. " + m.blurb
-                    else -> m.blurb
-                }
-                OpenRow(m.title, sub, look, enabled = m.ready, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { onPick(m) }
+                val sub = if (m == suggested) "Suggested for this device. " + m.blurb else m.blurb
+                OpenRow(m.title, sub, look, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier) { onPick(m) }
             }
         }
     }
@@ -67,7 +63,7 @@ internal fun TvSetup(prefs: Prefs, mode: LauncherMode, onChangeMode: () -> Unit,
     var error by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize().background(Color(0xFF1E1B2C)), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.padding(horizontal = 32.dp).widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(if (mode == LauncherMode.Tv) "FamLogic on the TV" else "FamLogic on this display", color = Color.White, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 40.sp)
             Text("In the FamLogic web console, open Devices → Pair a family display, then type the server's address and the code it shows.", color = Color(0xFFCFC8E6), fontSize = 20.sp)
             OutlinedTextField(server, { server = it.trim() }, label = { Text("Server address") }, singleLine = true, modifier = Modifier.fillMaxWidth())

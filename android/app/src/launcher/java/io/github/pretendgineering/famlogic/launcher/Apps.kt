@@ -202,7 +202,7 @@ internal fun Launcher(api: Api, config: TvConfig, installed: List<TvApp>, server
         val w: Dp = minOf((maxWidth - gap * (n - 1)) / n, 100.dp * 16 / 9)
         if (apps.isEmpty()) {
             Box(Modifier.fillMaxWidth().height(w * 9 / 16), contentAlignment = Alignment.Center) {
-                Text("Add apps here from Apps: hold OK on one and choose Add to the launcher.", color = look.soft, fontSize = 15.sp)
+                Text("To add apps here, open Apps, press and hold one, and choose Add to the launcher.", color = look.soft, fontSize = 15.sp)
             }
         } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap, Alignment.CenterHorizontally)) {
             // Centered as a group, however many there are.

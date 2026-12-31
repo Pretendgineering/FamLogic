@@ -2,6 +2,8 @@ package io.github.pretendgineering.famlogic
 
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.KeyEvent
 import androidx.activity.ComponentActivity
@@ -12,11 +14,8 @@ import io.github.pretendgineering.famlogic.launcher.LauncherApp
 import io.github.pretendgineering.famlogic.launcher.TvSaver
 
 /**
- * Family display on the TV: one dashboard for the family's day, read from across the
- * room. Routines, Chores and the Lists fill the screen; buttons down the right
- * open the map, the feed, the calendar, meals and Assistant (by the remote's
- * microphone); the launcher along the bottom starts the TV's apps. The look
- * follows the sun. Parents can start quiet time and send a message from their phones.
+ * FamLogic Launcher's home screen, on a kids' tablet, a family display or a TV (LauncherApp has
+ * what it shows). Android remembers the chosen home app by this class's name, so it keeps it.
  */
 class TvActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -24,7 +23,8 @@ class TvActivity : ComponentActivity() {
         ThemeState.load(this)
         Clock.learn(this)
         takeOpen(intent)
-        if (LauncherPerson.active(this)) requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        LauncherDevice.settings(this).registerOnSharedPreferenceChangeListener(modeChanged)
+        followMode()
         setContent { FamLogicTheme { LauncherApp() } }
     }
 
@@ -39,6 +39,19 @@ class TvActivity : ComponentActivity() {
         super.onResume()
         // Back here with the phone screens closed (or after setup picked a person's mode): open them.
         if (LauncherPerson.active(this)) toPersonHome(this, home = false)
+    }
+
+    override fun onDestroy() {
+        LauncherDevice.settings(this).unregisterOnSharedPreferenceChangeListener(modeChanged)
+        super.onDestroy()
+    }
+
+    // Kept here because Android holds listeners weakly. The mode changes at setup, or when a parent sets it on the web.
+    private val modeChanged = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> followMode() }
+
+    /** The one place that says which way up this screen is: it follows the device (and Android's own rotation lock), or stays wide on a TV. */
+    private fun followMode() {
+        requestedOrientation = if (LauncherDevice.turns(this)) ActivityInfo.SCREEN_ORIENTATION_FULL_USER else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
     }
 
     /** The remote helper (or Home) asking for the board, or for Assistant. */

@@ -72,6 +72,8 @@ This must happen **before sign-in** and persist what the user chose, so clearing
 2. The Launcher is set up as a **Kids' tablet**, a **Family Display** or **Android TV**.
 3. **Version numbers**: the middle number goes past 99 (0.100.0, 0.101.0...). 1.0 means ready for anyone to use.
 
+4. **Built 31 Dec 2026:** the Launcher asks what the device is for in that order and only suggests an answer for a TV or a phone. Which way up the screen is belongs to the mode alone (`LauncherMode.turns`, applied in one place, `TvActivity.followMode`): a TV stays wide, everything else follows how it's held, and the board stacks its panels when upright. The landscape lock that section A suspected is gone. Tests cover each mode; a real tablet still has to confirm it.
+
 ## E2. Decided (30 Dec 2026, owner said yes)
 1. **Tablet / Display / TV**, with the kids' tablet as part of Tablet mode (the "whose is it?" question). Keep the stored `kids` value on the server.
 2. **Device modes live only in the Launcher.** The main app has no mode setup, only a hint to get the Launcher for this device.

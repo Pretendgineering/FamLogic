@@ -1,6 +1,5 @@
 package io.github.pretendgineering.famlogic.launcher
 
-import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,14 +35,11 @@ internal fun LauncherApp() {
             when {
                 m == null -> ModePicker {
                     LauncherDevice.setMode(context, it); mode = it
-                    if (!it.display) (context as? android.app.Activity)?.let { a ->
-                        a.requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                        toPersonHome(a, home = true)
-                    }
+                    if (!it.display) (context as? android.app.Activity)?.let { a -> toPersonHome(a, home = true) }
                 }
                 // My phone, My tablet: the phone app's screens are the home screen (they join the family themselves).
                 !m.display -> Box(Modifier.fillMaxSize().background(Color(0xFF1E1B2C)))
-                !joined -> TvSetup(prefs, m, onChangeMode = { mode = null; context.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().clear().apply() }) { joined = true }
+                !joined -> TvSetup(prefs, m, onChangeMode = { mode = null; LauncherDevice.clearMode(context) }) { joined = true }
                 else -> TvBoard(prefs, config)
             }
         }
@@ -53,17 +49,23 @@ internal fun LauncherApp() {
 /** How far in from the screen's edges to draw (percent), for TVs that cut the edges off. */
 internal val LocalTvEdges = compositionLocalOf { 0 }
 
+/** Whether the screen is taller than it is wide (a tablet or display held or hung upright): the board stacks its panels. */
+internal val LocalUpright = compositionLocalOf { false }
+
 /**
- * Draws [content] as if the screen were 1024 × 576 dp, stretched (or shrunk) to fill it
- * whatever the TV's resolution or display-size setting, and [edges] percent in from each side.
+ * Draws [content] as if the screen were 1024 × 576 dp (or 720 × 1024 when it's upright), stretched
+ * or shrunk to fill it whatever its resolution or display-size setting, and [edges] percent in
+ * from each side.
  */
 @Composable
-private fun TvScale(edges: Int, content: @Composable () -> Unit) {
+internal fun TvScale(edges: Int, content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
         Box(Modifier.fillMaxSize().padding(horizontal = maxWidth * (edges / 100f), vertical = maxHeight * (edges / 100f))) {
             BoxWithConstraints(Modifier.fillMaxSize()) {
-                val scale = minOf(constraints.maxWidth / 1024f, constraints.maxHeight / 576f)
-                CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) { content() }
+                val upright = constraints.maxHeight > constraints.maxWidth
+                val scale = if (upright) minOf(constraints.maxWidth / 720f, constraints.maxHeight / 1024f)
+                    else minOf(constraints.maxWidth / 1024f, constraints.maxHeight / 576f)
+                CompositionLocalProvider(LocalDensity provides Density(scale, 1f), LocalUpright provides upright) { content() }
             }
         }
     }

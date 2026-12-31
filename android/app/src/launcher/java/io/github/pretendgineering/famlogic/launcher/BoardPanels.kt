@@ -2,11 +2,12 @@ package io.github.pretendgineering.famlogic.launcher
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -16,6 +17,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,9 +25,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.pretendgineering.famlogic.*
@@ -38,12 +42,58 @@ import org.json.JSONObject
 
 // The board's panels and what each one lists.
 
+/** Where panels go: side by side on a wide screen, stacked on an upright one. [part] is a panel's share of the room. */
+private class PanelScope(val part: (Float) -> Modifier)
+
 @Composable
-internal fun RowScope.Panel(title: String, look: Look, weight: Float = 1f, onOpen: (() -> Unit)? = null, content: @Composable () -> Unit) {
+private fun Panels(modifier: Modifier, content: @Composable PanelScope.() -> Unit) {
+    if (LocalUpright.current) Column(modifier, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        PanelScope { Modifier.weight(it).fillMaxWidth() }.content()
+    } else Row(modifier, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        PanelScope { Modifier.weight(it).fillMaxHeight() }.content()
+    }
+}
+
+/**
+ * Routines, Chores and the Lists: the family's day at a glance ([b], the board, once it's here).
+ * A kids' tablet shows its child's day in larger type, with what's coming up in place of the lists.
+ */
+@Composable
+internal fun DayPanels(b: JSONObject?, kidsHome: Boolean, names: Map<String, String>, look: Look, modifier: Modifier, onOpen: (String) -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides if (kidsHome) Density(density.density, density.fontScale * 1.2f) else density) {
+        Panels(modifier) {
+            if (b != null && kidsHome) {
+                val routines = b.optJSONObject("routines")
+                val chores = b.optJSONObject("chores")
+                val events = b.optJSONObject("events")
+                if (routines != null) Panel("Routines", look, 1.2f, onOpen = { onOpen("routines") }) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
+                if (chores != null) Panel("Chores", look, onOpen = { onOpen("chores") }) { ChoreLines(chores, names, look) }
+                if (events != null) Panel("Coming up", look, onOpen = { onOpen("calendar") }) { EventLines(events, look) }
+                val posts = objs(b.optJSONObject("bulletin")?.optJSONArray("posts"))
+                if (posts.isNotEmpty()) Panel("Bulletin Board", look) { BulletinLines(posts, look) }
+                if (routines == null && chores == null && events == null && posts.isEmpty()) Panel("Today", look, onOpen = { onOpen("feed") }) { FeedLines(b.optJSONObject("feed"), look) }
+            } else if (b != null) {
+                val routines = b.optJSONObject("routines")
+                val chores = b.optJSONObject("chores")
+                val lists = b.optJSONObject("lists")
+                if (routines != null) Panel("Routines", look, 1.35f, onOpen = { onOpen("routines") }) { RoutineLines(routines, b.optJSONArray("routinesLater"), names, look) }
+                if (chores != null) Panel("Chores", look, onOpen = { onOpen("chores") }) { ChoreLines(chores, names, look) }
+                if (lists != null) Panel(Access.name("todos"), look, onOpen = { onOpen("lists") }) { TodosLines(lists, names, look) }
+                if (routines == null && chores == null && lists == null) Panel("Today", look, onOpen = { onOpen("feed") }) { FeedLines(b.optJSONObject("feed"), look) }
+                val posts = objs(b.optJSONObject("bulletin")?.optJSONArray("posts"))
+                if (posts.isNotEmpty()) Panel("Bulletin Board", look) { BulletinLines(posts, look) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PanelScope.Panel(title: String, look: Look, weight: Float = 1f, onOpen: (() -> Unit)? = null, content: @Composable () -> Unit) {
     // With [onOpen], the remote can select the panel and press OK to open it full screen.
     val base = if (onOpen == null) Modifier.clip(RoundedCornerShape(28.dp)).background(look.card)
         else Modifier.tvFocus(look, look.card, 28.dp, grow = 1.015f).clickable(onClickLabel = "Open $title", onClick = onOpen)
-    Column(Modifier.weight(weight).fillMaxHeight().then(base).padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Column(part(weight).then(base).padding(horizontal = 20.dp, vertical = 14.dp)) {
         Text(title, color = look.ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 22.sp)
         Spacer(Modifier.height(4.dp))
         FitColumn(Modifier.weight(1f), content)

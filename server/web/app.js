@@ -3459,7 +3459,7 @@ function renderDevices() {
       rows.push(el("li", {}, i === 0 ? avatarOf(m) : el("div", { class: "avatar-space" }),
         el("div", { class: "grow" },
           el("div", { class: "title" }, deviceTitle(m, d)),
-          el("div", { class: "sub" }, [m.access === "display" ? (d.kind === "tv" ? "TV" : "Family display") : null, d.app ? "app " + d.app : null, d.lastSeen ? "last seen " + ago(d.lastSeen) : "not seen yet", "signed in " + new Date(d.created).toLocaleDateString()].filter(Boolean).join(" · ")),
+          el("div", { class: "sub" }, [m.access === "display" ? ({ tv: "Android TV", tablet: "Kids' tablet" }[d.kind] || "Family display") : null, d.app ? "app " + d.app : null, d.lastSeen ? "last seen " + ago(d.lastSeen) : "not seen yet", "signed in " + new Date(d.created).toLocaleDateString()].filter(Boolean).join(" · ")),
           i === 0 && (m.app || m.lastContact) ? health(m, false) : null),
         out));
     });
@@ -7872,7 +7872,7 @@ function launcherAppsPanel() {
   const title = "Each display";
   const box = el("div", {}, el("h2", {}, title), el("p", { class: "muted small" }, "Loading…"));
   const PLACES = [["home", "Home row"], ["drawer", "App drawer"], ["hidden", "Hidden"]];
-  const MODES = [["tv", "TV"], ["display", "Shared display"], ["kids", "Kids' tablet"]];
+  const MODES = [["kids", "Kids' tablet"], ["display", "Family display"], ["tv", "Android TV"]];
   const draw = async () => {
     let d;
     try { d = await api("GET", "/api/launcher"); } catch (err) { box.replaceChildren(el("h2", {}, title), el("p", { class: "muted" }, err.message)); return; }
@@ -7997,7 +7997,7 @@ function displayShade() {
   if (b.canControl) parts.push(...screensaverPanel(redraw, b));
   if (b.canControl) parts.push(displayAccessPanel());
   if (b.canManage) parts.push(launcherAppsPanel());
-  parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install FamLogic Launcher (famlogic-launcher.apk) on the TV or display (with Obtainium or a file manager), and choose TV or Display when it asks. On the Devices page, choose Pair a family display, then type the server address and the code on the device. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
+  parts.push(el("h2", {}, "Setting up a TV"), el("p", { class: "muted small" }, "Install FamLogic Launcher (famlogic-launcher.apk) on the TV or display (with Obtainium or a file manager), and choose Android TV or Family display when it asks. On the Devices page, choose Pair a family display, then type the server address and the code on the device. To make FamLogic the TV's home screen on Google TV, see the guide in the wiki (Family display)."));
     target.replaceChildren(...parts.filter(Boolean));
   };
   draw();

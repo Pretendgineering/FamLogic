@@ -106,7 +106,10 @@ internal fun CalendarView(api: Api, look: Look, names: Map<String, String>, onBa
                         items(days) { d -> CalDayList(d, events, colors, Modifier.fillMaxWidth().then(day(d)).clip(RoundedCornerShape(14.dp)).background(look.card).padding(14.dp)) }
                     }
                 }
-                CalMode.Month -> Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                CalMode.Month -> if (LocalUpright.current) Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    CalMonthGrid(anchor, events, colors, picked, Modifier.weight(2.2f), dayModifier = day)
+                    CalDayList(picked, events, colors, Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(look.card).padding(14.dp))
+                } else Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     CalMonthGrid(anchor, events, colors, picked, Modifier.weight(2.2f), dayModifier = day)
                     CalDayList(picked, events, colors, Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(18.dp)).background(look.card).padding(14.dp))
                 }
