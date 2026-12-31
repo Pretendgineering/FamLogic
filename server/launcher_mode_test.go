@@ -3,6 +3,7 @@ package main
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 // A kids' tablet: grown-ups say what a display is and whose; it then shows its children's own
@@ -46,13 +47,14 @@ func TestLauncherKidsTablet(t *testing.T) {
 	e.status("POST", "/api/chores", f.mom, map[string]any{"title": "Tidy the hall"})
 	e.status("POST", "/api/routines", f.mom, map[string]any{"title": "Kid bedtime", "who": []string{f.kidID}, "items": []string{"Teeth"}})
 	e.status("POST", "/api/routines", f.mom, map[string]any{"title": "Mom gym", "who": []string{f.momID}, "items": []string{"Run"}})
-	e.status("POST", "/api/events", f.mom, map[string]any{"title": "Kid swimming", "start": "2026-12-20T10:00", "who": []string{f.kidID}})
-	e.status("POST", "/api/events", f.mom, map[string]any{"title": "Dad dentist", "start": "2026-12-20T11:00", "who": []string{f.dadID}})
-	e.status("POST", "/api/events", f.kid, map[string]any{"title": "Kid secret", "start": "2026-12-20T12:00", "personal": true})
+	nextWeek := time.Now().AddDate(0, 0, 7).Format("2006-01-02") // the calendar answers with today and the next 30 days
+	e.status("POST", "/api/events", f.mom, map[string]any{"title": "Kid swimming", "start": nextWeek + "T10:00", "who": []string{f.kidID}})
+	e.status("POST", "/api/events", f.mom, map[string]any{"title": "Dad dentist", "start": nextWeek + "T11:00", "who": []string{f.dadID}})
+	e.status("POST", "/api/events", f.kid, map[string]any{"title": "Kid secret", "start": nextWeek + "T12:00", "personal": true})
 
 	seen := func() string {
 		var b strings.Builder
-		for _, p := range []string{"/api/chores", "/api/routines", "/api/events?from=2026-12-01&to=2026-12-31"} {
+		for _, p := range []string{"/api/chores", "/api/routines", "/api/events"} {
 			st, out := e.status("GET", p, tab, nil)
 			if st != 200 {
 				t.Fatalf("tablet GET %s: %d", p, st)
