@@ -58,7 +58,7 @@ This must happen **before sign-in** and persist what the user chose, so clearing
 - Replace the hard `screenOrientation="landscape"` on `TvActivity` with a runtime request chosen by mode. Add a JVM test that asserts which orientation each mode requests, and a **real-tablet check** (rotate 4 ways in each mode). Rebuild did "no hand rotation anywhere, enforced by a test" (`S25-T14`): copy that idea.
 
 ### C6. Code shape [proposal]
-- Split `TvActivity.kt` by mode (TV, Display, Tablet/Kids) with shared settings; keep one `LauncherDevice` for mode state.
+- Done 31 Dec 2026: `TvActivity.kt` (3,186 lines) is now a small activity plus one file per screen in the `launcher` package (`src/launcher`). It is split by what each part shows, not by mode, because a kids' tablet, a family display and a TV share the same board. Keep one `LauncherDevice` for mode state.
 - Server: keep `LauncherApps.Mode` and endpoints. **Don't make permissions depend on the mode** (rebuild rule): a Kids mode only chooses the *preset and rules* of the child's membership; Display access uses the display policy (editor/view/off per part) which maps onto writeup 1 as a "device" principal with a Display preset (view calendar etc.), never an admin.
 - Pairing/QR: reuse the prototype's code pairing; rebuild added a 10-minute single-use join QR shown on a screen with mandatory approval, worth taking.
 
