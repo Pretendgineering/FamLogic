@@ -90,7 +90,7 @@
     },
     "companionApp": {
       "android": {
-        "url": "https://github.com/Pretendgineering/famlogic-prototype/releases/latest",
+        "url": "https://github.com/Pretendgineering/FamLogic/releases/latest",
         "apps": [
           {
             "package": "io.github.pretendgineering.famlogic"

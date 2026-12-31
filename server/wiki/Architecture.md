@@ -288,7 +288,7 @@ Environment variables (in `docker-compose.yml` or the container):
 
 ## Credits
 
-FamLogic is free software under the [GNU Affero General Public License v3.0](https://github.com/Pretendgineering/famlogic-prototype/blob/main/LICENSE) (versions up to 0.17.0 were released under GPLv3). Running a modified version as a service for others requires offering them its source; every FamLogic server links to its source in the web console and the app.
+FamLogic is free software under the [GNU Affero General Public License v3.0](https://github.com/Pretendgineering/FamLogic/blob/main/LICENSE) (versions up to 0.17.0 were released under GPLv3). Running a modified version as a service for others requires offering them its source; every FamLogic server links to its source in the web console and the app.
 
 Voice uses [whisper.cpp](https://github.com/ggml-org/whisper.cpp) and OpenAI's Whisper *small.en* model (MIT), [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache-2.0) with ONNX Runtime (MIT), the [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) voice model (Apache-2.0) and espeak-ng's data (GPLv3), all inside the server image.
 

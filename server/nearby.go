@@ -102,7 +102,7 @@ func overpassOne(ctx context.Context, u, q string) (*overpassAnswer, error) {
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("User-Agent", "FamLogic/"+version+" (self-hosted family app; https://github.com/Pretendgineering/famlogic-prototype)")
+	req.Header.Set("User-Agent", "FamLogic/"+version+" (self-hosted family app; https://github.com/Pretendgineering/FamLogic)")
 	resp, err := nearbyHTTP.Do(req)
 	if err != nil {
 		return nil, errors.New("the map service didn't answer")

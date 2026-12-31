@@ -1,10 +1,10 @@
 # 4. Features and decisions to carry over
 
-> **Names.** "FamLogic" means the original app, today the repository `Pretendgineering/famlogic-prototype`. "FamLogic Rebuild" means the clean rebuild, today the repository `Pretendgineering/FamLogic`. The repositories are not renamed yet; use their real names for all git and GitHub work. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
+> **Names.** "FamLogic" means the original app, this repository (`Pretendgineering/FamLogic`). "FamLogic Rebuild" means the clean rebuild, `Pretendgineering/famlogic-rebuild`, kept as read-only reference. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
 
 Marks: **[T]** the owner decided (date given where known); **[C]** Claude picked without asking the owner; **[told]/[not told]** whether the owner has been told; **[fact]/[inferred]/[proposal]**.
 Prototype status: **there** (module list/wiki/code shows it), **partly**, **missing**, **?** (I could not confirm by grep; check before building).
-Reference code means the rebuild repo `Pretendgineering/FamLogic` (read-only reference, never copy code or data; re-implement in the prototype's style). The best single source for each feature is the master spec `docs/FamLogic-Rebuild.md` section 8.3: every workspace has **"What the prototype does"** and **"What changes"** subsections, plus decision notes in `docs/decisions/` and slice status in `docs/status/S##-*.md`. A copy of the spec is also in the prototype's `docs/`.
+Reference code means the rebuild repo `Pretendgineering/famlogic-rebuild` (read-only reference, never copy code or data; re-implement in the prototype's style). The best single source for each feature is the master spec `docs/FamLogic-Rebuild.md` section 8.3: every workspace has **"What the prototype does"** and **"What changes"** subsections, plus decision notes in `docs/decisions/` and slice status in `docs/status/S##-*.md`. A copy of the spec is also in the prototype's `docs/`.
 Line anchors in the spec (current): Groups 1027, Family/accounts/settings 1125, Home 1373, Map 1625, Safety 1832, Chat 1926, Feed 2082, Board 2192, Calendar 2314, Trips 2486, Tasks 2585, Meals 3241, Profiles 3492, Health 3739, Budget 3851, Maintenance 4065, Cameras 4373, Tools 4471, Family display 5155, Launcher 5385, Steward 5486, API/AI 5737, Wearables 5840, Server admin 5932, Cross-cutting 6058.
 
 ## A. The owner's decisions (the ones that matter for the prototype)

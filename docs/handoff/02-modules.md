@@ -1,6 +1,6 @@
 # 2. Modules: a platform with modules plugged in and out
 
-> **Names.** "FamLogic" means the original app, today the repository `Pretendgineering/famlogic-prototype`. "FamLogic Rebuild" means the clean rebuild, today the repository `Pretendgineering/FamLogic`. The repositories are not renamed yet; use their real names for all git and GitHub work. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
+> **Names.** "FamLogic" means the original app, this repository (`Pretendgineering/FamLogic`). "FamLogic Rebuild" means the clean rebuild, `Pretendgineering/famlogic-rebuild`, kept as read-only reference. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
 
 Marks: **[fact]** read in code/decisions; **[inferred]** my reading; **[proposal]** my suggestion. Read writeup 1 first (areas and presets are the permission side of a module).
 

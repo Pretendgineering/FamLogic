@@ -1,10 +1,10 @@
 # 1. Accounts and roles: one account type, roles as preset bundles
 
-> **Names.** "FamLogic" means the original app, today the repository `Pretendgineering/famlogic-prototype`. "FamLogic Rebuild" means the clean rebuild, today the repository `Pretendgineering/FamLogic`. The repositories are not renamed yet; use their real names for all git and GitHub work. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
+> **Names.** "FamLogic" means the original app, this repository (`Pretendgineering/FamLogic`). "FamLogic Rebuild" means the clean rebuild, `Pretendgineering/famlogic-rebuild`, kept as read-only reference. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
 
 Written 30 December 2026 for a session that has never seen this project. Marks: **[fact]** read in code or a decision record; **[inferred]** my reading, check it; **[proposal]** my suggestion, not decided.
 
-Repos: the prototype is `Pretendgineering/famlogic-prototype` (Go server in `server/`, Android in `android/`, becomes the main FamLogic). The rebuild is `Pretendgineering/FamLogic` (reference only; never copy code, read it to learn what was decided). Rebuild spec §4–§6 and §12.4 in `docs/FamLogic-Rebuild.md` (a copy also sits in the prototype's `docs/`).
+Repos: the prototype is `Pretendgineering/FamLogic` (Go server in `server/`, Android in `android/`, becomes the main FamLogic). The rebuild is `Pretendgineering/famlogic-rebuild` (reference only; never copy code, read it to learn what was decided). Rebuild spec §4–§6 and §12.4 in `docs/FamLogic-Rebuild.md` (a copy also sits in the prototype's `docs/`).
 
 ## What the owner asked for (30 Dec 2026, 22:52)
 "The same account system, where an account is just an account, and roles are basically preset combinations of settings." Earlier, same idea: 21 Dec ("roles are just preset combinations of settings, everything is highly configurable") and 22 Dec ("permissions like that are almost always just user role variables that make up our role presets. Every account is the same at its core").

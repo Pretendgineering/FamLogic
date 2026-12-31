@@ -38,8 +38,8 @@ import io.github.pretendgineering.famlogic.pebble.PebbleKit
 import kotlinx.coroutines.launch
 import java.io.IOException
 
-private const val WATCHAPP = "https://github.com/Pretendgineering/famlogic-prototype/releases/latest/download/famlogic-watch.pbw"
-private const val WATCHFACE = "https://github.com/Pretendgineering/famlogic-prototype/releases/latest/download/famlogic-face.pbw"
+private const val WATCHAPP = "https://github.com/Pretendgineering/FamLogic/releases/latest/download/famlogic-watch.pbw"
+private const val WATCHFACE = "https://github.com/Pretendgineering/FamLogic/releases/latest/download/famlogic-face.pbw"
 
 private fun open(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }

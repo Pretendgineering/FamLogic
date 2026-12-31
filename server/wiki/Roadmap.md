@@ -19,7 +19,7 @@ FamLogic aims to be the one family platform: location (in place of Life360), the
 
 ## Prioritized plan
 
-Status: 🔨 next · ⏳ queued · 💡 later. This page is what's ahead. What each version changed is in the [commit history](https://github.com/Pretendgineering/famlogic-prototype/commits/main) (each version's commit says what it added).
+Status: 🔨 next · ⏳ queued · 💡 later. This page is what's ahead. What each version changed is in the [commit history](https://github.com/Pretendgineering/FamLogic/commits/main) (each version's commit says what it added).
 
 ### Design rules
 - **Say it short.** Descriptions, hints and empty states are one plain line; details live in the wiki.

@@ -1,6 +1,6 @@
 # 5. Plan of attack, and what the owner may be missing
 
-> **Names.** "FamLogic" means the original app, today the repository `Pretendgineering/famlogic-prototype`. "FamLogic Rebuild" means the clean rebuild, today the repository `Pretendgineering/FamLogic`. The repositories are not renamed yet; use their real names for all git and GitHub work. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
+> **Names.** "FamLogic" means the original app, this repository (`Pretendgineering/FamLogic`). "FamLogic Rebuild" means the clean rebuild, `Pretendgineering/famlogic-rebuild`, kept as read-only reference. Below, "the prototype" means FamLogic and "the rebuild" means FamLogic Rebuild.
 
 Marks: **[T]** the owner said it; **[proposal]** mine. Read writeups 1 to 4 first.
 
@@ -12,7 +12,7 @@ Marks: **[T]** the owner said it; **[proposal]** mine. Read writeups 1 to 4 firs
 - Everything stays configurable; the prototype's standing preferences in its `CLAUDE.md` still apply (drag to rearrange, pointer events, no animated hints, plain copy, made-up families in tests, server enforces every permission).
 
 ## Where the new session runs [proposal]
-A cloud session on `Pretendgineering/famlogic-prototype` only, starting from the repo's own `CLAUDE.md` and these writeups (`docs/handoff/`). Rebuild-only rules (slice IDs, rebuild merge tooling, "never build in the prototype") do not apply there.
+A cloud session on `Pretendgineering/FamLogic` only, starting from the repo's own `CLAUDE.md` and these writeups (`docs/handoff/`). Rebuild-only rules (slice IDs, rebuild merge tooling, "never build in the prototype") do not apply there.
 
 ## Small steps, each leaves the prototype working and releasable [proposal]
 Each step = one PR, tests green, one version the owner can install. Stop and report after each.
@@ -31,7 +31,7 @@ Each step = one PR, tests green, one version the owner can install. Stop and rep
 Steps 1-4 are the foundation; do not start step 9 before step 5 is done for the modules it touches.
 
 ## Things the owner may be missing [proposal unless stated]
-1. **The repo and name.** The prototype repo was renamed from `FamLogic` to `famlogic-prototype` on 13 Dec; the rebuild now owns the name `FamLogic`. To make the prototype "the main FamLogic again" you must pick: rename the rebuild away first (e.g. `famlogic-rebuild`, archive it), then rename the prototype back. GitHub redirects old names only until a repo takes the name, so order matters. `docs/Repo-Split-Plan.md` in the prototype lists every link that points at the repo name (Obtainium source, Pebble store listing, in-app `SOURCE_URL`, `releases/latest` URLs, map-service User-Agent). Do the rename deliberately, in one sitting, as part of a release. Decision for the owner; nothing here changes it.
+1. **The repo and name.** Done on 31 December 2026: the rebuild became `Pretendgineering/famlogic-rebuild` and this repository took the name `Pretendgineering/FamLogic` back. Links in the apps, server and docs use the new name; the container image (`ghcr.io/pretendgineering/famlogic`) and the Go module path did not change. GitHub sends old `famlogic-prototype` links here for as long as no new repository takes that name.
 2. **Installed apps.** the owner's phone/tablet/TV may have rebuild alphas (ids ending `.dev`) and prototype builds side by side. They don't clash, but remove the `.dev` ones when done. The rebuild's server image is `ghcr.io/pretendgineering/famlogic-v1` on another port; the prototype's is `famlogic`. Stop the rebuild server when no longer needed so it isn't mistaken for the real one.
 3. **Rebuild work in flight.** The rebuild's builders were stopped on 30 Dec with pull requests still open. Decide whether to close them or leave them as reference; do not merge. Everything in the rebuild's `docs/` stays readable.
 4. **Usage and safety of one big change.** Accounts touch every handler. The gate and `Decide` approach lets each module convert separately; keep each step shippable. Keep the old and new checks side by side (computed both ways in a test) until a module is fully converted.
