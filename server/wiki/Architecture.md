@@ -23,7 +23,13 @@ How FamLogic is put together, and the plan for the pieces still to come. The ord
 
 ## Modules
 
-Defined in `server/modules.go`. Each module has an id (stable, stored), a name, a description, and `available` (built yet or not).
+Registered in `server/module_registry.go`. Each module has an id (stable, stored), a name, a description, `available` (built yet or not), and the routes that are its own; the family's choices are kept by `server/modules.go`.
+
+- **Off means off.** One gate (`moduleOff`) answers every route of a module that's off with 403 `{error, reason: "module_off", module}`, for the app, the console, agents' keys, Steward and displays. Routes two modules share (vehicles) answer while either is on. Its data stays, and is back when it's switched on.
+- **Every route has an owner**: a module, or the core list in the same file. A new route in neither fails `TestEveryRouteHasAnOwner`, and `TestOffModulesRefuseEveryRoute` tries every route with each module off.
+- **Map off** (`server/map_off.go`): locations sent by phones aren't kept, nobody's place, trail or trips are shown, and arrival, missed check-in and quiet-phone alerts stop. An SOS always gets through and shows where that person is until it ends. The list of fences stays readable, since to-dos and weather alerts name them; changing them needs Map.
+- **Screen Time off**: no minutes are kept and a tablet can't ask for more time. Limits and bedtime a parent set on a kids' tablet still hold.
+- **Family Display off** doesn't stop paired displays and tablets: `/api/display` and `/api/launcher` are core.
 
 | id | Module | Status |
 |---|---|---|

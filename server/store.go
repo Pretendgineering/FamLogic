@@ -528,6 +528,13 @@ func (s *Store) UpdateLocation(id string, loc Location) error {
 	if m.Paused || m.Display || (m.Loc != nil && loc.Time < m.Loc.Time) {
 		return nil
 	}
+	if !s.mapOnLocked() {
+		if m.SOSSince == 0 {
+			return nil // Map is off: not taken in
+		}
+		m.Loc = &loc // an SOS: only where they are now, no trail or alerts
+		return s.saveLocked()
+	}
 	wasDriving := m.Loc != nil && m.Loc.Driving
 	m.Loc = &loc
 	s.checkDrivingLocked(m, wasDriving, loc)

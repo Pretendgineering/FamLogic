@@ -98,7 +98,9 @@ func (s *Store) Request(fromID, toID, kind string, loc *Location) error {
 	if (nudgeKinds[kind] && !from.can("nudges")) || (!nudgeKinds[kind] && !from.can("requests")) {
 		return ErrNotAllowed
 	}
-	s.applyFixLocked(from, loc)
+	if s.mapOnLocked() {
+		s.applyFixLocked(from, loc)
+	}
 	if kind == "coming" {
 		s.startRideLocked(from, to) // "On my way": their app shows how far you are
 	}
@@ -107,10 +109,10 @@ func (s *Store) Request(fromID, toID, kind string, loc *Location) error {
 	// paused), else their last one unless they've paused sharing.
 	if loc != nil {
 		e.Lat, e.Lon, e.Acc = loc.Lat, loc.Lon, loc.Accuracy
-	} else if from.Loc != nil && !from.Paused {
+	} else if from.Loc != nil && !from.Paused && s.mapOnLocked() {
 		e.Lat, e.Lon, e.Acc = from.Loc.Lat, from.Loc.Lon, from.Loc.Accuracy
 	}
-	if !from.Paused && from.Loc != nil {
+	if !from.Paused && from.Loc != nil && s.mapOnLocked() {
 		e.Place = s.placeNameForLocked(from, to)
 	}
 	s.addEventLocked(e)

@@ -124,6 +124,7 @@ func validChoreInput(in ChoreInput, members []Member, creating bool) string {
 // console login (which isn't a family member) acts as a grown-up called "Admin".
 func (s *Server) choreAuth(h deviceHandler) http.HandlerFunc {
 	dev := s.device(h)
+	h = s.gated(h)
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
 			if sess := s.session(r); sess.Valid() && sess.Member == nil && sess.Admin() {

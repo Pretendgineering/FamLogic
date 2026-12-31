@@ -30,6 +30,7 @@ const (
 )
 
 type Server struct {
+	routes    []string // every route, as registered (module_registry.go)
 	typing    typingNow
 	sessions  stewardSessions // Steward conversations: which messages the model still sees (steward_session.go)
 	bursts    chatBursts      // message bursts: alerts held for one summary
@@ -77,7 +78,7 @@ func NewServer(cfg Config, store *Store, static fs.FS) *Server {
 }
 
 func (s *Server) Routes() http.Handler {
-	mux := http.NewServeMux()
+	mux := &router{ServeMux: http.NewServeMux()}
 
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })
 	mux.HandleFunc("GET /api/info", s.handleInfo)
@@ -185,20 +186,20 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/family/time", s.choreAuth(s.handleFamilyTime))
 	mux.HandleFunc("PUT /api/family/time", s.choreAuth(s.handleSetFamilyTime))
 	mux.HandleFunc("PUT /api/me/calendars", s.device(s.handleCalendarShown))
-	mux.HandleFunc("GET /api/display/access", s.device(s.handleDisplayAccess))
-	mux.HandleFunc("GET /api/launcher", s.device(s.handleLauncherList))
+	mux.HandleFunc("GET /api/display/access", s.choreAuth(s.handleDisplayAccess))
+	mux.HandleFunc("GET /api/launcher", s.choreAuth(s.handleLauncherList))
 	mux.HandleFunc("GET /api/launcher/apps", s.device(s.handleLauncherApps))
 	mux.HandleFunc("PUT /api/launcher/apps", s.device(s.handleLauncherApps))
-	mux.HandleFunc("GET /api/launcher/{id}/apps", s.device(s.handleLauncherApps))
-	mux.HandleFunc("PUT /api/launcher/{id}/apps", s.device(s.handleLauncherApps))
-	mux.HandleFunc("PUT /api/launcher/{id}/mode", s.device(s.handleLauncherMode))
-	mux.HandleFunc("POST /api/launcher/{id}/reset", s.device(s.handleLauncherReset))
-	mux.HandleFunc("PUT /api/launcher/{id}/screen", s.device(s.handleScreenSet))
-	mux.HandleFunc("POST /api/launcher/{id}/asks/{ask}", s.device(s.handleScreenAnswer))
+	mux.HandleFunc("GET /api/launcher/{id}/apps", s.choreAuth(s.handleLauncherApps))
+	mux.HandleFunc("PUT /api/launcher/{id}/apps", s.choreAuth(s.handleLauncherApps))
+	mux.HandleFunc("PUT /api/launcher/{id}/mode", s.choreAuth(s.handleLauncherMode))
+	mux.HandleFunc("POST /api/launcher/{id}/reset", s.choreAuth(s.handleLauncherReset))
+	mux.HandleFunc("PUT /api/launcher/{id}/screen", s.choreAuth(s.handleScreenSet))
+	mux.HandleFunc("POST /api/launcher/{id}/asks/{ask}", s.choreAuth(s.handleScreenAnswer))
 	mux.HandleFunc("PUT /api/launcher/usage", s.device(s.handleScreenUsage))
 	mux.HandleFunc("POST /api/launcher/ask", s.device(s.handleScreenAsk))
-	mux.HandleFunc("GET /api/launcher/screen-report", s.device(s.handleScreenReport))
-	mux.HandleFunc("PUT /api/display/access/{id}", s.device(s.handleDisplayAccess))
+	mux.HandleFunc("GET /api/launcher/screen-report", s.choreAuth(s.handleScreenReport))
+	mux.HandleFunc("PUT /api/display/access/{id}", s.choreAuth(s.handleDisplayAccess))
 	mux.HandleFunc("GET /api/display/board", s.choreAuth(s.handleDisplayBoard))
 	mux.HandleFunc("POST /api/display/quiet", s.choreAuth(s.handleQuietStart))
 	mux.HandleFunc("DELETE /api/display/quiet", s.choreAuth(s.handleQuietEnd))
@@ -427,6 +428,8 @@ func (s *Server) Routes() http.Handler {
 
 	mux.Handle("GET /", http.FileServerFS(s.static))
 
+	s.routes = mux.patterns
+
 	// CalDAV (PROPFIND, REPORT…): phones and computers sync the family calendar.
 	return securityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasPrefix(r.URL.Path, davPrefix+"/") || r.URL.Path == davPrefix || r.URL.Path == "/.well-known/caldav" {
@@ -581,6 +584,7 @@ func (s *Server) baseURL(r *http.Request) string {
 type deviceHandler func(w http.ResponseWriter, r *http.Request, me *Member)
 
 func (s *Server) device(h deviceHandler) http.HandlerFunc {
+	h = s.gated(h)
 	return func(w http.ResponseWriter, r *http.Request) {
 		token, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if !ok {
@@ -1558,6 +1562,9 @@ func (s *Server) admin(h http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusForbidden, "this needs an admin")
 			return
 		}
+		if s.moduleOff(w, r) {
+			return
+		}
 		h(w, r)
 	}
 }
@@ -1567,6 +1574,9 @@ func (s *Server) consoleUser(h http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !s.session(r).Valid() {
 			writeError(w, http.StatusUnauthorized, "please log in")
+			return
+		}
+		if s.moduleOff(w, r) {
 			return
 		}
 		h(w, r)
@@ -1680,8 +1690,14 @@ type adminMember struct {
 
 func (s *Server) handleAdminMembers(w http.ResponseWriter, r *http.Request) {
 	ms := s.store.Members()
-	pub := toPublic(ms)
 	at := s.store.AdminPlaceNames()
+	if !s.store.ModuleOn("thereabouts") {
+		at = nil
+		for i := range ms {
+			withoutWhereabouts(&ms[i])
+		}
+	}
+	pub := toPublic(ms)
 	for i := range pub {
 		pub[i].Place = at[pub[i].ID]
 		pub[i].Trail = ms[i].TrailHours > 0 && !ms[i].Paused

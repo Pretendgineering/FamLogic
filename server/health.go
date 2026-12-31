@@ -90,6 +90,9 @@ func (s *Store) CheckSilence(after time.Duration) {
 	cutoff := time.Now().Add(-after).UnixMilli()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.mapOnLocked() {
+		return // nobody's sharing, so nobody's gone quiet
+	}
 	changed := false
 	for _, m := range s.d.Members {
 		// Paused people may legitimately be quiet; people who never shared have nothing to miss.

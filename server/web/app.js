@@ -3923,7 +3923,7 @@ const SETUP_STEPS = [
         setupMade.push(await api("POST", "/api/admin/invites", { name, access }));
       }
     } },
-  { title: "Places", render(box) {
+  { title: "Places", skip: () => !moduleOn("thereabouts"), render(box) {
       box.append(el("p", { class: "muted small" }, "Fences tell you when someone arrives or leaves. Add Home now, and one more place you go often if you like (a co-op, lessons, work, Grandma's). You can draw more on the map later."),
         el("label", {}, "Home address", el("input", { id: "setup-home", placeholder: "Street, town" })),
         el("div", { class: "row" }, el("label", {}, "Another place (optional)", el("input", { id: "setup-other-name", placeholder: "e.g. Co-op", maxlength: "40" })),

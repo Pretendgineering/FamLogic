@@ -204,7 +204,7 @@ func (s *Server) callAs(me *Member, h deviceHandler, method, target string, path
 		r.SetPathValue(k, v)
 	}
 	w := httptest.NewRecorder()
-	h(w, r, me)
+	s.gated(h)(w, r, me)
 	var out any
 	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
 		out = strings.TrimSpace(w.Body.String())

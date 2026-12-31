@@ -18,6 +18,7 @@ func TestScreenTime(t *testing.T) {
 	tabID := joined["member"].(map[string]any)["id"].(string)
 	today := time.Now().Format("2006-01-02")
 
+	allModulesOn(t, e)
 	// Not a kids' tablet yet: it can't ask.
 	if st, _ := e.status("POST", "/api/launcher/ask", tab, map[string]any{}); st != 403 {
 		t.Fatalf("plain display asking: %d", st)
@@ -138,5 +139,38 @@ func TestScreenPrune(t *testing.T) {
 	}
 	if !nearToday("2026-12-10", now) || nearToday("2026-12-08", now) || nearToday("12/11/2026", now) {
 		t.Fatal("nearToday")
+	}
+}
+
+// The console's main admin (the admin password, not linked to anyone) manages displays too. A 401
+// here would send the console back to its login page.
+func TestMainAdminManagesDisplays(t *testing.T) {
+	f := newChatFamily(t)
+	e := f.e
+	allModulesOn(t, e)
+	e.cookie = f.owner
+	_, inv := e.status("POST", "/api/admin/invites", "", map[string]any{"name": "Kid tablet", "access": "display"})
+	_, joined := e.status("POST", "/api/join", "", map[string]any{"code": inv["code"]})
+	id := joined["member"].(map[string]any)["id"].(string)
+	for _, c := range []struct {
+		method, path string
+		body         any
+	}{
+		{"GET", "/api/launcher", nil},
+		{"GET", "/api/launcher/screen-report", nil},
+		{"GET", "/api/display/access", nil},
+		{"GET", "/api/launcher/" + id + "/apps", nil},
+		{"PUT", "/api/launcher/" + id + "/mode", map[string]any{"mode": "kids", "forChildren": []string{f.kidID}}},
+		{"PUT", "/api/launcher/" + id + "/screen", map[string]any{"dailyMinutes": 60}},
+		{"PUT", "/api/display/access/" + id, map[string]any{"levels": map[string]string{"meals": "view"}}},
+		{"POST", "/api/launcher/" + id + "/reset", nil},
+	} {
+		if st, out := e.status(c.method, c.path, "", c.body); st != 200 && st != 204 {
+			t.Errorf("%s %s: %d %v", c.method, c.path, st, out)
+		}
+	}
+	e.cookie = nil
+	if st, _ := e.status("GET", "/api/launcher/screen-report", "", nil); st != 401 {
+		t.Errorf("not signed in: %d", st)
 	}
 }

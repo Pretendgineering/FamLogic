@@ -111,3 +111,11 @@ Recommendation: step 1 immediately, step 2 gradually, starting with the smallest
 - Removing a module's permission area vs keeping it: presets must keep the stored values so re-enabling doesn't reset a family's edits.
 - **Android must follow**: the app is a client of the registry; new modules need an Android screen or an honest "open on web" fallback.
 - Third-party modules are not a goal; keep the manifest internal and don't promise a plugin API.
+
+## G. What step 3 built (31 Dec 2026)
+- `server/module_registry.go`: `Module` is `ModuleInfo` plus `Routes`, the path prefixes a module owns. The rest of C1's manifest (jobs, data, tiles, links) is added when the platform first uses it. `coreRoutes` lists what always answers.
+- The gate is by path, inside the sign-in checks (`device`, `choreAuth`, `admin`, `phoneAdmin`, `consoleUser`) and `callAs`, so someone not signed in still gets 401. It answers 403 with `reason: "module_off"`, not C2's 404: most modules already answered 403, and the Android app reads some 404s as an old server.
+- The older checks inside modules stay for now: they also hold each child's levels, which move to `Decide` in step 5.
+- Map and Screen Time are closed. Also closed: the console's chat pages, chat photos, and saving which calendars are shown.
+- Not gated: `/api/display` and `/api/launcher`. A paired TV or tablet works today whether or not Family Display is on; changing that is the owner's decision.
+- Section D's points 1 (that a module's own routes refuse) and 5 (routes) are tested. Tiles, jobs, Steward tools and the round trip for each module are step 4.
