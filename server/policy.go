@@ -5,7 +5,7 @@ import "slices"
 // The policy core: what each kind of person may do in each module, in one table, and one
 // function (Decide) that answers "may they?" and says which rule gave the answer.
 //
-// Nothing uses it yet. The modules still ask level(), can() and role() (kids.go, roles.go);
+// Nothing asks it yet, though everyone has a preset and overrides (policy_people.go). The modules still ask level(), can() and role() (kids.go, roles.go);
 // they move over one at a time. Until then policy_test.go keeps this table equal to what those
 // checks answer today. See docs/handoff/01-accounts-and-roles.md.
 //
@@ -21,7 +21,7 @@ import "slices"
 // whom, and how far Admin Mode reaches (adminReaches) stay with each module, as does whether the
 // family has the module switched on.
 
-// The presets every family starts with. Keep ids stable: they'll be stored.
+// The presets every family starts with. Keep ids stable: they're stored.
 const (
 	PresetAdult        = "adult"
 	PresetTeenager     = "teenager"
@@ -77,6 +77,9 @@ type policyAction struct {
 	Personal bool
 	// Apart: works without the area's "view". An SOS doesn't depend on seeing the map.
 	Apart bool
+	// Always: an override can't take it from a preset that has it. A child's SOS always gets
+	// through; their SOS switch only hides the button.
+	Always bool
 }
 
 type policyArea struct {
@@ -100,13 +103,13 @@ var (
 // actionView opens an area: without it nothing else in the area is allowed (unless Apart).
 const actionView = "view"
 
-// policyAreas is the catalog. Keep area and action ids stable: overrides will be stored by them.
+// policyAreas is the catalog. Keep area and action ids stable: overrides are stored by them.
 var policyAreas = []policyArea{
 	{"thereabouts", "Map", []policyAction{
 		{ID: "view", Means: "See the map and the people who share with them", Presets: presetsAll},
 		{ID: "edit_places", Means: "Add, change and remove fences", Presets: presetsFamily},
 		{ID: "view_trips", Means: "See other people's trips", Presets: presetsNotYounger},
-		{ID: "sos", Means: "Send an SOS", Presets: presetsFamily, Apart: true},
+		{ID: "sos", Means: "Send an SOS", Presets: presetsFamily, Apart: true, Always: true},
 		{ID: "check_in", Means: "Check in (\"I'm here\")", Presets: presetsFamily, Apart: true},
 		{ID: "request", Means: "Ask for a pick-up or a call", Presets: presetsFamily, Apart: true},
 		{ID: "nudge", Means: "Send nudges", Presets: presetsFamily, Apart: true},
@@ -285,7 +288,7 @@ func policyActionFor(area, action string) (act, opens *policyAction) {
 //  2. Admin authority in use: yes (except for what only describes the person).
 //  3. What only an admin may do: no, whatever their override says.
 //  4. They can't open the area: no, for the reason they can't.
-//  5. An override for them: what it says.
+//  5. An override for them: what it says (it can't deny what their preset always has).
 //  6. Their preset.
 func Decide(who PolicySubject, area, action string) Decision {
 	act, opens := policyActionFor(area, action)
@@ -308,10 +311,11 @@ func Decide(who PolicySubject, area, action string) Decision {
 
 // decideOne: an override if there is one, else the preset.
 func (who PolicySubject) decideOne(area string, act *policyAction) Decision {
-	if o := who.Overrides[area+"/"+act.ID]; o != "" {
+	inPreset := slices.Contains(act.Presets, who.Preset)
+	if o := who.Overrides[area+"/"+act.ID]; o != "" && !(act.Always && inPreset) {
 		return Decision{o == OverrideAllow, SourceOverride} // anything but "allow" denies
 	}
-	if slices.Contains(act.Presets, who.Preset) {
+	if inPreset {
 		return Decision{true, SourcePreset}
 	}
 	return Decision{false, SourceNotGranted}

@@ -19,7 +19,7 @@ Each step = one PR, tests green, one version the owner can install. Stop and rep
 
 0. **Housekeeping (no behaviour change)**: confirm CI passes on the prototype (`.github/workflows/server.yml` and `android.yml` exist; ~112 Go test files); take a baseline backup of the owner's server; write down the current version (0.99.20). (The handoff docs are already in `docs/handoff/`.)
 1. **Policy core, unused**: `policy.go`, catalog for the existing modules, `Decide` with tests (writeup 1, C1). Nothing calls it yet.
-2. **Presets on every member + migration**: `Preset`, `Overrides`, mapping table (C2), one-time migration after automatic backup; effective access before = after, proven by a test over fixtures. Console shows each person's preset (read-only).
+2. **Presets on every member + migration** (built 31 Dec 2026; writeup 1, section G): `Preset`, `Overrides`, mapping table (C2), one-time migration after automatic backup; effective access before = after, proven by a test over fixtures. Console shows each person's preset (read-only).
 3. **Module registry + gate, no behaviour change**: manifest struct, registry from `allModules`, features list built from it, gate middleware; fix the Map and Screen time gaps (writeup 2, E1-E2). Add the registry lint test.
 4. **Off-matrix and round-trip tests in CI** (writeup 2, section D), then fix what they find. Moved ahead of converting more modules, so every later conversion is tested against "each module off".
 5. **Route modules through `Decide`**: Chores first (kid levels become overrides), then To-dos and Routines (Tasks parts), Calendar, Chat (with the supervision decision), Meals, Profiles and the rest, one module per version. Delete the old `role() ==` checks as each goes.

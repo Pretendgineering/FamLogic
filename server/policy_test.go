@@ -318,6 +318,8 @@ func TestDecide(t *testing.T) {
 		{"even what's allowed in it", with(adult, over("chores/view", OverrideDeny, "chores/edit_shared", OverrideAllow)), "chores/edit_shared", false, SourceOverride},
 		{"an area their preset doesn't open", with(young, over("ledger/edit_own", OverrideAllow)), "ledger/edit_own", false, SourceNotGranted},
 		{"opened for them", with(young, over("ledger/view", OverrideAllow, "ledger/edit_own", OverrideAllow)), "ledger/edit_own", true, SourceOverride},
+		{"an SOS can't be denied to a child", with(young, over("thereabouts/sos", OverrideDeny)), "thereabouts/sos", true, SourcePreset},
+		{"an SOS can be allowed for a friend", with(PolicySubject{Preset: PresetFriend}, over("thereabouts/sos", OverrideAllow)), "thereabouts/sos", true, SourceOverride},
 		{"an SOS works without the map", with(young, over("thereabouts/view", OverrideDeny)), "thereabouts/sos", true, SourcePreset},
 	} {
 		area, act, _ := strings.Cut(c.id, "/")
@@ -381,16 +383,14 @@ func TestPolicyCatalogIsComplete(t *testing.T) {
 		}
 	})
 	// Where each single switch goes.
-	switches := map[string]string{
-		"sos": "thereabouts/sos", "checkin": "thereabouts/check_in", "requests": "thereabouts/request", "nudges": "thereabouts/nudge",
-		"trips": "thereabouts/view_trips", "pause": "thereabouts/pause",
-		"chat_start": "chat/start", "chat_everyone": "chat/start_everyone", "chat_times": "chat/show_times", "chat_photos": "chat/send_photo",
-		"chat_delete": "chat/delete_own", "chat_mute": "chat/mute", "voice": "chat/voice",
-		"cal_3day": "calendar/view_3day", "cal_month": "calendar/view_month", "feed": "feed/view", "steward": "agents/use",
-	}
 	for _, f := range kidFeatures {
-		if !ids[switches[f.ID]] {
+		if !ids[kidSwitchPermissions[f.ID]] {
 			t.Errorf("the switch %s has no permission", f.ID)
+		}
+	}
+	for _, r := range kidLevelRules {
+		if !ids[r.id] {
+			t.Errorf("a level gives %s, which isn't a permission", r.id)
 		}
 	}
 }

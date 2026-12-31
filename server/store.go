@@ -131,6 +131,10 @@ type Member struct {
 	Role            string `json:"role,omitempty"`
 	Admin           bool   `json:"admin,omitempty"`
 	PasswordAllowed bool   `json:"passwordAllowed,omitempty"`
+	// Their preset and what's set differently for them ("area/action" → allow or deny), kept in
+	// step with the role and switches on every save (policy_people.go).
+	Preset    string            `json:"preset,omitempty"`
+	Overrides map[string]string `json:"overrides,omitempty"`
 	// A family display (Family display): a wall tablet or TV signed in as itself.
 	Display bool `json:"display,omitempty"`
 	// Weather Alerts: what this person watches (weather_alerts.go).
@@ -181,7 +185,9 @@ type Invite struct {
 }
 
 type data struct {
-	Secret string `json:"secret"` // signs admin session cookies
+	// PolicyVersion: whether everyone has been given a preset (policy_people.go; 0 = not yet).
+	PolicyVersion int    `json:"policyVersion,omitempty"`
+	Secret        string `json:"secret"` // signs admin session cookies
 	// Assistant: API keys for AI agents, and their recent uses (see apikeys.go).
 	APIKeys    []*APIKey        `json:"apiKeys,omitempty"`
 	Rewards    []Reward         `json:"rewards,omitempty"`
@@ -279,7 +285,7 @@ func OpenStore(path string) (*Store, error) {
 	b, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		s.d = data{Secret: randomString(32), Members: map[string]*Member{}, Invites: map[string]*Invite{}, Circles: map[string]*Circle{}, Places: map[string]*Place{}, Trails: map[string][]TrailPoint{}, Reminders: map[string]*Reminder{}}
+		s.d = data{PolicyVersion: policyVersion, Secret: randomString(32), Members: map[string]*Member{}, Invites: map[string]*Invite{}, Circles: map[string]*Circle{}, Places: map[string]*Place{}, Trails: map[string][]TrailPoint{}, Reminders: map[string]*Reminder{}}
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, err
 		}
@@ -323,12 +329,14 @@ func OpenStore(path string) (*Store, error) {
 		m := s.modulesLocked()
 		s.d.Modules = &m
 	}
+	s.convertPolicy(b)
 	return s, nil
 }
 
 // saveLocked writes atomically (temp file + rename) so a crash never
 // leaves a half-written file. Caller must hold the lock.
 func (s *Store) saveLocked() error {
+	s.syncPolicyLocked()
 	b, err := json.MarshalIndent(s.d, "", "  ")
 	if err != nil {
 		return err

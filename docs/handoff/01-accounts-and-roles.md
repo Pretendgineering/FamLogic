@@ -95,3 +95,10 @@ Decided 31 Dec 2026:
 5. Older children **keep control of rewards and chore points**, as part of choice 2.
 6. **A child's SOS always gets through.** A child's SOS switch only hides the button; the server never refuses a child's SOS because of it. The policy core must follow this before anything calls it: an override can't deny a child `thereabouts/sos`.
 Also decided 30 Dec 22:54: the family's prototype data is light test use, so migration = backup first, then a plain one-time migration; if keeping old data would complicate the design, choose the cleaner design and say what is lost. This simplifies C2: the table is still the intended mapping, but no downgrade copy of `Kid` data or long compatibility period is required.
+
+## G. Built: step 2 (31 Dec 2026)
+- `Member.Preset`, `Member.Overrides` and `data.PolicyVersion`. Everything about them is in `server/policy_people.go`: the mapping from C2, the one-time conversion after a backup, and `syncPolicyLocked`, which brings them up to date on every save.
+- **One direction only, for now.** Role and `Kid` say what someone can do; preset and overrides are worked out from them. When step 5 moves a module to `Decide`, its checks change and nothing else has to. When step 6 lets people edit presets, that direction turns round and `Kid` goes. Overrides no switch covers (such as `chat/supervised`) are already left alone.
+- **Same access, proven:** `TestConversionKeepsAccess` compares every permission with today's checks, for each child preset with every module at every level and every switch both ways. Two differences are intended: a child's SOS can't be denied (F6), and a module that's off for a child is all off (today adding a fence with Map off, and removing their own tracker with Progress Tracker off, still work).
+- **When Chat moves over:** parents read every child's chats today. `chat/supervised` follows F1, so older children's and teenagers' chats stop being readable by default then, unless it's switched on for that child. Tell the owner before that ships.
+- The console's access summary (Family, then a person) says their preset and what's added to it or taken from it. Read-only.
