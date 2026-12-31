@@ -9,6 +9,8 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -35,16 +37,47 @@ class ForgetEverythingTest {
     }
     @After fun stop() = server.close()
 
-    private fun forget(mode: LauncherMode, access: String): List<String> {
-        LauncherDevice.setMode(context, mode)
+    private fun joined(mode: String, access: String = "display") {
+        LauncherDevice.settings(context).edit().putString("mode", mode).commit()
         Prefs(context).apply { serverUrl = "http://127.0.0.1:${server.localPort}"; token = "made-up"; memberId = "m1"; this.access = access }
-        runBlocking { LauncherDevice.forgetEverything(context) }
-        assertFalse(Prefs(context).joined)
-        return asked.toList()
     }
 
-    @Test fun aSharedDeviceLeaves() = assertEquals(listOf("DELETE /api/me"), forget(LauncherMode.Kids, "display"))
-    @Test fun aChildSignedInOnAKidsTabletStaysInTheFamily() = assertEquals(emptyList<String>(), forget(LauncherMode.Kids, "younger_child"))
-    @Test fun aPersonOnTheirTabletStaysInTheFamily() = assertEquals(emptyList<String>(), forget(LauncherMode.Tablet, "parent"))
-    @Test fun aPersonOnTheirPhoneStaysInTheFamily() = assertEquals(emptyList<String>(), forget(LauncherMode.Phone, "parent"))
+    @Test fun aSharedDeviceLeaves() {
+        joined("kids")
+        runBlocking { LauncherDevice.forgetEverything(context) }
+        assertFalse(Prefs(context).joined)
+        assertEquals(listOf("DELETE /api/me"), asked.toList())
+    }
+
+    @Test fun aPersonsOwnTabletOrPhoneStartsSetupAgainAndTheyStayInTheFamily() {
+        for (mode in listOf("tablet", "phone")) {
+            joined(mode)
+            LauncherDevice.start(context)
+            assertFalse(mode, Prefs(context).joined)
+            assertNull(mode, LauncherDevice.mode(context)) // asks what the device is for: never a TV by default
+        }
+        assertEquals(emptyList<String>(), asked.toList())
+    }
+
+    @Test fun aChildSignedInOnAKidsTabletStaysInTheFamily() {
+        joined("kids", access = "younger_child")
+        runBlocking { LauncherDevice.forgetEverything(context) }
+        assertFalse(Prefs(context).joined)
+        assertEquals(emptyList<String>(), asked.toList())
+    }
+
+    @Test fun aSharedDeviceStartsAsItWas() {
+        joined("display")
+        LauncherDevice.start(context)
+        assertTrue(Prefs(context).joined)
+        assertEquals(LauncherMode.Display, LauncherDevice.mode(context))
+    }
+
+    /** Set up before the Launcher had modes: a TV. */
+    @Test fun anOldTvIsStillATv() {
+        joined("tv")
+        LauncherDevice.clearMode(context)
+        LauncherDevice.start(context)
+        assertEquals(LauncherMode.Tv, LauncherDevice.mode(context))
+    }
 }

@@ -69,10 +69,10 @@ This must happen **before sign-in** and persist what the user chose, so clearing
 
 ## E. Decided (31 Dec 2026)
 1. **Four builds from two apps**: FamLogic and FamLogic Launcher, each in a standard edition and a Google Edition. In the build these are two independent choices (`app`: phone or launcher; `edition`: foss or google), so section A's three flavors no longer apply.
-2. The Launcher is set up as a **Kids' tablet**, a **Family Display** or **Android TV**.
+2. The Launcher is set up as a **Kids' tablet**, a **Family Display** or **Android TV**, and nothing else. "My tablet" and "My phone" are removed: a person uses the FamLogic app. So the Launcher is always a shared device, its modes live in `src/launcher`, and nothing in `src/main` knows the Launcher exists. This replaces choice E2.1 below.
 3. **Version numbers**: the middle number goes past 99 (0.100.0, 0.101.0...). 1.0 means ready for anyone to use.
 
-4. **Built 31 Dec 2026:** the Launcher asks what the device is for in that order and only suggests an answer for a TV or a phone. Which way up the screen is belongs to the mode alone (`LauncherMode.turns`, applied in one place, `TvActivity.followMode`): a TV stays wide, everything else follows how it's held, and the board stacks its panels when upright. The landscape lock that section A suspected is gone. Tests cover each mode; a real tablet still has to confirm it.
+4. **Built 31 Dec 2026:** the Launcher asks what the device is for in that order and only suggests an answer for a TV. Which way up the screen is belongs to the mode alone (`LauncherMode.turns`, applied in one place, `TvActivity.followMode`): a TV stays wide, everything else follows how it's held, and the board stacks its panels when upright. The landscape lock that section A suspected is gone. Tests cover each mode; a real tablet still has to confirm it.
 
 ## E2. Decided (30 Dec 2026, owner said yes)
 1. **Tablet / Display / TV**, with the kids' tablet as part of Tablet mode (the "whose is it?" question). Keep the stored `kids` value on the server.

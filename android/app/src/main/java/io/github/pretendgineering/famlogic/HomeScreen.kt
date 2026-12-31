@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.WbCloudy
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.HourglassBottom
@@ -258,7 +257,6 @@ fun HomeScreen(
         "quickadd" -> Modules.has(features, "todos") && Access.can("todos") && !Access.isDisplay
         "quiet" -> Modules.has(features, "display") && FamilyDisplay.mayControl(prefs) && !Access.isDisplay
         "frame" -> !Access.isDisplay
-        "apps", "folder" -> LauncherPerson.active(context) // the app drawer and folders, only where FamLogic Launcher is the home screen
         "startroutine" -> Modules.has(features, "routines") && Access.can("routines") && !Access.isChild && !Access.isDisplay
         "chores" -> Modules.has(features, Modules.CHORES) && Access.can("chores") && prefs.access != "dependent"
         "todos" -> Modules.has(features, Modules.TODOS) && Access.can("todos") && prefs.access != "dependent"
@@ -271,8 +269,6 @@ fun HomeScreen(
             t.startsWith("progress.") -> usable("progress")
             t.startsWith("board.") -> usable("note")
             t.startsWith("countdown.") -> true
-            t.startsWith("folder.") -> true // kept on Home; it says so where apps can't open
-            LauncherPerson.isAppTile(t) -> true // an app on Home (shown as "not here" where it can't open)
             else -> t.startsWith("convo.") && chatOn && Access.can("chat")
         }
     }
@@ -296,27 +292,6 @@ fun HomeScreen(
             Access.homeSet = true
             prefs.seenTiles = seen + fresh
         }
-    }
-    // FamLogic Launcher (My phone, My tablet): the app drawer, over everything. Add to Home puts
-    // the app at the end of Home and saves, like adding a tile.
-    if (LauncherPerson.drawerOpen) androidx.compose.ui.window.Dialog(
-        onDismissRequest = { LauncherPerson.drawerOpen = false },
-        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        AppDrawer(onAddToHome = { pkg ->
-            val id = LauncherPerson.PREFIX + pkg
-            if (saved.any { it.id == id }) { Toast.makeText(context, "${LauncherPerson.label(id)} is already on Home.", Toast.LENGTH_SHORT).show(); return@AppDrawer }
-            val list = (saved + HomeTile(id, "2x1")).map { it.encode() }
-            scope.launch {
-                runCatching { Api(prefs.serverUrl, prefs.token).setHome(list) }.onSuccess {
-                    prefs.homeTiles = list
-                    prefs.homeSet = true
-                    Access.home = list
-                    Access.homeSet = true
-                    Toast.makeText(context, "Added ${LauncherPerson.label(id)} to Home.", Toast.LENGTH_SHORT).show()
-                }.onFailure { Toast.makeText(context, "Couldn't add it: ${it.message}", Toast.LENGTH_LONG).show() }
-            }
-        }, onClose = { LauncherPerson.drawerOpen = false })
     }
     // While arranging: a draft, saved with Done.
     var draft by remember { mutableStateOf<List<HomeTile>?>(null) }
@@ -454,7 +429,6 @@ fun HomeScreen(
                             dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Cancel") } },
                         )
                     } else {
-                        if (LauncherPerson.active(context)) AppsButton(Modifier.upright(Upright.turn))
                         if (!Access.isChild && !Access.isDisplay) {
                             IconButton(onClick = { draft = saved.filter { usable(it.id) } }) { Icon(Icons.Filled.Edit, contentDescription = "Arrange home screen", modifier = Modifier.upright(Upright.turn)) }
                         }
@@ -519,7 +493,6 @@ fun HomeScreen(
                         "weatheralerts" -> WeatherAlerts.open = true
                         "screentime" -> ScreenTimeTool.open = true
                         "tools" -> Tools.open = true
-                        "apps" -> LauncherPerson.drawerOpen = true
                         "tasks.mine" -> { TasksNav.part = null; TasksNav.mine = true; onOpen(Tab.Tasks) }
                         "tasks.todos" -> onOpen(Tab.Lists)
                         "tasks.chores" -> onOpen(Tab.Chores)
@@ -549,7 +522,7 @@ fun HomeScreen(
                 //  - one column and taller: what fits a column (chats as faces, chores and lists as single items);
                 //  - 2 x 2 and up: the tile's full view.
                 // The map, the picture frame and SOS are always themselves.
-                val own = t.id == "map" || t.id == "frame" || t.id == "sos" || t.id.startsWith("convo.") || t.id.startsWith("startroutine.") || t.id.startsWith("countdown.") || t.id.startsWith("progress.") || LauncherPerson.isAppTile(t.id) || TileSetup.kind(t.id) == "folder"
+                val own = t.id == "map" || t.id == "frame" || t.id == "sos" || t.id.startsWith("convo.") || t.id.startsWith("startroutine.") || t.id.startsWith("countdown.") || t.id.startsWith("progress.")
                 val glance1 = t.id in setOf("clock", "weather", "countdown") // a time, a temperature, a count: their 1 x 1 is a fact
                 val columnViews = setOf("chores", "todos", "calendar", "routines", "meals", "today", "feed", "whoshome", "countdown", "clock", "weather", "note")
                 val boardTall = t.id.startsWith("board.") && w == 1 && hh >= 2 // a group board's column view is the board itself
@@ -605,7 +578,6 @@ fun HomeScreen(
                     "nudges" -> ButtonTile(Access.name("nudges"), h, big, picture = { Pictures.Nudge(it) }, icon = tileIcon("nudges")) { shortcut = "nudges" }
                     "ride" -> ButtonTile(if (Access.pictures) "Pick me up" else Access.name("ride"), h, big, picture = { Pictures.Pickup(it) }, icon = tileIcon("ride")) { shortcut = "ride" }
                     "quickadd" -> ButtonTile(Access.name("quickadd"), h, big, icon = tileIcon("quickadd")) { shortcut = "quickadd" }
-                    "apps" -> ButtonTile("Apps", h, big, icon = tileIcon("apps")) { LauncherPerson.drawerOpen = true }
                     "quiet" -> ButtonTile(Access.name("quiet"), h, big, icon = tileIcon("quiet")) { shortcut = "quiet" }
                     "frame" -> PictureFrameTile(prefs, h)
                     "startroutine" -> ButtonTile(Access.name("startroutine"), h, big, icon = tileIcon("startroutine")) { shortcut = "startroutine" }
@@ -629,11 +601,6 @@ fun HomeScreen(
                         TrackerTile(prefs, TileSetup.tracker(t.id) ?: "", h, t.w(cols), t.h(), big) { Progress.open = true }
                     } else if (t.id.startsWith("checklist.")) {
                         ListsTile(prefs, h, t.w(cols), t.h(), big, listId = TileSetup.checklist(t.id) ?: "") { openChecklist(t.id) }
-                    } else if (LauncherPerson.isAppTile(t.id)) {
-                        AppTile(t.id, h, t.w(cols), big)
-                    } else if (TileSetup.kind(t.id) == "folder") {
-                        val (name, apps) = TileSetup.folder(t.id) ?: ("" to emptyList())
-                        FolderTile(name, apps, h, t.w(cols), big)
                     } else if (t.id.startsWith("countdown.")) {
                         val (date, label) = TileSetup.countdown(t.id) ?: ("" to "")
                         ChosenCountdownTile(date, label, h, t.w(cols), t.h(), big) { onOpen(Tab.Calendar) }
@@ -742,7 +709,6 @@ fun HomeScreen(
             "todos" -> ChecklistTileSetup(prefs, current, ::save) { configuring = null }
             "progress" -> TrackerTileSetup(prefs, current, ::save) { configuring = null }
             "note" -> BoardTileSetup(prefs, current ?: "note", ::save) { configuring = null }
-            "folder" -> FolderTileSetup(current, ::save) { configuring = null }
             else -> configuring = null
         }
     }
@@ -953,7 +919,7 @@ fun drawerTile(id: String): HomeTile = HomeTile(id, TILE_START_SIZE[id] ?: "2x1"
 class TileEdit(val onChange: (List<HomeTile>) -> Unit, val hidden: List<String>, val onPickChat: () -> Unit = {}, val onConfigure: (String) -> Unit = {})
 
 /** Tiles that ask what they're for as they're placed (a routine to start, a date to count down to). */
-fun needsSetup(id: String) = id == "startroutine" || id == "countdown" || id == "todos" || id == "progress" || id == "note" || id == "folder"
+fun needsSetup(id: String) = id == "startroutine" || id == "countdown" || id == "todos" || id == "progress" || id == "note"
 
 /** Tiles for modules still being built: they show "coming soon" so a layout can be planned. */
 /**
@@ -979,7 +945,7 @@ val SOON_TILES = listOf("outings", "garage", "ledger", "pets", "contacts")
 val GLANCE_TILES = listOf("today", "whoshome", "weather", "clock", "countdown", "note", "feed", "quickadd", "quiet", "startroutine", "frame")
 
 /** Every kind of tile, in the order the drawer shows them. "convo.new" becomes a shortcut to one chat. */
-val ALL_TILES = listOf("apps", "folder", "map", "chat", "convo.new", "sos", "checkin", "tasks.mine", "chores", "todos", "calendar", "routines", "meals", "profiles", "maintenance", "homestead", "tools", "meetings", "fuel", "progress", "weatheralerts", "screentime", "display") + GLANCE_TILES + SOON_TILES + PLACEHOLDER_TILES
+val ALL_TILES = listOf("map", "chat", "convo.new", "sos", "checkin", "tasks.mine", "chores", "todos", "calendar", "routines", "meals", "profiles", "maintenance", "homestead", "tools", "meetings", "fuel", "progress", "weatheralerts", "screentime", "display") + GLANCE_TILES + SOON_TILES + PLACEHOLDER_TILES
 
 /** The drawer goes module by module (as on the web): each module's tiles together, under its name. */
 object TileGroups {
@@ -992,7 +958,6 @@ object TileGroups {
         "Maintenance" to listOf("maintenance", "homestead"),
         "Tools" to listOf("tools", "meetings", "fuel", "progress", "weatheralerts", "screentime"),
         "Profiles" to listOf("profiles"),
-        "Apps" to listOf("apps", "folder"),
     )
     fun groupOf(id: String): String = GROUPS.firstOrNull { id in it.second }?.first
         ?: if (id in SOON_TILES || id in PLACEHOLDER_TILES) "Coming" else "Glance"
@@ -1044,8 +1009,6 @@ fun tileIcon(id: String): ImageVector = when (TileSetup.kind(id)) {
     "weatheralerts" -> Icons.Filled.Thunderstorm
     "screentime" -> Icons.Filled.Timer
     "tools" -> Icons.Filled.Apps
-    "apps" -> Icons.Filled.Apps
-    "folder" -> Icons.Filled.Folder
     "tasks.mine" -> FamIcons.ToDo
     "tasks.todos" -> FamIcons.Checklist
     "tasks.chores" -> FamIcons.Chore

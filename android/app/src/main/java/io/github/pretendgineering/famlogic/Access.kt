@@ -102,14 +102,14 @@ object Access {
     }
 
     /** A module's name: plain and clear (Map, Chat, Calendar...). */
-    fun name(id: String): String = if (LauncherPerson.isAppTile(id)) LauncherPerson.label(id) else NAMES[id] ?: NAMES[TileSetup.kind(id)] ?: id
+    fun name(id: String): String = NAMES[id] ?: NAMES[TileSetup.kind(id)] ?: id
 
     private val NAMES = mapOf(
         "map" to "Map", "thereabouts" to "Map",
         "chat" to "Chat", "calendar" to "Calendar",
         "todos" to "Checklists", "chores" to "Chores", "tasks" to "Tasks",
         "meals" to "Meals", "display" to "Family Display",
-        "agents" to "Steward", "sos" to "SOS", "checkin" to "Check In", "apps" to "Apps", "folder" to "App folder",
+        "agents" to "Steward", "sos" to "SOS", "checkin" to "Check In",
         "steward" to "Steward", "routines" to "Routines", "nudges" to "Nudges",
         "ride" to "Pickup", "convo.new" to "Chat Shortcut",
         "outings" to "Health", "garage" to "Vehicles", "ledger" to "Budget",

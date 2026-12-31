@@ -167,7 +167,7 @@ internal fun TvBoard(prefs: Prefs, config: TvConfig) {
                 config.applyMode(v.optString("mode"), (0 until (kids?.length() ?: 0)).map { kids!!.optString(it) })
                 // A parent set what this display is (TV, shared display or kids' tablet): follow it.
                 val set = LauncherMode.of(v.optString("mode"))
-                if (v.optBoolean("modeSet") && set != null && set.display && LauncherDevice.mode(context)?.display == true) LauncherDevice.setMode(context, set)
+                if (v.optBoolean("modeSet") && set != null) LauncherDevice.setMode(context, set)
                 config.applyServer(installed.map { it.pkg }.filter { placeOf(it) == "hidden" }.toSet(),
                     installed.map { it.pkg }.filter { placeOf(it) == "home" }.toSet())
                 // A parent arranged the home row on the web: follow it (until it changes again).

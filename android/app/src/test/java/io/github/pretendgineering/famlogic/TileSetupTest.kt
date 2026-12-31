@@ -8,19 +8,6 @@ import org.junit.Test
 import java.util.Calendar
 
 class TileSetupTest {
-    @Test fun folderTileKeepsItsNameAndApps() {
-        val id = TileSetup.folderId("Games", listOf("org.example.one", "org.example.two", "org.example.one"))
-        assertEquals("folder", TileSetup.kind(id))
-        assertTrue(TileSetup.configurable(id))
-        assertEquals("Games" to listOf("org.example.one", "org.example.two"), TileSetup.folder(id))
-        assertNull(TileSetup.folder("folder"))
-        // Too many apps: some are dropped to fit, the name stays.
-        val many = TileSetup.folderId("Lots", (1..60).map { "org.example.app$it" })
-        assertTrue(many.length - "folder.".length <= 240)
-        assertEquals("Lots", TileSetup.folder(many)!!.first)
-        assertTrue(TileSetup.folder(many)!!.second.isNotEmpty())
-    }
-
     @Test fun boardTileKeepsItsGroup() {
         val id = TileSetup.boardId("PYWr-Axf_")
         assertTrue(id.startsWith("board."))

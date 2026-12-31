@@ -70,13 +70,12 @@ object TileSetup {
         id.startsWith("checklist.") -> "todos"
         id.startsWith("progress.") -> "progress"
         id.startsWith("board.") -> "note"
-        id.startsWith("folder.") -> "folder"
         else -> id
     }
 
     /** Tiles with settings to change (an Edit button while arranging). */
     fun configurable(id: String) = id.startsWith("convo.") && id != "convo.new" || kind(id) == "startroutine" || kind(id) == "countdown" || id.startsWith("checklist.") || id.startsWith("progress.") ||
-        id == "note" || id.startsWith("board.") || kind(id) == "folder"
+        id == "note" || id.startsWith("board.")
 
     fun routineId(routine: String, who: List<String>): String {
         var people = who
@@ -106,24 +105,6 @@ object TileSetup {
     /** One Progress Tracker's own tile: "progress.<tracker id>". */
     fun trackerId(tracker: String) = "progress." + code(tracker)
     fun tracker(id: String): String? = if (id.startsWith("progress.")) uncode(id.removePrefix("progress."))?.takeIf { it.isNotEmpty() } else null
-
-    /** An app folder: "folder.<code>" of "Name|pkg,pkg", dropping apps from the end to fit what the server keeps. */
-    fun folderId(name: String, pkgs: List<String>): String {
-        val n = name.replace("|", " ").trim().take(30)
-        var apps = pkgs.distinct()
-        while (true) {
-            val id = "folder." + code(n + "|" + apps.joinToString(","))
-            if (id.length - "folder.".length <= MAX || apps.isEmpty()) return id
-            apps = apps.dropLast(1)
-        }
-    }
-
-    /** A folder's name and apps (null: a plain, unset "folder" or unreadable). */
-    fun folder(id: String): Pair<String, List<String>>? {
-        if (!id.startsWith("folder.")) return null
-        val s = uncode(id.removePrefix("folder.")) ?: return null
-        return s.substringBefore('|') to s.substringAfter('|', "").split(',').filter { it.isNotEmpty() }
-    }
 
     fun countdownId(date: String, label: String): String {
         var l = label.trim().take(40)
