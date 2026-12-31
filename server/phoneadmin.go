@@ -45,6 +45,9 @@ func (s *Server) phoneAdmin(h http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusForbidden, "switch on Admin Mode to manage people")
 			return
 		}
+		if s.moduleOff(w, r) {
+			return
+		}
 		h(w, r.WithContext(context.WithValue(r.Context(), phoneSessionKey{}, sess)))
 	}
 }

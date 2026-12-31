@@ -196,7 +196,13 @@ func (s *Server) handleIndexWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	text := indexTranscription(r, body)
-	switch r.PathValue("action") {
+	action := r.PathValue("action")
+	if (action == "checkin" || action == "remind") && !s.store.ModuleOn("thereabouts") {
+		s.store.Notice(m.ID, "Map is switched off for your family, so your ring can't do that", text)
+		w.WriteHeader(http.StatusOK)
+		return
+	}
+	switch action {
 	case indexActionSOS:
 		_, err = s.store.StartSOSWith(m.ID, nil, SOSDetails{Note: text, Source: "ring"})
 	case "checkin":

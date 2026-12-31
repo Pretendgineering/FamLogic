@@ -18,6 +18,7 @@ func TestScreenTime(t *testing.T) {
 	tabID := joined["member"].(map[string]any)["id"].(string)
 	today := time.Now().Format("2006-01-02")
 
+	allModulesOn(t, e)
 	// Not a kids' tablet yet: it can't ask.
 	if st, _ := e.status("POST", "/api/launcher/ask", tab, map[string]any{}); st != 403 {
 		t.Fatalf("plain display asking: %d", st)

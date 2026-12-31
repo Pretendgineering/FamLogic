@@ -223,7 +223,7 @@ func TestChat(t *testing.T) {
 	// Switched off: chat answers "off".
 	e.do("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true}, "setupDone": true})
 	e.cookie = nil
-	if st, _ := e.status("GET", "/api/chat", f.mom, nil); st != 404 {
+	if st, _ := e.status("GET", "/api/chat", f.mom, nil); st != 403 {
 		t.Fatalf("chat while off: %d", st)
 	}
 }

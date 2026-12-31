@@ -162,6 +162,9 @@ func (s *Store) checkPlansAt(cw *checkWatch, now time.Time) {
 	mins := now.Hour()*60 + now.Minute()
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if !s.mapOnLocked() {
+		return // nobody could be seen to arrive
+	}
 	for _, p := range s.d.CheckPlans {
 		if !slices.Contains(p.Days, int(now.Weekday())) {
 			continue

@@ -259,6 +259,7 @@ func (s *Store) VisibleTo(viewerID string) ([]MemberView, []Circle) {
 	if !ok {
 		return nil, nil
 	}
+	mapOn := s.mapOnLocked()
 	var out []MemberView
 	for _, m := range s.d.Members {
 		if m.role() == RoleDependent {
@@ -275,6 +276,9 @@ func (s *Store) VisibleTo(viewerID string) ([]MemberView, []Circle) {
 			// To this viewer they look paused: no location, no battery.
 			cp.Loc = nil
 			cp.Paused = true
+		}
+		if !mapOn {
+			withoutWhereabouts(&cp)
 		}
 		if cp.Loc != nil {
 			l := *cp.Loc

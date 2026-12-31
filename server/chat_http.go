@@ -577,6 +577,9 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 
 // handleChatMedia serves a photo to someone who can read its conversation (or the main admin).
 func (s *Server) handleChatMedia(w http.ResponseWriter, r *http.Request) {
+	if s.moduleOff(w, r) {
+		return
+	}
 	if s.chat == nil {
 		http.NotFound(w, r)
 		return

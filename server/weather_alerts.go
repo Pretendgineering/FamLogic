@@ -244,6 +244,12 @@ func (s *Server) weatherSpots(me *Member, w WeatherWatch) []weatherSpot {
 		}
 		return "ok"
 	}
+	mapOn := s.store.ModuleOn("thereabouts")
+	if !mapOn {
+		here := *me
+		here.Loc = nil
+		me = &here
+	}
 	if w.Here {
 		sp := weatherSpot{Label: "Where you are", Kind: "here", ID: me.ID, Status: fresh(me.Loc)}
 		if me.Loc != nil {
@@ -267,7 +273,7 @@ func (s *Server) weatherSpots(me *Member, w WeatherWatch) []weatherSpot {
 		}
 		// The same rule as the map: only while they share their location with you.
 		// (Admin Mode adds nothing here: an adult's whereabouts are theirs to share.)
-		if !sharesLocationWith(m, me) {
+		if !mapOn || !sharesLocationWith(m, me) {
 			out = append(out, weatherSpot{Label: m.Name, Kind: "person", ID: id, Status: "unavailable"})
 			continue
 		}

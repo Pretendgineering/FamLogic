@@ -58,7 +58,7 @@ func (s *Store) StartSOSWith(id string, loc *Location, d SOSDetails) (*Member, e
 	if d.HeartRate > 20 && d.HeartRate < 250 {
 		e.HeartRate = d.HeartRate
 	}
-	if m.Loc != nil {
+	if m.Loc != nil && (s.mapOnLocked() || sosFix(m)) {
 		e.Lat, e.Lon, e.Acc = m.Loc.Lat, m.Loc.Lon, m.Loc.Accuracy
 	}
 	s.addEventLocked(e)
