@@ -22,11 +22,7 @@ object LauncherDevice {
             context.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
     }
 
-    fun hasTouch(context: Context) = context.packageManager.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
-
-    fun smallestWidthDp(context: Context) = context.resources.configuration.smallestScreenWidthDp
-
-    fun suggest(context: Context) = LauncherMode.suggest(isTv(context), hasTouch(context), smallestWidthDp(context))
+    fun suggest(context: Context) = LauncherMode.suggest(isTv(context))
 
     /**
      * The chosen mode, or null before first-time setup. A TV that was set up before the
@@ -34,7 +30,7 @@ object LauncherDevice {
      */
     fun mode(context: Context): LauncherMode? {
         val sp = settings(context)
-        LauncherMode.of(sp.getString("mode", null))?.let { return it }
+        sp.getString("mode", null)?.let { return LauncherMode.of(it) }
         if (Prefs(context).joined) {
             sp.edit().putString("mode", LauncherMode.Tv.id).apply()
             return LauncherMode.Tv
@@ -50,14 +46,27 @@ object LauncherDevice {
     fun clearMode(context: Context) { settings(context).edit().clear().apply() }
 
     /**
-     * Changing mode: forget everything kept on this device (sign-in, settings, the launcher's
-     * tiles, cached pictures), so setup starts afresh. A device signed in as itself is only its
-     * listing, so it leaves the family too. One signed in as a person never does, whatever its mode
-     * (a child's code works on a kids' tablet): leaving would delete their whole account.
+     * Called as the Launcher starts. A device set up as something this version doesn't have (one
+     * person's own tablet or phone) starts setup again. The person's account isn't touched.
+     */
+    fun start(context: Context) {
+        val stored = settings(context).getString("mode", null)
+        if (stored != null && LauncherMode.of(stored) == null) forgetHere(context)
+    }
+
+    /**
+     * Changing mode: tell the server to remove this device, then forget everything kept on it,
+     * so setup starts afresh. Only a device signed in as itself leaves the family: for a person
+     * (one set up before setup insisted on a display code), leaving would delete their account.
      */
     suspend fun forgetEverything(context: Context) {
         val prefs = Prefs(context)
         if (prefs.joined && prefs.access == "display") runCatching { Api(prefs.serverUrl, prefs.token).leave() }
+        forgetHere(context)
+    }
+
+    /** Forgets the sign-in, settings, the launcher's tiles and cached pictures, on this device only. */
+    private fun forgetHere(context: Context) {
         val dir = File(context.applicationInfo.dataDir, "shared_prefs")
         dir.listFiles()?.forEach { f ->
             val name = f.name.removeSuffix(".xml")
@@ -67,7 +76,5 @@ object LauncherDevice {
         }
         context.cacheDir.deleteRecursively()
         context.filesDir.listFiles()?.forEach { it.deleteRecursively() }
-        // The FamLogic app on this phone (if any) takes sharing and alerts back.
-        LauncherPerson.tellApp(context)
     }
 }

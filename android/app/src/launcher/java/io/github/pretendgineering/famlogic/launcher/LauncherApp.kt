@@ -33,12 +33,7 @@ internal fun LauncherApp() {
         TvScale(config.edges) {
             val m = mode
             when {
-                m == null -> ModePicker {
-                    LauncherDevice.setMode(context, it); mode = it
-                    if (!it.display) (context as? android.app.Activity)?.let { a -> toPersonHome(a, home = true) }
-                }
-                // My phone, My tablet: the phone app's screens are the home screen (they join the family themselves).
-                !m.display -> Box(Modifier.fillMaxSize().background(Color(0xFF1E1B2C)))
+                m == null -> ModePicker { LauncherDevice.setMode(context, it); mode = it }
                 !joined -> TvSetup(prefs, m, onChangeMode = { mode = null; LauncherDevice.clearMode(context) }) { joined = true }
                 else -> TvBoard(prefs, config)
             }

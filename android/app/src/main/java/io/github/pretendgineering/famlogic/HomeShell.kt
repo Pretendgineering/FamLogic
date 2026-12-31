@@ -58,7 +58,6 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Email
@@ -487,18 +486,6 @@ private fun AssistantNavBar(
                             )
                         }
                     }
-                }
-                // FamLogic Launcher as this person's home screen: Apps, the last button on the bar.
-                if (LauncherPerson.active(androidx.compose.ui.platform.LocalContext.current)) Column(
-                    Modifier.width(itemW).fillMaxHeight().upright(Upright.turn).clickable(onClickLabel = "Apps") { LauncherPerson.drawerOpen = true; if (current != Tab.Home) onTab(Tab.Home) },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                ) {
-                    val ink = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = .75f)
-                    Box(Modifier.size(width = 60.dp, height = 32.dp), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Apps, contentDescription = null, tint = ink, modifier = Modifier.size(if (big) 30.dp else 24.dp))
-                    }
-                    androidx.compose.foundation.text.BasicText("Apps", maxLines = 1, modifier = Modifier.padding(top = 2.dp),
-                        style = androidx.compose.ui.text.TextStyle(fontSize = if (big) 15.sp else 12.sp, color = ink))
                 }
             }
             // A small, still arrow at each end that has more sections past it, so it's plain the bar

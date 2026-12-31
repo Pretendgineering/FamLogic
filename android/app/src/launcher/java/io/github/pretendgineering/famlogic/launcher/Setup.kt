@@ -75,6 +75,8 @@ internal fun TvSetup(prefs: Prefs, mode: LauncherMode, onChangeMode: () -> Unit,
                     try {
                         val url = findServer(server)
                         val res = Api(url).join(code, "", "", "")
+                        // A person's code signs in as them. This is a shared device, so it isn't kept.
+                        if (res.member.access != "display") throw IllegalStateException("That code is for a person. Use a display code here, or the FamLogic app for a person.")
                         prefs.serverUrl = url
                         prefs.token = res.token
                         prefs.memberId = res.member.id

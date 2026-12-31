@@ -375,10 +375,9 @@ fun MapScreen(
     val askBackground = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         perms = PermissionState.read(context)
     }
-    var noSimSeen by remember { mutableStateOf(false) }
     // First time on this screen: ask for location straight away.
     LaunchedEffect(Unit) {
-        if (!perms.location && LauncherPerson.mayShareLocation(context)) askLocation.launch(PermissionState.foregroundPermissions())
+        if (!perms.location) askLocation.launch(PermissionState.foregroundPermissions())
         else if (Edition.GOOGLE && prefs.motionDriving && !prefs.motionAsked && !Motion.permitted(context) &&
             Edition.playServicesAvailable(context)
         ) {
@@ -663,15 +662,7 @@ fun MapScreen(
                     "Location sharing (Map) is switched off for your family, so this phone isn't sharing. Alerts still arrive.",
                     "OK",
                 ) {}
-                LauncherPerson.takenOver(context) -> Banner(
-                    "FamLogic Launcher on this phone shares your location and gets your alerts, so this app doesn't. You can uninstall this app from App info.",
-                    "App info",
-                ) { LauncherPerson.info(context, context.packageName) }
-                !LauncherPerson.mayShareLocation(context) && !noSimSeen -> Banner(
-                    "This tablet has no SIM, so it doesn't share where it is. Your phone does that.",
-                    "OK",
-                ) { noSimSeen = true }
-                !perms.location && LauncherPerson.mayShareLocation(context) -> Banner(
+                !perms.location -> Banner(
                     "FamLogic needs your location to share it with your family.",
                     "Allow",
                 ) { askLocation.launch(PermissionState.foregroundPermissions()) }

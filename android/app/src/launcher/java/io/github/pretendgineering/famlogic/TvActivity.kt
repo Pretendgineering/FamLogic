@@ -20,6 +20,7 @@ import io.github.pretendgineering.famlogic.launcher.TvSaver
 class TvActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LauncherDevice.start(this)
         ThemeState.load(this)
         Clock.learn(this)
         takeOpen(intent)
@@ -31,14 +32,6 @@ class TvActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         takeOpen(intent)
-        // My phone or My tablet: the Home button goes to the phone screens' Home.
-        if (LauncherPerson.active(this)) toPersonHome(this, home = true)
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // Back here with the phone screens closed (or after setup picked a person's mode): open them.
-        if (LauncherPerson.active(this)) toPersonHome(this, home = false)
     }
 
     override fun onDestroy() {
@@ -79,16 +72,4 @@ class TvActivity : ComponentActivity() {
         }
         return super.dispatchKeyEvent(event)
     }
-}
-
-/**
- * My phone or My tablet: the phone app's own screens (Home, the modules, Settings, joining the
- * family as a person) act as this device's home screen, with the app drawer on Home.
- */
-internal fun toPersonHome(activity: android.app.Activity, home: Boolean) {
-    val i = Intent(activity, MainActivity::class.java)
-        .putExtra(LauncherPerson.EXTRA_HOME, home)
-        .addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION)
-    activity.startActivity(i)
-    @Suppress("DEPRECATION") activity.overridePendingTransition(0, 0)
 }

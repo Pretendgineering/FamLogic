@@ -51,19 +51,24 @@
             </intent-filter>
         </activity>
 
+        <!-- The Launcher is never one person's app: anything that would open the FamLogic app's
+             screens (its icon, an alert) opens the board instead. -->
+        <activity android:name=".MainActivity" tools:node="remove" />
+        <activity-alias
+            android:name=".MainActivity"
+            android:exported="true"
+            android:targetActivity=".TvActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- (The same as the main manifest's; repeated so lint sees its type alongside this file's services.) -->
         <service
             android:name=".LocationService"
             android:exported="false"
             android:foregroundServiceType="location|remoteMessaging" />
-
-        <!-- Tells the FamLogic app on the same phone (signed with the same key) whether the
-             Launcher is this person's phone or tablet, so only one of them shares and alerts. -->
-        <provider
-            android:name=".LauncherStateProvider"
-            android:authorities="io.github.pretendgineering.famlogic.tv.state"
-            android:exported="true"
-            android:readPermission="io.github.pretendgineering.famlogic.permission.LAUNCHER_STATE" />
 
         <!-- The remote helper (see TvRemote.kt), switched on by the user in Accessibility settings. -->
         <service
