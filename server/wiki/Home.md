@@ -15,4 +15,4 @@ A self-hosted family hub. These pages come with FamLogic and are replaced when i
 - [Home care](Home-care.md): the home's upkeep, for one place or several
 - [Steward](Steward.md): the family's AI helper, and the models it can use
 
-Source: https://github.com/Pretendgineering/famlogic-prototype
+Source: https://github.com/Pretendgineering/FamLogic

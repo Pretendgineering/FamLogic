@@ -617,7 +617,7 @@ private fun AdvancedCard() {
 private fun plural(n: Int, word: String) = if (n == 1) "$n $word" else "$n ${word}s"
 
 /** Where FamLogic's source code is (the AGPL asks that users can get it). */
-const val SOURCE_URL = "https://github.com/Pretendgineering/famlogic-prototype"
+const val SOURCE_URL = "https://github.com/Pretendgineering/FamLogic"
 
 // ---------------------------------------------------------------- pages
 

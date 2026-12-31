@@ -1,5 +1,7 @@
 # Splitting FamLogic into a prototype repo and a clean v1.0 repo
 
+> **Record only.** This is the 13 December 2026 plan, with the names used then. Since 31 December 2026 the original app is `Pretendgineering/FamLogic` (called `famlogic-prototype` below) and the rebuild is `Pretendgineering/famlogic-rebuild` (called `famlogic` below). Don't follow the steps as written.
+
 Owner decision, 13 December 2026: the current repository becomes **`Pretendgineering/famlogic-prototype`**, and a new **`Pretendgineering/famlogic`** holds the clean v1.0 rebuild described in `docs/FamLogic-Rebuild.md`. No prototype code moves to the new repo.
 
 ## Why the order matters
