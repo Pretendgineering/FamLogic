@@ -34,6 +34,7 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		}
 	}
 	routinesFull := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("routines"), LevelFull) }
+	calendarEdit := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("calendar"), LevelAdd) }
 	choresFull := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("chores"), LevelFull) }
 	return map[string]func(m *Member) bool{
 		"thereabouts/view":               can("map"),
@@ -66,10 +67,11 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"calendar/view":         level("calendar", LevelView),
 		"calendar/view_3day":    can("cal_3day"),
 		"calendar/view_month":   can("cal_month"),
-		"calendar/create":       s.canEditCalendar,
-		"calendar/edit_shared":  s.canEditCalendar,
-		"calendar/delete_own":   func(m *Member) bool { return s.canEditCalendar(m) && mayDelete(m, m.ID) },
-		"calendar/manage_feeds": mayManageFeeds,
+		"calendar/create":       calendarEdit,
+		"calendar/edit_shared":  calendarEdit,
+		"calendar/delete_own":   func(m *Member) bool { return calendarEdit(m) && mayDelete(m, m.ID) },
+		"calendar/manage_feeds": parent,
+		"calendar/manage":       isAdult,
 
 		"todos/view":            level("todos", LevelView),
 		"todos/view_others":     actsForFamily,

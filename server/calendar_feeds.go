@@ -220,14 +220,12 @@ func (s *Server) feedOccurrences(from, to time.Time) []Occurrence {
 
 // ---- HTTP
 
-func mayManageFeeds(me *Member) bool { return me.ID == "admin" || me.role() == RoleParent }
-
 // GET /api/calendar/feeds
 func (s *Server) handleFeeds(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.calendarSetup(w, me) {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"feeds": s.store.Feeds(), "canManage": mayManageFeeds(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"feeds": s.store.Feeds(), "canManage": me.may("calendar/manage_feeds")})
 }
 
 // POST /api/calendar/feeds {name, url, color}: a parent adds an outside calendar.
@@ -235,7 +233,7 @@ func (s *Server) handleAddFeed(w http.ResponseWriter, r *http.Request, me *Membe
 	if !s.calendarSetup(w, me) {
 		return
 	}
-	if !mayManageFeeds(me) {
+	if !me.may("calendar/manage_feeds") {
 		writeError(w, http.StatusForbidden, "parents add outside calendars")
 		return
 	}
@@ -277,7 +275,7 @@ func (s *Server) handleDeleteFeed(w http.ResponseWriter, r *http.Request, me *Me
 	if !s.calendarSetup(w, me) {
 		return
 	}
-	if !mayManageFeeds(me) {
+	if !me.may("calendar/manage_feeds") {
 		writeError(w, http.StatusForbidden, "parents remove outside calendars")
 		return
 	}
@@ -301,7 +299,7 @@ func (s *Server) handleRefreshFeed(w http.ResponseWriter, r *http.Request, me *M
 	if !s.calendarSetup(w, me) {
 		return
 	}
-	if !mayManageFeeds(me) {
+	if !me.may("calendar/manage_feeds") {
 		writeError(w, http.StatusForbidden, "parents manage outside calendars")
 		return
 	}

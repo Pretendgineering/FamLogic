@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -463,6 +464,128 @@ func TestTodosAccess(t *testing.T) {
 			note("  for", map[bool]string{true: "themselves", false: "who they said"}[fmt.Sprint(l["who"]) == fmt.Sprint([]string{me})])
 		}
 		try("remove a list someone else made", "DELETE", family, nil)
+		return out
+	})
+}
+
+func TestCalendarAccess(t *testing.T) {
+	checkAccess(t, "calendar", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		me := a.id
+		if me == "" {
+			me = a.momID
+		}
+		day := time.Now().AddDate(0, 0, 3).Format("2006-01-02")
+		// event is one someone added, for these people.
+		event := func(token, title string, personal bool, who ...string) string {
+			st, ev := a.e.status("POST", "/api/events", token, map[string]any{"title": title, "start": day + "T10:00", "end": day + "T11:00", "who": who, "personal": personal})
+			if st != 200 {
+				a.e.t.Fatalf("event: %d %v", st, ev)
+			}
+			return "/api/events/" + ev["id"].(string)
+		}
+		family := event(a.mom, "Family", false)
+		theirs := event(a.mom, "For them", false, me)
+		others := event(a.mom, "For Teen", false, a.teenID)
+		private := event(a.dad, "Dad's own", true)
+		title, start, end, own := "Teen's own", day+"T10:00", day+"T11:00", true
+		saved, err := a.e.app.cal.save("", EventInput{Title: &title, Start: &start, End: &end, Personal: &own, By: &a.teenID}, a.e.app.store.Members())
+		if err != nil {
+			a.e.t.Fatal(err)
+		}
+		teens := "/api/events/" + saved.ID
+
+		got := try("see events", "GET", "/api/events", nil)
+		if list, ok := got["events"].([]any); ok {
+			titles := []string{}
+			for _, x := range list {
+				m := x.(map[string]any)
+				title := m["title"].(string)
+				if m["canDelete"] == true {
+					title += " (can delete)"
+				}
+				titles = append(titles, title)
+			}
+			slices.Sort(titles)
+			note("  sees", fmt.Sprint(strings.Join(titles, ", "), "; canEdit ", got["canEdit"]))
+		}
+		for _, c := range [][2]string{{"a family event", family}, {"one for them", theirs}, {"one for someone else", others}, {"a grown-up's own", private}, {"a child's own", teens}} {
+			got := try("open "+c[0], "GET", c[1], nil)
+			if got["id"] != nil {
+				note("  can delete", fmt.Sprint(got["canDelete"] == true))
+			}
+			try("  change it", "PATCH", c[1], map[string]any{"title": "Changed"})
+			try("  delete it", "DELETE", c[1], nil)
+		}
+		for _, personal := range []bool{false, true} {
+			what := map[bool]string{false: "add a family event", true: "add one of their own"}[personal]
+			body := map[string]any{"title": "New", "start": day + "T12:00", "end": day + "T13:00"}
+			if personal {
+				body["personal"] = true
+			}
+			if ev := try(what, "POST", "/api/events", body); ev["id"] != nil {
+				try("  delete it", "DELETE", "/api/events/"+ev["id"].(string), nil)
+			}
+		}
+		got = try("see outside calendars", "GET", "/api/calendar/feeds", nil)
+		if got["feeds"] != nil {
+			note("  can manage", fmt.Sprint(got["canManage"]))
+		}
+		try("add an outside calendar (the link is wrong, so 400 is a yes)", "POST", "/api/calendar/feeds", map[string]any{"name": "School", "url": "nonsense"})
+		try("refresh an outside calendar", "POST", "/api/calendar/feeds/none/refresh", nil)
+		try("remove an outside calendar", "DELETE", "/api/calendar/feeds/none", nil)
+		try("say which day the week starts on", "PUT", "/api/calendar/week-start", map[string]any{"weekStart": "mon"})
+
+		// A calendar app, signed in as them.
+		if m, ok := a.e.app.store.MemberByID(a.id); ok && !m.Display {
+			name := "actor"
+			hash, err := HashPassword("testing-only-pass")
+			if err != nil {
+				a.e.t.Fatal(err)
+			}
+			if _, err := a.e.app.store.SetCredentials(m.ID, name, hash); err != nil {
+				a.e.t.Fatal(err)
+			}
+			dav := func(what, method, path, body string) {
+				req, _ := http.NewRequest(method, a.e.srv.URL+path, strings.NewReader(body))
+				req.SetBasicAuth(name, "testing-only-pass")
+				if method == "PUT" {
+					req.Header.Set("Content-Type", "text/calendar")
+				}
+				res, err := http.DefaultClient.Do(req)
+				if err != nil {
+					a.e.t.Fatal(err)
+				}
+				defer res.Body.Close()
+				if res.StatusCode >= 300 {
+					note(what, fmt.Sprint("no:", res.StatusCode))
+					return
+				}
+				note(what, "yes")
+			}
+			ics := func(uid, title string) string {
+				d := strings.ReplaceAll(day, "-", "")
+				return "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//test//EN\r\nBEGIN:VEVENT\r\nUID:" + uid + "\r\nDTSTAMP:" + d + "T000000Z\r\nDTSTART:" + d + "T150000Z\r\nDTEND:" + d + "T160000Z\r\nSUMMARY:" + title + "\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+			}
+			base := "/dav/" + m.ID + "/calendars/"
+			againID := strings.TrimPrefix(event(a.mom, "Family again", false), "/api/events/")
+			saved, err := a.e.app.cal.event(againID, a.e.app.store.Members())
+			if err != nil {
+				a.e.t.Fatal(err)
+			}
+			again := saved.UID
+			dav("phone calendar, open", "PROPFIND", base+"family/", "")
+			dav("phone calendar, add", "PUT", base+"family/mine.ics", ics("mine", "Mine"))
+			dav("phone calendar, add their own", "PUT", base+"personal/own.ics", ics("own", "Own"))
+			dav("phone calendar, change one someone else added", "PUT", base+"family/"+again+".ics", ics(again, "Changed"))
+			dav("phone calendar, delete one someone else added", "DELETE", base+"family/"+again+".ics", "")
+			dav("phone calendar, delete one they added", "DELETE", base+"family/mine.ics", "")
+		}
 		return out
 	})
 }
