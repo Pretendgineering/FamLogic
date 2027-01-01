@@ -115,6 +115,8 @@ type policyAction struct {
 	// Always: an override can't take it from a preset that has it. A child's SOS always gets
 	// through; their SOS switch only hides the button.
 	Always bool
+	// Only: an override can give it only to these presets (nil: to any), and is ignored for others.
+	Only []string
 }
 
 type policyArea struct {
@@ -163,11 +165,12 @@ var policyAreas = []policyArea{
 		{ID: "mute", Means: "Mute chats", Presets: presetsGrownUps},
 		{ID: "show_times", Means: "See times and dates in chats", Presets: presetsNotYounger},
 		{ID: "voice", Means: "Talk instead of typing, and hear messages read aloud", Presets: presetsFamily, Apart: true},
-		{ID: "moderate", Means: "Approve, pause, block or delete chats with a child in them, and look after the family chat", Presets: presetsParents},
-		{ID: "supervise", Means: "Read the chats of children who are supervised", Presets: presetsParents},
+		{ID: "moderate", Means: "Approve, pause, block or delete chats with a child in them, and look after the family chat", Presets: presetsParents, Only: presetsGrownUps},
+		// Parents alone: a supervised child is told that it's their parents who can read.
+		{ID: "supervise", Means: "Read the chats of children who are supervised", Presets: presetsParents, Only: presetsParents},
 		// The owner's decision of 30 December 2026: on for younger children; for older children and
 		// teenagers off until it's set for that child, who is always told.
-		{ID: "supervised", Means: "Their own chats can be read by a parent", Presets: presetsYounger, Personal: true, Apart: true},
+		{ID: "supervised", Means: "Their own chats can be read by a parent", Presets: presetsYounger, Personal: true, Apart: true, Only: presetsChildren},
 	}},
 	{"calendar", "Calendar", []policyAction{
 		{ID: "view", Means: "See the calendar", Presets: presetsAll},
@@ -203,7 +206,7 @@ var policyAreas = []policyArea{
 		{ID: "create_own", Means: "Add chores for themselves", Presets: presetsNotYounger},
 		{ID: "create_shared", Means: "Add chores for anyone, with points", Presets: presetsNotYounger},
 		{ID: "edit_shared", Means: "Change and retire any chore", Presets: presetsNotYounger},
-		{ID: "trade", Means: "Trade chores with a brother or sister", Presets: presetsChildren, Personal: true},
+		{ID: "trade", Means: "Trade chores with a brother or sister", Presets: presetsChildren, Personal: true, Only: presetsChildren},
 		{ID: "undo_trade", Means: "Undo a trade", Presets: presetsParents},
 		{ID: "request_reward", Means: "Ask for a reward", Presets: presetsFamily},
 		{ID: "approve_reward", Means: "Answer when someone asks for a reward", Presets: presetsGrownUps},
@@ -330,7 +333,8 @@ func policyActionFor(area, action string) (act, opens *policyAction) {
 //  2. Admin authority in use: yes (except for what only describes the person).
 //  3. What only an admin may do: no, whatever their override says.
 //  4. They can't open the area: no, for the reason they can't.
-//  5. An override for them: what it says (it can't deny what their preset always has).
+//  5. An override for them: what it says (it can't deny what their preset always has, or give
+//     what's only for other presets).
 //  6. Their preset.
 func Decide(who PolicySubject, area, action string) Decision {
 	act, opens := policyActionFor(area, action)
@@ -354,7 +358,7 @@ func Decide(who PolicySubject, area, action string) Decision {
 // decideOne: an override if there is one, else the preset.
 func (who PolicySubject) decideOne(area string, act *policyAction) Decision {
 	inPreset := presetHas(who.Preset, area, act)
-	if o := who.Overrides[area+"/"+act.ID]; o != "" && !(act.Always && inPreset) {
+	if o := who.Overrides[area+"/"+act.ID]; o != "" && !(act.Always && inPreset) && !(o == OverrideAllow && act.Only != nil && who.Preset != PresetScreen && !slices.Contains(act.Only, who.Preset)) {
 		return Decision{o == OverrideAllow, SourceOverride} // anything but "allow" denies
 	}
 	if inPreset {

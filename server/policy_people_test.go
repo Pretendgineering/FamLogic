@@ -275,7 +275,7 @@ func TestCopiesAreNeverReplaced(t *testing.T) {
 	}
 }
 
-// Whatever changes someone's role or switches, their preset follows, and what no switch covers stays.
+// Whatever changes someone's role or switches, their preset follows, and what was set one by one stays until they start again or its level is changed.
 func TestPresetFollowsChanges(t *testing.T) {
 	s, _ := openOld(t)
 	is := func(id, preset string, overrides map[string]string) {
@@ -291,15 +291,15 @@ func TestPresetFollowsChanges(t *testing.T) {
 		}
 	}
 	s.mu.Lock()
-	s.d.Members["rowan"].Overrides = map[string]string{"chat/moderate": OverrideAllow, "thereabouts/view": OverrideDeny}
+	s.d.Members["rowan"].Exceptions = map[string]string{"board/create": OverrideAllow, "thereabouts/view": OverrideDeny}
 	s.mu.Unlock()
 	_, err := s.SetKidSettings("rowan", "", map[string]string{"thereabouts": LevelFull, "meals": LevelView}, nil, nil)
 	must(err)
-	is("rowan", PresetOlderChild, map[string]string{"chat/moderate": OverrideAllow,
+	is("rowan", PresetOlderChild, map[string]string{"board/create": OverrideAllow,
 		"meals/edit_plan": OverrideDeny, "meals/edit_pantry": OverrideDeny, "meals/create": OverrideDeny, "meals/edit_own": OverrideDeny, "meals/edit_shared": OverrideDeny})
 	_, err = s.SetKidSettings("rowan", "teen", nil, nil, nil)
 	must(err)
-	is("rowan", PresetTeenager, map[string]string{"chat/moderate": OverrideAllow})
+	is("rowan", PresetTeenager, nil) // started again from the teen defaults
 	must(s.SetAccess("willow", AccessGrandparent, true))
 	is("willow", PresetGrandparent, nil)
 	must(s.SetAccess("willow", AccessOlderChild, true))

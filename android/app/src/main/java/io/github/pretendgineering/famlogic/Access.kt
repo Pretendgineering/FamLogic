@@ -14,6 +14,8 @@ import androidx.compose.runtime.setValue
 object Access {
     /** Sections and features switched on for a child; null = an adult (or not heard yet): everything. */
     var allowed by mutableStateOf<Set<String>?>(null)
+    /** What an admin has taken from a grown-up, by the same names ("level:meals:view" for a lower level). */
+    var denied by mutableStateOf<Set<String>>(emptySet())
     var preset by mutableStateOf("")
     /** Home screen tiles, in order; empty = the default for this person. */
     var home by mutableStateOf<List<String>>(emptyList())
@@ -34,10 +36,16 @@ object Access {
     var unlockedUntil by mutableStateOf(0L)
     var canSignIn by mutableStateOf(true)
 
-    fun can(id: String): Boolean = allowed?.contains(id) ?: true
+    fun can(id: String): Boolean = if (isChild) allowed?.contains(id) ?: true else id !in denied
 
-    /** A module's level for a child: off, view, add or full ("full" for everyone else). */
+    /** What [levels] (module to level) and [switches] take away: what's off, and "level:<module>:<level>" below full. */
+    fun deniedIn(levels: Map<String, String>, switches: Map<String, Boolean>): Set<String> =
+        levels.filterValues { it == "off" }.keys + switches.filterValues { !it }.keys +
+            levels.filterValues { it.isNotEmpty() && it != "full" }.map { (m, l) -> "level:$m:$l" }
+
+    /** A module's level for a child: off, view, add or full ("full" for everyone else, unless an admin set less). */
     fun level(module: String): String {
+        if (!isChild) return denied.firstOrNull { it.startsWith("level:$module:") }?.substringAfterLast(':') ?: "full"
         val a = allowed ?: return "full"
         return a.firstOrNull { it.startsWith("level:$module:") }?.substringAfterLast(':') ?: if (module in a) "full" else "full"
     }
@@ -62,6 +70,7 @@ object Access {
         pictures = p.pictureIcons
         canSignIn = p.canUsePassword
         allowed = if (isChild) p.kidAllowed else null
+        denied = if (isChild) emptySet() else p.denied
         preset = p.kidPreset
         home = p.homeTiles
         homeSet = p.homeSet || home.isNotEmpty()
@@ -73,6 +82,7 @@ object Access {
     fun update(context: Context, res: MembersResponse) {
         val p = Prefs(context)
         p.kidAllowed = res.kidAllowed
+        p.denied = res.denied
         p.kidPreset = res.kidPreset
         p.homeTiles = res.home.orEmpty()
         p.homeSet = res.home != null

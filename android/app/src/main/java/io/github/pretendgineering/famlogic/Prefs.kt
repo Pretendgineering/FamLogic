@@ -244,6 +244,11 @@ class Prefs(context: Context) {
         get() = sp.getStringSet("server_features", null) ?: emptySet()
         set(v) = sp.edit { putStringSet("server_features", v) }
 
+    /** What's been taken from a grown-up (see Access.denied). */
+    var denied: Set<String>
+        get() = sp.getStringSet("denied", null) ?: emptySet()
+        set(v) = sp.edit { putStringSet("denied", v) }
+
     /** A child's switched-on sections and features (see Access); empty until the server says. */
     var kidAllowed: Set<String>?
         get() = if (sp.contains("kid_allowed")) sp.getStringSet("kid_allowed", emptySet()) else null

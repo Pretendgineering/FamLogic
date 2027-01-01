@@ -396,6 +396,10 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("POST /api/members/{id}/kid", s.device(s.handleKidSettings)) // for clients that can't send PUT
 	mux.HandleFunc("POST /api/members/{id}/unlock", s.device(s.handleUnlock))
 	mux.HandleFunc("POST /api/admin/members/{id}/unlock", s.admin(s.handleAdminUnlock))
+	mux.HandleFunc("GET /api/members/{id}/permissions", s.device(s.handlePermissions))
+	mux.HandleFunc("PUT /api/members/{id}/permissions", s.device(s.handlePermissions))
+	mux.HandleFunc("GET /api/admin/members/{id}/permissions", s.phoneAdmin(s.permissionsHTTP))
+	mux.HandleFunc("PUT /api/admin/members/{id}/permissions", s.phoneAdmin(s.permissionsHTTP))
 	mux.HandleFunc("GET /api/admin/members/{id}/kid", s.phoneAdmin(s.kidSettingsHTTP))
 	mux.HandleFunc("PUT /api/admin/members/{id}/kid", s.phoneAdmin(s.kidSettingsHTTP))
 	mux.HandleFunc("PATCH /api/admin/members/{id}", s.phoneAdmin(s.handleAdminPatchMember))
@@ -956,7 +960,7 @@ func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request, me *Membe
 			"username":        me.Username,
 			"hasPassword":     me.PasswordHash != "",
 			"access":          me.access(),
-			"kid":             me.kidSettings(), // what this person may use (all on for adults)
+			"kid":             me.appAccess(), // what this person may use
 			"home":            me.Home,
 			"appPrefs":        me.AppPrefs,
 			"stewardVoice":    me.StewardVoice,

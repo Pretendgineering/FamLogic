@@ -135,6 +135,8 @@ type Member struct {
 	// step with the role and switches on every save (policy_people.go).
 	Preset    string            `json:"preset,omitempty"`
 	Overrides map[string]string `json:"overrides,omitempty"`
+	// What was set for them one by one (exceptions.go). Overrides includes it.
+	Exceptions map[string]string `json:"exceptions,omitempty"`
 	// A family display (Family display): a wall tablet or TV signed in as itself.
 	Display bool `json:"display,omitempty"`
 	// Weather Alerts: what this person watches (weather_alerts.go).
