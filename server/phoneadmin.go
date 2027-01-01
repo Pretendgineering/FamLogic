@@ -45,6 +45,10 @@ func (s *Server) phoneAdmin(h http.HandlerFunc) http.HandlerFunc {
 			writeError(w, http.StatusForbidden, "switch on Admin Mode to manage people")
 			return
 		}
+		if !s.inAdminMode(w, r, me) {
+			writeError(w, http.StatusForbidden, "Admin Mode has ended. Switch it on again with your password.")
+			return
+		}
 		if s.moduleOff(w, r) {
 			return
 		}

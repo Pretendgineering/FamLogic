@@ -128,7 +128,8 @@ chat messages: your own, or parents in a chat with a child).
 
 An admin uses their admin authority only in **Admin Mode**; with it off they're like any
 grown-up. Turn it on in the app (Settings → You, or the To-Do page) or the console (Home, next
-to "Logged in as", or the To-Do page). While it's on, a banner says so on every screen, with a
+to "Logged in as", or the To-Do page). It asks for your password, counts for that phone or browser
+only, and ends by itself after half an hour. While it's on, a banner says so on every screen, with a
 button to turn it off; it also ends when the app or browser tab is closed. In Admin Mode an admin
 also sees and manages children's own To-Do lists (older children and teens too), each labelled
 with whose it is, and can delete what others added to the family's and children's things (see
@@ -137,7 +138,8 @@ To-Do list and their own place reminders aren't shown, changed or deleted by an 
 Mode or not. Being an admin isn't a key to other grown-ups' private things.
 
 The server checks it on every request: clients send the `X-Admin-Mode: 1` header (or
-`?adminMode=1`). To-Do refuses it (403) from anyone who isn't an admin; elsewhere it simply gives
+`?adminMode=1`) after `POST /api/me/admin-mode {password}` from the same sign-in, and a reply
+carries `X-Admin-Mode: ended` once that has run out. To-Do refuses it (403) from anyone who isn't an admin; elsewhere it simply gives
 them nothing more. Steward goes by it too: it acts in Admin Mode only when the person asking is
 in it (for example, to set a reminder for a child or for everyone), and its note tools open only
 the notes the person could see in the app (not someone else's own list, and not the budget for

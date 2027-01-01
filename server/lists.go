@@ -1022,7 +1022,7 @@ func displayItems(display *Member, l List, members []Member) List {
 // Admin Mode: an admin sees and manages everyone's own things (labelled by person) only when
 // they ask for it, so their usual view is their own, like anyone's. Clients ask with the
 // X-Admin-Mode: 1 header (or ?adminMode=1). Asked for by someone who isn't an admin, it's
-// refused, never quietly ignored. Without it nothing changes for anyone else.
+// refused, never quietly ignored; so is asking once it has ended (admin_mode.go). Without it nothing changes for anyone else.
 func adminModeAsked(r *http.Request) bool {
 	return r.Header.Get("X-Admin-Mode") == "1" || r.URL.Query().Get("adminMode") == "1"
 }
@@ -1035,6 +1035,10 @@ func adminModeFor(w http.ResponseWriter, r *http.Request, me *Member) (on, ok bo
 	}
 	if !isFamilyAdmin(me) {
 		writeError(w, http.StatusForbidden, "Admin Mode is only for admins")
+		return false, false
+	}
+	if !me.adminMode && me.ID != "admin" {
+		writeError(w, http.StatusForbidden, "Admin Mode isn't on. Switch it on with your password.")
 		return false, false
 	}
 	return true, true

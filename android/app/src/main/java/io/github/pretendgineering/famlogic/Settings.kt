@@ -201,7 +201,7 @@ fun SettingsScreen(
                 }
                 SettingsPage.You -> {
                     IconCard(prefs, members.find { it.id == myId }, supports("emoji"), onProfileChanged)
-                    if (prefs.access == "admin") AdminModeCard()
+                    if (prefs.access == "admin") AdminModeCard(prefs)
                     // The voice your messages are read in is an admin's choice; Steward's voice is yours.
                     if (supports("voice-tts")) ReadingVoiceCard(prefs, members.find { it.id == myId }?.voice.orEmpty(), prefs.access == "admin", onProfileChanged)
                     if (supports("voice-tts") && prefs.access != "dependent") StewardVoiceCard(prefs, members.find { it.id == myId }?.stewardVoice.orEmpty(), onProfileChanged)
@@ -1636,18 +1636,19 @@ private fun AccessSummaryCard(prefs: Prefs) {
 }
 
 @Composable
-private fun AdminModeCard() {
+private fun AdminModeCard(prefs: Prefs) {
+    val scope = rememberCoroutineScope()
     SettingsCard {
         Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Admin Mode", style = MaterialTheme.typography.titleMedium)
                 Text(
                     "On: you manage children's things (not teens' own checklists) and can remove what others added. " +
-                        "Other grown-ups' own things stay private. Turns off when the app closes.",
+                        "Other grown-ups' own things stay private. It takes your password, and turns off after half an hour or when the app closes.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            Switch(checked = AdminMode.on, onCheckedChange = { AdminMode.on = it })
+            Switch(checked = AdminMode.on, onCheckedChange = { if (it) AdminMode.ask() else scope.launch { AdminMode.leave(prefs) } })
         }
     }
 }

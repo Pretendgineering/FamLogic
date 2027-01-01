@@ -166,11 +166,27 @@ data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canA
  * grown-up: To-Do shows their own lists and the shared ones, and they delete only what they added.
  * On, To-Do also shows children's own checklists (with whose each is), and they can delete what others
  * added to the family's and children's things, everywhere (Steward too). Another grown-up's own
- * things stay theirs, Admin Mode or not. It lasts until turned off or the app is closed; a banner
- * shows while it's on, and the server checks it on every request.
+ * things stay theirs, Admin Mode or not. It takes their password (AdminModeHost asks), and lasts until
+ * turned off, the app is closed or its time is up; a banner shows while it's on, and the server checks
+ * it on every request.
  */
 object AdminMode {
     var on by mutableStateOf(false)
+    /** The password is being asked for. */
+    var asking by mutableStateOf(false)
+    /** How long it lasts from when it was switched on, as the server said. */
+    var seconds by mutableStateOf(0)
+
+    fun ask() { asking = true }
+    suspend fun enter(prefs: Prefs, password: String) {
+        seconds = Api(prefs.serverUrl, prefs.token).enterAdminMode(password)
+        on = true; asking = false
+    }
+    /** Off here at once, and the server is told. */
+    suspend fun leave(prefs: Prefs) {
+        on = false
+        runCatching { Api(prefs.serverUrl, prefs.token).leaveAdminMode() }
+    }
 }
 
 private fun parseList(o: JSONObject): FamilyList {
@@ -320,7 +336,7 @@ fun ListsScreen(prefs: Prefs, openList: String? = null) {
                 title = { Text(Access.name("todos")) },
                 actions = {
                     LocalTasksFilter.current?.invoke()
-                    if (data?.canAdminMode == true) TextButton(onClick = { AdminMode.on = !AdminMode.on; scope.launch { OddsEnds.refresh(prefs) } }) {
+                    if (data?.canAdminMode == true) TextButton(onClick = { if (AdminMode.on) scope.launch { AdminMode.leave(prefs); OddsEnds.refresh(prefs) } else AdminMode.ask() }) {
                         Text(if (AdminMode.on) "Leave Admin Mode" else "Admin Mode")
                     }
                 },

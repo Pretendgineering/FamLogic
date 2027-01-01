@@ -46,9 +46,10 @@ type Server struct {
 	store     *Store
 	static    fs.FS
 
-	loginMu sync.Mutex    // serialises failed logins so guessing is slow
-	limiter *loginLimiter // locks a username after repeated wrong passwords
-	geo     *geocoder     // address search for fences
+	loginMu    sync.Mutex // serialises failed logins so guessing is slow
+	adminModes adminModes
+	limiter    *loginLimiter // locks a username after repeated wrong passwords
+	geo        *geocoder     // address search for fences
 
 	indexSeen *indexDeliveries // Index 01 ring deliveries already handled
 	chat      *ChatStore       // nil if the chat database couldn't be opened
@@ -88,6 +89,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/invites/{code}", s.handleInviteInfo)
 	mux.HandleFunc("POST /api/signin", s.handleSignIn)
 	mux.HandleFunc("POST /api/me/password", s.device(s.handleSetPassword))
+	mux.HandleFunc("POST /api/me/admin-mode", s.device(s.handleAdminMode))
+	mux.HandleFunc("DELETE /api/me/admin-mode", s.device(s.handleAdminMode))
 	mux.HandleFunc("POST /api/me/circles/join", s.device(s.handleJoinCircle))
 	mux.HandleFunc("GET /api/members/{id}/trail", s.device(s.handleTrail))
 	mux.HandleFunc("GET /api/members/{id}/trips", s.device(s.handleTrips))
@@ -599,12 +602,12 @@ func (s *Server) device(h deviceHandler) http.HandlerFunc {
 		if !ok {
 			// A parent logged in to the web console uses the same API as their phone.
 			if sess := s.session(r); sess.Member != nil {
-				h(w, r, withAdminMode(r, sess.Member))
+				h(w, r, s.withAdminMode(w, r, sess.Member))
 				return
 			} else if sess.Valid() && sess.Owner {
 				// The admin password acts as the main admin's own member, once linked.
 				if m := s.ownerAsMember(); m != nil {
-					h(w, r, withAdminMode(r, m))
+					h(w, r, s.withAdminMode(w, r, m))
 					return
 				}
 			}
@@ -632,7 +635,7 @@ func (s *Server) device(h deviceHandler) http.HandlerFunc {
 			writeError(w, http.StatusForbidden, why)
 			return
 		}
-		h(w, r.WithContext(context.WithValue(r.Context(), deviceKey{}, devID)), withAdminMode(r, me))
+		h(w, r.WithContext(context.WithValue(r.Context(), deviceKey{}, devID)), s.withAdminMode(w, r, me))
 	}
 }
 
@@ -739,6 +742,9 @@ func (s *Server) handleJoin(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		m, token, err := s.store.RedeemReset(req.Code, username, hash)
+		if err == nil {
+			s.adminModes.endFor(m.ID)
+		}
 		s.writeAccountResult(w, m, token, err)
 		return
 	}
@@ -919,6 +925,7 @@ func (s *Server) handleSetPassword(w http.ResponseWriter, r *http.Request, me *M
 	case err != nil:
 		writeError(w, http.StatusBadRequest, capitalize(err.Error()))
 	default:
+		s.adminModes.endFor(m.ID)
 		writeJSON(w, http.StatusOK, map[string]any{"username": m.Username, "hasPassword": true})
 	}
 }
@@ -1671,6 +1678,7 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request) {
+	s.adminModes.end(signInKey(r))
 	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: "", Path: "/", MaxAge: -1, HttpOnly: true})
 	w.WriteHeader(http.StatusNoContent)
 }
