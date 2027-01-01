@@ -66,6 +66,7 @@ var kidLevelRules = []kidLevelRule{
 	{"todos/edit_items", LevelAdd, ""},
 	{"todos/edit_shared", LevelFull, ""},
 	{"todos/share", LevelAdd, ""},
+	{"todos/edit_given", LevelAdd, levelNever},
 	{"todos/delete_own", LevelAdd, ""},
 	{"chores/view", LevelView, ""},
 	{"chores/view_all", LevelView, LevelFull},

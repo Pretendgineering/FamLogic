@@ -7,7 +7,7 @@ import "slices"
 //
 // A module asks with me.may("chores/complete") (policy_people.go). The modules move over one at a
 // time; those that haven't still ask level(), can() and role() (kids.go, roles.go), and
-// policy_test.go keeps this table equal to what those answer. Moved so far: Chores, Routines.
+// policy_test.go keeps this table equal to what those answer. Moved so far: Tasks (Chores, Routines, To-dos).
 // See docs/handoff/01-accounts-and-roles.md.
 //
 // How it works:
@@ -42,6 +42,7 @@ const PresetScreen = "screen"
 // shows at all is set per screen (display_access.go).
 var screenPermissions = []string{
 	"chores/view", "chores/view_all", "chores/complete", "chores/complete_others", "chores/request_reward", "chores/trade",
+	"todos/view", "todos/view_others", "todos/complete", "todos/complete_others",
 	"routines/view", "routines/view_all", "routines/complete", "routines/complete_others",
 }
 
@@ -168,11 +169,13 @@ var policyAreas = []policyArea{
 		{ID: "view", Means: "See the family's lists and their own", Presets: presetsFamily},
 		{ID: "view_others", Means: "See lists given to other people (never someone's own list)", Presets: presetsGrownUps},
 		{ID: "complete", Means: "Tick things off", Presets: presetsFamily},
+		{ID: "complete_others", Means: "Tick something off for someone else", Presets: presetsGrownUps},
 		{ID: "create_own", Means: "Make a to-do list of their own", Presets: presetsNotYounger},
 		{ID: "create_shared", Means: "Make lists for the family or other people", Presets: presetsNotYounger},
 		{ID: "edit_items", Means: "Add and change things on lists they can see", Presets: presetsNotYounger},
 		{ID: "edit_shared", Means: "Change a list itself: its name, kind and who it's for", Presets: presetsNotYounger},
 		{ID: "share", Means: "Share their own list with someone", Presets: presetsNotYounger},
+		{ID: "edit_given", Means: "Change someone's own list when it's shared with them to change", Presets: presetsNotYounger},
 		{ID: "set_points", Means: "Put points on things", Presets: presetsParents},
 		{ID: "delete_own", Means: "Delete what they added", Presets: presetsNotYounger},
 		{ID: "delete_shared", Means: "Delete what someone else added", AdminOnly: true},

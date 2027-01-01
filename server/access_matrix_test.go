@@ -324,6 +324,149 @@ func TestRoutinesAccess(t *testing.T) {
 	})
 }
 
+func TestTodosAccess(t *testing.T) {
+	checkAccess(t, "todos", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		me := a.id
+		if me == "" {
+			me = a.momID
+		}
+		// add puts an item on a list as someone, and says where it is.
+		add := func(token, list, text string) string {
+			st, l := a.e.status("POST", list+"/items", token, map[string]any{"text": text})
+			if st != 200 {
+				a.e.t.Fatalf("item on %s: %d %v", list, st, l)
+			}
+			items := l["items"].([]any)
+			return list + "/items/" + items[len(items)-1].(map[string]any)["id"].(string)
+		}
+		list := func(title, kind string, who ...string) string {
+			return "/api/lists/" + a.asMom("POST", "/api/lists", map[string]any{"title": title, "kind": kind, "who": who})["id"].(string)
+		}
+		own := func(id string) string {
+			m, _ := a.e.app.store.MemberByID(id)
+			l, err := a.e.app.personalList(m)
+			if err != nil {
+				return ""
+			}
+			return "/api/lists/" + l.ID
+		}
+		family := list("Packing", "list")
+		both := list("For both", "todos", me, a.teenID)
+		teens := list("For the children", "todos", a.teenID, a.kidID)
+		for _, l := range []string{family, both, teens} {
+			add(a.mom, l, "First")
+		}
+		if st, _ := a.e.status("PUT", both+"/each", a.mom, map[string]any{"each": true}); st != 200 {
+			a.e.t.Fatal(st)
+		}
+		own(a.dadID)
+		dads, teensOwn := own(a.dadID), own(a.teenID)
+		add(a.dad, dads, "Private")
+		add(a.teen, teensOwn, "Private")
+		// Two more own lists, shared with them to look at and to change.
+		look, change := own(a.momID), own(a.kidID)
+		shareWith := func(list, how string) {
+			id := strings.TrimPrefix(list, "/api/lists/")
+			view, edit := []string{me}, []string{}
+			if how == "edit" {
+				view, edit = edit, view
+			}
+			if _, err := a.e.app.lists.setShare(id, view, edit, a.e.app.store.Members()); err != nil {
+				a.e.t.Fatal(err)
+			}
+		}
+		if a.id != "" {
+			shareWith(look, "view")
+			shareWith(change, "edit")
+		}
+
+		got := try("see lists", "GET", "/api/lists", nil)
+		if ls, ok := got["lists"].([]any); ok {
+			titles := []string{}
+			for _, l := range ls {
+				m := l.(map[string]any)
+				title := m["title"].(string)
+				if m["personal"] == true {
+					title += "'s own"
+				}
+				if how, _ := m["access"].(string); how != "" {
+					title += " (" + how + ")"
+				}
+				if m["canDelete"] == true {
+					title += " (can delete)"
+				}
+				titles = append(titles, title)
+			}
+			slices.Sort(titles)
+			note("  sees", strings.Join(titles, ", "))
+			note("  told", fmt.Sprint("level ", got["level"], " canEdit ", got["canEdit"], " canAdd ", got["canAdd"], " canPoints ", got["canPoints"], " canAdminMode ", got["canAdminMode"]))
+		}
+		tick, words := map[string]any{"done": true}, map[string]any{"text": "Changed"}
+		for _, c := range [][2]string{{"the family's list", family}, {"a list for them and someone else", both}, {"a list for other people", teens}, {"a grown-up's own list", dads}, {"a child's own list", teensOwn}, {"a list shared to look at", look}, {"a list shared to change", change}} {
+			var item string
+			switch c[1] {
+			case dads:
+				item = add(a.dad, c[1], "To tick")
+			case teensOwn:
+				item = add(a.teen, c[1], "To tick")
+			case change:
+				l, err := a.e.app.lists.addItem(strings.TrimPrefix(change, "/api/lists/"), "To tick", "", "", "", a.e.app.store.Members())
+				if err != nil {
+					a.e.t.Fatal(err)
+				}
+				item = change + "/items/" + l.Items[len(l.Items)-1].ID
+			default:
+				item = add(a.mom, c[1], "To tick")
+			}
+			try("tick on "+c[0], "PATCH", item, tick)
+			try("  add to it", "POST", c[1]+"/items", map[string]any{"text": "Mine"})
+			try("  change what's on it", "PATCH", item, words)
+		}
+		item := add(a.mom, both, "Each")
+		try("tick for someone else", "PATCH", item, map[string]any{"done": true, "for": a.teenID})
+		try("remove what someone else added", "DELETE", add(a.mom, family, "Mom's"), nil)
+		if st, l := a.ask("POST", family+"/items", map[string]any{"text": "Their own"}); st == "yes" {
+			items := l["items"].([]any)
+			try("remove what they added", "DELETE", family+"/items/"+items[len(items)-1].(map[string]any)["id"].(string), nil)
+		}
+		for _, who := range []string{me, a.teenID} {
+			what := "make a list from what they added for " + map[bool]string{true: "themselves", false: "someone else"}[who == me]
+			if st, l := a.ask("POST", family+"/items", map[string]any{"text": "Big job", "who": who}); st == "yes" {
+				items := l["items"].([]any)
+				got := try(what, "POST", family+"/items/"+items[len(items)-1].(map[string]any)["id"].(string)+"/list", nil)
+				if made, ok := got["list"].(map[string]any); ok {
+					note("  kind", fmt.Sprint(made["kind"]))
+				}
+			}
+		}
+		try("clear ticked", "POST", family+"/clear", nil)
+		try("put points on an item", "POST", family+"/items", map[string]any{"text": "Paid", "points": 2})
+		try("put points on a list", "PUT", family+"/points", map[string]any{"points": 2})
+		try("rename a list", "PATCH", family, map[string]any{"title": "Packing now"})
+		try("have each person do a list", "PUT", teens+"/each", map[string]any{"each": true})
+		try("say when a list ends", "PUT", family+"/start", map[string]any{"ends": "2040-01-01"})
+		try("pin a list", "PUT", family+"/pin", map[string]any{"pinned": true})
+		if mine := own(me); mine != "" {
+			try("share their own list", "PUT", mine+"/sharing", map[string]any{"view": []string{a.dadID}})
+			try("share someone else's", "PUT", dads+"/sharing", map[string]any{"view": []string{me}})
+		}
+		if l := try("make a family list", "POST", "/api/lists", map[string]any{"title": "New", "kind": "list"}); l["id"] != nil {
+			try("remove a list they made", "DELETE", "/api/lists/"+l["id"].(string), nil)
+		}
+		if l := try("make to-dos for someone else", "POST", "/api/lists", map[string]any{"title": "New 2", "kind": "todos", "who": []string{a.kidID}}); l["who"] != nil {
+			note("  for", map[bool]string{true: "themselves", false: "who they said"}[fmt.Sprint(l["who"]) == fmt.Sprint([]string{me})])
+		}
+		try("remove a list someone else made", "DELETE", family, nil)
+		return out
+	})
+}
+
 // What's set for one person decides, whatever their role: the routes ask nothing else.
 func TestOverridesReachTheRoutes(t *testing.T) {
 	f := newChatFamily(t)

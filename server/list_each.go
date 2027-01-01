@@ -46,7 +46,7 @@ func eachPerson(me *Member, l List, it ListItem, forWho string) (person string, 
 	}
 	switch {
 	case forWho != "" && forWho != me.ID:
-		if !actsForFamily(me) || !slices.Contains(l.Who, forWho) {
+		if !me.may("todos/complete_others") || !slices.Contains(l.Who, forWho) {
 			return "", false, "you tick it for yourself (a grown-up can for anyone it's for)"
 		}
 		return forWho, true, ""
@@ -82,7 +82,7 @@ func (s *Server) handleListEach(w http.ResponseWriter, r *http.Request, me *Memb
 	if !ok || !sharedMayChange(w, l) {
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelFull) {
+	if !me.may("todos/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}

@@ -47,9 +47,9 @@ func shareGrant(me *Member, l List) string {
 	return ""
 }
 
-// mayEditShared: whether a role lets someone change a list shared with them (see the top).
+// mayEditShared: whether their preset lets someone change a list shared with them (see the top).
 func mayEditShared(m *Member) bool {
-	return isAdult(m) || (m.access() != AccessYoungerChild && levelAtLeast(m.level("todos"), LevelAdd))
+	return m.may("todos/edit_given")
 }
 
 // shareView fills in, for the person asking, how they have l: Access when only through a share;
@@ -103,7 +103,7 @@ func (s *Server) handleShareList(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusForbidden, "only the person whose own list it is can share it")
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
+	if !me.may("todos/share") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
