@@ -7,7 +7,7 @@ import "slices"
 //
 // A module asks with me.may("chores/complete") (policy_people.go). The modules move over one at a
 // time; those that haven't still ask level(), can() and role() (kids.go, roles.go), and
-// policy_test.go keeps this table equal to what those answer. Moved so far: Tasks (Chores, Routines, To-dos), Calendar, Meals.
+// policy_test.go keeps this table equal to what those answer. Moved so far: Tasks (Chores, Routines, To-dos), Calendar, Meals, Profiles.
 // See docs/handoff/01-accounts-and-roles.md.
 //
 // How it works:
@@ -43,6 +43,7 @@ const PresetScreen = "screen"
 var screenPermissions = []string{
 	"calendar/view",
 	"meals/view", "meals/shop",
+	"profiles/view", "profiles/edit_own", // its own note, which nobody sees
 	"chores/view", "chores/view_all", "chores/complete", "chores/complete_others", "chores/request_reward", "chores/trade",
 	"todos/view", "todos/view_others", "todos/complete", "todos/complete_others",
 	"routines/view", "routines/view_all", "routines/complete", "routines/complete_others",

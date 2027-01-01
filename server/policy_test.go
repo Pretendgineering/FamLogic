@@ -138,9 +138,11 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"ledger/edit_shared": isAdult,
 
 		"profiles/view":          level("profiles", LevelView),
-		"profiles/edit_own":      func(m *Member) bool { return s.canEditProfile(m, m) },
-		"profiles/edit_children": func(m *Member) bool { return s.canEditProfile(m, &Member{ID: "someone", Role: RoleChild}) },
-		"profiles/edit_shared":   canEditCards,
+		"profiles/edit_own":      func(m *Member) bool { return m.access() != AccessYoungerChild },
+		"profiles/edit_children": parent,
+		"profiles/edit_shared": func(m *Member) bool {
+			return !m.Display && m.access() != AccessYoungerChild && m.level("profiles") != LevelView
+		},
 
 		"meetings/view":        level("meetings", LevelView),
 		"meetings/vote":        level("meetings", LevelView),

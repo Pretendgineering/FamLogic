@@ -1,0 +1,390 @@
+parent
+  see profiles: yes
+    told they can change: themselves, a teenager, a younger child, someone without the app
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: yes
+  change a younger child: yes
+  change someone without the app: yes
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+grandparent
+  see profiles: yes
+    told they can change: themselves
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+display
+  see profiles: yes
+    told they can change: 
+    and the cards: false
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+admin
+  see profiles: yes
+    told they can change: themselves, a teenager, a younger child, someone without the app
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: yes
+  change a younger child: yes
+  change someone without the app: yes
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+console
+  see profiles: yes
+    told they can change: a parent, a grandparent, a teenager, a younger child, someone without the app
+    and the cards: true
+  change a parent: yes
+  change a grandparent: yes
+  change a teenager: yes
+  change a younger child: yes
+  change someone without the app: yes
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+agent
+  see profiles: yes
+    told they can change: a teenager, a younger child, someone without the app
+    and the cards: true
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: yes
+  change a younger child: yes
+  change someone without the app: yes
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+display off
+  see profiles: no:403
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+display view
+  see profiles: yes
+    told they can change: 
+    and the cards: false
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+display add
+  see profiles: yes
+    told they can change: 
+    and the cards: false
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+display full
+  see profiles: yes
+    told they can change: 
+    and the cards: false
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+younger
+  see profiles: yes
+    told they can change: 
+    and the cards: false
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+younger off
+  see profiles: no:403
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+younger view
+  see profiles: yes
+    told they can change: 
+    and the cards: false
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+younger add
+  see profiles: yes
+    told they can change: 
+    and the cards: false
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+younger full
+  see profiles: yes
+    told they can change: 
+    and the cards: false
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+older
+  see profiles: yes
+    told they can change: themselves
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+older off
+  see profiles: no:403
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+older view
+  see profiles: yes
+    told they can change: themselves
+    and the cards: false
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+older add
+  see profiles: yes
+    told they can change: themselves
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+older full
+  see profiles: yes
+    told they can change: themselves
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+teenager
+  see profiles: yes
+    told they can change: themselves
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+teenager off
+  see profiles: no:403
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+teenager view
+  see profiles: yes
+    told they can change: themselves
+    and the cards: false
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
+teenager add
+  see profiles: yes
+    told they can change: themselves
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
+teenager full
+  see profiles: yes
+    told they can change: themselves
+    and the cards: true
+  change themselves: yes
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: yes
+    change one: yes
+    remove one: yes
+  add a contact: yes
+    change one: yes
+    remove one: yes
