@@ -118,7 +118,7 @@ func (m *Member) dropLevelExceptions(module string) {
 // appAccess is what someone's app shows and hides by: their levels and switches, with their
 // exceptions worked in. The server refuses what it should whatever an app shows.
 func (m *Member) appAccess() kidView {
-	v := m.kidSettings()
+	v := m.kidShown()
 	if m.role() == RoleFriend { // most of it isn't theirs, so all of it is worked out
 		for _, area := range policyAreas {
 			if slices.ContainsFunc(allModules, func(x Module) bool { return x.ID == area.ID }) {
@@ -129,7 +129,26 @@ func (m *Member) appAccess() kidView {
 			v.Features[sw] = m.may(p)
 		}
 	}
-	for p := range m.Exceptions {
+	m.showAs(&v, m.Exceptions)
+	if m.role() != RoleChild {
+		m.showAs(&v, m.PresetChanges)
+	}
+	return v
+}
+
+// kidShown is a child's levels and switches with what a preset of the family's own gives them,
+// where a parent hasn't chosen since.
+func (m *Member) kidShown() kidView {
+	v := m.kidSettings()
+	if m.role() == RoleChild {
+		m.showAs(&v, m.underSwitches())
+	}
+	return v
+}
+
+// showAs puts what someone may do in v, for the permissions in changed.
+func (m *Member) showAs(v *kidView, changed map[string]string) {
+	for p := range changed {
 		area, action, _ := strings.Cut(p, "/")
 		if sw := switchOf(p); sw != "" {
 			v.Features[sw] = m.may(p)
@@ -146,7 +165,6 @@ func (m *Member) appAccess() kidView {
 		}
 	}
 	v.Sections["map"], v.Sections["chat"] = v.Modules["thereabouts"] != LevelOff, v.Modules["chat"] != LevelOff
-	return v
 }
 
 // levelShown: the highest level with something at it they may do, so nothing they have is hidden.
@@ -180,6 +198,41 @@ type personArea struct {
 	Permissions []personPermission `json:"permissions"`
 }
 
+// permissionAreas is every permission that can be changed, for someone: who they are now, as usual,
+// and what's set.
+func (s *Server) permissionAreas(who, usual PolicySubject, set map[string]string) []personArea {
+	on := s.store.Modules().Enabled
+	var areas []personArea
+	for _, area := range policyAreas {
+		isModule := slices.ContainsFunc(allModules, func(x Module) bool { return x.ID == area.ID })
+		a := personArea{ID: area.ID, Name: area.Name, Off: isModule && !on[area.ID]}
+		for _, act := range area.Actions {
+			if act.AdminOnly {
+				continue // nothing here can change it
+			}
+			how := set[area.ID+"/"+act.ID]
+			if how == OverrideDeny && !act.mayTake(area.ID, who.Preset) {
+				how = "" // an SOS switched off only hides the button
+			}
+			a.Permissions = append(a.Permissions, personPermission{
+				EffectivePermission: EffectivePermission{area.ID, act.ID, act.Means, Decide(who, area.ID, act.ID)},
+				Usual:               Decide(usual, area.ID, act.ID).Allowed, Set: how,
+				CanAllow: act.mayGive(who.Preset), CanDeny: act.mayTake(area.ID, who.Preset),
+			})
+		}
+		areas = append(areas, a)
+	}
+	return areas
+}
+
+// presetName is what the preset someone follows is called.
+func (m *Member) presetName() string {
+	if m.PresetName != "" {
+		return m.PresetName
+	}
+	return policyPresetNames[presetOf(m)]
+}
+
 func (s *Server) permissionsOf(m *Member) map[string]any {
 	who := m.policySubject()
 	who.Admin = false // what they have as themselves, without Admin Mode
@@ -202,29 +255,8 @@ func (s *Server) permissionsOf(m *Member) map[string]any {
 	plain.syncPolicy()
 	usual := plain.policySubject()
 	usual.Admin = false
-	on := s.store.Modules().Enabled
-	var areas []personArea
-	for _, area := range policyAreas {
-		isModule := slices.ContainsFunc(allModules, func(x Module) bool { return x.ID == area.ID })
-		a := personArea{ID: area.ID, Name: area.Name, Off: isModule && !on[area.ID]}
-		for _, act := range area.Actions {
-			if act.AdminOnly {
-				continue // nothing here can change it
-			}
-			p := area.ID + "/" + act.ID
-			if set[p] == OverrideDeny && !act.mayTake(area.ID, who.Preset) {
-				delete(set, p) // an SOS switched off only hides the button
-			}
-			a.Permissions = append(a.Permissions, personPermission{
-				EffectivePermission: EffectivePermission{area.ID, act.ID, act.Means, Decide(who, area.ID, act.ID)},
-				Usual:               Decide(usual, area.ID, act.ID).Allowed, Set: set[p],
-				CanAllow: act.mayGive(who.Preset), CanDeny: act.mayTake(area.ID, who.Preset),
-			})
-		}
-		areas = append(areas, a)
-	}
-	return map[string]any{"id": m.ID, "name": m.Name, "preset": who.Preset, "presetName": policyPresetNames[who.Preset],
-		"admin": m.Admin, "areas": areas, "summary": s.accessSummary(m)}
+	return map[string]any{"id": m.ID, "name": m.Name, "preset": who.Preset, "presetName": m.presetName(),
+		"admin": m.Admin, "areas": s.permissionAreas(who, usual, set), "summary": s.accessSummary(m)}
 }
 
 // GET and PUT .../members/{id}/permissions {set: {"area/action": "allow", "deny" or ""}, reset}.

@@ -60,11 +60,12 @@ func (s *Server) accessSummary(m *Member) []string {
 		return out // their preset says it all
 	}
 	// Children: each module that's on, in plain words.
+	v := m.kidShown()
 	for _, km := range kidModules {
 		if !on[km.ID] {
 			continue
 		}
-		lvl := m.level(km.ID)
+		lvl := v.Modules[km.ID]
 		n := km.Name
 		if rest, ok := strings.CutPrefix(n, "Tasks: "); ok { // "Tasks: chores" reads as Chores here
 			n = strings.ToUpper(rest[:1]) + rest[1:]
@@ -82,7 +83,6 @@ func (s *Server) accessSummary(m *Member) []string {
 			out = append(out, "Uses "+n+" fully.")
 		}
 	}
-	v := m.kidSettings()
 	var yes, no []string
 	for _, f := range kidFeatures {
 		if f.Module != "" && !on[f.Module] {

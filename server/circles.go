@@ -302,7 +302,7 @@ func hearsOf(m *Member, event string) bool {
 		areas = []string{"board"}
 	}
 	return len(areas) == 0 || slices.ContainsFunc(areas, func(a string) bool {
-		return m.may(a+"/"+actionView) || (m.role() != RoleFriend && m.Exceptions[a+"/"+actionView] != OverrideDeny)
+		return m.may(a+"/"+actionView) || (m.role() != RoleFriend && m.Exceptions[a+"/"+actionView] != OverrideDeny && m.PresetChanges[a+"/"+actionView] != OverrideDeny)
 	})
 }
 

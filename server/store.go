@@ -137,6 +137,11 @@ type Member struct {
 	Overrides map[string]string `json:"overrides,omitempty"`
 	// What was set for them one by one (exceptions.go). Overrides includes it.
 	Exceptions map[string]string `json:"exceptions,omitempty"`
+	// The preset of the family's own they follow (presets.go), and what it's called and changes,
+	// brought up to date on every save.
+	FamilyPreset  string            `json:"familyPreset,omitempty"`
+	PresetName    string            `json:"presetName,omitempty"`
+	PresetChanges map[string]string `json:"presetChanges,omitempty"`
 	// A family display (Family display): a wall tablet or TV signed in as itself.
 	Display bool `json:"display,omitempty"`
 	// Weather Alerts: what this person watches (weather_alerts.go).
@@ -188,8 +193,10 @@ type Invite struct {
 
 type data struct {
 	// PolicyVersion: whether everyone has been given a preset (policy_people.go; 0 = not yet).
-	PolicyVersion int    `json:"policyVersion,omitempty"`
-	Secret        string `json:"secret"` // signs admin session cookies
+	PolicyVersion int `json:"policyVersion,omitempty"`
+	// Presets the family made (presets.go).
+	Presets []FamilyPreset `json:"presets,omitempty"`
+	Secret  string         `json:"secret"` // signs admin session cookies
 	// Assistant: API keys for AI agents, and their recent uses (see apikeys.go).
 	APIKeys    []*APIKey        `json:"apiKeys,omitempty"`
 	Rewards    []Reward         `json:"rewards,omitempty"`

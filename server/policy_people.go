@@ -160,15 +160,24 @@ func switchOverrides(m *Member, preset string) map[string]string {
 	return out
 }
 
+// overridesFor is everything that's different for someone from a built-in preset: what a preset of
+// the family's own changes, then a child's switches, then what was set for them one by one.
+func (m *Member) overridesFor(preset string) map[string]string {
+	if preset == "" || preset == PresetScreen {
+		return switchOverrides(m, preset)
+	}
+	out := m.underSwitches()
+	maps.Copy(out, switchOverrides(m, preset))
+	maps.Copy(out, m.Exceptions)
+	return out
+}
+
 // syncPolicy brings someone's preset and overrides up to date with their role and switches.
 // What was set for them one by one (Exceptions) goes on top. (The map is replaced, never changed:
 // copies of the member share it.)
 func (m *Member) syncPolicy() {
 	m.Preset = presetOf(m)
-	next := switchOverrides(m, m.Preset)
-	if m.Preset != "" {
-		maps.Copy(next, m.Exceptions)
-	}
+	next := m.overridesFor(m.Preset)
 	if len(next) == 0 {
 		next = nil
 	}
@@ -183,6 +192,7 @@ func (s *Store) syncPolicyLocked() {
 		return
 	}
 	for _, m := range s.d.Members {
+		s.followPresetLocked(m)
 		m.syncPolicy()
 	}
 }
@@ -197,10 +207,7 @@ func (m *Member) policySubject() PolicySubject {
 		if m.Display {
 			who.Preset = PresetScreen
 		}
-		who.Overrides = switchOverrides(m, who.Preset)
-		if who.Preset != PresetScreen {
-			maps.Copy(who.Overrides, m.Exceptions)
-		}
+		who.Overrides = m.overridesFor(who.Preset)
 	}
 	return who
 }
@@ -286,15 +293,18 @@ func keepBefore(dir, why string, b []byte) (string, error) {
 
 // presetLines says someone's preset, and what's set differently for them, in plain words.
 func presetLines(m *Member) []string {
-	name := policyPresetNames[m.Preset]
+	name := m.presetName()
 	if name == "" {
 		return nil
+	}
+	if m.PresetName != "" {
+		name += " (made from " + policyPresetNames[m.Preset] + ")"
 	}
 	var can, cant []string
 	for _, area := range policyAreas {
 		for _, act := range area.Actions {
 			o := m.Overrides[area.ID+"/"+act.ID]
-			if o != "" && (o == OverrideAllow) == presetHas(m.Preset, area.ID, &act) {
+			if o != "" && (o == OverrideAllow) == presetHas(m.Preset, area.ID, &act) || o == m.PresetChanges[area.ID+"/"+act.ID] {
 				continue // as in the preset
 			}
 			switch o {

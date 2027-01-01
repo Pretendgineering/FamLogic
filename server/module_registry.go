@@ -162,7 +162,7 @@ var coreRoutes = []string{
 	"/api/launcher", "/api/display",
 	// The console's settings. (Steward's are here so it can be set up before it's switched on.)
 	"/api/admin/login", "/api/admin/logout", "/api/admin/session", "/api/admin/owner", "/api/admin/members", "/api/admin/dependents",
-	"/api/admin/circles", "/api/admin/invites", "/api/admin/modules", "/api/admin/backup", "/api/admin/restore", "/api/admin/reports",
+	"/api/admin/presets", "/api/admin/circles", "/api/admin/invites", "/api/admin/modules", "/api/admin/backup", "/api/admin/restore", "/api/admin/reports",
 	"/api/admin/logs.md", "/api/admin/family", "/api/admin/pin", "/api/admin/vault", "/api/admin/keys", "/api/admin/steward", "/api/admin/chatgpt",
 }
 

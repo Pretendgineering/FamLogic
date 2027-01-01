@@ -97,6 +97,12 @@
         <p class="muted small">A short note for grown-ups each evening: chores done and still to do, tomorrow's first events, and whether tomorrow's dinner is planned.</p>
         <label class="switch-label"><input type="checkbox" class="switch" role="switch" id="wrapup-on"> Send it at <input type="time" id="wrapup-time" value="20:30" style="width:auto"></label>
       </div>
+      <div class="panel wide-panel admin-only" id="presets-block" hidden>
+        <h2>Your presets</h2>
+        <p class="muted small">Ready-made sets of what someone can do, such as Babysitter or Cousin. Give one to someone with the role list next to their name. Changing a preset changes it for everyone who has it.</p>
+        <button id="new-preset-btn" class="tonal">+ New preset</button>
+        <ul class="list" id="preset-list"></ul>
+      </div>
       <div class="panel wide-panel" id="displays-block" hidden>
         <h2>Paired displays</h2>
         <p class="muted small">TVs and wall tablets showing the family's day. They aren't people: no location, and they can't post. Pair a new one under Devices.</p>
@@ -314,6 +320,16 @@
       <div class="muted small" id="setup-step-count"></div>
       <div id="setup-step"></div>
       <div class="row setup-nav"><button type="button" class="secondary" id="setup-back">Back</button><span class="grow"></span><button type="button" class="link" id="setup-later">Finish later</button><button type="submit" id="setup-next">Next</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="preset-dialog">
+    <form id="preset-form" method="dialog">
+      <h2>New preset</h2>
+      <label>Name <input id="preset-name" maxlength="40" required placeholder="e.g. Babysitter"></label>
+      <label>Start from <select id="preset-from"></select></label>
+      <p class="muted small">It starts out the same as this. Open it in the list to change what it allows.</p>
+      <div class="row"><button type="submit">Create preset</button><button type="button" class="secondary" data-close>Cancel</button></div>
     </form>
   </dialog>
 

@@ -109,6 +109,7 @@ func (s *Store) SetAccess(id, access string, byOwner bool) error {
 		return ErrNeedsOwner
 	}
 	before := presetOf(m)
+	m.FamilyPreset = "" // one of the built-in kinds now
 	switch access {
 	case AccessAdmin:
 		m.Role, m.Admin, m.PasswordAllowed = RoleParent, true, false
@@ -226,7 +227,11 @@ func (s *Server) handleAdminSetRole(w http.ResponseWriter, r *http.Request) {
 	if body.Role == RoleChild {
 		body.Role = AccessYoungerChild
 	}
-	switch err := s.store.SetAccess(r.PathValue("id"), body.Role, s.session(r).Owner); err {
+	set := s.store.SetAccess
+	if id, own := strings.CutPrefix(body.Role, "preset:"); own { // one of the family's own
+		set = func(member, _ string, byOwner bool) error { return s.store.GivePreset(member, id, byOwner) }
+	}
+	switch err := set(r.PathValue("id"), body.Role, s.session(r).Owner); err {
 	case nil:
 		w.WriteHeader(http.StatusNoContent)
 	case ErrNotFound:
