@@ -923,29 +923,22 @@ func noteWriteBody(n *note) error {
 
 // ---- HTTP
 
-func (s *Server) listsLevel(me *Member) string {
-	if !s.store.Modules().Enabled["todos"] {
-		return LevelOff
-	}
-	return me.level("todos")
-}
-
 func (s *Server) listsSetup(w http.ResponseWriter, me *Member) bool {
 	if s.lists == nil {
 		writeError(w, http.StatusServiceUnavailable, "lists need the notes vault, which isn't available on this server")
 		return false
 	}
-	if s.listsLevel(me) == LevelOff {
+	if !me.may("todos/view") {
 		writeError(w, http.StatusForbidden, "To-Do isn't switched on for you")
 		return false
 	}
 	return true
 }
 
-// canSeeList: shared lists are everyone's; someone's to-dos are theirs and the grown-ups' (but
-// not someone else's own list: see othersOwnList), and whoever its owner shared it with.
+// canSeeList: shared lists are everyone's; someone's to-dos are theirs, whoever may see other
+// people's (but not someone else's own list: see othersOwnList), and whoever its owner shared it with.
 func canSeeList(me *Member, l List) bool {
-	return l.forAnyone() || actsForFamily(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || containsStr(l.Who, me.ID) || shareGrant(me, l) != ""
+	return l.forAnyone() || me.may("todos/view_others") || containsStr(l.Who, me.ID) || shareGrant(me, l) != ""
 }
 
 // forAnyone: nobody tagged at all (not even someone who's since left).
@@ -1149,10 +1142,9 @@ func (s *Server) handleLists(w http.ResponseWriter, r *http.Request, me *Member)
 		order = s.store.ListOrder(me.ID)
 	}
 	sortLists(out, order)
-	level := s.listsLevel(me)
-	writeJSON(w, http.StatusOK, map[string]any{"lists": out, "order": order, "level": level, "adminMode": adminMode, "canAdminMode": isFamilyAdmin(me) && hasOwnList(me),
-		"canEdit": isAdult(me) || levelAtLeast(level, LevelFull), "canAdd": isAdult(me) || levelAtLeast(level, LevelAdd),
-		"canPoints": mayChangePoints(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"lists": out, "order": order, "level": me.levelWord("todos", "edit_items", "edit_shared"), "adminMode": adminMode, "canAdminMode": isFamilyAdmin(me) && hasOwnList(me),
+		"canEdit": me.may("todos/edit_shared"), "canAdd": me.may("todos/edit_items"),
+		"canPoints": me.may("todos/set_points")})
 }
 
 // sortLists puts pinned lists first, then follows order (a list not in it, such as a new
@@ -1238,7 +1230,7 @@ func (s *Server) handlePinList(w http.ResponseWriter, r *http.Request, me *Membe
 func (s *Server) markDeletable(me *Member, l *List) {
 	owner := s.listOwner(*l)
 	l.CanDelete = l.Access == "" && mayDeleteOwn(me, l.By, owner)
-	items := (isAdult(me) || levelAtLeast(s.listsLevel(me), LevelAdd)) && l.Access != "view"
+	items := me.may("todos/delete_own") && l.Access != "view"
 	for i := range l.Items {
 		l.Items[i].CanDelete = items && mayDeleteOwn(me, l.Items[i].By, owner)
 	}
@@ -1272,10 +1264,9 @@ func (s *Server) handleCreateList(w http.ResponseWriter, r *http.Request, me *Me
 	if body.Kind != "todos" {
 		body.Kind = "list"
 	}
-	level := s.listsLevel(me)
-	if !isAdult(me) && !levelAtLeast(level, LevelFull) {
-		// A child may make their own to-do list, with "add".
-		if !levelAtLeast(level, LevelAdd) || body.Kind != "todos" {
+	if !me.may("todos/create_shared") {
+		// A child may still be able to make their own to-do list.
+		if !me.may("todos/create_own") || body.Kind != "todos" {
 			writeError(w, http.StatusForbidden, "ask a grown-up to make that list")
 			return
 		}
@@ -1318,7 +1309,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 	if !ok {
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
+	if !me.may("todos/edit_items") {
 		writeError(w, http.StatusForbidden, "you can tick things off, but not add them")
 		return
 	}
@@ -1432,7 +1423,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 	var err error
 	if body.Text != nil || body.Who != nil || body.Due != nil || body.Starts != nil || body.URL != nil || body.Points != nil || body.any() {
 		// Changing the item itself.
-		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
+		if !me.may("todos/edit_items") {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
 			return
 		}
@@ -1488,11 +1479,14 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		writeError(w, http.StatusBadRequest, "that line is kept for reference; there's nothing to tick")
 		return
 	} else if body.Fence != nil {
-		if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
+		if !me.may("todos/edit_items") {
 			writeError(w, http.StatusForbidden, "you can tick things off, but not change them")
 			return
 		}
 		got, err = s.lists.setFence(l.ID, r.PathValue("item"), *body.Fence, s.store.Members(), body.Leave != nil && *body.Leave)
+	} else if !me.may("todos/complete") {
+		writeError(w, http.StatusForbidden, "you can look at this list, but not tick things off")
+		return
 	} else {
 		members := s.store.Members()
 		var it ListItem
@@ -1542,7 +1536,7 @@ func (s *Server) handleRemoveItem(w http.ResponseWriter, r *http.Request, me *Me
 	if !ok {
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
+	if !me.may("todos/delete_own") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
@@ -1582,7 +1576,7 @@ func (s *Server) handleClearList(w http.ResponseWriter, r *http.Request, me *Mem
 	if !ok {
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelAdd) {
+	if !me.may("todos/delete_own") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
@@ -1626,7 +1620,7 @@ func (s *Server) pointsOK(w http.ResponseWriter, me *Member, points int) bool {
 		writeError(w, http.StatusBadRequest, "points are 0 to 1000")
 		return false
 	}
-	if !mayChangePoints(me) {
+	if !me.may("todos/set_points") {
 		writeError(w, http.StatusForbidden, "only a parent puts points on things")
 		return false
 	}
@@ -1676,7 +1670,7 @@ func (s *Server) handleListPoints(w http.ResponseWriter, r *http.Request, me *Me
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if !mayChangePoints(me) {
+	if !me.may("todos/set_points") {
 		writeError(w, http.StatusForbidden, "only a parent puts points on things")
 		return
 	}
@@ -1766,8 +1760,8 @@ func (s *Server) handleItemToList(w http.ResponseWriter, r *http.Request, me *Me
 		who = []string{it.Who}
 	}
 	kind := "list"
-	if level := s.listsLevel(me); !isAdult(me) && !levelAtLeast(level, LevelFull) {
-		if !levelAtLeast(level, LevelAdd) || (len(who) != 1 || who[0] != me.ID) {
+	if !me.may("todos/create_shared") {
+		if !me.may("todos/create_own") || (len(who) != 1 || who[0] != me.ID) {
 			writeError(w, http.StatusForbidden, "ask a grown-up to make that list")
 			return
 		}

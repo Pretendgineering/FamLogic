@@ -1,0 +1,896 @@
+parent
+  see lists: yes
+    sees: For both, For the children, Kid's own (edit), Mom's own (view), Packing, parent's own (can delete)
+    told: level full canEdit true canAdd true canPoints true canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: yes
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: yes
+  put points on a list: yes
+  rename a list: yes
+  have each person do a list: yes
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403
+grandparent
+  see lists: yes
+    sees: For both, For the children, Kid's own (edit), Mom's own (view), Packing, grandparent's own (can delete)
+    told: level full canEdit true canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: yes
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: yes
+  have each person do a list: yes
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403
+display
+  see lists: yes
+    sees: For both, Packing
+    told: level view canEdit false canAdd false canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to change: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick for someone else: yes
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:404
+  say when a list ends: no:403
+  pin a list: no:403
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
+admin
+  see lists: yes
+    sees: For both, For the children, Kid's own (edit), Mom's own (view), Packing, admin's own (can delete)
+    told: level full canEdit true canAdd true canPoints true canAdminMode true
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: yes
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: yes
+  put points on a list: yes
+  rename a list: yes
+  have each person do a list: yes
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403
+console
+  see lists: yes
+    sees: For both (can delete), For the children (can delete), Kid's own (can delete), Packing (can delete), Teen's own (can delete)
+    told: level full canEdit true canAdd true canPoints true canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list shared to look at: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: yes
+  remove what someone else added: yes
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: yes
+  put points on a list: yes
+  rename a list: yes
+  have each person do a list: yes
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: no:404
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: yes
+agent
+  see lists: yes
+    sees: For both, For the children, Kid's own, Packing, Teen's own
+    told: level full canEdit true canAdd true canPoints true canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list shared to look at: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: yes
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: yes
+  put points on a list: yes
+  rename a list: yes
+  have each person do a list: yes
+  say when a list ends: yes
+  pin a list: no:500
+  share their own list: no:404
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403
+younger
+  see lists: yes
+    sees: For both, Kid's own (view), Mom's own (view), Packing, younger's own (can delete)
+    told: level view canEdit false canAdd false canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:404
+  say when a list ends: no:403
+  pin a list: yes
+  share their own list: no:403
+  share someone else's: no:404
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
+younger off
+  see lists: no:403
+  tick on the family's list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a grown-up's own list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a child's own list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:403
+  say when a list ends: no:403
+  pin a list: no:403
+  share their own list: no:403
+  share someone else's: no:403
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
+younger view
+  see lists: yes
+    sees: For both, Kid's own (view), Mom's own (view), Packing, younger's own (can delete)
+    told: level view canEdit false canAdd false canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:404
+  say when a list ends: no:403
+  pin a list: yes
+  share their own list: no:403
+  share someone else's: no:404
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
+younger add
+  see lists: yes
+    sees: For both, Kid's own (view), Mom's own (view), Packing, younger's own (can delete)
+    told: level add canEdit false canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: todos
+  make a list from what they added for someone else: no:403
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:404
+  say when a list ends: no:403
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: no:403
+  make to-dos for someone else: yes
+    for: themselves
+  remove a list someone else made: no:403
+younger full
+  see lists: yes
+    sees: For both, Kid's own (view), Mom's own (view), Packing, younger's own (can delete)
+    told: level full canEdit true canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: yes
+  have each person do a list: no:404
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403
+older
+  see lists: yes
+    sees: For both, Kid's own (edit), Mom's own (view), Packing, older's own (can delete)
+    told: level full canEdit true canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: yes
+  have each person do a list: no:404
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403
+older off
+  see lists: no:403
+  tick on the family's list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a grown-up's own list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a child's own list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:403
+  say when a list ends: no:403
+  pin a list: no:403
+  share their own list: no:403
+  share someone else's: no:403
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
+older view
+  see lists: yes
+    sees: For both, Kid's own (view), Mom's own (view), Packing, older's own (can delete)
+    told: level view canEdit false canAdd false canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:404
+  say when a list ends: no:403
+  pin a list: yes
+  share their own list: no:403
+  share someone else's: no:404
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
+older add
+  see lists: yes
+    sees: For both, Kid's own (edit), Mom's own (view), Packing, older's own (can delete)
+    told: level add canEdit false canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: todos
+  make a list from what they added for someone else: no:403
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:404
+  say when a list ends: no:403
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: no:403
+  make to-dos for someone else: yes
+    for: themselves
+  remove a list someone else made: no:403
+older full
+  see lists: yes
+    sees: For both, Kid's own (edit), Mom's own (view), Packing, older's own (can delete)
+    told: level full canEdit true canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: yes
+  have each person do a list: no:404
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403
+teenager
+  see lists: yes
+    sees: For both, Kid's own (edit), Mom's own (view), Packing, teenager's own (can delete)
+    told: level full canEdit true canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: yes
+  have each person do a list: no:404
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403
+teenager off
+  see lists: no:403
+  tick on the family's list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a grown-up's own list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a child's own list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:403
+  say when a list ends: no:403
+  pin a list: no:403
+  share their own list: no:403
+  share someone else's: no:403
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
+teenager view
+  see lists: yes
+    sees: For both, Kid's own (view), Mom's own (view), Packing, teenager's own (can delete)
+    told: level view canEdit false canAdd false canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: yes
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:404
+  say when a list ends: no:403
+  pin a list: yes
+  share their own list: no:403
+  share someone else's: no:404
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
+teenager add
+  see lists: yes
+    sees: For both, Kid's own (edit), Mom's own (view), Packing, teenager's own (can delete)
+    told: level add canEdit false canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: todos
+  make a list from what they added for someone else: no:403
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:404
+  say when a list ends: no:403
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: no:403
+  make to-dos for someone else: yes
+    for: themselves
+  remove a list someone else made: no:403
+teenager full
+  see lists: yes
+    sees: For both, Kid's own (edit), Mom's own (view), Packing, teenager's own (can delete)
+    told: level full canEdit true canAdd true canPoints false canAdminMode false
+  tick on the family's list: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for them and someone else: yes
+    add to it: yes
+    change what's on it: yes
+  tick on a list for other people: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a grown-up's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a child's own list: no:404
+    add to it: no:404
+    change what's on it: no:404
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: yes
+    add to it: yes
+    change what's on it: yes
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  remove what they added: yes
+  make a list from what they added for themselves: yes
+    kind: list
+  make a list from what they added for someone else: yes
+    kind: list
+  clear ticked: yes
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: yes
+  have each person do a list: no:404
+  say when a list ends: yes
+  pin a list: yes
+  share their own list: yes
+  share someone else's: no:404
+  make a family list: yes
+  remove a list they made: yes
+  make to-dos for someone else: yes
+    for: who they said
+  remove a list someone else made: no:403

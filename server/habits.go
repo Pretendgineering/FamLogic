@@ -55,9 +55,6 @@ func (s *Store) DeleteHabit(id string) error {
 	return s.saveLocked()
 }
 
-// mayChangePoints: who puts points on to-dos (parents). Goes when To-dos moves to Decide.
-func mayChangePoints(me *Member) bool { return me.role() == RoleParent }
-
 // POST /api/habits {title, points, who}: a parent adds a deduction.
 func (s *Server) handleAddHabit(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.choreSetup(w, me) {

@@ -20,7 +20,7 @@ func (s *Server) handleListDetails(w http.ResponseWriter, r *http.Request, me *M
 	if !ok || !sharedMayChange(w, l) {
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(s.listsLevel(me), LevelFull) {
+	if !me.may("todos/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a grown-up to change that list")
 		return
 	}

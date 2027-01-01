@@ -113,3 +113,4 @@ How a module moves:
 - **Chores** (1 Jan 2027): moved, table unchanged. Parents are still found by role for who *hears* that a chore is done or a reward asked for: that's who is told, not who may do something.
 - **Routines** (1 Jan 2027): moved, table unchanged. Recording it found a gap in the catalog: a child with Routines in full makes and changes them but doesn't remove them, so removing is its own permission, `routines/remove`.
 - **New permissions** may be added as a module moves: overrides are worked out again when the server opens its data, so a child's switches apply to one from the first start.
+- **To-dos** (1 Jan 2027): moved, table unchanged, and with it all of Tasks. Two permissions were missing from the catalog: `todos/complete_others`, and `todos/edit_given` (a younger child given a list to change may only look at it). Whose own list is whose, sharing and Admin Mode's reach stay as they were: they're about the list, not the person's preset.
