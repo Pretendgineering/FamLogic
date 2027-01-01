@@ -92,10 +92,14 @@ func (s *Store) Request(fromID, toID, kind string, loc *Location) error {
 	if !ok1 || !ok2 || fromID == toID || len(sharedCircles(from, to)) == 0 {
 		return ErrNotFound
 	}
-	if adultNudges[kind] && !(isAdult(from) && isAdult(to)) {
+	if adultNudges[kind] && !(from.may("thereabouts/nudge_grown_ups") && to.may("thereabouts/nudge_grown_ups")) {
 		return ErrBadRequest
 	}
-	if (nudgeKinds[kind] && !from.can("nudges")) || (!nudgeKinds[kind] && !from.can("requests")) {
+	needs := "thereabouts/request"
+	if nudgeKinds[kind] {
+		needs = "thereabouts/nudge"
+	}
+	if !from.may(needs) {
 		return ErrNotAllowed
 	}
 	if s.mapOnLocked() {

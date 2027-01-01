@@ -1077,6 +1077,110 @@ func TestBoardAndFeedAccess(t *testing.T) {
 	})
 }
 
+func TestMapAccess(t *testing.T) {
+	checkAccess(t, "thereabouts", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		circles := a.asMom("GET", "/api/members", nil)["circles"].([]any)
+		circle := circles[0].(map[string]any)["id"].(string)
+		fence := map[string]any{"circleId": circle, "name": "School", "lat": 40.0, "lon": -75.0, "radius": 150}
+		place := a.asMom("POST", "/api/places", fence)["id"].(string)
+		a.asMom("PATCH", "/api/me", map[string]any{"trailHours": 24, "tripDays": 7})
+		// Mom is away, then arrives.
+		now := time.Now().UnixMilli()
+		for i, lat := range []float64{40.2, 40.1, 40.0} {
+			a.asMom("POST", "/api/location", map[string]any{"lat": lat, "lon": -75.0, "accuracy": 10, "time": now - int64(3-i)*600_000})
+		}
+		mom := "/api/members/" + a.momID
+		whereabouts := func() {
+			got := try("see the family", "GET", "/api/members?since=0", nil)
+			if got["members"] == nil {
+				return
+			}
+			for _, x := range got["members"].([]any) {
+				if m := x.(map[string]any); m["id"] == a.momID {
+					note("  where Mom is", fmt.Sprint(m["loc"] != nil, ", ", m["place"], ", trail ", m["trail"] == true, ", trips ", m["trips"] == true))
+				}
+			}
+			alerts := []string{}
+			events, _ := got["events"].([]any)
+			for _, x := range events {
+				if e := x.(map[string]any); e["memberId"] == a.momID {
+					alerts = append(alerts, e["type"].(string))
+				}
+			}
+			slices.Sort(alerts)
+			note("  alerts about Mom", strings.Join(alerts, ", "))
+			fences, _ := got["places"].([]any)
+			note("  fences", fmt.Sprint(len(fences)))
+		}
+		whereabouts()
+		try("see Mom's trail", "GET", mom+"/trail", nil)
+		try("see Mom's trips", "GET", mom+"/trips", nil)
+		if a.id != "" {
+			try("see their own trail", "GET", "/api/members/"+a.id+"/trail", nil)
+			try("see their own trips", "GET", "/api/members/"+a.id+"/trips", nil)
+		}
+		try("send their location", "POST", "/api/location", map[string]any{"lat": 40.0, "lon": -75.0, "accuracy": 10})
+		if a.id != "" {
+			for _, x := range a.asMom("GET", "/api/members", nil)["members"].([]any) {
+				if m := x.(map[string]any); m["id"] == a.id {
+					note("  Mom sees it", fmt.Sprint(m["loc"] != nil))
+				}
+			}
+		}
+		fence["name"] = "Park"
+		try("add a fence", "POST", "/api/places", fence)
+		try("change a fence", "PATCH", "/api/places/"+place, map[string]any{"radius": 200})
+		plan := map[string]any{"memberId": a.kidID, "placeId": place, "days": []int{1}, "from": "08:00", "until": "09:00"}
+		kids := a.asMom("POST", "/api/checkplans", plan)["id"].(string)
+		if got := try("see planned check-ins", "GET", "/api/checkplans", nil); got["plans"] != nil {
+			note("  sees", fmt.Sprint(len(got["plans"].([]any))))
+		}
+		try("plan a check-in", "POST", "/api/checkplans", plan)
+		try("remove a planned check-in", "DELETE", "/api/checkplans/"+kids, nil)
+		ask := func(kind string) {
+			try("ask Mom: "+kind, "POST", "/api/requests", map[string]any{"to": a.momID, "kind": kind})
+		}
+		sendAll := func(how string) {
+			try("check in"+how, "POST", "/api/checkin", map[string]any{})
+			for _, kind := range []string{"pickup", "call", "coming", "heart", "coffee"} {
+				ask(kind)
+			}
+			try("send an SOS"+how, "POST", "/api/sos", map[string]any{})
+			try("end the SOS"+how, "POST", "/api/sos/end", nil)
+		}
+		sendAll("")
+		a.asMom("POST", "/api/sos", map[string]any{})
+		try("say they've seen an SOS", "POST", "/api/sos/"+a.momID+"/seen", nil)
+		a.asMom("POST", "/api/sos/end", nil)
+		try("pause sharing", "PATCH", "/api/me", map[string]any{"paused": true})
+		try("share again", "PATCH", "/api/me", map[string]any{"paused": false})
+		if m, ok := a.e.app.store.MemberByID(a.id); ok && m.role() == RoleChild && !m.Display {
+			for _, on := range []bool{true, false} {
+				all := map[string]bool{}
+				for _, sw := range []string{"sos", "checkin", "requests", "nudges", "trips", "pause"} {
+					all[sw] = on
+				}
+				if _, err := a.e.app.store.SetKidSettings(a.id, "", nil, all, nil); err != nil {
+					a.e.t.Fatal(err)
+				}
+				how := fmt.Sprint(", every Map switch ", on)
+				sendAll(how)
+				try("see Mom's trips"+how, "GET", mom+"/trips", nil)
+				try("pause sharing"+how, "PATCH", "/api/me", map[string]any{"paused": true})
+				try("share again"+how, "PATCH", "/api/me", map[string]any{"paused": false})
+			}
+		}
+		try("remove a fence", "DELETE", "/api/places/"+place, nil)
+		return out
+	})
+}
+
 // What's set for one person decides, whatever their role: the routes ask nothing else.
 func TestOverridesReachTheRoutes(t *testing.T) {
 	f := newChatFamily(t)

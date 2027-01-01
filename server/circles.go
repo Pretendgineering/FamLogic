@@ -259,7 +259,7 @@ func (s *Store) VisibleTo(viewerID string) ([]MemberView, []Circle) {
 	if !ok {
 		return nil, nil
 	}
-	mapOn := s.mapOnLocked()
+	mapOn, mapForThem := s.mapOnLocked(), viewer.may("thereabouts/view")
 	var out []MemberView
 	for _, m := range s.d.Members {
 		if m.role() == RoleDependent {
@@ -277,7 +277,7 @@ func (s *Store) VisibleTo(viewerID string) ([]MemberView, []Circle) {
 			cp.Loc = nil
 			cp.Paused = true
 		}
-		if !mapOn {
+		if !mapOn || (!mapForThem && m.ID != viewerID) {
 			withoutWhereabouts(&cp)
 		}
 		if cp.Loc != nil {
@@ -296,7 +296,8 @@ func (s *Store) VisibleTo(viewerID string) ([]MemberView, []Circle) {
 
 // eventVisibleLocked decides whether `viewer` should get event `e`. SOS, "I'm OK"
 // and check-ins go to everyone sharing a circle with the sender; low-battery
-// alerts only to people the sender shares their location with.
+// alerts only to people the sender shares their location with. Alerts that say where someone is
+// don't go to a person the map is off for.
 func (s *Store) eventVisibleLocked(e Event, viewer *Member) bool {
 	if e.To != "" {
 		return e.To == viewer.ID // meant for one person (even themselves, e.g. a reminder)
@@ -311,11 +312,11 @@ func (s *Store) eventVisibleLocked(e Event, viewer *Member) bool {
 	if e.CircleID != "" {
 		// Place alerts belong to one circle, and reveal where someone is: only
 		// for that circle, and only if they share their location with it.
-		return slices.Contains(viewer.Circles, e.CircleID) && slices.Contains(sender.Circles, e.CircleID) &&
+		return viewer.may("thereabouts/view") && slices.Contains(viewer.Circles, e.CircleID) && slices.Contains(sender.Circles, e.CircleID) &&
 			!sender.Paused && !slices.Contains(sender.HiddenFrom, e.CircleID)
 	}
 	if e.Type == EventBatteryLow || e.Type == EventSilent || e.Type == EventTrip || e.Type == EventDriveStart {
-		return sharesLocationWith(sender, viewer)
+		return viewer.may("thereabouts/view") && sharesLocationWith(sender, viewer)
 	}
 	return len(sharedCircles(sender, viewer)) > 0
 }

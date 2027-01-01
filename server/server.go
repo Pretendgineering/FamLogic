@@ -928,6 +928,7 @@ func sinceParam(r *http.Request) (int64, bool) {
 func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request, me *Member) {
 	views, circles := s.store.VisibleTo(me.ID)
 	members := make([]publicMember, len(views))
+	trips := me.may("thereabouts/view_trips")
 	for i, v := range views {
 		m := v.Member
 		m.Circles = v.SharedCircles
@@ -935,7 +936,7 @@ func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request, me *Membe
 		members[i].Place = v.Place
 		members[i].SOSSeenBy = v.SOSSeenNames
 		members[i].Trail = v.TrailHours > 0 && v.Loc != nil
-		members[i].Trips = v.TripDays > 0
+		members[i].Trips = v.TripDays > 0 && (v.ID == me.ID || trips)
 	}
 	myCircles := make([]map[string]any, len(circles))
 	for i, c := range circles {
@@ -1007,6 +1008,10 @@ func optionalLocation(l *Location) *Location {
 }
 
 func (s *Server) handleSOS(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("thereabouts/sos") {
+		writeError(w, http.StatusForbidden, "an SOS isn't set up for you")
+		return
+	}
 	var req struct {
 		Loc       *Location `json:"loc"`
 		Source    string    `json:"source"`    // "watch" or "fall" when raised from a Pebble
@@ -1037,6 +1042,10 @@ func (s *Server) handleSOSEnd(w http.ResponseWriter, r *http.Request, me *Member
 }
 
 func (s *Server) handleCheckIn(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("thereabouts/check_in") {
+		writeError(w, http.StatusForbidden, "checking in isn't switched on for you")
+		return
+	}
 	var req struct {
 		Note string    `json:"note"`
 		Loc  *Location `json:"loc"`
@@ -1144,7 +1153,7 @@ func (s *Server) handlePatchMe(w http.ResponseWriter, r *http.Request, me *Membe
 			return
 		}
 	}
-	if req.Paused != nil && *req.Paused && !me.can("pause") {
+	if req.Paused != nil && *req.Paused && !me.may("thereabouts/pause") {
 		writeError(w, http.StatusForbidden, "a parent has to switch on pausing for you")
 		return
 	}
@@ -1961,6 +1970,10 @@ func (s *Server) handleAdminMembership(w http.ResponseWriter, r *http.Request) {
 // ---- trails ----
 
 func (s *Server) handleTrail(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("thereabouts/view") {
+		writeError(w, http.StatusForbidden, "the map isn't switched on for you")
+		return
+	}
 	points, ok := s.store.TrailFor(me.ID, r.PathValue("id"))
 	if !ok {
 		writeError(w, http.StatusNotFound, "no trail to show")
@@ -1980,6 +1993,10 @@ func (s *Server) handleAdminTrail(w http.ResponseWriter, r *http.Request) {
 
 // Trips: the trail split into journeys between stops, newest first (see trips.go).
 func (s *Server) handleTrips(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("thereabouts/view") || (r.PathValue("id") != me.ID && !me.may("thereabouts/view_trips")) {
+		writeError(w, http.StatusForbidden, "trips aren't switched on for you")
+		return
+	}
 	trips, ok := s.store.TripsFor(me.ID, r.PathValue("id"))
 	if !ok {
 		writeError(w, http.StatusNotFound, "no trips to show")
@@ -2108,14 +2125,26 @@ func (s *Server) writePlaceResult(w http.ResponseWriter, p *Place, err error) {
 }
 
 func (s *Server) handleCreatePlace(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("thereabouts/edit_places") {
+		writeError(w, http.StatusForbidden, "fences aren't switched on for you")
+		return
+	}
 	s.createPlace(w, r, me.ID)
 }
 
 func (s *Server) handleUpdatePlace(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("thereabouts/edit_places") {
+		writeError(w, http.StatusForbidden, "fences aren't switched on for you")
+		return
+	}
 	s.updatePlace(w, r, me.ID)
 }
 
 func (s *Server) handleDeletePlace(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("thereabouts/edit_places") {
+		writeError(w, http.StatusForbidden, "fences aren't switched on for you")
+		return
+	}
 	if err := s.store.DeletePlace(me.ID, r.PathValue("id")); err != nil {
 		writeError(w, http.StatusNotFound, "no such fence")
 		return

@@ -217,7 +217,7 @@ func (s *Store) checkedInLocked(kid *Member, place *Place, now time.Time, fromMi
 func (s *Server) handleCheckPlans(w http.ResponseWriter, r *http.Request, me *Member) {
 	out := []CheckPlan{}
 	for _, p := range s.store.CheckPlans() {
-		if isAdult(me) || p.MemberID == me.ID {
+		if me.may("thereabouts/view_check_plans") || p.MemberID == me.ID {
 			out = append(out, p)
 		}
 	}
@@ -226,7 +226,7 @@ func (s *Server) handleCheckPlans(w http.ResponseWriter, r *http.Request, me *Me
 
 // POST /api/checkplans {memberId, placeId, days, from, until}: parents only.
 func (s *Server) handleAddCheckPlan(w http.ResponseWriter, r *http.Request, me *Member) {
-	if me.role() != RoleParent {
+	if !me.may("thereabouts/manage_check_plans") {
 		writeError(w, http.StatusForbidden, "a parent sets these")
 		return
 	}
@@ -258,7 +258,7 @@ func (s *Server) handleAddCheckPlan(w http.ResponseWriter, r *http.Request, me *
 }
 
 func (s *Server) handleDeleteCheckPlan(w http.ResponseWriter, r *http.Request, me *Member) {
-	if me.role() != RoleParent {
+	if !me.may("thereabouts/manage_check_plans") {
 		writeError(w, http.StatusForbidden, "a parent sets these")
 		return
 	}

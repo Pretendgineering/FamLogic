@@ -44,6 +44,8 @@ const PresetScreen = "screen"
 var screenPermissions = []string{
 	"display/view", "display/use", "agents/use", // it can ask Steward, with its own permissions
 	"board/view", "feed/view",
+	"thereabouts/view", "thereabouts/edit_places",
+	"thereabouts/sos", // no screen sends one today, but the server never stands in the way of one
 	"calendar/view",
 	"meals/view", "meals/shop",
 	"homestead/view",

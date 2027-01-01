@@ -42,7 +42,7 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"thereabouts/view":               can("map"),
 		"thereabouts/edit_places":        anyone, // anyone in the fence's group (mayEditPlaceLocked)
 		"thereabouts/view_trips":         can("trips"),
-		"thereabouts/sos":                can("sos"),
+		"thereabouts/sos":                anyone, // the switch only hides the button
 		"thereabouts/check_in":           can("checkin"),
 		"thereabouts/request":            can("requests"),
 		"thereabouts/nudge":              can("nudges"),
