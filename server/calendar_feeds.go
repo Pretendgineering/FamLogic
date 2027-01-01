@@ -26,6 +26,12 @@ import (
 	"github.com/emersion/go-ical"
 )
 
+// calendarData is what Calendar keeps in the data file (store.go).
+type calendarData struct {
+	// Outside calendars shown in Calendar (see calendar_feeds.go).
+	Feeds []CalFeed `json:"calendarFeeds,omitempty"`
+}
+
 // CalFeed is one outside calendar.
 type CalFeed struct {
 	ID      string `json:"id"`

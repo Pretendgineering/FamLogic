@@ -124,7 +124,7 @@ func (s *Store) DeleteCircle(id string) error {
 			delete(s.d.Invites, code)
 		}
 	}
-	s.deleteCircleDataLocked(id)
+	s.deleteCirclePlacesLocked(id)
 	return s.saveLocked()
 }
 
@@ -146,11 +146,7 @@ func (s *Store) SetMembership(memberID, circleID string, in bool) error {
 	} else {
 		m.Circles = slices.DeleteFunc(m.Circles, func(c string) bool { return c == circleID })
 		m.HiddenFrom = slices.DeleteFunc(m.HiddenFrom, func(c string) bool { return c == circleID })
-		for pid, p := range s.d.Places {
-			if p.CircleID == circleID {
-				delete(m.Presence, pid)
-			}
-		}
+		s.leaveCirclePlacesLocked(m, circleID)
 	}
 	return s.saveLocked()
 }
@@ -203,16 +199,6 @@ func (s *Store) inviteCircleLocked(inv *Invite) string {
 		return inv.CircleID
 	}
 	return s.defaultCircleLocked()
-}
-
-// deleteCircleDataLocked removes things that belong to a deleted circle.
-func (s *Store) deleteCircleDataLocked(id string) {
-	for pid, p := range s.d.Places {
-		if p.CircleID == id {
-			s.deletePlaceRemindersLocked(pid)
-			delete(s.d.Places, pid)
-		}
-	}
 }
 
 // ---- who sees whom ----

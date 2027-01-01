@@ -18,6 +18,15 @@ import (
 	"unicode/utf8"
 )
 
+// choresData is what Chores keeps in the data file (store.go).
+type choresData struct {
+	Rewards    []Reward    `json:"rewards,omitempty"`
+	RewardAsks []RewardAsk `json:"rewardAsks,omitempty"`
+	Habits     []Habit     `json:"habits,omitempty"` // point deductions
+	// Barters: children trading chores for points (Chores).
+	Barters []*Barter `json:"barters,omitempty"`
+}
+
 type Reward struct {
 	ID    string   `json:"id"`
 	Title string   `json:"title"`

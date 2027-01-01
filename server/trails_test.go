@@ -125,3 +125,22 @@ func TestTrailsOverHTTP(t *testing.T) {
 		t.Fatalf("admin trail: %v", atr)
 	}
 }
+
+// Someone who leaves the family takes where they've been with them.
+func TestLeavingTheFamilyForgetsTheTrail(t *testing.T) {
+	f := newChatFamily(t)
+	st := f.e.app.store
+	st.mu.Lock()
+	for _, id := range []string{f.dadID, f.momID} {
+		st.d.Trails[id] = []TrailPoint{{Time: time.Now().UnixMilli()}}
+	}
+	st.mu.Unlock()
+	if err := st.DeleteMember(f.dadID); err != nil {
+		t.Fatal(err)
+	}
+	st.mu.RLock()
+	defer st.mu.RUnlock()
+	if _, kept := st.d.Trails[f.dadID]; kept || len(st.d.Trails[f.momID]) != 1 {
+		t.Fatalf("trails kept: %v", st.d.Trails)
+	}
+}

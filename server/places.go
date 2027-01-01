@@ -9,6 +9,28 @@ import (
 	"time"
 )
 
+// mapData is what Map keeps in the data file (store.go).
+type mapData struct {
+	Places map[string]*Place `json:"places,omitempty"`
+	// Place reminders, by id (see requests.go).
+	Reminders map[string]*Reminder `json:"reminders,omitempty"`
+	// Trails, per member, oldest point first (see trails.go).
+	Trails     map[string][]TrailPoint `json:"trails,omitempty"`
+	CheckPlans []CheckPlan             `json:"checkPlans,omitempty"`
+}
+
+func (d *mapData) ready() {
+	if d.Places == nil {
+		d.Places = map[string]*Place{}
+	}
+	if d.Trails == nil {
+		d.Trails = map[string][]TrailPoint{}
+	}
+	if d.Reminders == nil {
+		d.Reminders = map[string]*Reminder{}
+	}
+}
+
 // Places and geofences: named areas such as Home or School that belong to one
 // circle, with "Sam arrived at School" / "Alex left Work" alerts.
 
@@ -339,6 +361,25 @@ func (s *Store) confirmArrivals(now time.Time) {
 	}
 	if changed {
 		_ = s.saveLocked()
+	}
+}
+
+// leaveCirclePlacesLocked: m isn't in the circle any more, so isn't at any of its places.
+func (s *Store) leaveCirclePlacesLocked(m *Member, circleID string) {
+	for pid, p := range s.d.Places {
+		if p.CircleID == circleID {
+			delete(m.Presence, pid)
+		}
+	}
+}
+
+// deleteCirclePlacesLocked removes the places (and their reminders) of a deleted circle.
+func (s *Store) deleteCirclePlacesLocked(id string) {
+	for pid, p := range s.d.Places {
+		if p.CircleID == id {
+			s.deletePlaceRemindersLocked(pid)
+			delete(s.d.Places, pid)
+		}
 	}
 }
 

@@ -1,0 +1,577 @@
+{
+ "policyVersion": 1,
+ "presets": [
+  {
+   "id": "made-up 2",
+   "name": "made-up 3",
+   "base": "made-up 4",
+   "changes": {
+    "made-up 5": "made-up 6"
+   }
+  }
+ ],
+ "secret": "made-up 7",
+ "apiKeys": [
+  {
+   "id": "made-up 8",
+   "name": "made-up 9",
+   "hash": "made-up 10",
+   "prefix": "made-up 11",
+   "scopes": [
+    "made-up 12"
+   ],
+   "created": 13,
+   "lastUsed": 14,
+   "uses": 15,
+   "expires": 16,
+   "member": "made-up 17"
+  }
+ ],
+ "rewards": [
+  {
+   "id": "made-up 18",
+   "title": "made-up 19",
+   "cost": 20,
+   "who": [
+    "made-up 21"
+   ]
+  }
+ ],
+ "rewardAsks": [
+  {
+   "id": "made-up 22",
+   "rewardId": "made-up 23",
+   "title": "made-up 24",
+   "cost": 25,
+   "memberId": "made-up 26",
+   "time": 27,
+   "status": "made-up 28",
+   "by": "made-up 29"
+  }
+ ],
+ "habits": [
+  {
+   "id": "made-up 30",
+   "title": "made-up 31",
+   "points": 32,
+   "who": [
+    "made-up 33"
+   ]
+  }
+ ],
+ "steward": {
+  "enabled": true,
+  "url": "made-up 34",
+  "model": "made-up 35",
+  "key": "made-up 36",
+  "everyone": true,
+  "source": "made-up 37",
+  "mode": "made-up 38",
+  "timeout": 39,
+  "fallback": {
+   "url": "made-up 40",
+   "model": "made-up 41",
+   "key": "made-up 42",
+   "source": "made-up 43"
+  },
+  "handOff": true,
+  "searchUrl": "made-up 44",
+  "showNames": true,
+  "routes": {
+   "made-up 45": "made-up 46"
+  }
+ },
+ "calendarFeeds": [
+  {
+   "id": "made-up 47",
+   "name": "made-up 48",
+   "url": "made-up 49",
+   "color": "made-up 50",
+   "addedBy": "made-up 51",
+   "fetched": 52,
+   "error": "made-up 53",
+   "events": 54
+  }
+ ],
+ "display": {
+  "quietSince": 55,
+  "quietUntil": 56,
+  "quietBy": "made-up 57",
+  "quietFor": "made-up 58",
+  "messages": [
+   {
+    "id": "made-up 59",
+    "from": "made-up 60",
+    "fromId": "made-up 61",
+    "voice": "made-up 62",
+    "text": "made-up 63",
+    "time": 64,
+    "to": "made-up 65"
+   }
+  ],
+  "apps": [
+   {
+    "pkg": "made-up 66",
+    "label": "made-up 67",
+    "image": 68
+   }
+  ],
+  "photos": [
+   {
+    "id": "made-up 69",
+    "name": "made-up 70",
+    "added": 71
+   }
+  ],
+  "stream": "made-up 72"
+ },
+ "fridge": {
+  "text": "made-up 73",
+  "by": "made-up 74",
+  "time": 75
+ },
+ "board": [
+  {
+   "id": "made-up 76",
+   "text": "made-up 77",
+   "by": "made-up 78",
+   "byName": "made-up 79",
+   "time": 80,
+   "circle": "made-up 81",
+   "notify": true,
+   "taken": 82,
+   "takenBy": "made-up 83"
+  }
+ ],
+ "drivewayUnits": "made-up 84",
+ "vehicleOrder": [
+  "made-up 85"
+ ],
+ "mealSlots": [
+  "made-up 86"
+ ],
+ "pantry": [
+  {
+   "id": "made-up 87",
+   "name": "made-up 88",
+   "brand": "made-up 89",
+   "category": "made-up 90",
+   "qty": 91.5,
+   "unit": "made-up 92",
+   "added": "made-up 93",
+   "barcode": "made-up 94",
+   "health": {
+    "nutriScore": "made-up 95",
+    "nova": 96,
+    "kcal": 97.5,
+    "sugar": 98.5,
+    "salt": 99.5,
+    "fat": 100.5,
+    "protein": 101.5,
+    "image": "made-up 102"
+   },
+   "prices": [
+    {
+     "date": "made-up 103",
+     "cost": 104.5,
+     "store": "made-up 105"
+    }
+   ],
+   "by": "made-up 106"
+  }
+ ],
+ "wrapUp": "made-up 107",
+ "weekStart": "made-up 108",
+ "timeZone": "made-up 109",
+ "clock": "made-up 110",
+ "dayEnds": "made-up 111",
+ "routineStarts": [
+  {
+   "routineId": "made-up 112",
+   "who": [
+    "made-up 113"
+   ],
+   "at": 114,
+   "by": "made-up 115",
+   "stopped": true
+  }
+ ],
+ "routineEnds": [
+  {
+   "routineId": "made-up 116",
+   "who": "made-up 117",
+   "at": 118,
+   "why": "made-up 119",
+   "left": 120
+  }
+ ],
+ "routinesOn": {
+  "made-up 121": {
+   "made-up 122": 123
+  }
+ },
+ "barters": [
+  {
+   "id": "made-up 124",
+   "choreId": "made-up 125",
+   "choreTitle": "made-up 126",
+   "from": "made-up 127",
+   "to": "made-up 128",
+   "points": 129,
+   "status": "made-up 130",
+   "created": 131,
+   "settled": 132
+  }
+ ],
+ "ownerMember": "made-up 133",
+ "ownerWebHome": [
+  "made-up 134"
+ ],
+ "ownerWebPresets": [
+  {
+   "name": "made-up 135",
+   "tiles": [
+    "made-up 136"
+   ]
+  }
+ ],
+ "ownerPinnedLists": [
+  "made-up 137"
+ ],
+ "keyLog": [
+  {
+   "time": 138,
+   "key": "made-up 139",
+   "method": "made-up 140",
+   "path": "made-up 141"
+  }
+ ],
+ "members": {
+  "made-up 142": {
+   "id": "made-up 143",
+   "name": "made-up 144",
+   "formerNames": [
+    "made-up 145"
+   ],
+   "color": "made-up 146",
+   "emoji": "made-up 147",
+   "voice": "made-up 148",
+   "stewardVoice": "made-up 149",
+   "photo": "made-up 150",
+   "stars": 151,
+   "tokenHash": "made-up 152",
+   "createdAt": 153,
+   "paused": true,
+   "loc": {
+    "lat": 154.5,
+    "lon": 155.5,
+    "acc": 156.5,
+    "speed": 157.5,
+    "heading": 158,
+    "battery": 159,
+    "charging": true,
+    "time": 160,
+    "received": 161,
+    "saving": true,
+    "driving": true,
+    "watch": 162
+   },
+   "circles": [
+    "made-up 163"
+   ],
+   "hiddenFrom": [
+    "made-up 164"
+   ],
+   "presence": {
+    "made-up 165": {
+     "inside": true,
+     "outsideSince": 166,
+     "arriveSince": 167,
+     "enteredAt": 168
+    }
+   },
+   "shareArrivals": true,
+   "trailHours": 169,
+   "tripDays": 170,
+   "lastTripEnd": 171,
+   "sosSince": 172,
+   "username": "made-up 173",
+   "passwordHash": "made-up 174",
+   "lastSignIn": 175,
+   "mainAdmin": true,
+   "oldTokenHashes": [
+    "made-up 176"
+   ],
+   "devices": [
+    {
+     "id": "made-up 177",
+     "hash": "made-up 178",
+     "kind": "made-up 179",
+     "app": "made-up 180",
+     "created": 181,
+     "lastSeen": 182
+    }
+   ],
+   "shareLowBattery": true,
+   "batteryAlertedAt": 183,
+   "app": "made-up 184",
+   "device": "made-up 185",
+   "issues": [
+    "made-up 186"
+   ],
+   "statusAt": 187,
+   "lastContact": 188,
+   "silentSince": 189,
+   "sosSeenBy": [
+    "made-up 190"
+   ],
+   "phone": "made-up 191",
+   "rideTo": "made-up 192",
+   "rideSince": 193,
+   "indexToken": "made-up 194",
+   "indexSecret": "made-up 195",
+   "driveEndedAt": 196,
+   "role": "made-up 197",
+   "admin": true,
+   "passwordAllowed": true,
+   "preset": "made-up 198",
+   "overrides": {
+    "made-up 199": "made-up 200"
+   },
+   "exceptions": {
+    "made-up 201": "made-up 202"
+   },
+   "familyPreset": "made-up 203",
+   "presetName": "made-up 204",
+   "presetChanges": {
+    "made-up 205": "made-up 206"
+   },
+   "display": true,
+   "weatherAlerts": {
+    "on": true,
+    "here": true,
+    "places": [
+     "made-up 207"
+    ],
+    "people": [
+     "made-up 208"
+    ],
+    "level": "made-up 209",
+    "notify": true,
+    "quietFrom": "made-up 210",
+    "quietTo": "made-up 211",
+    "told": [
+     "made-up 212"
+    ]
+   },
+   "screenLevels": {
+    "made-up 213": "made-up 214"
+   },
+   "launcherApps": {
+    "installed": [
+     {
+      "pkg": "made-up 215",
+      "label": "made-up 216",
+      "image": 217
+     }
+    ],
+    "places": {
+     "made-up 218": "made-up 219"
+    },
+    "newApps": "made-up 220",
+    "mode": "made-up 221",
+    "forChildren": [
+     "made-up 222"
+    ],
+    "screen": {
+     "dailyMinutes": 223
+    },
+    "home": [
+     "made-up 224"
+    ]
+   },
+   "calHidden": [
+    "made-up 225"
+   ],
+   "kid": {
+    "preset": "made-up 226",
+    "modules": {
+     "made-up 227": "made-up 228"
+    },
+    "sections": {
+     "made-up 229": true
+    },
+    "features": {
+     "made-up 230": true
+    }
+   },
+   "home": [
+    "made-up 231"
+   ],
+   "appPrefs": {
+    "made-up 232": "made-up 233"
+   },
+   "homePresets": [
+    {
+     "name": "made-up 234",
+     "tiles": [
+      "made-up 235"
+     ]
+    }
+   ],
+   "webHome": [
+    "made-up 236"
+   ],
+   "webHomePresets": [
+    {
+     "name": "made-up 237",
+     "tiles": [
+      "made-up 238"
+     ]
+    }
+   ],
+   "pinnedLists": [
+    "made-up 239"
+   ],
+   "listOrder": [
+    "made-up 240"
+   ],
+   "big": true,
+   "pictures": true
+  }
+ },
+ "invites": {
+  "made-up 241": {
+   "code": "made-up 242",
+   "name": "made-up 243",
+   "memberId": "made-up 244",
+   "circleId": "made-up 245",
+   "access": "made-up 246",
+   "createdAt": 247,
+   "expiresAt": 248
+  }
+ },
+ "circles": {
+  "made-up 249": {
+   "id": "made-up 250",
+   "name": "made-up 251",
+   "createdAt": 252
+  }
+ },
+ "places": {
+  "made-up 253": {
+   "id": "made-up 254",
+   "circleId": "made-up 255",
+   "name": "made-up 256",
+   "lat": 257.5,
+   "lon": 258.5,
+   "radius": 259.5,
+   "createdBy": "made-up 260",
+   "schedule": {
+    "days": [
+     261
+    ],
+    "from": "made-up 262",
+    "to": "made-up 263",
+    "tz": "made-up 264"
+   },
+   "kind": "made-up 265",
+   "category": "made-up 266",
+   "createdAt": 267
+  }
+ },
+ "reminders": {
+  "made-up 268": {
+   "id": "made-up 269",
+   "memberId": "made-up 270",
+   "placeId": "made-up 271",
+   "onLeave": true,
+   "text": "made-up 272",
+   "createdAt": 273,
+   "repeat": true,
+   "lastFired": 274,
+   "by": "made-up 275"
+  }
+ },
+ "trails": {
+  "made-up 276": [
+   {
+    "lat": 277.5,
+    "lon": 278.5,
+    "time": 279,
+    "speed": 280.5
+   }
+  ]
+ },
+ "modules": {
+  "enabled": {
+   "made-up 281": true
+  },
+  "setupDone": true,
+  "apiSwitch": true
+ },
+ "upkeepWaiting": {
+  "homes": {
+   "made-up 282": {
+    "lastDone": {
+     "made-up 283": "made-up 284"
+    },
+    "startOn": {
+     "made-up 285": "made-up 286"
+    }
+   }
+  },
+  "jobs": [
+   {
+    "source": "made-up 287",
+    "title": "made-up 288",
+    "for": "made-up 289",
+    "every": "made-up 290",
+    "from": "made-up 291"
+   }
+  ]
+ },
+ "parentPin": "made-up 292",
+ "lastEventId": 293,
+ "events": [
+  {
+   "id": 294,
+   "time": 295,
+   "type": "made-up 296",
+   "memberId": "made-up 297",
+   "name": "made-up 298",
+   "battery": 299,
+   "level": 300,
+   "note": "made-up 301",
+   "circleId": "made-up 302",
+   "placeId": "made-up 303",
+   "conv": "made-up 304",
+   "title": "made-up 305",
+   "message": 306,
+   "fromPlaceId": "made-up 307",
+   "to": "made-up 308",
+   "kind": "made-up 309",
+   "heartRate": 310,
+   "distance": 311.5,
+   "duration": 312,
+   "place": "made-up 313",
+   "lat": 314.5,
+   "lon": 315.5,
+   "acc": 316.5
+  }
+ ],
+ "checkPlans": [
+  {
+   "id": "made-up 317",
+   "memberId": "made-up 318",
+   "placeId": "made-up 319",
+   "days": [
+    320
+   ],
+   "from": "made-up 321",
+   "until": "made-up 322",
+   "by": "made-up 323"
+  }
+ ],
+ "familyName": "made-up 324"
+}

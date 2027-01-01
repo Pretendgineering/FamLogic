@@ -21,6 +21,13 @@ import (
 	"unicode/utf8"
 )
 
+// keysData is what AI & API access keeps in the data file (store.go).
+type keysData struct {
+	// Assistant: API keys for AI agents, and their recent uses (see apikeys.go).
+	APIKeys []*APIKey `json:"apiKeys,omitempty"`
+	KeyLog  []KeyUse  `json:"keyLog,omitempty"`
+}
+
 //go:embed openapi.json
 var openAPISpec []byte
 

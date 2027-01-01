@@ -136,3 +136,6 @@ Recommendation: step 1 immediately, step 2 gradually, starting with the smallest
 - **Off**: a job can say what to do instead while its module is off. Three need it: chat summaries let go of held messages, routines' ends forget what was on, and Map still deletes old trail points when their time is up.
 - The to-dos' end times were part of the chores' timer and are now a job of their own.
 - Tests: every job has an owner; nothing else in the server keeps a timer; each job follows its module's switch.
+- **Sections** (`data` in `server/store.go`): what each module keeps in the data file is a struct of its own, declared beside its code, named in its registry entry (`Module.Data`), and used only by its own files. They're embedded in `data`, so the JSON file is the same flat list of names as before: nothing to convert, and an older server still reads it. This replaces E4's idea of changing the file's layout.
+- Still shared: each person's own settings for a module (weather alerts, a display's apps, where they are) are on `Member`. Most modules keep their things in the vault, not here.
+- Tests: a made-up file with every field comes back the same; every section has one owner; no file reaches into another module's section.

@@ -193,32 +193,33 @@ type Invite struct {
 	ExpiresAt int64  `json:"expiresAt"`
 }
 
+// data is everything kept in the JSON file: the family's own section, then one for each module
+// that keeps something here (most keep their things in the vault). A module's section is declared
+// beside its code, named in its registry entry (Module.Data) and used only by its own files
+// (TestSectionsBelongToTheirModules). The sections are embedded, so the file itself is one flat
+// list of names: moving a field between sections changes nothing on disk.
 type data struct {
+	familyData
+	mapData
+	choresData
+	routinesData
+	calendarData
+	mealsData
+	vehiclesData
+	displayData
+	stewardData
+	keysData
+}
+
+// familyData is the core's section: who's in the family, how it's set up, and what modules share.
+type familyData struct {
 	// PolicyVersion: whether everyone has been given a preset (policy_people.go; 0 = not yet).
 	PolicyVersion int `json:"policyVersion,omitempty"`
 	// Presets the family made (presets.go).
 	Presets []FamilyPreset `json:"presets,omitempty"`
-	Secret  string         `json:"secret"` // signs admin session cookies
-	// Assistant: API keys for AI agents, and their recent uses (see apikeys.go).
-	APIKeys    []*APIKey        `json:"apiKeys,omitempty"`
-	Rewards    []Reward         `json:"rewards,omitempty"`
-	RewardAsks []RewardAsk      `json:"rewardAsks,omitempty"`
-	Habits     []Habit          `json:"habits,omitempty"` // point deductions
-	Assistant  *AssistantConfig `json:"steward,omitempty"`
-	// Outside calendars shown in Calendar (see calendar_feeds.go).
-	Feeds []CalFeed `json:"calendarFeeds,omitempty"`
-	// The family displays\' quiet time and messages (see display.go).
-	Display *DisplayState `json:"display,omitempty"`
-	Fridge  *FridgeNote   `json:"fridge,omitempty"` // the old sticky note: becomes the Bulletin Board's first post
-	Board   []BoardPost   `json:"board,omitempty"`  // Bulletin Board posts (board.go)
-	// VehiclesUnits: "mi" (miles and gallons) or "km" (km and liters); "" = each device's region.
-	VehicleLogUnits string `json:"drivewayUnits,omitempty"`
-	// VehicleOrder: the family's order for the vehicle tabs (ids); vehicles not listed follow, by name.
-	VehicleOrder []string `json:"vehicleOrder,omitempty"`
-	// MealSlots: which meal slots the Meals week shows (nil: Breakfast, Lunch, Dinner).
-	MealSlots []string `json:"mealSlots,omitempty"`
-	// Meals: what the family has in, with prices over time.
-	MealBook []*MealBookItem `json:"pantry,omitempty"`
+	Secret  string         `json:"secret"`           // signs admin session cookies
+	Fridge  *FridgeNote    `json:"fridge,omitempty"` // the old sticky note: becomes the Bulletin Board's first post
+	Board   []BoardPost    `json:"board,omitempty"`  // Bulletin Board posts (board.go)
 	// WrapUp: the end-of-day summary for grown-ups ("" = off; "20:30" = when).
 	WrapUp string `json:"wrapUp,omitempty"`
 	// WeekStart: the day weeks start on in calendars, "mon" or "sun" ("" = the phone's or browser's own habit).
@@ -230,15 +231,6 @@ type data struct {
 	// yesterday: a chore done at 1am with the day ending at 3am is yesterday's, and an evening routine
 	// stays on past midnight. See familytime.go.
 	DayEnds string `json:"dayEnds,omitempty"`
-	// RoutineStarts: routines started by hand today (Routines), on top of the timed ones.
-	RoutineStarts []RoutineStart `json:"routineStarts,omitempty"`
-	// RoutineEnds: the last 60 days' routine ends, each with why (see routine_conditions.go).
-	RoutineEnds []RoutineEnd `json:"routineEnds,omitempty"`
-	// RoutinesOn: the routines on for each person at the last minute's look (person → routine →
-	// when this time round began, ms), so an end while the server was down is still noticed.
-	RoutinesOn map[string]map[string]int64 `json:"routinesOn,omitempty"`
-	// Barters: children trading chores for points (Chores).
-	Barters []*Barter `json:"barters,omitempty"`
 	// OwnerMember is the main admin's own place in the family (set at first setup). They
 	// sign in with their own account; the admin password stays for recovery.
 	OwnerMember string `json:"ownerMember,omitempty"`
@@ -246,15 +238,9 @@ type data struct {
 	OwnerWebHome     []string           `json:"ownerWebHome"`
 	OwnerWebPresets  []HomePreset       `json:"ownerWebPresets,omitempty"`
 	OwnerPinnedLists []string           `json:"ownerPinnedLists,omitempty"` // the main admin's pinned lists, when not a family member
-	KeyLog           []KeyUse           `json:"keyLog,omitempty"`
 	Members          map[string]*Member `json:"members"`
 	Invites          map[string]*Invite `json:"invites"`
 	Circles          map[string]*Circle `json:"circles"`
-	Places           map[string]*Place  `json:"places,omitempty"`
-	// Place reminders, by id (see requests.go).
-	Reminders map[string]*Reminder `json:"reminders,omitempty"`
-	// Trails, per member, oldest point first (see trails.go).
-	Trails map[string][]TrailPoint `json:"trails,omitempty"`
 
 	// Which FamLogic modules are on (see modules.go); nil = from before modules.
 	Modules *ModuleSettings `json:"modules,omitempty"`
@@ -266,10 +252,9 @@ type data struct {
 	ParentPIN string `json:"parentPin,omitempty"`
 
 	// Recent alerts for phones to pick up (see events.go).
-	LastEventID int64       `json:"lastEventId"`
-	Events      []Event     `json:"events,omitempty"`
-	CheckPlans  []CheckPlan `json:"checkPlans,omitempty"`
-	FamilyName  string      `json:"familyName,omitempty"` // set in the console (else FAMILY_NAME)
+	LastEventID int64   `json:"lastEventId"`
+	Events      []Event `json:"events,omitempty"`
+	FamilyName  string  `json:"familyName,omitempty"` // set in the console (else FAMILY_NAME)
 }
 
 // Store keeps everything in memory and writes it to one JSON file.
@@ -293,12 +278,27 @@ var palette = []string{"#e6194b", "#3cb44b", "#4363d8", "#f58231", "#911eb4", "#
 
 var ErrNotFound = errors.New("not found")
 
+// ready gives the sections the maps they write to, in a new file or one from before them.
+func (d *data) ready() {
+	if d.Members == nil {
+		d.Members = map[string]*Member{}
+	}
+	if d.Invites == nil {
+		d.Invites = map[string]*Invite{}
+	}
+	if d.Circles == nil {
+		d.Circles = map[string]*Circle{}
+	}
+	d.mapData.ready()
+}
+
 func OpenStore(path string) (*Store, error) {
 	s := &Store{path: path, changed: make(chan struct{})}
 	b, err := os.ReadFile(path)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		s.d = data{PolicyVersion: policyVersion, Secret: randomString(32), Members: map[string]*Member{}, Invites: map[string]*Invite{}, Circles: map[string]*Circle{}, Places: map[string]*Place{}, Trails: map[string][]TrailPoint{}, Reminders: map[string]*Reminder{}}
+		s.d.PolicyVersion, s.d.Secret = policyVersion, randomString(32)
+		s.d.ready()
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			return nil, err
 		}
@@ -311,24 +311,7 @@ func OpenStore(path string) (*Store, error) {
 	if err := json.Unmarshal(b, &s.d); err != nil {
 		return nil, err
 	}
-	if s.d.Members == nil {
-		s.d.Members = map[string]*Member{}
-	}
-	if s.d.Invites == nil {
-		s.d.Invites = map[string]*Invite{}
-	}
-	if s.d.Circles == nil {
-		s.d.Circles = map[string]*Circle{}
-	}
-	if s.d.Places == nil {
-		s.d.Places = map[string]*Place{}
-	}
-	if s.d.Trails == nil {
-		s.d.Trails = map[string][]TrailPoint{}
-	}
-	if s.d.Reminders == nil {
-		s.d.Reminders = map[string]*Reminder{}
-	}
+	s.d.ready()
 	for _, m := range s.d.Members {
 		m.migrateDevicesLocked() // one token each, from before several devices
 	}
@@ -647,7 +630,7 @@ func (s *Store) DeleteMember(id string) error {
 
 func (s *Store) removeMemberLocked(id string) {
 	delete(s.d.Members, id)
-	delete(s.d.Trails, id)
+	s.forgetTrailLocked(id)
 	for code, inv := range s.d.Invites {
 		if inv.MemberID == id {
 			delete(s.d.Invites, code) // their reset links die with them

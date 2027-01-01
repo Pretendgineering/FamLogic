@@ -17,6 +17,14 @@ import (
 	"time"
 )
 
+// vehiclesData is what Vehicles keeps in the data file (store.go).
+type vehiclesData struct {
+	// VehiclesUnits: "mi" (miles and gallons) or "km" (km and liters); "" = each device's region.
+	VehicleLogUnits string `json:"drivewayUnits,omitempty"`
+	// VehicleOrder: the family's order for the vehicle tabs (ids); vehicles not listed follow, by name.
+	VehicleOrder []string `json:"vehicleOrder,omitempty"`
+}
+
 type FuelEntry struct {
 	Date     string  `json:"date"`     // YYYY-MM-DD
 	Odometer float64 `json:"odometer"` // miles or km

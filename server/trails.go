@@ -58,6 +58,9 @@ func (s *Store) prunePointsLocked(m *Member) {
 	}
 }
 
+// forgetTrailLocked: someone has left the family.
+func (s *Store) forgetTrailLocked(memberID string) { delete(s.d.Trails, memberID) }
+
 // pruneTrails lets everyone's old points go now, rather than when their next one arrives.
 func (s *Store) pruneTrails() {
 	s.mu.Lock()
