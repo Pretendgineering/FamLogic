@@ -206,6 +206,33 @@ func TestOldFamilyIsConvertedOnce(t *testing.T) {
 }
 
 // No backup, no conversion; the family opens and saves as before, and it's tried again next time.
+// A permission added to the catalog after someone's overrides were saved: what their switches keep
+// from them is kept from the first start of the new version, not only after something's saved.
+func TestNewPermissionsFollowTheSwitchesAtOnce(t *testing.T) {
+	s, path := openOld(t)
+	if m, _ := s.MemberByID("hazel"); m.may("calendar/create") {
+		t.Fatal("hazel's calendar is view only here")
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	older := strings.Replace(string(b), `"calendar/create": "deny",`, "", 1) // as if it weren't in the catalog then
+	if older == string(b) {
+		t.Fatal("the override isn't in the file as expected")
+	}
+	if err := os.WriteFile(path, []byte(older), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	again, err := OpenStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := again.MemberByID("hazel"); m.may("calendar/create") {
+		t.Error("she got it from her preset until the next save")
+	}
+}
+
 func TestNoConversionWithoutABackup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "famlogic.json")
 	inTheWay := filepath.Join(filepath.Dir(path), "backups") // a file where the folder goes
@@ -376,7 +403,7 @@ func TestCodeAsksRealPermissions(t *testing.T) {
 }
 
 // movedAreas: the modules that ask Decide.
-var movedAreas = []string{"chores"}
+var movedAreas = []string{"chores", "routines"}
 
 // A display has in each moved module what it had before, at every level.
 func TestScreenKeepsAccess(t *testing.T) {

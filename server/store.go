@@ -332,6 +332,9 @@ func OpenStore(path string) (*Store, error) {
 		s.d.Modules = &m
 	}
 	s.convertPolicy(b)
+	// Overrides saved by an older version know nothing of a permission added since: a child kept to
+	// looking would have it from their preset until the next save.
+	s.syncPolicyLocked()
 	return s, nil
 }
 

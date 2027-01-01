@@ -433,7 +433,7 @@ func (s *Server) addArrivalStart(id, who string, now time.Time) {
 // the asker may see, and only their own ends unless they're a grown-up or the family display
 // (as on the feed). Up to routineEndDays days back.
 func (s *Server) handleRoutineEnds(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "routines", s.routines != nil) {
+	if !s.routineSetup(w, me) {
 		return
 	}
 	days, _ := strconv.Atoi(r.URL.Query().Get("days"))
@@ -443,7 +443,7 @@ func (s *Server) handleRoutineEnds(w http.ResponseWriter, r *http.Request, me *M
 	members := s.store.Members()
 	seen := map[string]List{}
 	for _, l := range s.routines.all(members) {
-		if canSeeList(me, l) && mayTick(me, "routines", l.Who) {
+		if seesRoutine(me, l) {
 			seen[l.ID] = l
 		}
 	}
@@ -455,7 +455,7 @@ func (s *Server) handleRoutineEnds(w http.ResponseWriter, r *http.Request, me *M
 	for i := len(ends) - 1; i >= 0; i-- {
 		e := ends[i]
 		l, ok := seen[e.RoutineID]
-		if !ok || e.At < from || (e.Who != me.ID && !actsForFamily(me)) {
+		if !ok || e.At < from || (e.Who != me.ID && !me.may("routines/complete_others")) {
 			continue
 		}
 		name := ""

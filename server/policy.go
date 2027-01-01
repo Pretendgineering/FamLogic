@@ -7,7 +7,7 @@ import "slices"
 //
 // A module asks with me.may("chores/complete") (policy_people.go). The modules move over one at a
 // time; those that haven't still ask level(), can() and role() (kids.go, roles.go), and
-// policy_test.go keeps this table equal to what those answer. Moved so far: Chores.
+// policy_test.go keeps this table equal to what those answer. Moved so far: Chores, Routines.
 // See docs/handoff/01-accounts-and-roles.md.
 //
 // How it works:
@@ -42,6 +42,7 @@ const PresetScreen = "screen"
 // shows at all is set per screen (display_access.go).
 var screenPermissions = []string{
 	"chores/view", "chores/view_all", "chores/complete", "chores/complete_others", "chores/request_reward", "chores/trade",
+	"routines/view", "routines/view_all", "routines/complete", "routines/complete_others",
 }
 
 // presetHas: whether a preset starts with this permission.
@@ -197,6 +198,7 @@ var policyAreas = []policyArea{
 		{ID: "complete", Means: "Tick off their routines", Presets: presetsFamily},
 		{ID: "complete_others", Means: "Tick off a routine for someone else", Presets: presetsGrownUps},
 		{ID: "edit_shared", Means: "Make and change routines", Presets: presetsGrownUps},
+		{ID: "remove", Means: "Remove routines", Presets: presetsGrownUps},
 	}},
 	{"meals", "Meals", []policyAction{
 		{ID: "view", Means: "See the meal plan, recipes and pantry", Presets: presetsFamily},

@@ -73,16 +73,12 @@ func (s *Server) activeRoutines(all []List, members []Member, now map[string]str
 	return out
 }
 
-func (s *Server) canEditRoutines(me *Member) bool {
-	return isAdult(me) || levelAtLeast(me.level("routines"), LevelFull)
-}
-
 // PUT /api/routines/{id} {title?, who?, starts?, ends?, allDay?, days?, items?, paused?}
 func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "routines", s.routines != nil) {
+	if !s.routineSetup(w, me) {
 		return
 	}
-	if !s.canEditRoutines(me) {
+	if !me.may("routines/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
@@ -214,7 +210,7 @@ func (s *Server) handleUpdateRoutine(w http.ResponseWriter, r *http.Request, me 
 // ticks start fresh), on top of whatever's on. A display's id puts it on that TV.
 // POST /api/routines/{id}/stop {who?}: take it off again.
 func (s *Server) handleStartRoutine(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "routines", s.routines != nil) {
+	if !s.routineSetup(w, me) {
 		return
 	}
 	if a := r.PathValue("action"); a != "start" && a != "stop" {
@@ -243,7 +239,7 @@ func (s *Server) handleStartRoutine(w http.ResponseWriter, r *http.Request, me *
 		who = []string{me.ID}
 	}
 	// Children start their own; grown-ups start anyone's.
-	if !s.canEditRoutines(me) && (len(who) != 1 || who[0] != me.ID) {
+	if !me.may("routines/edit_shared") && (len(who) != 1 || who[0] != me.ID) {
 		writeError(w, http.StatusForbidden, "you can start a routine for yourself")
 		return
 	}
