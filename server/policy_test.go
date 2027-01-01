@@ -111,11 +111,11 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 
 		"meals/view":        level("meals", LevelView),
 		"meals/edit_plan":   level("meals", LevelAdd),
-		"meals/edit_pantry": level("meals", LevelAdd),
+		"meals/edit_pantry": func(m *Member) bool { return !m.Display && levelAtLeast(m.level("meals"), LevelAdd) },
 		"meals/shop":        level("meals", LevelView),
 		"meals/create":      level("meals", LevelFull),
-		"meals/edit_own":    func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("meals"), LevelAdd) },
-		"meals/edit_shared": func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("meals"), LevelFull) },
+		"meals/edit_own":    func(m *Member) bool { return isAdult(m) || !m.Display && levelAtLeast(m.level("meals"), LevelAdd) },
+		"meals/edit_shared": func(m *Member) bool { return isAdult(m) || !m.Display && levelAtLeast(m.level("meals"), LevelFull) },
 		"meals/edit_locked": parent,
 		"meals/manage":      isAdult,
 

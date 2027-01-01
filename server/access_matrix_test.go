@@ -49,7 +49,8 @@ func (a *accessActor) asMom(method, path string, body any) map[string]any {
 	return out
 }
 
-// accessActors: one of each kind the server knows, children also with module at each level.
+// accessActors: one of each kind the server knows, children and displays (which the server keeps
+// as a kind of child) also with module at each level.
 func accessActors(module string) []func(t *testing.T) *accessActor {
 	family := func(t *testing.T) *accessActor {
 		f := newChatFamily(t)
@@ -102,8 +103,11 @@ func accessActors(module string) []func(t *testing.T) *accessActor {
 			return a
 		},
 	}
-	for _, c := range []struct{ name, access, preset string }{{"younger", AccessYoungerChild, ""}, {"older", AccessOlderChild, ""}, {"teenager", AccessOlderChild, "teen"}} {
+	for _, c := range []struct{ name, access, preset string }{{"display", AccessDisplay, ""}, {"younger", AccessYoungerChild, ""}, {"older", AccessOlderChild, ""}, {"teenager", AccessOlderChild, "teen"}} {
 		for _, level := range append([]string{""}, levels...) {
+			if c.name == "display" && level == "" {
+				continue // above
+			}
 			out = append(out, func(t *testing.T) *accessActor {
 				a := joined(c.name, c.access)(t)
 				var mods map[string]string
