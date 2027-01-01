@@ -359,6 +359,8 @@ type choreReminders struct {
 	mu   sync.Mutex
 	sent map[string]bool // chore id + date
 	day  string
+	// held: their time came while they were waiting for another chore: reminded once that's done.
+	held map[string]bool
 }
 
 // choreReminderJob reminds whoever a chore is for, at its time of day, if it
@@ -377,7 +379,7 @@ func (s *Server) remindChores(cr *choreReminders, now time.Time) {
 	cr.mu.Lock()
 	defer cr.mu.Unlock()
 	if cr.day != day {
-		cr.day, cr.sent = day, map[string]bool{}
+		cr.day, cr.sent, cr.held = day, map[string]bool{}, map[string]bool{}
 	}
 	people := s.store.Members()
 	list, err := s.chores.list(people, false)
@@ -391,10 +393,13 @@ func (s *Server) remindChores(cr *choreReminders, now time.Time) {
 			continue
 		}
 		at := h*60 + m
-		if mins < at || mins > at+30 { // within half an hour of its time (a restart doesn't miss it)
+		if (mins < at || mins > at+30) && !cr.held[c.ID] { // within half an hour of its time (a restart doesn't miss it)
 			continue
 		}
 		if slices.ContainsFunc(c.Done, func(d ChoreDone) bool { return d.Date == day }) {
+			continue
+		}
+		if cr.held[c.ID] = c.Waiting; c.Waiting {
 			continue
 		}
 		cr.sent[c.ID] = true

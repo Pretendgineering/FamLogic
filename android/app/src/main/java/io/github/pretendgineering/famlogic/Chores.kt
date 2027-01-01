@@ -477,7 +477,8 @@ private fun ChoreCard(
                     ChoreBoard.repeatText(c.every),
                     c.whenOfDay.takeIf { it.isNotEmpty() },
                     if (late) "late (${c.due})" else if (!done && c.due > today) "from ${c.due}" else null,
-                    if (c.notYet) "not yet: " + listOfNotNull(c.starts.ifEmpty { null }?.let { "starts at $it" }, c.startArrive.ifEmpty { null }?.let { "once someone gets to ${it.joinToString(" or ")}" }).joinToString(", ") else null,
+                    if (done) null else waitsText(c.after, c.waiting, ChoreBoard.list?.chores.orEmpty().associate { it.id to it.title }),
+                    if (c.notYet && (c.starts.isNotEmpty() || c.startArrive.isNotEmpty())) "not yet: " + listOfNotNull(c.starts.ifEmpty { null }?.let { "starts at $it" }, c.startArrive.ifEmpty { null }?.let { "once someone gets to ${it.joinToString(" or ")}" }).joinToString(", ") else null,
                     c.ends.takeIf { it.isNotEmpty() }?.let { "missed after $it" },
                     c.endLeave.takeIf { it.isNotEmpty() }?.let { "missed on leaving ${it.joinToString(", ")}" },
                     c.missed.firstOrNull()?.let { (d, why) -> "last missed $d" + if (why.isNotEmpty()) " ($why)" else "" },
@@ -517,6 +518,7 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
     var endLeave by remember { mutableStateOf(existing?.endLeave?.firstOrNull() ?: "") }
     var starts by remember { mutableStateOf(existing?.starts ?: "") }
     var startArrive by remember { mutableStateOf(existing?.startArrive?.firstOrNull() ?: "") }
+    var after by remember { mutableStateOf(existing?.after?.firstOrNull() ?: "") }
     var busy by remember { mutableStateOf(false) }
     AlertDialog(
         onDismissRequest = onDone,
@@ -554,6 +556,8 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                 }
                 val arriveAt = (prefs.fenceNames.values.distinct().sorted() + listOfNotNull(startArrive.ifEmpty { null })).distinct()
                 if (arriveAt.isNotEmpty()) OptionPicker("Once someone gets to", listOf("") + arriveAt, startArrive, { startArrive = it }) { it.ifEmpty { "Not on arriving" } }
+                // Another chore first: until that's done, this isn't something to do now.
+                AfterPicker(data?.chores.orEmpty().filter { !it.finished && it.id != existing?.id }.associate { it.id to it.title }, after) { after = it }
                 // A repeating chore can end without being done: missed at a cutoff, or on leaving a place.
                 if (every.isNotEmpty()) {
                     Text("Missed if not done", style = MaterialTheme.typography.labelLarge)
@@ -592,9 +596,10 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                         val api = Api(prefs.serverUrl, prefs.token)
                         val leave = listOfNotNull(endLeave.ifEmpty { null })
                         val arrive = listOfNotNull(startArrive.ifEmpty { null })
-                        if (existing == null) api.addChore(title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence, ends, leave, starts, arrive)
-                        else if (existing.fromHome) api.updateChore(existing.id, existing.title, who.toList(), existing.every, existing.due, stars, notes, whenOfDay, fence, ends, leave, starts, arrive)
-                        else api.updateChore(existing.id, title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence, ends, leave, starts, arrive)
+                        val first = listOfNotNull(after.ifEmpty { null }).takeIf { after != (existing?.after?.firstOrNull() ?: "") }
+                        if (existing == null) api.addChore(title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence, ends, leave, starts, arrive, first)
+                        else if (existing.fromHome) api.updateChore(existing.id, existing.title, who.toList(), existing.every, existing.due, stars, notes, whenOfDay, fence, ends, leave, starts, arrive, first)
+                        else api.updateChore(existing.id, title.trim(), who.toList(), every, due, stars, notes, whenOfDay, fence, ends, leave, starts, arrive, first)
                         onDone()
                     } catch (e: Exception) {
                         Toast.makeText(context, "Couldn't save it: ${e.message}", Toast.LENGTH_LONG).show()

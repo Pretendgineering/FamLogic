@@ -85,7 +85,7 @@ Legend for reference code: `S` = `server/internal/<pkg>`, `W` = `web/src/<dir>`,
 | Feature | Prototype | Rebuild | Reference |
 |---|---|---|---|
 | Calendar, repeats, CalDAV, outside calendars | there | Layers, invitations/RSVP with limits, away/school-day/custody Day Profiles, leave-by, drivers, packing, birthdays, polls, guest links | S `calendar`, `caldav`, `dayprofiles`, `polls`, `away`; D `S17-*` |
-| Tasks: to-dos, checklists, chores, routines | there (vault Markdown) | Task dependencies, recurring checklist resets, chore trades/fairness/difficulty, seasonal chores, habits, star goals, routine timers, picture steps, "done for today" | S `tasks`, `chores`, `routines`, `rewards`, `jobs`; D `S11`, `S13`-`S15` |
+| Tasks: to-dos, checklists, chores, routines | there (vault Markdown) | Task dependencies (done, 0.111.0: `server/waits.go`; within one list, or between chores), recurring checklist resets, chore trades/fairness/difficulty, seasonal chores, habits, star goals, routine timers, picture steps, "done for today" | S `tasks`, `chores`, `routines`, `rewards`, `jobs`; D `S11`, `S13`-`S15` |
 | Rewards/stars, habits, barter | there (stars, rewards, habits, barter) | Star ledger, savings goals, conversion [C] | S `rewards`; D `S14` |
 | Meals, recipes, pantry, shopping | there | Cooking mode, scaling, dietary tags per person, what can I make, rotation suggestions, cook rotation, dinner poll, guest food notes | S `meals`, `recipes`, `pantry`, `dietary` |
 | Feed, Bulletin Board | board there; feed there (family feed) | Controls and follow permissions, polls, comments/reactions, kudos, expiry by event, read receipts | S `feed`, `board`; D `S21-*` |

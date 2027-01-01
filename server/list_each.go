@@ -33,6 +33,7 @@ func eachFor(l List, me *Member) List {
 		}
 		items[i] = it
 	}
+	settleWaits(items) // what I've done is what mine wait for
 	l.Items = items
 	return l
 }

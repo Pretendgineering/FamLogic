@@ -109,7 +109,7 @@ internal fun ChoresTv(api: Api, board: JSONObject?, look: Look, kids: List<Strin
     val today = c?.optString("today").orEmpty().ifEmpty { todayIso() }
     val all = objs(c?.optJSONArray("chores"))
     fun doneToday(ch: JSONObject) = objs(ch.optJSONArray("done")).firstOrNull()?.optString("date") == today
-    val due = all.filter { !it.optBoolean("finished") && !doneToday(it) && (it.optString("due").isEmpty() || it.optString("due") <= today) }.sortedBy { it.optString("due") }
+    val due = all.filter { !it.optBoolean("finished") && !it.optBoolean("notYet") && !doneToday(it) && (it.optString("due").isEmpty() || it.optString("due") <= today) }.sortedBy { it.optString("due") }
     val done = all.filter { doneToday(it) }
     // Ticked here straight away; the board catches up a moment later.
     var ticked by remember { mutableStateOf(setOf<String>()) }
@@ -244,7 +244,7 @@ internal fun ListsTv(api: Api, board: JSONObject?, look: Look, reload: () -> Uni
                             runCatching { SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(d)!!) }.getOrDefault(d)
                         }
                         item(key = key) {
-                            TickRow(it.optString("text"), listOfNotNull(names[it.optString("who")], due).joinToString(" · "), done, look, Modifier.padding(start = 28.dp)) {
+                            TickRow(it.optString("text"), listOfNotNull(names[it.optString("who")], due, if (it.optBoolean("notYet") && !done) "not yet" else null).joinToString(" · "), done, look, Modifier.padding(start = 28.dp)) {
                                 if (viewOnly()) return@TickRow
                                 flipped = flipped + (key to !done)
                                 act { call("POST", "/api/lists/$id/items/${it.optString("id")}", JSONObject().put("done", !done)) }
