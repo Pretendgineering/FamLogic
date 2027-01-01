@@ -52,7 +52,8 @@ func (e *testEnv) do(method, path, auth string, body any) (*http.Response, map[s
 	if e.cookie != nil {
 		req.AddCookie(e.cookie)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	// Its own client: closing another test's server closes the shared one's connections.
+	resp, err := e.srv.Client().Do(req)
 	if err != nil {
 		e.t.Fatal(err)
 	}

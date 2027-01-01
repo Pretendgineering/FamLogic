@@ -57,15 +57,9 @@ func boardForLocked(p BoardPost, m *Member) bool {
 	return p.Circle == "" || slices.Contains(m.Circles, p.Circle)
 }
 
-// mayPostBoard: parents and grandparents (and the console's main admin), never a child, a TV or
-// someone without the app.
-func mayPostBoard(m *Member) bool {
-	return m != nil && !m.Display && (m.ID == "admin" || isAdult(m))
-}
-
 // mayTakeDown: whoever posted it, or an admin in Admin Mode.
 func mayTakeDown(m *Member, p BoardPost) bool {
-	return m != nil && !m.Display && (p.By == m.ID || actingAdmin(m) || m.ID == "admin")
+	return m.may("board/delete_shared") || (m != nil && p.By == m.ID && m.may("board/delete_own"))
 }
 
 // boardMigrateLocked turns the old sticky note into the first post, once.
@@ -189,6 +183,10 @@ func inBoardGroup(me *Member, circle string) bool {
 // ?board=<group id> (or "family", the whole family's) keeps to one board, for a tile set to that
 // group; it's 404 for a group you're not in, so a tile can't be pointed at someone else's.
 func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("board/view") {
+		writeError(w, http.StatusForbidden, "the Bulletin Board isn't shared with you")
+		return
+	}
 	board, one := r.URL.Query().Get("board"), r.URL.Query().Has("board")
 	if board == "family" {
 		board = ""
@@ -229,8 +227,8 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request, me *Member)
 			}
 		}
 	}
-	out := map[string]any{"posts": posts, "taken": taken, "canPost": mayPostBoard(me), "groupNames": names}
-	if mayPostBoard(me) {
+	out := map[string]any{"posts": posts, "taken": taken, "canPost": me.may("board/create"), "groupNames": names}
+	if me.may("board/create") {
 		out["groups"] = s.boardGroups(me)
 	}
 	if boardInfo != nil {
@@ -244,7 +242,7 @@ func (s *Server) handleBoard(w http.ResponseWriter, r *http.Request, me *Member)
 
 // POST /api/board {text, circle, notify}: post (grown-ups only). notify defaults to on.
 func (s *Server) handlePostBoard(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayPostBoard(me) {
+	if !me.may("board/create") {
 		writeError(w, http.StatusForbidden, "only grown-ups post on the Bulletin Board")
 		return
 	}

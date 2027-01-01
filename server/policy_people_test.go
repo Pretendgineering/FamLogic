@@ -403,7 +403,7 @@ func TestCodeAsksRealPermissions(t *testing.T) {
 }
 
 // movedAreas: the modules that ask Decide.
-var movedAreas = []string{"chores", "routines", "todos", "calendar", "meals", "profiles", "homestead", "maintenance", "garage", "fuel", "meetings", "progress", "ledger", "weatheralerts"}
+var movedAreas = []string{"chores", "routines", "todos", "calendar", "meals", "profiles", "homestead", "maintenance", "garage", "fuel", "meetings", "progress", "ledger", "weatheralerts", "display", "screentime", "agents", "api", "board", "feed"}
 
 // A display has in each moved module what it had before, at every level.
 func TestScreenKeepsAccess(t *testing.T) {
@@ -421,7 +421,10 @@ func TestScreenKeepsAccess(t *testing.T) {
 			if !slices.Contains(movedAreas, area.ID) || act.AdminOnly {
 				return
 			}
-			want := today[id](&m) && today[area.ID+"/"+actionView](&m)
+			want := today[id](&m)
+			if view := today[area.ID+"/"+actionView]; view != nil {
+				want = want && view(&m)
+			}
 			if got := m.may(id); got != want {
 				t.Errorf("a display at %q: %s is %v, before it was %v", level, id, got, want)
 			}

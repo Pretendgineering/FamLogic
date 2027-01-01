@@ -42,6 +42,8 @@ const PresetScreen = "screen"
 // screenPermissions are a display's, in the modules that have moved to Decide. Which parts a screen
 // shows at all is set per screen (display_access.go).
 var screenPermissions = []string{
+	"display/view", "display/use", "agents/use", // it can ask Steward, with its own permissions
+	"board/view", "feed/view",
 	"calendar/view",
 	"meals/view", "meals/shop",
 	"homestead/view",
@@ -225,6 +227,7 @@ var policyAreas = []policyArea{
 	}},
 	{"display", "Family Display", []policyAction{
 		{ID: "view", Means: "See what the family's screens show", Presets: presetsFamily},
+		{ID: "use", Means: "End quiet time, take a message down and set an app's picture, as the screen itself can", Presets: presetsGrownUps},
 		{ID: "control", Means: "Send messages, start quiet time and choose what's on a screen", Presets: presetsGrownUps},
 		{ID: "manage", Means: "Say what a screen is, choose its apps and reset it", Presets: presetsParents},
 	}},
@@ -291,7 +294,7 @@ var policyAreas = []policyArea{
 	{"board", "Bulletin board", []policyAction{
 		{ID: "view", Means: "Read the board", Presets: presetsFamily},
 		{ID: "create", Means: "Post on the board", Presets: presetsGrownUps},
-		{ID: "delete_own", Means: "Take down their own posts", Presets: presetsGrownUps},
+		{ID: "delete_own", Means: "Take down their own posts", Presets: presetsFamily},
 		{ID: "delete_shared", Means: "Take down someone else's post", AdminOnly: true},
 	}},
 }

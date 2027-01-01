@@ -128,12 +128,12 @@ func sunTimes(day time.Time, lat, lon float64) (rise, set time.Time, ok bool) {
 
 // ---- HTTP
 
-func mayControlDisplays(me *Member) bool {
-	return me.ID == "admin" || me.role() == RoleParent || me.role() == RoleGrandparent
-}
-
 // GET /api/display/board: everything a display shows, in one go.
 func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("display/view") {
+		writeError(w, http.StatusForbidden, "what the family's screens show isn't shared with you")
+		return
+	}
 	now := time.Now()
 	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.Local)
 	st := s.store.Display()
@@ -161,8 +161,8 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 	on := s.store.Modules().Enabled
 	board := map[string]any{
 		"family": s.familyName(), "now": now.UnixMilli(), "sun": sun, "quiet": quiet, "messages": msgs,
-		"canControl": mayControlDisplays(me),
-		"canManage":  mayManageLaunchers(me),
+		"canControl": me.may("display/control"),
+		"canManage":  me.may("display/manage"),
 		"steward":    s.mayTalkToAssistant(me) && me.screenLevel("agents") != ScreenOff,
 		"access":     me.displayAccess(),
 		"modules":    enabledIDs(on),
@@ -197,7 +197,7 @@ func (s *Server) handleDisplayBoard(w http.ResponseWriter, r *http.Request, me *
 
 // POST /api/display/quiet {minutes}: start quiet time on every display (0 = until ended).
 func (s *Server) handleQuietStart(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayControlDisplays(me) {
+	if !me.may("display/control") {
 		writeError(w, http.StatusForbidden, "parents start quiet time")
 		return
 	}
@@ -228,7 +228,7 @@ func (s *Server) handleQuietStart(w http.ResponseWriter, r *http.Request, me *Me
 
 // DELETE /api/display/quiet: end quiet time (parents, or the display itself, from its remote).
 func (s *Server) handleQuietEnd(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayControlDisplays(me) && !me.Display {
+	if !me.may("display/use") {
 		writeError(w, http.StatusForbidden, "parents end quiet time")
 		return
 	}
@@ -238,7 +238,7 @@ func (s *Server) handleQuietEnd(w http.ResponseWriter, r *http.Request, me *Memb
 
 // POST /api/display/messages {text}: show a message on every display.
 func (s *Server) handleDisplayMessage(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayControlDisplays(me) {
+	if !me.may("display/control") {
 		writeError(w, http.StatusForbidden, "parents send messages to the TV")
 		return
 	}
@@ -265,7 +265,7 @@ func (s *Server) handleDisplayMessage(w http.ResponseWriter, r *http.Request, me
 
 // DELETE /api/display/messages/{id}: take a message down (it's been seen).
 func (s *Server) handleDisplayMessageDone(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayControlDisplays(me) && !me.Display {
+	if !me.may("display/use") {
 		writeError(w, http.StatusForbidden, "not allowed")
 		return
 	}
@@ -345,7 +345,7 @@ func (s *Server) displayImagePath(pkg string) string {
 // PUT /api/display/apps {apps: [{pkg, label}]}: a TV says which apps are on its
 // launcher, so the console can offer a picture for each. Apps are only added.
 func (s *Server) handleDisplayApps(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !me.Display && !mayControlDisplays(me) {
+	if !me.may("display/use") {
 		writeError(w, http.StatusForbidden, "not allowed")
 		return
 	}
@@ -377,7 +377,7 @@ func (s *Server) handleDisplayApps(w http.ResponseWriter, r *http.Request, me *M
 func (s *Server) handleDisplayAppImage(w http.ResponseWriter, r *http.Request, me *Member) {
 	pkg := r.PathValue("pkg")
 	// Parents, or the TV itself (choosing a picture from its own files).
-	if !mayControlDisplays(me) && !me.Display {
+	if !me.may("display/use") {
 		writeError(w, http.StatusForbidden, "parents choose the TV's pictures")
 		return
 	}

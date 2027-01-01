@@ -203,6 +203,10 @@ type FridgeNote struct {
 // whole family. PUT {text}: a grown-up posts it there (quietly, no notification); "" takes down
 // the newest family post of theirs. Children, a TV and people without the app only read it.
 func (s *Server) handleFridge(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("board/view") {
+		writeError(w, http.StatusForbidden, "the Bulletin Board isn't shared with you")
+		return
+	}
 	if r.Method == http.MethodGet {
 		n := FridgeNote{}
 		if p, ok := s.newestFamilyPost(); ok {
@@ -211,11 +215,7 @@ func (s *Server) handleFridge(w http.ResponseWriter, r *http.Request, me *Member
 		writeJSON(w, http.StatusOK, n)
 		return
 	}
-	if me.Display || me.role() == RoleDependent {
-		writeError(w, http.StatusForbidden, "the TV can show the note, not change it")
-		return
-	}
-	if !mayPostBoard(me) {
+	if !me.may("board/create") {
 		writeError(w, http.StatusForbidden, "only grown-ups change the sticky note")
 		return
 	}

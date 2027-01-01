@@ -40,7 +40,7 @@ var photoIDRe = regexp.MustCompile(`^p[0-9a-f]{10}$`)
 
 // POST /api/display/photos (the picture's bytes; ?name=): adds a photo (parents).
 func (s *Server) handleAddDisplayPhoto(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayControlDisplays(me) {
+	if !me.may("display/control") {
 		writeError(w, http.StatusForbidden, "parents choose the TV's photos")
 		return
 	}
@@ -72,7 +72,7 @@ func (s *Server) handleAddDisplayPhoto(w http.ResponseWriter, r *http.Request, m
 
 // DELETE /api/display/photos/{id} (parents).
 func (s *Server) handleDeleteDisplayPhoto(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayControlDisplays(me) {
+	if !me.may("display/control") {
 		writeError(w, http.StatusForbidden, "parents choose the TV's photos")
 		return
 	}
@@ -107,7 +107,7 @@ func (s *Server) handleDisplayPhoto(w http.ResponseWriter, r *http.Request, me *
 
 // PUT /api/display/stream {url}: the photo link for the screen saver (parents; "" for none).
 func (s *Server) handleSetDisplayStream(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayControlDisplays(me) {
+	if !me.may("display/control") {
 		writeError(w, http.StatusForbidden, "parents choose the TV's photos")
 		return
 	}

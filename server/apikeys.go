@@ -313,7 +313,7 @@ func (s *Server) handleAdminCreateKey(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if body.Member != "" {
-		if m, ok := s.store.MemberByID(body.Member); !ok || m.Display || !isAdult(m) {
+		if m, ok := s.store.MemberByID(body.Member); !ok || !m.may("api/use") {
 			writeError(w, http.StatusBadRequest, "a key can be for a grown-up in the family (or the family's agent)")
 			return
 		}
@@ -337,7 +337,7 @@ func (s *Server) ownKeysSetup(w http.ResponseWriter, me *Member) bool {
 		writeError(w, http.StatusForbidden, "AI & API access is switched off for this family")
 		return false
 	}
-	if me.Display || !isAdult(me) {
+	if !me.may("api/use") {
 		writeError(w, http.StatusForbidden, "keys for an agent of your own are for grown-ups")
 		return false
 	}

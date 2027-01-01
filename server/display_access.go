@@ -137,7 +137,7 @@ func (s *Store) setScreenLevels(id string, levels map[string]string) bool {
 // GET /api/display/access: each display's access, and the parts (grown-ups).
 // PUT /api/display/access/{id} {levels: {part: edit|view|off}}: change one display's.
 func (s *Server) handleDisplayAccess(w http.ResponseWriter, r *http.Request, me *Member) {
-	if me.Display || !mayControlDisplays(me) {
+	if !me.may("display/control") {
 		writeError(w, http.StatusForbidden, "only grown-ups set what a display may do")
 		return
 	}

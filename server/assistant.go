@@ -131,7 +131,9 @@ func (s *Server) assistantReady() bool {
 
 func (s *Server) mayTalkToAssistant(me *Member) bool {
 	// The family's TV can ask too (with the remote's microphone), with a display's permissions.
-	return s.assistantReady() && me.role() != RoleDependent && (isAdult(me) || me.Display || (s.store.Assistant().Everyone && me.can("steward")))
+	// The children can once the family's "everyone may use it" is on.
+	child := !me.Display && me.role() == RoleChild
+	return s.assistantReady() && me.may("agents/use") && (!child || s.store.Assistant().Everyone)
 }
 
 // ---- conversation history

@@ -122,11 +122,12 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"meals/manage":      isAdult,
 
 		"display/view":    anyone,
-		"display/control": mayControlDisplays,
-		"display/manage":  mayManageLaunchers,
+		"display/use":     func(m *Member) bool { return m.Display || isAdult(m) },
+		"display/control": isAdult,
+		"display/manage":  parent,
 
-		"agents/use": s.mayTalkToAssistant,
-		"api/use":    isAdult, // ownKeysSetup
+		"agents/use": func(m *Member) bool { return m.Display || isAdult(m) || m.can("steward") },
+		"api/use":    isAdult,
 
 		"garage/view":        vehicles,
 		"garage/edit_shared": vehiclesEdit,
@@ -163,13 +164,13 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 
 		"weatheralerts/view": func(m *Member) bool { return !m.Display && m.level("weatheralerts") != LevelOff },
 
-		"screentime/view":   mayManageLaunchers,
-		"screentime/manage": mayManageLaunchers,
+		"screentime/view":   parent,
+		"screentime/manage": parent,
 
-		"feed/view":        can("feed"),
+		"feed/view":        func(m *Member) bool { return m.Display || m.can("feed") }, // the switch only hid it in the app
 		"board/view":       anyone,
-		"board/create":     mayPostBoard,
-		"board/delete_own": func(m *Member) bool { return mayPostBoard(m) && mayTakeDown(m, BoardPost{By: m.ID}) },
+		"board/create":     isAdult,
+		"board/delete_own": func(m *Member) bool { return !m.Display },
 	}
 }
 

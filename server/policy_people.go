@@ -150,6 +150,9 @@ func switchOverrides(m *Member, preset string) map[string]string {
 		}
 	}
 	for sw, id := range kidSwitchPermissions {
+		if preset == PresetScreen {
+			break // a screen has no switches: screenPermissions says it all
+		}
 		set(id, v.Features[sw])
 	}
 	return out

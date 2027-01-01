@@ -221,7 +221,7 @@ func checkHomeRow(home *[]string) bool {
 // PUT the same: {installed?, places?, seed?, newApps?, pin?}.
 func (s *Server) handleLauncherApps(w http.ResponseWriter, r *http.Request, me *Member) {
 	id := r.PathValue("id")
-	grownUp := mayManageLaunchers(me)
+	grownUp := me.may("display/manage")
 	switch {
 	case id == "" && !me.Display:
 		writeError(w, http.StatusForbidden, "only a display has launcher apps")
@@ -280,7 +280,7 @@ func (s *Server) handleLauncherApps(w http.ResponseWriter, r *http.Request, me *
 
 // GET /api/launcher: every display's apps, for the console (grown-ups).
 func (s *Server) handleLauncherList(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayManageLaunchers(me) {
+	if !me.may("display/manage") {
 		writeError(w, http.StatusForbidden, "only parents set a display's apps")
 		return
 	}

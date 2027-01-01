@@ -1,0 +1,335 @@
+parent
+  read the board: yes
+    told: 2 posts, canPost true groups true
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: yes
+  change the note: yes
+  clear the note: yes
+  see the feed: yes
+grandparent
+  read the board: yes
+    told: 2 posts, canPost true groups true
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: yes
+  change the note: yes
+  clear the note: yes
+  see the feed: yes
+display
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: no:403
+    put it back: no:403
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: yes
+admin
+  read the board: yes
+    told: 2 posts, canPost true groups true
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: yes
+  change the note: yes
+  clear the note: yes
+  see the feed: yes
+console
+  read the board: no:401
+  read the note: no:401
+  take down someone else's: no:401
+    put it back: no:401
+  post: no:401
+  change the note: no:401
+  clear the note: no:401
+  see the feed: yes
+agent
+  read the board: yes
+    told: 1 posts, canPost true groups true
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  post: yes
+  change the note: yes
+  clear the note: yes
+  see the feed: yes
+display off
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: no:403
+    put it back: no:403
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: yes
+display view
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: no:403
+    put it back: no:403
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: yes
+display add
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: no:403
+    put it back: no:403
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: yes
+display full
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: no:403
+    put it back: no:403
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: yes
+younger
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: no:403
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+younger off
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: no:403
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+younger view
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: no:403
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+younger add
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: no:403
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+younger full
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: no:403
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+older
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+older off
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+older view
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+older add
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+older full
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+teenager
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+teenager off
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+teenager view
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+teenager add
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403
+teenager full
+  read the board: yes
+    told: 2 posts, canPost false groups false
+  read the note: yes
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: yes
+    put it back: yes
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: yes
+  see the feed, switched on true: yes
+  see the feed, switched on false: no:403

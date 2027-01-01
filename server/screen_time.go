@@ -133,7 +133,7 @@ type screenBody struct {
 
 // PUT /api/launcher/{id}/screen (parents): the limits and bedtime.
 func (s *Server) handleScreenSet(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayManageLaunchers(me) {
+	if !me.may("screentime/manage") {
 		writeError(w, http.StatusForbidden, "only parents set screen time")
 		return
 	}
@@ -317,7 +317,7 @@ func (s *Server) launcherParents() []string {
 // POST /api/launcher/{id}/asks/{ask} (parents): {minutes: 15|30|60} gives that much more today,
 // {minutes: 0} says no.
 func (s *Server) handleScreenAnswer(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayManageLaunchers(me) {
+	if !me.may("screentime/manage") {
 		writeError(w, http.StatusForbidden, "only parents answer")
 		return
 	}
@@ -373,7 +373,7 @@ func (s *Server) handleScreenAnswer(w http.ResponseWriter, r *http.Request, me *
 // GET /api/launcher/screen-report (parents): each kids' tablet's minutes per app per day, the
 // last 30 days, and any questions waiting.
 func (s *Server) handleScreenReport(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayManageLaunchers(me) {
+	if !me.may("screentime/view") {
 		writeError(w, http.StatusForbidden, "only parents see screen time")
 		return
 	}

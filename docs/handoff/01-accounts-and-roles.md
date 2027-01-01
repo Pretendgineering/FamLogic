@@ -120,3 +120,4 @@ How a module moves:
 - **Profiles** (1 Jan 2027): moved, table unchanged. The main admin's console still changes anyone's profile, a grown-up's too, for recovery; Admin Mode doesn't.
 - **Home Care, Maintenance, Vehicles and Fuel** (1 Jan 2027): moved together, as they share their checks; tables unchanged. Fill-ups ask `fuel/…`, the rest of a vehicle `garage/…`.
 - **Meetings, Progress Tracker, Budget and Weather Alerts** (1 Jan 2027): moved, tables unchanged. `meetings/run` is new: a family display runs a meeting but doesn't write one.
+- **Family Display, Screen Time, Steward, AI & API keys, the board and the feed** (1 Jan 2027): moved. One difference in the tables, as planned: a child whose Feed switch is off is now refused the feed by the server (before, the switch only hid it). `display/use` is new: what a screen may do about itself. A screen has no switches of a child's.
