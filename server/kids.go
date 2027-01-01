@@ -106,6 +106,7 @@ var kidFeatures = []kidSwitch{
 	{"chat_photos", "Send photos", "chat", true, true},
 	{"chat_delete", "Delete their own messages", "chat", false, false},
 	{"chat_mute", "Mute chats", "chat", false, false},
+	{"chat_supervised", "Parents can read their chats (Chat tells them so)", "chat", true, false},
 	{"voice", "Talk instead of typing, and hear messages read aloud", "chat", true, true},
 	{"cal_3day", "Calendar: the 3 day view (younger children start on the 7 day view)", "calendar", false, true},
 	{"cal_month", "Calendar: the month view", "calendar", false, true},
@@ -674,7 +675,7 @@ func hasChild(conv *Conversation, people map[string]Member) bool {
 func (s *Server) parentIDs(except string) []string {
 	var out []string
 	for _, m := range s.store.Members() {
-		if m.role() == RoleParent && m.ID != except {
+		if m.may("chat/moderate") && m.ID != except {
 			out = append(out, m.ID)
 		}
 	}
@@ -770,12 +771,15 @@ func (s *Server) moderate(w http.ResponseWriter, r *http.Request, by *Member) {
 	if by != nil {
 		viewer = by.ID
 	}
-	post := by != nil && slices.Contains(conv.Members, by.ID) && status == ""
-	writeJSON(w, http.StatusOK, s.view(conv, viewer, !post, people))
+	a := consoleAccess(conv, people)
+	if by != nil {
+		a = access(by, conv, people)
+	}
+	writeJSON(w, http.StatusOK, s.view(conv, viewer, a, people))
 }
 
 func (s *Server) handleChatModerate(w http.ResponseWriter, r *http.Request, me *Member) {
-	if me.role() != RoleParent {
+	if !me.may("chat/moderate") {
 		writeError(w, http.StatusForbidden, "only parents can do that")
 		return
 	}
@@ -798,20 +802,23 @@ func (s *Server) deleteMessage(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusNotFound, "no such message")
 		return
 	}
+	users, people := s.chatUsers()
+	conv, err := s.chat.conversation(msg.Conv, users)
+	if err != nil {
+		writeError(w, http.StatusNotFound, "no such message")
+		return
+	}
+	a := consoleAccess(conv, people)
+	allowed := a.read
 	if me != nil {
-		users, people := s.chatUsers()
-		conv, err := s.chat.conversation(msg.Conv, users)
-		if err != nil {
-			writeError(w, http.StatusNotFound, "no such message")
-			return
-		}
-		_, read := access(me, conv, people)
-		own := msg.SenderID == me.ID && me.can("chat_delete")
-		oversee := me.role() == RoleParent && hasChild(conv, people)
-		if !read || !(own || oversee) {
-			writeError(w, http.StatusForbidden, "you can delete your own messages; parents can delete messages in children's chats")
-			return
-		}
+		a = access(me, conv, people)
+		own := msg.SenderID == me.ID && me.may("chat/delete_own")
+		oversee := me.may("chat/moderate") && hasChild(conv, people)
+		allowed = a.read && (own || oversee)
+	}
+	if !allowed {
+		writeError(w, http.StatusForbidden, "you can delete your own messages; parents can delete messages in children's chats they can read")
+		return
 	}
 	if err := s.chat.DeleteMessage(id); err != nil {
 		writeError(w, http.StatusInternalServerError, "could not delete")
@@ -830,7 +837,7 @@ func (s *Server) handleAdminChatDeleteMessage(w http.ResponseWriter, r *http.Req
 
 // kidChatOK refuses chat to a child whose parents switched it off.
 func kidChatOK(w http.ResponseWriter, me *Member) bool {
-	if !me.can("chat") {
+	if !me.may("chat/view") {
 		writeError(w, http.StatusForbidden, "chat is switched off for you")
 		return false
 	}

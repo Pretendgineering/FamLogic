@@ -970,6 +970,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
             emoji = o.optString("emoji"),
             color = o.optString("color"),
             photo = o.optString("photo"),
+            private = o.optBoolean("private"), supervised = o.optBoolean("supervised"),
         )
     }
 
@@ -1170,6 +1171,10 @@ data class ChatConversation(
     val color: String = "",
     /** A photo as its icon instead ("" = none). */
     val photo: String = "",
+    /** A parent can manage this child's chat, but not read it. */
+    val private: Boolean = false,
+    /** Parents who aren't in it can read it. */
+    val supervised: Boolean = false,
 )
 
 data class ChatThread(

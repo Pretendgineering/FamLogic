@@ -61,10 +61,7 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"chat/show_times":     can("chat_times"),
 		"chat/voice":          can("voice"),
 		"chat/moderate":       parent,
-		"chat/supervise": func(m *Member) bool {
-			_, read := access(m, &Conversation{Members: []string{"rowan", "willow"}}, map[string]Member{"rowan": policyPeople[3].m, "willow": policyPeople[4].m})
-			return read && m.role() != RoleChild
-		},
+		"chat/supervise":      parent,
 
 		"calendar/view":         level("calendar", LevelView),
 		"calendar/view_3day":    can("cal_3day"),

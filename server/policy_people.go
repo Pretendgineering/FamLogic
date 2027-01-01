@@ -108,7 +108,7 @@ var kidSwitchPermissions = map[string]string{
 	"sos": "thereabouts/sos", "checkin": "thereabouts/check_in", "requests": "thereabouts/request", "nudges": "thereabouts/nudge",
 	"trips": "thereabouts/view_trips", "pause": "thereabouts/pause",
 	"chat_start": "chat/start", "chat_everyone": "chat/start_everyone", "chat_times": "chat/show_times", "chat_photos": "chat/send_photo",
-	"chat_delete": "chat/delete_own", "chat_mute": "chat/mute", "voice": "chat/voice",
+	"chat_delete": "chat/delete_own", "chat_mute": "chat/mute", "chat_supervised": "chat/supervised", "voice": "chat/voice",
 	"cal_3day": "calendar/view_3day", "cal_month": "calendar/view_month", "feed": "feed/view", "steward": "agents/use",
 }
 

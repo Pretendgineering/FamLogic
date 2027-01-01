@@ -82,7 +82,7 @@ func (s *Server) noteHidden(me *Member, rel string, writing ...bool) string {
 	write := len(writing) > 0 && writing[0]
 	module := noteModules[top]
 	on := module != "" && s.store.Modules().Enabled[module]
-	if module != "" && me != nil && me.level(module) == LevelOff {
+	if module != "" && me != nil && !me.may(module+"/view") {
 		return moduleWords[module] + " isn't switched on for you"
 	}
 	switch top {

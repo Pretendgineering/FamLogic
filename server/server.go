@@ -535,7 +535,7 @@ func toPublic(ms []Member) []publicMember {
 // an older server can hide what won't work instead of failing.
 var serverFeatures = []string{"accounts", "instant-alerts", "sos", "checkin", "circles", "places", "trails",
 	"emoji", "status", "schedules", "trips", "driving", "sos-seen", "requests", "nudges", "reminders", "index01",
-	"modules", "roles", "kids", "chat-moderation", "access-levels", "grandparents", "unlock", "nudges2", "rides", "checkplans", "phones", "board"}
+	"modules", "roles", "kids", "chat-moderation", "access-levels", "grandparents", "unlock", "nudges2", "rides", "checkplans", "phones", "board", "chat-supervision"}
 
 func (s *Server) serverInfo() map[string]any {
 	features := slices.Clone(serverFeatures)

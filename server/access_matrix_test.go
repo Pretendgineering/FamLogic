@@ -1181,6 +1181,105 @@ func TestMapAccess(t *testing.T) {
 	})
 }
 
+func TestChatAccess(t *testing.T) {
+	checkAccess(t, "chat", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		text := func(s string) map[string]any { return map[string]any{"text": s} }
+		// Chats they aren't in, one for each of who might be reading.
+		store := a.e.app.chat
+		others := []struct{ name, id string }{}
+		for _, c := range []struct{ name, x, y string }{{"Kid and Mom", a.kidID, a.momID}, {"Teen and Mom", a.teenID, a.momID}, {"Kid and Teen", a.kidID, a.teenID}, {"Mom and Dad", a.momID, a.dadID}} {
+			id, err := store.Direct(c.x, c.y)
+			if err != nil {
+				a.e.t.Fatal(err)
+			}
+			others = append(others, struct{ name, id string }{c.name, id})
+		}
+		for _, c := range others {
+			path := "/api/chat/" + c.id
+			msg, err := store.Post(c.id, a.momID, "hello from "+c.name, "")
+			if err != nil {
+				a.e.t.Fatal(err)
+			}
+			listed := "no"
+			_, all := a.ask("GET", "/api/chat", nil)
+			if all["conversations"] != nil {
+				if v := convIDs(all)[c.id]; v != nil {
+					listed = fmt.Sprint("yes, last message ", v["last"] != nil)
+				}
+			}
+			note(c.name+": in their list", listed)
+			if got := try(c.name+": read", "GET", path+"/messages", nil); got["messages"] != nil {
+				note("  messages", fmt.Sprint(len(got["messages"].([]any)), ", can post ", got["canPost"]))
+			}
+			try(c.name+": post", "POST", path+"/messages", text("hi"))
+			try(c.name+": react", "POST", fmt.Sprint(path, "/messages/", msg.ID, "/react"), map[string]any{"kind": "heart"})
+			try(c.name+": pause", "POST", path+"/moderate", map[string]any{"action": "pause"})
+			try(c.name+": resume", "POST", path+"/moderate", map[string]any{"action": "resume"})
+			try(c.name+": delete a message", "DELETE", fmt.Sprint(path, "/messages/", msg.ID), nil)
+		}
+		if got := try("search", "GET", "/api/chat/search?q=hello", nil); got["messages"] != nil {
+			note("  finds", fmt.Sprint(len(got["messages"].([]any))))
+		}
+		// Their own.
+		try("the family chat: read", "GET", "/api/chat/family/messages", nil)
+		mine := try("the family chat: post", "POST", "/api/chat/family/messages", text("hi all"))
+		if mine["id"] != nil {
+			try("delete their own message", "DELETE", fmt.Sprint("/api/chat/family/messages/", int64(mine["id"].(float64))), nil)
+		}
+		moms := a.asMom("POST", "/api/chat/family/messages", text("dinner"))
+		try("delete Mom's message", "DELETE", fmt.Sprint("/api/chat/family/messages/", int64(moms["id"].(float64))), nil)
+		try("the family chat's icon", "PATCH", "/api/chat/family", map[string]any{"emoji": "🏡"})
+		starts := func(how string) {
+			try("chat with Dad"+how, "POST", "/api/chat/direct", map[string]any{"to": a.dadID})
+			got := try("group with Dad"+how, "POST", "/api/chat/groups", map[string]any{"name": "Two", "members": []string{a.dadID}})
+			if got["id"] != nil {
+				note("  waits for a parent", fmt.Sprint(got["status"] == ChatPending))
+				try("  take Dad out", "PATCH", "/api/chat/"+got["id"].(string), map[string]any{"remove": []string{a.dadID}})
+			}
+		}
+		starts("")
+		if got := try("group with Kid", "POST", "/api/chat/groups", map[string]any{"name": "Club", "members": []string{a.kidID}}); got["id"] != nil {
+			note("  waits for a parent", fmt.Sprint(got["status"] == ChatPending))
+		}
+		if a.id != "" {
+			g := a.asMom("POST", "/api/chat/groups", map[string]any{"name": "Trip", "members": []string{a.id, a.dadID}})["id"].(string)
+			try("Mom's group: post", "POST", "/api/chat/"+g+"/messages", text("hi"))
+			try("Mom's group: rename", "PATCH", "/api/chat/"+g, map[string]any{"name": "Trips"})
+			if got := try("Mom's group: add Kid", "PATCH", "/api/chat/"+g, map[string]any{"add": []string{a.kidID}}); got["id"] != nil {
+				note("  waits for a parent", fmt.Sprint(got["status"] == ChatPending))
+			}
+			try("Mom's group: take Dad out", "PATCH", "/api/chat/"+g, map[string]any{"remove": []string{a.dadID}})
+			if err := store.SetStatus(g, ChatBlocked); err != nil {
+				a.e.t.Fatal(err)
+			}
+			try("Mom's group, blocked: read", "GET", "/api/chat/"+g+"/messages", nil)
+		}
+		if m, ok := a.e.app.store.MemberByID(a.id); ok && m.role() == RoleChild && !m.Display {
+			for _, on := range []bool{true, false} {
+				all := map[string]bool{}
+				for _, sw := range []string{"chat_start", "chat_everyone", "chat_photos", "chat_delete"} {
+					all[sw] = on
+				}
+				if _, err := a.e.app.store.SetKidSettings(a.id, "", nil, all, nil); err != nil {
+					a.e.t.Fatal(err)
+				}
+				how := fmt.Sprint(", every Chat switch ", on)
+				starts(how)
+				if mine := try("post"+how, "POST", "/api/chat/family/messages", text("hi")); mine["id"] != nil {
+					try("delete their own message"+how, "DELETE", fmt.Sprint("/api/chat/family/messages/", int64(mine["id"].(float64))), nil)
+				}
+			}
+		}
+		return out
+	})
+}
+
 // What's set for one person decides, whatever their role: the routes ask nothing else.
 func TestOverridesReachTheRoutes(t *testing.T) {
 	f := newChatFamily(t)

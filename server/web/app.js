@@ -4010,8 +4010,10 @@ $("#setup-form").addEventListener("submit", async (e) => {
 });
 
 // ---- chat ----
-// People see their own chats; parents also see (read only) any chat their children
-// are in. The main admin (admin password, no account) sees every chat, read only.
+// People see their own chats; parents also see the chats children are in, to manage and, where
+// it's switched on for a child, to read. The main admin (admin password, no account) sees every
+// chat, read only, children's by the same rule. A chat they can't read is "private".
+const PRIVATE_CHAT = "Only the people in it can read it.";
 
 let chatConvs = [];
 let chatOpen = "";        // the open conversation's id
@@ -4046,10 +4048,10 @@ function renderChatList() {
     // The main admin is a family member too: until they're in the list, they can only read.
     $("#chat-note").replaceChildren("You're not in the family list yet, so you can read chats but not post. ",
       el("button", { type: "button", class: "link", onclick: () => openSetupStep("You") }, "Add yourself"), " to chat like everyone else.");
-  } else $("#chat-note").textContent = chatTab === "watched" ? "Your children's chats: you can read them and pause, block or delete a chat, not post." : "";
+  } else $("#chat-note").textContent = chatTab === "watched" ? "Chats with a child in them: you can pause, block or delete one, and read it if that's switched on for the child (Family → What they can use → Chat)." : "";
   const shown = adminReader() ? chatConvs : chatConvs.filter((c) => !!c.oversight === (chatTab === "watched"));
   $("#chat-convs").replaceChildren(...shown.map((c) => {
-    const last = c.last ? (c.last.text || "Photo") : "No messages yet";
+    const last = c.private ? PRIVATE_CHAT : c.last ? (c.last.text || "Photo") : "No messages yet";
     const who = c.last && c.kind !== "direct" ? nameOf(c.last.sender) + ": " : "";
     return el("li", { class: "clickable" + (c.id === chatOpen ? " active" : ""), onclick: () => openChat(c.id) },
       (() => {
@@ -4061,7 +4063,7 @@ function renderChatList() {
           c.emoji || (c.kind === "family" ? crestLetter(familyInitial() || "★") : (c.title || "?").trim().charAt(0).toUpperCase()));
       })(),
       el("div", { class: "grow" },
-        el("div", { class: "title" }, c.title, c.oversight ? el("span", { class: "badge" }, "Watching") : null,
+        el("div", { class: "title" }, c.title, c.oversight ? el("span", { class: "badge" }, c.private ? "Private" : "Watching") : null,
           c.status ? el("span", { class: "badge warn" }, STATUS_LABELS[c.status] || c.status) : null),
         el("div", { class: "sub" }, (who + last).slice(0, 80))),
       c.unread ? el("span", { class: "badge on" }, String(c.unread)) : null);
@@ -4250,7 +4252,7 @@ function renderThread(data) {
         (myLast && m.id === myLast.id && seenBy.length ? ` · Seen by ${seenBy.join(", ")}` : ""),
         canDelete ? el("button", { type: "button", class: "del", onclick: () => deleteMessage(conv, m) }, "Delete") : null)));
   }
-  if (!chatMsgs.length) nodes.push(el("p", { class: "muted" }, "No messages yet. Say hello!"));
+  if (!chatMsgs.length) nodes.push(el("p", { class: "muted" }, conv.private ? PRIVATE_CHAT : "No messages yet. Say hello!"));
   box.replaceChildren(...nodes);
   if (atBottom || box.dataset.conv !== conv.id) box.scrollTop = box.scrollHeight;
   box.dataset.conv = conv.id;
@@ -4259,6 +4261,7 @@ function renderThread(data) {
   $("#chat-compose").hidden = !canPost;
   $("#chat-readonly").hidden = canPost;
   $("#chat-readonly").textContent = adminReader() ? "Read only until you add yourself to the family."
+    : conv.private ? "You can pause, block or delete this chat, not read it."
     : conv.status && conv.members.includes((me.member || {}).id) ? "" : "You can read this chat because a child of yours is in it. Only the people in it can post.";
   if (!$("#chat-readonly").textContent) $("#chat-readonly").hidden = true;
 }
@@ -4280,7 +4283,7 @@ const pollThread = ChatSync.singleFlight(async () => {
     const data = await api("GET", `${chatBase()}/${encodeURIComponent(id)}/messages` + (after ? `?after=${after}` : ""));
     // Another chat was opened while this was on its way: these messages aren't its.
     if (chatOpen !== id) return;
-    chatMsgs = after ? ChatSync.merge(chatMsgs, data.messages) : data.messages;
+    chatMsgs = after && !data.conversation.private ? ChatSync.merge(chatMsgs, data.messages) : data.messages;
     renderThread(data);
     const newest = chatMsgs.length ? chatMsgs[chatMsgs.length - 1].id : 0;
     if (data.canPost && newest) {

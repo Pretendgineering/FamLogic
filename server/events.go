@@ -170,7 +170,7 @@ func (s *Store) ChatQuiet(to []string, conv string) {
 func (s *Store) chatSummaryEvent(to, fromID, names, conv, title, note string, msgID int64) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if m, ok := s.d.Members[to]; ok && m.can("chat") {
+	if m, ok := s.d.Members[to]; ok && m.may("chat/view") {
 		s.addEventLocked(Event{Type: EventChat, Kind: "summary", To: to, MemberID: fromID, Name: names, Conv: conv, Title: title, Note: note, Message: msgID})
 		_ = s.saveLocked()
 	}
@@ -183,7 +183,7 @@ func (s *Store) ChatEvents(to []string, fromID, fromName, conv, title, preview s
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, id := range to {
-		if m, ok := s.d.Members[id]; ok && m.can("chat") {
+		if m, ok := s.d.Members[id]; ok && m.may("chat/view") {
 			s.addEventLocked(Event{Type: EventChat, To: id, MemberID: fromID, Name: fromName, Conv: conv, Title: title, Note: preview, Message: msgID})
 		}
 	}
