@@ -261,6 +261,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/pantry/{id}", s.choreAuth(s.handleMealBookItem))
 	mux.HandleFunc("DELETE /api/pantry/{id}", s.choreAuth(s.handleMealBookItem))
 	mux.HandleFunc("GET /api/wrapup", s.choreAuth(s.handleWrapUp))
+	mux.HandleFunc("GET /api/morning", s.choreAuth(s.handleMorning))
+	mux.HandleFunc("PUT /api/morning", s.choreAuth(s.handleMorning))
 	mux.HandleFunc("GET /api/places/nearby", s.choreAuth(s.handleNearbyPlaces))
 	mux.HandleFunc("GET /api/places/kinds", s.choreAuth(s.handlePlaceKinds))
 	mux.HandleFunc("POST /api/report", s.choreAuth(s.handleReport))

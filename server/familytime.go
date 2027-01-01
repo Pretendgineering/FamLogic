@@ -138,6 +138,14 @@ func (s *Server) handleSetFamilyTime(w http.ResponseWriter, r *http.Request, me 
 	writeJSON(w, http.StatusOK, s.familyTime())
 }
 
+// clockText: a time of day as the family writes it: 16:00 if they chose the 24-hour clock, otherwise 4:00pm.
+func clockText(t time.Time, style string) string {
+	if style == "24" {
+		return t.Format("15:04")
+	}
+	return t.Format("3:04pm")
+}
+
 func (s *Server) familyClock() string {
 	s.store.mu.RLock()
 	defer s.store.mu.RUnlock()

@@ -1031,6 +1031,29 @@ func (s *Server) itemStillTo(m Member, listID, id, text string) bool {
 	})
 }
 
+// todosThisMorning: what's due today or before for me: given to me by name, or to nobody in
+// particular on a list that's mine or everyone's.
+func (s *Server) todosThisMorning(me *Member, now time.Time) []string {
+	if s.lists == nil || !me.may("todos/view") {
+		return nil
+	}
+	day := familyDay(now).Format(dayLayout)
+	all := s.lists.all(s.store.Members())
+	var out []string
+	for _, l := range all {
+		if !canSeeList(me, l) || s.othersOwnList(me, l, all) {
+			continue
+		}
+		for _, it := range eachFor(l, me).Items {
+			mine := it.Who == me.ID || (it.Who == "" && (l.forAnyone() || containsStr(l.Who, me.ID)))
+			if mine && !it.Done && it.Ended == "" && it.Due != "" && it.Due <= day && it.Starts <= day {
+				out = append(out, lateText(it.Text, it.Due, day))
+			}
+		}
+	}
+	return out
+}
+
 func containsStr(xs []string, x string) bool {
 	for _, y := range xs {
 		if y == x {

@@ -120,6 +120,8 @@ object Alerts {
                 notify(context, CHANNEL_ALERTS, eventId(e), "Did you just fill up?", "Tap to log it for ${e.place.ifEmpty { "the car" }}.", "", open = "fillup", snooze = e)
             else
                 notify(context, CHANNEL_ALERTS, eventId(e), "Just been shopping?", "Tap to tick off what you got and add it to the pantry.", "", open = "pantry", snooze = e)
+            // Your own day, at the time you chose.
+            "morning" -> notify(context, CHANNEL_ALERTS, eventId(e), e.title.ifEmpty { "Your day" }, e.note, "")
             // The end-of-day note for grown-ups.
             "wrap_up" -> notify(context, CHANNEL_ALERTS, eventId(e), e.title.ifEmpty { "How today went" }, e.note, "")
             "notice" -> notify(context, CHANNEL_ALERTS, eventId(e), e.name, e.note, "")

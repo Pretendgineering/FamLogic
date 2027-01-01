@@ -789,6 +789,11 @@ class Api(private val baseUrl: String, private val token: String = "") {
         request("POST", "/api/sos/" + enc(memberId) + "/seen", JSONObject())
     }
 
+    /** Your morning summary: when it comes ("" = off), and what it would say now. */
+    suspend fun morning(): Pair<String, String> = request("GET", "/api/morning").let { it.getString("time") to it.optString("today") }
+    suspend fun setMorning(time: String): Pair<String, String> =
+        request("PUT", "/api/morning", JSONObject().put("time", time)).let { it.getString("time") to it.optString("today") }
+
     /** Puts one of your alerts off until "hour" or "tomorrow"; the reply is when it comes back. */
     suspend fun snooze(event: Long, until: String): Long =
         request("POST", "/api/alerts/$event/snooze", JSONObject().put("until", until)).getLong("at")

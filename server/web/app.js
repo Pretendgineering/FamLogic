@@ -654,7 +654,7 @@ async function refresh(periodic = false) {
     $("#family-name").textContent = data.server.name;
     $("#server-version").textContent = `server ${data.server.version}`;
     serverFeatures = data.server.features || [];
-    if (!periodic && !readingAloudDrawn) { readingAloudDrawn = true; drawReadingAloud(); }
+    if (!periodic && !readingAloudDrawn) { readingAloudDrawn = true; drawReadingAloud(); drawMorning(); }
     const sos = data.members.filter((m) => m.sosSince);
     document.title = (sos.length ? "SOS · " : "") + `${data.server.name} · FamLogic`;
     renderSOS(sos);
@@ -4356,6 +4356,26 @@ async function playVoiceSample(v, speed, btn) {
     a.addEventListener("ended", () => URL.revokeObjectURL(url));
     await a.play();
   } catch (err) { alert(err.message); } finally { btn.disabled = false; }
+}
+
+// Settings → Look: your own morning summary (signed-in family members; it comes to their phone).
+async function drawMorning() {
+  const box = $("#morning-set");
+  if (!box || !me.member) return;
+  let d;
+  try { d = await api("GET", "/api/morning"); } catch (_) { return; }
+  const on = el("input", { type: "checkbox", class: "switch", role: "switch" });
+  const time = el("input", { type: "time", value: d.time || "07:30", "aria-label": "When it comes", style: "width:auto" });
+  const says = el("p", { class: "small", style: "white-space:pre-line" });
+  const show = () => { on.checked = !!d.time; says.textContent = "Right now it would say:\n" + (d.today || "Nothing left today."); says.hidden = !d.time; };
+  const save = async () => { try { d = await api("PUT", "/api/morning", { time: on.checked ? time.value || "07:30" : "" }); } catch (err) { toast(err.message); } show(); };
+  on.addEventListener("change", save);
+  time.addEventListener("change", () => { if (on.checked && time.value) save(); });
+  show();
+  box.replaceChildren(el("h2", {}, "Morning summary"),
+    el("p", { class: "muted small" }, "A notification on your phone with your own day: events, chores and to-dos due, and what's for dinner. Nothing comes on a day with nothing in it."),
+    el("label", { class: "switch-label" }, on, " Send it at ", time), says);
+  box.hidden = false;
 }
 
 // Settings → Look: your own Steward voice and reading speed (signed-in family members).

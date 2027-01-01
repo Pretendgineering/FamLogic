@@ -32,6 +32,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -893,6 +894,49 @@ func (s *Server) calendarSetup(w http.ResponseWriter, me *Member) bool {
 	return true
 }
 
+// eventsFor: what's on that me may see, the outside calendars' too. Personal events, and those for
+// some people only, are only for those who see them (calendar_personal.go).
+func (s *Server) eventsFor(me *Member, members []Member, from, to time.Time) []Occurrence {
+	events := append(s.cal.occurrences(members, from, to), s.feedOccurrences(from, to)...)
+	people := eventPeople(members)
+	shown := events[:0]
+	for _, o := range events {
+		if s.eventSees(me, people, o.by, withLost(o.Who, o.lost), o.Personal) {
+			shown = append(shown, o)
+		}
+	}
+	return shown
+}
+
+// eventsThisMorning: what's left of today that's for me or the whole family, on the calendars I show.
+func (s *Server) eventsThisMorning(me *Member, now time.Time) []string {
+	if s.cal == nil || !me.may("calendar/view") {
+		return nil
+	}
+	from := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	events := s.eventsFor(me, s.store.Members(), from, from.AddDate(0, 0, 1))
+	sort.SliceStable(events, func(i, j int) bool {
+		if events[i].AllDay != events[j].AllDay {
+			return events[i].AllDay
+		}
+		return events[i].Start < events[j].Start
+	})
+	clock := s.familyClock()
+	var out []string
+	for _, o := range events {
+		mine := slices.Contains(o.Who, me.ID) || (len(o.Who) == 0 && !o.lost && (!o.Personal || o.by == me.ID))
+		if !mine || o.End <= now.UnixMilli() && !o.AllDay || slices.Contains(me.CalHidden, layerOf(o)) {
+			continue
+		}
+		if at := time.UnixMilli(o.Start).In(now.Location()); !o.AllDay && !at.Before(from) {
+			out = append(out, clockText(at, clock)+" "+o.Title)
+		} else {
+			out = append(out, o.Title)
+		}
+	}
+	return out
+}
+
 // GET /api/events?from=<ms>&to=<ms> (default: today and the next 30 days)
 func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.calendarSetup(w, me) {
@@ -911,16 +955,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 		to = from.Add(400 * 24 * time.Hour)
 	}
 	members := s.store.Members()
-	events := append(s.cal.occurrences(members, from, to), s.feedOccurrences(from, to)...)
-	// Personal events, and those for some people only, only for those who see them (calendar_personal.go).
-	people := eventPeople(members)
-	shown := events[:0]
-	for _, o := range events {
-		if s.eventSees(me, people, o.by, withLost(o.Who, o.lost), o.Personal) {
-			shown = append(shown, o)
-		}
-	}
-	events = shown
+	events := s.eventsFor(me, members, from, to)
 	// A family event for one person takes their color (calendar views draw it as a dot).
 	colors := map[string]string{}
 	for _, m := range members {

@@ -73,6 +73,9 @@ type Member struct {
 
 	// How many hours of trail this person keeps for others to see (0 = none, the default).
 	TrailHours int `json:"trailHours,omitempty"`
+	// When they get their morning summary (HH:MM; "" = not at all), and the last day it went out (morning.go).
+	MorningAt   string `json:"morningAt,omitempty"`
+	MorningSent string `json:"morningSent,omitempty"`
 	// How many days of trips they keep (0 = none), and when the last trip they
 	// were alerted about ended (see trips.go).
 	TripDays    int   `json:"tripDays,omitempty"`

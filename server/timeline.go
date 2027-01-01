@@ -24,6 +24,7 @@ const (
 	EventChore        = "chore"         // to one person: a chore for them (Kind "new"), or a parent: one done (Kind "done")
 	EventChoreDone    = "chore_done"    // the timeline: someone did a chore
 	EventPlacePrompt  = "place_prompt"  // to a person who just left a shop or fuel station (Kind: grocery or fuel)
+	EventMorning      = "morning"       // to one person, at the time they chose: their own day
 	EventWrapUp       = "wrap_up"       // to a grown-up at the end of the day: how it went, and tomorrow
 	EventRoutineStart = "routine_start" // to a person: someone started a routine for them
 	EventAskParent    = "ask_parent"    // to parents: a child asked for something through Assistant
