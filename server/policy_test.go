@@ -347,13 +347,13 @@ func TestDecide(t *testing.T) {
 	}
 }
 
-// No override, on any preset, gives what only an admin may do.
+// No override, on any preset, gives what only an admin may do, or what's only for other presets.
 func TestOverridesNeverGiveAdmin(t *testing.T) {
 	all := map[string]string{}
 	eachPermission(func(_ policyArea, _ policyAction, id string) { all[id] = OverrideAllow })
 	for _, p := range policyPresets {
 		for _, e := range Effective(PolicySubject{Preset: p, Overrides: all}) {
-			if act, _ := policyActionFor(e.Area, e.Action); e.Allowed == act.AdminOnly || e.Source == SourceAdmin {
+			if act, _ := policyActionFor(e.Area, e.Action); e.Allowed != act.mayGive(p) || act.AdminOnly && e.Allowed || e.Source == SourceAdmin {
 				t.Errorf("%s with everything allowed: %s/%s = %+v", p, e.Area, e.Action, e.Decision)
 			}
 		}

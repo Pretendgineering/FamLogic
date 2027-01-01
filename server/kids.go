@@ -306,6 +306,7 @@ func (s *Store) SetKidSettings(id string, preset string, modules map[string]stri
 			p = "teen"
 		}
 		m.Kid = &KidSettings{Preset: p}
+		m.Exceptions = nil
 	}
 	set := func(dst *map[string]bool, src map[string]bool) {
 		if len(src) == 0 {
@@ -324,6 +325,7 @@ func (s *Store) SetKidSettings(id string, preset string, modules map[string]stri
 		}
 		for k, v := range modules {
 			m.Kid.Modules[k] = v
+			m.dropLevelExceptions(k)
 		}
 		// Levels replace the older on/off sections.
 		m.Kid.Sections = nil

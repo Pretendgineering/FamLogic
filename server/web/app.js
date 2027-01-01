@@ -2806,7 +2806,11 @@ const summaryBox = (lines, foldKey) => (lines && lines.length) ? (foldKey
 async function fillAccess(m, body) {
   const access = m.access || "parent";
   if (access === "parent" || access === "admin" || access === "dependent" || access === "display") {
-    body.replaceChildren(...[summaryBox(accessSummaries[m.id])].filter(Boolean));
+    body.replaceChildren(...[summaryBox(accessSummaries[m.id]),
+      (access === "parent" || access === "admin") && isAdmin() ? permissionsFold(m, () => {
+        const old = body.querySelector(".acc-summary"), now = summaryBox(accessSummaries[m.id]);
+        if (old && now) old.replaceWith(now);
+      }) : null].filter(Boolean));
     return;
   }
   if (!accessData.has(m.id)) body.replaceChildren(el("p", { class: "acc-note" }, "Loading…"));
@@ -2822,6 +2826,57 @@ async function saveAccess(m, body, change, label = "Saved") {
     const note = body.querySelector(".acc-saved");
     if (note) { note.textContent = label; setTimeout(() => { note.textContent = ""; }, 1800); }
   } catch (err) { alert(err.message); drawAccess(m, body); }
+}
+
+// "What can they do?": every permission, as it is for this person, and a choice to set it for them
+// alone. Loaded when opened. onSaved: redraw what else on the page says it (a child's switches, the summary).
+function permissionsFold(m, onSaved) {
+  const path = `${memberBase()}/${m.id}/permissions`;
+  const list = el("div", {}, el("p", { class: "acc-note" }, "Loading…"));
+  const count = el("span", { class: "acc-saved" });
+  const fold = accFold(`${m.id}:perms`, [el("span", {}, `What can ${m.name} do?`), count], false, "acc-sec", list);
+  let loaded = false;
+  const save = async (change) => {
+    try { draw(await api("PUT", path, change)); if (onSaved) onSaved(); }
+    catch (err) { alert(err.message); load(); }
+  };
+  const draw = (d) => {
+    accessSummaries[m.id] = d.summary;
+    const focus = list.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
+    const all = d.areas.flatMap((a) => a.permissions);
+    const changed = all.filter((p) => p.set).length;
+    count.textContent = changed ? `${changed} set for them` : "";
+    const row = (p) => {
+      const pick = el("select", { class: "perm-pick", "aria-label": `${p.means}, for ${m.name}` },
+        el("option", { value: "" }, `As usual (${p.usual ? "yes" : "no"})`),
+        p.canAllow ? el("option", { value: "allow" }, "Allow") : null,
+        p.canDeny ? el("option", { value: "deny" }, "Don't allow") : null);
+      pick.value = p.set || "";
+      pick.disabled = !p.canAllow && !p.canDeny;
+      pick.addEventListener("change", () => save({ set: { [`${p.area}/${p.action}`]: pick.value } }));
+      return el("div", { class: "perm" + (p.set ? " set" : "") },
+        el("span", { class: "perm-can " + (p.allowed ? "yes" : "no") }, p.allowed ? "Can" : "Can't"),
+        el("span", { class: "grow" }, p.means), pick);
+    };
+    const areas = d.areas.map((a) => {
+      const can = a.permissions.filter((p) => p.allowed).length, set = a.permissions.filter((p) => p.set).length;
+      return accFold(`${m.id}:perm:${a.id}`, [el("span", { class: "grow" }, a.name),
+        el("span", { class: "muted small" }, (a.off ? "off for the family · " : "") + `${can} of ${a.permissions.length}` + (set ? ` · ${set} set` : ""))],
+        false, "perm-area", ...a.permissions.map(row));
+    });
+    const clear = el("button", { type: "button", class: "link" }, "Put everything back to usual");
+    clear.addEventListener("click", () => { if (confirm(`Clear what's been set for ${m.name} here, one by one?`)) save({ reset: true, set: Object.fromEntries(all.filter((p) => p.set).map((p) => [`${p.area}/${p.action}`, ""])) }); });
+    list.replaceChildren(el("p", { class: "acc-note" }, `${d.presetName}. “As usual” follows that${m.role === "child" ? " and the choices above" : ""}; anything else is for ${m.name} alone. `
+      + (d.admin ? "In Admin Mode an admin can do all of it. " : ""), changed ? clear : null), ...areas);
+    if (focus) { const again = [...list.querySelectorAll("select")].find((x) => x.getAttribute("aria-label") === focus); if (again) again.focus({ preventScroll: true }); }
+  };
+  const load = async () => {
+    loaded = true;
+    try { draw(await api("GET", path)); } catch (err) { list.replaceChildren(el("p", { class: "acc-note" }, err.message)); }
+  };
+  fold.addEventListener("toggle", () => { if (fold.open && !loaded) load(); });
+  if (fold.open) load();
+  return fold;
 }
 
 // Which folds of someone's settings are open, kept across the redraw after each change.
@@ -2968,7 +3023,8 @@ function drawAccess(m, body) {
   const focusName = document.activeElement && body.contains(document.activeElement) ? (document.activeElement.name || document.activeElement.getAttribute("aria-label")) : null;
   const focusVal = document.activeElement && document.activeElement.value;
   body.style.minHeight = body.offsetHeight + "px";
-  body.replaceChildren(...parts, ...[summaryBox(d.summary || accessSummaries[m.id], `${m.id}:summary`)].filter(Boolean));
+  body.replaceChildren(...parts, ...[child || isAdmin() ? permissionsFold(m, () => fillAccess(m, body)) : null,
+    summaryBox(d.summary || accessSummaries[m.id], `${m.id}:summary`)].filter(Boolean));
   body.style.minHeight = "";
   scroller.scrollTop = y;
   if (main) main.scrollTop = my;

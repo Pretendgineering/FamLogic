@@ -219,6 +219,7 @@ data class MembersResponse(
     val tripDays: Int = 0,
     /** For a child: the sections and features a parent switched on (null for adults). */
     val kidAllowed: Set<String>? = null,
+    val denied: Set<String> = emptySet(),
     val kidPreset: String = "",
     /** Their Home tiles; null if they've never arranged it (an empty list is an empty Home). */
     val home: List<String>? = null,
@@ -362,6 +363,11 @@ class Api(private val baseUrl: String, private val token: String = "") {
                 }
                 on
             },
+            denied = settings?.optJSONObject("kid")?.let { k ->
+                fun <T> all(key: String, get: (JSONObject, String) -> T) =
+                    k.optJSONObject(key)?.let { m -> m.keys().asSequence().associateWith { get(m, it) } }.orEmpty()
+                Access.deniedIn(all("modules") { m, id -> m.optString(id) }, all("sections") { m, id -> m.optBoolean(id) } + all("features") { m, id -> m.optBoolean(id) })
+            }.orEmpty(),
             kidPreset = settings?.optJSONObject("kid")?.optString("preset").orEmpty(),
             home = settings?.optJSONArray("home")?.let { a -> (0 until a.length()).map { a.getString(it) } },
             appPrefs = settings?.optJSONObject("appPrefs")?.let { o -> o.keys().asSequence().associateWith { o.optString(it) } }

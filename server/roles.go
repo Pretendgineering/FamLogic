@@ -97,6 +97,7 @@ func (s *Store) SetAccess(id, access string, byOwner bool) error {
 	if (access == AccessAdmin) != m.Admin && !byOwner {
 		return ErrNeedsOwner
 	}
+	before := presetOf(m)
 	switch access {
 	case AccessAdmin:
 		m.Role, m.Admin, m.PasswordAllowed = RoleParent, true, false
@@ -114,6 +115,9 @@ func (s *Store) SetAccess(id, access string, byOwner bool) error {
 		return nil
 	default:
 		return ErrBadRequest
+	}
+	if presetOf(m) != before {
+		m.Exceptions = nil // what was set one by one was about who they were
 	}
 	return s.saveLocked()
 }

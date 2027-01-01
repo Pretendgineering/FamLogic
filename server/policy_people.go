@@ -158,31 +158,14 @@ func switchOverrides(m *Member, preset string) map[string]string {
 	return out
 }
 
-// switchGoverns: whether a child's switches decide this permission's override.
-func switchGoverns(id string) bool {
-	if slices.ContainsFunc(kidLevelRules, func(r kidLevelRule) bool { return r.id == id }) {
-		return true
-	}
-	for _, p := range kidSwitchPermissions {
-		if p == id {
-			return true
-		}
-	}
-	return false
-}
-
 // syncPolicy brings someone's preset and overrides up to date with their role and switches.
-// Overrides for what no switch covers are left alone. (The map is replaced, never changed:
+// What was set for them one by one (Exceptions) goes on top. (The map is replaced, never changed:
 // copies of the member share it.)
 func (m *Member) syncPolicy() {
 	m.Preset = presetOf(m)
 	next := switchOverrides(m, m.Preset)
 	if m.Preset != "" {
-		for id, o := range m.Overrides {
-			if !switchGoverns(id) {
-				next[id] = o
-			}
-		}
+		maps.Copy(next, m.Exceptions)
 	}
 	if len(next) == 0 {
 		next = nil
@@ -213,6 +196,9 @@ func (m *Member) policySubject() PolicySubject {
 			who.Preset = PresetScreen
 		}
 		who.Overrides = switchOverrides(m, who.Preset)
+		if who.Preset != PresetScreen {
+			maps.Copy(who.Overrides, m.Exceptions)
+		}
 	}
 	return who
 }
@@ -305,7 +291,11 @@ func presetLines(m *Member) []string {
 	var can, cant []string
 	for _, area := range policyAreas {
 		for _, act := range area.Actions {
-			switch m.Overrides[area.ID+"/"+act.ID] {
+			o := m.Overrides[area.ID+"/"+act.ID]
+			if o != "" && (o == OverrideAllow) == presetHas(m.Preset, area.ID, &act) {
+				continue // as in the preset
+			}
+			switch o {
 			case "":
 			case OverrideAllow:
 				can = append(can, area.Name+": "+lowerFirst(act.Means))
