@@ -400,6 +400,11 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/members/{id}/permissions", s.device(s.handlePermissions))
 	mux.HandleFunc("GET /api/admin/members/{id}/permissions", s.phoneAdmin(s.permissionsHTTP))
 	mux.HandleFunc("PUT /api/admin/members/{id}/permissions", s.phoneAdmin(s.permissionsHTTP))
+	mux.HandleFunc("GET /api/admin/presets", s.phoneAdmin(s.handlePresets))
+	mux.HandleFunc("POST /api/admin/presets", s.phoneAdmin(s.handleAddPreset))
+	mux.HandleFunc("GET /api/admin/presets/{id}", s.phoneAdmin(s.handlePreset))
+	mux.HandleFunc("PUT /api/admin/presets/{id}", s.phoneAdmin(s.handlePreset))
+	mux.HandleFunc("DELETE /api/admin/presets/{id}", s.phoneAdmin(s.handleDeletePreset))
 	mux.HandleFunc("GET /api/admin/members/{id}/kid", s.phoneAdmin(s.kidSettingsHTTP))
 	mux.HandleFunc("PUT /api/admin/members/{id}/kid", s.phoneAdmin(s.kidSettingsHTTP))
 	mux.HandleFunc("PATCH /api/admin/members/{id}", s.phoneAdmin(s.handleAdminPatchMember))
@@ -1699,6 +1704,9 @@ type adminMember struct {
 	StatusAt    int64    `json:"statusAt,omitempty"`
 	LastContact int64    `json:"lastContact,omitempty"`
 	Silent      bool     `json:"silent,omitempty"`
+	// The family's own preset they follow, if any.
+	FamilyPreset string `json:"familyPreset,omitempty"`
+	PresetName   string `json:"presetName,omitempty"`
 }
 
 func (s *Server) handleAdminMembers(w http.ResponseWriter, r *http.Request) {
@@ -1719,14 +1727,14 @@ func (s *Server) handleAdminMembers(w http.ResponseWriter, r *http.Request) {
 	out := make([]adminMember, len(ms))
 	for i, m := range ms {
 		out[i] = adminMember{pub[i], m.Username, m.PasswordHash != "", m.LastSignIn, append([]string{}, m.HiddenFrom...),
-			m.App, m.Device, publicDevices(m.Devices), append([]string{}, m.Issues...), m.StatusAt, m.LastContact, m.SilentSince != 0}
+			m.App, m.Device, publicDevices(m.Devices), append([]string{}, m.Issues...), m.StatusAt, m.LastContact, m.SilentSince != 0, m.FamilyPreset, m.PresetName}
 	}
 	summaries := map[string][]string{}
 	for i := range ms {
 		summaries[ms[i].ID] = s.accessSummary(&ms[i])
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"members": out, "circles": s.store.Circles(), "places": s.store.AllPlaces(), "server": s.serverInfo(),
-		"summaries": summaries})
+		"summaries": summaries, "presets": s.presetViews()})
 }
 
 // handleAdminResetSignIn makes a one-time link that lets a member who forgot

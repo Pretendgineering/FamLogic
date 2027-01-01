@@ -476,7 +476,7 @@ func kidResponseFor(m *Member) kidResponse {
 	out := kidResponse{ID: m.ID, Name: m.Name, Access: m.access(), Home: home, HomeSet: m.Home != nil, Big: m.big(), Pictures: m.pictures(),
 		Modules: kidModules, Features: kidFeatures, Levels: levels, Tiles: offeredTiles(), Sizes: tileSizes}
 	if m.role() == RoleChild {
-		v := m.kidSettings()
+		v := m.kidShown()
 		out.Settings = &v
 		out.HomeColumns, out.HomeMode = m.AppPrefs["homeColumns"], m.AppPrefs["homeMode"]
 	}

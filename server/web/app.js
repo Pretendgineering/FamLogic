@@ -611,6 +611,7 @@ async function refresh(periodic = false) {
     circles = data.circles || [];
     lastMembers = data.members;
     accessSummaries = data.summaries || {};
+    familyPresets = data.presets || [];
     places = data.places || [];
     renderCircles();
     renderPlaces();
@@ -2669,11 +2670,18 @@ function renderFamily() {
           // Only the main admin makes or unmakes admins.
           if (!me.owner && (a === "admin" || access === "admin") && a !== access) o.disabled = true;
           return o;
-        }));
-      control.value = access;
+        }),
+        familyPresets.length ? el("optgroup", { label: "Your presets" }, ...familyPresets.map((p) => {
+          const o = el("option", { value: `preset:${p.id}` }, p.name);
+          if (!me.owner && access === "admin") o.disabled = true;
+          return o;
+        })) : null);
+      const now = m.familyPreset && access !== "admin" ? `preset:${m.familyPreset}` : access;
+      control.value = now;
       control.addEventListener("change", async () => {
-        try { await api("PUT", `/api/admin/members/${m.id}/role`, { role: control.value }); refresh(); }
-        catch (err) { alert(err.message); control.value = access; }
+        if (control.value.startsWith("preset:") && !confirm(`Give ${m.name} this preset? They start from it, and anything set for ${m.name} alone is cleared.`)) { control.value = now; return; }
+        try { await api("PUT", `/api/admin/members/${m.id}/role`, { role: control.value }); accessData.delete(m.id); refresh(); }
+        catch (err) { alert(err.message); control.value = now; }
       });
     }
     const sub = access === "dependent" || access === "younger_child" ? "" : isAdmin() ? account(m) : "";
@@ -2719,6 +2727,7 @@ function renderFamily() {
     renderFamily.wrapLoaded = true;
     api("GET", "/api/wrapup").then((w) => { $("#wrapup-on").checked = !!w.time; if (w.time) $("#wrapup-time").value = w.time; }).catch(() => { $("#wrapup-block").hidden = true; });
   }
+  renderPresets();
   // Paired displays, apart from the people.
   const displays = lastMembers.filter((m) => m.access === "display");
   $("#displays-block").hidden = !displays.length;
@@ -2789,7 +2798,7 @@ const caret = '<svg class="acc-caret" viewBox="0 0 24 24" fill="none" stroke="cu
 // What the Access and Family pages show about people, to tell when they need redrawing.
 const drawnSig = {};
 function peopleSig() {
-  return lastMembers.map((m) => [m.id, m.name, m.access, m.role, m.emoji, m.color, m.voice, m.username, m.hasPassword].join("|")).join(";");
+  return lastMembers.map((m) => [m.id, m.name, m.access, m.role, m.emoji, m.color, m.voice, m.username, m.hasPassword, m.presetName].join("|")).join(";") + JSON.stringify(familyPresets);
 }
 
 // The family's initial ("The Smiths" → S), for the family chat's crest; null if the name has no surname.
@@ -2833,26 +2842,43 @@ async function saveAccess(m, body, change, label = "Saved") {
 }
 
 // "What can they do?": every permission, as it is for this person, and a choice to set it for them
-// alone. Loaded when opened. onSaved: redraw what else on the page says it (a child's switches, the summary).
+// alone. onSaved: redraw what else on the page says it (a child's switches, the summary).
 function permissionsFold(m, onSaved) {
-  const path = `${memberBase()}/${m.id}/permissions`;
+  return permFold({
+    key: m.id, title: `What can ${m.name} do?`, path: `${memberBase()}/${m.id}/permissions`, who: m.name, usual: "As usual", counted: "set for them",
+    note: (d) => `${d.presetName}. “As usual” follows that${m.role === "child" ? " and the choices above" : ""}; anything else is for ${m.name} alone. ` + (d.admin ? "In Admin Mode an admin can do all of it. " : ""),
+    onDraw: (d) => { accessSummaries[m.id] = d.summary; }, onSaved,
+    links: (changed, save) => changed.length ? [
+      permLink("Put everything back to usual", () => { if (confirm(`Clear what's been set for ${m.name} here, one by one?`)) save({ reset: true, set: unsetAll(changed) }); }),
+      isAdmin() ? permLink("Save as a preset…", async () => {
+        const name = prompt(`A preset with what ${m.name} can do now, to give to others too. What's it called?`);
+        if (!name) return;
+        try { await api("POST", "/api/admin/presets", { name, person: m.id }); accessData.delete(m.id); await refresh(); } catch (err) { alert(err.message); }
+      }) : null] : [],
+  });
+}
+const permLink = (text, onclick) => el("button", { type: "button", class: "link", onclick }, text);
+const unsetAll = (ps) => Object.fromEntries(ps.map((p) => [`${p.area}/${p.action}`, ""]));
+
+// A list of permissions by area, each with a choice: as it would be, allow or don't allow. Loaded
+// when opened. o: {key, title, path (GET and PUT), who, usual, counted, note, links, onDraw, onSaved}.
+function permFold(o) {
   const list = el("div", {}, el("p", { class: "acc-note" }, "Loading…"));
   const count = el("span", { class: "acc-saved" });
-  const fold = accFold(`${m.id}:perms`, [el("span", {}, `What can ${m.name} do?`), count], false, "acc-sec", list);
+  const fold = accFold(`${o.key}:perms`, [el("span", {}, o.title), count], false, "acc-sec", list);
   let loaded = false;
   const save = async (change) => {
-    try { draw(await api("PUT", path, change)); if (onSaved) onSaved(); }
+    try { draw(await api("PUT", o.path, change)); if (o.onSaved) o.onSaved(); }
     catch (err) { alert(err.message); load(); }
   };
   const draw = (d) => {
-    accessSummaries[m.id] = d.summary;
+    if (o.onDraw) o.onDraw(d);
     const focus = list.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : null;
-    const all = d.areas.flatMap((a) => a.permissions);
-    const changed = all.filter((p) => p.set).length;
-    count.textContent = changed ? `${changed} set for them` : "";
+    const changed = d.areas.flatMap((a) => a.permissions).filter((p) => p.set);
+    count.textContent = changed.length ? `${changed.length} ${o.counted}` : "";
     const row = (p) => {
-      const pick = el("select", { class: "perm-pick", "aria-label": `${p.means}, for ${m.name}` },
-        el("option", { value: "" }, `As usual (${p.usual ? "yes" : "no"})`),
+      const pick = el("select", { class: "perm-pick", "aria-label": `${p.means}, for ${o.who}` },
+        el("option", { value: "" }, `${o.usual} (${p.usual ? "yes" : "no"})`),
         p.canAllow ? el("option", { value: "allow" }, "Allow") : null,
         p.canDeny ? el("option", { value: "deny" }, "Don't allow") : null);
       pick.value = p.set || "";
@@ -2864,24 +2890,67 @@ function permissionsFold(m, onSaved) {
     };
     const areas = d.areas.map((a) => {
       const can = a.permissions.filter((p) => p.allowed).length, set = a.permissions.filter((p) => p.set).length;
-      return accFold(`${m.id}:perm:${a.id}`, [el("span", { class: "grow" }, a.name),
+      return accFold(`${o.key}:perm:${a.id}`, [el("span", { class: "grow" }, a.name),
         el("span", { class: "muted small" }, (a.off ? "off for the family · " : "") + `${can} of ${a.permissions.length}` + (set ? ` · ${set} set` : ""))],
         false, "perm-area", ...a.permissions.map(row));
     });
-    const clear = el("button", { type: "button", class: "link" }, "Put everything back to usual");
-    clear.addEventListener("click", () => { if (confirm(`Clear what's been set for ${m.name} here, one by one?`)) save({ reset: true, set: Object.fromEntries(all.filter((p) => p.set).map((p) => [`${p.area}/${p.action}`, ""])) }); });
-    list.replaceChildren(el("p", { class: "acc-note" }, `${d.presetName}. “As usual” follows that${m.role === "child" ? " and the choices above" : ""}; anything else is for ${m.name} alone. `
-      + (d.admin ? "In Admin Mode an admin can do all of it. " : ""), changed ? clear : null), ...areas);
+    const links = (o.links ? o.links(changed, save) : []).filter(Boolean);
+    list.replaceChildren(el("p", { class: "acc-note" }, o.note(d), ...links.flatMap((l) => [l, " "])), ...areas);
     if (focus) { const again = [...list.querySelectorAll("select")].find((x) => x.getAttribute("aria-label") === focus); if (again) again.focus({ preventScroll: true }); }
   };
   const load = async () => {
     loaded = true;
-    try { draw(await api("GET", path)); } catch (err) { list.replaceChildren(el("p", { class: "acc-note" }, err.message)); }
+    try { draw(await api("GET", o.path)); } catch (err) { list.replaceChildren(el("p", { class: "acc-note" }, err.message)); }
   };
   fold.addEventListener("toggle", () => { if (fold.open && !loaded) load(); });
   if (fold.open) load();
   return fold;
 }
+
+// ---- presets of the family's own (admins)
+let familyPresets = [];
+function renderPresets() {
+  const block = $("#presets-block");
+  block.hidden = !isAdmin();
+  if (block.hidden) return;
+  $("#preset-list").replaceChildren(...familyPresets.map((p) => {
+    const has = p.people.length ? `${p.people.join(", ")} ${p.people.length === 1 ? "has" : "have"} it` : "Nobody has it yet";
+    const path = `/api/admin/presets/${p.id}`;
+    const act = async (fn) => { try { await fn(); refresh(); } catch (err) { alert(err.message); } };
+    return el("li", { class: "acc" },
+      el("div", { class: "acc-head" }, el("div", { class: "grow" }, el("div", { class: "title" }, p.name), el("div", { class: "sub" }, `Made from ${p.baseName}. ${has}.`)),
+        moreButton(`Options for ${p.name}`, [
+          ["Rename…", () => { const name = prompt(`New name for ${p.name}:`, p.name); if (name && name !== p.name) act(() => api("PUT", path, { name })); }],
+          ["Make a copy…", () => openPresetDialog(p.id)],
+          "-",
+          ["Delete…", () => { if (confirm(`Delete ${p.name}? ` + (p.people.length ? `${p.people.join(", ")} will go back to ${p.baseName}.` : "Nobody has it."))) act(() => api("DELETE", path)); }, "danger"],
+        ])),
+      permFold({ key: p.id, title: `What does ${p.name} allow?`, path, who: p.name, usual: `As in ${p.baseName}`, counted: "changed",
+        note: () => p.people.length ? `Changes here reach ${p.people.join(", ")} straight away. What's set for someone alone stays.` : "Nobody has it yet, so changes here affect nobody.",
+        links: (changed, save) => changed.length ? [permLink(`Put everything back to ${p.baseName}`, () => { if (confirm(`Clear every change in ${p.name}?`)) save({ set: unsetAll(changed) }); })] : [],
+        onSaved: () => { for (const m of lastMembers) if (m.familyPreset === p.id) { accessData.delete(m.id); const b = $("#acc-" + m.id); if (b && !b.hidden) fillAccess(m, b); } } }));
+  }));
+}
+const presetDialog = $("#preset-dialog");
+async function openPresetDialog(from) {
+  try {
+    const d = await api("GET", "/api/admin/presets");
+    const group = (label, ps) => ps.length ? el("optgroup", { label }, ...ps.map((p) => el("option", { value: p.id }, p.name))) : null;
+    $("#preset-from").replaceChildren(...[group("Built in", d.bases), group("Your presets", d.presets)].filter(Boolean));
+    $("#preset-from").value = from || "older_child";
+    $("#preset-name").value = "";
+    presetDialog.showModal();
+  } catch (err) { alert(err.message); }
+}
+$("#new-preset-btn").addEventListener("click", () => openPresetDialog());
+presetDialog.querySelector("[data-close]").addEventListener("click", () => presetDialog.close());
+$("#preset-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    const p = await api("POST", "/api/admin/presets", { name: $("#preset-name").value, from: $("#preset-from").value });
+    presetDialog.close(); accOpen.set(`${p.id}:perms`, true); refresh();
+  } catch (err) { alert(err.message); }
+});
 
 $("#invite-access").addEventListener("change", (e) => { $("#invite-friend-note").hidden = e.target.value !== "friend"; });
 

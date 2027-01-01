@@ -1933,6 +1933,9 @@ body.has-admin-toggle .admin-banner { padding-right: 170px; padding-left: 170px;
 .acc-sec > summary .acc-saved { font-family: var(--sans, inherit); font-weight: 400; }
 .acc-sec h4 { font-size: .92rem; margin: .8rem 0 .3rem; }
 .acc-sec > :last-child { margin-bottom: 10px; }
+#preset-list > li { display: block; }
+#preset-list .acc-head { display: flex; align-items: center; gap: 10px; }
+#preset-list .acc-head .grow { flex: 1; min-width: 0; }
 .perm-area { border-top: 1px dashed var(--line); }
 .perm-area > summary { display: flex; align-items: center; gap: 10px; padding: 9px 2px; cursor: pointer; font-weight: 600; list-style: none; }
 .perm-area > summary::-webkit-details-marker { display: none; }
