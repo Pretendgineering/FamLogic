@@ -49,12 +49,24 @@ the web console. With more than one display, the tile asks which one first (or a
    FamLogic releases and pick `famlogic-launcher.apk`, or `famlogic-launcher-google.apk` for the Google Edition). On first start it asks what the device is for: choose **Android TV**, **Family display** for a
    counter or wall screen, or **Kids' tablet**. A TV that already had FamLogic TV updates in place and stays a TV.
 3. In the web console, open **Devices → Pair a family display**. It shows a code.
-4. Open FamLogic on the TV, type your server's address and that code, and choose Connect.
+4. On the TV, type your server's address and that code, and choose **Connect**.
+5. Choose **Choose the Home app** to have the Home button open FamLogic, or **Not now**. You can change it
+   back at any time in Android's settings.
+
+A kids' tablet needs one more thing: on the web, in **Settings → Modules → Family display**, set it to
+**Kids' tablet** and choose whose it is, then which apps it may use. Until then it shows the family's things
+only, and every app.
 
 The TV signs in as a family display: it shows the family's day but never shares a location and
 can't post. On the console's Devices page it's listed by its own name ("Living room TV"). The name is
 what tells displays apart: pair a TV again with the same name (after a reset, say) and it takes
 over its old listing and settings. Signing a display out removes it from the list.
+
+## This device
+
+At the top of the Launcher's **Settings**, **This device** says what it's set up as and which app the Home
+button opens, and changes either. Changing what it's for forgets everything on the device and starts setup
+again, so it says so first and asks for the parent PIN.
 
 ## Which way up
 
@@ -113,7 +125,7 @@ what the TV is allowed to; ask on your phone for anything more.
 ## Making it the TV's home screen, and the remote's buttons
 
 On Android TV boxes that let you choose a home app (an Nvidia Shield, for example), use
-**Settings → Make FamLogic the home app**.
+**Settings → This device → Home app**.
 
 Google TV (Chromecast with Google TV, Google TV Streamer, onn) keeps going back to its own home
 screen. FamLogic gets round that the way other launchers do, with an accessibility helper and
@@ -125,7 +137,7 @@ screen. FamLogic gets round that the way other launchers do, with an accessibili
 3. Back in FamLogic's Settings, switch on:
    - **Override current launcher:** when the TV's own home screen opens (pressing Home, or
      after leaving an app), FamLogic opens instead. Google TV stays installed underneath.
-   - **Start when the TV turns on**, if you like.
+   - **Start when the device turns on**, if you like.
 4. **Remote buttons:** open it, choose **Add a button**, press a button on the remote (the Netflix
    or YouTube button, say), then pick what it should do: open an app, open FamLogic, or ask
    Steward. The buttons you've changed are listed there too, to remove. The arrows, OK and Back

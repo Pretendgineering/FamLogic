@@ -44,7 +44,7 @@ internal fun ParentPinGate(look: Look, what: String, onDone: (Boolean) -> Unit) 
     TvSheet("Parent PIN", look, { onDone(false) }) { first ->
         item { Text("$what is for parents. Enter the family's parent PIN.", color = look.ink, fontSize = 18.sp) }
         item {
-            OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8); error = "" }, label = { Text("Parent PIN") }, singleLine = true,
+            OutlinedTextField(pin, { pin = it.filter(Char::isDigit).take(8); error = "" }, label = { Text("Parent PIN") }, singleLine = true, colors = fieldColors(look),
                 visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.NumberPassword),
                 modifier = Modifier.padding(top = 8.dp).widthIn(max = 320.dp).focusRequester(first))

@@ -100,7 +100,7 @@ internal fun TvTextEntry(title: String, look: Look, onDone: (String) -> Unit) {
         Box(Modifier.fillMaxSize().background(Color(0x99000000)), contentAlignment = Alignment.Center) {
             Column(Modifier.widthIn(min = 420.dp, max = 640.dp).clip(RoundedCornerShape(28.dp)).background(look.bg).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(title, color = look.ink, fontFamily = Serif, fontWeight = FontWeight.Bold, fontSize = 26.sp)
-                OutlinedTextField(text, { text = it.take(200) }, modifier = Modifier.fillMaxWidth(), singleLine = false)
+                OutlinedTextField(text, { text = it.take(200) }, modifier = Modifier.fillMaxWidth(), singleLine = false, colors = fieldColors(look))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     TvButton("Speak", look, Modifier.focusRequester(speak), icon = Icons.Filled.Mic) {
                         runCatching {
