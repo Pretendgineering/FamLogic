@@ -1,0 +1,631 @@
+parent
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: yes
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+grandparent
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: yes
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: false
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+display
+  see the week: yes
+    can change: false
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  see the pantry: yes
+    can change: false
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+admin
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: yes
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+console
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: yes
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+agent
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: yes
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+display off
+  see the week: no:403
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  see the pantry: no:403
+  look up a barcode (not one, so 400 is a yes): no:403
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+display view
+  see the week: yes
+    can change: false
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  see the pantry: yes
+    can change: false
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+display add
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  see the pantry: yes
+    can change: false
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+display full
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: yes
+    change it: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  see the pantry: yes
+    can change: false
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+younger
+  see the week: yes
+    can change: false
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: false
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+younger off
+  see the week: no:403
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  see the pantry: no:403
+  look up a barcode (not one, so 400 is a yes): no:403
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+younger view
+  see the week: yes
+    can change: false
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: false
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+younger add
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+younger full
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: false
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+older
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: false
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+older off
+  see the week: no:403
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  see the pantry: no:403
+  look up a barcode (not one, so 400 is a yes): no:403
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+older view
+  see the week: yes
+    can change: false
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: false
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+older add
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+older full
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: false
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+teenager
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: false
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+teenager off
+  see the week: no:403
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: no:403
+    change it: no:403
+    remove it: no:403
+  see the pantry: no:403
+  look up a barcode (not one, so 400 is a yes): no:403
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+teenager view
+  see the week: yes
+    can change: false
+  plan a meal: no:403
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: false
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: no:403
+  change the pantry: no:403
+  remove from the pantry: no:403
+teenager add
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: no:403
+  put someone else's recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes
+teenager full
+  see the week: yes
+    can change: true
+  plan a meal: yes
+  choose which meals show: no:403
+  add a recipe: yes
+    change it: yes
+  put someone else's recipe on Shopping: yes
+    change it: yes
+    lock it: false
+    remove it: yes
+  put someone else's locked recipe on Shopping: yes
+    change it: no:403
+    remove it: no:403
+  put a recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  put a locked recipe they added on Shopping: yes
+    change it: yes
+    lock it: true
+    remove it: yes
+  see the pantry: yes
+    can change: true
+  look up a barcode (not one, so 400 is a yes): no:400
+  add to the pantry: yes
+  change the pantry: yes
+  remove from the pantry: yes

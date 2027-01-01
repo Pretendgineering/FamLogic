@@ -22,10 +22,10 @@ func (s *Server) shownSlots() []string {
 
 // PUT /api/meals/slots {slots}: which of the meal slots the week shows (grown-ups).
 func (s *Server) handleMealSlots(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "meals", s.vault != nil) {
+	if !s.recipesSetup(w, me) {
 		return
 	}
-	if !isAdult(me) {
+	if !me.may("meals/manage") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
@@ -56,17 +56,21 @@ func (s *Server) handleMealSlots(w http.ResponseWriter, r *http.Request, me *Mem
 	writeJSON(w, http.StatusOK, map[string]any{"shownSlots": keep})
 }
 
-func canEditRecipe(me *Member, rc Recipe) bool {
-	if me.Display || me.role() == RoleDependent {
+// recipesSetup checks the meal plan and recipes can be used, and that they may see them.
+func (s *Server) recipesSetup(w http.ResponseWriter, me *Member) bool {
+	if s.vault == nil {
+		writeError(w, http.StatusServiceUnavailable, "this needs the notes vault, which isn't available on this server")
 		return false
 	}
-	if isAdult(me) {
-		return !rc.Locked || me.role() == RoleParent || rc.By == me.ID
-	}
+	return s.mealBookSetup(w, me)
+}
+
+// canEditRecipe: a locked recipe is for whoever added it, and whoever may unlock one.
+func canEditRecipe(me *Member, rc Recipe) bool {
 	if rc.Locked {
-		return rc.By == me.ID
+		return (rc.By == me.ID && !me.Display) || me.may("meals/edit_locked")
 	}
-	return levelAtLeast(me.level("meals"), LevelFull) || (levelAtLeast(me.level("meals"), LevelAdd) && rc.By == me.ID)
+	return me.may("meals/edit_shared") || (rc.By == me.ID && me.may("meals/edit_own"))
 }
 
 func cleanTags(tags []string) []string {
@@ -86,7 +90,7 @@ func cleanTags(tags []string) []string {
 // PUT /api/recipes/{id} {title?, ingredients?, method?, serves?, tags?, locked?}
 // DELETE /api/recipes/{id}
 func (s *Server) handleRecipe(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "meals", s.vault != nil) {
+	if !s.recipesSetup(w, me) {
 		return
 	}
 	var rc *Recipe
@@ -136,7 +140,7 @@ func (s *Server) handleRecipe(w http.ResponseWriter, r *http.Request, me *Member
 	if body.Tags != nil {
 		fields = append(fields, [2]string{"tags", "[" + strings.Join(cleanTags(*body.Tags), ", ") + "]"})
 	}
-	if body.Locked != nil && (me.role() == RoleParent || rc.By == me.ID) {
+	if body.Locked != nil && (me.may("meals/edit_locked") || rc.By == me.ID) {
 		v := "false"
 		if *body.Locked {
 			v = "true"

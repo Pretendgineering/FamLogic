@@ -68,15 +68,11 @@ func (s *Store) MealBookItems() []MealBookItem {
 }
 
 func (s *Server) mealBookSetup(w http.ResponseWriter, me *Member) bool {
-	if !s.store.Modules().Enabled["meals"] || me.level("meals") == LevelOff {
+	if !me.may("meals/view") {
 		writeError(w, http.StatusForbidden, "Meals isn't switched on for you")
 		return false
 	}
 	return true
-}
-
-func canEditMealBook(me *Member) bool {
-	return !me.Display && me.role() != RoleDependent && (isAdult(me) || levelAtLeast(me.level("meals"), LevelAdd))
 }
 
 // GET /api/pantry: everything in, the categories, and whether you may change it.
@@ -86,7 +82,7 @@ func (s *Server) handleMealBook(w http.ResponseWriter, r *http.Request, me *Memb
 	}
 	items := s.store.MealBookItems()
 	slices.SortFunc(items, func(a, b MealBookItem) int { return strings.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)) })
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "categories": mealBookCategories, "canEdit": canEditMealBook(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"items": items, "categories": mealBookCategories, "canEdit": me.may("meals/edit_pantry")})
 }
 
 type mealBookBody struct {
@@ -166,7 +162,7 @@ func (s *Server) handleAddMealBook(w http.ResponseWriter, r *http.Request, me *M
 	if !s.mealBookSetup(w, me) {
 		return
 	}
-	if !canEditMealBook(me) {
+	if !me.may("meals/edit_pantry") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
@@ -220,7 +216,7 @@ func (s *Server) handleMealBookItem(w http.ResponseWriter, r *http.Request, me *
 	if !s.mealBookSetup(w, me) {
 		return
 	}
-	if !canEditMealBook(me) {
+	if !me.may("meals/edit_pantry") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}

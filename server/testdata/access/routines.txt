@@ -112,6 +112,80 @@ agent
   add: yes
   change: yes
   remove: yes
+display off
+  see routines: no:403
+  see how they ended: no:403
+  tick their own: no:403
+  tick someone else's: no:403
+  tick anyone's: no:403
+  tick a shared one for themselves: no:403
+  tick a shared one for someone else: no:403
+  start their own: no:403
+  start someone else's for themselves: no:403
+  start one for someone else: no:403
+  stop their own: no:403
+  stop someone else's for themselves: no:403
+  stop one for someone else: no:403
+  add: no:403
+  change: no:403
+  remove: no:403
+display view
+  see routines: yes
+    sees: Anyone's, Mine, Shared; canEdit false; ended for 2
+  see how they ended: yes
+    sees: 2
+  tick their own: yes
+  tick someone else's: no:404
+  tick anyone's: yes
+  tick a shared one for themselves: yes
+  tick a shared one for someone else: yes
+  start their own: yes
+  start someone else's for themselves: yes
+  start one for someone else: no:403
+  stop their own: yes
+  stop someone else's for themselves: yes
+  stop one for someone else: no:403
+  add: no:403
+  change: no:403
+  remove: no:403
+display add
+  see routines: yes
+    sees: Anyone's, Mine, Shared; canEdit false; ended for 2
+  see how they ended: yes
+    sees: 2
+  tick their own: yes
+  tick someone else's: no:404
+  tick anyone's: yes
+  tick a shared one for themselves: yes
+  tick a shared one for someone else: yes
+  start their own: yes
+  start someone else's for themselves: yes
+  start one for someone else: no:403
+  stop their own: yes
+  stop someone else's for themselves: yes
+  stop one for someone else: no:403
+  add: no:403
+  change: no:403
+  remove: no:403
+display full
+  see routines: yes
+    sees: Anyone's, Mine, Shared; canEdit true; ended for 2
+  see how they ended: yes
+    sees: 2
+  tick their own: yes
+  tick someone else's: no:404
+  tick anyone's: yes
+  tick a shared one for themselves: yes
+  tick a shared one for someone else: yes
+  start their own: yes
+  start someone else's for themselves: yes
+  start one for someone else: yes
+  stop their own: yes
+  stop someone else's for themselves: yes
+  stop one for someone else: yes
+  add: yes
+  change: yes
+  remove: no:403
 younger
   see routines: yes
     sees: Mine, Shared; canEdit false; ended for 1

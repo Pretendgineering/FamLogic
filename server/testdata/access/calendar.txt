@@ -192,6 +192,116 @@ agent
   refresh an outside calendar: yes
   remove an outside calendar: yes
   say which day the week starts on: yes
+display off
+  see events: no:403
+  open a family event: no:403
+    change it: no:403
+    delete it: no:403
+  open one for them: no:403
+    change it: no:403
+    delete it: no:403
+  open one for someone else: no:403
+    change it: no:403
+    delete it: no:403
+  open a grown-up's own: no:403
+    change it: no:403
+    delete it: no:403
+  open a child's own: no:403
+    change it: no:403
+    delete it: no:403
+  add a family event: no:403
+  add one of their own: no:403
+  see outside calendars: no:403
+  add an outside calendar (the link is wrong, so 400 is a yes): no:403
+  refresh an outside calendar: no:403
+  remove an outside calendar: no:403
+  say which day the week starts on: no:403
+display view
+  see events: yes
+    sees: Family, For them; canEdit false
+  open a family event: yes
+    can delete: false
+    change it: no:403
+    delete it: no:403
+  open one for them: yes
+    can delete: false
+    change it: no:403
+    delete it: no:403
+  open one for someone else: no:404
+    change it: no:403
+    delete it: no:403
+  open a grown-up's own: no:404
+    change it: no:403
+    delete it: no:403
+  open a child's own: no:404
+    change it: no:403
+    delete it: no:403
+  add a family event: no:403
+  add one of their own: no:403
+  see outside calendars: yes
+    can manage: false
+  add an outside calendar (the link is wrong, so 400 is a yes): no:403
+  refresh an outside calendar: no:403
+  remove an outside calendar: no:403
+  say which day the week starts on: no:403
+display add
+  see events: yes
+    sees: Family, For them; canEdit true
+  open a family event: yes
+    can delete: false
+    change it: yes
+    delete it: no:403
+  open one for them: yes
+    can delete: false
+    change it: yes
+    delete it: no:403
+  open one for someone else: no:404
+    change it: no:404
+    delete it: no:404
+  open a grown-up's own: no:404
+    change it: no:404
+    delete it: no:404
+  open a child's own: no:404
+    change it: no:404
+    delete it: no:404
+  add a family event: yes
+    delete it: yes
+  add one of their own: no:403
+  see outside calendars: yes
+    can manage: false
+  add an outside calendar (the link is wrong, so 400 is a yes): no:403
+  refresh an outside calendar: no:403
+  remove an outside calendar: no:403
+  say which day the week starts on: no:403
+display full
+  see events: yes
+    sees: Family, For them; canEdit true
+  open a family event: yes
+    can delete: false
+    change it: yes
+    delete it: no:403
+  open one for them: yes
+    can delete: false
+    change it: yes
+    delete it: no:403
+  open one for someone else: no:404
+    change it: no:404
+    delete it: no:404
+  open a grown-up's own: no:404
+    change it: no:404
+    delete it: no:404
+  open a child's own: no:404
+    change it: no:404
+    delete it: no:404
+  add a family event: yes
+    delete it: yes
+  add one of their own: no:403
+  see outside calendars: yes
+    can manage: false
+  add an outside calendar (the link is wrong, so 400 is a yes): no:403
+  refresh an outside calendar: no:403
+  remove an outside calendar: no:403
+  say which day the week starts on: no:403
 younger
   see events: yes
     sees: Family, For them; canEdit false

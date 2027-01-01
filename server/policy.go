@@ -7,7 +7,7 @@ import "slices"
 //
 // A module asks with me.may("chores/complete") (policy_people.go). The modules move over one at a
 // time; those that haven't still ask level(), can() and role() (kids.go, roles.go), and
-// policy_test.go keeps this table equal to what those answer. Moved so far: Tasks (Chores, Routines, To-dos), Calendar.
+// policy_test.go keeps this table equal to what those answer. Moved so far: Tasks (Chores, Routines, To-dos), Calendar, Meals.
 // See docs/handoff/01-accounts-and-roles.md.
 //
 // How it works:
@@ -42,6 +42,7 @@ const PresetScreen = "screen"
 // shows at all is set per screen (display_access.go).
 var screenPermissions = []string{
 	"calendar/view",
+	"meals/view", "meals/shop",
 	"chores/view", "chores/view_all", "chores/complete", "chores/complete_others", "chores/request_reward", "chores/trade",
 	"todos/view", "todos/view_others", "todos/complete", "todos/complete_others",
 	"routines/view", "routines/view_all", "routines/complete", "routines/complete_others",
@@ -209,6 +210,7 @@ var policyAreas = []policyArea{
 		{ID: "view", Means: "See the meal plan, recipes and pantry", Presets: presetsFamily},
 		{ID: "edit_plan", Means: "Change the meal plan", Presets: presetsNotYounger},
 		{ID: "edit_pantry", Means: "Change the pantry", Presets: presetsNotYounger},
+		{ID: "shop", Means: "Put a recipe's ingredients on Shopping", Presets: presetsFamily},
 		{ID: "create", Means: "Add recipes", Presets: presetsNotYounger},
 		{ID: "edit_own", Means: "Change and remove recipes they added", Presets: presetsNotYounger},
 		{ID: "edit_shared", Means: "Change and remove anyone's recipes, unless locked", Presets: presetsNotYounger},

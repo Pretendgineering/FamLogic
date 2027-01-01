@@ -49,7 +49,8 @@ func (a *accessActor) asMom(method, path string, body any) map[string]any {
 	return out
 }
 
-// accessActors: one of each kind the server knows, children also with module at each level.
+// accessActors: one of each kind the server knows, children and displays (which the server keeps
+// as a kind of child) also with module at each level.
 func accessActors(module string) []func(t *testing.T) *accessActor {
 	family := func(t *testing.T) *accessActor {
 		f := newChatFamily(t)
@@ -102,8 +103,11 @@ func accessActors(module string) []func(t *testing.T) *accessActor {
 			return a
 		},
 	}
-	for _, c := range []struct{ name, access, preset string }{{"younger", AccessYoungerChild, ""}, {"older", AccessOlderChild, ""}, {"teenager", AccessOlderChild, "teen"}} {
+	for _, c := range []struct{ name, access, preset string }{{"display", AccessDisplay, ""}, {"younger", AccessYoungerChild, ""}, {"older", AccessOlderChild, ""}, {"teenager", AccessOlderChild, "teen"}} {
 		for _, level := range append([]string{""}, levels...) {
+			if c.name == "display" && level == "" {
+				continue // above
+			}
 			out = append(out, func(t *testing.T) *accessActor {
 				a := joined(c.name, c.access)(t)
 				var mods map[string]string
@@ -586,6 +590,71 @@ func TestCalendarAccess(t *testing.T) {
 			dav("phone calendar, delete one someone else added", "DELETE", base+"family/"+again+".ics", "")
 			dav("phone calendar, delete one they added", "DELETE", base+"family/mine.ics", "")
 		}
+		return out
+	})
+}
+
+func TestMealsAccess(t *testing.T) {
+	checkAccess(t, "meals", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		recipe := func(title string, locked bool) string {
+			p := "/api/recipes/" + a.asMom("POST", "/api/recipes", map[string]any{"title": title, "ingredients": []string{"Flour for " + title}})["id"].(string)
+			if locked {
+				a.asMom("PUT", p, map[string]any{"locked": true})
+			}
+			return p
+		}
+		// theirs is a recipe they added, whatever they may do now.
+		theirs := func(title string, locked bool) string {
+			p := recipe(title, locked)
+			for _, rc := range a.e.app.recipes() {
+				if "/api/recipes/"+rc.ID == p {
+					n, err := readNote(rc.path)
+					if err == nil {
+						err = noteWriteFront(n, [][2]string{{"by", a.id}})
+					}
+					if err != nil {
+						a.e.t.Fatal(err)
+					}
+				}
+			}
+			return p
+		}
+		day := time.Now().Format("2006-01-02")
+		week := isoWeek(time.Now())
+
+		if got := try("see the week", "GET", "/api/meals", nil); got["days"] != nil {
+			note("  can change", fmt.Sprint(got["canEdit"]))
+		}
+		try("plan a meal", "PUT", "/api/meals/"+week, map[string]any{"date": day, "meal": "Dinner", "dish": "Soup"})
+		try("choose which meals show", "PUT", "/api/meals/slots", map[string]any{"slots": []string{"Dinner"}})
+		if got := try("add a recipe", "POST", "/api/recipes", map[string]any{"title": "New"}); got["id"] != nil {
+			try("  change it", "PUT", "/api/recipes/"+got["id"].(string), map[string]any{"title": "Newer"})
+		}
+		recipes := [][2]string{{"someone else's recipe", recipe("Theirs", false)}, {"someone else's locked recipe", recipe("Locked", true)}}
+		if a.id != "" {
+			recipes = append(recipes, [2]string{"a recipe they added", theirs("Own", false)}, [2]string{"a locked recipe they added", theirs("Own locked", true)})
+		}
+		for _, c := range recipes {
+			try("put "+c[0]+" on Shopping", "POST", c[1]+"/shop", nil)
+			if got := try("  change it", "PUT", c[1], map[string]any{"serves": "4", "locked": true}); got["id"] != nil {
+				note("  lock it", fmt.Sprint(got["locked"] == true))
+			}
+			try("  remove it", "DELETE", c[1], nil)
+		}
+		item := "/api/pantry/" + a.asMom("POST", "/api/pantry", map[string]any{"name": "Rice"})["id"].(string)
+		if got := try("see the pantry", "GET", "/api/pantry", nil); got["items"] != nil {
+			note("  can change", fmt.Sprint(got["canEdit"]))
+		}
+		try("look up a barcode (not one, so 400 is a yes)", "GET", "/api/pantry/lookup?barcode=x", nil)
+		try("add to the pantry", "POST", "/api/pantry", map[string]any{"name": "Beans"})
+		try("change the pantry", "PUT", item, map[string]any{"qty": 3})
+		try("remove from the pantry", "DELETE", item, nil)
 		return out
 	})
 }
