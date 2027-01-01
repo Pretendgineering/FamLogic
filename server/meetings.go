@@ -321,11 +321,6 @@ func (s *Server) meetingsOn(w http.ResponseWriter, me *Member) bool {
 	return s.moduleOn(w, me, "meetings", s.meetings != nil)
 }
 
-// Parents (and the admin) write meetings; the TV, a family display, can run one
-// (hand out jobs, take notes) since the family is gathered round it.
-func mayEditMeetings(me *Member) bool { return me.ID == "admin" || me.role() == RoleParent }
-func mayRunMeetings(me *Member) bool  { return mayEditMeetings(me) || me.Display }
-
 func (s *Server) meetingReply(w http.ResponseWriter, me *Member, m Meeting, err error) {
 	switch {
 	case err == ErrNotFound:
@@ -333,7 +328,7 @@ func (s *Server) meetingReply(w http.ResponseWriter, me *Member, m Meeting, err 
 	case err != nil:
 		writeError(w, http.StatusBadRequest, err.Error())
 	default:
-		writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "pending": meetingPending(m), "canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
+		writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "pending": meetingPending(m), "canEdit": me.may("meetings/edit_shared"), "canRun": me.may("meetings/run")})
 	}
 }
 
@@ -342,7 +337,7 @@ func (s *Server) handleMeetings(w http.ResponseWriter, r *http.Request, me *Memb
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"meetings": s.meetings.all(s.store.Members()), "canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"meetings": s.meetings.all(s.store.Members()), "canEdit": me.may("meetings/edit_shared"), "canRun": me.may("meetings/run")})
 }
 
 // GET /api/meetings/{id}
@@ -449,7 +444,7 @@ func (s *Server) handleCreateMeeting(w http.ResponseWriter, r *http.Request, me 
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayEditMeetings(me) {
+	if !me.may("meetings/edit_shared") {
 		writeError(w, http.StatusForbidden, "parents make the meetings")
 		return
 	}
@@ -469,7 +464,7 @@ func (s *Server) handleSaveMeeting(w http.ResponseWriter, r *http.Request, me *M
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayEditMeetings(me) {
+	if !me.may("meetings/edit_shared") {
 		writeError(w, http.StatusForbidden, "parents change the meetings")
 		return
 	}
@@ -528,7 +523,7 @@ func (s *Server) handleDeleteMeeting(w http.ResponseWriter, r *http.Request, me 
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayEditMeetings(me) {
+	if !me.may("meetings/edit_shared") {
 		writeError(w, http.StatusForbidden, "parents remove meetings")
 		return
 	}
@@ -555,7 +550,7 @@ func (s *Server) handleMeetingJob(w http.ResponseWriter, r *http.Request, me *Me
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayRunMeetings(me) {
+	if !me.may("meetings/run") {
 		writeError(w, http.StatusForbidden, "parents hand out the jobs")
 		return
 	}
@@ -586,7 +581,7 @@ func (s *Server) handleMeetingJobWho(w http.ResponseWriter, r *http.Request, me 
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayRunMeetings(me) {
+	if !me.may("meetings/run") {
 		writeError(w, http.StatusForbidden, "parents hand out the jobs")
 		return
 	}
@@ -622,7 +617,7 @@ func (s *Server) handleMeetingNote(w http.ResponseWriter, r *http.Request, me *M
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayRunMeetings(me) {
+	if !me.may("meetings/run") {
 		writeError(w, http.StatusForbidden, "parents keep the notes")
 		return
 	}
@@ -653,7 +648,7 @@ func (s *Server) handleMeetingSend(w http.ResponseWriter, r *http.Request, me *M
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayRunMeetings(me) {
+	if !me.may("meetings/run") {
 		writeError(w, http.StatusForbidden, "parents send the jobs")
 		return
 	}
@@ -676,7 +671,7 @@ func (s *Server) handleMeetingSend(w http.ResponseWriter, r *http.Request, me *M
 		s.meetingReply(w, me, m, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "sent": sent, "pending": meetingPending(m), "canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "sent": sent, "pending": meetingPending(m), "canEdit": me.may("meetings/edit_shared"), "canRun": me.may("meetings/run")})
 }
 
 // POST /api/meetings/{id}/slides/{slide}/vote {option, who?}: a vote for one choice (each
@@ -694,8 +689,13 @@ func (s *Server) handleMeetingVote(w http.ResponseWriter, r *http.Request, me *M
 		return
 	}
 	who := me.ID
-	if body.Who != "" && body.Who != me.ID {
-		if !mayRunMeetings(me) {
+	if body.Who == "" || body.Who == me.ID {
+		if !me.may("meetings/vote") {
+			writeError(w, http.StatusForbidden, "you can watch this one, not vote")
+			return
+		}
+	} else {
+		if !me.may("meetings/run") {
 			writeError(w, http.StatusForbidden, "you vote for yourself")
 			return
 		}

@@ -403,7 +403,7 @@ func TestCodeAsksRealPermissions(t *testing.T) {
 }
 
 // movedAreas: the modules that ask Decide.
-var movedAreas = []string{"chores", "routines", "todos", "calendar", "meals", "profiles", "homestead", "maintenance", "garage", "fuel"}
+var movedAreas = []string{"chores", "routines", "todos", "calendar", "meals", "profiles", "homestead", "maintenance", "garage", "fuel", "meetings", "progress", "ledger", "weatheralerts"}
 
 // A display has in each moved module what it had before, at every level.
 func TestScreenKeepsAccess(t *testing.T) {

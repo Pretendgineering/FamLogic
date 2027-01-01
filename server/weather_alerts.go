@@ -472,7 +472,7 @@ func (s *Server) handleWeatherAlerts(w http.ResponseWriter, r *http.Request, me 
 	if !s.moduleOn(w, me, "weatheralerts", true) {
 		return
 	}
-	if me.role() == RoleDependent || me.Display || me.ID == "admin" {
+	if me.ID == "admin" {
 		writeError(w, http.StatusForbidden, "Weather Alerts is for people's own accounts")
 		return
 	}

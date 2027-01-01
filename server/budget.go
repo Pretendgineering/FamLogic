@@ -148,17 +148,21 @@ func (s *Server) billBookFor(w http.ResponseWriter, r *http.Request, me *Member,
 		writeError(w, http.StatusServiceUnavailable, "Budget needs the notes vault, which isn't available on this server")
 		return billBook{}, false
 	}
-	if !s.store.Modules().Enabled["ledger"] || me.level("ledger") == LevelOff {
+	if !me.may("ledger/view") {
 		writeError(w, http.StatusForbidden, "Budget isn't switched on for you")
 		return billBook{}, false
 	}
 	whose := r.URL.Query().Get("whose")
 	if whose == "" || whose == "family" {
-		if !isAdult(me) && me.ID != "admin" {
+		needs := "ledger/view_shared"
+		if write {
+			needs = "ledger/edit_shared"
+		}
+		if !me.may(needs) {
 			writeError(w, http.StatusForbidden, "the family's bills are for grown-ups")
 			return billBook{}, false
 		}
-		return billBook{path: s.billsPath(), head: billsHead, canWrite: true}, true
+		return billBook{path: s.billsPath(), head: billsHead, canWrite: me.may("ledger/edit_shared")}, true
 	}
 	owner := me
 	if whose != "me" && whose != me.ID {
@@ -175,8 +179,8 @@ func (s *Server) billBookFor(w http.ResponseWriter, r *http.Request, me *Member,
 	}
 	b := billBook{path: s.personalBillsPath(owner), owner: owner, canWrite: true,
 		head: "---\ntype: bills\nwho_id: " + owner.ID + "\n---\n# " + owner.Name + "'s bills\n\nWhat goes out each month, for " + owner.Name + " alone. FamLogic ticks a bill paid for the month; edit freely, one bill a line.\n\n"}
-	if owner == me && me.role() == RoleChild {
-		b.canWrite = levelAtLeast(me.level("ledger"), LevelAdd)
+	if owner == me {
+		b.canWrite = me.may("ledger/edit_own")
 	}
 	if write && !b.canWrite {
 		writeError(w, http.StatusForbidden, "you can look at your budget; a parent changes it")
@@ -253,7 +257,7 @@ func (s *Server) billsReply(w http.ResponseWriter, me *Member, book billBook, st
 		whose = book.owner.ID
 	}
 	writeJSON(w, status, map[string]any{"bills": bills, "monthly": centsText(total), "note": filepath.ToSlash(rel),
-		"whose": whose, "canWrite": book.canWrite, "canFamily": isAdult(me) || me.ID == "admin", "canOwn": hasOwnList(me)})
+		"whose": whose, "canWrite": book.canWrite, "canFamily": me.may("ledger/view_shared"), "canOwn": hasOwnList(me)})
 }
 
 // GET /api/budget/bills
