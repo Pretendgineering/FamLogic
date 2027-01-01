@@ -164,15 +164,15 @@ func (s *Server) noteEditRule(me *Member, top, rest string) string {
 	case "Calendar":
 		ok = me.may("calendar/edit_shared")
 	case "Home":
-		ok = canEditHome(me)
+		ok = me.may("homestead/edit_shared")
 	case "Vehicles":
-		ok = canEditVehicles(me)
+		ok = me.may("garage/edit_shared")
 	case "Meals":
 		ok = me.may("meals/edit_pantry")
 	case "Meetings":
 		ok = mayEditMeetings(me)
 	case "Assets":
-		ok = canEditAssets(me)
+		ok = me.may("maintenance/edit_shared")
 	case "Pets", "Contacts":
 		ok = me.may("profiles/edit_shared")
 	case "People":

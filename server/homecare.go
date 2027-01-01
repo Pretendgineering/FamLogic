@@ -477,14 +477,12 @@ func (s *Server) homeSetup(w http.ResponseWriter, me *Member) bool {
 		writeError(w, http.StatusServiceUnavailable, "Home care needs the notes vault, which isn't available on this server")
 		return false
 	}
-	if !s.store.Modules().Enabled["homestead"] || me.level("homestead") == LevelOff {
+	if !me.may("homestead/view") {
 		writeError(w, http.StatusForbidden, "Home care isn't switched on for you")
 		return false
 	}
 	return true
 }
-
-func canEditHome(me *Member) bool { return me.ID == "admin" || me.role() == RoleParent }
 
 // The property a request is about: ?property=<id> (the family's home if none).
 func (s *Server) homeFor(r *http.Request) (string, bool) {
@@ -520,7 +518,7 @@ func (s *Server) handleHome(w http.ResponseWriter, r *http.Request, me *Member) 
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"profile": s.readHomeID(id), "properties": s.homeProperties(), "catalog": homeFeatures,
-		"jobs": jobs, "canEdit": canEditHome(me), "kinds": homeKinds, "everyChoices": homeEveryChoices})
+		"jobs": jobs, "canEdit": me.may("homestead/edit_shared"), "kinds": homeKinds, "everyChoices": homeEveryChoices})
 }
 
 // PUT /api/home?property=<id> {tenure, features, bins, recycling, recyclingEvery, kind,
@@ -530,7 +528,7 @@ func (s *Server) handleSetHome(w http.ResponseWriter, r *http.Request, me *Membe
 	if !s.homeSetup(w, me) {
 		return
 	}
-	if !canEditHome(me) {
+	if !me.may("homestead/edit_shared") {
 		writeError(w, http.StatusForbidden, "parents set up the home")
 		return
 	}
@@ -618,7 +616,7 @@ func (s *Server) handleAddProperty(w http.ResponseWriter, r *http.Request, me *M
 	if !s.homeSetup(w, me) {
 		return
 	}
-	if !canEditHome(me) {
+	if !me.may("homestead/edit_shared") {
 		writeError(w, http.StatusForbidden, "parents set up the home")
 		return
 	}
@@ -655,7 +653,7 @@ func (s *Server) handleDeleteProperty(w http.ResponseWriter, r *http.Request, me
 	if !s.homeSetup(w, me) {
 		return
 	}
-	if !canEditHome(me) {
+	if !me.may("homestead/edit_shared") {
 		writeError(w, http.StatusForbidden, "parents set up the home")
 		return
 	}

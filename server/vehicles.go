@@ -259,15 +259,11 @@ func (s *Server) vehicleLogSetup(w http.ResponseWriter, me *Member) bool {
 	}
 	// Vehicles (in Maintenance) and the Fuel & Mileage tool keep the same vehicles.
 	on := s.store.Modules().Enabled
-	if !(on["garage"] && me.level("garage") != LevelOff || on["fuel"] && me.level("fuel") != LevelOff) || me.Display {
+	if !(on["garage"] && me.may("garage/view") || on["fuel"] && me.may("fuel/view")) {
 		writeError(w, http.StatusForbidden, "Vehicles isn't switched on for you")
 		return false
 	}
 	return true
-}
-
-func canEditVehicles(me *Member) bool {
-	return me.role() != RoleDependent && me.access() != AccessYoungerChild && me.level("garage") != LevelView
 }
 
 func (s *Server) vehicleLogUnits() string {
@@ -305,7 +301,7 @@ func (s *Server) handleVehicles(w http.ResponseWriter, r *http.Request, me *Memb
 			away = append(away, map[string]any{"id": v.ID, "name": v.Name, "kind": v.Kind, "services": len(v.Service), "fills": len(v.Fuel)})
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"vehicles": s.vehicles(units), "putAway": away, "units": units, "unitsChosen": chosen, "canEdit": canEditVehicles(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"vehicles": s.vehicles(units), "putAway": away, "units": units, "unitsChosen": chosen, "canEdit": me.may("garage/edit_shared")})
 }
 
 // PUT /api/vehicles/units {units: mi|km|""}: the family's units (a parent).
@@ -313,7 +309,7 @@ func (s *Server) handleVehicleUnits(w http.ResponseWriter, r *http.Request, me *
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	if me.role() != RoleParent {
+	if !me.may("garage/manage") {
 		writeError(w, http.StatusForbidden, "a parent sets the units")
 		return
 	}
@@ -342,7 +338,7 @@ func (s *Server) handleVehicleOrder(w http.ResponseWriter, r *http.Request, me *
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	if !canEditVehicles(me) {
+	if !me.may("garage/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to reorder them")
 		return
 	}
@@ -407,7 +403,7 @@ func (s *Server) handleAddVehicle(w http.ResponseWriter, r *http.Request, me *Me
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	if !canEditVehicles(me) {
+	if !me.may("garage/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to add it")
 		return
 	}
@@ -444,7 +440,7 @@ func (s *Server) handleVehicle(w http.ResponseWriter, r *http.Request, me *Membe
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	if !canEditVehicles(me) {
+	if !me.may("garage/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to change it")
 		return
 	}
@@ -493,7 +489,7 @@ func (s *Server) handleAddFuel(w http.ResponseWriter, r *http.Request, me *Membe
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	if !canEditVehicles(me) {
+	if !me.may("fuel/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to log it")
 		return
 	}
@@ -541,7 +537,7 @@ func (s *Server) handleAddService(w http.ResponseWriter, r *http.Request, me *Me
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	if !canEditVehicles(me) {
+	if !me.may("garage/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to log it")
 		return
 	}
@@ -586,7 +582,11 @@ func (s *Server) handleDeleteVehicleEntry(w http.ResponseWriter, r *http.Request
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	if !canEditVehicles(me) {
+	needs := "garage/edit_shared"
+	if r.PathValue("kind") == "fuel" {
+		needs = "fuel/edit_shared"
+	}
+	if !me.may(needs) {
 		writeError(w, http.StatusForbidden, "ask a parent")
 		return
 	}

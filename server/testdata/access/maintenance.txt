@@ -1,0 +1,267 @@
+parent
+  see everything looked after: yes
+    can change: true
+  see the things: yes
+  see what's put away: yes
+  add a thing: yes
+  change a thing: yes
+  log a job: yes
+  take back a job: yes
+  put a thing away: yes
+  bring it back: yes
+grandparent
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+display
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+admin
+  see everything looked after: yes
+    can change: true
+  see the things: yes
+  see what's put away: yes
+  add a thing: yes
+  change a thing: yes
+  log a job: yes
+  take back a job: yes
+  put a thing away: yes
+  bring it back: yes
+console
+  see everything looked after: yes
+    can change: true
+  see the things: yes
+  see what's put away: yes
+  add a thing: yes
+  change a thing: yes
+  log a job: yes
+  take back a job: yes
+  put a thing away: yes
+  bring it back: yes
+agent
+  see everything looked after: yes
+    can change: true
+  see the things: yes
+  see what's put away: yes
+  add a thing: yes
+  change a thing: yes
+  log a job: yes
+  take back a job: yes
+  put a thing away: yes
+  bring it back: yes
+display off
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+display view
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+display add
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+display full
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+younger
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+younger off
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+younger view
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+younger add
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+younger full
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+older
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+older off
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+older view
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+older add
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+older full
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+teenager
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+teenager off
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+teenager view
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+teenager add
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
+teenager full
+  see everything looked after: yes
+    can change: false
+  see the things: yes
+  see what's put away: yes
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403

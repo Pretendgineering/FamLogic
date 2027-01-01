@@ -1,0 +1,211 @@
+parent
+  see the home: yes
+    can change: true
+  set up the home: yes
+  add a property: yes
+  remove a property: yes
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+grandparent
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+display
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: no:403
+admin
+  see the home: yes
+    can change: true
+  set up the home: yes
+  add a property: yes
+  remove a property: yes
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+console
+  see the home: yes
+    can change: true
+  set up the home: yes
+  add a property: yes
+  remove a property: yes
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+agent
+  see the home: yes
+    can change: true
+  set up the home: yes
+  add a property: yes
+  remove a property: yes
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+display off
+  see the home: no:403
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: no:403
+display view
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: no:403
+display add
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: no:403
+display full
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: no:403
+younger
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+younger off
+  see the home: no:403
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:false vehicles:true]
+    listing: vehicles
+younger view
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+younger add
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+younger full
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+older
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+older off
+  see the home: no:403
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:false vehicles:true]
+    listing: vehicles
+older view
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+older add
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+older full
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+teenager
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+teenager off
+  see the home: no:403
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:false vehicles:true]
+    listing: vehicles
+teenager view
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+teenager add
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
+teenager full
+  see the home: yes
+    can change: false
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: yes
+    with the parts: map[home:true vehicles:true]
+    listing: home, vehicles
