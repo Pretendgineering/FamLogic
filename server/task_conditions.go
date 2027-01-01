@@ -22,6 +22,7 @@ package main
 // arrives somewhere (start_arrive; started: the day they did). Its ends are chore_ends.go's.
 
 import (
+	"context"
 	"regexp"
 	"slices"
 	"strings"
@@ -225,7 +226,7 @@ func (s *Server) endList(id, why string) bool {
 // taskEndsAt: to-dos and lists whose end time has passed end (once; days the server was down
 // are caught up the first time it looks).
 func (s *Server) taskEndsAt(now time.Time) bool {
-	if s.lists == nil || !s.store.Modules().Enabled["todos"] {
+	if s.lists == nil {
 		return false
 	}
 	members := s.store.Members()
@@ -253,6 +254,13 @@ func (s *Server) taskEndsAt(now time.Time) bool {
 		taskChanges.ring()
 	}
 	return changed
+}
+
+// todoEndsJob looks once a minute for to-dos and lists whose end time has passed, and as the
+// server starts for those that ended while it was down.
+func (s *Server) todoEndsJob() Job {
+	return Job{Name: "to-dos' end times", Module: "todos", Every: time.Minute, Start: true,
+		Run: func(_ context.Context, now time.Time) { s.taskEndsAt(now) }}
 }
 
 // choreNotYet: a chore due today that hasn't started yet: before its start time, or before

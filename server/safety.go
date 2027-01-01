@@ -136,20 +136,17 @@ func clockMinutes(c string) int {
 	return h*60 + m
 }
 
-// KeepCheckPlans nudges children at a window's start and tells parents at its end.
-func (s *Server) KeepCheckPlans(ctx context.Context) {
+// arrivalsJob nudges children at a check-in window's start, tells parents at its end, and settles
+// who has arrived. While Map is off nobody can be seen to arrive, but trails still go when their
+// time is up, as each person chose.
+func (s *Server) arrivalsJob() Job {
 	cw := &checkWatch{reminded: map[string]bool{}, missed: map[string]bool{}}
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-t.C:
+	return Job{Name: "check-in windows and arrivals", Module: "thereabouts", Every: time.Minute,
+		Run: func(_ context.Context, now time.Time) {
 			s.store.checkPlansAt(cw, now)
 			s.store.confirmArrivals(now)
-		}
-	}
+		},
+		Off: func(time.Time) { s.store.pruneTrails() }}
 }
 
 func (s *Store) checkPlansAt(cw *checkWatch, now time.Time) {
@@ -162,9 +159,6 @@ func (s *Store) checkPlansAt(cw *checkWatch, now time.Time) {
 	mins := now.Hour()*60 + now.Minute()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.mapOnLocked() {
-		return // nobody could be seen to arrive
-	}
 	for _, p := range s.d.CheckPlans {
 		if !slices.Contains(p.Days, int(now.Weekday())) {
 			continue

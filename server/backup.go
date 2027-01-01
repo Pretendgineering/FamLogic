@@ -79,22 +79,12 @@ func keepDaily(dir, prefix, ext string, keep int, write func(path string) error)
 	return nil
 }
 
-// KeepBackups makes the daily backup now and then every hour (it's a no-op
-// until the date changes). keep <= 0 turns it off.
-func (s *Store) KeepBackups(ctx context.Context, dir string, keep int) {
-	if keep <= 0 {
-		return
-	}
-	t := time.NewTicker(time.Hour)
-	defer t.Stop()
-	for {
-		if err := s.DailyBackup(dir, keep); err != nil {
+// backupJob makes the daily backup as the server starts, then looks every hour (nothing to do
+// until the date changes).
+func (s *Server) backupJob() Job {
+	return Job{Name: "daily backup", Every: time.Hour, Start: true, Run: func(context.Context, time.Time) {
+		if err := s.store.DailyBackup(filepath.Join(s.cfg.DataDir, "backups"), s.cfg.BackupDays); err != nil {
 			log.Printf("backup: %v", err)
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	}}
 }

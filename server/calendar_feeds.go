@@ -143,25 +143,15 @@ func (s *Server) refreshFeed(ctx context.Context, id string) {
 	}
 }
 
-// KeepFeeds refreshes every outside calendar every few hours.
-func (s *Server) KeepFeeds(ctx context.Context) {
-	t := time.NewTicker(15 * time.Minute)
-	defer t.Stop()
-	for {
+// calendarFeedsJob fetches every outside calendar again every few hours.
+func (s *Server) calendarFeedsJob() Job {
+	return Job{Name: "outside calendars", Module: "calendar", Every: 15 * time.Minute, Start: true, Run: func(ctx context.Context, _ time.Time) {
 		for _, f := range s.store.Feeds() {
-			if !s.store.ModuleOn("calendar") {
-				break // nobody sees them, so nothing is fetched
-			}
 			if time.Since(time.UnixMilli(f.Fetched)) >= feedEvery || (f.Error != "" && time.Since(time.UnixMilli(f.Fetched)) >= time.Hour) {
 				s.refreshFeed(ctx, f.ID)
 			}
 		}
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+	}}
 }
 
 // feedEvents caches each kept calendar's events, read once per download.

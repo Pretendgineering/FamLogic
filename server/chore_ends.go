@@ -78,7 +78,7 @@ func endsMinutes(ends string) int {
 // done, while the server was down) are marked missed for that day. At most a couple of months
 // are caught up at once.
 func (s *Server) choreEndsAt(now time.Time) bool {
-	if s.chores == nil || !s.store.Modules().Enabled["chores"] {
+	if s.chores == nil {
 		return false
 	}
 	members := s.store.Members()
@@ -145,22 +145,11 @@ func (s *Server) skipChoreDays(now time.Time) {
 	}
 }
 
-// KeepChoreEnds looks once a minute for chores whose cutoff has passed (and to-dos and lists
-// whose end time has: task_conditions.go).
-func (s *Server) KeepChoreEnds(ctx context.Context) {
-	s.choreEndsAt(time.Now()) // days that went by while the server was down
-	s.taskEndsAt(time.Now())
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-t.C:
-			s.choreEndsAt(now)
-			s.taskEndsAt(now)
-		}
-	}
+// choreEndsJob looks once a minute for chores whose cutoff has passed, and as the server starts
+// for days that went by while it was down.
+func (s *Server) choreEndsJob() Job {
+	return Job{Name: "chores' cutoffs", Module: "chores", Every: time.Minute, Start: true,
+		Run: func(_ context.Context, now time.Time) { s.choreEndsAt(now) }}
 }
 
 // choresLeave: someone left a place: chores for them that end on leaving it, and are due (today

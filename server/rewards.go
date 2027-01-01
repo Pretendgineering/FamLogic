@@ -345,24 +345,16 @@ type choreReminders struct {
 	day  string
 }
 
-// KeepChoreReminders reminds whoever a chore is for, at its time of day, if it
+// choreReminderJob reminds whoever a chore is for, at its time of day, if it
 // isn't done yet (once a day per chore).
-func (s *Server) KeepChoreReminders(ctx context.Context) {
+func (s *Server) choreReminderJob() Job {
 	cr := &choreReminders{sent: map[string]bool{}}
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-t.C:
-			s.remindChores(cr, now)
-		}
-	}
+	return Job{Name: "chore reminders", Module: "chores", Every: time.Minute,
+		Run: func(_ context.Context, now time.Time) { s.remindChores(cr, now) }}
 }
 
 func (s *Server) remindChores(cr *choreReminders, now time.Time) {
-	if s.chores == nil || !s.store.Modules().Enabled["chores"] {
+	if s.chores == nil {
 		return
 	}
 	day := now.Format("2006-01-02")

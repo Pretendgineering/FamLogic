@@ -391,26 +391,19 @@ func (s *Server) handleWrapUp(w http.ResponseWriter, r *http.Request, me *Member
 	writeJSON(w, http.StatusOK, map[string]any{"time": t})
 }
 
-// KeepWrapUp sends each grown-up the day's wrap-up at the family's time.
-func (s *Server) KeepWrapUp(ctx context.Context) {
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
+// wrapUpJob sends each grown-up the day's wrap-up at the family's time.
+func (s *Server) wrapUpJob() Job {
 	sent := ""
-	for {
-		select {
-		case <-ctx.Done():
+	return Job{Name: "the day's wrap-up", Every: time.Minute, Run: func(_ context.Context, now time.Time) {
+		s.store.mu.RLock()
+		at := s.store.d.WrapUp
+		s.store.mu.RUnlock()
+		if at == "" || now.Format("15:04") != at || sent == now.Format(dayLayout) {
 			return
-		case now := <-t.C:
-			s.store.mu.RLock()
-			at := s.store.d.WrapUp
-			s.store.mu.RUnlock()
-			if at == "" || now.Format("15:04") != at || sent == now.Format(dayLayout) {
-				continue
-			}
-			sent = now.Format(dayLayout)
-			s.sendWrapUp(now)
 		}
-	}
+		sent = now.Format(dayLayout)
+		s.sendWrapUp(now)
+	}}
 }
 
 // wrapUpText: the day in a sentence or two (chores done, what's still due, tomorrow's
