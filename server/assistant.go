@@ -32,6 +32,11 @@ import (
 	"unicode/utf8"
 )
 
+// stewardData is what Steward keeps in the data file (store.go).
+type stewardData struct {
+	Assistant *AssistantConfig `json:"steward,omitempty"`
+}
+
 // AssistantConfig is how Assistant thinks: a main model (URL/Model/Key, which may be the
 // one built into FamLogic) and, if set, a fallback it hands over to when the main one
 // can't answer (it's down, too slow, or says a request is beyond it).

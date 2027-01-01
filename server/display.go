@@ -21,6 +21,12 @@ import (
 	"unicode/utf8"
 )
 
+// displayData is what Family Display keeps in the data file (store.go).
+type displayData struct {
+	// The family displays\' quiet time and messages (see display.go).
+	Display *DisplayState `json:"display,omitempty"`
+}
+
 // DisplayState is what parents have set for the displays.
 type DisplayState struct {
 	QuietSince int64            `json:"quietSince,omitempty"` // unix ms; 0 = not quiet

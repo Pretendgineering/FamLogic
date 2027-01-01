@@ -42,6 +42,8 @@ type Module struct {
 	// Tools are the actions it gives Steward and outside agents. An action two modules share is
 	// there while either is on.
 	Tools []string
+	// Data is its section of the data file, if it keeps anything there (see data, in store.go).
+	Data any
 }
 
 // Modules, in the order the console shows them. Keep ids stable: they're stored.
@@ -50,6 +52,7 @@ var allModules = []Module{
 		Routes: []string{"/api/members/{id}/trail", "/api/members/{id}/trips", "/api/geocode", "/api/places", "/api/reminders", "/api/checkin", "/api/checkplans", "/api/admin/members/{id}/trail", "/api/admin/members/{id}/trips", "/api/admin/geocode", "/api/admin/places"},
 		Events: []string{EventArrived, EventLeft, EventCheckIn, EventTrip, EventDriveStart, EventBatteryLow, EventSilent, EventReminder, EventCheckRemind, EventCheckinMissed, EventPlacePrompt, EventRideHere},
 		Tools:  []string{"list_reminders", "add_reminder"},
+		Data:   mapData{},
 	},
 	{ModuleInfo: ModuleInfo{"chat", "Chat", "Family, group and one-to-one chat.", true, true, "", ""},
 		Routes: []string{"/api/chat", "/api/chat-media", "/api/admin/chat"},
@@ -59,6 +62,7 @@ var allModules = []Module{
 	{ModuleInfo: ModuleInfo{"calendar", "Calendar", "The family's shared calendar, with outside calendars too.", true, true, "", ""},
 		Routes: []string{"/api/events", "/api/calendar", "/api/me/calendars"},
 		Tools:  []string{"list_events", "add_event", "edit_event", "delete_event"},
+		Data:   calendarData{},
 	},
 	{ModuleInfo: ModuleInfo{"tasks", "Tasks", "Everything to do in one place: to-dos and checklists, chores with points, and routines that come round at their times.", true, true, "", ""}},
 	{ModuleInfo: ModuleInfo{"todos", "Checklists", "One-off jobs, errands and projects, and shared lists.", true, true, "tasks", ""},
@@ -69,26 +73,32 @@ var allModules = []Module{
 		Routes: []string{"/api/chores", "/api/rewards", "/api/habits", "/api/barters", "/api/members/{id}/stars", "/api/tasks/changes"},
 		Events: []string{EventChore, EventChoreDone, EventReward, EventRewarded, EventPointsTaken, EventBarter, EventStars},
 		Tools:  []string{"list_chores", "add_chore", "complete_chore", "update_chore", "list_rewards"},
+		Data:   choresData{},
 	},
 	{ModuleInfo: ModuleInfo{"routines", "Routines", "Checklists that change with the day.", true, true, "tasks", ""},
 		Routes: []string{"/api/routines", "/api/tasks/changes"},
 		Events: []string{EventRoutineStart, EventRoutineEnd},
 		Tools:  []string{"list_routines", "add_routine", "start_routine", "stop_routine", "update_routine"},
+		Data:   routinesData{},
 	},
 	{ModuleInfo: ModuleInfo{"meals", "Meals", "Meal plans and recipes.", true, false, "", ""},
 		Routes: []string{"/api/meals", "/api/recipes", "/api/pantry"},
 		Tools:  []string{"list_meals", "plan_meal", "add_recipe", "shop_recipe", "list_pantry", "add_pantry"},
+		Data:   mealsData{},
 	},
 	{ModuleInfo: ModuleInfo{"display", "Family Display", "The family's day on the TV or a wall tablet: what's on, routines, meals, quiet time and messages from a phone.", true, false, "", ""},
 		Tools: []string{"tv_quiet", "tv_message"},
+		Data:  displayData{},
 	},
 	{ModuleInfo: ModuleInfo{"agents", "Steward", "Your family's built-in AI helper: tell it what to add, change or remove.", true, false, "", ""},
 		Routes: []string{"/api/steward"},
+		Data:   stewardData{},
 	},
 	// 0.93: keys for an agent of your own (Hermes, OpenClaw, Claude Desktop…) over MCP and the
 	// HTTP API, on their own switch, so they work with Steward off.
 	{ModuleInfo: ModuleInfo{"api", "AI & API access", "Keys for your own AI agent (Hermes, OpenClaw, Claude Desktop, any MCP client) or scripts, with or without Steward.", true, false, "", ""},
 		Routes: []string{"/api/me/keys", "/mcp"},
+		Data:   keysData{},
 	},
 	// Coming soon: they can be switched on now (a placeholder, and Assistant can keep
 	// their notes in the vault already) and fill in as each is built.
@@ -96,6 +106,7 @@ var allModules = []Module{
 	{ModuleInfo: ModuleInfo{"garage", "Vehicles", "Each vehicle, RV, boat or trailer: its services, costs and reminders.", true, false, "", "maintenance"},
 		Routes: []string{"/api/vehicles"},
 		Tools:  []string{"list_vehicles", "log_fuel", "log_service"},
+		Data:   vehiclesData{},
 	},
 	{ModuleInfo: ModuleInfo{"ledger", "Budget", "Bills, spending, groceries and paying off debt.", false, false, "", ""},
 		Routes: []string{"/api/budget"},
