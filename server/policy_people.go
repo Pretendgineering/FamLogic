@@ -79,6 +79,7 @@ var kidLevelRules = []kidLevelRule{
 	{"routines/view_all", LevelView, LevelFull},
 	{"routines/edit_shared", LevelFull, ""},
 	{"meals/view", LevelView, ""},
+	{"meals/shop", LevelView, ""},
 	{"meals/edit_plan", LevelAdd, ""},
 	{"meals/edit_pantry", LevelAdd, ""},
 	{"meals/create", LevelFull, ""},

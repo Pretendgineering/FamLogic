@@ -656,7 +656,7 @@ func (s *Server) recipes() []Recipe {
 
 // GET /api/meals?week=2026-W49 (default: this week), with the recipes.
 func (s *Server) handleMeals(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "meals", s.vault != nil) {
+	if !s.recipesSetup(w, me) {
 		return
 	}
 	week := r.URL.Query().Get("week")
@@ -664,15 +664,15 @@ func (s *Server) handleMeals(w http.ResponseWriter, r *http.Request, me *Member)
 		week = isoWeek(time.Now())
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"week": week, "days": s.readWeek(week), "recipes": s.recipes(),
-		"canEdit": isAdult(me) || levelAtLeast(me.level("meals"), LevelAdd), "slots": mealSlots, "shownSlots": s.shownSlots()})
+		"canEdit": me.may("meals/edit_plan"), "slots": mealSlots, "shownSlots": s.shownSlots()})
 }
 
 // PUT /api/meals/{week} {date, meal, dish}: set (or with "" clear) one meal.
 func (s *Server) handleSetMeal(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "meals", s.vault != nil) {
+	if !s.recipesSetup(w, me) {
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(me.level("meals"), LevelAdd) {
+	if !me.may("meals/edit_plan") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
@@ -715,10 +715,10 @@ func (s *Server) handleSetMeal(w http.ResponseWriter, r *http.Request, me *Membe
 
 // POST /api/recipes {title, ingredients, method, serves}
 func (s *Server) handleAddRecipe(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "meals", s.vault != nil) {
+	if !s.recipesSetup(w, me) {
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(me.level("meals"), LevelFull) {
+	if !me.may("meals/create") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
@@ -774,7 +774,11 @@ func (s *Server) handleAddRecipe(w http.ResponseWriter, r *http.Request, me *Mem
 
 // POST /api/recipes/{id}/shop: its ingredients go on the shopping list (made if need be).
 func (s *Server) handleShopRecipe(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "meals", s.vault != nil) || s.lists == nil {
+	if !s.recipesSetup(w, me) || s.lists == nil {
+		return
+	}
+	if !me.may("meals/shop") {
+		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
 	var rc *Recipe
