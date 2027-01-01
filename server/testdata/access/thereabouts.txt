@@ -1,0 +1,1044 @@
+parent
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 1
+  plan a check-in: yes
+  remove a planned check-in: yes
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: yes
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: yes
+  share again: yes
+  remove a fence: yes
+grandparent
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 1
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: yes
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: yes
+  share again: yes
+  remove a fence: yes
+display
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: false
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  remove a fence: yes
+admin
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 1
+  plan a check-in: yes
+  remove a planned check-in: yes
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: yes
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: yes
+  share again: yes
+  remove a fence: yes
+console
+  see the family: no:401
+  see Mom's trail: no:401
+  see Mom's trips: no:401
+  send their location: no:401
+  add a fence: no:401
+  change a fence: no:401
+  see planned check-ins: yes
+    sees: 1
+  plan a check-in: yes
+  remove a planned check-in: yes
+  check in: no:401
+  ask Mom: pickup: no:401
+  ask Mom: call: no:401
+  ask Mom: coming: no:401
+  ask Mom: heart: no:401
+  ask Mom: coffee: no:401
+  send an SOS: no:401
+  end the SOS: no:401
+  say they've seen an SOS: no:401
+  pause sharing: no:401
+  share again: no:401
+  remove a fence: no:401
+agent
+  see the family: yes
+    alerts about Mom: 
+    fences: 0
+  see Mom's trail: no:403
+  see Mom's trips: no:403
+  send their location: no:403
+  add a fence: no:404
+  change a fence: no:404
+  see planned check-ins: no:403
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:403
+  send an SOS: no:403
+  end the SOS: no:403
+  say they've seen an SOS: no:403
+  pause sharing: no:403
+  share again: no:403
+  remove a fence: no:404
+display off
+  see the family: yes
+    where Mom is: false, <nil>, trail false, trips false
+    alerts about Mom: 
+    fences: 1
+  see Mom's trail: no:403
+  see Mom's trips: no:403
+  see their own trail: no:403
+  see their own trips: no:403
+  send their location: yes
+    Mom sees it: false
+  add a fence: no:403
+  change a fence: no:403
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  remove a fence: no:403
+display view
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: false
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  remove a fence: yes
+display add
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: false
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  remove a fence: yes
+display full
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: false
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  remove a fence: yes
+younger
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+younger off
+  see the family: yes
+    where Mom is: false, <nil>, trail false, trips false
+    alerts about Mom: 
+    fences: 1
+  see Mom's trail: no:403
+  see Mom's trips: no:403
+  see their own trail: no:403
+  see their own trips: no:403
+  send their location: yes
+    Mom sees it: true
+  add a fence: no:403
+  change a fence: no:403
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: no:403
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: no:403
+younger view
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+younger add
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+younger full
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+older
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+older off
+  see the family: yes
+    where Mom is: false, <nil>, trail false, trips false
+    alerts about Mom: 
+    fences: 1
+  see Mom's trail: no:403
+  see Mom's trips: no:403
+  see their own trail: no:403
+  see their own trips: no:403
+  send their location: yes
+    Mom sees it: true
+  add a fence: no:403
+  change a fence: no:403
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: no:403
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: no:403
+older view
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+older add
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+older full
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+teenager
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+teenager off
+  see the family: yes
+    where Mom is: false, <nil>, trail false, trips false
+    alerts about Mom: 
+    fences: 1
+  see Mom's trail: no:403
+  see Mom's trips: no:403
+  see their own trail: no:403
+  see their own trips: no:403
+  send their location: yes
+    Mom sees it: true
+  add a fence: no:403
+  change a fence: no:403
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: no:403
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: no:403
+teenager view
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+teenager add
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes
+teenager full
+  see the family: yes
+    where Mom is: true, <nil>, trail true, trips true
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: yes
+  see Mom's trips: yes
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: yes
+  change a fence: yes
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS: yes
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: no:403
+  share again: yes
+  check in, every Map switch true: yes
+  ask Mom: pickup: yes
+  ask Mom: call: yes
+  ask Mom: coming: yes
+  ask Mom: heart: yes
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch true: yes
+  end the SOS, every Map switch true: yes
+  see Mom's trips, every Map switch true: yes
+  pause sharing, every Map switch true: yes
+  share again, every Map switch true: yes
+  check in, every Map switch false: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS, every Map switch false: yes
+  end the SOS, every Map switch false: yes
+  see Mom's trips, every Map switch false: no:403
+  pause sharing, every Map switch false: no:403
+  share again, every Map switch false: yes
+  remove a fence: yes

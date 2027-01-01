@@ -245,6 +245,7 @@ func (s *Server) weatherSpots(me *Member, w WeatherWatch) []weatherSpot {
 		return "ok"
 	}
 	mapOn := s.store.ModuleOn("thereabouts")
+	seesMap := mapOn && me.may("thereabouts/view")
 	if !mapOn {
 		here := *me
 		here.Loc = nil
@@ -273,7 +274,7 @@ func (s *Server) weatherSpots(me *Member, w WeatherWatch) []weatherSpot {
 		}
 		// The same rule as the map: only while they share their location with you.
 		// (Admin Mode adds nothing here: an adult's whereabouts are theirs to share.)
-		if !mapOn || !sharesLocationWith(m, me) {
+		if !seesMap || !sharesLocationWith(m, me) {
 			out = append(out, weatherSpot{Label: m.Name, Kind: "person", ID: id, Status: "unavailable"})
 			continue
 		}
@@ -500,7 +501,7 @@ func (s *Server) handleWeatherAlerts(w http.ResponseWriter, r *http.Request, me 
 		})
 		for _, id := range in.People {
 			m, ok := s.store.MemberByID(id)
-			if !ok || m.ID == me.ID || !sharesLocationWith(m, me) {
+			if !ok || m.ID == me.ID || !me.may("thereabouts/view") || !sharesLocationWith(m, me) {
 				writeError(w, http.StatusForbidden, "you can watch only people who share their location with you")
 				return
 			}
@@ -529,7 +530,7 @@ func (s *Server) handleWeatherAlerts(w http.ResponseWriter, r *http.Request, me 
 	// Who you could watch: people sharing their location with you.
 	people := []map[string]string{}
 	for _, m := range s.store.Members() {
-		if m.ID != me.ID && !m.Display && sharesLocationWith(&m, me) {
+		if m.ID != me.ID && !m.Display && me.may("thereabouts/view") && sharesLocationWith(&m, me) {
 			people = append(people, map[string]string{"id": m.ID, "name": m.Name})
 		}
 	}
