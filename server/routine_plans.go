@@ -269,9 +269,28 @@ func clearTicks(body string, who []string, markMissed bool) string {
 	return strings.Join(lines, "\n")
 }
 
+// routineSetup checks routines can be used, and that they may see them.
+func (s *Server) routineSetup(w http.ResponseWriter, me *Member) bool {
+	if s.routines == nil {
+		writeError(w, http.StatusServiceUnavailable, "this needs the notes vault, which isn't available on this server")
+		return false
+	}
+	if !me.may("routines/view") {
+		writeError(w, http.StatusForbidden, "that isn't switched on for you")
+		return false
+	}
+	return true
+}
+
+// seesRoutine: theirs, one for nobody in particular if they may see those (a younger child sees
+// only what they're given by name), or anyone's for whoever ticks off for the family.
+func seesRoutine(me *Member, l List) bool {
+	return containsStr(l.Who, me.ID) || me.may("routines/complete_others") || (l.forAnyone() && me.may("routines/view_all"))
+}
+
 // GET /api/routines: every routine, and which is current for whom.
 func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "routines", s.routines != nil) {
+	if !s.routineSetup(w, me) {
 		return
 	}
 	members := s.store.Members()
@@ -280,14 +299,13 @@ func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Memb
 	all = s.routines.all(members)
 	out := []List{}
 	for _, l := range all {
-		// A younger child sees the routines they're tagged for (see assignedOnly).
-		if canSeeList(me, l) && (!me.Display || sharedWithHouse(me, l.audience(), members)) && mayTick(me, "routines", l.Who) {
+		if seesRoutine(me, l) && (!me.Display || sharedWithHouse(me, l.audience(), members)) {
 			// Each item's picture, for children who don't read yet.
 			l = routineFor(l, me)
 			// How it ended today, for each person it ended for (that the person asking may see).
 			fd := familyDay(time.Now())
 			for who, e := range s.lastEnds(l.ID) {
-				if familyDay(time.UnixMilli(e.At)).Equal(fd) && (who == me.ID || actsForFamily(me) || me.Display) {
+				if familyDay(time.UnixMilli(e.At)).Equal(fd) && (who == me.ID || me.may("routines/complete_others")) {
 					if l.Ended == nil {
 						l.Ended = map[string]string{}
 					}
@@ -302,15 +320,15 @@ func (s *Server) handleRoutines(w http.ResponseWriter, r *http.Request, me *Memb
 		now[id] = cur.ID
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"routines": out, "now": now, "active": s.activeRoutines(all, members, now),
-		"canEdit": isAdult(me) || levelAtLeast(me.level("routines"), LevelFull)})
+		"canEdit": me.may("routines/edit_shared")})
 }
 
 // POST /api/routines {title, who, starts, ends, allDay, days, items}: a parent makes a routine.
 func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "routines", s.routines != nil) {
+	if !s.routineSetup(w, me) {
 		return
 	}
-	if !isAdult(me) && !levelAtLeast(me.level("routines"), LevelFull) {
+	if !me.may("routines/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}
@@ -382,12 +400,12 @@ func (s *Server) handleCreateRoutine(w http.ResponseWriter, r *http.Request, me 
 
 // POST /api/routines/{id}/items/{item} {done}: anyone it's for ticks.
 func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "routines", s.routines != nil) {
+	if !s.routineSetup(w, me) {
 		return
 	}
 	members := s.store.Members()
 	l, err := s.routines.get(r.PathValue("id"), members)
-	if err != nil || !canSeeList(me, l) || !mayTick(me, "routines", l.Who) || (me.Display && !sharedWithHouse(me, l.audience(), members)) {
+	if err != nil || !seesRoutine(me, l) || !me.may("routines/complete") || (me.Display && !sharedWithHouse(me, l.audience(), members)) {
 		writeError(w, http.StatusNotFound, "no such routine")
 		return
 	}
@@ -405,7 +423,7 @@ func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *M
 	if sharedRoutine(l) {
 		switch {
 		case body.For != "" && body.For != me.ID:
-			if !actsForFamily(me) || !containsStr(l.Who, body.For) {
+			if !me.may("routines/complete_others") || !containsStr(l.Who, body.For) {
 				writeError(w, http.StatusForbidden, "you tick a routine for yourself (a grown-up can for anyone it's for)")
 				return
 			}
@@ -437,10 +455,10 @@ func (s *Server) handleTickRoutine(w http.ResponseWriter, r *http.Request, me *M
 }
 
 func (s *Server) handleArchiveRoutine(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !s.moduleOn(w, me, "routines", s.routines != nil) {
+	if !s.routineSetup(w, me) {
 		return
 	}
-	if !isAdult(me) {
+	if !me.may("routines/remove") {
 		writeError(w, http.StatusForbidden, "ask a grown-up")
 		return
 	}

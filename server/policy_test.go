@@ -28,6 +28,12 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 	level := func(module, want string) func(*Member) bool {
 		return func(m *Member) bool { return levelAtLeast(m.level(module), want) }
 	}
+	notOnlyNamed := func(module string) func(*Member) bool { // a younger child had only what was given to them by name
+		return func(m *Member) bool {
+			return m.Display || m.access() != AccessYoungerChild || levelAtLeast(m.level(module), LevelFull)
+		}
+	}
+	routinesFull := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("routines"), LevelFull) }
 	choresFull := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("chores"), LevelFull) }
 	return map[string]func(m *Member) bool{
 		"thereabouts/view":               can("map"),
@@ -77,8 +83,8 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"todos/delete_own":    func(m *Member) bool { return levelAtLeast(m.level("todos"), LevelAdd) && mayDelete(m, m.ID) },
 
 		"chores/view":            level("chores", LevelView),
-		"chores/view_all":        func(m *Member) bool { return !assignedOnly(m, "chores") },
-		"chores/complete":        func(m *Member) bool { return mayTick(m, "chores", []string{m.ID}) },
+		"chores/view_all":        notOnlyNamed("chores"),
+		"chores/complete":        anyone,
 		"chores/complete_others": actsForFamily,
 		"chores/create_own":      level("chores", LevelAdd),
 		"chores/create_shared":   choresFull,
@@ -91,10 +97,11 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"chores/adjust_points":   parent,
 
 		"routines/view":            level("routines", LevelView),
-		"routines/view_all":        func(m *Member) bool { return !assignedOnly(m, "routines") },
-		"routines/complete":        func(m *Member) bool { return mayTick(m, "routines", []string{m.ID}) },
+		"routines/view_all":        notOnlyNamed("routines"),
+		"routines/complete":        anyone,
 		"routines/complete_others": actsForFamily,
-		"routines/edit_shared":     s.canEditRoutines,
+		"routines/edit_shared":     routinesFull,
+		"routines/remove":          isAdult,
 
 		"meals/view":        level("meals", LevelView),
 		"meals/edit_plan":   level("meals", LevelAdd),

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -260,6 +261,65 @@ func TestChoresAccess(t *testing.T) {
 		b := offer("Swap 3")
 		b.Status = "accepted"
 		try("undo a trade", "POST", "/api/barters/"+b.ID+"/undo", nil)
+		return out
+	})
+}
+
+func TestRoutinesAccess(t *testing.T) {
+	checkAccess(t, "routines", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		me := a.id
+		if me == "" {
+			me = a.momID
+		}
+		routine := func(title string, who ...string) (path, step string) {
+			r := a.asMom("POST", "/api/routines", map[string]any{"title": title, "who": who, "items": []string{"Teeth"}})
+			return "/api/routines/" + r["id"].(string), r["items"].([]any)[0].(map[string]any)["id"].(string)
+		}
+		mine, mineStep := routine("Mine", me)
+		teens, teensStep := routine("Teen's", a.teenID)
+		anyones, anyonesStep := routine("Anyone's")
+		shared, sharedStep := routine("Shared", me, a.teenID)
+		now := time.Now()
+		for _, who := range []string{me, a.teenID} {
+			a.e.app.endRoutine(List{ID: strings.TrimPrefix(shared, "/api/routines/"), Title: "Shared"}, who, "done", now)
+		}
+
+		got := try("see routines", "GET", "/api/routines", nil)
+		if list, ok := got["routines"].([]any); ok {
+			titles, ends := []string{}, 0
+			for _, r := range list {
+				titles = append(titles, r.(map[string]any)["title"].(string))
+				if m, ok := r.(map[string]any)["ended"].(map[string]any); ok {
+					ends += len(m)
+				}
+			}
+			slices.Sort(titles)
+			note("  sees", fmt.Sprint(strings.Join(titles, ", "), "; canEdit ", got["canEdit"], "; ended for ", ends))
+		}
+		got = try("see how they ended", "GET", "/api/routines/ends", nil)
+		if list, ok := got["ends"].([]any); ok {
+			note("  sees", fmt.Sprint(len(list)))
+		}
+		tick := map[string]any{"done": true}
+		try("tick their own", "POST", mine+"/items/"+mineStep, tick)
+		try("tick someone else's", "POST", teens+"/items/"+teensStep, tick)
+		try("tick anyone's", "POST", anyones+"/items/"+anyonesStep, tick)
+		try("tick a shared one for themselves", "POST", shared+"/items/"+sharedStep, tick)
+		try("tick a shared one for someone else", "POST", shared+"/items/"+sharedStep, map[string]any{"done": true, "for": a.teenID})
+		for _, do := range []string{"start", "stop"} {
+			try(do+" their own", "POST", mine+"/"+do, nil)
+			try(do+" someone else's for themselves", "POST", teens+"/"+do, nil)
+			try(do+" one for someone else", "POST", teens+"/"+do, map[string]any{"who": []string{a.teenID}})
+		}
+		try("add", "POST", "/api/routines", map[string]any{"title": "New", "who": []string{me}, "items": []string{"Bath"}})
+		try("change", "PUT", mine, map[string]any{"title": "Mine too"})
+		try("remove", "POST", mine+"/delete", nil)
 		return out
 	})
 }
