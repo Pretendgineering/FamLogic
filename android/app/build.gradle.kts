@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.pretendgineering.famlogic"
         minSdk = 26
         targetSdk = 35
-        versionCode = 162
-        versionName = "0.107.0"
+        versionCode = 163
+        versionName = "0.108.0"
     }
 
     // Release signing comes from environment variables so no secrets live in the repo

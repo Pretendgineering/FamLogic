@@ -28,7 +28,7 @@ func TestEveryJobHasAnOwner(t *testing.T) {
 	e.app.vault = &Vault{dir: t.TempDir()}
 	whose := map[string]string{"chore reminders": "chores", "chores' cutoffs": "chores", "to-dos' end times": "todos", "routines' ends": "routines",
 		"check-in windows and arrivals": "thereabouts", "quiet phones": "thereabouts", "chat summaries": "chat", "outside calendars": "calendar",
-		"weather alerts": "weatheralerts", "the day's wrap-up": "", "daily backup": "", "the vault's notes": ""}
+		"weather alerts": "weatheralerts", "the day's wrap-up": "", "snoozed alerts": "", "daily backup": "", "the vault's notes": ""}
 	seen := map[string]bool{}
 	for _, j := range e.app.jobs() {
 		if j.Name == "" || seen[j.Name] || j.Every < time.Second || j.Run == nil {
@@ -46,7 +46,7 @@ func TestEveryJobHasAnOwner(t *testing.T) {
 			starts = append(starts, j.Name)
 		}
 	}
-	if got, want := strings.Join(starts, ", "), "chores' cutoffs, to-dos' end times, outside calendars, daily backup, the vault's notes"; got != want {
+	if got, want := strings.Join(starts, ", "), "chores' cutoffs, to-dos' end times, outside calendars, snoozed alerts, daily backup, the vault's notes"; got != want {
 		t.Errorf("as the server starts: %s, want %s", got, want)
 	}
 	if len(seen) != len(whose) {
@@ -54,7 +54,7 @@ func TestEveryJobHasAnOwner(t *testing.T) {
 	}
 	// Switched off by the server's own settings.
 	e.app.cfg.SilenceAfter, e.app.cfg.BackupDays, e.app.vault = 0, 0, nil
-	if n := len(e.app.jobs()); n != 9 {
+	if n := len(e.app.jobs()); n != 10 {
 		t.Errorf("%d jobs with quiet phones, backups and the vault off", n)
 	}
 }

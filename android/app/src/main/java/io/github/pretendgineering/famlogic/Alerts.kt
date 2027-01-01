@@ -113,18 +113,18 @@ object Alerts {
             "chat" -> ChatNotify.show(context, e)
             "reminder" -> {
                 val at = if (e.kind == "leave") "Leaving ${e.place}" else "At ${e.place}"
-                notify(context, CHANNEL_ALERTS, eventId(e), e.note, "Reminder · $at", "")
+                notify(context, CHANNEL_ALERTS, eventId(e), e.note, "Reminder · $at", "", snooze = e)
             }
             // Just left a shop or a fuel station (only to the one who left).
             "place_prompt" -> if (e.kind == "fuel")
-                notify(context, CHANNEL_ALERTS, eventId(e), "Did you just fill up?", "Tap to log it for ${e.place.ifEmpty { "the car" }}.", "", open = "fillup")
+                notify(context, CHANNEL_ALERTS, eventId(e), "Did you just fill up?", "Tap to log it for ${e.place.ifEmpty { "the car" }}.", "", open = "fillup", snooze = e)
             else
-                notify(context, CHANNEL_ALERTS, eventId(e), "Just been shopping?", "Tap to tick off what you got and add it to the pantry.", "", open = "pantry")
+                notify(context, CHANNEL_ALERTS, eventId(e), "Just been shopping?", "Tap to tick off what you got and add it to the pantry.", "", open = "pantry", snooze = e)
             // The end-of-day note for grown-ups.
             "wrap_up" -> notify(context, CHANNEL_ALERTS, eventId(e), e.title.ifEmpty { "How today went" }, e.note, "")
             "notice" -> notify(context, CHANNEL_ALERTS, eventId(e), e.name, e.note, "")
             // A Bulletin Board post for you (never your own).
-            "board" -> notify(context, CHANNEL_ALERTS, eventId(e), "📌 ${e.name} posted on the Bulletin Board", e.note, "", open = "board")
+            "board" -> notify(context, CHANNEL_ALERTS, eventId(e), "📌 ${e.name} posted on the Bulletin Board", e.note, "", open = "board", snooze = e)
             "sos_end" -> {
                 // Replaces (and silences) that person's SOS notification.
                 if (!prefs.notifySos) return
@@ -132,24 +132,24 @@ object Alerts {
             }
             // Chores: a chore for you, or (for parents) one someone did.
             // A child asked for something through Assistant (to parents).
-            "ask_parent" -> notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} asks", e.title, e.memberId)
+            "ask_parent" -> notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} asks", e.title, e.memberId, snooze = e)
             "chore" -> {
                 if (e.kind == "done") {
                     if (e.memberId in prefs.mutedPeople) return
                     val stars = if (e.level > 0) "  ★ ${e.level}" else ""
                     notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} did a chore", e.title + stars, e.memberId, choreBoard = true)
                 } else if (e.kind == "barter") {
-                    notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} wants to trade", "“${e.title}” for ★ ${e.level}. Yes or no?", e.memberId, choreBoard = true)
+                    notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} wants to trade", "“${e.title}” for ★ ${e.level}. Yes or no?", e.memberId, choreBoard = true, snooze = e)
                 } else if (e.kind == "due") {
                     val stars = if (e.level > 0) "  ★ ${e.level}" else ""
-                    notify(context, CHANNEL_ALERTS, eventId(e), "Time for a job", e.title + stars, "", choreBoard = true)
+                    notify(context, CHANNEL_ALERTS, eventId(e), "Time for a job", e.title + stars, "", choreBoard = true, snooze = e)
                 } else {
-                    notify(context, CHANNEL_ALERTS, eventId(e), "A job for you", e.title + " (from ${e.name})", e.memberId, choreBoard = true)
+                    notify(context, CHANNEL_ALERTS, eventId(e), "A job for you", e.title + " (from ${e.name})", e.memberId, choreBoard = true, snooze = e)
                 }
             }
             // Rewards: a child asked (to parents), or a parent answered (to the child).
             "reward" -> when (e.kind) {
-                "asked" -> notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} asked for a reward", "${e.title} (★ ${e.level})", e.memberId, choreBoard = true)
+                "asked" -> notify(context, CHANNEL_ALERTS, eventId(e), "${e.name} asked for a reward", "${e.title} (★ ${e.level})", e.memberId, choreBoard = true, snooze = e)
                 "approved" -> notify(context, CHANNEL_ALERTS, eventId(e), "Yes: ${e.title}", "${e.name} said yes. ★ ${e.level} spent.", "", choreBoard = true)
                 else -> notify(context, CHANNEL_ALERTS, eventId(e), "Not this time", "${e.name} said no to ${e.title}.", "", choreBoard = true)
             }
@@ -294,6 +294,8 @@ object Alerts {
         fullScreen: Intent? = null,
         /** Opens a screen: "pantry" or "fillup". */
         open: String = "",
+        /** Adds the snooze buttons, for an alert that can wait. */
+        snooze: AppEvent? = null,
     ) {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -359,6 +361,7 @@ object Alerts {
             )
             b.addAction(0, "Send where I am", here)
         }
+        snooze?.let { Snooze.addButtons(context, b, it, id) }
         val n = b.build()
         // SOS keeps ringing until the notification is opened or swiped away.
         if (sos) n.flags = n.flags or Notification.FLAG_INSISTENT

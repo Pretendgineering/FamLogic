@@ -789,6 +789,10 @@ class Api(private val baseUrl: String, private val token: String = "") {
         request("POST", "/api/sos/" + enc(memberId) + "/seen", JSONObject())
     }
 
+    /** Puts one of your alerts off until "hour" or "tomorrow"; the reply is when it comes back. */
+    suspend fun snooze(event: Long, until: String): Long =
+        request("POST", "/api/alerts/$event/snooze", JSONObject().put("until", until)).getLong("at")
+
     /** Asks one person to pick you up ("pickup") or call you ("call"). */
     suspend fun request(to: String, kind: String, loc: android.location.Location?) {
         request("POST", "/api/requests", JSONObject().put("to", to).put("kind", kind).put("loc", loc?.let { locationJson(it) }))

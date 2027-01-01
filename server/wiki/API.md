@@ -22,6 +22,7 @@ FamLogic's HTTP API, used by the Android app, the web console, the Pebble bridge
 | `GET /api/geocode?q=<address>` | `Bearer <token>` | Address search for fences (results: `[{name, lat, lon}]`) |
 | `GET /api/members/<id>/trail` | `Bearer <token>` | Someone's trail, if they keep one and you can see their location |
 | `GET /api/events/wait?since=<cursor>&wait=50` | `Bearer <token>` | Waits until there's a new alert (or `wait` seconds), then returns `{events, cursor}`. The app keeps one open for instant alerts |
+| `POST /api/alerts/<id>/snooze` `{until: "hour" or "tomorrow"}` | `Bearer <token>` | Put off one of your own alerts (a chore, a reminder, a reward or trade to answer, a board post, a shop or fuel question); returns `{at}`. It comes back as a new alert at that time (tomorrow is 8:00), unless it's been dealt with or its module is off |
 | `POST /api/sos` `{loc?}`, `POST /api/sos/end` | `Bearer <token>` | Raise or end an SOS |
 | `POST /api/checkin` `{note, loc?}` | `Bearer <token>` | Check in |
 | `POST /api/location?since=<cursor>` `{lat, lon, acc, speed, heading?, battery, charging, time}` (heading: 1-360 degrees while moving) | `Bearer <token>` | Report a fix; the reply carries new alerts `{events, cursor}` |

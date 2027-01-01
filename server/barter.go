@@ -34,6 +34,14 @@ func (s *Store) Barters() []Barter {
 	return out
 }
 
+// barterOpen: the trade is still waiting for a yes or no.
+func (s *Store) barterOpen(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	b := s.barterLocked(id)
+	return b != nil && b.Status == "offered"
+}
+
 func (s *Store) barterLocked(id string) *Barter {
 	for _, b := range s.d.Barters {
 		if b.ID == id {

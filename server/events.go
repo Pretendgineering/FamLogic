@@ -57,6 +57,8 @@ type Event struct {
 	Lat float64 `json:"lat,omitempty"`
 	Lon float64 `json:"lon,omitempty"`
 	Acc float64 `json:"acc,omitempty"`
+	// reminder: what it's about, if it came from a chore ("chore:<id>") or a to-do ("item:<list>:<item>").
+	Ref string `json:"ref,omitempty"`
 }
 
 // addEventLocked records an event. Caller must hold the write lock and save.

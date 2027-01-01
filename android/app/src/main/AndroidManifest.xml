@@ -106,6 +106,9 @@
         <receiver
             android:name=".SeenReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".SnoozeReceiver"
+            android:exported="false" />
 
         <!-- Messages from the FamLogic watchapp/watchface via the Pebble app (PebbleKit 2) -->
         <service

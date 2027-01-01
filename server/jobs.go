@@ -35,6 +35,7 @@ func (s *Server) jobs() []Job {
 		s.calendarFeedsJob(),
 		s.weatherJob(),
 		s.wrapUpJob(),
+		s.snoozeJob(),
 	}
 	if s.cfg.SilenceAfter > 0 {
 		list = append(list, s.silenceJob())
