@@ -49,7 +49,7 @@ func (s *Server) accessSummary(m *Member) []string {
 		if on["ledger"] {
 			out = append(out, "Budget: the family's bills (for grown-ups), and a budget of their own that only they see.")
 		}
-		if mayChangePoints(m) {
+		if m.may("chores/adjust_points") {
 			out = append(out, "They can put points on chores, list items and lists, and take points off for habits to work on.")
 		}
 		return out
@@ -67,7 +67,7 @@ func (s *Server) accessSummary(m *Member) []string {
 		switch {
 		case lvl == LevelOff:
 			out = append(out, "Doesn't see "+n+".")
-		case (km.ID == "chores" || km.ID == "routines") && assignedOnly(m, km.ID):
+		case (km.ID == "chores" || km.ID == "routines") && !m.may(km.ID+"/view_all"):
 			out = append(out, "Sees "+n+" given to them and ticks only those.")
 		case lvl == LevelView:
 			out = append(out, "Sees "+n+" but can't change it.")

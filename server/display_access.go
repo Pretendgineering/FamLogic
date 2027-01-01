@@ -52,7 +52,7 @@ func displayPartFor(path string) string {
 		return "calendar"
 	case under("/api/lists", "/api/tasks"):
 		return "todos"
-	case under("/api/chores", "/api/rewards", "/api/habits", "/api/barter"):
+	case under("/api/chores", "/api/rewards", "/api/habits", "/api/barters"):
 		return "chores"
 	case under("/api/routines"):
 		return "routines"

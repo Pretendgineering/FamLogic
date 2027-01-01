@@ -55,7 +55,7 @@ func (s *Store) DeleteHabit(id string) error {
 	return s.saveLocked()
 }
 
-// mayChangePoints is the same rule as adding or taking stars by hand: parents only.
+// mayChangePoints: who puts points on to-dos (parents). Goes when To-dos moves to Decide.
 func mayChangePoints(me *Member) bool { return me.role() == RoleParent }
 
 // POST /api/habits {title, points, who}: a parent adds a deduction.
@@ -63,7 +63,7 @@ func (s *Server) handleAddHabit(w http.ResponseWriter, r *http.Request, me *Memb
 	if !s.choreSetup(w, me) {
 		return
 	}
-	if !mayChangePoints(me) {
+	if !me.may("chores/adjust_points") {
 		writeError(w, http.StatusForbidden, "only a parent sets deductions")
 		return
 	}
@@ -97,7 +97,7 @@ func (s *Server) handleDeleteHabit(w http.ResponseWriter, r *http.Request, me *M
 	if !s.choreSetup(w, me) {
 		return
 	}
-	if !mayChangePoints(me) {
+	if !me.may("chores/adjust_points") {
 		writeError(w, http.StatusForbidden, "only a parent sets deductions")
 		return
 	}
@@ -113,7 +113,7 @@ func (s *Server) handleApplyHabit(w http.ResponseWriter, r *http.Request, me *Me
 	if !s.choreSetup(w, me) {
 		return
 	}
-	if !mayChangePoints(me) {
+	if !me.may("chores/adjust_points") {
 		writeError(w, http.StatusForbidden, "only a parent can take points away")
 		return
 	}

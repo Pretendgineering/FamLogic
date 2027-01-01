@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -344,4 +345,78 @@ func TestConsoleShowsPresets(t *testing.T) {
 	has(out["summary"], "Taken from the preset: Chat: send photos.")
 	_, out = e.do("GET", "/api/admin/members", "", nil)
 	has(out["summaries"].(map[string]any)[m.ID], "Taken from the preset: Chat: send photos.")
+}
+
+// mayLiteral finds the permissions the code asks about.
+var mayLiteral = regexp.MustCompile(`\.may\("([^"]+)"\)`)
+
+// The code asks only about permissions in the catalog, and only in modules that have moved.
+func TestCodeAsksRealPermissions(t *testing.T) {
+	files, _ := filepath.Glob("*.go")
+	n := 0
+	for _, f := range files {
+		if strings.HasSuffix(f, "_test.go") {
+			continue
+		}
+		b, _ := os.ReadFile(f)
+		for _, m := range mayLiteral.FindAllStringSubmatch(string(b), -1) {
+			n++
+			area, action, _ := strings.Cut(m[1], "/")
+			if act, _ := policyActionFor(area, action); act == nil {
+				t.Errorf("%s asks about %q, which isn't in the catalog", f, m[1])
+			}
+			if !slices.Contains(movedAreas, area) {
+				t.Errorf("%s asks about %q, but %s isn't in movedAreas: a display's permissions there aren't checked", f, m[1], area)
+			}
+		}
+	}
+	if n < 20 {
+		t.Errorf("only %d found", n)
+	}
+}
+
+// movedAreas: the modules that ask Decide.
+var movedAreas = []string{"chores"}
+
+// A display has in each moved module what it had before, at every level.
+func TestScreenKeepsAccess(t *testing.T) {
+	s := policyServer(t)
+	today := policyToday(s)
+	for _, level := range append([]string{""}, levels...) {
+		m := Member{ID: "hall"}
+		applyInviteAccess(&m, &Invite{Access: AccessDisplay})
+		if level != "" {
+			for _, area := range movedAreas {
+				m.Kid.Modules[area] = level
+			}
+		}
+		eachPermission(func(area policyArea, act policyAction, id string) {
+			if !slices.Contains(movedAreas, area.ID) || act.AdminOnly {
+				return
+			}
+			want := today[id](&m) && today[area.ID+"/"+actionView](&m)
+			if got := m.may(id); got != want {
+				t.Errorf("a display at %q: %s is %v, before it was %v", level, id, got, want)
+			}
+		})
+	}
+}
+
+// Someone with no preset stored is still who their role says.
+func TestMayWithoutAStoredPreset(t *testing.T) {
+	for _, c := range []struct {
+		m    *Member
+		want bool
+	}{
+		{&Member{ID: "admin", Role: RoleParent}, true}, {&Member{ID: "agent:k", Role: RoleParent}, true},
+		{&Member{Role: RoleChild}, false}, {&Member{Role: RoleChild, PasswordAllowed: true}, true},
+		{&Member{Role: RoleDependent}, false}, {nil, false},
+	} {
+		if got := c.m.may("chores/edit_shared"); got != c.want {
+			t.Errorf("%+v: %v", c.m, got)
+		}
+	}
+	if kid := (&Member{Role: RoleChild, Kid: &KidSettings{Modules: map[string]string{"chores": LevelOff}}}); kid.may("chores/complete") {
+		t.Error("a child with Chores off may tick chores")
+	}
 }

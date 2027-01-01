@@ -138,7 +138,7 @@ func (s *Server) handleOfferBarter(w http.ResponseWriter, r *http.Request, me *M
 		return
 	}
 	to, ok := s.member(body.To)
-	if me.role() != RoleChild || !ok || to.role() != RoleChild || to.ID == me.ID {
+	if !me.may("chores/trade") || !ok || !to.may("chores/trade") || to.ID == me.ID {
 		writeError(w, http.StatusForbidden, "chores are traded between brothers and sisters")
 		return
 	}
@@ -202,7 +202,7 @@ func (s *Server) handleBarterAction(w http.ResponseWriter, r *http.Request, me *
 			}
 			b.Status = "cancelled"
 		case "undo":
-			if me.role() != RoleParent || (b.Status != "accepted" && b.Status != "done") {
+			if !me.may("chores/undo_trade") || (b.Status != "accepted" && b.Status != "done") {
 				return &httpError{http.StatusForbidden, "a parent can undo a trade that went ahead"}
 			}
 			b.Status = "undone"

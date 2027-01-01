@@ -158,7 +158,7 @@ func (s *Server) noteEditRule(me *Member, top, rest string) string {
 	ok := true
 	switch top {
 	case "Chores":
-		ok = s.canEditChores(me)
+		ok = me.may("chores/edit_shared")
 	case "Routines", "Schedules":
 		ok = s.canEditRoutines(me)
 	case "Calendar":

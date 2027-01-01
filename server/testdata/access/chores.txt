@@ -1,0 +1,664 @@
+parent
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct true
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: yes
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: yes
+  tick for someone else: yes
+  tick their own in someone else's name: yes
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: yes
+  remove a reward: yes
+  add a deduction: yes
+  take points off: yes
+  remove a deduction: yes
+  give points: yes
+  offer a trade: no:403
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: yes
+grandparent
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: yes
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: yes
+  tick for someone else: yes
+  tick their own in someone else's name: yes
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: yes
+  remove a reward: yes
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: no:403
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+display
+  see chores: yes
+    sees: 2 canEdit false level view
+  see rewards: yes
+    sees: 1 asks 0 deductions 0 canEdit false canDeduct false
+  see trades: yes
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: yes
+  tick someone else's: no:404
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:404
+  tick for someone else: no:404
+  tick their own in someone else's name: yes
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+admin
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct true
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: yes
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: yes
+  tick for someone else: yes
+  tick their own in someone else's name: yes
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: yes
+  remove a reward: yes
+  add a deduction: yes
+  take points off: yes
+  remove a deduction: yes
+  give points: yes
+  offer a trade: no:403
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: yes
+console
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct true
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: yes
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: yes
+  tick for someone else: yes
+  tick their own in someone else's name: yes
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: yes
+  remove a reward: yes
+  add a deduction: yes
+  take points off: yes
+  remove a deduction: yes
+  give points: yes
+  offer a trade: no:403
+  undo a trade: yes
+agent
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct true
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: yes
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: yes
+  tick for someone else: yes
+  tick their own in someone else's name: yes
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: yes
+  remove a reward: yes
+  add a deduction: yes
+  take points off: yes
+  remove a deduction: yes
+  give points: yes
+  offer a trade: no:403
+  undo a trade: yes
+younger
+  see chores: yes
+    sees: 1 canEdit false level view
+  see rewards: yes
+    sees: 1 asks 0 deductions 0 canEdit false canDeduct false
+  see trades: yes
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: no:403
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+younger off
+  see chores: no:403
+  see rewards: no:403
+  see trades: no:403
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: no:403
+  tick someone else's: no:403
+  tick anyone's: no:403
+  take back their own tick: no:403
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: no:403
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: no:403
+  accept a trade: no:403
+  decline a trade: no:403
+  undo a trade: no:403
+younger view
+  see chores: yes
+    sees: 1 canEdit false level view
+  see rewards: yes
+    sees: 1 asks 0 deductions 0 canEdit false canDeduct false
+  see trades: yes
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: no:403
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+younger add
+  see chores: yes
+    sees: 1 canEdit false level add
+  see rewards: yes
+    sees: 1 asks 0 deductions 0 canEdit false canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: <nil>
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: no:403
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+younger full
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: yes
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+older
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: yes
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+older off
+  see chores: no:403
+  see rewards: no:403
+  see trades: no:403
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: no:403
+  tick someone else's: no:403
+  tick anyone's: no:403
+  take back their own tick: no:403
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: no:403
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: no:403
+  accept a trade: no:403
+  decline a trade: no:403
+  undo a trade: no:403
+older view
+  see chores: yes
+    sees: 3 canEdit false level view
+  see rewards: yes
+    sees: 1 asks 0 deductions 0 canEdit false canDeduct false
+  see trades: yes
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+older add
+  see chores: yes
+    sees: 3 canEdit false level add
+  see rewards: yes
+    sees: 1 asks 0 deductions 0 canEdit false canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: <nil>
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+older full
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: yes
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+teenager
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: yes
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+teenager off
+  see chores: no:403
+  see rewards: no:403
+  see trades: no:403
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: no:403
+  tick someone else's: no:403
+  tick anyone's: no:403
+  take back their own tick: no:403
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: no:403
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: no:403
+  accept a trade: no:403
+  decline a trade: no:403
+  undo a trade: no:403
+teenager view
+  see chores: yes
+    sees: 3 canEdit false level view
+  see rewards: yes
+    sees: 1 asks 0 deductions 0 canEdit false canDeduct false
+  see trades: yes
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+teenager add
+  see chores: yes
+    sees: 3 canEdit false level add
+  see rewards: yes
+    sees: 1 asks 0 deductions 0 canEdit false canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: <nil>
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403
+teenager full
+  see chores: yes
+    sees: 3 canEdit true level full
+  see rewards: yes
+    sees: 2 asks 1 deductions 1 canEdit true canDeduct false
+  see trades: yes
+  add for themselves: yes
+    points: 3
+  add for someone else: yes
+    points: 3
+  add for anyone: yes
+  change: yes
+  tick their own: yes
+  tick someone else's: no:403
+  tick anyone's: yes
+  take back their own tick: yes
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: yes
+  add a reward: yes
+  change a reward: yes
+  ask for a reward: yes
+  answer an ask: no:403
+  remove a reward: yes
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: yes
+  accept a trade: yes
+  decline a trade: yes
+  undo a trade: no:403

@@ -28,6 +28,11 @@ jobs:
     # Publishes ghcr.io/<owner>/famlogic for amd64 and arm64 (e.g. Raspberry Pi 4/5),
     # with voice (whisper.cpp, Kokoro through sherpa-onnx, and their models) built in.
     needs: test
+    # One at a time: a newer merge's image replaces one still building, so an older one can't
+    # finish last and take the "latest" tag.
+    concurrency:
+      group: image-${{ github.ref }}
+      cancel-in-progress: true
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     steps:
