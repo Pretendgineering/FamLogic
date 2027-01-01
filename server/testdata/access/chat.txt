@@ -1,0 +1,1274 @@
+parent
+  Kid and Mom: in their list: yes, last message true
+  Kid and Mom: read: yes
+    messages: 1, can post false
+  Kid and Mom: post: no:403
+  Kid and Mom: react: no:403
+  Kid and Mom: pause: yes
+  Kid and Mom: resume: yes
+  Kid and Mom: delete a message: yes
+  Teen and Mom: in their list: yes, last message false
+  Teen and Mom: read: yes
+    messages: 0, can post false
+  Teen and Mom: post: no:403
+  Teen and Mom: react: no:403
+  Teen and Mom: pause: yes
+  Teen and Mom: resume: yes
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: yes, last message true
+  Kid and Teen: read: yes
+    messages: 1, can post false
+  Kid and Teen: post: no:403
+  Kid and Teen: react: no:403
+  Kid and Teen: pause: yes
+  Kid and Teen: resume: yes
+  Kid and Teen: delete a message: yes
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: yes
+  delete Mom's message: yes
+  the family chat's icon: yes
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: false
+    take Dad out: yes
+  group with Kid: yes
+    waits for a parent: false
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: false
+  Mom's group: take Dad out: yes
+  Mom's group, blocked: read: yes
+grandparent
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: yes
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: false
+    take Dad out: yes
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: false
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: yes
+display
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:403
+  Kid and Mom: post: no:403
+  Kid and Mom: react: no:403
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:403
+  Teen and Mom: post: no:403
+  Teen and Mom: react: no:403
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:403
+  Kid and Teen: post: no:403
+  Kid and Teen: react: no:403
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:403
+  Mom and Dad: post: no:403
+  Mom and Dad: react: no:403
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: no:403
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:403
+admin
+  Kid and Mom: in their list: yes, last message true
+  Kid and Mom: read: yes
+    messages: 1, can post false
+  Kid and Mom: post: no:403
+  Kid and Mom: react: no:403
+  Kid and Mom: pause: yes
+  Kid and Mom: resume: yes
+  Kid and Mom: delete a message: yes
+  Teen and Mom: in their list: yes, last message false
+  Teen and Mom: read: yes
+    messages: 0, can post false
+  Teen and Mom: post: no:403
+  Teen and Mom: react: no:403
+  Teen and Mom: pause: yes
+  Teen and Mom: resume: yes
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: yes, last message true
+  Kid and Teen: read: yes
+    messages: 1, can post false
+  Kid and Teen: post: no:403
+  Kid and Teen: react: no:403
+  Kid and Teen: pause: yes
+  Kid and Teen: resume: yes
+  Kid and Teen: delete a message: yes
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: yes
+  delete Mom's message: yes
+  the family chat's icon: yes
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: false
+    take Dad out: yes
+  group with Kid: yes
+    waits for a parent: false
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: false
+  Mom's group: take Dad out: yes
+  Mom's group, blocked: read: yes
+console
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:401
+  Kid and Mom: post: no:401
+  Kid and Mom: react: no:401
+  Kid and Mom: pause: no:401
+  Kid and Mom: resume: no:401
+  Kid and Mom: delete a message: no:401
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:401
+  Teen and Mom: post: no:401
+  Teen and Mom: react: no:401
+  Teen and Mom: pause: no:401
+  Teen and Mom: resume: no:401
+  Teen and Mom: delete a message: no:401
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:401
+  Kid and Teen: post: no:401
+  Kid and Teen: react: no:401
+  Kid and Teen: pause: no:401
+  Kid and Teen: resume: no:401
+  Kid and Teen: delete a message: no:401
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:401
+  Mom and Dad: post: no:401
+  Mom and Dad: react: no:401
+  Mom and Dad: pause: no:401
+  Mom and Dad: resume: no:401
+  Mom and Dad: delete a message: no:401
+  search: no:401
+  the family chat: read: no:401
+  the family chat: post: no:401
+  delete Mom's message: no:401
+  the family chat's icon: no:401
+  chat with Dad: no:401
+  group with Dad: no:401
+  group with Kid: no:401
+agent
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:403
+  Kid and Mom: post: no:403
+  Kid and Mom: react: no:403
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:403
+  Teen and Mom: post: no:403
+  Teen and Mom: react: no:403
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:403
+  Kid and Teen: post: no:403
+  Kid and Teen: react: no:403
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:403
+  Mom and Dad: post: no:403
+  Mom and Dad: react: no:403
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: no:403
+  the family chat: read: no:403
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+display off
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:403
+  Kid and Mom: post: no:403
+  Kid and Mom: react: no:403
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:403
+  Teen and Mom: post: no:403
+  Teen and Mom: react: no:403
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:403
+  Kid and Teen: post: no:403
+  Kid and Teen: react: no:403
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:403
+  Mom and Dad: post: no:403
+  Mom and Dad: react: no:403
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: no:403
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:403
+display view
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+display add
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+display full
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+younger
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403
+younger off
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:403
+  Kid and Mom: post: no:403
+  Kid and Mom: react: no:403
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:403
+  Teen and Mom: post: no:403
+  Teen and Mom: react: no:403
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:403
+  Kid and Teen: post: no:403
+  Kid and Teen: react: no:403
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:403
+  Mom and Dad: post: no:403
+  Mom and Dad: react: no:403
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: no:403
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:403
+  chat with Dad, every Chat switch true: no:403
+  group with Dad, every Chat switch true: no:403
+  post, every Chat switch true: no:403
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: no:403
+younger view
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: no:403
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: no:403
+younger add
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403
+younger full
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403
+older
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403
+older off
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:403
+  Kid and Mom: post: no:403
+  Kid and Mom: react: no:403
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:403
+  Teen and Mom: post: no:403
+  Teen and Mom: react: no:403
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:403
+  Kid and Teen: post: no:403
+  Kid and Teen: react: no:403
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:403
+  Mom and Dad: post: no:403
+  Mom and Dad: react: no:403
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: no:403
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:403
+  chat with Dad, every Chat switch true: no:403
+  group with Dad, every Chat switch true: no:403
+  post, every Chat switch true: no:403
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: no:403
+older view
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: no:403
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: no:403
+older add
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403
+older full
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403
+teenager
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403
+teenager off
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:403
+  Kid and Mom: post: no:403
+  Kid and Mom: react: no:403
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:403
+  Teen and Mom: post: no:403
+  Teen and Mom: react: no:403
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:403
+  Kid and Teen: post: no:403
+  Kid and Teen: react: no:403
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:403
+  Mom and Dad: post: no:403
+  Mom and Dad: react: no:403
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: no:403
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:403
+  chat with Dad, every Chat switch true: no:403
+  group with Dad, every Chat switch true: no:403
+  post, every Chat switch true: no:403
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: no:403
+teenager view
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: no:403
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: no:403
+teenager add
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403
+teenager full
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: yes
+  the family chat: post: yes
+  delete their own message: no:403
+  delete Mom's message: no:403
+  the family chat's icon: no:403
+  chat with Dad: yes
+  group with Dad: yes
+    waits for a parent: true
+    take Dad out: no:403
+  group with Kid: yes
+    waits for a parent: true
+  Mom's group: post: yes
+  Mom's group: rename: yes
+  Mom's group: add Kid: yes
+    waits for a parent: true
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: no:404
+  chat with Dad, every Chat switch true: yes
+  group with Dad, every Chat switch true: yes
+    waits for a parent: true
+    take Dad out: no:403
+  post, every Chat switch true: yes
+  delete their own message, every Chat switch true: yes
+  chat with Dad, every Chat switch false: no:403
+  group with Dad, every Chat switch false: no:403
+  post, every Chat switch false: yes
+  delete their own message, every Chat switch false: no:403

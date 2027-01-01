@@ -291,15 +291,15 @@ func TestPresetFollowsChanges(t *testing.T) {
 		}
 	}
 	s.mu.Lock()
-	s.d.Members["rowan"].Overrides = map[string]string{"chat/supervised": OverrideAllow, "thereabouts/view": OverrideDeny}
+	s.d.Members["rowan"].Overrides = map[string]string{"chat/moderate": OverrideAllow, "thereabouts/view": OverrideDeny}
 	s.mu.Unlock()
 	_, err := s.SetKidSettings("rowan", "", map[string]string{"thereabouts": LevelFull, "meals": LevelView}, nil, nil)
 	must(err)
-	is("rowan", PresetOlderChild, map[string]string{"chat/supervised": OverrideAllow,
+	is("rowan", PresetOlderChild, map[string]string{"chat/moderate": OverrideAllow,
 		"meals/edit_plan": OverrideDeny, "meals/edit_pantry": OverrideDeny, "meals/create": OverrideDeny, "meals/edit_own": OverrideDeny, "meals/edit_shared": OverrideDeny})
 	_, err = s.SetKidSettings("rowan", "teen", nil, nil, nil)
 	must(err)
-	is("rowan", PresetTeenager, map[string]string{"chat/supervised": OverrideAllow})
+	is("rowan", PresetTeenager, map[string]string{"chat/moderate": OverrideAllow})
 	must(s.SetAccess("willow", AccessGrandparent, true))
 	is("willow", PresetGrandparent, nil)
 	must(s.SetAccess("willow", AccessOlderChild, true))
@@ -403,7 +403,7 @@ func TestCodeAsksRealPermissions(t *testing.T) {
 }
 
 // movedAreas: the modules that ask Decide.
-var movedAreas = []string{"thereabouts", "chores", "routines", "todos", "calendar", "meals", "profiles", "homestead", "maintenance", "garage", "fuel", "meetings", "progress", "ledger", "weatheralerts", "display", "screentime", "agents", "api", "board", "feed"}
+var movedAreas = []string{"thereabouts", "chores", "routines", "todos", "calendar", "meals", "profiles", "homestead", "maintenance", "garage", "fuel", "meetings", "progress", "ledger", "weatheralerts", "display", "screentime", "agents", "api", "board", "feed", "chat"}
 
 // A display has in each moved module what it had before, at every level.
 func TestScreenKeepsAccess(t *testing.T) {
@@ -419,6 +419,9 @@ func TestScreenKeepsAccess(t *testing.T) {
 		}
 		eachPermission(func(area policyArea, act policyAction, id string) {
 			if !slices.Contains(movedAreas, area.ID) || act.AdminOnly {
+				return
+			}
+			if policyDecided[id] != nil {
 				return
 			}
 			want := today[id](&m)

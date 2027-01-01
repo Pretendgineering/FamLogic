@@ -506,7 +506,7 @@ func (s *Server) handleTranscribe(w http.ResponseWriter, r *http.Request, me *Me
 		writeError(w, http.StatusServiceUnavailable, "speech to text isn't available on this server")
 		return
 	}
-	if !me.can("voice") {
+	if !me.may("chat/voice") {
 		writeError(w, http.StatusForbidden, "a parent has switched talking off for you")
 		return
 	}

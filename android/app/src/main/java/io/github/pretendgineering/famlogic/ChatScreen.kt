@@ -144,7 +144,8 @@ object ChatState {
 
 /**
  * Chat (the chat module): the family chat, group chats and one-to-one chats.
- * Parents also see their children's chats, read only ("Watching").
+ * Parents also see the chats their children are in, to manage and, where that's switched on for
+ * a child, to read ("Watching").
  */
 @Composable
 fun ChatScreen(prefs: Prefs, openRequest: String?, onOpenHandled: () -> Unit) {
@@ -297,13 +298,14 @@ private fun ConversationList(
             }
         }
         val gap = remember { Animatable(0f) }
+        val notice = ChatPrivacy.listNotice(prefs.role == "child", prefs.serverFeatures, Access.can("chat_supervised"))
         LaunchedEffect(expanded) {
             if (expanded != null) {
                 if (shownPanel != null && shownPanel != expanded) gap.animateTo(0f, tween(180))
                 shownPanel = expanded
                 val index = convs?.indexOfFirst { it.id == expanded } ?: -1
                 // The rows above slide up: the opened chat's row moves to the top.
-                launch { if (index >= 0) listState.animateScrollToItem(index + if (prefs.role == "child") 1 else 0) }
+                launch { if (index >= 0) listState.animateScrollToItem(index + if (notice != null) 1 else 0) }
                 gap.animateTo(1f, spring(dampingRatio = 0.82f, stiffness = 320f))
             } else if (shownPanel != null) {
                 gap.animateTo(0f, tween(220))
@@ -312,10 +314,10 @@ private fun ConversationList(
         }
         // While a chat is open the list holds still, its name pinned at the top.
         LazyColumn(Modifier.fillMaxSize(), state = listState, userScrollEnabled = expanded == null && shownPanel == null) {
-            if (prefs.role == "child") {
+            notice?.let {
                 item {
                     Text(
-                        "Your parents can see your chats.",
+                        it,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
@@ -475,13 +477,13 @@ private fun ConversationRow(c: ChatConversation, people: List<Member>, me: Strin
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(c.title, style = (if (big) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium).copy(fontWeight = if (selected && big) androidx.compose.ui.text.font.FontWeight.ExtraBold else null), maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                if (c.oversight) SuggestionChip(onClick = {}, label = { Text("Watching") }, modifier = Modifier.padding(start = 6.dp).heightIn(max = 26.dp))
+                if (c.oversight) SuggestionChip(onClick = {}, label = { Text(if (c.private) "Private" else "Watching") }, modifier = Modifier.padding(start = 6.dp).heightIn(max = 26.dp))
                 STATUS_LABELS[c.status]?.let { SuggestionChip(onClick = {}, label = { Text(it) }, modifier = Modifier.padding(start = 6.dp).heightIn(max = 26.dp)) }
             }
             val last = c.last
             val who = if (last != null && c.kind != "direct") (if (last.sender == me) "You" else people.find { it.id == last.sender }?.name ?: "") + ": " else ""
             Text(
-                if (last == null) (if (Access.younger) "Say hi" else "No messages yet") else who + last.text.ifEmpty { "Photo" },
+                if (c.private) "Only the people in it can read it" else if (last == null) (if (Access.younger) "Say hi" else "No messages yet") else who + last.text.ifEmpty { "Photo" },
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -583,6 +585,7 @@ private fun ConversationView(
                 val after = if (full) 0 else messages.lastOrNull()?.id ?: 0
                 val t = api.chatThread(convId, after = after)
                 thread = t
+                if (t.conversation.private) messages.clear() // no longer theirs to read
                 if (full) {
                     messages.retainAll { m -> t.messages.any { it.id == m.id } || m.id < (t.messages.firstOrNull()?.id ?: 0) }
                     // Reactions change on messages already shown.
@@ -782,6 +785,7 @@ private fun ConversationView(
                         Text(conv?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis)
                         val sub = when {
                             conv == null -> ""
+                            conv.private -> "Only the people in it can read it"
                             conv.oversight -> "Watching: you can read this, not post"
                             conv.kind == "group" -> conv.members.mapNotNull { id -> people.find { it.id == id }?.name }.joinToString(", ")
                             conv.kind == "family" -> "Everyone in the family"
@@ -867,6 +871,10 @@ private fun ConversationView(
             banner?.let {
                 Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 16.dp, vertical = 8.dp))
+            }
+            ChatPrivacy.chatNotice(conv, prefs.role)?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             }
             error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
             // Newest at the bottom: the list is reversed.

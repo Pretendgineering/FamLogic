@@ -44,6 +44,8 @@ const PresetScreen = "screen"
 var screenPermissions = []string{
 	"display/view", "display/use", "agents/use", // it can ask Steward, with its own permissions
 	"board/view", "feed/view",
+	// Chat is off on a screen until it's given a level. What's said there isn't anyone's own.
+	"chat/supervised",
 	"thereabouts/view", "thereabouts/edit_places",
 	"thereabouts/sos", // no screen sends one today, but the server never stands in the way of one
 	"calendar/view",
@@ -165,7 +167,7 @@ var policyAreas = []policyArea{
 		{ID: "supervise", Means: "Read the chats of children who are supervised", Presets: presetsParents},
 		// The owner's decision of 30 December 2026: on for younger children; for older children and
 		// teenagers off until it's set for that child, who is always told.
-		{ID: "supervised", Means: "Their own chats can be read by a parent", Presets: presetsYounger, Personal: true},
+		{ID: "supervised", Means: "Their own chats can be read by a parent", Presets: presetsYounger, Personal: true, Apart: true},
 	}},
 	{"calendar", "Calendar", []policyAction{
 		{ID: "view", Means: "See the calendar", Presets: presetsAll},

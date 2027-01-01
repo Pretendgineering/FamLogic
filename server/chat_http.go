@@ -27,6 +27,10 @@ type convView struct {
 	Last      *Message `json:"last,omitempty"`
 	Unread    int      `json:"unread"`
 	Oversight bool     `json:"oversight,omitempty"` // a parent looking at a child's chat: read only
+	// Private: a parent sees that this child's chat is there, but not its messages.
+	Private bool `json:"private,omitempty"`
+	// Supervised: parents who aren't in this chat can read it (see supervised).
+	Supervised bool `json:"supervised,omitempty"`
 }
 
 // chatUsers are the people who use the app (everyone but non-users), by id.
@@ -44,24 +48,44 @@ func (s *Server) chatUsers() ([]string, map[string]Member) {
 	return ids, byID
 }
 
-// access says whether someone can post in a conversation, or (parents) only read it.
-// Pending and paused chats are read only for everyone; blocked ones are hidden from the children in them.
-func access(me *Member, conv *Conversation, people map[string]Member) (post, read bool) {
+// chatAccess is what someone may do with one conversation.
+type chatAccess struct {
+	post bool
+	read bool // its messages, photos and recordings
+	// see: it's in their list, with who's in it. A parent sees every chat with a child in it, to
+	// say yes to it, pause it or block it, even one whose messages they can't read.
+	see bool
+}
+
+// access says what someone may do with a conversation. Pending and paused chats are read only for
+// everyone; blocked ones are hidden from the children in them.
+func access(me *Member, conv *Conversation, people map[string]Member) chatAccess {
 	if slices.Contains(conv.Members, me.ID) {
 		if conv.Status == ChatBlocked && me.role() == RoleChild {
-			return false, false
+			return chatAccess{}
 		}
-		// A child whose parents set Chat to "view only" reads but doesn't post.
-		return conv.Status == "" && levelAtLeast(me.level("chat"), LevelAdd), true
+		return chatAccess{post: conv.Status == "" && me.may("chat/send"), read: true, see: true}
 	}
-	if me.role() == RoleParent {
-		for _, id := range conv.Members {
-			if m, ok := people[id]; ok && m.role() == RoleChild {
-				return false, true // parents can see their children's chats
-			}
+	read := me.may("chat/supervise") && supervised(conv, people)
+	return chatAccess{read: read, see: read || me.may("chat/moderate") && hasChild(conv, people)}
+}
+
+// supervised: whether parents who aren't in this chat can read it, because a child in it has that
+// switched on. Everyone in the chat is told (convView.Supervised).
+func supervised(conv *Conversation, people map[string]Member) bool {
+	for _, id := range conv.Members {
+		if m, ok := people[id]; ok && m.may("chat/supervised") {
+			return true
 		}
 	}
-	return false, false
+	return false
+}
+
+// consoleAccess is the main admin's (the admin password): every chat, read only, except that a
+// child's is theirs to read only when a parent's would be. Otherwise a child told that parents
+// can't read their chats would be told wrong.
+func consoleAccess(conv *Conversation, people map[string]Member) chatAccess {
+	return chatAccess{read: conv.Kind == ConvFamily || !hasChild(conv, people) || supervised(conv, people), see: true}
 }
 
 func titleFor(conv *Conversation, viewerID string, people map[string]Member) string {
@@ -85,12 +109,16 @@ func titleFor(conv *Conversation, viewerID string, people map[string]Member) str
 	return strings.Join(names, " & ")
 }
 
-func (s *Server) view(conv *Conversation, viewerID string, oversight bool, people map[string]Member) convView {
-	v := convView{Conversation: *conv, Title: titleFor(conv, viewerID, people), Oversight: oversight}
+func (s *Server) view(conv *Conversation, viewerID string, a chatAccess, people map[string]Member) convView {
+	oversight := !a.post
+	v := convView{Conversation: *conv, Title: titleFor(conv, viewerID, people), Oversight: oversight, Private: !a.read,
+		Supervised: conv.Kind != ConvFamily && supervised(conv, people)}
 	if oversight && conv.Kind == ConvDirect {
 		v.Title = titleFor(conv, "", people) // "Sam & Alex"
 	}
-	v.Last, _ = s.chat.Last(conv.ID)
+	if a.read {
+		v.Last, _ = s.chat.Last(conv.ID)
+	}
 	if !oversight && viewerID != "" {
 		v.Unread, _ = s.chat.Unread(conv.ID, viewerID)
 	}
@@ -126,7 +154,7 @@ func (s *Server) chatReady(w http.ResponseWriter) bool {
 	return true
 }
 
-// handleChatList: the conversations someone is in, plus (for parents) their children's.
+// handleChatList: the conversations someone is in, plus (for parents) those with a child in them.
 func (s *Server) handleChatList(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.chatReady(w) {
 		return
@@ -146,38 +174,45 @@ func (s *Server) handleChatList(w http.ResponseWriter, r *http.Request, me *Memb
 	}
 	out := []convView{}
 	for i := range all {
-		if post, read := access(me, &all[i], people); read {
-			out = append(out, s.view(&all[i], me.ID, !post, people))
+		if a := access(me, &all[i], people); a.see {
+			out = append(out, s.view(&all[i], me.ID, a, people))
 		}
 	}
 	sortViews(out)
 	writeJSON(w, http.StatusOK, map[string]any{"conversations": out})
 }
 
-func (s *Server) loadConv(w http.ResponseWriter, r *http.Request, me *Member) (*Conversation, map[string]Member, bool, bool) {
+// loadConv finds the chat in the request's path, if they can see it. The messages need access.read.
+func (s *Server) loadConv(w http.ResponseWriter, r *http.Request, me *Member) (*Conversation, map[string]Member, chatAccess, bool) {
 	if !kidChatOK(w, me) {
-		return nil, nil, false, false
+		return nil, nil, chatAccess{}, false
 	}
 	users, people := s.chatUsers()
 	conv, err := s.chat.conversation(r.PathValue("id"), users)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "no such conversation")
-		return nil, nil, false, false
+		return nil, nil, chatAccess{}, false
 	}
-	post, read := access(me, conv, people)
-	if !read {
+	a := access(me, conv, people)
+	if !a.see {
 		writeError(w, http.StatusNotFound, "no such conversation")
-		return nil, nil, false, false
+		return nil, nil, chatAccess{}, false
 	}
-	return conv, people, post, true
+	return conv, people, a, true
 }
 
 func (s *Server) handleChatMessages(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.chatReady(w) {
 		return
 	}
-	conv, people, post, ok := s.loadConv(w, r, me)
+	conv, people, a, ok := s.loadConv(w, r, me)
 	if !ok {
+		return
+	}
+	if !a.read { // the chat itself, for a parent to manage, and nothing said in it
+		writeJSON(w, http.StatusOK, map[string]any{
+			"conversation": s.view(conv, me.ID, a, people), "messages": []Message{}, "reads": map[string]int64{}, "canPost": false, "typing": []string{},
+		})
 		return
 	}
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
@@ -190,7 +225,7 @@ func (s *Server) handleChatMessages(w http.ResponseWriter, r *http.Request, me *
 	}
 	reads, _ := s.chat.Reads(conv.ID)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"conversation": s.view(conv, me.ID, !post, people), "messages": msgs, "reads": reads, "canPost": post,
+		"conversation": s.view(conv, me.ID, a, people), "messages": msgs, "reads": reads, "canPost": a.post,
 		"typing": s.typing.who(conv.ID, me.ID),
 	})
 }
@@ -199,18 +234,18 @@ func (s *Server) handleChatPost(w http.ResponseWriter, r *http.Request, me *Memb
 	if !s.chatReady(w) {
 		return
 	}
-	conv, people, post, ok := s.loadConv(w, r, me)
+	conv, people, a, ok := s.loadConv(w, r, me)
 	if !ok {
 		return
 	}
-	if !post {
+	if !a.post {
 		switch {
 		case slices.Contains(conv.Members, me.ID) && conv.Status == ChatPending:
 			writeError(w, http.StatusForbidden, "this group is waiting for a parent to say yes")
 		case slices.Contains(conv.Members, me.ID) && conv.Status != "":
 			writeError(w, http.StatusForbidden, "a parent has paused this chat")
 		default:
-			writeError(w, http.StatusForbidden, "you can read this chat, but not post in it")
+			writeError(w, http.StatusForbidden, "you can't post in this chat")
 		}
 		return
 	}
@@ -241,7 +276,7 @@ func (s *Server) handleChatPost(w http.ResponseWriter, r *http.Request, me *Memb
 			audioMs = max(0, min(audioMs, 5*60_000))
 		}
 		if f, _, err := r.FormFile("photo"); err == nil {
-			if !me.can("chat_photos") {
+			if !me.may("chat/send_photo") {
 				f.Close()
 				writeError(w, http.StatusForbidden, "sending photos is switched off for you")
 				return
@@ -329,7 +364,7 @@ func (s *Server) handleChatRead(w http.ResponseWriter, r *http.Request, me *Memb
 	if !s.chatReady(w) {
 		return
 	}
-	conv, _, post, ok := s.loadConv(w, r, me)
+	conv, _, a, ok := s.loadConv(w, r, me)
 	if !ok {
 		return
 	}
@@ -339,7 +374,7 @@ func (s *Server) handleChatRead(w http.ResponseWriter, r *http.Request, me *Memb
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if post { // parents looking in don't leave read receipts
+	if a.post { // parents looking in don't leave read receipts
 		s.chat.MarkRead(conv.ID, me.ID, body.UpTo)
 		s.bursts.read(me.ID, conv.ID, body.UpTo)
 	}
@@ -360,7 +395,7 @@ func (s *Server) handleChatDirect(w http.ResponseWriter, r *http.Request, me *Me
 	if !kidChatOK(w, me) {
 		return
 	}
-	if !me.can("chat_start") && !me.can("chat_everyone") { // the people already in their list
+	if !me.may("chat/start") && !me.may("chat/start_everyone") { // the people already in their list
 		writeError(w, http.StatusForbidden, "ask a parent to start a new chat")
 		return
 	}
@@ -384,7 +419,7 @@ func (s *Server) writeConv(w http.ResponseWriter, id string, me *Member, people 
 		writeError(w, http.StatusInternalServerError, "could not read the chat")
 		return
 	}
-	writeJSON(w, http.StatusOK, s.view(conv, me.ID, false, people))
+	writeJSON(w, http.StatusOK, s.view(conv, me.ID, chatAccess{post: true, read: access(me, conv, people).read, see: true}, people))
 }
 
 func cleanGroupName(n string) (string, bool) {
@@ -430,13 +465,13 @@ func (s *Server) handleChatCreateGroup(w http.ResponseWriter, r *http.Request, m
 	if !kidChatOK(w, me) {
 		return
 	}
-	if !me.can("chat_start") {
+	if !me.may("chat/start") {
 		writeError(w, http.StatusForbidden, "ask a parent to start a new group")
 		return
 	}
 	// A group with a child in it starts once a parent says yes, unless a parent made it.
 	status := ""
-	if me.role() != RoleParent && hasChild(&Conversation{Members: append([]string{me.ID}, members...)}, people) {
+	if !me.may("chat/moderate") && hasChild(&Conversation{Members: append([]string{me.ID}, members...)}, people) {
 		status = ChatPending
 	}
 	id, err := s.chat.CreateGroup(me.ID, name, members, status)
@@ -460,7 +495,7 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 	if !s.chatReady(w) {
 		return
 	}
-	conv, people, post, ok := s.loadConv(w, r, me)
+	conv, people, a, ok := s.loadConv(w, r, me)
 	if !ok {
 		return
 	}
@@ -483,7 +518,7 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 			writeError(w, http.StatusBadRequest, "chats are read aloud in each sender's own voice; an admin sets each person's in Family")
 			return
 		}
-		if !post || !slices.Contains(conv.Members, me.ID) {
+		if !a.post {
 			writeError(w, http.StatusForbidden, "only people in a chat can change it")
 			return
 		}
@@ -496,10 +531,10 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 	// The icon: the family chat's is the parents' to choose; a group's, anyone in it.
 	if body.Emoji != nil || body.Color != nil {
 		switch {
-		case conv.Kind == ConvFamily && me.role() != RoleParent:
+		case conv.Kind == ConvFamily && !me.may("chat/moderate"):
 			writeError(w, http.StatusForbidden, "parents choose the family chat's icon")
 			return
-		case conv.Kind == ConvGroup && (!post || !slices.Contains(conv.Members, me.ID)):
+		case conv.Kind == ConvGroup && !a.post:
 			writeError(w, http.StatusForbidden, "only people in a group can change its icon")
 			return
 		case conv.Kind == ConvDirect:
@@ -533,7 +568,7 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 		return
 	}
 	// While a group waits for a parent, or a parent has paused it, people can only leave.
-	if !post && (body.Name != nil || len(body.Add) > 0 || slices.ContainsFunc(body.Remove, func(id string) bool { return id != me.ID })) {
+	if !a.post && (body.Name != nil || len(body.Add) > 0 || slices.ContainsFunc(body.Remove, func(id string) bool { return id != me.ID })) {
 		writeError(w, http.StatusForbidden, "a parent needs to say yes before this group can change")
 		return
 	}
@@ -562,7 +597,7 @@ func (s *Server) handleChatUpdateGroup(w http.ResponseWriter, r *http.Request, m
 		}
 	}
 	for _, id := range body.Remove {
-		if id != me.ID && conv.CreatedBy != me.ID && me.role() != RoleParent {
+		if id != me.ID && conv.CreatedBy != me.ID && !me.may("chat/moderate") {
 			writeError(w, http.StatusForbidden, "only the group's creator or a parent can remove someone")
 			return
 		}
@@ -595,19 +630,19 @@ func (s *Server) handleChatMedia(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !s.session(r).Owner {
+	users, people := s.chatUsers()
+	conv, err := s.chat.conversation(convID, users)
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	if !s.session(r).Owner || !consoleAccess(conv, people).read {
 		me := s.requestMember(r)
 		if me == nil {
 			writeError(w, http.StatusUnauthorized, "please sign in")
 			return
 		}
-		users, people := s.chatUsers()
-		conv, err := s.chat.conversation(convID, users)
-		if err != nil {
-			http.NotFound(w, r)
-			return
-		}
-		if _, read := access(me, conv, people); !read {
+		if !access(me, conv, people).read {
 			http.NotFound(w, r)
 			return
 		}
@@ -640,7 +675,7 @@ func (s *Server) handleAdminChatList(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []convView{}
 	for i := range all {
-		out = append(out, s.view(&all[i], "", true, people))
+		out = append(out, s.view(&all[i], "", consoleAccess(&all[i], people), people))
 	}
 	sortViews(out)
 	writeJSON(w, http.StatusOK, map[string]any{"conversations": out})
@@ -657,6 +692,11 @@ func (s *Server) handleAdminChatMessages(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusNotFound, "no such conversation")
 		return
 	}
+	a := consoleAccess(conv, people)
+	if !a.read {
+		writeJSON(w, http.StatusOK, map[string]any{"conversation": s.view(conv, "", a, people), "messages": []Message{}, "reads": map[string]int64{}, "canPost": false})
+		return
+	}
 	before, _ := strconv.ParseInt(r.URL.Query().Get("before"), 10, 64)
 	msgs, err := s.chat.Messages(conv.ID, before, 0, 0)
 	if err != nil {
@@ -664,7 +704,7 @@ func (s *Server) handleAdminChatMessages(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	reads, _ := s.chat.Reads(conv.ID)
-	writeJSON(w, http.StatusOK, map[string]any{"conversation": s.view(conv, "", true, people), "messages": msgs, "reads": reads, "canPost": false})
+	writeJSON(w, http.StatusOK, map[string]any{"conversation": s.view(conv, "", a, people), "messages": msgs, "reads": reads, "canPost": false})
 }
 
 // openChat opens chat.db next to the data file. Without it the server still runs; chat says it's unavailable.
@@ -684,12 +724,12 @@ func (s *Server) handleChatReact(w http.ResponseWriter, r *http.Request, me *Mem
 	if !s.chatReady(w) {
 		return
 	}
-	conv, people, post, ok := s.loadConv(w, r, me)
+	conv, people, a, ok := s.loadConv(w, r, me)
 	if !ok {
 		return
 	}
-	if !post {
-		writeError(w, http.StatusForbidden, "you can read this chat, but not react in it")
+	if !a.post {
+		writeError(w, http.StatusForbidden, "you can't react in this chat")
 		return
 	}
 	var body struct {
@@ -724,8 +764,8 @@ func (s *Server) handleChatTyping(w http.ResponseWriter, r *http.Request, me *Me
 	if !s.chatReady(w) {
 		return
 	}
-	conv, _, post, ok := s.loadConv(w, r, me)
-	if !ok || !post {
+	conv, _, a, ok := s.loadConv(w, r, me)
+	if !ok || !a.post {
 		if ok {
 			w.WriteHeader(http.StatusNoContent)
 		}
@@ -753,7 +793,7 @@ func (s *Server) handleChatSearch(w http.ResponseWriter, r *http.Request, me *Me
 	}
 	ids := []string{}
 	for i := range all {
-		if _, read := access(me, &all[i], people); read {
+		if access(me, &all[i], people).read {
 			ids = append(ids, all[i].ID)
 		}
 	}
@@ -811,15 +851,15 @@ func (s *Server) handleChatPhoto(w http.ResponseWriter, r *http.Request, me *Mem
 	if !s.chatReady(w) {
 		return
 	}
-	conv, people, post, ok := s.loadConv(w, r, me)
+	conv, people, a, ok := s.loadConv(w, r, me)
 	if !ok {
 		return
 	}
 	switch {
-	case conv.Kind == ConvFamily && me.role() != RoleParent:
+	case conv.Kind == ConvFamily && !me.may("chat/moderate"):
 		writeError(w, http.StatusForbidden, "parents choose the family chat's icon")
 		return
-	case conv.Kind == ConvGroup && (!post || !slices.Contains(conv.Members, me.ID)):
+	case conv.Kind == ConvGroup && !a.post:
 		writeError(w, http.StatusForbidden, "only people in a group can change its icon")
 		return
 	case conv.Kind == ConvDirect:
