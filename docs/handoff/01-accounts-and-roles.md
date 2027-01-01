@@ -102,3 +102,12 @@ Also decided 30 Dec 22:54: the family's prototype data is light test use, so mig
 - **Same access, proven:** `TestConversionKeepsAccess` compares every permission with today's checks, for each child preset with every module at every level and every switch both ways. Two differences are intended: a child's SOS can't be denied (F6), and a module that's off for a child is all off (today adding a fence with Map off, and removing their own tracker with Progress Tracker off, still work).
 - **When Chat moves over:** parents read every child's chats today. `chat/supervised` follows F1, so older children's and teenagers' chats stop being readable by default then, unless it's switched on for that child. Tell the owner before that ships.
 - The console's access summary (Family, then a person) says their preset and what's added to it or taken from it. Read-only.
+
+## H. Step 5: modules that ask `Decide`
+How a module moves:
+1. Write its routes into `access_matrix_test.go` and record the table in `testdata/access/<module>.txt` with `RECORD_ACCESS=1`, **before changing anything**. It asks the real routes as a parent, grandparent, admin, the console, an agent's key, a display, and each kind of child at every level.
+2. Replace its checks with `me.may("area/action")` and delete the old ones. In `policy_test.go`, write the old rule out where it used a deleted function.
+3. Add what a family display may do there to `screenPermissions`, and the module to `movedAreas` in `policy_people_test.go`.
+4. The table must be unchanged, apart from differences the owner has agreed to.
+
+- **Chores** (1 Jan 2027): moved, table unchanged. Parents are still found by role for who *hears* that a chore is done or a reward asked for: that's who is told, not who may do something.

@@ -50,25 +50,12 @@ func (s *Store) ChoreEvents(to []string, e Event) {
 
 // ---- who may do what
 
-// choresLevel is this person's access to Chores ("off" if the family doesn't have it).
-func (s *Server) choresLevel(me *Member) string {
-	if !s.store.Modules().Enabled["chores"] {
-		return LevelOff
-	}
-	return me.level("chores")
-}
-
-// canEditChores: adults, and children a parent has given "Full".
-func (s *Server) canEditChores(me *Member) bool {
-	return isAdult(me) || levelAtLeast(s.choresLevel(me), LevelFull)
-}
-
 func (s *Server) choreSetup(w http.ResponseWriter, me *Member) bool {
 	if s.chores == nil {
 		writeError(w, http.StatusServiceUnavailable, "chores need the notes vault, which isn't available on this server")
 		return false
 	}
-	if s.choresLevel(me) == LevelOff {
+	if !me.may("chores/view") {
 		writeError(w, http.StatusForbidden, "Chores isn't switched on for you")
 		return false
 	}
@@ -152,8 +139,8 @@ func (s *Server) handleChores(w http.ResponseWriter, r *http.Request, me *Member
 		return
 	}
 	// A younger child sees only the chores given to them by name: "everyone" leaves them out
-	// (unless an admin gave them Chores in full; see assignedOnly).
-	if assignedOnly(me, "chores") {
+	// (unless an admin gave them Chores in full).
+	if !me.may("chores/view_all") {
 		mine := list[:0:0]
 		for _, c := range list {
 			if slices.Contains(c.Who, me.ID) {
@@ -174,7 +161,7 @@ func (s *Server) handleChores(w http.ResponseWriter, r *http.Request, me *Member
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"chores": list, "stars": stars, "today": today(),
-		"canEdit": s.canEditChores(me), "level": s.choresLevel(me)})
+		"canEdit": me.may("chores/edit_shared"), "level": me.levelWord("chores", "create_own", "edit_shared")})
 }
 
 // POST /api/chores: a new chore. Children allowed to "add" may only make their own.
@@ -195,9 +182,9 @@ func (s *Server) handleCreateChore(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
-	if !s.canEditChores(me) {
+	if !me.may("chores/create_shared") {
 		own := in.Who != nil && len(*in.Who) == 1 && (*in.Who)[0] == me.ID
-		if !levelAtLeast(s.choresLevel(me), LevelAdd) || !own {
+		if !me.may("chores/create_own") || !own {
 			writeError(w, http.StatusForbidden, "you can only add chores for yourself")
 			return
 		}
@@ -224,7 +211,7 @@ func (s *Server) handleUpdateChore(w http.ResponseWriter, r *http.Request, me *M
 	if !s.choreSetup(w, me) {
 		return
 	}
-	if !s.canEditChores(me) {
+	if !me.may("chores/edit_shared") {
 		writeError(w, http.StatusForbidden, "only a parent can change chores")
 		return
 	}
@@ -268,7 +255,7 @@ func (s *Server) handleArchiveChore(w http.ResponseWriter, r *http.Request, me *
 	if !s.choreSetup(w, me) {
 		return
 	}
-	if !s.canEditChores(me) {
+	if !me.may("chores/edit_shared") {
 		writeError(w, http.StatusForbidden, "only a parent can remove chores")
 		return
 	}
@@ -321,7 +308,7 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 	people := s.chorePeople()
 	by := me
 	if body.By != "" && body.By != me.ID {
-		if !actsForFamily(me) {
+		if !me.may("chores/complete_others") {
 			writeError(w, http.StatusForbidden, "you can only tick off your own chores")
 			return
 		}
@@ -338,11 +325,11 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusNotFound, "no such chore")
 		return
 	}
-	if !actsForFamily(me) && !list[i].forAnyone() && !slices.Contains(list[i].Who, me.ID) {
+	if !me.may("chores/complete_others") && !list[i].forAnyone() && !slices.Contains(list[i].Who, me.ID) {
 		writeError(w, http.StatusForbidden, "that chore is someone else's")
 		return
 	}
-	if !mayTick(me, "chores", list[i].Who) {
+	if !me.may("chores/complete") || (!me.may("chores/view_all") && !slices.Contains(list[i].Who, me.ID)) {
 		writeError(w, http.StatusForbidden, "that chore isn't given to you; ask a grown-up")
 		return
 	}
@@ -391,7 +378,7 @@ func (s *Server) handleChoreUndo(w http.ResponseWriter, r *http.Request, me *Mem
 			return
 		}
 	}
-	if !actsForFamily(me) {
+	if !me.may("chores/complete_others") {
 		list, _ := s.chores.list(people, false)
 		mine := false
 		for _, c := range list {
@@ -433,7 +420,7 @@ func (s *Server) handleChoreUndo(w http.ResponseWriter, r *http.Request, me *Mem
 
 // POST /api/members/{id}/stars {add?, set?}: a parent gives, spends or resets stars.
 func (s *Server) handleStars(w http.ResponseWriter, r *http.Request, me *Member) {
-	if me.role() != RoleParent {
+	if !me.may("chores/adjust_points") {
 		writeError(w, http.StatusForbidden, "only a parent can change stars")
 		return
 	}

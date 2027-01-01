@@ -177,7 +177,7 @@ func (s *Server) handleRewards(w http.ResponseWriter, r *http.Request, me *Membe
 			rewards[i].Who = []string{}
 		}
 	}
-	if !s.canEditChores(me) {
+	if !me.may("chores/manage_rewards") {
 		asks = slices.DeleteFunc(asks, func(a RewardAsk) bool { return a.MemberID != me.ID })
 		// A child sees the rewards that are for them.
 		rewards = slices.DeleteFunc(rewards, func(r Reward) bool { return len(r.Who) > 0 && !slices.Contains(r.Who, me.ID) })
@@ -185,17 +185,17 @@ func (s *Server) handleRewards(w http.ResponseWriter, r *http.Request, me *Membe
 	slices.Reverse(asks) // newest first
 	// Deductions: everyone sees the ones for them, so the house rules are no surprise.
 	habits := s.store.Habits()
-	if !s.canEditChores(me) {
+	if !me.may("chores/manage_rewards") {
 		habits = slices.DeleteFunc(habits, func(h Habit) bool { return len(h.Who) > 0 && !slices.Contains(h.Who, me.ID) })
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"rewards": rewards, "asks": asks, "canEdit": s.canEditChores(me), "habits": habits, "canDeduct": mayChangePoints(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"rewards": rewards, "asks": asks, "canEdit": me.may("chores/manage_rewards"), "habits": habits, "canDeduct": me.may("chores/adjust_points")})
 }
 
 func (s *Server) handleAddReward(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.choreSetup(w, me) {
 		return
 	}
-	if !s.canEditChores(me) {
+	if !me.may("chores/manage_rewards") {
 		writeError(w, http.StatusForbidden, "only parents set rewards")
 		return
 	}
@@ -219,7 +219,7 @@ func (s *Server) handleUpdateReward(w http.ResponseWriter, r *http.Request, me *
 	if !s.choreSetup(w, me) {
 		return
 	}
-	if !s.canEditChores(me) {
+	if !me.may("chores/manage_rewards") {
 		writeError(w, http.StatusForbidden, "only parents set rewards")
 		return
 	}
@@ -242,7 +242,7 @@ func (s *Server) handleDeleteReward(w http.ResponseWriter, r *http.Request, me *
 	if !s.choreSetup(w, me) {
 		return
 	}
-	if !s.canEditChores(me) {
+	if !me.may("chores/manage_rewards") {
 		writeError(w, http.StatusForbidden, "only parents set rewards")
 		return
 	}
@@ -256,6 +256,10 @@ func (s *Server) handleDeleteReward(w http.ResponseWriter, r *http.Request, me *
 // POST /api/rewards/{id}/ask: a child (or anyone with stars) asks for a reward.
 func (s *Server) handleAskReward(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.choreSetup(w, me) {
+		return
+	}
+	if !me.may("chores/request_reward") {
+		writeError(w, http.StatusForbidden, "ask a parent about rewards")
 		return
 	}
 	a, err := s.store.AskReward(r.PathValue("id"), me.ID)
@@ -279,7 +283,7 @@ func (s *Server) handleAnswerAsk(approve bool) deviceHandler {
 		if !s.choreSetup(w, me) {
 			return
 		}
-		if !s.canEditChores(me) || !isAdult(me) {
+		if !me.may("chores/approve_reward") {
 			writeError(w, http.StatusForbidden, "a parent answers these")
 			return
 		}

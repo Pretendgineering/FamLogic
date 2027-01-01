@@ -19,8 +19,8 @@ var policyPeople = []struct {
 	{PresetYoungerChild, Member{ID: "willow", Name: "Willow Cedar", Role: RoleChild}},
 }
 
-// policyToday answers each permission the way the server does today, by asking the same checks
-// its handlers do. Every permission is here, or in policyDecided or AdminOnly.
+// policyToday answers each permission by the rules from before Decide: the checks the handlers
+// still ask, or for a module that has moved, what they were (TestChoresAccess has its routes). Every permission is here, or in policyDecided or AdminOnly.
 func policyToday(s *Server) map[string]func(m *Member) bool {
 	anyone := func(*Member) bool { return true }
 	parent := func(m *Member) bool { return m.role() == RoleParent }
@@ -28,6 +28,7 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 	level := func(module, want string) func(*Member) bool {
 		return func(m *Member) bool { return levelAtLeast(m.level(module), want) }
 	}
+	choresFull := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("chores"), LevelFull) }
 	return map[string]func(m *Member) bool{
 		"thereabouts/view":               can("map"),
 		"thereabouts/edit_places":        anyone, // anyone in the fence's group (mayEditPlaceLocked)
@@ -80,14 +81,14 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"chores/complete":        func(m *Member) bool { return mayTick(m, "chores", []string{m.ID}) },
 		"chores/complete_others": actsForFamily,
 		"chores/create_own":      level("chores", LevelAdd),
-		"chores/create_shared":   s.canEditChores,
-		"chores/edit_shared":     s.canEditChores,
+		"chores/create_shared":   choresFull,
+		"chores/edit_shared":     choresFull,
 		"chores/trade":           func(m *Member) bool { return m.role() == RoleChild },
 		"chores/undo_trade":      parent,
 		"chores/request_reward":  level("chores", LevelView),
-		"chores/approve_reward":  func(m *Member) bool { return s.canEditChores(m) && isAdult(m) },
-		"chores/manage_rewards":  s.canEditChores,
-		"chores/adjust_points":   mayChangePoints,
+		"chores/approve_reward":  isAdult,
+		"chores/manage_rewards":  choresFull,
+		"chores/adjust_points":   parent,
 
 		"routines/view":            level("routines", LevelView),
 		"routines/view_all":        func(m *Member) bool { return !assignedOnly(m, "routines") },

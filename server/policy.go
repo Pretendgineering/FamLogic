@@ -5,9 +5,10 @@ import "slices"
 // The policy core: what each kind of person may do in each module, in one table, and one
 // function (Decide) that answers "may they?" and says which rule gave the answer.
 //
-// Nothing asks it yet, though everyone has a preset and overrides (policy_people.go). The modules still ask level(), can() and role() (kids.go, roles.go);
-// they move over one at a time. Until then policy_test.go keeps this table equal to what those
-// checks answer today. See docs/handoff/01-accounts-and-roles.md.
+// A module asks with me.may("chores/complete") (policy_people.go). The modules move over one at a
+// time; those that haven't still ask level(), can() and role() (kids.go, roles.go), and
+// policy_test.go keeps this table equal to what those answer. Moved so far: Chores.
+// See docs/handoff/01-accounts-and-roles.md.
 //
 // How it works:
 //   - A permission is an area and an action, written "chores/create_own". An area is a module
@@ -33,6 +34,24 @@ const (
 
 var policyPresets = []string{PresetAdult, PresetTeenager, PresetOlderChild, PresetYoungerChild, PresetGrandparent, PresetFriend}
 
+// PresetScreen is a family display's: a device, not a person, so nobody is offered it and it isn't
+// stored. It looks at the family's things and ticks them off for whoever did them.
+const PresetScreen = "screen"
+
+// screenPermissions are a display's, in the modules that have moved to Decide. Which parts a screen
+// shows at all is set per screen (display_access.go).
+var screenPermissions = []string{
+	"chores/view", "chores/view_all", "chores/complete", "chores/complete_others", "chores/request_reward", "chores/trade",
+}
+
+// presetHas: whether a preset starts with this permission.
+func presetHas(preset, area string, act *policyAction) bool {
+	if preset == PresetScreen {
+		return slices.Contains(screenPermissions, area+"/"+act.ID)
+	}
+	return slices.Contains(act.Presets, preset)
+}
+
 // What an override says. No override (or "") follows the preset.
 const (
 	OverrideAllow = "allow"
@@ -56,7 +75,7 @@ type Decision struct {
 // PolicySubject is what Decide needs to know about someone.
 type PolicySubject struct {
 	// Preset is one of policyPresets. Someone without one (a family member who doesn't use the
-	// app, a family display) is granted nothing here.
+	// app) is granted nothing here. A family display's is PresetScreen.
 	Preset string
 	// Overrides: "area/action" → allow or deny.
 	Overrides map[string]string
@@ -292,7 +311,7 @@ func policyActionFor(area, action string) (act, opens *policyAction) {
 //  6. Their preset.
 func Decide(who PolicySubject, area, action string) Decision {
 	act, opens := policyActionFor(area, action)
-	if act == nil || !slices.Contains(policyPresets, who.Preset) {
+	if act == nil || !(who.Preset == PresetScreen || slices.Contains(policyPresets, who.Preset)) {
 		return Decision{false, SourceNotGranted}
 	}
 	if who.Admin && !act.Personal {
@@ -311,7 +330,7 @@ func Decide(who PolicySubject, area, action string) Decision {
 
 // decideOne: an override if there is one, else the preset.
 func (who PolicySubject) decideOne(area string, act *policyAction) Decision {
-	inPreset := slices.Contains(act.Presets, who.Preset)
+	inPreset := presetHas(who.Preset, area, act)
 	if o := who.Overrides[area+"/"+act.ID]; o != "" && !(act.Always && inPreset) {
 		return Decision{o == OverrideAllow, SourceOverride} // anything but "allow" denies
 	}

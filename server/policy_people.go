@@ -14,7 +14,7 @@ import (
 // Each person's preset and overrides (Member.Preset, Member.Overrides), worked out from what
 // already says what they can do: their role, and a child's switches (KidSettings).
 //
-// The role and the switches are still what parents change and what every check reads. Saving
+// The role and the switches are still what parents change. Saving
 // brings the preset and overrides up to date (syncPolicyLocked), so the two can't drift apart
 // while the modules move over to Decide one at a time.
 
@@ -108,16 +108,15 @@ var kidSwitchPermissions = map[string]string{
 
 // switchOverrides turns a child's switches into overrides: only where a switch says something
 // their preset doesn't, so a later change to the preset still reaches them.
-func switchOverrides(m *Member) map[string]string {
+func switchOverrides(m *Member, preset string) map[string]string {
 	out := map[string]string{}
-	preset := presetOf(m)
 	if preset == "" || m.role() != RoleChild {
 		return out
 	}
 	set := func(id string, on bool) {
 		area, action, _ := strings.Cut(id, "/")
 		act, _ := policyActionFor(area, action)
-		if act == nil || on == slices.Contains(act.Presets, preset) {
+		if act == nil || on == presetHas(preset, area, act) {
 			return
 		}
 		if act.Always && !on {
@@ -165,7 +164,7 @@ func switchGoverns(id string) bool {
 // copies of the member share it.)
 func (m *Member) syncPolicy() {
 	m.Preset = presetOf(m)
-	next := switchOverrides(m)
+	next := switchOverrides(m, m.Preset)
 	if m.Preset != "" {
 		for id, o := range m.Overrides {
 			if !switchGoverns(id) {
@@ -191,15 +190,48 @@ func (s *Store) syncPolicyLocked() {
 	}
 }
 
-// policySubject is this person as Decide sees them.
+// policySubject is this person as Decide sees them. Whoever has no preset stored gets the one
+// their role means, now: a family display, the main admin's console, an agent's key, and everyone
+// in a data file that couldn't be converted yet.
 func (m *Member) policySubject() PolicySubject {
-	return PolicySubject{Preset: m.Preset, Overrides: m.Overrides, Admin: actingAdmin(m)}
+	who := PolicySubject{Preset: m.Preset, Overrides: m.Overrides, Admin: actingAdmin(m)}
+	if who.Preset == "" {
+		who.Preset = presetOf(m)
+		if m.Display {
+			who.Preset = PresetScreen
+		}
+		who.Overrides = switchOverrides(m, who.Preset)
+	}
+	return who
+}
+
+// may says whether this person may do something: "area/action", from the catalog in policy.go.
+func (m *Member) may(permission string) bool {
+	if m == nil {
+		return false
+	}
+	area, action, _ := strings.Cut(permission, "/")
+	return Decide(m.policySubject(), area, action).Allowed
+}
+
+// levelWord is their access to a module as the apps know it (off, view, add or full), from what
+// they may do: add and full are the permissions that mean each.
+func (m *Member) levelWord(area, add, full string) string {
+	switch {
+	case !m.may(area + "/" + actionView):
+		return LevelOff
+	case m.may(area + "/" + full):
+		return LevelFull
+	case m.may(area + "/" + add):
+		return LevelAdd
+	}
+	return LevelView
 }
 
 // convertPolicy gives everyone in an older data file their preset and overrides, once, after
 // keeping a copy of the file as it was (before, its bytes) in the backups folder. If the copy
-// can't be kept nothing is converted, and it's tried again at the next start: nothing that
-// decides what people can do reads the presets yet.
+// can't be kept nothing is converted, and it's tried again at the next start: until then
+// policySubject works each person's out as it's asked.
 func (s *Store) convertPolicy(before []byte) {
 	if s.d.PolicyVersion != 0 {
 		return
