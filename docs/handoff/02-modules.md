@@ -130,3 +130,9 @@ Recommendation: step 1 immediately, step 2 gradually, starting with the smallest
   - Chores and routines aren't marked missed or ended for the time they were off.
 - Left as it was: Steward can still read and write notes in an off module's folder, because notes are the family's own files (existing tests say so). Marking an upkeep chore done still logs the service while Vehicles or Maintenance is off.
 - Not built from section D: the dependency scan (point 4) and the check of the apps against the registry (point 6).
+
+## I. What step 8 built (1 Jan 2027)
+- **Jobs** (`server/jobs.go`): everything the server does by itself is a `Job` in one list: its name, the module it belongs to (none for the daily backup, the vault's notes and the day's wrap-up), how often, and what it does. The scheduler runs a job only while its module is on and never catches up afterwards, so the jobs' own code no longer checks. Each job is made beside the code it runs.
+- **Off**: a job can say what to do instead while its module is off. Three need it: chat summaries let go of held messages, routines' ends forget what was on, and Map still deletes old trail points when their time is up.
+- The to-dos' end times were part of the chores' timer and are now a job of their own.
+- Tests: every job has an owner; nothing else in the server keeps a timer; each job follows its module's switch.

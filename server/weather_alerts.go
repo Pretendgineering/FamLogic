@@ -359,7 +359,7 @@ func inQuiet(from, to string, now time.Time) bool {
 // checkWeather: every few minutes, for everyone who switched alerts on with notifications,
 // notify new alerts once (an update of one already told isn't told again).
 func (s *Server) checkWeather(now time.Time) {
-	if strings.EqualFold(nwsBase, "off") || !s.store.ModuleOn("weatheralerts") {
+	if strings.EqualFold(nwsBase, "off") {
 		return
 	}
 	for _, m := range s.store.Members() {
@@ -427,18 +427,10 @@ func alertWhere(a WeatherAlert) string {
 	return strings.ToUpper(s[:1]) + s[1:]
 }
 
-// KeepWeather checks alerts for everyone who watches, every few minutes.
-func (s *Server) KeepWeather(ctx context.Context) {
-	t := time.NewTicker(nwsEvery)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-t.C:
-			s.checkWeather(now)
-		}
-	}
+// weatherJob checks alerts for everyone who watches, every few minutes.
+func (s *Server) weatherJob() Job {
+	return Job{Name: "weather alerts", Module: "weatheralerts", Every: nwsEvery,
+		Run: func(_ context.Context, now time.Time) { s.checkWeather(now) }}
 }
 
 // SetWeatherWatch saves what a person watches (keeping what they've been told).

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"regexp"
 	"strings"
 	"testing"
@@ -250,7 +251,7 @@ func TestMapOffStopsItsAlerts(t *testing.T) {
 	}
 	at := time.Date(2030, 1, 7, 8, 50, 0, 0, time.Local)
 	missed := func() int {
-		st.checkPlansAt(&checkWatch{reminded: map[string]bool{}, missed: map[string]bool{}}, at)
+		f.e.app.turn(context.Background(), f.e.app.arrivalsJob(), at)
 		evs, _ := st.EventsFor(f.momID, 0)
 		n := 0
 		for _, e := range evs {

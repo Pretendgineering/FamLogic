@@ -151,19 +151,7 @@ func main() {
 
 	bg, stopBg := context.WithCancel(context.Background())
 	defer stopBg()
-	go store.WatchSilence(bg, cfg.SilenceAfter)
-	go store.KeepBackups(bg, filepath.Join(cfg.DataDir, "backups"), cfg.BackupDays)
-	if app.vault != nil {
-		go app.vault.Keep(bg, store)
-	}
-	go app.KeepChoreReminders(bg)
-	go app.KeepRoutineEnds(bg)
-	go app.KeepChoreEnds(bg)
-	go app.KeepWeather(bg)
-	go app.KeepWrapUp(bg)
-	go app.KeepCheckPlans(bg)
-	go app.KeepChatSummaries(bg)
-	go app.KeepFeeds(bg)
+	app.startJobs(bg)
 	app.startBrainIfChosen() // Assistant's built-in model, if it uses one
 
 	go func() {

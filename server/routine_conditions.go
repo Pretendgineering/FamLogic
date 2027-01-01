@@ -237,24 +237,20 @@ func (s *Server) routineDoneBy(l List, people []string) {
 	}
 }
 
-// KeepRoutineEnds notices, once a minute, routines that went off for someone by their end
+// routineEndsJob notices, once a minute, routines that went off for someone by their end
 // time (the other ends are noticed as they happen), so why is kept and the feed hears of it.
-func (s *Server) KeepRoutineEnds(ctx context.Context) {
-	t := time.NewTicker(time.Minute)
-	defer t.Stop()
+// While Routines is off, what was on is let go, so switching it on again ends nothing days late.
+func (s *Server) routineEndsJob() Job {
 	prev := s.store.RoutinesOn() // person → routine → since, as it was before a restart
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-t.C:
-			next := s.noticeRoutineEnds(prev, now)
-			if !sameRoutinesOn(prev, next) {
-				s.store.SetRoutinesOn(next)
-			}
-			prev = next
+	keep := func(next map[string]map[string]time.Time) {
+		if !sameRoutinesOn(prev, next) {
+			s.store.SetRoutinesOn(next)
 		}
+		prev = next
 	}
+	return Job{Name: "routines' ends", Module: "routines", Every: time.Minute,
+		Run: func(_ context.Context, now time.Time) { keep(s.noticeRoutineEnds(prev, now)) },
+		Off: func(time.Time) { keep(nil) }}
 }
 
 func sameRoutinesOn(a, b map[string]map[string]time.Time) bool {
@@ -274,7 +270,7 @@ func sameRoutinesOn(a, b map[string]map[string]time.Time) bool {
 	return true
 }
 
-// RoutinesOn: the routines on at the last look (see KeepRoutineEnds).
+// RoutinesOn: the routines on at the last look (see routineEndsJob).
 func (s *Store) RoutinesOn() map[string]map[string]time.Time {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -307,9 +303,6 @@ func (s *Store) SetRoutinesOn(on map[string]map[string]time.Time) {
 func (s *Server) noticeRoutineEnds(prev map[string]map[string]time.Time, now time.Time) map[string]map[string]time.Time {
 	if s.routines == nil {
 		return prev
-	}
-	if !s.store.ModuleOn("routines") {
-		return nil // what was on is let go, so switching Routines on again ends nothing days late
 	}
 	members := s.store.Members()
 	all := s.routines.all(members)

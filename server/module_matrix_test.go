@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"slices"
@@ -140,16 +141,12 @@ func TestEachModuleWorksAlone(t *testing.T) {
 	}
 }
 
-// everyJobOnce runs what the server does by itself each minute.
+// everyJobOnce gives each of the server's own jobs a go, as the scheduler would.
 func everyJobOnce(s *Server, now time.Time) {
-	s.remindChores(&choreReminders{sent: map[string]bool{}}, now)
-	s.store.SetRoutinesOn(s.noticeRoutineEnds(s.store.RoutinesOn(), now))
-	s.choreEndsAt(now)
-	s.taskEndsAt(now)
-	s.store.checkPlansAt(&checkWatch{reminded: map[string]bool{}, missed: map[string]bool{}}, now)
-	s.store.confirmArrivals(now)
-	s.sendChatSummaries(now)
-	s.store.CheckSilence(time.Hour)
+	s.cfg.SilenceAfter = time.Hour
+	for _, j := range s.jobs() {
+		s.turn(context.Background(), j, now)
+	}
 }
 
 // Off, a few minutes' work by the server, and on again: each module shows just what it did.

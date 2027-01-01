@@ -150,9 +150,6 @@ func (s *Server) sendChatSummaries(now time.Time) {
 		return
 	}
 	for _, d := range s.bursts.due(now) {
-		if !s.store.ModuleOn("chat") {
-			continue
-		}
 		reads, _ := s.chat.Reads(d.conv)
 		unread := slices.DeleteFunc(d.held, func(h heldChat) bool { return h.id <= reads[d.to] })
 		if len(unread) == 0 {
@@ -164,16 +161,10 @@ func (s *Server) sendChatSummaries(now time.Time) {
 	}
 }
 
-// KeepChatSummaries sends message-burst summaries when they're due.
-func (s *Server) KeepChatSummaries(ctx context.Context) {
-	t := time.NewTicker(30 * time.Second)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case now := <-t.C:
-			s.sendChatSummaries(now)
-		}
-	}
+// chatSummaryJob sends message-burst summaries when they're due. While Chat is off they're let go,
+// so switching it on again doesn't send old ones.
+func (s *Server) chatSummaryJob() Job {
+	return Job{Name: "chat summaries", Module: "chat", Every: 30 * time.Second,
+		Run: func(_ context.Context, now time.Time) { s.sendChatSummaries(now) },
+		Off: func(now time.Time) { s.bursts.due(now) }}
 }

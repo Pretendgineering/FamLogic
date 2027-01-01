@@ -322,18 +322,6 @@ func (s *Store) confirmArrivals(now time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	changed := false
-	if !s.mapOnLocked() {
-		// No arrivals; but trails still go when their time is up, as each person chose.
-		for _, m := range s.d.Members {
-			n := len(s.d.Trails[m.ID])
-			s.prunePointsLocked(m)
-			changed = changed || len(s.d.Trails[m.ID]) != n
-		}
-		if changed {
-			_ = s.saveLocked()
-		}
-		return
-	}
 	for _, m := range s.d.Members {
 		if m.Loc == nil || m.Paused || m.Display || m.Loc.Accuracy > maxGeofenceAccuracy || isMoving(*m.Loc) {
 			continue

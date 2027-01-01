@@ -90,9 +90,6 @@ func (s *Store) CheckSilence(after time.Duration) {
 	cutoff := time.Now().Add(-after).UnixMilli()
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if !s.mapOnLocked() {
-		return // nobody's sharing, so nobody's gone quiet
-	}
 	changed := false
 	for _, m := range s.d.Members {
 		// Paused people may legitimately be quiet; people who never shared have nothing to miss.
@@ -109,20 +106,8 @@ func (s *Store) CheckSilence(after time.Duration) {
 	}
 }
 
-// WatchSilence checks every few minutes until ctx ends. after <= 0 turns it off.
-func (s *Store) WatchSilence(ctx context.Context, after time.Duration) {
-	if after <= 0 {
-		return
-	}
-	s.startContactGrace()
-	t := time.NewTicker(5 * time.Minute)
-	defer t.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-			s.CheckSilence(after)
-		}
-	}
+// silenceJob looks every few minutes for phones gone quiet (SILENCE_HOURS).
+func (s *Server) silenceJob() Job {
+	return Job{Name: "quiet phones", Module: "thereabouts", Every: 5 * time.Minute,
+		Run: func(context.Context, time.Time) { s.store.CheckSilence(s.cfg.SilenceAfter) }}
 }

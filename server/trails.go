@@ -58,6 +58,21 @@ func (s *Store) prunePointsLocked(m *Member) {
 	}
 }
 
+// pruneTrails lets everyone's old points go now, rather than when their next one arrives.
+func (s *Store) pruneTrails() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	changed := false
+	for _, m := range s.d.Members {
+		n := len(s.d.Trails[m.ID])
+		s.prunePointsLocked(m)
+		changed = changed || len(s.d.Trails[m.ID]) != n
+	}
+	if changed {
+		_ = s.saveLocked()
+	}
+}
+
 const (
 	// A point is kept when someone has moved this far since the last one...
 	trailMinMove = 30.0 // meters

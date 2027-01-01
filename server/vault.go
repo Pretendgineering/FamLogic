@@ -169,19 +169,11 @@ How the notes are written: [[AGENTS]]. How FamLogic works: [[_FamLogic/Home|the 
 This note is yours: add links to the notes your family uses most.
 `
 
-// Keep brings the vault up to date now and then (people join, rename themselves,
+// vaultJob brings the vault up to date now and then (people join, rename themselves,
 // change their color).
-func (v *Vault) Keep(ctx context.Context, store *Store) {
-	t := time.NewTicker(30 * time.Second)
-	defer t.Stop()
-	for {
-		v.Sync(store.Members())
-		select {
-		case <-ctx.Done():
-			return
-		case <-t.C:
-		}
-	}
+func (s *Server) vaultJob() Job {
+	return Job{Name: "the vault's notes", Every: 30 * time.Second, Start: true,
+		Run: func(context.Context, time.Time) { s.vault.Sync(s.store.Members()) }}
 }
 
 // Sync writes the folders, guide and People notes, changing files only when
