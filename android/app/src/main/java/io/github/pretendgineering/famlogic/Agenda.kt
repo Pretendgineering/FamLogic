@@ -216,7 +216,7 @@ fun CalendarScreen(prefs: Prefs) {
     // The day on its own: the routines that come round that day, over the events (as on the web).
     val showRoutines = "routines" !in CalLayers.hidden
     val routineColor = "#%06X".format(0xFFFFFF and MaterialTheme.colorScheme.secondary.toArgb())
-    LaunchedEffect(mode, anchor, data, showRoutines) {
+    LaunchedEffect(mode, anchor, data, showRoutines, Undo.undone) {
         if (mode != CalMode.List) {
             val days = CalDays.days(mode, anchor)
             val api = Api(prefs.serverUrl, prefs.token)

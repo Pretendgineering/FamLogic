@@ -33,6 +33,7 @@ type Server struct {
 	routes    []string // every route, as registered (module_registry.go)
 	typing    typingNow
 	sessions  stewardSessions // Steward conversations: which messages the model still sees (steward_session.go)
+	undos     undoBook        // what people can still take back (undo.go)
 	bursts    chatBursts      // message bursts: alerts held for one summary
 	lists     *lists
 	cal       *calendar
@@ -103,6 +104,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/members", s.device(s.handleMembers))
 	mux.HandleFunc("POST /api/location", s.device(s.handleLocation))
 	mux.HandleFunc("GET /api/events/wait", s.device(s.handleWaitEvents))
+	mux.HandleFunc("POST /api/undo/{token}", s.choreAuth(s.handleUndo))
 	mux.HandleFunc("POST /api/alerts/{id}/snooze", s.device(s.handleSnooze))
 	mux.HandleFunc("POST /api/sos", s.device(s.handleSOS))
 	mux.HandleFunc("POST /api/sos/end", s.device(s.handleSOSEnd))

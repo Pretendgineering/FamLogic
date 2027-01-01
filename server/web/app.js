@@ -129,7 +129,28 @@ async function api(method, path, body) {
     try { msg = (await res.json()).error || msg; } catch (_) {}
     throw new Error(msg);
   }
+  if (res.headers.get("X-Undo")) undoBar(res.headers.get("X-Undo"), decodeURIComponent(res.headers.get("X-Undo-Said") || ""));
   return res.status === 204 ? null : res.json();
+}
+
+// What you just did, with an Undo button, for a few seconds. The server says in its answer to a
+// change that it can be undone (undo.go), so no screen has to ask. It stays while it's pointed at
+// or focused.
+let undoTimer = 0;
+function undoBar(token, said) {
+  clearTimeout(undoTimer);
+  document.querySelector(".undo-bar")?.remove();
+  const close = () => { clearTimeout(undoTimer); bar.remove(); };
+  const wait = () => { clearTimeout(undoTimer); undoTimer = setTimeout(close, 8000); };
+  const btn = el("button", { type: "button", onclick: async () => {
+    close();
+    try { await api("POST", "/api/undo/" + encodeURIComponent(token)); toast("Undone"); } catch (err) { toast("Couldn't undo: " + err.message); }
+    redrawAll();
+  } }, "Undo");
+  const bar = el("div", { class: "toast undo-bar", role: "status", onpointerenter: () => clearTimeout(undoTimer), onpointerleave: wait, onfocusin: () => clearTimeout(undoTimer), onfocusout: wait },
+    el("span", {}, said), btn);
+  document.body.append(bar);
+  wait();
 }
 
 function el(tag, attrs = {}, ...children) {
@@ -7189,7 +7210,7 @@ function assistantDraw(msgs, undo) {
   if (assistantUndo.canUndo && msgs.length && msgs[msgs.length - 1].role === "assistant") {
     const btn = el("button", { type: "button", class: "link" }, "Undo");
     btn.addEventListener("click", async () => {
-      try { const res = await api("POST", "/api/steward/undo"); assistantDraw(res.messages || [], { canUndo: false }); assistantAfter(); }
+      try { const res = await api("POST", "/api/steward/undo"); assistantDraw(res.messages || [], { canUndo: false }); redrawAll(); }
       catch (err) { alert(err.message); }
     });
     list.append(el("li", { class: "hint changed" }, el("span", { class: "muted small" }, "Changed: " + assistantUndo.changed.join(", ")), btn));
@@ -7219,7 +7240,8 @@ $("#steward-mute")?.addEventListener("click", () => { const c = stewardCall; if 
 window.addEventListener("pagehide", () => { if ($("#steward-panel") && !$("#steward-panel").hidden) stewardClosed(); });
 $("#steward-clear")?.addEventListener("click", async () => { try { await api("DELETE", "/api/steward"); } catch (_) {} assistantDraw([], { canUndo: false }); });
 // After Assistant changes something, the page shows it at once.
-function assistantAfter() { choreBoardDrawn = listsDrawn = calDrawn = homeDrawn = profilesDrawn = homeDrawnH = ""; renderView(); }
+// redrawAll: show how things are now, after a change made outside the screen that's showing.
+function redrawAll() { choreBoardDrawn = listsDrawn = calDrawn = homeDrawn = profilesDrawn = homeDrawnH = ""; renderView(); }
 $("#steward-text")?.addEventListener("keydown", (ev) => { if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); $("#steward-form").requestSubmit(); } });
 $("#steward-form")?.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -7236,7 +7258,7 @@ async function assistantSay(text) {
   try {
     const res = await api("POST", "/api/steward", { text, page: view });
     assistantDraw(res.messages || [], res);
-    assistantAfter();
+    redrawAll();
   } catch (err) { assistantDraw([...shown, { role: "user", text }, { role: "assistant", text: err.message }]); }
   finally { if (stewardCall) drawCall(); else Steward.setMood("idle"); }
 }

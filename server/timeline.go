@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -70,6 +71,35 @@ func (s *Store) AddTimeline(e Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.timelineLocked(e)
+}
+
+// forgetChoreDone: a tick made at since (unix ms) or later was taken back at once, so it didn't
+// happen: it comes off the feed, and parents who haven't been told yet aren't.
+func (s *Store) forgetChoreDone(choreID string, since int64) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.d.Events = slices.DeleteFunc(s.d.Events, func(e Event) bool {
+		return e.Type == EventChore && e.Kind == "done" && e.Note == choreID && e.Time >= since
+	})
+	_ = s.saveLocked()
+	for d := time.UnixMilli(since).UTC().Truncate(24 * time.Hour); !d.After(time.Now().UTC()); d = d.AddDate(0, 0, 1) {
+		path := filepath.Join(s.timelineDir(), d.Format("2006-01-02")+".jsonl")
+		b, err := os.ReadFile(path)
+		if err != nil {
+			continue
+		}
+		lines := strings.SplitAfter(string(b), "\n")
+		kept := slices.DeleteFunc(slices.Clone(lines), func(l string) bool {
+			var e Event
+			return json.Unmarshal([]byte(l), &e) == nil && e.Type == EventChoreDone && e.Note == choreID && e.Time >= since
+		})
+		if len(kept) == len(lines) {
+			continue
+		}
+		if tmp := path + ".tmp"; os.WriteFile(tmp, []byte(strings.Join(kept, "")), 0o600) == nil {
+			_ = os.Rename(tmp, path)
+		}
+	}
 }
 
 func (s *Store) pruneTimeline() {

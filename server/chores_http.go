@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -238,6 +239,7 @@ func (s *Server) handleUpdateChore(w http.ResponseWriter, r *http.Request, me *M
 		}
 		in.Title, in.Every, in.Due = nil, nil, nil
 	}
+	before := s.chores.copy(r.PathValue("id"))
 	ch, err := s.chores.update(r.PathValue("id"), in, people)
 	if errors.Is(err, errNoChore) {
 		writeError(w, http.StatusNotFound, "no such chore")
@@ -246,6 +248,9 @@ func (s *Server) handleUpdateChore(w http.ResponseWriter, r *http.Request, me *M
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save the chore")
 		return
+	}
+	if after := s.chores.copy(ch.ID); after != before {
+		s.offerUndo(w, me, "chores", said("Changed", ch.Title), func() error { return s.chores.putBack(ch.ID, before, after) })
 	}
 	writeJSON(w, http.StatusOK, ch)
 }
@@ -259,13 +264,18 @@ func (s *Server) handleArchiveChore(w http.ResponseWriter, r *http.Request, me *
 		writeError(w, http.StatusForbidden, "only a parent can remove chores")
 		return
 	}
-	if c, ok := s.choreByID(r.PathValue("id")); ok && fromHomeCare(c) {
+	c, ok := s.choreByID(r.PathValue("id"))
+	if ok && fromHomeCare(c) {
 		writeError(w, http.StatusConflict, "this chore comes from Home care: switch it off there")
 		return
 	}
+	before := s.chores.copy(r.PathValue("id"))
 	if err := s.chores.archive(r.PathValue("id")); err != nil {
 		writeError(w, http.StatusNotFound, "no such chore")
 		return
+	}
+	if after := s.chores.copy(r.PathValue("id")); ok {
+		s.offerUndo(w, me, "chores", said("Removed", c.Title), func() error { return s.chores.putBack(c.ID, before, after) })
 	}
 	w.WriteHeader(http.StatusNoContent)
 }
@@ -343,6 +353,7 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 		writeError(w, http.StatusForbidden, "that chore isn't given to you; ask a grown-up")
 		return
 	}
+	before, began := s.chores.copy(r.PathValue("id")), time.Now().UnixMilli()
 	ch, day, changed, err := s.chores.tick(r.PathValue("id"), body.Date, by.Name, people)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save the chore")
@@ -352,7 +363,7 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 		if ch.Stars > 0 {
 			s.store.AddStars(by.ID, ch.Stars)
 		}
-		s.settleBarters(ch.ID, by.ID, ch.Every != "")
+		settled := s.settleBarters(ch.ID, by.ID, ch.Every != "")
 		s.logUpkeepDone(ch, day) // a vehicle's or thing's upkeep: in its history too
 		s.store.AddTimeline(Event{Type: EventChoreDone, MemberID: by.ID, Name: by.Name, Title: ch.Title, Level: ch.Stars, Note: ch.ID})
 		// Parents hear about it (not the one who did it).
@@ -363,6 +374,19 @@ func (s *Server) handleChoreDone(w http.ResponseWriter, r *http.Request, me *Mem
 			}
 		}
 		s.store.ChoreEvents(to, Event{Type: EventChore, Kind: "done", MemberID: by.ID, Name: by.Name, Title: ch.Title, Level: ch.Stars, Note: ch.ID})
+		after, byID := s.chores.copy(ch.ID), by.ID
+		s.offerUndo(w, me, "chores", said("Ticked off", ch.Title)+earned(ch.Stars), func() error {
+			if err := s.chores.putBack(ch.ID, before, after); err != nil {
+				return err
+			}
+			if ch.Stars > 0 {
+				s.store.AddStars(byID, -ch.Stars)
+			}
+			s.unsettleBarters(settled)
+			s.unlogUpkeepDone(ch, day)
+			s.store.forgetChoreDone(ch.ID, began)
+			return nil
+		})
 	}
 	writeJSON(w, http.StatusOK, ch)
 }

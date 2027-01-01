@@ -165,7 +165,7 @@ func moduleCatalogByID(id string) (ModuleInfo, bool) {
 var coreRoutes = []string{
 	"/healthz", "/join", "/api/info", "/api/join", "/api/invites", "/api/signin",
 	"/api/me", "/api/members", "/api/avatars", "/api/pin", "/api/family", "/api/modules", "/api/report",
-	"/api/location", "/api/events/wait", "/api/alerts", "/api/sos", "/api/requests", "/api/index",
+	"/api/location", "/api/events/wait", "/api/alerts", "/api/undo", "/api/sos", "/api/requests", "/api/index",
 	"/api/feed", "/api/wrapup", "/api/board", "/api/fridge", "/api/weather", "/api/voice", "/api/v1", "/api/console",
 	"/api/calendar/week-start", // the family's first day of the week, used beyond the calendar
 	// The Launcher's own set-up: a paired tablet or TV works whether or not Family Display is on,

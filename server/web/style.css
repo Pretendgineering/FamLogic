@@ -1103,6 +1103,10 @@ dl.profile dd { margin: 0; white-space: pre-wrap; }
 button.small { padding: .35rem .8rem; font-size: .85rem; border-radius: 999px; }
 .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 16px; border-radius: 999px; box-shadow: var(--shadow-lg); z-index: 50; transition: opacity .5s; }
 .toast.gone { opacity: 0; }
+.undo-bar { display: flex; align-items: center; gap: 12px; padding: 4px 6px 4px 18px; max-width: min(480px, calc(100vw - 32px)); box-sizing: border-box; width: max-content; z-index: 2100; }
+.undo-bar span { min-width: 0; overflow-wrap: anywhere; padding: 6px 0; }
+.undo-bar button { flex: none; min-height: 40px; padding: 0 14px; border: 0; border-radius: 999px; background: none; color: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+.undo-bar button:focus-visible { outline: 2px solid currentColor; }
 .ai-switch > .grow, .ai-model > .grow { flex: 1; min-width: 0; }
 /* Inside the settings panel, the sections sit flat, divided by a line, not as cards in a card. */
 .panel .ai-card { background: transparent; box-shadow: none; border-radius: 0; padding: 14px 6px 18px; border-bottom: 1px solid var(--line); }

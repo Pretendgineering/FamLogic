@@ -103,7 +103,7 @@ private suspend fun tick(context: android.content.Context, prefs: Prefs, c: Chor
         val after = Api(prefs.serverUrl, prefs.token).choreDone(c.id, by = by)
         ChoreBoard.refresh(prefs)
         val stars = if (after.stars > 0) "  +${after.stars} ★" else ""
-        Toast.makeText(context, "Done: ${c.title}$stars", Toast.LENGTH_SHORT).show()
+        if (Undo.offer == null) Toast.makeText(context, "Done: ${c.title}$stars", Toast.LENGTH_SHORT).show() // else the undo bar says it
         if (Access.younger) Voice.sent(context)
     } catch (e: Exception) {
         Toast.makeText(context, "Couldn't tick it off: ${e.message}", Toast.LENGTH_LONG).show()

@@ -54,7 +54,7 @@ Legend for reference code: `S` = `server/internal/<pkg>`, `W` = `web/src/<dir>`,
 | Recycle bin, history/restore, conflicts | ? (chat has deletes; no general bin found) | Soft delete + retention job; field-level merge | S `records`, `retention` |
 | Backup/restore, daily backups | there (zip, before-restore copy) | Sealed, tested restore, off-site targets, status page | S `backup`, `backupdest`; D `S35` |
 | Modules switchable | there | See writeup 2 | |
-| Undo bar | missing in UI (Steward has undo) | Undo toast on task/chore ticks | W `lib/undoBar`; Android missing there too |
+| Undo bar | there since 0.109.0 (`server/undo.go`, `UndoBar.kt`, `undoBar` in the console): ticks, changes and removals in chores, to-dos, checklists and the calendar. Not on the Launcher, nor for routine steps (tap again) | Undo toast on task/chore ticks | W `lib/undoBar`; Android missing there too |
 | Notifications: modes per group, quiet hours, digest, snooze | partly (instant alerts; Snooze since 0.108.0, `server/snooze.go` and `Snooze.kt`; no digest) | Per-group modes, daily digest built at send time, Snooze | S `notify`, `snooze`, `push`; W `notifications`, `snooze` |
 | Web push, closed-app alerts | missing | Plan in `docs/handoff/plans/notifications-closed-apps.md`; vendor push is opt-in per person | S `push` |
 | Search everything, Quick Add | partly (Steward/chat search; Quick Add tile found in Android) | Universal search honouring permissions; quick add rules (C) | S `search`, `quickadd` |
