@@ -187,10 +187,11 @@ var stewardEditTools = []assistantTool{
 		"startArrive": str("Place: starts on arriving"),
 		"endsAt":      str("YYYY-MM-DD HH:MM it ends by"),
 		"endLeave":    str("Place: ends on leaving"),
+		"after":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Item ids it waits for"},
 	}, "list_id", "item_id"),
 		func(s *Server, me *Member, a map[string]any) any {
 			body := map[string]any{}
-			optional(a, body, map[string]string{"text": "text", "due": "due", "url": "url", "points": "points", "startArrive": "startArrive", "endsAt": "endsAt", "endLeave": "endLeave"})
+			optional(a, body, map[string]string{"text": "text", "due": "due", "url": "url", "points": "points", "startArrive": "startArrive", "endsAt": "endsAt", "endLeave": "endLeave", "after": "after"})
 			if given(a, "who") {
 				body["who"] = ""
 				if w := argStr(a, "who"); w != "" {
@@ -220,15 +221,16 @@ var stewardEditTools = []assistantTool{
 		"when":        str("Time of day: morning, evening, or HH:MM"),
 		"stars":       map[string]any{"type": "integer", "description": "Stars for doing it"},
 		"notes":       str("Notes"),
-		"fence":       str("A fence's name to remind at; empty for none"),
+		"fence":       str("Fence to remind at; or empty"),
 		"ends":        str("HH:MM it's missed by; empty for none"),
 		"endLeave":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Places: missed on leaving"},
 		"starts":      str("HH:MM it starts"),
 		"startArrive": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Places: starts on arriving"},
+		"after":       map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Chore ids it waits for"},
 	}, "chore_id"),
 		func(s *Server, me *Member, a map[string]any) any {
 			body := map[string]any{}
-			optional(a, body, map[string]string{"title": "title", "every": "every", "due": "due", "when": "when", "stars": "stars", "notes": "notes", "fence": "fence", "ends": "ends", "endLeave": "endLeave", "starts": "starts", "startArrive": "startArrive"})
+			optional(a, body, map[string]string{"title": "title", "every": "every", "due": "due", "when": "when", "stars": "stars", "notes": "notes", "fence": "fence", "ends": "ends", "endLeave": "endLeave", "starts": "starts", "startArrive": "startArrive", "after": "after"})
 			if given(a, "who") {
 				body["who"] = s.peopleIDs(a["who"])
 			}

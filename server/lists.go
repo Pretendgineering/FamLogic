@@ -55,9 +55,17 @@ type ListItem struct {
 	EndLeave    string `json:"endLeave,omitempty"`
 	Ended       string `json:"ended,omitempty"`
 	started     bool
-	DoneOn      string `json:"doneOn,omitempty"`
-	Section     string `json:"section,omitempty"`
-	Emoji       string `json:"emoji,omitempty"` // routines: the item's picture (see routine_icons.go)
+	// After: the items on this list it waits for; Waiting: one of them isn't done yet, so this
+	// is NotYet (waits.go). mark and afterMarks are how the note says so; notStarted: it's
+	// NotYet for a reason of its own.
+	After      []string `json:"after,omitempty"`
+	Waiting    bool     `json:"waiting,omitempty"`
+	mark       string
+	afterMarks []string
+	notStarted bool
+	DoneOn     string `json:"doneOn,omitempty"`
+	Section    string `json:"section,omitempty"`
+	Emoji      string `json:"emoji,omitempty"` // routines: the item's picture (see routine_icons.go)
 	// Fence: a fence's name (📍 Name in the note). Arriving there while it's not done sends a reminder.
 	Fence string `json:"fence,omitempty"`
 	// FenceLeave: the reminder is for leaving the fence (🚪 Name), not arriving (📍 Name).
@@ -317,6 +325,9 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 			}
 		}
 	}
+	if kind != "routine" {
+		settleWaits(ls.Items)
+	}
 	return ls
 }
 
@@ -379,7 +390,7 @@ func parseItem(raw string, members []Member) ListItem {
 		it.NotYet = m[1] > today()
 		text = startMarkRe.ReplaceAllString(text, "")
 	}
-	text = parseConds(&it, text)
+	text = parseWaits(&it, parseConds(&it, text))
 	if m := fenceMarkRe.FindStringSubmatch(text); m != nil {
 		it.Fence = strings.ReplaceAll(m[2], "_", " ")
 		it.FenceLeave = m[1] == "🚪"
@@ -398,6 +409,7 @@ func parseItem(raw string, members []Member) ListItem {
 // itemID: the item's text (without the done mark), plus how many identical items came first.
 func itemID(raw string, seen map[string]int) string {
 	raw = endedMarkRe.ReplaceAllString(startedMarkRe.ReplaceAllString(raw, ""), "") // how it stands isn't what it is
+	raw = afterMarkRe.ReplaceAllString(idMarkRe.ReplaceAllString(raw, ""), "")      // nor is what waits for what
 	key := strings.TrimSpace(missedMarkRe.ReplaceAllString(doneByMarkRe.ReplaceAllString(earnMarkRe.ReplaceAllString(doneMarkRe.ReplaceAllString(raw, ""), ""), ""), ""))
 	h := sha1.Sum([]byte(key))
 	id := hex.EncodeToString(h[:4])
@@ -795,6 +807,7 @@ type itemChange struct {
 	Starts                     *string
 	// Its other starts and ends (task_conditions.go); changing one starts its state afresh.
 	StartTime, StartArrive, EndsAt, EndLeave *string
+	After                                    *[]string // items on this list it waits for (waits.go)
 	Leave                                    *bool
 	Points                                   *int
 }
@@ -849,7 +862,14 @@ func (l *lists) setItemFull(id, item string, c itemChange, members []Member) (Li
 		if cur.Starts == "" {
 			cur.StartTime = ""
 		}
-		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave) + startMark(cur.Starts, cur.StartTime) + itemExtras(cur.URL, cur.Points) + condMarks(cur)
+		if c.After != nil {
+			marks, err := marksFor(lines, *c.After)
+			if err != nil {
+				return nil, err
+			}
+			cur.afterMarks = marks
+		}
+		ln := m[1] + itemLine(cur.Text, cur.Who, cur.Due, cur.Fence, members, cur.FenceLeave) + startMark(cur.Starts, cur.StartTime) + itemExtras(cur.URL, cur.Points) + condMarks(cur) + waitMarks(cur)
 		if m[2] != " " {
 			ln = strings.Replace(ln, "- [ ] ", "- [x] ", 1)
 			if cur.DoneOn != "" {
@@ -1427,6 +1447,10 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := checkItemAfter(l, "", body.After); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	if body.StartTime != nil && *body.StartTime != "" && body.Starts == "" {
 		body.Starts = today() // a start time alone: today
 	}
@@ -1461,7 +1485,7 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request, me *Membe
 			// Its other starts and ends, on the item just added (the last one with these words).
 			for i := len(got.Items) - 1; i >= 0; i-- {
 				if it := got.Items[i]; it.Text == text && !it.Done {
-					got, err = s.lists.setItemFull(l.ID, it.ID, itemChange{StartTime: body.StartTime, StartArrive: body.StartArrive, EndsAt: body.EndsAt, EndLeave: body.EndLeave}, s.store.Members())
+					got, err = s.lists.setItemFull(l.ID, it.ID, itemChange{StartTime: body.StartTime, StartArrive: body.StartArrive, EndsAt: body.EndsAt, EndLeave: body.EndLeave, After: body.After}, s.store.Members())
 					break
 				}
 			}
@@ -1543,6 +1567,10 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 			writeError(w, http.StatusBadRequest, msg)
 			return
 		}
+		if msg := checkItemAfter(l, r.PathValue("item"), body.After); msg != "" {
+			writeError(w, http.StatusBadRequest, msg)
+			return
+		}
 		if ref := r.PathValue("item"); strings.HasPrefix(ref, "r") {
 			// A reference line: its words and link; there's no one, date or points on one.
 			if body.Text == nil {
@@ -1562,7 +1590,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 			got, err = s.lists.setRef(l.ID, ref, body.Text, url, s.store.Members(), nil)
 		} else {
 			got, err = s.lists.setItemFull(l.ID, r.PathValue("item"), itemChange{Text: body.Text, Who: body.Who, Due: body.Due, Starts: body.Starts, Fence: body.Fence, Leave: body.Leave, URL: body.URL, Points: body.Points,
-				StartTime: body.StartTime, StartArrive: body.StartArrive, EndsAt: body.EndsAt, EndLeave: body.EndLeave}, s.store.Members())
+				StartTime: body.StartTime, StartArrive: body.StartArrive, EndsAt: body.EndsAt, EndLeave: body.EndLeave, After: body.After}, s.store.Members())
 		}
 	} else if strings.HasPrefix(r.PathValue("item"), "r") {
 		writeError(w, http.StatusBadRequest, "that line is kept for reference; there's nothing to tick")

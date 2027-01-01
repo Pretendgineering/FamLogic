@@ -70,6 +70,9 @@ type Chore struct {
 	StartArrive []string `json:"startArrive,omitempty"`
 	Started     string   `json:"started,omitempty"`
 	NotYet      bool     `json:"notYet,omitempty"`
+	// After: the chores it waits for; Waiting: one of them is still to do, so this is NotYet (waits.go).
+	After   []string `json:"after,omitempty"`
+	Waiting bool     `json:"waiting,omitempty"`
 }
 
 // ChoreMissed is a day a chore ended without being done.
@@ -195,7 +198,7 @@ func (c *chores) list(members []Member, archived bool) ([]Chore, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []Chore{}
+	out, away := []Chore{}, map[string]bool{}
 	for _, e := range entries {
 		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
 			continue
@@ -207,7 +210,8 @@ func (c *chores) list(members []Member, archived bool) ([]Chore, error) {
 		if t, _ := n.field("type"); t != "chore" {
 			continue
 		}
-		if a, _ := n.field("archived"); a == "true" && !archived {
+		gone, _ := n.field("archived")
+		if gone == "true" && !archived {
 			continue
 		}
 		ch := c.parse(n, members)
@@ -216,8 +220,10 @@ func (c *chores) list(members []Member, archived bool) ([]Chore, error) {
 			ch.ID = newChoreID()
 			c.writeFront(n, [][2]string{{"famlogic_id", ch.ID}})
 		}
+		away[ch.ID] = gone == "true"
 		out = append(out, ch)
 	}
+	settleChoreWaits(out, away)
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].Finished != out[j].Finished {
 			return !out[i].Finished
@@ -295,6 +301,7 @@ func (c *chores) parse(n *note, members []Member) Chore {
 	ch.StartArrive = fieldList(n, "start_arrive")
 	ch.Started, _ = n.field("started")
 	ch.NotYet = choreNotYet(ch, time.Now())
+	ch.After = fieldList(n, "after") // settled once they're all read (settleChoreWaits)
 	return ch
 }
 
@@ -390,6 +397,8 @@ type ChoreInput struct {
 	// someone it's for arrives at one of these places ([] for none).
 	Starts      *string   `json:"starts"`
 	StartArrive *[]string `json:"startArrive"`
+	// After: the ids of chores it waits for ([] for none).
+	After *[]string `json:"after"`
 }
 
 // validEvery checks a repeat rule.
@@ -537,6 +546,9 @@ func (c *chores) create(in ChoreInput, members []Member) (Chore, error) {
 	if in.StartArrive != nil && len(*in.StartArrive) > 0 {
 		fields = append(fields, [2]string{"start_arrive", placesField(*in.StartArrive)})
 	}
+	if in.After != nil && len(*in.After) > 0 {
+		fields = append(fields, [2]string{"after", "[" + strings.Join(*in.After, ", ") + "]"})
+	}
 	if f := strings.TrimSpace(deref(in.Fence)); f != "" {
 		fields = append(fields, [2]string{"fence", yamlString(f)})
 	}
@@ -590,6 +602,9 @@ func (c *chores) update(id string, in ChoreInput, members []Member) (Chore, erro
 	}
 	if in.StartArrive != nil {
 		fields = append(fields, [2]string{"start_arrive", placesField(*in.StartArrive)}, [2]string{"started", ""})
+	}
+	if in.After != nil {
+		fields = append(fields, [2]string{"after", "[" + strings.Join(*in.After, ", ") + "]"})
 	}
 	if in.Fence != nil {
 		fields = append(fields, [2]string{"fence", yamlString(strings.TrimSpace(*in.Fence))})

@@ -116,7 +116,9 @@ data class ListItem(val id: String, val text: String, val done: Boolean, val who
     /** Its other starts and ends: at a time on its start day, once someone it's for gets somewhere,
      *  by a day (and time), or when they leave somewhere. [ended]: why it ended without being done
      *  (still not done, and [notYet]: out of what's to do now). None of these is a reminder. */
-    val startTime: String = "", val startArrive: String = "", val endsAt: String = "", val endLeave: String = "", val ended: String = "")
+    val startTime: String = "", val startArrive: String = "", val endsAt: String = "", val endLeave: String = "", val ended: String = "",
+    /** The items on this list it waits for, and whether one of them is still to do ([notYet] until then). */
+    val after: List<String> = emptyList(), val waiting: Boolean = false)
 /** A plain line on a list, kept for reference (a gate code, a link): nothing to tick. */
 data class ListRef(val id: String, val text: String, val url: String = "", val section: String = "")
 data class FamilyList(val id: String, val title: String, val kind: String, val who: List<String>, val items: List<ListItem>,
@@ -198,7 +200,7 @@ private fun parseList(o: JSONObject): FamilyList {
         (0 until items.length()).map { i ->
             items.getJSONObject(i).let { ListItem(it.optString("id"), it.optString("text"), it.optBoolean("done"), it.optString("who"), it.optString("due"), it.optString("section"), it.optString("emoji"), it.optString("fence"), it.optBoolean("fenceLeave"), it.optBoolean("canDelete"), it.optString("url"), it.optInt("points"),
                 doneBy = ids(it.optJSONArray("doneBy")), starts = it.optString("starts"), notYet = it.optBoolean("notYet"),
-                startTime = it.optString("startTime"), startArrive = it.optString("startArrive"), endsAt = it.optString("endsAt"), endLeave = it.optString("endLeave"), ended = it.optString("ended")) }
+                startTime = it.optString("startTime"), startArrive = it.optString("startArrive"), endsAt = it.optString("endsAt"), endLeave = it.optString("endLeave"), after = ids(it.optJSONArray("after")), waiting = it.optBoolean("waiting"), ended = it.optString("ended")) }
         },
         o.optBoolean("pinned"),
         o.optBoolean("canDelete"),
@@ -249,6 +251,7 @@ suspend fun Api.editListItem(id: String, item: String, text: String, who: String
     parseList(call("POST", "/api/lists/$id/items/$item", JSONObject().put("text", text).put("who", who).put("due", due).apply {
         if (starts != null) put("starts", starts)
         if (conds != null) put("startTime", conds.startTime).put("startArrive", conds.startArrive).put("endsAt", conds.endsAt).put("endLeave", conds.endLeave)
+        conds?.after?.let { put("after", JSONArray(it)) }
         if (url != null) put("url", url)
         if (points != null) put("points", points)
     }))
@@ -269,7 +272,20 @@ suspend fun Api.setListEnd(id: String, ends: String, leave: String): FamilyList 
     parseList(call("PUT", "/api/lists/$id/start", JSONObject().put("ends", ends).put("endLeave", JSONArray(listOfNotNull(leave.ifEmpty { null })))))
 
 /** An item's other starts and ends (see [ListItem]); "" for none. */
-data class ItemConds(val startTime: String, val startArrive: String, val endsAt: String, val endLeave: String)
+data class ItemConds(val startTime: String, val startArrive: String, val endsAt: String, val endLeave: String,
+                     /** What it waits for; null: as it was. */
+                     val after: List<String>? = null)
+
+/** What a task waits for, in words: "waiting for Run the machine". [names]: id → what it's called, for those this person sees. */
+internal fun waitsText(after: List<String>, waiting: Boolean, names: Map<String, String>): String? =
+    if (after.isEmpty()) null else (if (waiting) "waiting for " else "after ") + after.joinToString(" and ") { names[it] ?: "something else" }
+
+/** Choosing what a task waits for: one of [options] (id → what it's called), or nothing. */
+@Composable
+internal fun AfterPicker(options: Map<String, String>, chosen: String, onPick: (String) -> Unit) {
+    if (options.isEmpty() && chosen.isEmpty()) return
+    OptionPicker("Waits for", listOf("") + (options.keys + listOfNotNull(chosen.ifEmpty { null })), chosen, onPick) { if (it.isEmpty()) "Nothing" else options[it] ?: "Something else" }
+}
 
 /** A to-do's starts and ends, in words: "once at School", "ended: left School"… */
 fun condText(it: ListItem): List<String> = if (it.done) emptyList() else listOfNotNull(
@@ -562,7 +578,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                             // A list each person does, seen by someone it isn't for: who's done it so far.
                             val doneBy = if (l.each && !it.done && it.doneBy.isNotEmpty() && prefs.memberId !in l.who)
                                 "done by " + it.doneBy.mapNotNull { id -> people.find { p -> p.id == id }?.name }.joinToString(", ") else null
-                            val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.starts.takeIf { s -> s.isNotEmpty() && !it.done && it.ended.isEmpty() }?.let { s -> (if (it.notYet) "from " else "since ") + s }, *condText(it).toTypedArray(), it.due.ifEmpty { null }?.let { d -> "due $d" }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }, doneBy).joinToString(" · ")
+                            val sub = listOfNotNull(people.find { p -> p.id == it.who }?.name, it.starts.takeIf { s -> s.isNotEmpty() && !it.done && it.ended.isEmpty() }?.let { s -> (if (it.notYet) "from " else "since ") + s }, if (it.done || it.ended.isNotEmpty()) null else waitsText(it.after, it.waiting, l.items.associate { x -> x.id to x.text }), *condText(it).toTypedArray(), it.due.ifEmpty { null }?.let { d -> "due $d" }, it.fence.ifEmpty { null }?.let { f -> if (it.fenceLeave) "leaving $f" else "at $f" }, doneBy).joinToString(" · ")
                             ListItemRow(it.text, it.done, it.url, sub, it.points, big, tickable = !viewOnly,
                                 onTick = { act { api().tickListItem(l.id, it.id, !it.done) } },
                                 onLongPress = { if (data.canAdd) itemMenu = true },
@@ -631,7 +647,8 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
         }
     }
     editing?.let { e ->
-        EditItemDialog(e, people, data.canPoints, prefs.fenceNames.values.distinct().sorted(), onDismiss = { editing = null }) { t, w, d, u, p, st, c ->
+        EditItemDialog(e, people, data.canPoints, prefs.fenceNames.values.distinct().sorted(),
+            others = l.items.filter { it.id != e.id && !it.done }.associate { it.id to it.text }, onDismiss = { editing = null }) { t, w, d, u, p, st, c ->
             editing = null
             act { api().editListItem(l.id, e.id, t, w, d, u, p, st, c) }
         }
@@ -721,7 +738,7 @@ private fun ShareListDialog(l: FamilyList, people: List<Member>, onDismiss: () -
 /** Changing an item after it's made: its words, who it's for and its day. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Boolean, places: List<String>, onDismiss: () -> Unit,
+private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Boolean, places: List<String>, others: Map<String, String>, onDismiss: () -> Unit,
                            onSave: (String, String, String, String, Int?, String, ItemConds) -> Unit) {
     val context = LocalContext.current
     var text by remember { mutableStateOf(item.text) }
@@ -734,6 +751,7 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
     var startArrive by remember { mutableStateOf(item.startArrive) }
     var endsAt by remember { mutableStateOf(item.endsAt) }
     var endLeave by remember { mutableStateOf(item.endLeave) }
+    var after by remember { mutableStateOf(item.after.firstOrNull() ?: "") }
     var more by remember { mutableStateOf(item.startTime.isNotEmpty() || item.startArrive.isNotEmpty() || item.endsAt.isNotEmpty() || item.endLeave.isNotEmpty()) }
     fun pick(cur: String, set: (String) -> Unit) {
         val c = java.util.Calendar.getInstance()
@@ -763,6 +781,8 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
                     TextButton(onClick = { pick(starts) { starts = it } }) { Text(if (starts.isEmpty()) "Starts on a day…" else "Starts: $starts") }
                     if (starts.isNotEmpty()) TextButton(onClick = { starts = ""; startTime = "" }) { Text("Now") }
                 }
+                // Another item on the list first: until that's done, this isn't something to do now.
+                AfterPicker(others, after) { after = it }
                 // Its other starts and ends. None is a reminder: until it starts, and once it ends, it's
                 // simply not on anyone's to-do now. Ending isn't doing: it stays not done.
                 if (!more) TextButton(onClick = { more = true }) { Text("Starts and ends…") }
@@ -792,7 +812,8 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
             }
         },
         confirmButton = { TextButton(enabled = text.isNotBlank(), onClick = { onSave(text.trim(), who, due, url.trim(), if (canPoints) (points.toIntOrNull() ?: 0).coerceIn(0, 1000) else null, starts,
-            ItemConds(if (starts.isEmpty()) "" else startTime, startArrive, endsAt, endLeave)) }) { Text("Save") } },
+            ItemConds(if (starts.isEmpty()) "" else startTime, startArrive, endsAt, endLeave,
+                listOfNotNull(after.ifEmpty { null }).takeIf { after != (item.after.firstOrNull() ?: "") })) }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }

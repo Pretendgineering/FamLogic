@@ -167,7 +167,7 @@ internal fun RoutineLines(r: JSONObject, later: JSONArray?, names: Map<String, S
 internal fun ChoreLines(c: JSONObject, names: Map<String, String>, look: Look) {
     val today = c.optString("today")
     val due = objs(c.optJSONArray("chores"))
-        .filter { !it.optBoolean("finished") && (it.optString("due").isEmpty() || it.optString("due") <= today) }
+        .filter { !it.optBoolean("finished") && !it.optBoolean("notYet") && (it.optString("due").isEmpty() || it.optString("due") <= today) }
         .sortedBy { it.optString("due") }
     if (due.isEmpty()) { Empty("All done for today.", look); return }
     due.forEach { ch ->
@@ -182,7 +182,7 @@ internal fun ChoreLines(c: JSONObject, names: Map<String, String>, look: Look) {
 internal fun TodosLines(l: JSONObject, names: Map<String, String>, look: Look) {
     val lists = objs(l.optJSONArray("lists"))
     val todos = lists.filter { it.optString("kind") == "todos" }
-        .flatMap { list -> objs(list.optJSONArray("items")).filter { !it.optBoolean("done") }.map { list.optString("title") to it } }
+        .flatMap { list -> objs(list.optJSONArray("items")).filter { !it.optBoolean("done") && !it.optBoolean("notYet") }.map { list.optString("title") to it } }
         .sortedBy { it.second.optString("due").ifEmpty { "9999" } }
     val others = lists.filter { it.optString("kind") != "todos" }.mapNotNull { list ->
         val left = objs(list.optJSONArray("items")).count { !it.optBoolean("done") }

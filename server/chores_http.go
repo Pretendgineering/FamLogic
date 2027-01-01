@@ -208,6 +208,10 @@ func (s *Server) handleCreateChore(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
+	if msg := s.checkChoreAfter(me, "", in.After); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
 	if !me.may("chores/create_shared") {
 		own := in.Who != nil && len(*in.Who) == 1 && (*in.Who)[0] == me.ID
 		if !me.may("chores/create_own") || !own {
@@ -229,6 +233,14 @@ func (s *Server) handleCreateChore(w http.ResponseWriter, r *http.Request, me *M
 		}
 	}
 	s.store.ChoreEvents(to, Event{Type: EventChore, Kind: "new", MemberID: me.ID, Name: me.Name, Title: ch.Title, Note: ch.ID})
+	s.writeChore(w, ch)
+}
+
+// writeChore answers with a chore as it stands among the others (what it waits for).
+func (s *Server) writeChore(w http.ResponseWriter, ch Chore) {
+	if c, ok := s.choreByID(ch.ID); ok {
+		ch = c
+	}
 	writeJSON(w, http.StatusOK, ch)
 }
 
@@ -251,6 +263,10 @@ func (s *Server) handleUpdateChore(w http.ResponseWriter, r *http.Request, me *M
 		return
 	}
 	if msg := s.choreEndPlaces(me, &in); msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	if msg := s.checkChoreAfter(me, r.PathValue("id"), in.After); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
 	}
@@ -277,7 +293,7 @@ func (s *Server) handleUpdateChore(w http.ResponseWriter, r *http.Request, me *M
 	if after := s.chores.copy(ch.ID); after != before {
 		s.offerUndo(w, me, "chores", said("Changed", ch.Title), func() error { return s.chores.putBack(ch.ID, before, after) })
 	}
-	writeJSON(w, http.StatusOK, ch)
+	s.writeChore(w, ch)
 }
 
 // DELETE /api/chores/{id}: retired (kept in the vault, hidden in the apps).

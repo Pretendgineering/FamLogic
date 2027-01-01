@@ -195,6 +195,7 @@ func (s *Server) markItem(listID, itemID string, f func(*ListItem)) bool {
 		rest := parseConds(&cur, m[3])
 		before := condMarks(cur)
 		f(&cur)
+		rest = parseWaits(&cur, rest)
 		if condMarks(cur) == before {
 			return nil, errNoItem
 		}
@@ -203,7 +204,7 @@ func (s *Server) markItem(listID, itemID string, f func(*ListItem)) bool {
 			by = b[1]
 			rest = byMarkRe.ReplaceAllString(rest, "")
 		}
-		lines[i] = withBy(m[1]+"- [ ] "+strings.TrimSpace(rest)+condMarks(cur), by)
+		lines[i] = withBy(m[1]+"- [ ] "+strings.TrimSpace(rest)+condMarks(cur)+waitMarks(cur), by)
 		return lines, nil
 	})
 	return err == nil
@@ -313,10 +314,12 @@ type condInput struct {
 	StartArrive *string `json:"startArrive"`
 	EndsAt      *string `json:"endsAt"`
 	EndLeave    *string `json:"endLeave"`
+	// After: items on the same list it waits for ([] for none; waits.go).
+	After *[]string `json:"after"`
 }
 
 func (c condInput) any() bool {
-	return c.StartTime != nil || c.StartArrive != nil || c.EndsAt != nil || c.EndLeave != nil
+	return c.StartTime != nil || c.StartArrive != nil || c.EndsAt != nil || c.EndLeave != nil || c.After != nil
 }
 
 // check tidies them (places by their own names) or says what's wrong.

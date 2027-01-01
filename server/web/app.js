@@ -4358,6 +4358,21 @@ async function playVoiceSample(v, speed, btn) {
   } catch (err) { alert(err.message); } finally { btn.disabled = false; }
 }
 
+// What a task waits for: another chore, or another item on the same list (waits.go).
+function afterPicker(options, now) {
+  const sel = el("select", { "aria-label": "Waits for" }, el("option", { value: "" }, "Nothing"), ...options.map(([id, text]) => el("option", { value: id }, text)));
+  const was = (now || [])[0] || "";
+  if (was && !options.some(([id]) => id === was)) sel.append(el("option", { value: was }, "Something else"));
+  sel.value = was;
+  sel.changed = () => sel.value !== was; // (one that waits for several keeps them unless it's changed)
+  return sel;
+}
+function waitsText(task, all, name) {
+  if (!(task.after || []).length || task.done === true || task.finished || task.ended) return "";
+  const names = task.after.map((id) => (all.find((x) => x.id === id) || {})[name] || "something else");
+  return (task.waiting ? "waiting for " : "after ") + names.join(" and ");
+}
+
 // Settings → Look: your own morning summary (signed-in family members; it comes to their phone).
 async function drawMorning() {
   const box = $("#morning-set");
@@ -4731,6 +4746,8 @@ async function renderChoreBoard(box, force = false) {
   const startArrive = fencePicker(ed && ed.startArrive && ed.startArrive[0] ? ed.startArrive[0] : "", "Not on arriving");
   startArrive.setAttribute("aria-label", "Starts once someone it's for gets to");
   const startsRow = el("div", { class: "row" }, el("label", {}, "Starts at ", starts), el("label", {}, "or once someone it's for gets to ", startArrive));
+  // It can wait for another chore: until that's done it isn't something to do now.
+  const after = afterPicker(data.chores.filter((c) => !c.finished && (!ed || c.id !== ed.id)).map((c) => [c.id, c.title]), ed ? ed.after : []);
   const showEnds = () => { endsRow.hidden = !every.value; };
   every.addEventListener("change", showEnds); showEnds();
   const nudge = (n) => { const b = el("button", { type: "button", class: "secondary small" }, (n > 0 ? "+" : "−") + Math.abs(n));
@@ -4743,7 +4760,7 @@ async function renderChoreBoard(box, force = false) {
   const add = el("form", { class: "upkeep-add" },
     el("label", {}, "Chore ", title), fromHome ? el("div", { class: "muted small" }, "From Home care: change its name or how often it repeats there.") : null,
     who,
-    el("div", { class: "row" }, el("label", {}, "Repeats ", every), el("label", {}, "From ", due), el("label", {}, "Reminder ", when), el("label", {}, "Remind at ", fence)), startsRow, endsRow, starPicker,
+    el("div", { class: "row" }, el("label", {}, "Repeats ", every), el("label", {}, "From ", due), el("label", {}, "Reminder ", when), el("label", {}, "Remind at ", fence)), startsRow, el("div", { class: "row" }, el("label", {}, "Waits for ", after)), endsRow, starPicker,
     notes, el("div", { class: "row" }, el("button", { type: "submit" }, ed ? "Save changes" : "Add chore"), ed ? cancel : null));
   add.addEventListener("submit", (ev) => {
     ev.preventDefault();
@@ -4751,6 +4768,7 @@ async function renderChoreBoard(box, force = false) {
     const body = { title: title.value.trim(), who: who.chosen(),
       every: every.value, due: due.value, when: when.value, stars: Number(stars.value) || 0, notes: notes.value, fence: fence.value };
     body.starts = starts.value; body.startArrive = startArrive.value ? [startArrive.value] : [];
+    if (after.changed()) body.after = after.value ? [after.value] : [];
     if (every.value) { body.ends = ends.value; body.endLeave = endLeave.value ? [endLeave.value] : []; }
     if (fromHome) { delete body.title; delete body.every; delete body.due; }
     if (ed) { choreBoardEdit = null; act("PATCH", `/api/chores/${ed.id}`, body); } else act("POST", "/api/chores", body);
@@ -4786,15 +4804,16 @@ async function renderChoreBoard(box, force = false) {
       el("div", { class: "grow" },
         el("div", { class: "title" }, c.title, c.stars ? el("span", { class: "badge" }, c.stars + " pts") : null),
         el("div", { class: "sub" }, [repeatText(c.every), c.finished ? "done" : (c.due ? (late ? "late: " : "due ") + c.due : ""), c.fence ? "at " + c.fence : "",
-          c.notYet ? "not yet: " + [c.starts ? "starts at " + clockText(c.starts) : "", (c.startArrive || []).length && c.started !== today ? "once someone gets to " + c.startArrive.join(" or ") : ""].filter(Boolean).join(", ") : "",
+          waitsText(c, data.chores, "title"),
+          c.notYet && (c.starts || ((c.startArrive || []).length && c.started !== today)) ? "not yet: " + [c.starts ? "starts at " + clockText(c.starts) : "", (c.startArrive || []).length && c.started !== today ? "once someone gets to " + c.startArrive.join(" or ") : ""].filter(Boolean).join(", ") : "",
           c.ends ? "missed after " + clockText(c.ends) : "", c.endLeave && c.endLeave.length ? "missed on leaving " + c.endLeave.join(", ") : "",
           c.missed && c.missed[0] ? "last missed " + c.missed[0].date + (c.missed[0].why ? " (" + c.missed[0].why + ")" : "") : "", /^home[:/]/.test(c.source || "") ? "from Home care" : "",
           last ? `last done ${last.date}${last.by ? " by " + name(last.by) : ""}` : ""].filter(Boolean).join(" · ")),
         c.notes ? el("div", { class: "muted small" }, c.notes) : null),
       c.finished ? null : done, last ? undo : null, data.canEdit ? change : null, data.canEdit && !/^home[:/]/.test(c.source || "") ? retire : null);
   };
-  const now = data.chores.filter((c) => !c.finished && (!c.due || c.due <= today));
-  const later = data.chores.filter((c) => !c.finished && c.due && c.due > today);
+  const now = data.chores.filter((c) => !c.finished && !c.notYet && (!c.due || c.due <= today));
+  const later = data.chores.filter((c) => !c.finished && (c.notYet || (c.due && c.due > today)));
   const finished = data.chores.filter((c) => c.finished);
   const section = (h, list, empty) => [el("h2", {}, h), list.length ? el("ul", { class: "list" }, ...list.map(row)) : el("p", { class: "muted" }, empty)];
 
@@ -5501,13 +5520,14 @@ async function renderLists(box, force = false) {
     const endTime = el("input", { type: "time", value: e1 || "", "aria-label": "Ends at" });
     const endLeave = fencePicker(it.endLeave || "", "Not on leaving");
     endLeave.setAttribute("aria-label", "Ends when they leave");
+    const after = afterPicker((l.items || []).filter((x) => x.id !== it.id && !x.done).map((x) => [x.id, x.text]), it.after);
     const conds = el("details", { class: "item-conds", ...(it.startTime || it.startArrive || it.endsAt || it.endLeave ? { open: "" } : {}) },
       el("summary", { class: "small" }, "Starts and ends"),
       el("div", { class: "row" }, el("label", { class: "stacked-label small" }, "Starts at", startTime), el("label", { class: "stacked-label small" }, "or once they get to", startArrive)),
       el("div", { class: "row" }, el("label", { class: "stacked-label small" }, "Ends on", endDay), el("label", { class: "stacked-label small" }, "at", endTime), el("label", { class: "stacked-label small" }, "or when they leave", endLeave)),
       el("p", { class: "muted small" }, "Until it starts, and once it ends, it's not on anyone's to-do now. Ending isn't doing: it stays not done, and can still be ticked."));
     const form = el("form", { class: "item-edit" }, text, el("div", { class: "row" }, who, el("label", { class: "stacked-label small" }, "Starts", starts), el("label", { class: "stacked-label small" }, "Due", due), fence, leave),
-      conds,
+      el("div", { class: "row" }, el("label", { class: "stacked-label small" }, "Waits for", after)), conds,
       el("div", { class: "row" }, el("label", { class: "grow" }, "Link", link), pts ? el("label", { class: "stacked-label" }, "Points", pts) : null),
       el("div", { class: "row" }, el("button", { type: "submit" }, "Save"), el("button", { type: "button", class: "secondary", onclick: done }, "Cancel")));
     form.addEventListener("submit", async (ev) => {
@@ -5515,6 +5535,7 @@ async function renderLists(box, force = false) {
       if (!text.value.trim()) return;
       const body = { text: text.value.trim(), who: who.value, due: due.value, starts: starts.value || (startTime.value ? new Date().toLocaleDateString("en-CA") : ""), url: link.value.trim(),
         startTime: startTime.value, startArrive: startArrive.value, endsAt: endDay.value ? endDay.value + (endTime.value ? " " + endTime.value : "") : "", endLeave: endLeave.value };
+      if (after.changed()) body.after = after.value ? [after.value] : [];
       if (pts) body.points = Math.max(0, Math.min(1000, Number(pts.value) || 0));
       if (fence) { body.fence = fence.value; body.fenceLeave = !!(fence.value && leave.value); }
       listItemEditing = "";
@@ -5685,6 +5706,7 @@ async function renderLists(box, force = false) {
         ? "done by " + it.doneBy.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "";
       return el("li", { class: (it.done ? "done-item" : "") + (it.notYet ? " not-yet" : "") }, el("label", { class: "item-check" }, box2, el("span", {}, it.text)), linkTag, ptsTag,
         el("span", { class: "muted small" }, [it.section, who && who.name, it.starts && !it.done && !it.ended ? (it.notYet ? "from " : "since ") + it.starts + (it.startTime ? " " + clockText(it.startTime) : "") : "",
+          waitsText(it, l.items || [], "text"),
           it.startArrive && !it.done && !it.ended ? (it.notYet ? "once at " : "started at ") + it.startArrive : "",
           it.ended && !it.done ? "ended: " + it.ended : "", !it.ended && !it.done && it.endsAt ? "ends " + it.endsAt : "", !it.ended && !it.done && it.endLeave ? "ends on leaving " + it.endLeave : "",
           it.due ? "due " + it.due : "", doneBy].filter(Boolean).join(" · ")), fenceTag,

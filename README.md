@@ -15,6 +15,7 @@ A self-hosted family hub: location sharing, chat, chores and more, on your own s
 - **Roles:** parents, grandparents and children, each with age-appropriate controls
 - **Alerts that can wait:** put a chore, reminder or question off for an hour or until tomorrow, right from the notification
 - **Morning summary:** your own day in one notification, at the time you choose: events, chores and to-dos due, and dinner
+- **Tasks that wait:** a chore or to-do can wait for another one, and shows up as something to do once that's done
 - **Undo:** a few seconds to take back a tick, a change or a removal in chores, lists and the calendar
 - **Devices:** Android phones and tablets, a TV home screen ([guide](server/wiki/Family-display.md)), Pebble watches ([guide](server/wiki/Pebble.md)) and a web console
 
