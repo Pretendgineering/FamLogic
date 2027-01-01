@@ -7,7 +7,7 @@ import "slices"
 //
 // A module asks with me.may("chores/complete") (policy_people.go). The modules move over one at a
 // time; those that haven't still ask level(), can() and role() (kids.go, roles.go), and
-// policy_test.go keeps this table equal to what those answer. Moved so far: Tasks (Chores, Routines, To-dos).
+// policy_test.go keeps this table equal to what those answer. Moved so far: Tasks (Chores, Routines, To-dos), Calendar.
 // See docs/handoff/01-accounts-and-roles.md.
 //
 // How it works:
@@ -41,6 +41,7 @@ const PresetScreen = "screen"
 // screenPermissions are a display's, in the modules that have moved to Decide. Which parts a screen
 // shows at all is set per screen (display_access.go).
 var screenPermissions = []string{
+	"calendar/view",
 	"chores/view", "chores/view_all", "chores/complete", "chores/complete_others", "chores/request_reward", "chores/trade",
 	"todos/view", "todos/view_others", "todos/complete", "todos/complete_others",
 	"routines/view", "routines/view_all", "routines/complete", "routines/complete_others",
@@ -164,6 +165,7 @@ var policyAreas = []policyArea{
 		{ID: "delete_own", Means: "Delete events they added", Presets: presetsTeensUp},
 		{ID: "delete_shared", Means: "Delete events someone else added", AdminOnly: true},
 		{ID: "manage_feeds", Means: "Add and remove outside calendars", Presets: presetsParents},
+		{ID: "manage", Means: "Say which day the week starts on", Presets: presetsGrownUps},
 	}},
 	{"todos", "To-dos and checklists", []policyAction{
 		{ID: "view", Means: "See the family's lists and their own", Presets: presetsFamily},

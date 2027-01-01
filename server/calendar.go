@@ -876,27 +876,16 @@ func (c *calendar) fromICS(cal *ical.Calendar, members []Member, me *Member, dec
 
 // ---- HTTP (the app and the console)
 
-func (s *Server) calendarLevel(me *Member) string {
-	if !s.store.Modules().Enabled["calendar"] {
-		return LevelOff
-	}
-	return me.level("calendar")
-}
-
 func (s *Server) calendarSetup(w http.ResponseWriter, me *Member) bool {
 	if s.cal == nil {
 		writeError(w, http.StatusServiceUnavailable, "the calendar needs the notes vault, which isn't available on this server")
 		return false
 	}
-	if s.calendarLevel(me) == LevelOff {
+	if !me.may("calendar/view") {
 		writeError(w, http.StatusForbidden, "Calendar isn't switched on for you")
 		return false
 	}
 	return true
-}
-
-func (s *Server) canEditCalendar(me *Member) bool {
-	return isAdult(me) || me.ID == "admin" || strings.HasPrefix(me.ID, "agent:") || levelAtLeast(s.calendarLevel(me), LevelAdd)
 }
 
 // GET /api/events?from=<ms>&to=<ms> (default: today and the next 30 days)
@@ -932,19 +921,19 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request, me *Member
 	for _, m := range members {
 		colors[m.ID] = m.Color
 	}
-	editor := s.canEditCalendar(me)
+	mayDeleteAny := me.may("calendar/delete_own")
 	for i := range events {
 		if events[i].Color == "" && len(events[i].Who) == 1 {
 			events[i].Color = colors[events[i].Who[0]]
 		}
-		events[i].CanDelete = editor && events[i].Calendar == "" && mayDelete(me, events[i].by)
+		events[i].CanDelete = mayDeleteAny && events[i].Calendar == "" && mayDelete(me, events[i].by)
 	}
 	sort.Slice(events, func(i, j int) bool { return events[i].Start < events[j].Start })
 	s.store.mu.RLock()
 	weekStart, clock := s.store.d.WeekStart, s.store.d.Clock
 	s.store.mu.RUnlock()
 	cals, hidden := s.calendarLayers(me, events)
-	writeJSON(w, http.StatusOK, map[string]any{"events": events, "canEdit": s.canEditCalendar(me), "weekStart": weekStart, "clock": clock,
+	writeJSON(w, http.StatusOK, map[string]any{"events": events, "canEdit": me.may("calendar/create"), "weekStart": weekStart, "clock": clock,
 		"calendars": cals, "hidden": hidden})
 }
 
@@ -966,14 +955,18 @@ func (s *Server) handleEvent(w http.ResponseWriter, r *http.Request, me *Member)
 	writeJSON(w, http.StatusOK, struct {
 		CalEvent
 		CanDelete bool `json:"canDelete,omitempty"`
-	}{ev, s.canEditCalendar(me) && mayDelete(me, ev.By)})
+	}{ev, me.may("calendar/delete_own") && mayDelete(me, ev.By)})
 }
 
 func (s *Server) handleSaveEvent(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.calendarSetup(w, me) {
 		return
 	}
-	if !s.canEditCalendar(me) {
+	id, needs := r.PathValue("id"), "calendar/edit_shared"
+	if id == "" {
+		needs = "calendar/create"
+	}
+	if !me.may(needs) {
 		writeError(w, http.StatusForbidden, "you can see the calendar, but not change it")
 		return
 	}
@@ -981,7 +974,6 @@ func (s *Server) handleSaveEvent(w http.ResponseWriter, r *http.Request, me *Mem
 	if !readJSON(w, r, &in) {
 		return
 	}
-	id := r.PathValue("id")
 	if msg := in.check(id == ""); msg != "" {
 		writeError(w, http.StatusBadRequest, msg)
 		return
@@ -1072,7 +1064,7 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 	if !s.calendarSetup(w, me) {
 		return
 	}
-	if !s.canEditCalendar(me) {
+	if !me.may("calendar/delete_own") {
 		writeError(w, http.StatusForbidden, "you can see the calendar, but not change it")
 		return
 	}
@@ -1110,7 +1102,7 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 
 // PUT /api/calendar/week-start {weekStart: "mon", "sun" or ""}: which day calendars start the week on (parents).
 func (s *Server) handleWeekStart(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !isAdult(me) {
+	if !me.may("calendar/manage") {
 		writeError(w, http.StatusForbidden, "a grown-up sets this")
 		return
 	}

@@ -32,6 +32,8 @@ const davPrefix = "/dav"
 
 type davUserKey struct{}
 
+var errLookOnly = errors.New("you can see the calendar, but not change it")
+
 // davBackend serves the family calendar to the person signed in.
 type davBackend struct{ s *Server }
 
@@ -77,7 +79,7 @@ func (b *davBackend) personalCalendar(ctx context.Context) caldav.Calendar {
 	return caldav.Calendar{
 		Path: b.personalPath(ctx), Name: davUser(ctx).Name + " (personal)", Description: "Your own events, and others' shared with you (FamLogic Calendar)",
 		SupportedComponentSet: []string{ical.CompEvent}, Color: davUser(ctx).Color, MaxResourceSize: 1 << 20,
-		ReadOnly: !b.s.canEditCalendar(davUser(ctx)),
+		ReadOnly: !davUser(ctx).may("calendar/create"),
 	}
 }
 
@@ -85,7 +87,7 @@ func (b *davBackend) familyCalendar(ctx context.Context) caldav.Calendar {
 	return caldav.Calendar{
 		Path: b.calPath(ctx), Name: b.s.familyName(), Description: "The family calendar (FamLogic Calendar)",
 		SupportedComponentSet: []string{ical.CompEvent}, Color: "#6F5AA8", MaxResourceSize: 1 << 20,
-		ReadOnly: !b.s.canEditCalendar(davUser(ctx)),
+		ReadOnly: !davUser(ctx).may("calendar/create"),
 	}
 }
 
@@ -242,12 +244,15 @@ func (b *davBackend) QueryCalendarObjects(ctx context.Context, p string, query *
 
 func (b *davBackend) PutCalendarObject(ctx context.Context, p string, cal *ical.Calendar, opts *caldav.PutCalendarObjectOptions) (*caldav.CalendarObject, error) {
 	me := davUser(ctx)
-	if !b.s.canEditCalendar(me) || b.feedOf(ctx, p) != "" {
-		return nil, webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("you can see the calendar, but not change it"))
+	if b.feedOf(ctx, p) != "" {
+		return nil, webdav.NewHTTPError(http.StatusForbidden, errLookOnly)
 	}
 	members := b.s.store.Members()
 	personal := b.inPersonal(ctx, p)
 	ev, err := b.s.cal.fromICS(cal, members, me, func(old *CalEvent) (*bool, error) {
+		if needs := map[bool]string{true: "calendar/create", false: "calendar/edit_shared"}[old == nil]; !me.may(needs) {
+			return nil, errLookOnly
+		}
 		// Someone else's event the person can't see: as if it weren't there (never overwritten).
 		if old != nil && !b.s.seesEvent(me, *old) {
 			return nil, errCantSee
@@ -265,6 +270,9 @@ func (b *davBackend) PutCalendarObject(ctx context.Context, p string, cal *ical.
 		}
 		return nil, nil
 	})
+	if errors.Is(err, errLookOnly) {
+		return nil, webdav.NewHTTPError(http.StatusForbidden, err)
+	}
 	if errors.Is(err, errCantSee) {
 		return nil, webdav.NewHTTPError(http.StatusForbidden, errors.New("that event isn't yours to change"))
 	}
@@ -284,8 +292,8 @@ func (b *davBackend) PutCalendarObject(ctx context.Context, p string, cal *ical.
 
 func (b *davBackend) DeleteCalendarObject(ctx context.Context, p string) error {
 	me := davUser(ctx)
-	if !b.s.canEditCalendar(me) || b.feedOf(ctx, p) != "" {
-		return webdav.NewHTTPError(http.StatusForbidden, fmt.Errorf("you can see the calendar, but not change it"))
+	if !me.may("calendar/delete_own") || b.feedOf(ctx, p) != "" {
+		return webdav.NewHTTPError(http.StatusForbidden, errLookOnly)
 	}
 	members := b.s.store.Members()
 	if ev, ok := b.davEvent(ctx, p, members); ok {
@@ -361,7 +369,7 @@ func (s *Server) handleDAV(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	me := s.davAuth(r)
-	if me == nil || s.calendarLevel(me) == LevelOff {
+	if me == nil || !me.may("calendar/view") {
 		w.Header().Set("WWW-Authenticate", `Basic realm="FamLogic calendar", charset="UTF-8"`)
 		http.Error(w, "sign in with your FamLogic username and password", http.StatusUnauthorized)
 		return
