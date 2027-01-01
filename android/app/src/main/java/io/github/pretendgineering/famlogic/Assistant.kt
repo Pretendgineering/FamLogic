@@ -100,7 +100,7 @@ object Assistant {
     fun available(prefs: Prefs): Boolean {
         val f = prefs.serverFeatures
         // Children: when the family lets children use it, and their own switch is on (older ones start with it).
-        return "steward" in f && prefs.access != "dependent" && (!Access.isChild || ("steward-kids" in f && Access.can("steward")))
+        return "steward" in f && prefs.access != "dependent" && Access.can("steward") && (!Access.isChild || "steward-kids" in f)
     }
 }
 

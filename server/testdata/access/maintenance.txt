@@ -30,6 +30,16 @@ display
   take back a job: no:403
   put a thing away: no:403
   bring it back: no:403
+friend
+  see everything looked after: no:403
+  see the things: no:403
+  see what's put away: no:403
+  add a thing: no:403
+  change a thing: no:403
+  log a job: no:403
+  take back a job: no:403
+  put a thing away: no:403
+  bring it back: no:403
 admin
   see everything looked after: yes
     can change: true

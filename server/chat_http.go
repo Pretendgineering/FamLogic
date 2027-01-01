@@ -33,7 +33,8 @@ type convView struct {
 	Supervised bool `json:"supervised,omitempty"`
 }
 
-// chatUsers are the people who use the app (everyone but non-users), by id.
+// chatUsers are the people who use the app (everyone but non-users), by id, and the ids of those
+// in the family chat (a friend isn't).
 func (s *Server) chatUsers() ([]string, map[string]Member) {
 	var ids []string
 	byID := map[string]Member{}
@@ -41,7 +42,9 @@ func (s *Server) chatUsers() ([]string, map[string]Member) {
 		if m.role() == RoleDependent {
 			continue
 		}
-		ids = append(ids, m.ID)
+		if m.role() != RoleFriend {
+			ids = append(ids, m.ID)
+		}
 		byID[m.ID] = m
 	}
 	sort.Strings(ids)

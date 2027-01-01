@@ -212,7 +212,7 @@ fun StartRoutineDialog(prefs: Prefs, routines: List<Routine>, people: List<Membe
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (routines.size > 1) OptionPicker("Routine", routines.indices.map { it.toString() }, pick?.let { routines.indexOf(it).toString() } ?: "", { pick = routines[it.toInt()] }) { i -> i.toIntOrNull()?.let { routines.getOrNull(it)?.list?.title } ?: "Choose one" }
                 val shownIds = people.map { it.id }.toSet()
-                PeoplePicker(people.filter { it.role != "dependent" }, who, { who = it }, label = "For", none = "Nobody yet",
+                PeoplePicker(people.filter { it.usesTasks }, who, { who = it }, label = "For", none = "Nobody yet",
                     extras = FamilyDisplay.displays.filter { (id, _) -> id !in shownIds }.map { (id, n) -> PickExtra(id, "$n (TV)") })
             }
         },
@@ -304,7 +304,7 @@ private fun NewRoutineDialog(prefs: Prefs, people: List<Member>, placeNames: Lis
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     DAY_KEYS.forEach { d -> FilterChip(selected = d in days, onClick = { days = if (d in days) days - d else days + d }, label = { Text(d.replaceFirstChar { it.uppercase() }) }) }
                 }
-                PeoplePicker(people.filter { it.role != "dependent" }, who, { who = it }, label = "For", none = "Everyone")
+                PeoplePicker(people.filter { it.usesTasks }, who, { who = it }, label = "For", none = "Everyone")
                 // Other starts and ends, tucked away until asked for.
                 TextButton(onClick = { more = !more }) { Text(if (more) "Starts and ends early ▴" else "Starts and ends early (optional) ▾") }
                 if (more) RoutineConditions(placeNames, startArrive, { startArrive = it }, endLeave, { endLeave = it }, endDone, { endDone = it })

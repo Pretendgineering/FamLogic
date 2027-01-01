@@ -127,6 +127,43 @@ display
   make a family list: no:403
   make to-dos for someone else: no:403
   remove a list someone else made: no:403
+friend
+  see lists: no:403
+  tick on the family's list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for them and someone else: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list for other people: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a grown-up's own list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a child's own list: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to look at: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick on a list shared to change: no:403
+    add to it: no:403
+    change what's on it: no:403
+  tick for someone else: no:403
+  remove what someone else added: no:403
+  clear ticked: no:403
+  put points on an item: no:403
+  put points on a list: no:403
+  rename a list: no:403
+  have each person do a list: no:403
+  say when a list ends: no:403
+  pin a list: no:403
+  share their own list: no:403
+  share someone else's: no:403
+  make a family list: no:403
+  make to-dos for someone else: no:403
+  remove a list someone else made: no:403
 admin
   see lists: yes
     sees: For both, For the children, Kid's own (edit), Mom's own (view), Packing, admin's own (can delete)

@@ -143,7 +143,7 @@ func (s *Server) currentRoutines(routines []List, members []Member, now time.Tim
 	}
 	slotStart := func(at int) time.Time { return time.Date(fd.Year(), fd.Month(), fd.Day(), 0, at, 0, 0, now.Location()) }
 	for _, m := range members {
-		if m.role() == RoleDependent || m.Display {
+		if !m.inFamily() {
 			continue
 		}
 		best, end := -1, -1

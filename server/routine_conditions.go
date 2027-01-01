@@ -161,7 +161,7 @@ func (s *Server) routinePlace(memberID, placeName string, leaving bool) {
 		if l.Paused || !placeIn(l.StartArrive, placeName) || (!l.forAnyone() && !slices.Contains(l.Who, memberID)) {
 			continue
 		}
-		if len(l.Who) == 0 && (me.role() == RoleDependent || me.Display) {
+		if len(l.Who) == 0 && !me.inFamily() {
 			continue
 		}
 		since, open := s.routineWindow(l, members, now)

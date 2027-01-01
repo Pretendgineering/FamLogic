@@ -161,7 +161,7 @@ fun RoutineTileSetup(prefs: Prefs, people: List<Member>, current: String?, onSav
                 else if (routines.isEmpty()) Text("There are no routines you can start yet. Make one in Tasks → Routines.")
                 else {
                     PickList(routines.map { it.list.id to it.list.title }, pick?.list?.id) { id -> pick = routines.find { it.list.id == id } }
-                    PeoplePicker(people.filter { it.role != "dependent" && !it.display }, who, { who = it }, label = "Starts it for", none = "Pick someone")
+                    PeoplePicker(people.filter { it.usesTasks && !it.display }, who, { who = it }, label = "Starts it for", none = "Pick someone")
                     Text("Tapping the button then starts it straight away.", style = MaterialTheme.typography.bodySmall)
                 }
             }

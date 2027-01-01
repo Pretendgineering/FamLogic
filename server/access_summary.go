@@ -34,6 +34,8 @@ func (s *Server) accessSummary(m *Member) []string {
 		out = append(out, name+" is a grown-up: the whole app and the console's family tools, but not the admin pages or Admin Mode.")
 	case AccessGrandparent:
 		out = append(out, name+" is a grandparent: the whole app for themselves (chat, the map, nudges), without the admin pages or the children's chats.")
+	case AccessFriend:
+		out = append(out, name+" is a friend of the family: the map, the calendar and the chats they're added to, with the people in the groups they're in. They aren't in the family chat, and \"everyone\" doesn't include them.")
 	case AccessOlderChild:
 		if presetFor(m) == "teen" {
 			out = append(out, name+" is an older child with the teen defaults: their own sign-in and password; they add to and change the calendar and keep a budget of their own, with the switches a parent set.")
@@ -53,6 +55,9 @@ func (s *Server) accessSummary(m *Member) []string {
 			out = append(out, "They can put points on chores, list items and lists, and take points off for habits to work on.")
 		}
 		return out
+	}
+	if m.role() == RoleFriend {
+		return out // their preset says it all
 	}
 	// Children: each module that's on, in plain words.
 	for _, km := range kidModules {

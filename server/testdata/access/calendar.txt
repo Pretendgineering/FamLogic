@@ -98,6 +98,40 @@ display
   refresh an outside calendar: no:403
   remove an outside calendar: no:403
   say which day the week starts on: no:403
+friend
+  see events: yes
+    sees: Family, For them; canEdit false
+  open a family event: yes
+    can delete: false
+    change it: no:403
+    delete it: no:403
+  open one for them: yes
+    can delete: false
+    change it: no:403
+    delete it: no:403
+  open one for someone else: no:404
+    change it: no:403
+    delete it: no:403
+  open a grown-up's own: no:404
+    change it: no:403
+    delete it: no:403
+  open a child's own: no:404
+    change it: no:403
+    delete it: no:403
+  add a family event: no:403
+  add one of their own: no:403
+  see outside calendars: yes
+    can manage: false
+  add an outside calendar (the link is wrong, so 400 is a yes): no:403
+  refresh an outside calendar: no:403
+  remove an outside calendar: no:403
+  say which day the week starts on: no:403
+  phone calendar, open: yes
+  phone calendar, add: no:403
+  phone calendar, add their own: no:403
+  phone calendar, change one someone else added: no:403
+  phone calendar, delete one someone else added: no:403
+  phone calendar, delete one they added: no:403
 admin
   see events: yes
     sees: Family, For them; canEdit true

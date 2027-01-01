@@ -95,6 +95,35 @@ display
   accept a trade: yes
   decline a trade: yes
   undo a trade: no:403
+friend
+  see chores: no:403
+  see rewards: no:403
+  see trades: no:403
+  add for themselves: no:403
+  add for someone else: no:403
+  add for anyone: no:403
+  change: no:403
+  tick their own: no:403
+  tick someone else's: no:403
+  tick anyone's: no:403
+  take back their own tick: no:403
+  take back someone else's tick: no:403
+  tick for someone else: no:403
+  tick their own in someone else's name: no:403
+  retire: no:403
+  add a reward: no:403
+  change a reward: no:403
+  ask for a reward: no:403
+  answer an ask: no:403
+  remove a reward: no:403
+  add a deduction: no:403
+  take points off: no:403
+  remove a deduction: no:403
+  give points: no:403
+  offer a trade: no:403
+  accept a trade: no:403
+  decline a trade: no:403
+  undo a trade: no:403
 admin
   see chores: yes
     sees: 3 canEdit true level full

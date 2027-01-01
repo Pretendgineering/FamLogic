@@ -151,7 +151,8 @@ var policyAreas = []policyArea{
 		{ID: "request", Means: "Ask for a pick-up or a call", Presets: presetsFamily, Apart: true},
 		{ID: "nudge", Means: "Send nudges", Presets: presetsFamily, Apart: true},
 		{ID: "nudge_grown_ups", Means: "Send the nudges that are between grown-ups", Presets: presetsGrownUps, Apart: true},
-		{ID: "pause", Means: "Pause sharing their own location", Presets: presetsGrownUps, Apart: true},
+		// A friend too: it's only their own, and it's the app's "Share my location" switch.
+		{ID: "pause", Means: "Pause sharing their own location", Presets: append([]string{PresetFriend}, presetsGrownUps...), Apart: true},
 		{ID: "view_check_plans", Means: "See everyone's planned check-ins, not only their own", Presets: presetsGrownUps, Apart: true},
 		{ID: "manage_check_plans", Means: "Set planned check-ins for someone", Presets: presetsParents, Apart: true},
 	}},

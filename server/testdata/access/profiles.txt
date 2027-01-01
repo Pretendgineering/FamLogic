@@ -46,6 +46,20 @@ display
   add a contact: no:403
     change one: no:403
     remove one: no:403
+friend
+  see profiles: no:403
+  change themselves: no:403
+  change a parent: no:403
+  change a grandparent: no:403
+  change a teenager: no:403
+  change a younger child: no:403
+  change someone without the app: no:403
+  add a pet: no:403
+    change one: no:403
+    remove one: no:403
+  add a contact: no:403
+    change one: no:403
+    remove one: no:403
 admin
   see profiles: yes
     told they can change: themselves, a teenager, a younger child, someone without the app

@@ -140,6 +140,49 @@ display
   Mom's group: add Kid: no:403
   Mom's group: take Dad out: no:403
   Mom's group, blocked: read: no:403
+friend
+  Kid and Mom: in their list: no
+  Kid and Mom: read: no:404
+  Kid and Mom: post: no:404
+  Kid and Mom: react: no:404
+  Kid and Mom: pause: no:403
+  Kid and Mom: resume: no:403
+  Kid and Mom: delete a message: no:403
+  Teen and Mom: in their list: no
+  Teen and Mom: read: no:404
+  Teen and Mom: post: no:404
+  Teen and Mom: react: no:404
+  Teen and Mom: pause: no:403
+  Teen and Mom: resume: no:403
+  Teen and Mom: delete a message: no:403
+  Kid and Teen: in their list: no
+  Kid and Teen: read: no:404
+  Kid and Teen: post: no:404
+  Kid and Teen: react: no:404
+  Kid and Teen: pause: no:403
+  Kid and Teen: resume: no:403
+  Kid and Teen: delete a message: no:403
+  Mom and Dad: in their list: no
+  Mom and Dad: read: no:404
+  Mom and Dad: post: no:404
+  Mom and Dad: react: no:404
+  Mom and Dad: pause: no:403
+  Mom and Dad: resume: no:403
+  Mom and Dad: delete a message: no:403
+  search: yes
+    finds: 0
+  the family chat: read: no:404
+  the family chat: post: no:404
+  delete Mom's message: no:403
+  the family chat's icon: no:404
+  chat with Dad: no:403
+  group with Dad: no:403
+  group with Kid: no:403
+  Mom's group: post: no:403
+  Mom's group: rename: no:403
+  Mom's group: add Kid: no:403
+  Mom's group: take Dad out: no:403
+  Mom's group, blocked: read: yes
 admin
   Kid and Mom: in their list: yes, last message true
   Kid and Mom: read: yes

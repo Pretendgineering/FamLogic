@@ -39,7 +39,7 @@ func (s *Server) listStartsFor(m *Member, l List, all []List) bool {
 	if !l.forAnyone() && !slices.Contains(l.Who, m.ID) {
 		return false
 	}
-	if len(l.Who) == 0 && m.role() == RoleDependent {
+	if len(l.Who) == 0 && (m.role() == RoleDependent || m.role() == RoleFriend) {
 		return false
 	}
 	return canSeeList(m, l) && !s.othersOwnList(m, l, all)

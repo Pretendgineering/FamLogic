@@ -216,7 +216,7 @@ fun MeetingRoomScreen(prefs: Prefs, onBack: () -> Unit) {
     var people by remember { mutableStateOf<List<Member>>(emptyList()) }
     LaunchedEffect(Unit) {
         MeetingRoom.refresh(prefs)
-        runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members.filter { it.access != "display" && it.role != "dependent" } }
+        runCatching { people = Api(prefs.serverUrl, prefs.token).members(Long.MAX_VALUE / 2).members.filter { it.access != "display" && it.usesTasks } }
     }
     var editing by remember { mutableStateOf<Meeting?>(null) }
     var making by remember { mutableStateOf(false) }

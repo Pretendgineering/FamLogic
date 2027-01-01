@@ -55,6 +55,23 @@ display
   add: no:403
   change: no:403
   remove: no:403
+friend
+  see routines: no:403
+  see how they ended: no:403
+  tick their own: no:403
+  tick someone else's: no:403
+  tick anyone's: no:403
+  tick a shared one for themselves: no:403
+  tick a shared one for someone else: no:403
+  start their own: no:403
+  start someone else's for themselves: no:403
+  start one for someone else: no:403
+  stop their own: no:403
+  stop someone else's for themselves: no:403
+  stop one for someone else: no:403
+  add: no:403
+  change: no:403
+  remove: no:403
 admin
   see routines: yes
     sees: Anyone's, Mine, Shared, Teen's; canEdit true; ended for 2

@@ -266,7 +266,7 @@ func TestAdminOnlyMatchesToday(t *testing.T) {
 	})
 }
 
-// A friend sees little and changes nothing. New permissions must not reach them unnoticed.
+// A friend sees little and changes nothing but their own sharing. New permissions must not reach them unnoticed.
 func TestFriendIsNarrow(t *testing.T) {
 	var got []string
 	for _, p := range Effective(PolicySubject{Preset: PresetFriend}) {
@@ -274,7 +274,7 @@ func TestFriendIsNarrow(t *testing.T) {
 			got = append(got, p.Area+"/"+p.Action)
 		}
 	}
-	if want := []string{"thereabouts/view", "chat/view", "calendar/view"}; !slices.Equal(got, want) {
+	if want := []string{"thereabouts/view", "thereabouts/pause", "chat/view", "calendar/view"}; !slices.Equal(got, want) {
 		t.Errorf("a friend has %v, want %v", got, want)
 	}
 }

@@ -91,6 +91,36 @@ display
   start one for the family: no:403
   start one of their own: no:400
   start one for a child: no:403
+friend
+  see trackers: no:403
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a grown-up's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a child's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
 admin
   see trackers: yes
     sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true

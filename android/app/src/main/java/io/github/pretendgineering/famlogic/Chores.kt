@@ -527,7 +527,7 @@ private fun AddChoreDialog(prefs: Prefs, people: List<Member>, data: ChoreList?,
                 if (fromHome) Text("From Home care: change its name or how often it repeats there.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(title, { title = it.take(80) }, enabled = !fromHome, label = { Text("What needs doing") }, placeholder = { Text("e.g. Unload the dishwasher") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 if (!ownOnly) {
-                    PeoplePicker(people.filter { it.role != "dependent" }, who, { who = it }, label = "For", none = "Anyone")
+                    PeoplePicker(people.filter { it.usesTasks }, who, { who = it }, label = "For", none = "Anyone")
                 }
                 Text("Repeats", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

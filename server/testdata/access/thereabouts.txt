@@ -85,6 +85,35 @@ display
   pause sharing: no:403
   share again: yes
   remove a fence: yes
+friend
+  see the family: yes
+    where Mom is: true, <nil>, trail false, trips false
+    alerts about Mom: battery_low, battery_low
+    fences: 1
+  see Mom's trail: no:403
+  see Mom's trips: no:403
+  see their own trail: yes
+  see their own trips: yes
+  send their location: yes
+    Mom sees it: true
+  add a fence: no:403
+  change a fence: no:403
+  see planned check-ins: yes
+    sees: 0
+  plan a check-in: no:403
+  remove a planned check-in: no:403
+  check in: no:403
+  ask Mom: pickup: no:403
+  ask Mom: call: no:403
+  ask Mom: coming: no:403
+  ask Mom: heart: no:403
+  ask Mom: coffee: no:400
+  send an SOS: no:403
+  end the SOS: yes
+  say they've seen an SOS: yes
+  pause sharing: yes
+  share again: yes
+  remove a fence: no:403
 admin
   see the family: yes
     where Mom is: true, <nil>, trail true, trips true
