@@ -780,6 +780,11 @@ func (c *chores) unarchive(id string) error {
 	return c.writeFront(n, [][2]string{{"archived", "false"}})
 }
 
+func (c *chores) copy(id string) noteCopy { return copyNote(&c.mu, c.find, id) }
+func (c *chores) putBack(id string, before, after noteCopy) error {
+	return putNoteBack(&c.mu, c.find, id, before, after)
+}
+
 func fileExists(p string) bool { _, err := os.Stat(p); return err == nil }
 
 func deref(s *string) string {

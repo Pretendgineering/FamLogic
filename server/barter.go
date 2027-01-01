@@ -249,7 +249,8 @@ func (s *Server) handleBarterAction(w http.ResponseWriter, r *http.Request, me *
 
 // settleBarters runs when a chore is ticked off: an accepted trade for it, done by
 // the one who took it on, moves the points (and a repeating chore goes back).
-func (s *Server) settleBarters(choreID, byID string, repeats bool) {
+// It returns the trades it settled.
+func (s *Server) settleBarters(choreID, byID string, repeats bool) []Barter {
 	var done []Barter
 	s.store.mu.Lock()
 	for _, b := range s.store.d.Barters {
@@ -269,5 +270,23 @@ func (s *Server) settleBarters(choreID, byID string, repeats bool) {
 			s.moveChore(b.ChoreID, b.To, b.From)
 		}
 		s.barterFeed(b, "done")
+	}
+	return done
+}
+
+// unsettleBarters: the tick that settled them was taken back, so the trades are on again and the
+// points go back. (Who has the chore is in its note.)
+func (s *Server) unsettleBarters(settled []Barter) {
+	for _, b := range settled {
+		if _, err := s.store.changeBarter(b.ID, func(b *Barter) error {
+			if b.Status != "done" { // a parent undid the trade since
+				return errChangedSince
+			}
+			b.Status, b.Settled = "accepted", 0
+			return nil
+		}); err == nil {
+			s.store.AddStars(b.From, b.Points)
+			s.store.AddStars(b.To, -b.Points)
+		}
 	}
 }

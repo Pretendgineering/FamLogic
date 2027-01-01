@@ -265,6 +265,11 @@ func (c *calendar) find(id string) (*note, error) {
 	return nil, errNoEvent
 }
 
+func (c *calendar) copy(id string) noteCopy { return copyNote(&c.mu, c.find, id) }
+func (c *calendar) putBack(id string, before, after noteCopy) error {
+	return putNoteBack(&c.mu, c.find, id, before, after)
+}
+
 // EventInput is what can be set; nil fields stay as they are.
 type EventInput struct {
 	Title  *string   `json:"title"`
@@ -1005,6 +1010,7 @@ func (s *Server) handleSaveEvent(w http.ResponseWriter, r *http.Request, me *Mem
 	if id == "" {
 		in.By = &me.ID // who added it decides, with admins, who may delete it
 	}
+	before := s.cal.copy(id)
 	ev, err := s.cal.save(id, in, s.store.Members())
 	if errors.Is(err, errNoEvent) {
 		writeError(w, http.StatusNotFound, "no such event")
@@ -1013,6 +1019,9 @@ func (s *Server) handleSaveEvent(w http.ResponseWriter, r *http.Request, me *Mem
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save the event")
 		return
+	}
+	if after := s.cal.copy(id); id != "" && after != before {
+		s.offerUndo(w, me, "calendar", said("Changed", ev.Title), func() error { return s.cal.putBack(id, before, after) })
 	}
 	// A new event at a kind of place the family hasn't made a fence for ("Dentist (Sam)"): suggest one.
 	if id == "" {
@@ -1090,6 +1099,7 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusForbidden, cantDeleteWhy(ev.By, s.nameOf(ev.By)))
 		return
 	}
+	before := s.cal.copy(ev.ID)
 	if err := s.cal.removeShowings(r.PathValue("id"), scope, at, s.store.Members()); errors.Is(err, errNotShowing) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -1097,6 +1107,8 @@ func (s *Server) handleDeleteEvent(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusNotFound, "no such event")
 		return
 	}
+	after := s.cal.copy(ev.ID)
+	s.offerUndo(w, me, "calendar", said("Removed", ev.Title), func() error { return s.cal.putBack(ev.ID, before, after) })
 	w.WriteHeader(http.StatusNoContent)
 }
 

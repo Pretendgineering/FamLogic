@@ -146,6 +146,7 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                    UndoBar(prefs)
                 } else {
                     SetupScreen(
                         prefs = prefs,

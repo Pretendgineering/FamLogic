@@ -902,6 +902,55 @@ func (l *lists) archive(id string) error {
 	return noteWriteFront(n, [][2]string{{"archived", "true"}})
 }
 
+// unarchive brings back a list that was put away.
+func (l *lists) unarchive(id string) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n, _, err := l.find(id)
+	if err != nil {
+		return err
+	}
+	return noteWriteFront(n, [][2]string{{"archived", "false"}})
+}
+
+// lines is a list's note as it stands, line by line, to put back later (offerLines).
+func (l *lists) lines(id string) []string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	n, _, err := l.find(id)
+	if err != nil {
+		return nil
+	}
+	return strings.Split(strings.TrimRight(n.body, "\n"), "\n")
+}
+
+// textOf: what an item or reference line on l says.
+func (ls List) textOf(id string) string {
+	for _, it := range ls.Items {
+		if it.ID == id {
+			return it.Text
+		}
+	}
+	for _, x := range ls.Refs {
+		if x.ID == id {
+			return x.Text
+		}
+	}
+	return ""
+}
+
+// offerLines offers to undo a change to a list's lines, keeping what anyone else does to it since.
+func (s *Server) offerLines(w http.ResponseWriter, me *Member, l List, what string, before []string) {
+	after := s.lists.lines(l.ID)
+	if slices.Equal(before, after) {
+		return
+	}
+	s.offerUndo(w, me, "todos", what, func() error {
+		_, err := s.lists.edit(l.ID, s.store.Members(), func(now []string) ([]string, error) { return linesBack(before, after, now) })
+		return err
+	})
+}
+
 // ---- small helpers shared by the vault modules
 
 func noteWriteFront(n *note, fields [][2]string) error {
@@ -1312,6 +1361,7 @@ func (s *Server) handleArchiveList(w http.ResponseWriter, r *http.Request, me *M
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
 	}
+	s.offerUndo(w, me, "todos", said("Removed", l.Title), func() error { return s.lists.unarchive(l.ID) })
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -1430,6 +1480,7 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 	if !sharedMayChange(w, l) { // seeing it isn't ticking it
 		return
 	}
+	isTick, before := false, s.lists.lines(l.ID)
 	if body.Who != nil && l.Access != "" {
 		writeError(w, http.StatusForbidden, "only "+s.nameOf(l.Who[0])+" gives things on their own list to someone")
 		return
@@ -1503,34 +1554,32 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		writeError(w, http.StatusForbidden, "you can look at this list, but not tick things off")
 		return
 	} else {
-		members := s.store.Members()
+		isTick = true
 		var it ListItem
 		for _, x := range l.Items {
 			if x.ID == r.PathValue("item") {
 				it = x
 			}
 		}
-		earner := pointsEarner(me, it.Who, members)
-		var pc pointsChange
-		if person, each, msg := eachPerson(me, l, it, body.For); msg != "" {
+		it.ID = r.PathValue("item") // (gone, if it wasn't found)
+		person, each, msg := eachPerson(me, l, it, body.For)
+		if msg != "" {
 			writeError(w, http.StatusForbidden, msg)
 			return
-		} else if each {
-			got, pc, err = s.lists.setDoneByPerson(l.ID, r.PathValue("item"), person, body.Done, eachPeople(l), members)
-		} else {
-			got, pc, err = s.lists.setDoneFor(l.ID, r.PathValue("item"), body.Done, earner, members)
 		}
-		if err == nil {
-			s.payPoints(pc)
-			bonusTo := earner // the bonus: whoever the list is for, if one person; else who finished it
-			if len(l.Who) == 1 {
-				bonusTo = pointsEarner(me, l.Who[0], members)
-			}
-			if bc, berr := s.lists.settleBonus(l.ID, bonusTo, members); berr == nil && (bc.To != "" || bc.From != "") {
-				s.payPoints(bc)
-				got, _ = s.lists.get(l.ID, members)
-			}
+		if !each {
+			person = ""
 		}
+		got, err = s.setItemDone(me, l, it, person, body.Done)
+		if err == nil && body.Done && !it.Done && !containsStr(it.DoneBy, person) {
+			s.offerUndo(w, me, "todos", said("Ticked off", it.Text)+earned(it.Points), func() error {
+				_, err := s.setItemDone(me, l, it, person, false)
+				return err
+			})
+		}
+	}
+	if err == nil && !isTick {
+		s.offerLines(w, me, l, said("Changed", l.textOf(r.PathValue("item"))), before)
 	}
 	if errors.Is(err, errNoItem) {
 		writeError(w, http.StatusNotFound, "that item isn't there any more")
@@ -1541,6 +1590,32 @@ func (s *Server) handleTickItem(w http.ResponseWriter, r *http.Request, me *Memb
 		return
 	}
 	s.writeList(w, me, got)
+}
+
+// setItemDone ticks an item or takes the tick back, with its points and the list's bonus. person is
+// whose tick it is on a list each person does ("" on any other).
+func (s *Server) setItemDone(me *Member, l List, it ListItem, person string, done bool) (got List, err error) {
+	members := s.store.Members()
+	earner := pointsEarner(me, it.Who, members)
+	var pc pointsChange
+	if person != "" {
+		got, pc, err = s.lists.setDoneByPerson(l.ID, it.ID, person, done, eachPeople(l), members)
+	} else {
+		got, pc, err = s.lists.setDoneFor(l.ID, it.ID, done, earner, members)
+	}
+	if err != nil {
+		return got, err
+	}
+	s.payPoints(pc)
+	bonusTo := earner // the bonus: whoever the list is for, if one person; else who finished it
+	if len(l.Who) == 1 {
+		bonusTo = pointsEarner(me, l.Who[0], members)
+	}
+	if bc, berr := s.lists.settleBonus(l.ID, bonusTo, members); berr == nil && (bc.To != "" || bc.From != "") {
+		s.payPoints(bc)
+		got, _ = s.lists.get(l.ID, members)
+	}
+	return got, nil
 }
 
 func (s *Server) handleRemoveItem(w http.ResponseWriter, r *http.Request, me *Member) {
@@ -1558,6 +1633,7 @@ func (s *Server) handleRemoveItem(w http.ResponseWriter, r *http.Request, me *Me
 	if !sharedMayChange(w, l) {
 		return
 	}
+	before := s.lists.lines(l.ID)
 	owner := s.listOwner(l)
 	var who string
 	var got List
@@ -1579,6 +1655,7 @@ func (s *Server) handleRemoveItem(w http.ResponseWriter, r *http.Request, me *Me
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
 	}
+	s.offerLines(w, me, l, said("Removed", l.textOf(r.PathValue("item"))), before)
 	s.writeList(w, me, got)
 }
 
@@ -1599,12 +1676,14 @@ func (s *Server) handleClearList(w http.ResponseWriter, r *http.Request, me *Mem
 		return
 	}
 	// Only the ticked items this person may delete: someone else's stay, ticked, for them or an admin.
+	before := s.lists.lines(l.ID)
 	owner := s.listOwner(l)
 	got, err := s.lists.clearDone(l.ID, s.store.Members(), func(it ListItem) bool { return mayDeleteOwn(me, it.By, owner) })
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "couldn't save")
 		return
 	}
+	s.offerLines(w, me, l, "Cleared the ticked items", before)
 	s.writeList(w, me, got)
 }
 

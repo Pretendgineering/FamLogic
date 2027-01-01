@@ -1067,6 +1067,7 @@ class Api(private val baseUrl: String, private val token: String = "") {
                         ?: if (code == 404 || code == 405) OUTDATED_SERVER else "Server error ($code)"
                     throw ApiException(code, msg)
                 }
+                Undo.heard(conn.getHeaderField("X-Undo"), conn.getHeaderField("X-Undo-Said"))
                 when {
                     wrapArray -> JSONObject().put("items", org.json.JSONArray(text.ifBlank { "[]" }))
                     text.isBlank() -> JSONObject()
