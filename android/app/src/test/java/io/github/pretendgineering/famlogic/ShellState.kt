@@ -7,7 +7,7 @@ internal fun resetShellState() {
     Access.allowed = null; Access.isChild = false; Access.deviceMode = "phone"; Access.role = "parent"
     Access.big = false; Access.pictures = false; Access.unlockedUntil = 0L; Access.canSignIn = true
     HomeEditor.arranging = false
-    AdminMode.on = false
+    AdminMode.on = false; AdminMode.asking = false; AdminMode.seconds = 0
     FeedNav.available = false; FeedNav.showing = false
     Upright.turn = 0
     Modules.hidden = emptySet()

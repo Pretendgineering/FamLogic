@@ -2,7 +2,6 @@ package main
 
 import (
 	"errors"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -19,8 +18,8 @@ import (
 // those.
 //
 // Admin Mode: an admin's admin authority is used only when they ask for it, so with it off
-// they're like any grown-up. Clients ask with the X-Admin-Mode: 1 header (or ?adminMode=1),
-// which device() reads into this request's copy of the member, so the app, the console and
+// they're like any grown-up. They enter it with their password (admin_mode.go) and clients ask
+// with the X-Admin-Mode: 1 header (or ?adminMode=1), which device() reads into this request's copy of the member, so the app, the console and
 // Steward (which acts through the same handlers) all go by it. The main admin's console login
 // isn't a person and always acts as admin.
 //
@@ -39,17 +38,6 @@ func isFamilyAdmin(m *Member) bool { return m != nil && (m.Admin || m.ID == "adm
 // there's no "own view" to keep them to).
 func actingAdmin(m *Member) bool {
 	return isFamilyAdmin(m) && (m.ID == "admin" || m.adminMode || !hasOwnList(m))
-}
-
-// withAdminMode is the member for this request, marked as in Admin Mode if an admin asked.
-// Asked for by someone else, it's not granted (To-Do refuses it out loud; see adminModeFor).
-func withAdminMode(r *http.Request, m *Member) *Member {
-	if m == nil || !adminModeAsked(r) || !isFamilyAdmin(m) {
-		return m
-	}
-	cp := *m
-	cp.adminMode = true
-	return &cp
 }
 
 // adminReaches: whether admin authority reaches someone's own things: a child's account (a

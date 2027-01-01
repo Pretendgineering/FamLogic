@@ -308,6 +308,12 @@ class Api(private val baseUrl: String, private val token: String = "") {
      * Sets a password (people who joined before accounts existed, who also pick a [username])
      * or changes it (needs [currentPassword]). Returns the username.
      */
+    /** Into Admin Mode on this phone; how many seconds it lasts. */
+    suspend fun enterAdminMode(password: String): Int =
+        request("POST", "/api/me/admin-mode", JSONObject().put("password", password)).optInt("seconds", 1800)
+
+    suspend fun leaveAdminMode() { request("DELETE", "/api/me/admin-mode") }
+
     suspend fun setPassword(currentPassword: String, newPassword: String, username: String): String {
         val body = JSONObject().put("currentPassword", currentPassword)
             .put("newPassword", newPassword).put("username", username)
@@ -1037,13 +1043,15 @@ class Api(private val baseUrl: String, private val token: String = "") {
                 conn.setRequestProperty("User-Agent", "FamLogic-Android/${BuildConfig.VERSION_NAME}")
                 if (token.isNotEmpty()) conn.setRequestProperty("Authorization", "Bearer $token")
                 // Admin Mode (admins): sent with every request; the server checks it, and grants it only to admins.
-                if (AdminMode.on) conn.setRequestProperty("X-Admin-Mode", "1")
+                val adminMode = AdminMode.on
+                if (adminMode) conn.setRequestProperty("X-Admin-Mode", "1")
                 if (body != null) {
                     conn.doOutput = true
                     conn.setRequestProperty("Content-Type", "application/json")
                     conn.outputStream.use { it.write(body.toString().toByteArray()) }
                 }
                 val code = conn.responseCode
+                if (adminMode && conn.getHeaderField("X-Admin-Mode") == "ended") AdminMode.on = false // its time is up
                 val text = (if (code >= 400) conn.errorStream else conn.inputStream)
                     ?.bufferedReader()?.use { it.readText() }.orEmpty()
                 if (code == 401 && token.isNotEmpty()) {

@@ -28,6 +28,7 @@ func newDeleteFamily(t *testing.T) *deleteFamily {
 		t.Fatal(err)
 	}
 	e.status("PUT", "/api/admin/modules", "", map[string]any{"enabled": map[string]bool{"thereabouts": true, "chat": true, "calendar": true, "lists": true, "todos": true, "api": true}, "setupDone": true})
+	e.inAdminMode(out["token"].(string), out["member"].(map[string]any)["id"].(string))
 	return &deleteFamily{chatFamily: f, gran: out["token"].(string), granID: out["member"].(map[string]any)["id"].(string)}
 }
 

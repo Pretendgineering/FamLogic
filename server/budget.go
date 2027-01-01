@@ -167,8 +167,7 @@ func (s *Server) billBookFor(w http.ResponseWriter, r *http.Request, me *Member,
 	owner := me
 	if whose != "me" && whose != me.ID {
 		o, ok := s.store.MemberByID(whose)
-		acting := withAdminMode(r, me)
-		if !ok || o.role() != RoleChild || !actingAdmin(acting) || !adminReaches(acting, o) {
+		if !ok || o.role() != RoleChild || !actingAdmin(me) || !adminReaches(me, o) {
 			writeError(w, http.StatusNotFound, "no such budget")
 			return billBook{}, false
 		}

@@ -16,6 +16,11 @@ func TestPhoneAdmin(t *testing.T) {
 	tv := joined["token"].(string)
 
 	const on = "?adminMode=1"
+	// Asking isn't enough: it takes her password.
+	if st, _ := e.status("GET", "/api/admin/members"+on, f.mom, nil); st != 403 {
+		t.Fatalf("an admin who hasn't given her password: %d", st)
+	}
+	e.inAdminMode(f.mom, f.momID)
 	// Admin Mode off: refused, even for an admin.
 	if st, _ := e.status("GET", "/api/admin/members", f.mom, nil); st != 403 {
 		t.Fatalf("admin without Admin Mode: %d", st)

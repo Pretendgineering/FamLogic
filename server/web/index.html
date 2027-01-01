@@ -152,7 +152,7 @@
         <div id="reading-aloud-set" hidden></div>
         <div id="admin-mode-set" hidden>
         <h2>Admin Mode</h2>
-        <p class="muted small">On: you manage children's things and can remove what others added. Other grown-ups' own things stay private. This browser tab only.</p>
+        <p class="muted small">On: you manage children's things and can remove what others added. Other grown-ups' own things stay private. It takes your password, and ends by itself after half an hour. This browser tab only.</p>
         <label class="switch-label"><input type="checkbox" class="switch" role="switch" id="admin-mode-check"> Admin Mode</label>
         </div>
         <h2>Something wrong, or an idea?</h2>
@@ -330,6 +330,16 @@
       <label>Start from <select id="preset-from"></select></label>
       <p class="muted small">It starts out the same as this. Open it in the list to change what it allows.</p>
       <div class="row"><button type="submit">Create preset</button><button type="button" class="secondary" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="admin-mode-dialog">
+    <form id="admin-mode-form" method="dialog">
+      <h2>Switch on Admin Mode</h2>
+      <p class="muted small">In this browser only. It ends by itself after half an hour.</p>
+      <label>Your password <input type="password" id="admin-mode-password" autocomplete="current-password" required></label>
+      <p class="error" id="admin-mode-error" role="alert"></p>
+      <div class="row"><button type="submit">Switch on</button><button type="button" class="secondary" data-close>Cancel</button></div>
     </form>
   </dialog>
 

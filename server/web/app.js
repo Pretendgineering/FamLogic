@@ -43,17 +43,40 @@ const markers = new Map(); // member id -> { marker, circle }
 // Admin Mode (an admin who is also a family member): their admin authority, used only when they
 // turn it on. With it on, To-Do shows children's own checklists too (labelled by whose), and they can
 // delete what others added to the family's and children's things; another grown-up's own things
-// stay theirs. With it off they're like any grown-up. Off unless turned on, for this tab only;
-// sent with every request, and the server checks it every time.
+// stay theirs. With it off they're like any grown-up. Off unless turned on with their password, for
+// this tab only, and it ends by itself; sent with every request, and the server checks it every time.
 let adminMode = false;
 try { adminMode = sessionStorage.getItem("adminMode") === "1"; } catch (_) {}
 const canAdminMode = () => !!(me.member && me.admin);
-function setAdminMode(on, redraw) {
+function showAdminMode(on, redraw) {
   adminMode = !!on && canAdminMode();
   try { sessionStorage.setItem("adminMode", adminMode ? "1" : ""); } catch (_) {}
   drawAdminMode();
   if (redraw) showView(viewFromHash());
 }
+// On: asks for the password, which the server checks. Off: at once, and the server is told.
+function setAdminMode(on, redraw) {
+  if (on) return askAdminMode(redraw);
+  if (adminMode) api("DELETE", "/api/me/admin-mode").catch(() => {});
+  showAdminMode(false, redraw);
+}
+let adminModeRedraw = false;
+function askAdminMode(redraw) {
+  adminModeRedraw = redraw;
+  drawAdminMode(); // a switch tapped stays off until the password is right
+  $("#admin-mode-password").value = ""; $("#admin-mode-error").textContent = "";
+  $("#admin-mode-dialog").showModal();
+}
+$("#admin-mode-dialog [data-close]").addEventListener("click", () => $("#admin-mode-dialog").close());
+$("#admin-mode-form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await api("POST", "/api/me/admin-mode", { password: $("#admin-mode-password").value });
+    $("#admin-mode-password").value = "";
+    $("#admin-mode-dialog").close();
+    showAdminMode(true, adminModeRedraw);
+  } catch (err) { $("#admin-mode-error").textContent = err.message; $("#admin-mode-password").select(); }
+});
 // The banner across every page while it's on, and the switch on Home.
 function drawAdminMode() {
   const bar = document.getElementById("admin-banner");
@@ -96,6 +119,7 @@ async function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
     credentials: "same-origin",
   });
+  if (adminMode && res.headers.get("X-Admin-Mode") === "ended") showAdminMode(false);
   if (res.status === 401 && !path.endsWith("/login")) {
     showLogin();
     throw new Error("unauthorized");
@@ -288,10 +312,17 @@ function health(m, withApp = true) {
 }
 
 // "@taylor · signed in 2 h ago", or a hint when they haven't set a password yet.
+// An admin's sign-in is their own and a main admin's to look after (the server checks).
+const mayManageSignIn = (m) => me.owner || m.access !== "admin" || !!(me.member && me.member.id === m.id);
+async function setMainAdmin(m) {
+  const on = !m.mainAdmin;
+  if (!confirm(on ? `Make ${m.name} a main admin? They can choose who is an admin, and make new sign-in links for admins, you included.` : `${m.name} stays an admin, but won't choose who else is one. Go on?`)) return;
+  try { await api("PUT", `/api/admin/members/${m.id}/main`, { on }); refresh(); } catch (err) { alert(err.message); }
+}
 function account(m) {
   if (m.access === "younger_child" || m.access === "older_child") return ""; // children aren't asked about passwords
   if (!m.hasPassword) return "No password yet (they can set one in the app)";
-  return `@${m.username}` + (m.lastSignIn ? ` · signed in ${ago(m.lastSignIn)}` : "");
+  return (m.mainAdmin ? "Main admin · " : "") + `@${m.username}` + (m.lastSignIn ? ` · signed in ${ago(m.lastSignIn)}` : "");
 }
 
 // A red card at the top of the sidebar while anyone has an SOS active. Click to zoom to them.
@@ -347,6 +378,7 @@ $("#login-form").addEventListener("submit", async (e) => {
 
 async function logOut() {
   await api("POST", "/api/admin/logout").catch(() => {});
+  showAdminMode(false);
   showLogin();
 }
 
@@ -475,9 +507,7 @@ function renderMembers(members) {
         ["Rename…", () => rename(m)],
         ["Icon and color…", () => openIconPicker(m)],
         ...(m.trips ? [["Trips…", () => openTrips(m)]] : []),
-        ["Reset sign-in…", () => resetSignIn(m)],
-        "-",
-        ["Remove from server…", () => removeMember(m), "danger"],
+        ...(mayManageSignIn(m) ? [["Reset sign-in…", () => resetSignIn(m)], "-", ["Remove from server…", () => removeMember(m), "danger"]] : []),
       ]),
     );
     if (m.loc) li.addEventListener("click", () => {
@@ -2667,7 +2697,7 @@ function renderFamily() {
       control = el("select", { class: "role-select", "aria-label": `${m.name}'s role` },
         ...["admin", "parent", "grandparent", "friend", "older_child", "younger_child"].map((a) => {
           const o = el("option", { value: a }, ACCESS_LABELS[a]);
-          // Only the main admin makes or unmakes admins.
+          // Only a main admin makes or unmakes admins.
           if (!me.owner && (a === "admin" || access === "admin") && a !== access) o.disabled = true;
           return o;
         }),
@@ -2697,9 +2727,9 @@ function renderFamily() {
       isAdmin() ? moreButton(`Options for ${m.name}`, [
         ["Rename…", () => rename(m)],
         ["Icon and color…", () => openIconPicker(m)],
-        ...(access === "dependent" ? [] : [[access === "younger_child" ? "New member code…" : "Member code (new password)…", () => resetSignIn(m)]]),
-        "-",
-        ["Remove from server…", () => removeMember(m), "danger"],
+        ...(me.owner && access === "admin" ? [[m.mainAdmin ? "No longer a main admin…" : "Make a main admin…", () => setMainAdmin(m)]] : []),
+        ...(access === "dependent" || (access === "admin" && !mayManageSignIn(m)) ? [] : [[access === "younger_child" ? "New member code…" : "Member code (new password)…", () => resetSignIn(m)]]),
+        ...(mayManageSignIn(m) ? ["-", ["Remove from server…", () => removeMember(m), "danger"]] : []),
       ]) : null);
     if (opens) head.insertAdjacentHTML("beforeend", caret);
     const body = el("div", { class: "acc-body", id: "acc-" + m.id });
@@ -2798,7 +2828,7 @@ const caret = '<svg class="acc-caret" viewBox="0 0 24 24" fill="none" stroke="cu
 // What the Access and Family pages show about people, to tell when they need redrawing.
 const drawnSig = {};
 function peopleSig() {
-  return lastMembers.map((m) => [m.id, m.name, m.access, m.role, m.emoji, m.color, m.voice, m.username, m.hasPassword, m.presetName].join("|")).join(";") + JSON.stringify(familyPresets);
+  return lastMembers.map((m) => [m.id, m.name, m.access, m.role, m.emoji, m.color, m.voice, m.username, m.hasPassword, m.presetName, m.mainAdmin].join("|")).join(";") + JSON.stringify(familyPresets);
 }
 
 // The family's initial ("The Smiths" → S), for the family chat's crest; null if the name has no surname.
@@ -4549,7 +4579,7 @@ async function start() {
   document.body.classList.toggle("parent-mode", !me.admin);
   document.body.classList.toggle("owner-mode", !!me.owner && !me.member);
   $("#whoami").textContent = me.member ? `Logged in as ${me.member.name}${me.admin ? " (admin)" : ""}` : "Logged in as the main admin";
-  if (adminMode && !canAdminMode()) setAdminMode(false);
+  if (adminMode && !canAdminMode()) showAdminMode(false);
   drawAdminMode();
   $("#login").hidden = true;
   $("#app").hidden = false;
@@ -5378,12 +5408,17 @@ async function renderLists(box, force = false) {
   if (!force && box.contains(document.activeElement) && document.activeElement.matches("input, select, textarea")) return;
   if (box.querySelector(".list-box.dragging")) return; // never redraw a box out from under a finger
   let data;
+  const asked = adminMode;
   try { data = await api("GET", "/api/lists"); } catch (err) {
-    if (adminMode && /Admin Mode/.test(err.message)) { setAdminMode(false); me.admin = false; drawAdminMode(); return renderLists(box, true); } // no longer an admin
+    if (asked && /Admin Mode/.test(err.message)) { // it ended, or they're no longer an admin
+      if (/only for admins/.test(err.message)) me.admin = false;
+      showAdminMode(false);
+      return renderLists(box, true);
+    }
     box.replaceChildren(el("p", { class: "muted" }, err.message)); return;
   }
   if (box.dataset.module !== "todos") return; // the page changed while loading
-  if (adminMode && !data.canAdminMode) setAdminMode(false);
+  if (adminMode && !data.canAdminMode) showAdminMode(false);
   // Your own checklist leads (after anything pinned) until you drag it somewhere else.
   {
     const meId = (me.member || {}).id, lists = data.lists || [];

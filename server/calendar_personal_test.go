@@ -26,6 +26,7 @@ func TestPersonalEvents(t *testing.T) {
 	if _, err := e.app.store.SetKidSettings(f.teenID, "", map[string]string{"calendar": LevelAdd}, nil, nil); err != nil {
 		t.Fatal(err)
 	}
+	e.inAdminMode(f.mom, f.momID)
 	if err := e.app.store.SetAccess(f.momID, AccessAdmin, true); err != nil {
 		t.Fatal(err)
 	}

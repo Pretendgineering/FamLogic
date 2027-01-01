@@ -44,7 +44,7 @@ const (
 	AccessDisplay      = "display" // a family display (Family display): looks, doesn't share a location
 )
 
-var ErrNeedsOwner = errors.New("only the main admin can change who is an admin")
+var ErrNeedsOwner = errors.New("only a main admin can change who is an admin")
 
 func (m *Member) role() string {
 	switch m.Role {
@@ -129,6 +129,9 @@ func (s *Store) SetAccess(id, access string, byOwner bool) error {
 		return nil
 	default:
 		return ErrBadRequest
+	}
+	if !m.Admin {
+		m.MainAdmin = false
 	}
 	if presetOf(m) != before {
 		m.Exceptions = nil // what was set one by one was about who they were
@@ -237,7 +240,7 @@ func (s *Server) handleAdminSetRole(w http.ResponseWriter, r *http.Request) {
 	case ErrNotFound:
 		writeError(w, http.StatusNotFound, "no such member")
 	case ErrNeedsOwner:
-		writeError(w, http.StatusForbidden, "Only the main admin (with the admin password) can change who is an admin.")
+		writeError(w, http.StatusForbidden, "Only a main admin can change who is an admin.")
 	default:
 		writeError(w, http.StatusBadRequest, "that role can't be set here")
 	}

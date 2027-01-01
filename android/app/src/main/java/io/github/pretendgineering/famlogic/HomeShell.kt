@@ -87,6 +87,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 /** The app's sections: the home screen, then each module that's on (and that this person may use). */
 enum class Tab { Home, Map, Chat, Chores, Lists, Calendar, Routines, Meals, Budget, Tasks, Maintenance, Tools, Profiles, Meetings }
@@ -152,6 +153,7 @@ fun visibleTabs(features: Set<String>, prefs: Prefs): List<Tab> = buildList {
 @Composable
 fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Unit, content: @Composable (Tab) -> Unit) {
     val haptics = LocalHapticFeedback.current
+    AdminModeHost(prefs)
     val tabs = visibleTabs(features, prefs)
     val bar = barTabs(features, prefs)
     // Grown-ups' assistant button sits in the bottom bar (or the rail on a tablet); it floats only when there is no bar.
@@ -419,7 +421,7 @@ fun HomeShell(prefs: Prefs, features: Set<String>, tab: Tab, onTab: (Tab) -> Uni
         StewardBubble(if (orbRight) Alignment.BottomEnd else Alignment.BottomStart, 150.dp - drop + 10.dp)
         AssistantSheet(prefs, tileFor(current))
     }
-    if (AdminMode.on) AdminModeBadge(Modifier.align(Alignment.TopCenter))
+    if (AdminMode.on) AdminModeBadge(prefs, Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -598,7 +600,8 @@ fun TabIcon(t: Tab, on: Boolean, size: androidx.compose.ui.unit.Dp) {
 
 /** Shown on every screen while Admin Mode is on, so it's never on by accident. */
 @Composable
-internal fun AdminModeBadge(modifier: Modifier = Modifier) {
+internal fun AdminModeBadge(prefs: Prefs, modifier: Modifier = Modifier) {
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     // A small pill just under the status bar, over the top bar's upper edge (titles sit lower and to
     // the left), so nothing below moves. Tap it to turn Admin Mode off.
     var open by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
@@ -614,7 +617,7 @@ internal fun AdminModeBadge(modifier: Modifier = Modifier) {
             androidx.compose.material3.Text("Admin Mode", Modifier.padding(horizontal = 12.dp, vertical = 2.dp), style = MaterialTheme.typography.labelMedium)
         }
         androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            androidx.compose.material3.DropdownMenuItem(text = { androidx.compose.material3.Text("Turn off Admin Mode") }, onClick = { AdminMode.on = false; open = false })
+            androidx.compose.material3.DropdownMenuItem(text = { androidx.compose.material3.Text("Turn off Admin Mode") }, onClick = { open = false; scope.launch { AdminMode.leave(prefs) } })
         }
     }
 }

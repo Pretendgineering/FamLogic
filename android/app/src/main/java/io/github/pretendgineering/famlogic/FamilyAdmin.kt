@@ -82,7 +82,7 @@ internal fun FamilyAdminPage(prefs: Prefs, myId: String, onChanged: () -> Unit) 
                 Text("Family", style = MaterialTheme.typography.titleMedium)
                 Text("Switch on Admin Mode to invite people and change their access.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { AdminMode.on = true }) { Text("Switch on Admin Mode") }
+                Button(onClick = { AdminMode.ask() }) { Text("Switch on Admin Mode") }
             }
         }
         return
