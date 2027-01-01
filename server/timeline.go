@@ -132,6 +132,10 @@ func (s *Store) Timeline(viewerID string, from, to int64) []Event {
 
 // GET /api/feed?from=<ms>&to=<ms>: the family feed for a time range (default: the last day).
 func (s *Server) handleFeed(w http.ResponseWriter, r *http.Request, me *Member) {
+	if !me.may("feed/view") {
+		writeError(w, http.StatusForbidden, "the family feed isn't switched on for you")
+		return
+	}
 	now := time.Now().UnixMilli()
 	to, err := strconv.ParseInt(r.URL.Query().Get("to"), 10, 64)
 	if err != nil || to <= 0 {

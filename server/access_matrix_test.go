@@ -561,7 +561,7 @@ func TestCalendarAccess(t *testing.T) {
 				if method == "PUT" {
 					req.Header.Set("Content-Type", "text/calendar")
 				}
-				res, err := http.DefaultClient.Do(req)
+				res, err := a.e.srv.Client().Do(req)
 				if err != nil {
 					a.e.t.Fatal(err)
 				}
@@ -933,6 +933,146 @@ func TestWeatherAlertsAccess(t *testing.T) {
 		}
 		try("see their weather alerts", "GET", nil)
 		try("set them up", "PUT", map[string]any{"on": false, "level": "watches"})
+		return out
+	})
+}
+
+func TestDisplayAccess(t *testing.T) {
+	checkAccess(t, "display", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		s := a.e.app
+		inv, err := s.store.CreateInvite("Kitchen", "", time.Hour, AccessDisplay)
+		if err != nil {
+			a.e.t.Fatal(err)
+		}
+		screen, token, err := s.store.Join(inv.Code, "", "", "")
+		if err != nil {
+			a.e.t.Fatal(err)
+		}
+		launcher := "/api/launcher/" + screen.ID
+		a.asMom("PUT", launcher+"/mode", map[string]any{"mode": ModeKids, "forChildren": []string{a.kidID}})
+		msg := a.asMom("POST", "/api/display/messages", map[string]any{"text": "Dinner"})["id"].(string)
+		if st, got := a.e.status("PUT", "/api/display/apps", token, map[string]any{"apps": []map[string]any{{"pkg": "com.example.films", "label": "Films"}}}); st != 200 {
+			a.e.t.Fatalf("apps: %d %v", st, got)
+		}
+		_, got := a.e.status("POST", "/api/launcher/ask", token, map[string]any{})
+		ask := got["ask"].(map[string]any)["id"].(string)
+
+		got = try("see what screens show", "GET", "/api/display/board", nil)
+		if got["modules"] != nil {
+			note("  told", fmt.Sprint("canControl ", got["canControl"], " canManage ", got["canManage"], " steward ", got["steward"], " feed ", got["feed"].(map[string]any)["items"] != nil))
+		}
+		try("send a message", "POST", "/api/display/messages", map[string]any{"text": "Hello"})
+		try("take a message down", "DELETE", "/api/display/messages/"+msg, nil)
+		try("start quiet time", "POST", "/api/display/quiet", map[string]any{"minutes": 5})
+		try("end quiet time", "DELETE", "/api/display/quiet", nil)
+		try("say what apps a screen has", "PUT", "/api/display/apps", map[string]any{"apps": []map[string]any{{"pkg": "com.example.tunes", "label": "Tunes"}}})
+		try("take an app's picture away", "DELETE", "/api/display/apps/com.example.films/image", nil)
+		try("add a photo", "POST", "/api/display/photos", nil)
+		try("remove a photo", "DELETE", "/api/display/photos/p0123456789", nil)
+		try("set the photo link", "PUT", "/api/display/stream", map[string]any{"url": ""})
+		try("see what screens may do", "GET", "/api/display/access", nil)
+		try("change what a screen may do", "PUT", "/api/display/access/"+screen.ID, map[string]any{"levels": map[string]string{"meals": "view"}})
+		try("see every screen's apps", "GET", "/api/launcher", nil)
+		try("see one screen's apps", "GET", launcher+"/apps", nil)
+		try("set one screen's apps", "PUT", launcher+"/apps", map[string]any{"places": map[string]string{"com.example.films": PlaceHidden}})
+		try("see their own apps", "GET", "/api/launcher/apps", nil)
+		try("say what a screen is", "PUT", launcher+"/mode", map[string]any{"mode": ModeKids, "forChildren": []string{a.kidID}})
+		try("set screen time", "PUT", launcher+"/screen", map[string]any{"dailyMinutes": 60})
+		try("see screen time", "GET", "/api/launcher/screen-report", nil)
+		try("answer for more time", "POST", launcher+"/asks/"+ask, map[string]any{"minutes": 15})
+		try("reset a screen", "POST", launcher+"/reset", nil)
+		return out
+	})
+}
+
+func TestStewardAndKeysAccess(t *testing.T) {
+	checkAccess(t, "agents", func(a *accessActor) (out []string) {
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			out = append(out, what+": "+st)
+			return got
+		}
+		steward := func(everyone bool) {
+			if err := a.e.app.store.SetAssistant(AssistantConfig{Enabled: true, URL: "http://127.0.0.1:1", Model: "made-up", Everyone: everyone}); err != nil {
+				a.e.t.Fatal(err)
+			}
+		}
+		// A child's own switch for Steward, turned each way.
+		for _, c := range []struct {
+			what     string
+			everyone bool
+			own      *bool
+		}{{"grown-ups only", false, nil}, {"everyone", true, nil}, {"everyone, switched on for them", true, new(bool)}, {"everyone, switched off for them", true, new(bool)}} {
+			if c.own != nil {
+				m, ok := a.e.app.store.MemberByID(a.id)
+				if !ok || m.role() != RoleChild {
+					continue
+				}
+				if _, err := a.e.app.store.SetKidSettings(a.id, "", nil, map[string]bool{"steward": strings.Contains(c.what, "switched on")}, nil); err != nil {
+					a.e.t.Fatal(err)
+				}
+			}
+			steward(c.everyone)
+			try("see Steward ("+c.what+")", "GET", "/api/steward", nil)
+			try("undo its changes ("+c.what+")", "POST", "/api/steward/undo", nil)
+		}
+		try("see their keys", "GET", "/api/me/keys", nil)
+		try("make a key", "POST", "/api/me/keys", map[string]any{"name": "Mine", "scopes": []string{"people"}})
+		try("revoke a key", "DELETE", "/api/me/keys/none", nil)
+		if a.id != "" {
+			a.e.cookie = a.owner
+			st, _ := a.e.status("POST", "/api/admin/keys", "", map[string]any{"name": "For them", "scopes": []string{"people"}, "member": a.id})
+			out = append(out, fmt.Sprint("the console makes a key for them: ", st))
+		}
+		return out
+	})
+}
+
+func TestBoardAndFeedAccess(t *testing.T) {
+	checkAccess(t, "board", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		moms := a.asMom("POST", "/api/board", map[string]any{"text": "Mom's"})["id"].(string)
+		posts := [][2]string{{"someone else's", moms}}
+		if a.id != "" {
+			p := BoardPost{ID: "bown", Text: "Own", By: a.id, ByName: a.name, Time: time.Now().UnixMilli()}
+			if err := a.e.app.store.PostBoard(p); err != nil {
+				a.e.t.Fatal(err)
+			}
+			posts = append(posts, [2]string{"their own", p.ID})
+		}
+		got := try("read the board", "GET", "/api/board", nil)
+		if list, ok := got["posts"].([]any); ok {
+			note("  told", fmt.Sprint(len(list), " posts, canPost ", got["canPost"], " groups ", got["groups"] != nil))
+		}
+		try("read the note", "GET", "/api/fridge", nil)
+		for _, c := range posts {
+			try("take down "+c[0], "DELETE", "/api/board/"+c[1], nil)
+			try("  put it back", "POST", "/api/board/"+c[1]+"/restore", nil)
+		}
+		try("post", "POST", "/api/board", map[string]any{"text": "New"})
+		try("change the note", "PUT", "/api/fridge", map[string]any{"text": "A note"})
+		try("clear the note", "PUT", "/api/fridge", map[string]any{"text": ""})
+		try("see the feed", "GET", "/api/feed", nil)
+		m, ok := a.e.app.store.MemberByID(a.id)
+		if ok && m.role() == RoleChild {
+			for _, on := range []bool{true, false} {
+				if _, err := a.e.app.store.SetKidSettings(a.id, "", nil, map[string]bool{"feed": on}, nil); err != nil {
+					a.e.t.Fatal(err)
+				}
+				try(fmt.Sprint("see the feed, switched on ", on), "GET", "/api/feed", nil)
+			}
+		}
 		return out
 	})
 }

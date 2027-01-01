@@ -20,12 +20,6 @@ const (
 	ModeKids    = "kids"
 )
 
-// mayManageLaunchers: who sets what a display is, its apps, and resets it: parents and the
-// console's admin. Not grandparents, children or the display itself.
-func mayManageLaunchers(me *Member) bool {
-	return me != nil && !me.Display && (me.ID == "admin" || me.role() == RoleParent)
-}
-
 func validLauncherMode(m string) bool { return m == ModeTV || m == ModeDisplay || m == ModeKids }
 
 // tabletKids: the children a kids' tablet is for, as they are now (someone who has since
@@ -70,7 +64,7 @@ type launcherModeBody struct {
 
 // PUT /api/launcher/{id}/mode {mode, forChildren}: what a display is, and whose (grown-ups).
 func (s *Server) handleLauncherMode(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayManageLaunchers(me) {
+	if !me.may("display/manage") {
 		writeError(w, http.StatusForbidden, "only parents set what a display is")
 		return
 	}
@@ -118,7 +112,7 @@ func (s *Server) handleLauncherMode(w http.ResponseWriter, r *http.Request, me *
 // next request and wipes itself) and give a code to pair it again as the same display, so its
 // mode, children, apps and settings come back.
 func (s *Server) handleLauncherReset(w http.ResponseWriter, r *http.Request, me *Member) {
-	if !mayManageLaunchers(me) {
+	if !me.may("display/manage") {
 		writeError(w, http.StatusForbidden, "only parents reset a display")
 		return
 	}

@@ -1,0 +1,303 @@
+parent
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see their keys: yes
+  make a key: yes
+  revoke a key: no:404
+  the console makes a key for them: 200
+grandparent
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see their keys: yes
+  make a key: yes
+  revoke a key: no:404
+  the console makes a key for them: 200
+display
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): yes
+  undo its changes (everyone, switched off for them): no:409
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:403
+  the console makes a key for them: 400
+admin
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see their keys: yes
+  make a key: yes
+  revoke a key: no:404
+  the console makes a key for them: 200
+console
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see their keys: no:401
+  make a key: no:401
+  revoke a key: no:401
+agent
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): no:403
+  undo its changes (everyone): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:403
+display off
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): yes
+  undo its changes (everyone, switched off for them): no:409
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:403
+  the console makes a key for them: 400
+display view
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): yes
+  undo its changes (everyone, switched off for them): no:409
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:403
+  the console makes a key for them: 400
+display add
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): yes
+  undo its changes (everyone, switched off for them): no:409
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:403
+  the console makes a key for them: 400
+display full
+  see Steward (grown-ups only): yes
+  undo its changes (grown-ups only): no:409
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): yes
+  undo its changes (everyone, switched off for them): no:409
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:403
+  the console makes a key for them: 400
+younger
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): no:403
+  undo its changes (everyone): no:403
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+younger off
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): no:403
+  undo its changes (everyone): no:403
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+younger view
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): no:403
+  undo its changes (everyone): no:403
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+younger add
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): no:403
+  undo its changes (everyone): no:403
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+younger full
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): no:403
+  undo its changes (everyone): no:403
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+older
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+older off
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+older view
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+older add
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+older full
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+teenager
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+teenager off
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+teenager view
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+teenager add
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400
+teenager full
+  see Steward (grown-ups only): no:403
+  undo its changes (grown-ups only): no:403
+  see Steward (everyone): yes
+  undo its changes (everyone): no:409
+  see Steward (everyone, switched on for them): yes
+  undo its changes (everyone, switched on for them): no:409
+  see Steward (everyone, switched off for them): no:403
+  undo its changes (everyone, switched off for them): no:403
+  see their keys: no:403
+  make a key: no:403
+  revoke a key: no:404
+  the console makes a key for them: 400

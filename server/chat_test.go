@@ -181,7 +181,7 @@ func TestChat(t *testing.T) {
 	req, _ := http.NewRequest("POST", e.srv.URL+"/api/chat/"+dmID+"/messages", &body)
 	req.Header.Set("Authorization", "Bearer "+f.kid)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := e.srv.Client().Do(req)
 	if err != nil || resp.StatusCode != 200 {
 		t.Fatalf("photo post: %v %v", err, resp.StatusCode)
 	}
@@ -193,7 +193,7 @@ func TestChat(t *testing.T) {
 		if token != "" {
 			req.Header.Set("Authorization", "Bearer "+token)
 		}
-		resp, _ := http.DefaultClient.Do(req)
+		resp, _ := e.srv.Client().Do(req)
 		b, _ := io.ReadAll(resp.Body)
 		resp.Body.Close()
 		return resp.StatusCode, b
