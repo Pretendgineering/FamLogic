@@ -168,7 +168,7 @@ func (s *Server) handleRestoreVehicle(w http.ResponseWriter, r *http.Request, me
 	if !s.vehicleLogSetup(w, me) {
 		return
 	}
-	if !canEditVehicles(me) {
+	if !me.may("garage/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to bring it back")
 		return
 	}

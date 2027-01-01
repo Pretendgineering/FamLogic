@@ -709,6 +709,103 @@ func TestProfilesAccess(t *testing.T) {
 	})
 }
 
+func TestHomeAccess(t *testing.T) {
+	checkAccess(t, "homestead", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		a.asMom("POST", "/api/home/properties", map[string]any{"name": "Cabin", "kind": "cabin"})
+		cabin := ""
+		for _, p := range a.e.app.homeProperties() {
+			if p["name"] == "Cabin" {
+				cabin = p["id"]
+			}
+		}
+		a.asMom("POST", "/api/vehicles", map[string]any{"name": "Van", "kind": "car"})
+		if got := try("see the home", "GET", "/api/home", nil); got["profile"] != nil {
+			note("  can change", fmt.Sprint(got["canEdit"]))
+		}
+		try("set up the home", "PUT", "/api/home", map[string]any{"features": []string{}})
+		try("add a property", "POST", "/api/home/properties", map[string]any{"name": "Barn", "kind": "barn"})
+		try("remove a property", "DELETE", "/api/home/properties/"+cabin, nil)
+		if got := try("see Maintenance", "GET", "/api/maintenance", nil); got["parts"] != nil {
+			note("  with the parts", fmt.Sprint(got["parts"]))
+			areas := []string{}
+			for _, x := range got["assets"].([]any) {
+				areas = append(areas, x.(map[string]any)["area"].(string))
+			}
+			slices.Sort(areas)
+			note("  listing", strings.Join(slices.Compact(areas), ", "))
+		}
+		return out
+	})
+}
+
+func TestMaintenanceAccess(t *testing.T) {
+	checkAccess(t, "maintenance", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		mower := "/api/assets/" + a.asMom("POST", "/api/assets", map[string]any{"name": "Mower", "kind": "tool"})["id"].(string)
+		a.asMom("POST", mower+"/service", map[string]any{"what": "Oil"})
+		if got := try("see everything looked after", "GET", "/api/maintenance", nil); got["assets"] != nil {
+			note("  can change", fmt.Sprint(got["canEdit"]))
+		}
+		try("see the things", "GET", "/api/assets", nil)
+		try("see what's put away", "GET", "/api/assets?putAway=1", nil)
+		try("add a thing", "POST", "/api/assets", map[string]any{"name": "Kayak", "kind": "other"})
+		try("change a thing", "PUT", mower, map[string]any{"where": "Shed"})
+		try("log a job", "POST", mower+"/service", map[string]any{"what": "Blade"})
+		try("take back a job", "DELETE", mower+"/service/0", nil)
+		try("put a thing away", "DELETE", mower, nil)
+		a.e.status("DELETE", mower, a.mom, nil)
+		try("bring it back", "POST", mower+"/restore", nil)
+		return out
+	})
+}
+
+// Vehicles and Fuel & Mileage keep the same vehicles. Children have no level of their own for them.
+func TestVehiclesAccess(t *testing.T) {
+	checkAccess(t, "garage", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		for _, on := range []map[string]bool{{"garage": true, "fuel": true}, {"garage": false, "fuel": true}} {
+			out = append(out, map[bool]string{true: "with Vehicles on", false: "with only Fuel & Mileage on"}[on["garage"]])
+			if !on["garage"] {
+				allModulesOn(a.e.t, a.e, "garage")
+			}
+			car := "/api/vehicles/" + a.asMom("POST", "/api/vehicles", map[string]any{"name": "Van " + fmt.Sprint(on["garage"]), "kind": "car"})["id"].(string)
+			a.asMom("POST", car+"/fuel", map[string]any{"amount": 40, "odometer": 1000})
+			a.asMom("POST", car+"/service", map[string]any{"what": "Oil"})
+			if got := try("see the vehicles", "GET", "/api/vehicles", nil); got["vehicles"] != nil {
+				note("  can change", fmt.Sprint(got["canEdit"]))
+			}
+			try("add a vehicle", "POST", "/api/vehicles", map[string]any{"name": "Bike " + fmt.Sprint(on["garage"]), "kind": "motorcycle"})
+			try("change a vehicle", "PUT", car, map[string]any{"year": "2019"})
+			try("log a fill-up", "POST", car+"/fuel", map[string]any{"amount": 30, "odometer": 1400})
+			try("take back a fill-up", "DELETE", car+"/fuel/0", nil)
+			try("log a service", "POST", car+"/service", map[string]any{"what": "Tyres"})
+			try("take back a service", "DELETE", car+"/service/0", nil)
+			try("put the vehicles in order", "PUT", "/api/vehicles/order", map[string]any{"ids": []string{}})
+			try("choose miles or kilometres", "PUT", "/api/vehicles/units", map[string]any{"units": "km"})
+			try("put a vehicle away", "DELETE", car, nil)
+			a.e.status("DELETE", car, a.mom, nil)
+			try("bring it back", "POST", car+"/restore", nil)
+		}
+		return out
+	})
+}
+
 // What's set for one person decides, whatever their role: the routes ask nothing else.
 func TestOverridesReachTheRoutes(t *testing.T) {
 	f := newChatFamily(t)

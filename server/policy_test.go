@@ -35,6 +35,8 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 	}
 	routinesFull := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("routines"), LevelFull) }
 	calendarEdit := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("calendar"), LevelAdd) }
+	vehicles := func(m *Member) bool { return !m.Display }
+	vehiclesEdit := func(m *Member) bool { return !m.Display && m.access() != AccessYoungerChild }
 	choresFull := func(m *Member) bool { return isAdult(m) || levelAtLeast(m.level("chores"), LevelFull) }
 	return map[string]func(m *Member) bool{
 		"thereabouts/view":               can("map"),
@@ -126,11 +128,11 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"agents/use": s.mayTalkToAssistant,
 		"api/use":    isAdult, // ownKeysSetup
 
-		"garage/view":        level("garage", LevelView),
-		"garage/edit_shared": canEditVehicles,
+		"garage/view":        vehicles,
+		"garage/edit_shared": vehiclesEdit,
 		"garage/manage":      parent,
-		"fuel/view":          level("fuel", LevelView),
-		"fuel/edit_shared":   canEditVehicles,
+		"fuel/view":          vehicles,
+		"fuel/edit_shared":   vehiclesEdit,
 
 		"ledger/view":        level("ledger", LevelView),
 		"ledger/edit_own":    level("ledger", LevelAdd),
@@ -149,9 +151,9 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"meetings/edit_shared": mayEditMeetings,
 
 		"homestead/view":          level("homestead", LevelView),
-		"homestead/edit_shared":   canEditHome,
-		"maintenance/view":        level("maintenance", LevelView),
-		"maintenance/edit_shared": canEditAssets,
+		"homestead/edit_shared":   parent,
+		"maintenance/view":        func(m *Member) bool { return !m.Display && m.level("maintenance") != LevelOff },
+		"maintenance/edit_shared": parent,
 
 		"progress/view":        level("progress", LevelView),
 		"progress/create_own":  func(m *Member) bool { return s.trackerEdits(m, Tracker{Who: m.ID}) },

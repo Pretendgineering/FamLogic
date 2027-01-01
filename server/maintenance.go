@@ -189,15 +189,12 @@ func (s *Server) maintenanceSetup(w http.ResponseWriter, me *Member) bool {
 		writeError(w, http.StatusServiceUnavailable, "Maintenance needs the notes vault, which isn't available on this server")
 		return false
 	}
-	if !s.store.Modules().Enabled["maintenance"] || me.level("maintenance") == LevelOff || me.Display {
+	if !me.may("maintenance/view") {
 		writeError(w, http.StatusForbidden, "Maintenance isn't switched on for you")
 		return false
 	}
 	return true
 }
-
-// canEditAssets: the same people who change Home care (parents and the admin).
-func canEditAssets(me *Member) bool { return canEditHome(me) }
 
 // An upcoming job: a chore some asset keeps.
 type upkeepJob struct {
@@ -243,7 +240,7 @@ func (s *Server) handleMaintenance(w http.ResponseWriter, r *http.Request, me *M
 		return n
 	}
 	spend := map[string]float64{}
-	if on["homestead"] && me.level("homestead") != LevelOff {
+	if on["homestead"] && me.may("homestead/view") {
 		for _, p := range s.homeProperties() {
 			id := p["id"]
 			jobs := s.sourcedChores(homeSource(id))
@@ -253,7 +250,7 @@ func (s *Server) handleMaintenance(w http.ResponseWriter, r *http.Request, me *M
 			rows = append(rows, assetRow{ID: id, Name: p["name"], Kind: "property", Area: "home", Next: next(jobs)})
 		}
 	}
-	if on["garage"] && me.level("garage") != LevelOff {
+	if on["garage"] && me.may("garage/view") {
 		for _, v := range s.vehicles(s.vehicleLogUnits()) {
 			for _, c := range v.Reminders {
 				add(c, v.Name, v.Kind, v.ID)
@@ -282,7 +279,7 @@ func (s *Server) handleMaintenance(w http.ResponseWriter, r *http.Request, me *M
 	}
 	sort.SliceStable(upcoming, func(i, j int) bool { return upcoming[i].Due < upcoming[j].Due })
 	writeJSON(w, http.StatusOK, map[string]any{"assets": rows, "upcoming": upcoming, "spend12": spend, "kinds": assetKinds,
-		"canEdit": canEditAssets(me), "parts": map[string]bool{"home": on["homestead"] && me.level("homestead") != LevelOff, "vehicles": on["garage"] && me.level("garage") != LevelOff}})
+		"canEdit": me.may("maintenance/edit_shared"), "parts": map[string]bool{"home": on["homestead"] && me.may("homestead/view"), "vehicles": on["garage"] && me.may("garage/view")}})
 }
 
 // GET /api/assets: the other assets, in full.
@@ -291,10 +288,10 @@ func (s *Server) handleAssets(w http.ResponseWriter, r *http.Request, me *Member
 		return
 	}
 	if r.URL.Query().Get("putAway") == "1" {
-		writeJSON(w, http.StatusOK, map[string]any{"assets": s.putAwayAssets(), "kinds": assetKinds, "canEdit": canEditAssets(me)})
+		writeJSON(w, http.StatusOK, map[string]any{"assets": s.putAwayAssets(), "kinds": assetKinds, "canEdit": me.may("maintenance/edit_shared")})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"assets": s.assets(), "kinds": assetKinds, "canEdit": canEditAssets(me)})
+	writeJSON(w, http.StatusOK, map[string]any{"assets": s.assets(), "kinds": assetKinds, "canEdit": me.may("maintenance/edit_shared")})
 }
 
 // POST /api/assets/{id}/restore: bring back a thing that was put away, with the upkeep
@@ -305,7 +302,7 @@ func (s *Server) handleRestoreAsset(w http.ResponseWriter, r *http.Request, me *
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
-	if !canEditAssets(me) {
+	if !me.may("maintenance/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to bring it back")
 		return
 	}
@@ -372,7 +369,7 @@ func (s *Server) handleAddAsset(w http.ResponseWriter, r *http.Request, me *Memb
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
-	if !canEditAssets(me) {
+	if !me.may("maintenance/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to add it")
 		return
 	}
@@ -405,7 +402,7 @@ func (s *Server) handleAsset(w http.ResponseWriter, r *http.Request, me *Member)
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
-	if !canEditAssets(me) {
+	if !me.may("maintenance/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to change it")
 		return
 	}
@@ -452,7 +449,7 @@ func (s *Server) handleAssetService(w http.ResponseWriter, r *http.Request, me *
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
-	if !canEditAssets(me) {
+	if !me.may("maintenance/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to log it")
 		return
 	}
@@ -522,7 +519,7 @@ func (s *Server) handleDeleteAssetService(w http.ResponseWriter, r *http.Request
 	if !s.maintenanceSetup(w, me) {
 		return
 	}
-	if !canEditAssets(me) {
+	if !me.may("maintenance/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent")
 		return
 	}

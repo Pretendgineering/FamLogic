@@ -118,3 +118,4 @@ How a module moves:
 - **Meals** (1 Jan 2027): moved, table unchanged. `meals/shop` is new: anyone who sees a recipe, a display too, may put its ingredients on Shopping.
 - **Displays at each level** are in every table: the server keeps a display as a kind of child, so it can be given levels. What it must not get at any of them is in `neverOnAScreen` (policy_people.go). When writing a module's old rules out in `policy_test.go`, keep their `me.Display`.
 - **Profiles** (1 Jan 2027): moved, table unchanged. The main admin's console still changes anyone's profile, a grown-up's too, for recovery; Admin Mode doesn't.
+- **Home Care, Maintenance, Vehicles and Fuel** (1 Jan 2027): moved together, as they share their checks; tables unchanged. Fill-ups ask `fuel/…`, the rest of a vehicle `garage/…`.
