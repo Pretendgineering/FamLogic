@@ -633,6 +633,9 @@ async function refresh(periodic = false) {
 
 // ---- circles ----
 
+// Someone "everyone" means: who uses the app and isn't a friend or a family display.
+const inFamily = (m) => m.role !== "dependent" && m.role !== "friend" && m.access !== "display";
+
 function visibleMembers() {
   if (!circles.some((c) => c.id === circleFilter)) circleFilter = "";
   // Non-users and family displays aren't on the map (and never warn about location or battery).
@@ -1119,7 +1122,7 @@ $("#invite-btn").addEventListener("click", () => {
   $("#invite-form").hidden = false;
   $("#invite-result").hidden = true;
   $("#invite-name").value = "";
-  $("#invite-access").value = "parent";
+  $("#invite-access").value = "parent"; $("#invite-friend-note").hidden = true;
   const sel = $("#invite-circle");
   sel.replaceChildren(...circles.map((c) => el("option", { value: c.id }, c.name)));
   if (circleFilter) sel.value = circleFilter;
@@ -2615,11 +2618,12 @@ const FAMILY_GROUPS = {
   admin: ["Admins", "Grown-ups who run the family's FamLogic: people, modules and settings. Admin Mode lets them manage children's things."],
   parent: ["Adults", "Everything for themselves; others' personal things only when shared with them."],
   grandparent: ["Grandparents", "The app for themselves, with bigger buttons if they like. No admin pages."],
+  friend: ["Friends", "The map, the calendar and chats they're added to, with the people in their groups. Open someone to allow more."],
   older_child: ["Older children", "Sign in with a password. A parent sets what they can use."],
   younger_child: ["Younger children", "Sign in with a member code from a parent. A parent sets what they can use."],
   dependent: ["Not using the app", "Babies and others without an account: tagged and in profiles, but they don't sign in."],
 };
-const ACCESS_LABELS = { display: "Family display", admin: "Admin", parent: "Parent", grandparent: "Grandparent", older_child: "Older child", younger_child: "Younger child", dependent: "Doesn't use the app" };
+const ACCESS_LABELS = { display: "Family display", admin: "Admin", parent: "Parent", grandparent: "Grandparent", friend: "Friend", older_child: "Older child", younger_child: "Younger child", dependent: "Doesn't use the app" };
 const displayName = (m) => m.name;
 
 // Family: everyone, each opening up to what they can use (what was Access & Control),
@@ -2639,7 +2643,7 @@ function renderFamily() {
       el("button", { type: "button", class: "tonal", onclick: () => openSetupStep("You") }, "Add yourself"))) : null;
   // Grouped by role, each group with one line about the role (not repeated under each person).
   const accessOf = (m) => m.access || (m.role === "child" ? "younger_child" : m.role === "dependent" ? "dependent" : "parent");
-  const order = ["admin", "parent", "grandparent", "older_child", "younger_child", "dependent"];
+  const order = ["admin", "parent", "grandparent", "friend", "older_child", "younger_child", "dependent"];
   const sorted = [...people].sort((a, b) => (order.indexOf(accessOf(a)) + 99) % 99 - (order.indexOf(accessOf(b)) + 99) % 99);
   let lastGroup = "";
   const rowsOut = [];
@@ -2660,7 +2664,7 @@ function renderFamily() {
       control = el("span", { class: "badge" + (access === "admin" ? " on" : "") }, ACCESS_LABELS[access] || access);
     } else {
       control = el("select", { class: "role-select", "aria-label": `${m.name}'s role` },
-        ...["admin", "parent", "grandparent", "older_child", "younger_child"].map((a) => {
+        ...["admin", "parent", "grandparent", "friend", "older_child", "younger_child"].map((a) => {
           const o = el("option", { value: a }, ACCESS_LABELS[a]);
           // Only the main admin makes or unmakes admins.
           if (!me.owner && (a === "admin" || access === "admin") && a !== access) o.disabled = true;
@@ -2805,9 +2809,9 @@ const summaryBox = (lines, foldKey) => (lines && lines.length) ? (foldKey
 
 async function fillAccess(m, body) {
   const access = m.access || "parent";
-  if (access === "parent" || access === "admin" || access === "dependent" || access === "display") {
+  if (["parent", "admin", "friend", "dependent", "display"].includes(access)) {
     body.replaceChildren(...[summaryBox(accessSummaries[m.id]),
-      (access === "parent" || access === "admin") && isAdmin() ? permissionsFold(m, () => {
+      ["parent", "admin", "friend"].includes(access) && isAdmin() ? permissionsFold(m, () => {
         const old = body.querySelector(".acc-summary"), now = summaryBox(accessSummaries[m.id]);
         if (old && now) old.replaceWith(now);
       }) : null].filter(Boolean));
@@ -2878,6 +2882,8 @@ function permissionsFold(m, onSaved) {
   if (fold.open) load();
   return fold;
 }
+
+$("#invite-access").addEventListener("change", (e) => { $("#invite-friend-note").hidden = e.target.value !== "friend"; });
 
 // Which folds of someone's settings are open, kept across the redraw after each change.
 const accOpen = new Map();
@@ -4554,8 +4560,8 @@ async function renderChoreBoard(box, force = false) {
   const sig = JSON.stringify([data, rewards, barters, choreBoardEdit && choreBoardEdit.id]);
   if (!force && sig === choreBoardDrawn && box.childElementCount) return;
   choreBoardDrawn = sig;
-  const people = lastMembers.filter((m) => m.role !== "dependent");
-  const name = (id) => (people.find((m) => m.id === id) || {}).name || "?";
+  const people = lastMembers.filter((m) => m.role !== "dependent" && m.role !== "friend");
+  const name = (id) => (lastMembers.find((m) => m.id === id) || {}).name || "?";
   const today = data.today;
   const act = async (method, path, body) => {
     try { await api(method, path, body); renderChoreBoard(box, true); } catch (err) { alert(err.message); }
@@ -5322,7 +5328,7 @@ async function renderLists(box, force = false) {
   const sig = JSON.stringify([data, listOpen, listItemEditing]);
   if (!force && sig === listsDrawn && box.childElementCount) return;
   listsDrawn = sig;
-  const people = lastMembers.filter((m) => m.role !== "dependent");
+  const people = lastMembers.filter((m) => m.role !== "dependent" && m.role !== "friend");
   const act = async (method, path, body) => { try { await api(method, path, body); renderLists(box, true); } catch (err) { alert(err.message); } };
   // Each person pins their own lists to the top.
   const pinBtn = (l) => el("button", { type: "button", class: "icon-btn list-pin" + (l.pinned ? " on" : ""), title: l.pinned ? "Unpin" : "Pin to the top", "aria-pressed": String(!!l.pinned),
@@ -6120,7 +6126,7 @@ function lostNote(lost) {
 // opts.none: what nobody picked means here ("The whole family"); opts.label: the bar's name.
 let whoPickerN = 0;
 function whoPicker(people, picked = [], opts = {}) {
-  const everyoneIds = lastMembers.filter((m) => m.role !== "dependent").map((m) => m.id);
+  const everyoneIds = lastMembers.filter((m) => m.role !== "dependent" && (m.role !== "friend" || people.some((p) => p.id === m.id))).map((m) => m.id);
   const listId = "who-list-" + (++whoPickerN);
   // opts.justMe (the calendar): a "Just me" row, for my own calendar. Others can still be tagged
   // with it (they see it too); Everyone and Just me turn each other off.
@@ -6152,7 +6158,7 @@ function whoPicker(people, picked = [], opts = {}) {
   box.set = (ids) => { rows.forEach((b) => b.setAttribute("aria-pressed", String(ids.includes(b.dataset.id)))); sync(); };
   // Everyone over the whole family also takes in the family displays (so the TV shows it); over
   // a narrower list (only the children, say) it's just that list.
-  const whole = lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display").every((m) => people.some((p) => p.id === m.id));
+  const whole = lastMembers.filter(inFamily).every((m) => people.some((p) => p.id === m.id));
   box.chosen = () => on(all) && whole ? everyoneIds : rows.filter(on).map((b) => b.dataset.id);
   box.justMe = () => !!mine && on(mine);
   return box;
@@ -6169,7 +6175,7 @@ async function renderMeetings(box, editingId = null) {
   let d;
   try { d = await api("GET", "/api/meetings"); } catch (err) { box.replaceChildren(el("p", { class: "muted" }, err.message)); return; }
   if (box.dataset.module !== "meetings") return;
-  const people = lastMembers.filter((p) => p.role !== "dependent" && p.access !== "display");
+  const people = lastMembers.filter(inFamily);
   if (meetingOpen) { meetingsDrawn = ""; presentMeeting(box, d, people); return; }
   if (editingId) {
     const m = d.meetings.find((x) => x.id === editingId);
@@ -6506,7 +6512,7 @@ async function renderRoutines(box, force = false) {
   const redraw = () => renderRoutines(box, true);
   const act = async (method, path, body) => { try { await api(method, path, body); redraw(); } catch (err) { alert(err.message); } };
   const name = (id) => (personById(id) || {}).name || "?";
-  const people = lastMembers.filter((m) => m.role !== "dependent" && m.access !== "display");
+  const people = lastMembers.filter(inFamily);
   const active = d.active || {};
   const onFor = (r) => Object.entries(active).filter(([, ids]) => ids.includes(r.id)).map(([who]) => name(who));
   // The builder
@@ -6603,7 +6609,7 @@ async function renderRoutines(box, force = false) {
     const enabled = el("input", { type: "checkbox", class: "switch", role: "switch", title: "Repeats on its own", ...(r.paused ? {} : { checked: "" }) });
     enabled.addEventListener("change", () => act("PUT", `/api/routines/${r.id}`, { paused: !enabled.checked }));
     const startSel = el("select", { "aria-label": "Start it now for" }, el("option", { value: "" }, "Start now for…"), el("option", { value: "*" }, "Everyone it's for"),
-      ...lastMembers.filter((m) => m.role !== "dependent").map((m) => el("option", { value: m.id }, m.access === "display" ? `${m.name} (the TV)` : m.name)));
+      ...lastMembers.filter((m) => inFamily(m) || m.access === "display").map((m) => el("option", { value: m.id }, m.access === "display" ? `${m.name} (the TV)` : m.name)));
     startSel.addEventListener("change", () => {
       const v = startSel.value; if (!v) return;
       act("POST", `/api/routines/${r.id}/start`, { who: v === "*" ? (r.who.length ? r.who : people.map((p) => p.id)) : [v] });

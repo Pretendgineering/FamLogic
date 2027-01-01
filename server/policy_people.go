@@ -34,6 +34,8 @@ func presetOf(m *Member) string {
 		return ""
 	case m.role() == RoleGrandparent:
 		return PresetGrandparent
+	case m.role() == RoleFriend:
+		return PresetFriend
 	case m.role() == RoleParent:
 		return PresetAdult
 	}

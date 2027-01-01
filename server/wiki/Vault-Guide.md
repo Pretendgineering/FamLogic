@@ -178,7 +178,7 @@ Allergic to peanuts. Football on Tuesdays.
 - FamLogic creates a note for each family member and updates its **`type`,
   `famlogic_id`, `role`, `color`, `emoji` and `stars`** fields; don't change those. When someone
   is renamed, FamLogic renames their note too.
-- `role` is one of `parent`, `grandparent`, `older_child`, `younger_child`, `dependent`
+- `role` is one of `parent`, `grandparent`, `friend`, `older_child`, `younger_child`, `dependent`
   (a baby or anyone without the app).
 - Everything else is yours: add fields (`birthday: 2018-04-09`) and write in the body.
 - Link to people as `[[Sam]]` anywhere: that's how chores, events and lists say who

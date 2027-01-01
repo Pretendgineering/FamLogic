@@ -56,6 +56,24 @@ display
     add a bill: no:404
     change a bill: no:404
     remove a bill: no:404
+friend
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a child's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
 admin
   see the family's bills: yes
     told: 1 bills, canWrite true canFamily true canOwn true

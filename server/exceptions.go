@@ -119,6 +119,16 @@ func (m *Member) dropLevelExceptions(module string) {
 // exceptions worked in. The server refuses what it should whatever an app shows.
 func (m *Member) appAccess() kidView {
 	v := m.kidSettings()
+	if m.role() == RoleFriend { // most of it isn't theirs, so all of it is worked out
+		for _, area := range policyAreas {
+			if slices.ContainsFunc(allModules, func(x Module) bool { return x.ID == area.ID }) {
+				v.Modules[area.ID] = m.levelShown(area.ID)
+			}
+		}
+		for sw, p := range kidSwitchPermissions {
+			v.Features[sw] = m.may(p)
+		}
+	}
 	for p := range m.Exceptions {
 		area, action, _ := strings.Cut(p, "/")
 		if sw := switchOf(p); sw != "" {

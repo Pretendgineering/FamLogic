@@ -653,11 +653,11 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
             dismissButton = { TextButton(onClick = { settingPoints = false }) { Text("Cancel") } },
         )
     }
-    if (details) ListDetailsDialog(l, people.filter { it.role != "dependent" && !it.display }, onDismiss = { details = false }) { title, kind, who ->
+    if (details) ListDetailsDialog(l, people.filter { it.usesTasks && !it.display }, onDismiss = { details = false }) { title, kind, who ->
         details = false
         act { api().editListDetails(l.id, title, kind, who) }
     }
-    if (sharing) ShareListDialog(l, people.filter { it.id != prefs.memberId && it.role != "dependent" && !it.display }, onDismiss = { sharing = false }) { view, edit ->
+    if (sharing) ShareListDialog(l, people.filter { it.id != prefs.memberId && it.usesTasks && !it.display }, onDismiss = { sharing = false }) { view, edit ->
         sharing = false
         scope.launch {
             runCatching { api().shareList(l.id, view, edit) }
@@ -731,7 +731,7 @@ private fun EditItemDialog(item: ListItem, people: List<Member>, canPoints: Bool
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(text, { text = it.take(200) }, label = { Text("Item") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                val whoCan = people.filter { it.role != "dependent" && !it.display }
+                val whoCan = people.filter { it.usesTasks && !it.display }
                 OptionPicker("Who", listOf("") + whoCan.map { it.id }, who, { who = it }) { id -> whoCan.find { it.id == id }?.name ?: "Anyone" }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {

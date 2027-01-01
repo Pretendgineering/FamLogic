@@ -77,6 +77,31 @@ display
   choose miles or kilometres: no:403
   put a vehicle away: no:403
   bring it back: no:403
+friend
+  with Vehicles on
+  see the vehicles: no:403
+  add a vehicle: no:403
+  change a vehicle: no:403
+  log a fill-up: no:403
+  take back a fill-up: no:403
+  log a service: no:403
+  take back a service: no:403
+  put the vehicles in order: no:403
+  choose miles or kilometres: no:403
+  put a vehicle away: no:403
+  bring it back: no:403
+  with only Fuel & Mileage on
+  see the vehicles: no:403
+  add a vehicle: no:403
+  change a vehicle: no:403
+  log a fill-up: no:403
+  take back a fill-up: no:403
+  log a service: no:403
+  take back a service: no:403
+  put the vehicles in order: no:403
+  choose miles or kilometres: no:403
+  put a vehicle away: no:403
+  bring it back: no:403
 admin
   with Vehicles on
   see the vehicles: yes

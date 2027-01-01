@@ -46,6 +46,21 @@ display
   end it: yes
   change points already given: no:403
   remove it: no:403
+friend
+  see meetings: no:403
+  open one: no:403
+  make one: no:403
+  change one: no:403
+  vote for themselves: no:403
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
 admin
   see meetings: yes
     told: canEdit true canRun true

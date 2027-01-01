@@ -939,7 +939,7 @@ func (s *Server) handleMembers(w http.ResponseWriter, r *http.Request, me *Membe
 		members[i] = toPublic([]Member{m})[0]
 		members[i].Place = v.Place
 		members[i].SOSSeenBy = v.SOSSeenNames
-		members[i].Trail = v.TrailHours > 0 && v.Loc != nil
+		members[i].Trail = v.TrailHours > 0 && v.Loc != nil && (v.ID == me.ID || trips || me.role() != RoleFriend)
 		members[i].Trips = v.TripDays > 0 && (v.ID == me.ID || trips)
 	}
 	myCircles := make([]map[string]any, len(circles))
@@ -1347,7 +1347,7 @@ func (s *Server) handleListReminders(w http.ResponseWriter, r *http.Request, me 
 func (s *Server) reminderPeople(placeID string) []*Member {
 	var out []*Member
 	for _, m := range s.store.Members() {
-		if m.Display || m.role() == RoleDependent {
+		if !m.inFamily() {
 			continue
 		}
 		for _, p := range s.store.PlacesFor(m.ID) {
@@ -1976,6 +1976,11 @@ func (s *Server) handleAdminMembership(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handleTrail(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !me.may("thereabouts/view") {
 		writeError(w, http.StatusForbidden, "the map isn't switched on for you")
+		return
+	}
+	// Where someone has been is like their trips: not for a friend, who sees where they are.
+	if me.role() == RoleFriend && r.PathValue("id") != me.ID && !me.may("thereabouts/view_trips") {
+		writeError(w, http.StatusForbidden, "trails aren't switched on for you")
 		return
 	}
 	points, ok := s.store.TrailFor(me.ID, r.PathValue("id"))

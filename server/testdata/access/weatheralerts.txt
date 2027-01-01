@@ -7,6 +7,9 @@ grandparent
 display
   see their weather alerts: no:403
   set them up: no:403
+friend
+  see their weather alerts: no:403
+  set them up: no:403
 admin
   see their weather alerts: yes
   set them up: yes

@@ -960,7 +960,7 @@ func sharedWithHouse(display *Member, who []string, members []Member) bool {
 	}
 	people := 0
 	for _, m := range members {
-		if m.Display || m.role() == RoleDependent {
+		if !m.inFamily() {
 			continue
 		}
 		people++

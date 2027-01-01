@@ -36,6 +36,17 @@ display
   see the feed: yes
   see the feed, switched on true: yes
   see the feed, switched on false: yes
+friend
+  read the board: no:403
+  read the note: no:403
+  take down someone else's: no:403
+    put it back: no:403
+  take down their own: no:403
+    put it back: no:403
+  post: no:403
+  change the note: no:403
+  clear the note: no:403
+  see the feed: no:403
 admin
   read the board: yes
     told: 2 posts, canPost true groups true

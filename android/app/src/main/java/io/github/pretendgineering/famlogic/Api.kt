@@ -51,7 +51,7 @@ data class Member(
     /** Whether they keep a trail you can look at, and trips. */
     val trail: Boolean = false,
     val trips: Boolean = false,
-    /** "parent", "child" or "dependent" (servers before roles: everyone is a parent). */
+    /** "parent", "grandparent", "child", "friend" or "dependent" (servers before roles: everyone is a parent). */
     val role: String = "parent",
     /** A paired TV or tablet showing the family's board, not a person. */
     val display: Boolean = false,
@@ -61,7 +61,10 @@ data class Member(
     val phone: String = "",
     /** Who they're driving to ("On my way"), if anyone. */
     val rideTo: String = "",
-)
+) {
+    /** Someone a list, chore or routine can be for: who uses the app, or a display, but not a friend. */
+    val usesTasks get() = role != "dependent" && role != "friend"
+}
 
 /** Everyone's phone numbers, as last seen (for Call buttons on notifications). */
 object Directory {

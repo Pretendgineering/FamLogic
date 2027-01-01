@@ -50,18 +50,19 @@ internal val FAMILY_GROUPS = linkedMapOf(
     "admin" to ("Admins" to "Grown-ups who run the family's FamLogic: people, modules and settings. Admin Mode lets them manage children's things."),
     "parent" to ("Adults" to "Everything for themselves; others' personal things only when shared with them."),
     "grandparent" to ("Grandparents" to "The app for themselves, with bigger buttons if they like. No admin pages."),
+    "friend" to ("Friends" to "The map, the calendar and chats they're added to, with the people in their groups. Allow more in the web console."),
     "older_child" to ("Older children" to "Sign in with a password. A parent sets what they can use."),
     "younger_child" to ("Younger children" to "Sign in with a member code from a parent. A parent sets what they can use."),
     "dependent" to ("Not using the app" to "Babies and others without an account: tagged and in profiles, but they don't sign in."),
 )
 
 internal val ACCESS_LABELS = mapOf(
-    "admin" to "Admin", "parent" to "Parent", "grandparent" to "Grandparent",
+    "admin" to "Admin", "parent" to "Parent", "grandparent" to "Grandparent", "friend" to "Friend",
     "older_child" to "Older child", "younger_child" to "Younger child", "dependent" to "Doesn't use the app",
 )
 
 /** The access someone can be given from the app (a display pairs itself; no one becomes one here). */
-private val SETTABLE = listOf("admin", "parent", "grandparent", "older_child", "younger_child")
+private val SETTABLE = listOf("admin", "parent", "grandparent", "friend", "older_child", "younger_child")
 
 private data class AdminPerson(val id: String, val name: String, val emoji: String, val color: String, val access: String, val username: String)
 /** A link to hand on, with its code; [member] when it signs a child in (a member code). */

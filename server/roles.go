@@ -27,6 +27,9 @@ const (
 	// admin pages and no view of the children's chats. Larger buttons and picture
 	// icons are an option.
 	RoleGrandparent = "grandparent"
+	// A friend of the family: sees the map, the calendar and chats they're added to, and no more
+	// unless an admin allows it (exceptions.go). Not one of the family: "everyone" leaves them out.
+	RoleFriend = "friend"
 )
 
 // The console's single choice per person.
@@ -37,6 +40,7 @@ const (
 	AccessYoungerChild = "younger_child"
 	AccessDependent    = "dependent"
 	AccessGrandparent  = "grandparent"
+	AccessFriend       = "friend"
 	AccessDisplay      = "display" // a family display (Family display): looks, doesn't share a location
 )
 
@@ -44,10 +48,15 @@ var ErrNeedsOwner = errors.New("only the main admin can change who is an admin")
 
 func (m *Member) role() string {
 	switch m.Role {
-	case RoleChild, RoleDependent, RoleGrandparent:
+	case RoleChild, RoleDependent, RoleGrandparent, RoleFriend:
 		return m.Role
 	}
 	return RoleParent
+}
+
+// inFamily: someone "everyone" means: who uses the app and isn't a friend or a family display.
+func (m *Member) inFamily() bool {
+	return !m.Display && m.role() != RoleDependent && m.role() != RoleFriend
 }
 
 // access is the console's label for this person's role.
@@ -59,6 +68,8 @@ func (m *Member) access() string {
 		return AccessDependent
 	case m.role() == RoleGrandparent:
 		return AccessGrandparent
+	case m.role() == RoleFriend:
+		return AccessFriend
 	case m.role() == RoleChild && m.PasswordAllowed:
 		return AccessOlderChild
 	case m.role() == RoleChild:
@@ -73,7 +84,7 @@ func (m *Member) access() string {
 // children and non-users don't.
 func (m *Member) canUsePassword() bool {
 	switch m.role() {
-	case RoleParent, RoleGrandparent:
+	case RoleParent, RoleGrandparent, RoleFriend:
 		return true
 	case RoleChild:
 		return m.PasswordAllowed
@@ -111,6 +122,8 @@ func (s *Store) SetAccess(id, access string, byOwner bool) error {
 		restartKid(m, "younger")
 	case AccessGrandparent:
 		m.Role, m.Admin, m.PasswordAllowed = RoleGrandparent, false, false
+	case AccessFriend:
+		m.Role, m.Admin, m.PasswordAllowed = RoleFriend, false, false
 	case AccessDependent:
 		return nil
 	default:
@@ -166,7 +179,7 @@ func inviteAccess(a string) (string, bool) {
 	switch a {
 	case "", AccessParent:
 		return AccessParent, true
-	case AccessOlderChild, AccessYoungerChild, AccessGrandparent, AccessDisplay:
+	case AccessOlderChild, AccessYoungerChild, AccessGrandparent, AccessFriend, AccessDisplay:
 		return a, true
 	}
 	return "", false // admins are made from parents; non-users aren't invited
@@ -181,6 +194,8 @@ func applyInviteAccess(m *Member, inv *Invite) {
 		m.Role = RoleChild
 	case AccessGrandparent:
 		m.Role = RoleGrandparent
+	case AccessFriend:
+		m.Role = RoleFriend
 	case AccessDisplay:
 		// Signs in with a code like a younger child; sees the family's day, posts nothing.
 		m.Role, m.Display = RoleChild, true

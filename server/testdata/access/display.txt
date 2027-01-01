@@ -67,6 +67,28 @@ display
   see screen time: no:403
   answer for more time: no:403
   reset a screen: no:403
+friend
+  see what screens show: no:403
+  send a message: no:403
+  take a message down: no:403
+  start quiet time: no:403
+  end quiet time: no:403
+  say what apps a screen has: no:403
+  take an app's picture away: no:403
+  add a photo: no:403
+  remove a photo: no:403
+  set the photo link: no:403
+  see what screens may do: no:403
+  change what a screen may do: no:403
+  see every screen's apps: no:403
+  see one screen's apps: no:403
+  set one screen's apps: no:403
+  see their own apps: no:403
+  say what a screen is: no:403
+  set screen time: no:403
+  see screen time: no:403
+  answer for more time: no:403
+  reset a screen: no:403
 admin
   see what screens show: yes
     told: canControl true canManage true steward false feed true

@@ -23,6 +23,12 @@ display
   add a property: no:403
   remove a property: no:403
   see Maintenance: no:403
+friend
+  see the home: no:403
+  set up the home: no:403
+  add a property: no:403
+  remove a property: no:403
+  see Maintenance: no:403
 admin
   see the home: yes
     can change: true

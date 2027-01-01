@@ -278,7 +278,7 @@ func (s *Store) checkPlacesLocked(m *Member, loc Location) {
 			} else if clearlyOut || now.Sub(time.UnixMilli(pr.OutsideSince)) >= departureDelay {
 				// Leaving a shop or a fuel station after a real visit: a gentle question for whoever
 				// was there (even if they don't share arrivals; it's only to them).
-				if p.Kind != "" && !m.Display && (pr.EnteredAt == 0 || now.Sub(time.UnixMilli(pr.EnteredAt)) >= shopVisitTime) {
+				if p.Kind != "" && m.inFamily() && (pr.EnteredAt == 0 || now.Sub(time.UnixMilli(pr.EnteredAt)) >= shopVisitTime) {
 					s.addEventLocked(Event{Type: EventPlacePrompt, Kind: p.Kind, To: m.ID, MemberID: m.ID, Name: m.Name, PlaceID: p.ID, Place: p.Name})
 				}
 				pr.Inside, pr.OutsideSince, pr.EnteredAt = false, 0, 0

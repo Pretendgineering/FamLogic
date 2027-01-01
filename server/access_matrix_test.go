@@ -73,7 +73,7 @@ func accessActors(module string) []func(t *testing.T) *accessActor {
 		}
 	}
 	out := []func(t *testing.T) *accessActor{
-		joined("parent", ""), joined("grandparent", AccessGrandparent), joined("display", AccessDisplay),
+		joined("parent", ""), joined("grandparent", AccessGrandparent), joined("display", AccessDisplay), joined("friend", AccessFriend),
 		func(t *testing.T) *accessActor {
 			a := joined("admin", "")(t)
 			if err := a.e.app.store.SetAccess(a.id, AccessAdmin, true); err != nil {

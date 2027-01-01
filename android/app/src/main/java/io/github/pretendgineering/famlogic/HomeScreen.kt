@@ -251,7 +251,7 @@ fun HomeScreen(
         in SOON_TILES -> "soon:$t" in features
         // Glance tiles.
         "today", "countdown", "clock" -> true
-        "note" -> prefs.access != "dependent"
+        "note" -> prefs.access != "dependent" && prefs.role != "friend"
         "feed" -> Access.can("feed") && !Access.isDisplay
         "whoshome", "weather" -> locationOn && Access.can("map")
         "quickadd" -> Modules.has(features, "todos") && Access.can("todos") && !Access.isDisplay
@@ -725,7 +725,7 @@ fun HomeScreen(
         "startroutine" -> {
             LaunchedEffect(Unit) { RoutinePlans.refresh(prefs) }
             val rs = RoutinePlans.data?.routines.orEmpty()
-            if (rs.isNotEmpty()) StartRoutineDialog(prefs, rs, members.filter { it.role != "dependent" }) { shortcut = "" }
+            if (rs.isNotEmpty()) StartRoutineDialog(prefs, rs, members.filter { it.usesTasks }) { shortcut = "" }
         }
     }
     if (confirmCheckIn) {

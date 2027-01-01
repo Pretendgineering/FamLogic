@@ -294,11 +294,26 @@ func (s *Store) VisibleTo(viewerID string) ([]MemberView, []Circle) {
 	return out, s.circlesLocked(viewer.Circles)
 }
 
+// hearsOf: whether alerts of this kind reach someone at all. A friend gets those of what they can
+// see, and so does anyone who had a module taken away. (SOS belongs to no module: it always does.)
+func hearsOf(m *Member, event string) bool {
+	areas := eventModules[event]
+	if event == EventBoard {
+		areas = []string{"board"}
+	}
+	return len(areas) == 0 || slices.ContainsFunc(areas, func(a string) bool {
+		return m.may(a+"/"+actionView) || (m.role() != RoleFriend && m.Exceptions[a+"/"+actionView] != OverrideDeny)
+	})
+}
+
 // eventVisibleLocked decides whether `viewer` should get event `e`. SOS, "I'm OK"
 // and check-ins go to everyone sharing a circle with the sender; low-battery
 // alerts only to people the sender shares their location with. Alerts that say where someone is
 // don't go to a person the map is off for.
 func (s *Store) eventVisibleLocked(e Event, viewer *Member) bool {
+	if !hearsOf(viewer, e.Type) {
+		return false
+	}
 	if e.To != "" {
 		return e.To == viewer.ID // meant for one person (even themselves, e.g. a reminder)
 	}

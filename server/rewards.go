@@ -393,7 +393,7 @@ func (s *Server) remindChores(cr *choreReminders, now time.Time) {
 		to := c.Who
 		if len(to) == 0 {
 			for _, p := range people {
-				if p.role() != RoleDependent && p.access() != AccessYoungerChild { // "everyone" leaves out the younger children
+				if p.role() != RoleDependent && p.role() != RoleFriend && p.access() != AccessYoungerChild { // "everyone" leaves out the younger children
 					to = append(to, p.ID)
 				}
 			}

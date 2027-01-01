@@ -68,7 +68,7 @@ data class BillsData(
  * everyone's own (a teen keeps theirs; an older child looks at theirs). The server checks too.
  */
 fun billsForMe(prefs: Prefs, features: Collection<String>): Boolean =
-    "soon:ledger" in features && !Access.isDisplay && prefs.access != "dependent" && (!Access.isChild || Access.level("ledger") != "off")
+    "soon:ledger" in features && !Access.isDisplay && prefs.access != "dependent" && (Access.isChild || Access.can("ledger")) && Access.level("ledger") != "off"
 
 object Bills {
     var open by mutableStateOf(false)
