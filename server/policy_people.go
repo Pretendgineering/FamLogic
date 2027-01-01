@@ -52,7 +52,7 @@ const levelNever = "never"
 
 // neverOnAScreen: what a family display doesn't get at any level. (The server keeps a display as
 // a kind of child, so it has levels too.)
-var neverOnAScreen = []string{"meals/edit_pantry", "meals/edit_own", "meals/edit_shared"}
+var neverOnAScreen = []string{"meals/edit_pantry", "meals/edit_own", "meals/edit_shared", "profiles/edit_shared"}
 
 // What each module's level gives a child. Permissions not here don't depend on the level.
 var kidLevelRules = []kidLevelRule{

@@ -659,6 +659,56 @@ func TestMealsAccess(t *testing.T) {
 	})
 }
 
+func TestProfilesAccess(t *testing.T) {
+	checkAccess(t, "profiles", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		inv, err := a.e.app.store.CreateInvite("Gran", "", time.Hour, AccessGrandparent)
+		if err != nil {
+			a.e.t.Fatal(err)
+		}
+		gran, _, err := a.e.app.store.Join(inv.Code, "", "", "")
+		if err != nil {
+			a.e.t.Fatal(err)
+		}
+		pip, err := a.e.app.store.AddDependent("Pip")
+		if err != nil {
+			a.e.t.Fatal(err)
+		}
+		people := [][2]string{{"a parent", a.dadID}, {"a grandparent", gran.ID}, {"a teenager", a.teenID}, {"a younger child", a.kidID}, {"someone without the app", pip.ID}}
+		if a.id != "" {
+			people = append([][2]string{{"themselves", a.id}}, people...)
+		}
+		got := try("see profiles", "GET", "/api/profiles", nil)
+		if list, ok := got["people"].([]any); ok {
+			may := []string{}
+			for _, c := range people {
+				for _, p := range list {
+					if m := p.(map[string]any); m["id"] == c[1] && m["canEdit"] == true {
+						may = append(may, c[0])
+					}
+				}
+			}
+			note("  told they can change", strings.Join(may, ", "))
+			note("  and the cards", fmt.Sprint(got["canEditCards"]))
+		}
+		for _, c := range people {
+			try("change "+c[0], "PUT", "/api/profiles/"+c[1], map[string]any{"profile": map[string]string{profileSections[0]: "Made up"}})
+		}
+		for _, kind := range []string{"pet", "contact"} {
+			card := "/api/profiles/cards/" + a.asMom("POST", "/api/profiles/cards", map[string]any{"kind": kind, "name": "Made up " + kind})["id"].(string)
+			try("add a "+kind, "POST", "/api/profiles/cards", map[string]any{"kind": kind, "name": "New " + kind})
+			try("  change one", "PUT", card, map[string]any{"emoji": "🐈"})
+			try("  remove one", "DELETE", card, nil)
+		}
+		return out
+	})
+}
+
 // What's set for one person decides, whatever their role: the routes ask nothing else.
 func TestOverridesReachTheRoutes(t *testing.T) {
 	f := newChatFamily(t)

@@ -174,7 +174,7 @@ func (s *Server) noteEditRule(me *Member, top, rest string) string {
 	case "Assets":
 		ok = canEditAssets(me)
 	case "Pets", "Contacts":
-		ok = canEditCards(me)
+		ok = me.may("profiles/edit_shared")
 	case "People":
 		if s.vault == nil || rest == "" || strings.Contains(rest, "/") {
 			break

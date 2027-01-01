@@ -115,12 +115,9 @@ func (s *Server) canEditProfile(me, of *Member) bool {
 	case me.ID == "admin":
 		return true
 	case me.ID == of.ID:
-		return me.access() != AccessYoungerChild && me.role() != RoleDependent
-	case me.role() == RoleParent:
-		return of.role() == RoleChild || of.role() == RoleDependent
-	default:
-		return false
+		return me.may("profiles/edit_own")
 	}
+	return (of.role() == RoleChild || of.role() == RoleDependent) && me.may("profiles/edit_children")
 }
 
 func (s *Server) profilesSetup(w http.ResponseWriter, me *Member) bool {
@@ -128,7 +125,7 @@ func (s *Server) profilesSetup(w http.ResponseWriter, me *Member) bool {
 		writeError(w, http.StatusServiceUnavailable, "profiles need the notes vault, which isn't available on this server")
 		return false
 	}
-	if !s.store.Modules().Enabled["profiles"] || me.level("profiles") == LevelOff {
+	if !me.may("profiles/view") {
 		writeError(w, http.StatusForbidden, "Profiles isn't switched on for you")
 		return false
 	}
@@ -166,7 +163,7 @@ func (s *Server) handleProfiles(w http.ResponseWriter, r *http.Request, me *Memb
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"people": people, "sections": profileSections, "parents": parents,
 		"pets": s.profileBookCards("pet"), "contacts": s.profileBookCards("contact"), "petSections": cardSections["pet"],
-		"contactSections": cardSections["contact"], "canEditCards": canEditCards(me)})
+		"contactSections": cardSections["contact"], "canEditCards": me.may("profiles/edit_shared")})
 }
 
 // PUT /api/profiles/{id} {profile: {Section: text}}: change someone's profile (only

@@ -117,3 +117,4 @@ How a module moves:
 - **Calendar** (1 Jan 2027): moved, table unchanged, phone calendar apps (CalDAV) included. `calendar/manage` is new: which day the week starts on. Who sees an event is about the event (calendar_personal.go) and stays. The 3 day and month views are only hidden by the app, as before.
 - **Meals** (1 Jan 2027): moved, table unchanged. `meals/shop` is new: anyone who sees a recipe, a display too, may put its ingredients on Shopping.
 - **Displays at each level** are in every table: the server keeps a display as a kind of child, so it can be given levels. What it must not get at any of them is in `neverOnAScreen` (policy_people.go). When writing a module's old rules out in `policy_test.go`, keep their `me.Display`.
+- **Profiles** (1 Jan 2027): moved, table unchanged. The main admin's console still changes anyone's profile, a grown-up's too, for recovery; Admin Mode doesn't.

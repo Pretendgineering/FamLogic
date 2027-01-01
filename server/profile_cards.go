@@ -130,11 +130,6 @@ func (s *Server) findCard(id string) (profileBookCard, bool) {
 	return profileBookCard{}, false
 }
 
-// Anyone but younger children (and the TV) looks after the pets and the address book.
-func canEditCards(me *Member) bool {
-	return !me.Display && me.access() != AccessYoungerChild && me.role() != RoleDependent && me.level("profiles") != LevelView
-}
-
 // cleanCardName makes a name safe as a file name.
 func cleanCardName(name string) string {
 	name = strings.TrimSpace(strings.NewReplacer("/", "-", "\\", "-", ":", "-", "\n", " ", "\r", "").Replace(name))
@@ -150,7 +145,7 @@ func (s *Server) handleAddCard(w http.ResponseWriter, r *http.Request, me *Membe
 	if !s.profilesSetup(w, me) {
 		return
 	}
-	if !canEditCards(me) {
+	if !me.may("profiles/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to add this")
 		return
 	}
@@ -198,7 +193,7 @@ func (s *Server) handleCard(w http.ResponseWriter, r *http.Request, me *Member) 
 	if !s.profilesSetup(w, me) {
 		return
 	}
-	if !canEditCards(me) {
+	if !me.may("profiles/edit_shared") {
 		writeError(w, http.StatusForbidden, "ask a parent to change this")
 		return
 	}
