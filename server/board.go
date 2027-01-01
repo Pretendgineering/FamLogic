@@ -43,6 +43,13 @@ type BoardPost struct {
 	TakenBy string `json:"takenBy,omitempty"`
 }
 
+// boardPostUp: the post an alert was about hasn't been taken down.
+func (s *Store) boardPostUp(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.ContainsFunc(s.d.Board, func(p BoardPost) bool { return p.ID == id && p.Taken == 0 })
+}
+
 // boardForLocked: whether m is someone a post is for (the poster always is).
 func boardForLocked(p BoardPost, m *Member) bool {
 	if m == nil {

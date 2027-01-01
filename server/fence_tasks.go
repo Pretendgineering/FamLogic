@@ -49,7 +49,8 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 		return f != "" && strings.EqualFold(strings.TrimSpace(f), strings.TrimSpace(placeName))
 	}
 	members := s.store.Members()
-	var texts []string
+	type due struct{ text, ref string }
+	var tasks []due
 	if s.chores != nil && s.store.Modules().Enabled["chores"] && !leaving {
 		if all, err := s.chores.list(members, false); err == nil {
 			for _, c := range all {
@@ -59,8 +60,8 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 				if !c.forAnyone() && !containsStr(c.Who, memberID) {
 					continue
 				}
-				if fenceDue(memberID, "chore:"+c.ID) {
-					texts = append(texts, c.Title)
+				if ref := "chore:" + c.ID; fenceDue(memberID, ref) {
+					tasks = append(tasks, due{c.Title, ref})
 				}
 			}
 		}
@@ -74,19 +75,20 @@ func (s *Server) fenceTasks(memberID, placeID, placeName string, leaving bool) {
 				if it.Done || it.NotYet || !same(it.Fence) || it.FenceLeave != leaving || (it.Who != "" && it.Who != memberID) {
 					continue
 				}
-				if fenceDue(memberID, "item:"+l.ID+":"+it.ID) {
-					texts = append(texts, it.Text)
+				if ref := "item:" + l.ID + ":" + it.ID; fenceDue(memberID, ref) {
+					tasks = append(tasks, due{it.Text, ref})
 				}
 			}
 		}
 	}
-	for _, t := range texts {
-		s.store.SendReminder(memberID, placeID, t, leaving)
+	for _, t := range tasks {
+		s.store.SendReminder(memberID, placeID, t.text, t.ref, leaving)
 	}
 }
 
-// SendReminder sends memberID a reminder now, as if from a fence reminder.
-func (s *Store) SendReminder(memberID, placeID, text string, leaving ...bool) {
+// SendReminder sends memberID a reminder now, as if from a fence reminder. ref is the chore or
+// to-do it's about (Event.Ref).
+func (s *Store) SendReminder(memberID, placeID, text, ref string, leaving bool) {
 	text, ok := cleanReminderText(text)
 	if !ok {
 		return
@@ -101,6 +103,6 @@ func (s *Store) SendReminder(memberID, placeID, text string, leaving ...bool) {
 	if p, ok := s.d.Places[placeID]; ok {
 		place = p.Name
 	}
-	s.addEventLocked(Event{Type: EventReminder, MemberID: m.ID, Name: m.Name, To: m.ID, Note: text, PlaceID: placeID, Place: place, Kind: map[bool]string{false: "arrive", true: "leave"}[len(leaving) > 0 && leaving[0]]})
+	s.addEventLocked(Event{Type: EventReminder, MemberID: m.ID, Name: m.Name, To: m.ID, Note: text, PlaceID: placeID, Place: place, Kind: map[bool]string{false: "arrive", true: "leave"}[leaving], Ref: ref})
 	s.saveLocked()
 }

@@ -275,6 +275,16 @@ func fromHomeCare(c Chore) bool {
 	return strings.HasPrefix(c.Source, "home:") || strings.HasPrefix(c.Source, "home/")
 }
 
+// choreStillTo: m still has the chore to do. One done on or after since (YYYY-MM-DD) isn't.
+func (s *Server) choreStillTo(m Member, id, since string) bool {
+	if s.chores == nil || !s.store.ModuleOn("chores") {
+		return false
+	}
+	c, ok := s.choreByID(id)
+	return ok && !c.Finished && (c.forAnyone() || slices.Contains(c.Who, m.ID)) &&
+		!slices.ContainsFunc(c.Done, func(d ChoreDone) bool { return d.Date >= since })
+}
+
 func (s *Server) choreByID(id string) (Chore, bool) {
 	all, err := s.chores.list(s.chorePeople(), false)
 	if err != nil {

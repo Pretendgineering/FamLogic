@@ -971,6 +971,17 @@ func sharedWithHouse(display *Member, who []string, members []Member) bool {
 	return people > 0
 }
 
+// itemStillTo: m still has the to-do to do. Its id changes when it's edited, so its text counts too.
+func (s *Server) itemStillTo(m Member, listID, id, text string) bool {
+	if s.lists == nil || !s.store.ModuleOn("todos") {
+		return false
+	}
+	l, err := s.lists.get(listID, s.store.Members())
+	return err == nil && slices.ContainsFunc(l.Items, func(it ListItem) bool {
+		return (it.ID == id || it.Text == text) && !it.Done && (it.Who == "" || it.Who == m.ID)
+	})
+}
+
 func containsStr(xs []string, x string) bool {
 	for _, y := range xs {
 		if y == x {

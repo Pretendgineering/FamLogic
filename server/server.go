@@ -103,6 +103,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/members", s.device(s.handleMembers))
 	mux.HandleFunc("POST /api/location", s.device(s.handleLocation))
 	mux.HandleFunc("GET /api/events/wait", s.device(s.handleWaitEvents))
+	mux.HandleFunc("POST /api/alerts/{id}/snooze", s.device(s.handleSnooze))
 	mux.HandleFunc("POST /api/sos", s.device(s.handleSOS))
 	mux.HandleFunc("POST /api/sos/end", s.device(s.handleSOSEnd))
 	mux.HandleFunc("POST /api/sos/{id}/seen", s.device(s.handleSOSSeen))

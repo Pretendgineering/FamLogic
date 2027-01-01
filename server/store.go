@@ -254,7 +254,9 @@ type familyData struct {
 	// Recent alerts for phones to pick up (see events.go).
 	LastEventID int64   `json:"lastEventId"`
 	Events      []Event `json:"events,omitempty"`
-	FamilyName  string  `json:"familyName,omitempty"` // set in the console (else FAMILY_NAME)
+	// Snoozed: alerts put off for later (snooze.go).
+	Snoozed    []SnoozedAlert `json:"snoozed,omitempty"`
+	FamilyName string         `json:"familyName,omitempty"` // set in the console (else FAMILY_NAME)
 }
 
 // Store keeps everything in memory and writes it to one JSON file.

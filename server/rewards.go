@@ -50,6 +50,13 @@ const (
 	EventRewarded = "reward_spent" // the feed: someone spent stars on a reward
 )
 
+// rewardAskOpen: nobody has answered the ask yet.
+func (s *Store) rewardAskOpen(id string) bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.ContainsFunc(s.d.RewardAsks, func(a RewardAsk) bool { return a.ID == id && a.Status == "asked" })
+}
+
 func (s *Store) Rewards() ([]Reward, []RewardAsk) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

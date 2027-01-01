@@ -13,6 +13,7 @@ A self-hosted family hub: location sharing, chat, chores and more, on your own s
 - **Family meetings:** a simple agenda and slides ([guide](server/wiki/Meetings.md))
 - **Steward:** a family assistant you can type or talk to. Run a model on your own server or a computer at home, use your ChatGPT plan, or pick a cloud provider ([guide](server/wiki/Steward.md))
 - **Roles:** parents, grandparents and children, each with age-appropriate controls
+- **Alerts that can wait:** put a chore, reminder or question off for an hour or until tomorrow, right from the notification
 - **Devices:** Android phones and tablets, a TV home screen ([guide](server/wiki/Family-display.md)), Pebble watches ([guide](server/wiki/Pebble.md)) and a web console
 
 See the [roadmap](server/wiki/Roadmap.md) for what's next.
