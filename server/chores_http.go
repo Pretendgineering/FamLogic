@@ -128,6 +128,41 @@ func (s *Server) choreAuth(h deviceHandler) http.HandlerFunc {
 	}
 }
 
+// seesChore: a younger child sees only the chores given to them by name: "everyone" leaves them
+// out (unless an admin gave them Chores in full).
+func seesChore(me *Member, c Chore) bool {
+	return me.may("chores/view_all") || slices.Contains(c.Who, me.ID)
+}
+
+// choresThisMorning: chores for me, or for anyone, due today or before and still to do.
+func (s *Server) choresThisMorning(me *Member, now time.Time) []string {
+	if s.chores == nil || !me.may("chores/view") {
+		return nil
+	}
+	list, err := s.chores.list(s.chorePeople(), false)
+	if err != nil {
+		return nil
+	}
+	day := familyDay(now).Format(dayLayout)
+	var out []string
+	for _, c := range list {
+		if !seesChore(me, c) || !(c.forAnyone() || slices.Contains(c.Who, me.ID)) || c.Finished || c.Due > day ||
+			slices.ContainsFunc(c.Done, func(d ChoreDone) bool { return d.Date == day }) {
+			continue
+		}
+		out = append(out, lateText(c.Title, c.Due, day))
+	}
+	return out
+}
+
+// lateText marks something that was due before today.
+func lateText(title, due, day string) string {
+	if due != "" && due < day {
+		return title + " (overdue)"
+	}
+	return title
+}
+
 // GET /api/chores: every chore, and everyone's stars.
 func (s *Server) handleChores(w http.ResponseWriter, r *http.Request, me *Member) {
 	if !s.choreSetup(w, me) {
@@ -139,17 +174,7 @@ func (s *Server) handleChores(w http.ResponseWriter, r *http.Request, me *Member
 		writeError(w, http.StatusInternalServerError, "couldn't read the chores")
 		return
 	}
-	// A younger child sees only the chores given to them by name: "everyone" leaves them out
-	// (unless an admin gave them Chores in full).
-	if !me.may("chores/view_all") {
-		mine := list[:0:0]
-		for _, c := range list {
-			if slices.Contains(c.Who, me.ID) {
-				mine = append(mine, c)
-			}
-		}
-		list = mine
-	}
+	list = slices.DeleteFunc(list, func(c Chore) bool { return !seesChore(me, c) })
 	// A family display shows the whole family's chores, not one person's.
 	if me.Display {
 		members := s.store.Members()

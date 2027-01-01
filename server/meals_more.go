@@ -8,6 +8,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -63,6 +64,19 @@ func (s *Server) recipesSetup(w http.ResponseWriter, me *Member) bool {
 		return false
 	}
 	return s.mealBookSetup(w, me)
+}
+
+// dinnerThisMorning: what's planned for dinner today.
+func (s *Server) dinnerThisMorning(me *Member, now time.Time) []string {
+	if s.vault == nil || !me.may("meals/view") {
+		return nil
+	}
+	for _, d := range s.readWeek(isoWeek(now)) {
+		if dish := d.Meals["Dinner"]; d.Date == now.Format(dayLayout) && dish != "" {
+			return []string{dish}
+		}
+	}
+	return nil
 }
 
 // canEditRecipe: a locked recipe is for whoever added it, and whoever may unlock one.

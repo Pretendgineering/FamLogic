@@ -822,6 +822,7 @@ private fun AlertsPage(
     var mutedPeople by remember { mutableStateOf(prefs.mutedPeople) }
     var notifySilent by remember { mutableStateOf(prefs.notifySilent) }
 
+    MorningCard(prefs)
     if (others.isNotEmpty()) {
         SettingsCard("Who You Get Alerts About") {
             Hint("Switch someone off to stop their arrivals, departures, check-ins and battery alerts on this phone. Their SOS always gets through.")

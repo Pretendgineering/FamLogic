@@ -91,7 +91,7 @@ var moduleReads = [][2]string{
 	{"ledger", "/api/budget/bills"}, {"progress", "/api/progress"}, {"meetings", "/api/meetings"}, {"weatheralerts", "/api/weather/alerts"}, {"screentime", "/api/launcher/screen-report"},
 }
 
-var coreReads = []string{"/api/members", "/api/feed", "/api/display/board", "/api/launcher", "/api/board", "/api/wrapup", "/api/me/access", "/api/modules"}
+var coreReads = []string{"/api/members", "/api/feed", "/api/display/board", "/api/launcher", "/api/board", "/api/wrapup", "/api/morning", "/api/me/access", "/api/modules"}
 
 // offGroups: every module, with those that can only go off together.
 func offGroups() [][]string {
