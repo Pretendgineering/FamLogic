@@ -118,11 +118,10 @@ func (s *Server) trackerSees(me *Member, t Tracker) bool {
 // trackerEdits: whether me may add to and change it: a grown-up (or a child allowed to add
 // things) on the family's; on someone's own, they (if allowed) or an admin who reaches it.
 func (s *Server) trackerEdits(me *Member, t Tracker) bool {
-	allowed := isAdult(me) || me.ID == "admin" || levelAtLeast(me.level("progress"), LevelAdd)
 	if t.Who == "" {
-		return allowed && !me.Display
+		return me.may("progress/edit_shared")
 	}
-	return s.trackerSees(me, t) && (t.Who != me.ID || allowed)
+	return s.trackerSees(me, t) && (t.Who != me.ID || me.may("progress/create_own"))
 }
 
 func (s *Server) trackerOwner(t Tracker) *Member {
@@ -192,7 +191,7 @@ func (s *Server) progressSetup(w http.ResponseWriter, me *Member) bool {
 
 func (s *Server) withRights(me *Member, t Tracker) Tracker {
 	t.CanEdit = s.trackerEdits(me, t)
-	t.CanDelete = mayDeleteOwn(me, t.By, s.trackerOwner(t)) || (t.Who != "" && t.Who == me.ID)
+	t.CanDelete = me.may("progress/delete_own") && (mayDeleteOwn(me, t.By, s.trackerOwner(t)) || (t.Who != "" && t.Who == me.ID))
 	return t
 }
 
@@ -221,7 +220,7 @@ func (s *Server) handleTrackers(w http.ResponseWriter, r *http.Request, me *Memb
 			out = append(out, s.withRights(me, t))
 		}
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"trackers": out, "canAdd": isAdult(me) || me.ID == "admin" || levelAtLeast(me.level("progress"), LevelAdd)})
+	writeJSON(w, http.StatusOK, map[string]any{"trackers": out, "canAdd": me.may("progress/create_own") || me.may("progress/edit_shared")})
 }
 
 type trackerBody struct {

@@ -170,7 +170,7 @@ func (s *Server) noteEditRule(me *Member, top, rest string) string {
 	case "Meals":
 		ok = me.may("meals/edit_pantry")
 	case "Meetings":
-		ok = mayEditMeetings(me)
+		ok = me.may("meetings/edit_shared")
 	case "Assets":
 		ok = me.may("maintenance/edit_shared")
 	case "Pets", "Contacts":

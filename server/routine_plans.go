@@ -475,7 +475,7 @@ func (s *Server) moduleOn(w http.ResponseWriter, me *Member, module string, read
 		writeError(w, http.StatusServiceUnavailable, "this needs the notes vault, which isn't available on this server")
 		return false
 	}
-	if !s.store.Modules().Enabled[module] || me.level(module) == LevelOff {
+	if !me.may(module + "/" + actionView) {
 		writeError(w, http.StatusForbidden, "that isn't switched on for you")
 		return false
 	}

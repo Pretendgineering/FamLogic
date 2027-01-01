@@ -1,0 +1,470 @@
+parent
+  see the family's bills: yes
+    told: 1 bills, canWrite true canFamily true canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily true canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+grandparent
+  see the family's bills: yes
+    told: 1 bills, canWrite true canFamily true canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily true canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+display
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+admin
+  see the family's bills: yes
+    told: 1 bills, canWrite true canFamily true canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily true canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+console
+  see the family's bills: yes
+    told: 1 bills, canWrite true canFamily true canOwn false
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+    remove someone else's: yes
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: yes
+    told: 0 bills, canWrite true canFamily true canOwn false
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+agent
+  see the family's bills: yes
+    told: 1 bills, canWrite true canFamily true canOwn false
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+display off
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a child's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+display view
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+display add
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+display full
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+younger
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a child's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+younger off
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a child's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+younger view
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite false canFamily false canOwn true
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+younger add
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily false canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+younger full
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily false canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+older
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite false canFamily false canOwn true
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+older off
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a child's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+older view
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite false canFamily false canOwn true
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+older add
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily false canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+older full
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily false canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+teenager
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily false canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+teenager off
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a child's own: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+teenager view
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite false canFamily false canOwn true
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+teenager add
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily false canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+teenager full
+  see the family's bills: no:403
+    add a bill: no:403
+    change a bill: no:403
+    remove a bill: no:403
+    remove someone else's: no:403
+  see their own: yes
+    told: 0 bills, canWrite true canFamily false canOwn true
+    add a bill: yes
+    change a bill: yes
+    remove a bill: yes
+  see a grown-up's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404
+  see a child's own: no:404
+    add a bill: no:404
+    change a bill: no:404
+    remove a bill: no:404

@@ -1,0 +1,751 @@
+parent
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+grandparent
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+display
+  see trackers: yes
+    sees: Books, Own (can remove), Started (can remove); canAdd false
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  start one for the family: no:403
+  start one of their own: no:400
+  start one for a child: no:403
+admin
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+console
+  see trackers: yes
+    sees: Books (can change) (can remove), Teen's (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: no:400
+  start one for a child: yes
+agent
+  see trackers: yes
+    sees: Books (can change); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  start one for the family: yes
+  start one of their own: no:400
+  start one for a child: no:403
+display off
+  see trackers: no:403
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a grown-up's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a child's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
+display view
+  see trackers: yes
+    sees: Books, Own (can remove), Started (can remove); canAdd false
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  start one for the family: no:403
+  start one of their own: no:400
+  start one for a child: no:403
+display add
+  see trackers: yes
+    sees: Books, Own (can change) (can remove), Started (can remove); canAdd true
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  start one for the family: no:403
+  start one of their own: no:400
+  start one for a child: no:403
+display full
+  see trackers: yes
+    sees: Books, Own (can change) (can remove), Started (can remove); canAdd true
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  start one for the family: no:403
+  start one of their own: no:400
+  start one for a child: no:403
+younger
+  see trackers: yes
+    sees: Books, Own (can remove), Started (can remove); canAdd false
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
+younger off
+  see trackers: no:403
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a grown-up's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a child's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
+younger view
+  see trackers: yes
+    sees: Books, Own (can remove), Started (can remove); canAdd false
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
+younger add
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+younger full
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+older
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+older off
+  see trackers: no:403
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a grown-up's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a child's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
+older view
+  see trackers: yes
+    sees: Books, Own (can remove), Started (can remove); canAdd false
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
+older add
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+older full
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+teenager
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+teenager off
+  see trackers: no:403
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a grown-up's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to a child's own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:403
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
+teenager view
+  see trackers: yes
+    sees: Books, Own (can remove), Started (can remove); canAdd false
+  add to the family's: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: no:403
+    take back an entry: no:403
+    change it: no:403
+    put it away: yes
+    bring it back: yes
+  start one for the family: no:403
+  start one of their own: no:403
+  start one for a child: no:403
+teenager add
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403
+teenager full
+  see trackers: yes
+    sees: Books (can change), Own (can change) (can remove), Started (can change) (can remove); canAdd true
+  add to the family's: yes
+    take back an entry: yes
+    change it: yes
+    put it away: no:403
+    bring it back: no:404
+  add to a grown-up's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to a child's own: no:404
+    take back an entry: no:404
+    change it: no:404
+    put it away: no:404
+    bring it back: no:404
+  add to their own: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  add to one they started for the family: yes
+    take back an entry: yes
+    change it: yes
+    put it away: yes
+    bring it back: yes
+  start one for the family: yes
+  start one of their own: yes
+  start one for a child: no:403

@@ -148,7 +148,8 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 
 		"meetings/view":        level("meetings", LevelView),
 		"meetings/vote":        level("meetings", LevelView),
-		"meetings/edit_shared": mayEditMeetings,
+		"meetings/edit_shared": parent,
+		"meetings/run":         func(m *Member) bool { return m.Display || parent(m) },
 
 		"homestead/view":          level("homestead", LevelView),
 		"homestead/edit_shared":   parent,
@@ -156,11 +157,11 @@ func policyToday(s *Server) map[string]func(m *Member) bool {
 		"maintenance/edit_shared": parent,
 
 		"progress/view":        level("progress", LevelView),
-		"progress/create_own":  func(m *Member) bool { return s.trackerEdits(m, Tracker{Who: m.ID}) },
-		"progress/edit_shared": func(m *Member) bool { return s.trackerEdits(m, Tracker{}) },
+		"progress/create_own":  level("progress", LevelAdd),
+		"progress/edit_shared": func(m *Member) bool { return !m.Display && levelAtLeast(m.level("progress"), LevelAdd) },
 		"progress/delete_own":  func(m *Member) bool { return mayDelete(m, m.ID) },
 
-		"weatheralerts/view": level("weatheralerts", LevelView),
+		"weatheralerts/view": func(m *Member) bool { return !m.Display && m.level("weatheralerts") != LevelOff },
 
 		"screentime/view":   mayManageLaunchers,
 		"screentime/manage": mayManageLaunchers,

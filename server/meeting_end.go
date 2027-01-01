@@ -155,7 +155,7 @@ func (s *Server) handleMeetingStars(w http.ResponseWriter, r *http.Request, me *
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayRunMeetings(me) {
+	if !me.may("meetings/run") {
 		writeError(w, http.StatusForbidden, "whoever runs the meeting gives the stars")
 		return
 	}
@@ -195,7 +195,7 @@ func (s *Server) handleMeetingStars(w http.ResponseWriter, r *http.Request, me *
 				continue
 			}
 			if st.Given {
-				if me.role() != RoleParent {
+				if !me.may("meetings/edit_shared") {
 					return errMeetingStarsGiven
 				}
 				takenBack = append(takenBack, st)
@@ -233,7 +233,7 @@ func (s *Server) handleEndMeeting(w http.ResponseWriter, r *http.Request, me *Me
 	if !s.meetingsOn(w, me) {
 		return
 	}
-	if !mayRunMeetings(me) {
+	if !me.may("meetings/run") {
 		writeError(w, http.StatusForbidden, "whoever runs the meeting ends it")
 		return
 	}
@@ -294,7 +294,7 @@ func (s *Server) handleEndMeeting(w http.ResponseWriter, r *http.Request, me *Me
 		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"meeting": m, "applied": applied, "waiting": waiting, "pending": p,
-		"canEdit": mayEditMeetings(me), "canRun": mayRunMeetings(me)})
+		"canEdit": me.may("meetings/edit_shared"), "canRun": me.may("meetings/run")})
 }
 
 var errMeetingStarsGiven = errors.New("stars given already")

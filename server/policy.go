@@ -7,7 +7,8 @@ import "slices"
 //
 // A module asks with me.may("chores/complete") (policy_people.go). The modules move over one at a
 // time; those that haven't still ask level(), can() and role() (kids.go, roles.go), and
-// policy_test.go keeps this table equal to what those answer. Moved so far: Tasks (Chores, Routines, To-dos), Calendar, Meals, Profiles, Home Care, Maintenance, Vehicles and Fuel.
+// policy_test.go keeps this table equal to what those answer. movedAreas (policy_people_test.go)
+// lists the ones that have moved.
 // See docs/handoff/01-accounts-and-roles.md.
 //
 // How it works:
@@ -44,6 +45,9 @@ var screenPermissions = []string{
 	"calendar/view",
 	"meals/view", "meals/shop",
 	"homestead/view",
+	"ledger/view",                                    // a module screens don't show: there's nothing of its own to see
+	"meetings/view", "meetings/vote", "meetings/run", // the family is gathered round it
+	"progress/view", "progress/delete_own",
 	"profiles/view", "profiles/edit_own", // its own note, which nobody sees
 	"chores/view", "chores/view_all", "chores/complete", "chores/complete_others", "chores/request_reward", "chores/trade",
 	"todos/view", "todos/view_others", "todos/complete", "todos/complete_others",
@@ -255,7 +259,8 @@ var policyAreas = []policyArea{
 	{"meetings", "Family Meetings", []policyAction{
 		{ID: "view", Means: "See the meetings", Presets: presetsFamily},
 		{ID: "vote", Means: "Vote for themselves", Presets: presetsFamily},
-		{ID: "edit_shared", Means: "Write and run meetings", Presets: presetsParents},
+		{ID: "run", Means: "Run a meeting: hand out jobs and points, take notes, vote for someone", Presets: presetsParents},
+		{ID: "edit_shared", Means: "Write, change and remove meetings", Presets: presetsParents},
 	}},
 	{"homestead", "Home Care", []policyAction{
 		{ID: "view", Means: "See the home and its upkeep", Presets: presetsFamily},

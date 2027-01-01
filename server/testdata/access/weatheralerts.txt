@@ -1,0 +1,75 @@
+parent
+  see their weather alerts: yes
+  set them up: yes
+grandparent
+  see their weather alerts: yes
+  set them up: yes
+display
+  see their weather alerts: no:403
+  set them up: no:403
+admin
+  see their weather alerts: yes
+  set them up: yes
+console
+  see their weather alerts: no:403
+  set them up: no:403
+agent
+  see their weather alerts: no:403
+  set them up: no:403
+display off
+  see their weather alerts: no:403
+  set them up: no:403
+display view
+  see their weather alerts: no:403
+  set them up: no:403
+display add
+  see their weather alerts: no:403
+  set them up: no:403
+display full
+  see their weather alerts: no:403
+  set them up: no:403
+younger
+  see their weather alerts: no:403
+  set them up: no:403
+younger off
+  see their weather alerts: no:403
+  set them up: no:403
+younger view
+  see their weather alerts: yes
+  set them up: yes
+younger add
+  see their weather alerts: yes
+  set them up: yes
+younger full
+  see their weather alerts: yes
+  set them up: yes
+older
+  see their weather alerts: yes
+  set them up: yes
+older off
+  see their weather alerts: no:403
+  set them up: no:403
+older view
+  see their weather alerts: yes
+  set them up: yes
+older add
+  see their weather alerts: yes
+  set them up: yes
+older full
+  see their weather alerts: yes
+  set them up: yes
+teenager
+  see their weather alerts: yes
+  set them up: yes
+teenager off
+  see their weather alerts: no:403
+  set them up: no:403
+teenager view
+  see their weather alerts: yes
+  set them up: yes
+teenager add
+  see their weather alerts: yes
+  set them up: yes
+teenager full
+  see their weather alerts: yes
+  set them up: yes

@@ -806,6 +806,137 @@ func TestVehiclesAccess(t *testing.T) {
 	})
 }
 
+func TestMeetingsAccess(t *testing.T) {
+	checkAccess(t, "meetings", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		plan := map[string]any{"title": "Sunday", "slides": []map[string]any{{"title": "Jobs", "kind": "vote", "options": []string{"Zoo", "Beach"}}}}
+		m := a.asMom("POST", "/api/meetings", plan)["meeting"].(map[string]any)
+		path := "/api/meetings/" + m["id"].(string)
+		slide := path + "/slides/0/"
+		got := try("see meetings", "GET", "/api/meetings", nil)
+		if got["meetings"] != nil {
+			note("  told", fmt.Sprint("canEdit ", got["canEdit"], " canRun ", got["canRun"]))
+		}
+		try("open one", "GET", path, nil)
+		try("make one", "POST", "/api/meetings", plan)
+		try("change one", "PUT", path, plan)
+		try("vote for themselves", "POST", slide+"vote", map[string]any{"option": 0})
+		try("vote for someone else", "POST", slide+"vote", map[string]any{"option": 1, "who": a.kidID})
+		try("add a job", "POST", slide+"jobs", map[string]any{"text": "Bins", "who": a.teenID})
+		a.asMom("POST", slide+"jobs", map[string]any{"text": "Dishes"})
+		try("hand out a job", "POST", slide+"jobs/0", map[string]any{"who": a.kidID})
+		try("take a note", "POST", slide+"notes", map[string]any{"text": "A note"})
+		try("give out points", "POST", slide+"stars", map[string]any{"who": a.kidID, "stars": 2, "for": "Helping"})
+		a.asMom("POST", slide+"stars", map[string]any{"who": a.teenID, "stars": 2, "for": "Helping"})
+		try("send the jobs", "POST", path+"/send", nil)
+		try("end it", "POST", path+"/end", nil)
+		a.asMom("POST", path+"/end", nil)
+		try("change points already given", "POST", slide+"stars", map[string]any{"who": a.teenID, "stars": 1, "for": "Helping"})
+		try("remove it", "POST", path+"/delete", nil)
+		return out
+	})
+}
+
+func TestProgressAccess(t *testing.T) {
+	checkAccess(t, "progress", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		// tracker is one made by and for these people, whatever they may do now.
+		tracker := func(title, by, who string) string {
+			tr := Tracker{ID: plainID(), Title: title, Count: "total", By: by, Who: who}
+			if err := a.e.app.writeTracker(tr); err != nil {
+				a.e.t.Fatal(err)
+			}
+			return "/api/progress/" + tr.ID
+		}
+		trackers := [][2]string{{"the family's", tracker("Books", a.momID, "")}, {"a grown-up's own", tracker("Dad's", a.dadID, a.dadID)}, {"a child's own", tracker("Teen's", a.teenID, a.teenID)}}
+		if a.id != "" {
+			trackers = append(trackers, [2]string{"their own", tracker("Own", a.id, a.id)}, [2]string{"one they started for the family", tracker("Started", a.id, "")})
+		}
+		got := try("see trackers", "GET", "/api/progress", nil)
+		if list, ok := got["trackers"].([]any); ok {
+			titles := []string{}
+			for _, x := range list {
+				m := x.(map[string]any)
+				title := m["title"].(string)
+				if m["canEdit"] == true {
+					title += " (can change)"
+				}
+				if m["canDelete"] == true {
+					title += " (can remove)"
+				}
+				titles = append(titles, title)
+			}
+			slices.Sort(titles)
+			note("  sees", fmt.Sprint(strings.Join(titles, ", "), "; canAdd ", got["canAdd"]))
+		}
+		for _, c := range trackers {
+			try("add to "+c[0], "POST", c[1]+"/entries", map[string]any{"value": 1})
+			try("  take back an entry", "DELETE", c[1]+"/entries/0", nil)
+			try("  change it", "PUT", c[1], map[string]any{"unit": "pages"})
+			try("  put it away", "DELETE", c[1], nil)
+			try("  bring it back", "POST", c[1]+"/restore", nil)
+		}
+		try("start one for the family", "POST", "/api/progress", map[string]any{"title": "New"})
+		try("start one of their own", "POST", "/api/progress", map[string]any{"title": "New own", "mine": true})
+		try("start one for a child", "POST", "/api/progress", map[string]any{"title": "New child's", "for": a.kidID})
+		return out
+	})
+}
+
+func TestBudgetAccess(t *testing.T) {
+	checkAccess(t, "ledger", func(a *accessActor) (out []string) {
+		note := func(what, answer string) { out = append(out, what+": "+answer) }
+		try := func(what, method, path string, body any) map[string]any {
+			st, got := a.ask(method, path, body)
+			note(what, st)
+			return got
+		}
+		bill := map[string]any{"name": "Water", "amount": "20.00", "day": 5}
+		a.asMom("POST", "/api/budget/bills", bill)
+		if a.id != "" {
+			m, _ := a.e.app.store.MemberByID(a.id)
+			if err := a.e.app.writeBills(billBook{path: a.e.app.personalBillsPath(m)}, []string{"---", "type: bills", "who_id: " + m.ID, "---", "# Bills", "", "- Water: 20.00 on the 5th"}); err != nil {
+				a.e.t.Fatal(err)
+			}
+		}
+		for _, c := range [][2]string{{"the family's bills", ""}, {"their own", "?whose=me"}, {"a grown-up's own", "?whose=" + a.dadID}, {"a child's own", "?whose=" + a.teenID}} {
+			got := try("see "+c[0], "GET", "/api/budget/bills"+c[1], nil)
+			if got["bills"] != nil {
+				note("  told", fmt.Sprint(len(got["bills"].([]any)), " bills, canWrite ", got["canWrite"], " canFamily ", got["canFamily"], " canOwn ", got["canOwn"]))
+			}
+			try("  add a bill", "POST", "/api/budget/bills"+c[1], map[string]any{"name": "Phone", "amount": "9.00", "day": 7})
+			try("  change a bill", "PATCH", "/api/budget/bills/phone"+c[1], map[string]any{"amount": "10.00"})
+			try("  remove a bill", "DELETE", "/api/budget/bills/phone"+c[1], nil)
+			if c[1] == "" {
+				try("  remove someone else's", "DELETE", "/api/budget/bills/water", nil)
+			}
+		}
+		return out
+	})
+}
+
+func TestWeatherAlertsAccess(t *testing.T) {
+	checkAccess(t, "weatheralerts", func(a *accessActor) (out []string) {
+		try := func(what, method string, body any) {
+			st, _ := a.ask(method, "/api/weather/alerts", body)
+			out = append(out, what+": "+st)
+		}
+		try("see their weather alerts", "GET", nil)
+		try("set them up", "PUT", map[string]any{"on": false, "level": "watches"})
+		return out
+	})
+}
+
 // What's set for one person decides, whatever their role: the routes ask nothing else.
 func TestOverridesReachTheRoutes(t *testing.T) {
 	f := newChatFamily(t)

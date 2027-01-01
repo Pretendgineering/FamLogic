@@ -1,0 +1,396 @@
+parent
+  see meetings: yes
+    told: canEdit true canRun true
+  open one: yes
+  make one: yes
+  change one: yes
+  vote for themselves: yes
+  vote for someone else: yes
+  add a job: yes
+  hand out a job: yes
+  take a note: yes
+  give out points: yes
+  send the jobs: yes
+  end it: yes
+  change points already given: yes
+  remove it: yes
+grandparent
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+display
+  see meetings: yes
+    told: canEdit false canRun true
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: yes
+  add a job: yes
+  hand out a job: yes
+  take a note: yes
+  give out points: yes
+  send the jobs: yes
+  end it: yes
+  change points already given: no:403
+  remove it: no:403
+admin
+  see meetings: yes
+    told: canEdit true canRun true
+  open one: yes
+  make one: yes
+  change one: yes
+  vote for themselves: yes
+  vote for someone else: yes
+  add a job: yes
+  hand out a job: yes
+  take a note: yes
+  give out points: yes
+  send the jobs: yes
+  end it: yes
+  change points already given: yes
+  remove it: yes
+console
+  see meetings: yes
+    told: canEdit true canRun true
+  open one: yes
+  make one: yes
+  change one: yes
+  vote for themselves: yes
+  vote for someone else: yes
+  add a job: yes
+  hand out a job: yes
+  take a note: yes
+  give out points: yes
+  send the jobs: yes
+  end it: yes
+  change points already given: yes
+  remove it: yes
+agent
+  see meetings: yes
+    told: canEdit true canRun true
+  open one: yes
+  make one: yes
+  change one: yes
+  vote for themselves: yes
+  vote for someone else: yes
+  add a job: yes
+  hand out a job: yes
+  take a note: yes
+  give out points: yes
+  send the jobs: yes
+  end it: yes
+  change points already given: yes
+  remove it: yes
+display off
+  see meetings: no:403
+  open one: no:403
+  make one: no:403
+  change one: no:403
+  vote for themselves: no:403
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+display view
+  see meetings: yes
+    told: canEdit false canRun true
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: yes
+  add a job: yes
+  hand out a job: yes
+  take a note: yes
+  give out points: yes
+  send the jobs: yes
+  end it: yes
+  change points already given: no:403
+  remove it: no:403
+display add
+  see meetings: yes
+    told: canEdit false canRun true
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: yes
+  add a job: yes
+  hand out a job: yes
+  take a note: yes
+  give out points: yes
+  send the jobs: yes
+  end it: yes
+  change points already given: no:403
+  remove it: no:403
+display full
+  see meetings: yes
+    told: canEdit false canRun true
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: yes
+  add a job: yes
+  hand out a job: yes
+  take a note: yes
+  give out points: yes
+  send the jobs: yes
+  end it: yes
+  change points already given: no:403
+  remove it: no:403
+younger
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+younger off
+  see meetings: no:403
+  open one: no:403
+  make one: no:403
+  change one: no:403
+  vote for themselves: no:403
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+younger view
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+younger add
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+younger full
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+older
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+older off
+  see meetings: no:403
+  open one: no:403
+  make one: no:403
+  change one: no:403
+  vote for themselves: no:403
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+older view
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+older add
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+older full
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+teenager
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+teenager off
+  see meetings: no:403
+  open one: no:403
+  make one: no:403
+  change one: no:403
+  vote for themselves: no:403
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+teenager view
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+teenager add
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
+teenager full
+  see meetings: yes
+    told: canEdit false canRun false
+  open one: yes
+  make one: no:403
+  change one: no:403
+  vote for themselves: yes
+  vote for someone else: no:403
+  add a job: no:403
+  hand out a job: no:403
+  take a note: no:403
+  give out points: no:403
+  send the jobs: no:403
+  end it: no:403
+  change points already given: no:403
+  remove it: no:403
