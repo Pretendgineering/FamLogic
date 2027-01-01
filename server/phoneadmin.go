@@ -36,7 +36,7 @@ func (s *Server) phoneAdmin(h http.HandlerFunc) http.HandlerFunc {
 			return
 		}
 		s.store.Touch(me.ID, devID)
-		sess := Session{Member: me, Owner: s.store.OwnerMember() == me.ID}
+		sess := Session{Member: me, Owner: s.store.IsMainAdmin(me.ID)}
 		if me.Display || !sess.Admin() {
 			writeError(w, http.StatusForbidden, "this needs an admin")
 			return

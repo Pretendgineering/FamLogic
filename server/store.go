@@ -86,6 +86,8 @@ type Member struct {
 	adminMode    bool
 	PasswordHash string `json:"passwordHash,omitempty"`
 	LastSignIn   int64  `json:"lastSignIn,omitempty"`
+	// MainAdmin: an admin who also decides who is an admin (main_admin.go).
+	MainAdmin bool `json:"mainAdmin,omitempty"`
 	// Tokens of phones that were signed out by a newer sign-in, so they can be
 	// told why instead of just "unknown device". Newest last, a few kept.
 	OldTokenHashes []string `json:"oldTokenHashes,omitempty"`

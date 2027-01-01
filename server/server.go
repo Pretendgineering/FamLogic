@@ -133,6 +133,7 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /api/modules", s.device(s.handleDeviceModules))
 	mux.HandleFunc("PUT /api/modules", s.device(s.handleDeviceSetModules))
 	mux.HandleFunc("POST /api/modules", s.device(s.handleDeviceSetModules)) // for clients that can't send PUT
+	mux.HandleFunc("PUT /api/admin/members/{id}/main", s.phoneAdmin(s.handleSetMainAdmin))
 	mux.HandleFunc("PUT /api/admin/members/{id}/role", s.phoneAdmin(s.handleAdminSetRole))
 	mux.HandleFunc("POST /api/admin/dependents", s.phoneAdmin(s.handleAdminAddDependent))
 	mux.HandleFunc("GET /api/admin/session", s.handleSession)
@@ -1508,8 +1509,11 @@ func (s *Server) handleLeave(w http.ResponseWriter, r *http.Request, me *Member)
 
 // Session is who's using the console.
 type Session struct {
-	Owner  bool    // logged in with the admin password
-	Member *Member // logged in with their own account
+	Owner  bool    // a main admin (main_admin.go)
+	Member *Member // who they are in the family
+	// AdminPassword: logged in with the server's admin password, not as a person. It acts as the
+	// main admin it belongs to, and is for getting back in.
+	AdminPassword bool
 }
 
 func (c Session) Admin() bool {
@@ -1557,9 +1561,9 @@ func (s *Server) session(r *http.Request) Session {
 		// The admin password: the main admin is always a family member too, so once
 		// linked they act as that member (chats, map, home) with the main admin's powers.
 		if m := s.ownerAsMember(); m != nil {
-			return Session{Member: m, Owner: true}
+			return Session{Member: m, Owner: true, AdminPassword: true}
 		}
-		return Session{Owner: true}
+		return Session{Owner: true, AdminPassword: true}
 	}
 	id, ok := strings.CutPrefix(who, "m-")
 	if !ok {
@@ -1569,8 +1573,7 @@ func (s *Server) session(r *http.Request) Session {
 	if !found || m.role() != RoleParent || m.PasswordHash == "" {
 		return Session{} // removed, or no longer a parent
 	}
-	// The main admin signed in as themselves: the main admin's powers, as a family member.
-	return Session{Member: m, Owner: s.store.OwnerMember() == m.ID}
+	return Session{Member: m, Owner: s.store.IsMainAdmin(m.ID)}
 }
 
 func (s *Server) isAdmin(r *http.Request) bool { return s.session(r).Admin() }
@@ -1715,6 +1718,7 @@ type adminMember struct {
 	// The family's own preset they follow, if any.
 	FamilyPreset string `json:"familyPreset,omitempty"`
 	PresetName   string `json:"presetName,omitempty"`
+	MainAdmin    bool   `json:"mainAdmin,omitempty"`
 }
 
 func (s *Server) handleAdminMembers(w http.ResponseWriter, r *http.Request) {
@@ -1735,7 +1739,7 @@ func (s *Server) handleAdminMembers(w http.ResponseWriter, r *http.Request) {
 	out := make([]adminMember, len(ms))
 	for i, m := range ms {
 		out[i] = adminMember{pub[i], m.Username, m.PasswordHash != "", m.LastSignIn, append([]string{}, m.HiddenFrom...),
-			m.App, m.Device, publicDevices(m.Devices), append([]string{}, m.Issues...), m.StatusAt, m.LastContact, m.SilentSince != 0, m.FamilyPreset, m.PresetName}
+			m.App, m.Device, publicDevices(m.Devices), append([]string{}, m.Issues...), m.StatusAt, m.LastContact, m.SilentSince != 0, m.FamilyPreset, m.PresetName, s.store.IsMainAdmin(m.ID)}
 	}
 	summaries := map[string][]string{}
 	for i := range ms {
@@ -1748,6 +1752,10 @@ func (s *Server) handleAdminMembers(w http.ResponseWriter, r *http.Request) {
 // handleAdminResetSignIn makes a one-time link that lets a member who forgot
 // their password choose a new one, keeping their place in the family.
 func (s *Server) handleAdminResetSignIn(w http.ResponseWriter, r *http.Request) {
+	if !s.mayManageSignIn(s.session(r), r.PathValue("id")) {
+		writeError(w, http.StatusForbidden, "Only a main admin can make a new sign-in link for an admin.")
+		return
+	}
 	inv, err := s.store.CreateResetInvite(r.PathValue("id"), s.cfg.InviteTTL)
 	if errors.Is(err, ErrNotFound) {
 		writeError(w, http.StatusNotFound, "no such member")
@@ -1798,9 +1806,9 @@ func (s *Server) handleAdminDeleteMember(w http.ResponseWriter, r *http.Request)
 		case sess.Member != nil && target.ID == sess.Member.ID:
 			writeError(w, http.StatusForbidden, "you can't remove yourself")
 			return
-		case !sess.Owner && (target.Admin || target.ID == s.store.OwnerMember()):
+		case !s.mayManageSignIn(sess, target.ID):
 			// Like changing who is an admin: only the main admin removes an admin.
-			writeError(w, http.StatusForbidden, "Only the main admin (with the admin password) can remove an admin.")
+			writeError(w, http.StatusForbidden, "Only a main admin can remove an admin.")
 			return
 		}
 	}
@@ -1825,10 +1833,12 @@ func (s *Server) inviteLink(r *http.Request, code string) string {
 }
 
 func (s *Server) handleListInvites(w http.ResponseWriter, r *http.Request) {
-	invs := s.store.Invites()
-	out := make([]inviteResponse, len(invs))
-	for i, inv := range invs {
-		out[i] = inviteResponse{inv, s.inviteLink(r, inv.Code)}
+	sess := s.session(r)
+	out := []inviteResponse{}
+	for _, inv := range s.store.Invites() {
+		if s.mayManageSignIn(sess, inv.MemberID) { // a link to sign in as an admin isn't for every admin
+			out = append(out, inviteResponse{inv, s.inviteLink(r, inv.Code)})
+		}
 	}
 	writeJSON(w, http.StatusOK, out)
 }
@@ -2270,6 +2280,10 @@ func publicDevices(ds []Device) []Device {
 
 // DELETE /api/admin/members/{id}/devices/{dev}: sign out one device.
 func (s *Server) handleAdminSignOutDevice(w http.ResponseWriter, r *http.Request) {
+	if !s.mayManageSignIn(s.session(r), r.PathValue("id")) {
+		writeError(w, http.StatusForbidden, "Only a main admin can sign an admin out.")
+		return
+	}
 	if err := s.store.SignOutDevice(r.PathValue("id"), r.PathValue("dev")); err != nil {
 		writeError(w, http.StatusNotFound, "no such device")
 		return

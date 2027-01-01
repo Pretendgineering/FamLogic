@@ -135,7 +135,7 @@ func (s *Server) handleAdminMode(w http.ResponseWriter, r *http.Request, me *Mem
 		return
 	}
 	// A browser logged in with the server's admin password may use that one here too.
-	web := strings.HasPrefix(key, "web:") && s.session(r).Owner
+	web := strings.HasPrefix(key, "web:") && s.session(r).AdminPassword
 	if me.PasswordHash == "" && !web {
 		writeError(w, http.StatusBadRequest, "Set a password for your account first (Settings, You), then switch on Admin Mode")
 		return

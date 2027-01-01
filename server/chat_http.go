@@ -84,6 +84,19 @@ func supervised(conv *Conversation, people map[string]Member) bool {
 	return false
 }
 
+// consoleChat is what whoever is logged in to the console may do in a chat: with the admin
+// password, consoleAccess; signed in as a person, main admin or not, what they may in the app.
+func (s *Server) consoleChat(r *http.Request, conv *Conversation, people map[string]Member) chatAccess {
+	sess := s.session(r)
+	if sess.AdminPassword {
+		return consoleAccess(conv, people)
+	}
+	if sess.Member == nil {
+		return chatAccess{}
+	}
+	return access(sess.Member, conv, people)
+}
+
 // consoleAccess is the main admin's (the admin password): every chat, read only, except that a
 // child's is theirs to read only when a parent's would be. Otherwise a child told that parents
 // can't read their chats would be told wrong.
@@ -639,7 +652,7 @@ func (s *Server) handleChatMedia(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	if !s.session(r).Owner || !consoleAccess(conv, people).read {
+	if !s.session(r).AdminPassword || !consoleAccess(conv, people).read {
 		me := s.requestMember(r)
 		if me == nil {
 			writeError(w, http.StatusUnauthorized, "please sign in")
@@ -678,7 +691,9 @@ func (s *Server) handleAdminChatList(w http.ResponseWriter, r *http.Request) {
 	}
 	out := []convView{}
 	for i := range all {
-		out = append(out, s.view(&all[i], "", consoleAccess(&all[i], people), people))
+		if a := s.consoleChat(r, &all[i], people); a.see {
+			out = append(out, s.view(&all[i], "", a, people))
+		}
 	}
 	sortViews(out)
 	writeJSON(w, http.StatusOK, map[string]any{"conversations": out})
@@ -695,7 +710,11 @@ func (s *Server) handleAdminChatMessages(w http.ResponseWriter, r *http.Request)
 		writeError(w, http.StatusNotFound, "no such conversation")
 		return
 	}
-	a := consoleAccess(conv, people)
+	a := s.consoleChat(r, conv, people)
+	if !a.see {
+		writeError(w, http.StatusNotFound, "no such conversation")
+		return
+	}
 	if !a.read {
 		writeJSON(w, http.StatusOK, map[string]any{"conversation": s.view(conv, "", a, people), "messages": []Message{}, "reads": map[string]int64{}, "canPost": false})
 		return
