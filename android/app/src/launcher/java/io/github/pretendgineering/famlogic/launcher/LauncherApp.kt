@@ -19,7 +19,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
 import io.github.pretendgineering.famlogic.*
 
-// What the Launcher shows: first start, pairing, then the board.
+// What the Launcher shows: first start, pairing, the Home app, then the board.
 
 @Composable
 internal fun LauncherApp() {
@@ -27,6 +27,7 @@ internal fun LauncherApp() {
     val prefs = remember { Prefs(context) }
     val config = remember { TvConfig(context) }
     var joined by remember { mutableStateOf(prefs.joined) }
+    var finishing by remember { mutableStateOf(false) } // just joined: one more page before the board
     // FamLogic Launcher: first it asks what this device is for (suggesting from the device), then joins the family.
     var mode by remember { mutableStateOf(LauncherDevice.mode(context)) }
     CompositionLocalProvider(LocalTvEdges provides config.edges) {
@@ -34,7 +35,8 @@ internal fun LauncherApp() {
             val m = mode
             when {
                 m == null -> ModePicker { LauncherDevice.setMode(context, it); mode = it }
-                !joined -> TvSetup(prefs, m, onChangeMode = { mode = null; LauncherDevice.clearMode(context) }) { joined = true }
+                !joined -> JoinFamily(prefs, m, onChangeMode = { mode = null; LauncherDevice.clearMode(context) }) { finishing = true; joined = true }
+                finishing -> FinishSetup(m) { finishing = false }
                 else -> TvBoard(prefs, config)
             }
         }

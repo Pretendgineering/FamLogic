@@ -5,13 +5,13 @@ package io.github.pretendgineering.famlogic
  * until someone changes it, which forgets everything on the device and starts setup again.
  * All of them join the family as a shared device, never as a person: that's the FamLogic app.
  *
- * [device]: what it tells the server it is, for the console's list of devices. [turns]: the
+ * [noun]: what to call the device in a sentence. [device]: what it tells the server it is, for the console's list of devices. [turns]: the
  * screen follows how the device is held; a TV is always wide.
  */
-enum class LauncherMode(val id: String, val title: String, val blurb: String, val device: String, val turns: Boolean = true) {
-    Kids("kids", "Kids' tablet", "A child's tablet: their day on the home screen, and only the apps a parent allows.", device = "tablet"),
-    Display("display", "Family display", "A shared screen on the counter, in the hall or on the wall.", device = "display"),
-    Tv("tv", "Android TV", "The family's board on the TV, run with the remote.", device = "tv", turns = false);
+enum class LauncherMode(val id: String, val title: String, val noun: String, val blurb: String, val device: String, val turns: Boolean = true) {
+    Kids("kids", "Kids' tablet", "tablet", "A child's tablet: their day on the home screen, and only the apps a parent allows.", device = "tablet"),
+    Display("display", "Family display", "display", "A shared screen on the counter, in the hall or on the wall.", device = "display"),
+    Tv("tv", "Android TV", "TV", "The family's board on the TV, run with the remote.", device = "tv", turns = false);
 
     companion object {
         fun of(id: String?): LauncherMode? = entries.firstOrNull { it.id == id }

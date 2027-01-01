@@ -73,6 +73,8 @@ This must happen **before sign-in** and persist what the user chose, so clearing
 3. **Version numbers**: the middle number goes past 99 (0.100.0, 0.101.0...). 1.0 means ready for anyone to use.
 
 4. **Built 31 Dec 2026:** the Launcher asks what the device is for in that order and only suggests an answer for a TV. Which way up the screen is belongs to the mode alone (`LauncherMode.turns`, applied in one place, `TvActivity.followMode`): a TV stays wide, everything else follows how it's held, and the board stacks its panels when upright. The landscape lock that section A suspected is gone. Tests cover each mode; a real tablet still has to confirm it.
+5. **Built 1 Jan 2027 (step 7):** setup is three pages: what the device is for, joining the family, and the Home app (`Setup.kt`). "This device" heads the Launcher's Settings with the mode and the Home app, each with a button to change it (`ThisDevice.kt`, `HomeApp.kt`). A test reads the Launcher's source and fails if anything but `TvActivity` turns the screen. Joining still uses the display code; the rebuild's join QR is not built.
+6. **Still needs real devices:** turning a tablet all four ways in both tablet modes, a TV updating in place, choosing and un-choosing the Home app, and the remote.
 
 ## E2. Decided (30 Dec 2026, owner said yes)
 1. **Tablet / Display / TV**, with the kids' tablet as part of Tablet mode (the "whose is it?" question). Keep the stored `kids` value on the server.

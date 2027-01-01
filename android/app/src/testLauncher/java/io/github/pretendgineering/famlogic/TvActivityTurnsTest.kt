@@ -4,12 +4,14 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.io.File
 
 /** The Launcher's screen follows how a tablet or display is held, and stays wide on a TV. */
 @RunWith(RobolectricTestRunner::class)
@@ -42,5 +44,14 @@ class TvActivityTurnsTest {
     @Test fun theManifestLocksNothing() {
         val info = context.packageManager.getActivityInfo(android.content.ComponentName(context, TvActivity::class.java), 0)
         assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, info.screenOrientation)
+    }
+
+    /** Nor may any other part of the Launcher: one place decides, so the screen can't be pulled two ways. */
+    @Test fun nothingElseTurnsTheScreen() {
+        val turning = Regex("requestedOrientation|KeepPutOnGlass|SCREEN_ORIENTATION_|Surface\\.ROTATION_|screenOrientation=")
+        val files = listOf("src/launcher", "src/launcherGoogle", "src/launcherFoss").map(::File).filter { it.exists() }
+            .flatMap { d -> d.walkTopDown().filter { it.extension == "kt" || it.extension == "xml" } }
+        assertTrue(files.size > 20)
+        assertEquals(listOf("TvActivity.kt"), files.filter { turning.containsMatchIn(it.readText()) }.map { it.name })
     }
 }
