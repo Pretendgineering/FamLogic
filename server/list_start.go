@@ -60,6 +60,22 @@ func (s *Server) startList(id, by string) {
 	}
 }
 
+// startIfThere starts a waiting list if someone it's for is at one of its places already.
+func (s *Server) startIfThere(id string) {
+	members := s.store.Members()
+	l, err := s.lists.get(id, members)
+	if err != nil || !l.Waiting {
+		return
+	}
+	all := s.lists.all(members)
+	for i := range members {
+		if s.listStartsFor(&members[i], l, all) && s.atPlace(members[i], l.StartArrive) {
+			s.startList(l.ID, members[i].ID)
+			return
+		}
+	}
+}
+
 // PUT /api/lists/{id}/start {arrive?, ends?, endLeave?}: when the list starts and ends (each
 // left out stays as it is). arrive: it waits until someone it's for gets to one of these places
 // (empty: it doesn't wait); setting it makes it wait again, unless one of them is there already:
@@ -132,14 +148,7 @@ func (s *Server) handleListStart(w http.ResponseWriter, r *http.Request, me *Mem
 	members := s.store.Members()
 	got, _ := s.lists.get(l.ID, members)
 	if got.Waiting && body.Arrive != nil {
-		all := s.lists.all(members)
-		for i := range members {
-			if s.listStartsFor(&members[i], got, all) && s.atPlace(members[i], got.StartArrive) {
-				s.startList(got.ID, members[i].ID)
-				break
-			}
-		}
-		got, _ = s.lists.get(l.ID, members)
+		s.startIfThere(l.ID)
 	}
 	s.taskEndsAt(time.Now()) // an end already gone by
 	got, _ = s.lists.get(l.ID, members)

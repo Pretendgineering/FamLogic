@@ -334,6 +334,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("PUT /api/lists/{id}/points", s.choreAuth(s.handleListPoints))
 	mux.HandleFunc("PUT /api/lists/{id}/each", s.choreAuth(s.handleListEach))
 	mux.HandleFunc("PUT /api/lists/{id}/start", s.choreAuth(s.handleListStart))
+	mux.HandleFunc("PUT /api/lists/{id}/resets", s.choreAuth(s.handleListResets))
+	mux.HandleFunc("POST /api/lists/{id}/reset", s.choreAuth(s.handleResetList))
 	mux.HandleFunc("POST /api/lists/{id}/points", s.choreAuth(s.handleListPoints))
 	mux.HandleFunc("PUT /api/lists/{id}/sharing", s.choreAuth(s.handleShareList))
 	mux.HandleFunc("POST /api/lists/{id}/sharing", s.choreAuth(s.handleShareList)) // for clients that can't send PUT

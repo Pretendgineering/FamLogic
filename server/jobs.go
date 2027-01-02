@@ -29,6 +29,7 @@ func (s *Server) jobs() []Job {
 		s.choreReminderJob(),
 		s.choreEndsJob(),
 		s.todoEndsJob(),
+		s.listResetJob(),
 		s.routineEndsJob(),
 		s.arrivalsJob(),
 		s.chatSummaryJob(),
