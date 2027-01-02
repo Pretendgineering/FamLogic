@@ -1612,6 +1612,9 @@ dialog.event-dialog { width: min(520px, calc(100% - 32px)); }
 .list-head .list-chevron { flex: none; display: inline-flex; width: 18px; height: 18px; color: var(--muted); transition: transform .2s ease-out; align-self: center; }
 .list-head .list-chevron svg { width: 18px; height: 18px; transform: rotate(-90deg); transition: transform .2s ease-out; }
 .list-card.open .list-head .list-chevron svg { transform: none; }
+
+/* A lone list stays open in place, as wide as the page. */
+.list-card.open { grid-column: 1 / -1; }
 .list-head .title { flex: 1; }
 .list-body { display: grid; grid-template-rows: 1fr; }
 .list-body-in { min-height: 0; overflow: hidden; }

@@ -146,6 +146,10 @@ type List struct {
 	// HH:MM) or when someone it's for leaves one of EndLeave's places (task_conditions.go):
 	// EndedWhy says why (front matter ended), and its items not done end with it.
 	EndedWhy string `json:"endedWhy,omitempty"`
+	// A list (not a routine) can reset itself (list_resets.go): Resets says how often, or "done"
+	// for once it's all done; ResetsOn is the next day it will.
+	Resets   string `json:"resets,omitempty"`
+	ResetsOn string `json:"resetsOn,omitempty"`
 }
 
 type lists struct {
@@ -309,6 +313,10 @@ func (l *lists) parse(n *note, id, kind string, members []Member) List {
 	}
 	if kind != "routine" {
 		ls.EndedWhy, _ = n.field("ended")
+		if v, _ := n.field("resets"); v == resetsDone || v != "" && validEvery(v) {
+			ls.Resets = v
+			ls.ResetsOn, _ = n.field("resets_on")
+		}
 		if ls.EndedWhy != "" {
 			for i := range ls.Items {
 				if !ls.Items[i].Done && ls.Items[i].Ended == "" {

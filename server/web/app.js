@@ -4358,6 +4358,11 @@ async function playVoiceSample(v, speed, btn) {
   } catch (err) { alert(err.message); } finally { btn.disabled = false; }
 }
 
+// A checklist that unticks itself (list_resets.go): how often, and when next.
+const RESETS = [["", "Never"], ["done", "The day after it's all done"], ["day", "Every day"], ["weekdays", "Weekdays"], ["week", "Every week"], ["2 weeks", "Every 2 weeks"], ["month", "Every month"]];
+const resetsText = (l) => !l.resets ? "" : l.resets === "done" ? "resets " + (l.resetsOn || "once it's done")
+  : "resets " + ((RESETS.find(([v]) => v === l.resets) || [])[1] || EVERY_TEXT(l.resets)).toLowerCase();
+
 // What a task waits for: another chore, or another item on the same list (waits.go).
 function afterPicker(options, now) {
   const sel = el("select", { "aria-label": "Waits for" }, el("option", { value: "" }, "Nothing"), ...options.map(([id, text]) => el("option", { value: id }, text)));
@@ -5548,7 +5553,7 @@ async function renderLists(box, force = false) {
   // Tapping it opens it full screen with everything; boxes drag (or Alt+arrow) into your own order.
   const lone = data.lists.length === 1; // a lone list stays open in place
   const metaText = (l, left) => [l.personal ? ownListLabel(l) : (l.who || []).length ? l.who.map((id) => (lastMembers.find((m) => m.id === id) || {}).name).filter(Boolean).join(", ") : "Everyone",
-    left ? left + " to go" : "all done", l.each ? "each does it" : "", l.points ? `⭐ ${l.points} for finishing` : ""].filter(Boolean).join(" · ");
+    left ? left + " to go" : "all done", l.each ? "each does it" : "", resetsText(l), l.points ? `⭐ ${l.points} for finishing` : ""].filter(Boolean).join(" · ");
   const openList = (id) => { listOpen = id; listJustOpened = id; renderLists(box, true); };
   const closeList = () => { const was = listOpen; listOpen = ""; listItemEditing = ""; renderLists(box, true).then(() => { const b = box.querySelector(`.list-box[data-id="${was}"]`); if (b) b.focus(); }); };
   // Your own order: the boxes as they are now, with one moved (pinned ones stay first anyway).
@@ -5783,6 +5788,20 @@ async function renderLists(box, force = false) {
       endBox = el("div", { class: "row small" }, el("label", { class: "stacked-label small" }, "Ends", endDay), el("label", { class: "stacked-label small" }, "at", endTime),
         el("label", { class: "stacked-label small" }, "or on leaving", endLeave));
     }
+    // It can untick itself, to be used again: every so often, or once it's all done.
+    let resetBox = null;
+    if (data.canEdit && !viewOnly && !l.personal && l.kind !== "routine") {
+      const every = el("select", { "aria-label": "Resets" }, ...RESETS.map(([v, t]) => el("option", { value: v }, t)));
+      if (!RESETS.some(([v]) => v === (l.resets || ""))) every.append(el("option", { value: l.resets }, EVERY_TEXT(l.resets)));
+      every.value = l.resets || "";
+      const on = el("input", { type: "date", value: l.resetsOn || "", min: new Date(Date.now() + 864e5).toLocaleDateString("en-CA"), "aria-label": "Next reset" });
+      every.addEventListener("change", () => act("PUT", `/api/lists/${l.id}/resets`, { every: every.value }));
+      on.addEventListener("change", () => { if (on.value) act("PUT", `/api/lists/${l.id}/resets`, { every: every.value, on: on.value }); });
+      resetBox = el("div", { class: "row small" }, el("label", { class: "stacked-label small" }, "Resets itself", every),
+        l.resets && l.resets !== "done" ? el("label", { class: "stacked-label small" }, "Next on", on) : null);
+    }
+    const untick = el("button", { type: "button", class: "secondary" }, "Untick everything");
+    untick.addEventListener("click", () => act("POST", `/api/lists/${l.id}/reset`));
     const waitNote = l.endedWhy ? el("p", { class: "muted small list-waiting" }, `Ended (${l.endedWhy}): what wasn't done stays not done. Change when it ends to open it again.`)
       : l.waiting ? el("p", { class: "muted small list-waiting" }, `Waiting: starts once someone it's for gets to ${(l.startArrive || []).join(" or ")}.`)
       : (l.startArrive || []).length && l.started ? el("p", { class: "muted small" }, `Started ${l.started} (on getting to ${(l.startArrive || []).join(" or ")}).`) : null;
@@ -5793,10 +5812,10 @@ async function renderLists(box, force = false) {
       el("div", { class: "list-body" + (opening ? " opening" : "") }, el("div", { class: "list-body-in" }, waitNote, el("ul", { class: "list compact" }, ...rows),
         refRows.length ? el("ul", { class: "list compact ref-lines", "aria-label": "Kept for reference" }, ...refRows) : null,
         viewOnly ? el("p", { class: "muted small" }, "Shared with you to look at. Only its owner changes it.") : add,
-        el("div", { class: "row" }, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null),
+        el("div", { class: "row" }, data.canEdit && !viewOnly && l.items.some((i) => i.done || (i.doneBy || []).length) ? untick : null, l.items.some((i) => i.done && i.canDelete) ? clear : null, l.canDelete ? retire : null),
         // The rest (its kind, who, when, sharing) folded away below the list itself.
         el("details", { class: "list-options" }, el("summary", {}, "More about this list"),
-          data.canEdit && !viewOnly ? detailsBox(l) : null, eachBox, startBox, endBox, bonus, mine ? shareBox(l) : null))));
+          data.canEdit && !viewOnly ? detailsBox(l) : null, eachBox, startBox, endBox, resetBox, bonus, mine ? shareBox(l) : null))));
     if (lone) return card;
     // Full screen, over the boxes; Escape or Back returns to them.
     const full = el("div", { class: "list-full", role: "dialog", "aria-modal": "true", "aria-labelledby": "list-full-title" }, el("div", { class: "list-full-in" }, card));

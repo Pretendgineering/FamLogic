@@ -142,7 +142,9 @@ data class FamilyList(val id: String, val title: String, val kind: String, val w
     val startArrive: List<String> = emptyList(), val waiting: Boolean = false, val started: String = "",
     /** Ends at a day (and time), or once someone it's for leaves one of [endLeave]; [endedWhy]: why it did
      *  (its items not done ended with it). */
-    val ends: String = "", val endLeave: List<String> = emptyList(), val endedWhy: String = "")
+    val ends: String = "", val endLeave: List<String> = emptyList(), val endedWhy: String = "",
+    /** Unticks itself to be used again: a repeat as chores have, or "done" for once it's all done. [resetsOn]: the next day it will. */
+    val resets: String = "", val resetsOn: String = "")
 data class ListsData(val lists: List<FamilyList>, val canEdit: Boolean, val canAdd: Boolean,
     /** This person is an admin who can turn on Admin Mode, and whether it's on for this answer. */
     val canAdminMode: Boolean = false, val adminMode: Boolean = false,
@@ -212,6 +214,7 @@ private fun parseList(o: JSONObject): FamilyList {
         (o.optJSONArray("refs") ?: JSONArray()).let { a -> (0 until a.length()).map { i -> a.getJSONObject(i).let { ListRef(it.optString("id"), it.optString("text"), it.optString("url"), it.optString("section")) } } },
         ids(o.optJSONArray("startArrive")), o.optBoolean("waiting"), o.optString("started"),
         if (o.optString("kind") == "routine") "" else o.optString("ends"), ids(o.optJSONArray("endLeave")), o.optString("endedWhy"),
+        o.optString("resets"), o.optString("resetsOn"),
     )
 }
 
@@ -270,6 +273,21 @@ suspend fun Api.setListStart(id: String, place: String): FamilyList =
 /** When a list ends: a day ("YYYY-MM-DD" or "YYYY-MM-DD HH:MM", "" for none) and/or on leaving a place ("" for none). */
 suspend fun Api.setListEnd(id: String, ends: String, leave: String): FamilyList =
     parseList(call("PUT", "/api/lists/$id/start", JSONObject().put("ends", ends).put("endLeave", JSONArray(listOfNotNull(leave.ifEmpty { null })))))
+
+/** When a list unticks itself ("" for never); [on]: the first day it does ("": one repeat from today). */
+suspend fun Api.setListResets(id: String, every: String, on: String = ""): FamilyList =
+    parseList(call("PUT", "/api/lists/$id/resets", JSONObject().put("every", every).put("on", on)))
+/** Unticks everything on it now. */
+suspend fun Api.resetList(id: String): FamilyList = parseList(call("POST", "/api/lists/$id/reset", JSONObject()))
+
+internal val RESETS = listOf("" to "Never", "done" to "The day after it's all done", "day" to "Every day", "weekdays" to "Weekdays", "week" to "Every week", "2 weeks" to "Every 2 weeks", "month" to "Every month")
+
+/** When a list unticks itself, in words; null if it doesn't. */
+internal fun resetsText(l: FamilyList): String? = when {
+    l.resets.isEmpty() -> null
+    l.resets == "done" -> "Resets " + l.resetsOn.ifEmpty { "the day after it's all done" }
+    else -> "Resets ${ChoreBoard.repeatText(l.resets).lowercase()}" + if (l.resetsOn.isEmpty()) "" else ", next ${l.resetsOn}"
+}
 
 /** An item's other starts and ends (see [ListItem]); "" for none. */
 data class ItemConds(val startTime: String, val startArrive: String, val endsAt: String, val endLeave: String,
@@ -501,6 +519,7 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
     var sharing by remember { mutableStateOf(false) }
     var details by remember { mutableStateOf(false) }
     var settingPoints by remember { mutableStateOf(false) }
+    var settingResets by remember { mutableStateOf(false) }
     val uri = androidx.compose.ui.platform.LocalUriHandler.current
     val api = { Api(prefs.serverUrl, prefs.token) }
     // Shared with you to look at: no ticking, adding or changing (the server holds to it too).
@@ -544,6 +563,9 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                                 }
                                 if (l.ends.isNotEmpty() || l.endLeave.isNotEmpty()) DropdownMenuItem(text = { Text("Don't end on its own") }, onClick = { menu = false; act { api().setListEnd(l.id, "", "") } })
                             }
+                            // It can untick itself, to be used again. (Not someone's own list, where one-off things go.)
+                            if (data.canEdit && !l.personal) DropdownMenuItem(text = { Text(if (l.resets.isEmpty()) "Reset itself…" else "${resetsText(l)}…") }, onClick = { menu = false; settingResets = true })
+                            if (data.canEdit && l.items.any { it.done || it.doneBy.isNotEmpty() }) DropdownMenuItem(text = { Text("Untick everything") }, onClick = { menu = false; act { api().resetList(l.id) } })
                             // Clearing takes away the ticked items this person may delete; others' stay.
                             if (l.items.any { it.done && it.canDelete }) DropdownMenuItem(text = { Text("Clear ticked items") }, onClick = { menu = false; act { api().clearList(l.id) } })
                             if (l.canDelete) DropdownMenuItem(text = { Text("Retire this checklist") }, onClick = {
@@ -563,6 +585,9 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
                         else listOfNotNull(l.ends.ifEmpty { null }?.let { "Ends $it" }, l.endLeave.ifEmpty { null }?.let { "ends once someone leaves ${it.joinToString(" or ")}" }).joinToString(", ") + ".",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
                 }
+                resetsText(l)?.let { t -> item(key = "resets") {
+                    Text("$t.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(vertical = 4.dp))
+                } }
                 if (l.startArrive.isNotEmpty()) item(key = "waiting") {
                     Text(if (l.waiting) "Waiting: starts once someone it's for gets to ${l.startArrive.joinToString(" or ")}."
                         else "Started ${l.started} (on getting to ${l.startArrive.joinToString(" or ")}).",
@@ -686,6 +711,10 @@ private fun ListView(prefs: Prefs, l: FamilyList, data: ListsData, people: List<
             dismissButton = { TextButton(onClick = { settingPoints = false }) { Text("Cancel") } },
         )
     }
+    if (settingResets) ResetsDialog(l, onDismiss = { settingResets = false }) { every, on ->
+        settingResets = false
+        act { api().setListResets(l.id, every, on) }
+    }
     if (details) ListDetailsDialog(l, people.filter { it.usesTasks && !it.display }, onDismiss = { details = false }) { title, kind, who ->
         details = false
         act { api().editListDetails(l.id, title, kind, who) }
@@ -731,6 +760,38 @@ private fun ShareListDialog(l: FamilyList, people: List<Member>, onDismiss: () -
         confirmButton = {
             TextButton(onClick = { onSave(choice.filterValues { it == "view" }.keys.toList(), choice.filterValues { it == "edit" }.keys.toList()) }) { Text("Save") }
         },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** When a checklist unticks itself: how often, and the next day it will. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ResetsDialog(l: FamilyList, onDismiss: () -> Unit, onSave: (String, String) -> Unit) {
+    val context = LocalContext.current
+    var every by remember { mutableStateOf(l.resets) }
+    var on by remember { mutableStateOf(l.resetsOn) }
+    val repeats = every.isNotEmpty() && every != "done"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Reset itself") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Everything on it is unticked, ready to use again." + if (l.points > 0 || l.items.any { it.points > 0 }) " Its points can be earned again each time." else "",
+                    style = MaterialTheme.typography.bodyMedium)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (RESETS + listOfNotNull(l.resets.takeIf { r -> RESETS.none { it.first == r } }?.let { it to ChoreBoard.repeatText(it) })).forEach { (id, label) ->
+                        FilterChip(selected = every == id, onClick = { every = id; on = if (id == l.resets) l.resetsOn else "" }, label = { Text(label) })
+                    }
+                }
+                if (repeats) TextButton(onClick = {
+                    val d = runCatching { java.time.LocalDate.parse(on) }.getOrElse { java.time.LocalDate.now().plusDays(1) }
+                    android.app.DatePickerDialog(context, { _, y, m, day -> on = "%04d-%02d-%02d".format(y, m + 1, day) }, d.year, d.monthValue - 1, d.dayOfMonth)
+                        .apply { datePicker.minDate = System.currentTimeMillis() + 24 * 3600_000L }.show()
+                }) { Text(if (on.isEmpty()) "Choose the first day…" else "Next: $on") }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(every, if (repeats) on else "") }) { Text("Save") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
